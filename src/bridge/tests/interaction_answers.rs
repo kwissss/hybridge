@@ -1,4 +1,4 @@
-use super::panel::{input, panel_of, text};
+use super::panel::{member_press, panel_of, text};
 use super::*;
 
 // A panel message from an older build keeps controls whose names this build no longer has,
@@ -14,7 +14,10 @@ fn a_control_that_this_build_does_not_know_shows_the_closed_panel() {
         "cfg:not_a_panel:area:chat_look",
     ] {
         let (mut core, now) = ready_core();
-        let actions = core.handle(input(control, &["card"], &[ADMIN_ROLE], false, "t2"), now);
+        let actions = core.handle(
+            member_press(control, &["card"], &[ADMIN_ROLE], false, "t2"),
+            now,
+        );
         assert_eq!(
             text(panel_of(&actions)),
             "### Settings panel closed\nNothing changed.",

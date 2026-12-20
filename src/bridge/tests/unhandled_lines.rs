@@ -23,8 +23,8 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
     let cases = [
         (
             "captured: lobby join",
-            "[MVP+] KnightBoxer joined the lobby!",
-            vec![unhandled("[MVP+] KnightBoxer joined the lobby!", 1)],
+            "[MVP+] Lanternmoth joined the lobby!",
+            vec![unhandled("[MVP+] Lanternmoth joined the lobby!", 1)],
         ),
         (
             "captured: status reminder",
@@ -36,7 +36,7 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
         ),
         (
             "captured: own guild chat line",
-            "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hybridge test 1795900973: guild chat at 10:30",
+            "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: hybridge test 1795900973: guild chat at 10:30",
             vec![],
         ),
         (
@@ -65,8 +65,8 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
         ),
         (
             "a line between boundaries in the packet",
-            "-----------------------------------------------------\n[MVP+] KnightBoxer joined the lobby!\n-----------------------------------------------------",
-            vec![unhandled("[MVP+] KnightBoxer joined the lobby!", 1)],
+            "-----------------------------------------------------\n[MVP+] Lanternmoth joined the lobby!\n-----------------------------------------------------",
+            vec![unhandled("[MVP+] Lanternmoth joined the lobby!", 1)],
         ),
         (
             "captured: dashes glued on",
@@ -75,8 +75,8 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
         ),
         (
             "an empty line and a closing boundary in the packet",
-            "[MVP+] KnightBoxer joined the lobby!\n\n-----------------------------------------------------",
-            vec![unhandled("[MVP+] KnightBoxer joined the lobby!", 1)],
+            "[MVP+] Lanternmoth joined the lobby!\n\n-----------------------------------------------------",
+            vec![unhandled("[MVP+] Lanternmoth joined the lobby!", 1)],
         ),
     ];
     for (label, text, expected) in cases {
@@ -98,7 +98,7 @@ fn a_line_that_a_waiting_guild_command_takes_is_not_logged() {
 
 #[test]
 fn a_repeated_line_is_logged_once_a_day_with_its_count() {
-    let lobby = "[MVP+] KnightBoxer joined the lobby!";
+    let lobby = "[MVP+] Lanternmoth joined the lobby!";
     let (mut core, now) = ready_core();
     assert_eq!(logged(core.handle(line(lobby), now)), [unhandled(lobby, 1)]);
     for minutes in [1, 60, 23 * 60] {
@@ -161,7 +161,7 @@ pub(super) const LOGIN_MOTD: [&str; 5] = [
 
 #[test]
 fn the_guild_motd_at_login_is_a_known_block() {
-    let lobby = "[MVP+] KnightBoxer joined the lobby!";
+    let lobby = "[MVP+] Lanternmoth joined the lobby!";
     let packets = [
         LOGIN_MOTD.map(String::from).to_vec(),
         vec![LOGIN_MOTD.join("\n")],

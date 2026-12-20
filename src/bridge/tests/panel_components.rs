@@ -1,6 +1,6 @@
 use super::auto_links::{directory_knows, uuid_for};
 use super::members_page::{feed, list_of, listed};
-use super::panel::{PANEL, input};
+use super::panel::{PANEL, member_press};
 use super::*;
 use crate::bridge::auto_ranks::RankRule;
 use crate::bridge::components::{COMPONENTS, component_count};
@@ -37,21 +37,24 @@ fn drawn(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -> Vec<(St
     for area in AREAS {
         let name = area.page().name;
         let actions = core.handle(
-            input(&format!("open:{name}"), &[], roles, manager, "t1"),
+            member_press(&format!("open:{name}"), &[], roles, manager, "t1"),
             now,
         );
         let asks = questions(&actions);
         keep(name.into(), actions);
         // A pressed Reset to defaults or Move to another server asks on the page before it acts.
         for (ask, cancel) in asks {
-            let asked = core.handle(input(&ask, &[], roles, manager, "b1"), now);
+            let asked = core.handle(member_press(&ask, &[], roles, manager, "b1"), now);
             keep(format!("{name} asking {ask}"), asked);
-            core.handle(input(&cancel, &[], roles, manager, "b2"), now);
+            core.handle(member_press(&cancel, &[], roles, manager, "b2"), now);
         }
     }
-    core.handle(input("open:permissions", &[], roles, manager, "t1"), now);
+    core.handle(
+        member_press("open:permissions", &[], roles, manager, "t1"),
+        now,
+    );
     let picked = core.handle(
-        input(
+        member_press(
             &format!("cfg:{PANEL}:permissions:role"),
             &[&OFFICER_ROLE.to_string()],
             roles,
@@ -318,12 +321,12 @@ fn every_setting_on_every_page_has_a_line_that_says_what_it_does() {
 fn a_control_that_does_not_fit_its_setting_says_to_open_the_panel_again() {
     let (mut core, now) = settled_core();
     super::panel::open(&mut core, now);
-    let clicked = core.handle(
-        super::panel::click("toggle:discord.guild_channel", &[], "b1"),
+    let pressed = core.handle(
+        super::panel::panel_press("toggle:discord.guild_channel", &[], "b1"),
         now,
     );
     assert_eq!(
-        super::joining_page::private_text(&clicked),
+        super::joining_page::private_text(&pressed),
         "That control can't change this setting. Run /config again for a new panel."
     );
 }
@@ -361,9 +364,12 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_component_li
         }),
         now,
     );
-    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
     core.handle(
-        super::panel::click("set:joining.waitlist_channel", &["46"], "b1"),
+        member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    core.handle(
+        super::panel::panel_press("set:joining.waitlist_channel", &["46"], "b1"),
         now,
     );
     let joining = super::feature_permissions::page(&mut core, "joining", now);

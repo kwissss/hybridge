@@ -1,5 +1,5 @@
 use super::head_emojis::listed;
-use super::panel::{PANEL, click, input, open, panel_of};
+use super::panel::{PANEL, member_press, open, panel_of, panel_press};
 use super::setup::top;
 use super::*;
 
@@ -39,7 +39,7 @@ fn fresh_core() -> Core {
 }
 
 fn manager_opens(core: &mut Core, now: Instant) -> Panel {
-    panel_of(&core.handle(input("open:overview", &[], &[], true, "t1"), now)).clone()
+    panel_of(&core.handle(member_press("open:overview", &[], &[], true, "t1"), now)).clone()
 }
 
 #[test]
@@ -188,13 +188,13 @@ fn an_admin_sees_how_to_invite_the_logged_in_account() {
     let shown = top(&open(&mut core, now));
     assert!(
         shown.contains(
-            "\n⬜ Invite **KRISTIAAAAAAAAAN** to your guild\n\
-            -# Run `/g invite KRISTIAAAAAAAAAN` in game\n"
+            "\n⬜ Invite **TIDEWATERRRRRRRR** to your guild\n\
+            -# Run `/g invite TIDEWATERRRRRRRR` in game\n"
         ),
         "{shown}"
     );
     let by_officer = panel_of(&core.handle(
-        input("open:overview", &[], &[OFFICER_ROLE], false, "t2"),
+        member_press("open:overview", &[], &[OFFICER_ROLE], false, "t2"),
         now,
     ))
     .clone();
@@ -211,8 +211,8 @@ fn the_invite_line_keeps_the_hint_about_the_invitation_in_the_log_channel() {
     let shown = top(&open(&mut core, now));
     assert!(
         shown.contains(
-            "⬜ Invite **KRISTIAAAAAAAAAN** to your guild, then press Accept on the invitation in the log channel\n\
-            -# Run `/g invite KRISTIAAAAAAAAAN` in game\n"
+            "⬜ Invite **TIDEWATERRRRRRRR** to your guild, then press Accept on the invitation in the log channel\n\
+            -# Run `/g invite TIDEWATERRRRRRRR` in game\n"
         ),
         "{shown}"
     );
@@ -239,7 +239,7 @@ fn only_an_admin_gets_the_guild_channel_menu_while_none_is_set() {
         "{by_admin:?}"
     );
     let by_officer = panel_of(&core.handle(
-        input("open:overview", &[], &[OFFICER_ROLE], false, "t2"),
+        member_press("open:overview", &[], &[OFFICER_ROLE], false, "t2"),
         now,
     ))
     .clone();
@@ -258,10 +258,13 @@ fn a_pick_in_the_checklist_sets_the_guild_channel_as_the_channels_page_does() {
     let pick = |area: &str| {
         let mut core = core_from(settings().with_guild_channel(None));
         core.handle(
-            input(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t1"),
+            member_press(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t1"),
             now,
         );
-        core.handle(click("set:discord.guild_channel", &["777"], "b1"), now)
+        core.handle(
+            panel_press("set:discord.guild_channel", &["777"], "b1"),
+            now,
+        )
     };
     let from_overview = pick("overview");
     let from_page = pick("channels");

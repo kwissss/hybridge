@@ -13,10 +13,10 @@ fn id(id: u64) -> NonZeroU64 {
 // The format of the captured /g members output, with Steve and Alex added as members.
 const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
     "                             -- Guild Master --",
-    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
     "                             -- Member --",
     "[VIP] Steve ●  [VIP] Alex ●  ",
@@ -167,7 +167,7 @@ fn exempt_roles_set_in_the_panel_apply_at_once() {
     read_members(&mut core, now);
     super::panel::open(&mut core, now);
     let actions = core.handle(
-        super::panel::click("set:discord.nickname_exempt_roles", &["38"], "b1"),
+        super::panel::panel_press("set:discord.nickname_exempt_roles", &["38"], "b1"),
         now,
     );
     assert!(actions.contains(&read_roles(STEVE_MEMBER)), "{actions:?}");
@@ -197,7 +197,7 @@ fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
         [nickname(STEVE_MEMBER, None), nickname(ALEX_MEMBER, None)]
     );
     let page = super::panel::text(super::panel::panel_of(&core.handle(
-        super::panel::input("open:nicknames", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::member_press("open:nicknames", &[], &[ADMIN_ROLE], false, "t1"),
         later,
     )));
     assert!(

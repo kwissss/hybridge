@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::panel::{PANEL, click, linked_pages, open, panel_of};
+use super::panel::{PANEL, linked_pages, open, panel_of, panel_press};
 use super::*;
 
 // Every control of the page in its order: menus, and buttons in rows or sections. The last row
@@ -45,7 +45,7 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
         if links.contains_key(&page) {
             continue;
         }
-        let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
+        let shown = core.handle(panel_press(&format!("area:{page}"), &[], "b1"), now);
         let panel = panel_of(&shown);
         let back = back_of(panel).unwrap_or_else(|| panic!("{page} has no Back"));
         let prefix = format!("cfg:{PANEL}:area:");
@@ -100,7 +100,7 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
 fn access_has_only_the_role_menus_and_the_command_permissions_button() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let access = core.handle(click("area:access", &[], "b1"), now);
+    let access = core.handle(panel_press("area:access", &[], "b1"), now);
     assert_eq!(
         controls(panel_of(&access)),
         [
@@ -117,7 +117,7 @@ fn access_has_only_the_role_menus_and_the_command_permissions_button() {
 fn the_limits_page_has_the_daily_limits_and_the_approval_requests() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let limits = core.handle(click("area:limits", &[], "b1"), now);
+    let limits = core.handle(panel_press("area:limits", &[], "b1"), now);
     assert_eq!(
         controls(panel_of(&limits)),
         [
@@ -136,14 +136,14 @@ fn the_limits_page_has_the_daily_limits_and_the_approval_requests() {
 fn the_bridge_page_shows_the_account_the_connection_and_the_guild_on_their_own_lines() {
     let (mut core, now) = ranked_core_with(settings());
     open(&mut core, now);
-    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    let page = core.handle(panel_press("area:bridge_topic", &[], "b1"), now);
     let text = super::panel::text(panel_of(&page));
     assert!(
         text.starts_with(
             "## 🌉\u{2002}Bridge\n\
-            Bridge account **KRISTIAAAAAAAAAN**\n\
+            Bridge account **TIDEWATERRRRRRRR**\n\
             Connected to Hypixel\n\
-            Guild **TEST Guild Pls Ignore**\n"
+            Guild **Quiet Harbor Lanterns**\n"
         ),
         "{text}"
     );
@@ -154,12 +154,12 @@ fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
     let (mut core, now) = ranked_core_with(settings());
     core.handle(line(account_leaves::LEFT), now);
     open(&mut core, now);
-    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    let page = core.handle(panel_press("area:bridge_topic", &[], "b1"), now);
     let text = super::panel::text(panel_of(&page));
     assert!(
         text.starts_with(
             "## 🌉\u{2002}Bridge\n\
-            Bridge account **KRISTIAAAAAAAAAN**\n\
+            Bridge account **TIDEWATERRRRRRRR**\n\
             Connected to Hypixel\n\
             ### 🔑 Hypixel\n"
         ),
@@ -180,7 +180,7 @@ fn only_topics_and_their_sections_have_emojis_and_every_title_has_a_divider_unde
         if seen.contains(&page) || page == "overview" {
             continue;
         }
-        let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
+        let shown = core.handle(panel_press(&format!("area:{page}"), &[], "b1"), now);
         let panel = panel_of(&shown);
         let Some(Block::Text(title)) = panel.blocks.first() else {
             panic!("{page} has no title: {:?}", panel.blocks);
@@ -232,7 +232,7 @@ fn an_en_space_parts_each_topic_emoji_from_its_name() {
         ("chat_topic", "## 🗨️\u{2002}Chat\n"),
         ("bridge_topic", "## 🌉\u{2002}Bridge\n"),
     ] {
-        let page = core.handle(click(&format!("area:{topic}"), &[], "b1"), now);
+        let page = core.handle(panel_press(&format!("area:{topic}"), &[], "b1"), now);
         let text = super::panel::text(panel_of(&page));
         assert!(text.starts_with(title), "{text}");
     }
@@ -254,7 +254,7 @@ fn the_topic_sections_name_their_pages_in_a_few_words() {
 fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
     let (mut core, now) = ranked_core_with(settings());
     open(&mut core, now);
-    let chat = core.handle(click("area:chat_topic", &[], "b1"), now);
+    let chat = core.handle(panel_press("area:chat_topic", &[], "b1"), now);
     let chat = super::panel::text(panel_of(&chat));
     assert!(
         chat.contains("\n### 📨 Messages\nPrefix `!` · Links Pridge · Filtered 0 words\n"),
@@ -265,7 +265,7 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
         "{chat}"
     );
     let page = core.handle(
-        super::panel::input("open:messages", &[], &[ADMIN_ROLE], false, "t2"),
+        super::panel::member_press("open:messages", &[], &[ADMIN_ROLE], false, "t2"),
         now,
     );
     let text = super::panel::text(panel_of(&page));
@@ -298,7 +298,7 @@ fn without_a_notification_channel_the_chat_topic_names_the_guild_channel() {
     let (mut core, now) = ready_core_with(settings().with_notification_channel(None));
     open(&mut core, now);
     let chat = super::panel::text(panel_of(
-        &core.handle(click("area:chat_topic", &[], "b1"), now),
+        &core.handle(panel_press("area:chat_topic", &[], "b1"), now),
     ));
     assert!(chat.contains(" · Notifications <#42>"), "{chat}");
 }
@@ -308,7 +308,7 @@ fn one_filtered_word_shows_as_one_word_under_chat() {
     let (mut core, now) = ranked_core_with(settings().with_filtered_words(vec!["secret".into()]));
     open(&mut core, now);
     let chat = super::panel::text(panel_of(
-        &core.handle(click("area:chat_topic", &[], "b1"), now),
+        &core.handle(panel_press("area:chat_topic", &[], "b1"), now),
     ));
     assert!(chat.contains(" · Filtered 1 word\n"), "{chat}");
 }

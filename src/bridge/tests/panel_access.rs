@@ -1,11 +1,11 @@
-use super::panel::{PANEL, click, input, linked_pages, open, panel_of};
+use super::panel::{PANEL, linked_pages, member_press, open, panel_of, panel_press};
 use super::*;
 
 #[test]
 fn a_manager_of_another_server_cannot_open_the_panel() {
     let (mut core, now) = ready_core();
     core.handle(bot_access(BotAccess::default()), now);
-    let on_other = match input("open:overview", &[], &[], true, "t1") {
+    let on_other = match member_press("open:overview", &[], &[], true, "t1") {
         Event::SlashCommand(command) => Event::SlashCommand(SlashCommand {
             server: Some(OTHER_SERVER),
             ..command
@@ -51,7 +51,7 @@ fn a_form_does_not_keep_the_panel_open_past_its_token() {
     open(&mut core, now);
     // A form opened later and then dismissed sends nothing more.
     core.handle(
-        click("form:commands.prefix", &[], "b1"),
+        panel_press("form:commands.prefix", &[], "b1"),
         now + Duration::from_secs(540),
     );
     let closed = core.handle(Event::Tick, now + Duration::from_secs(600));
@@ -96,7 +96,8 @@ fn sections(actions: &[Action]) -> Vec<String> {
 #[test]
 fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
     let (mut core, now) = ready_core();
-    let officer = |control: &str, token: &str| input(control, &[], &[OFFICER_ROLE], false, token);
+    let officer =
+        |control: &str, token: &str| member_press(control, &[], &[OFFICER_ROLE], false, token);
     let overview = core.handle(officer("open:overview", "t1"), now);
     assert_eq!(
         sections(&overview),
@@ -125,7 +126,10 @@ fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
     );
     let chat = core.handle(officer(&format!("cfg:{PANEL}:area:chat_topic"), "b2"), now);
     assert_eq!(linked_pages(panel_of(&chat)), ["motd", "overview"]);
-    let by_admin = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t2"), now);
+    let by_admin = core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t2"),
+        now,
+    );
     assert_eq!(
         linked_pages(panel_of(&by_admin)),
         ["members_topic", "chat_topic", "bridge_topic"]
@@ -135,7 +139,8 @@ fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
 #[test]
 fn an_officer_cannot_open_or_use_an_admin_page() {
     let (mut core, now) = ready_core();
-    let officer = |control: &str, token: &str| input(control, &[], &[OFFICER_ROLE], false, token);
+    let officer =
+        |control: &str, token: &str| member_press(control, &[], &[OFFICER_ROLE], false, token);
     assert_eq!(
         refusal(&core.handle(officer("open:channels", "t0"), now)),
         "Only admins can change settings."
@@ -164,13 +169,13 @@ fn an_officer_cannot_open_or_use_an_admin_page() {
 #[test]
 fn a_member_without_a_staff_role_cannot_open_the_panel() {
     let (mut core, now) = ready_core();
-    let actions = core.handle(input("open:overview", &[], &[], false, "t1"), now);
+    let actions = core.handle(member_press("open:overview", &[], &[], false, "t1"), now);
     assert_eq!(refusal(&actions), "Only officers can use this page.");
     open(&mut core, now);
     let control = format!("cfg:{PANEL}:area:motd");
-    let actions = core.handle(input(&control, &[], &[], false, "b1"), now);
+    let actions = core.handle(member_press(&control, &[], &[], false, "b1"), now);
     assert_eq!(refusal(&actions), "Only officers can use this page.");
-    let actions = core.handle(input("cfg:reopen", &[], &[], false, "b2"), now);
+    let actions = core.handle(member_press("cfg:reopen", &[], &[], false, "b2"), now);
     assert_eq!(refusal(&actions), "Only officers can use this page.");
 }
 
@@ -178,7 +183,8 @@ fn a_member_without_a_staff_role_cannot_open_the_panel() {
 fn open_again_on_a_closed_panel_opens_the_overview_in_its_place() {
     // A fresh core holds no open panel, as after a restart.
     let (mut core, now) = ready_core();
-    let officer = |control: &str, token: &str| input(control, &[], &[OFFICER_ROLE], false, token);
+    let officer =
+        |control: &str, token: &str| member_press(control, &[], &[OFFICER_ROLE], false, token);
     // The press's interaction ID names the new panel.
     let pages = |actions: &[Action]| -> Vec<String> {
         panel_of(actions)
@@ -212,9 +218,9 @@ fn open_again_on_a_closed_panel_opens_the_overview_in_its_place() {
 fn a_stop_closes_every_open_panel() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    core.handle(click("toggle:discord.sync_nicknames", &[], "b1"), now);
+    core.handle(panel_press("toggle:discord.sync_nicknames", &[], "b1"), now);
     let stop = core.handle(
-        Event::ShuttingDown("sigterm"),
+        Event::ShuttingDown(StopReason::Sigterm),
         now + Duration::from_secs(60),
     );
     let closed: Vec<(&str, String)> = stop
@@ -242,7 +248,7 @@ fn a_stop_closes_every_open_panel() {
 fn config_without_an_area_opens_the_overview() {
     let (mut core, now) = ready_core();
     let Event::SlashCommand(command) =
-        input("open:members_topic", &[], &[OFFICER_ROLE], false, "t1")
+        member_press("open:members_topic", &[], &[OFFICER_ROLE], false, "t1")
     else {
         unreachable!()
     };

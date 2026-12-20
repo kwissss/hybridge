@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::approvals::PendingApproval;
-use super::guild::{self, Guild, GuildInput, RankChange, Second};
+use super::guild::{self, Credited, Guild, GuildInput, RankChange, Second};
 use super::guild_command::{officer, plain};
 use crate::bridge::bridge_account::Accept;
 use crate::bridge::cards::{RED, YELLOW};
@@ -32,7 +32,7 @@ const INVITATION: Definition = Definition {
         "Make the bridge account join the guild that invited it",
         &[PLAYER],
         Guild {
-            credit: false,
+            credit: Credited::Nobody,
             done: Some("Invitation accepted"),
             ..plain("g accept", guild::accept_line, guild::joined)
         },
@@ -150,7 +150,7 @@ impl Core {
             return refuse(self, reply, "The reason is too long.");
         }
         let question = guild.question.map(|question| question(&player, &second));
-        let work = match guild.rank == Some(RankChange::OnJoining) {
+        let work = match guild.invites {
             true => Work::Invite { line, rank: None },
             false => Work::InGame(line),
         };

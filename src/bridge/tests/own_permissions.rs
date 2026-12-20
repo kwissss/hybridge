@@ -1,7 +1,7 @@
 use super::auto_accept::{NO_INVITES, accepts, auto_accept, steve_requests};
 use super::feature_permissions::page;
 use super::join_requests::REQUEST;
-use super::panel::{click, text};
+use super::panel::{panel_press, text};
 use super::*;
 
 const READ: &str = "g mypermissions";
@@ -32,7 +32,7 @@ fn reads(actions: &[Action]) -> bool {
 // The account logged in, and the member list showed it in a guild.
 fn in_guild(start: impl Start) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let listed = feed_online_list(&mut core, now);
     let sent = sends_over_time(&mut core, listed, now);
     (core, now + Duration::from_secs(6), sent)
@@ -53,7 +53,7 @@ pub(super) fn read_sent() -> Action {
 #[test]
 fn the_bridge_reads_its_permissions_once_the_member_list_shows_it_in_a_guild() {
     let (mut core, now) = connected_core();
-    let mut actions = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    let mut actions = core.handle(account_login("TIDEWATERRRRRRRR"), now);
     actions.extend(core.handle(line(ONLINE_LINE_BACK), now));
     assert!(!reads(&sends_over_time(&mut core, actions, now)));
     let later = now + Duration::from_secs(6);
@@ -154,7 +154,7 @@ fn a_read_that_lists_a_refused_permission_turns_its_feature_on_and_other_answers
 #[test]
 fn check_again_reads_the_permissions() {
     let (mut core, now) = refused();
-    let pressed = core.handle(click("check_again:joining", &[], "b1"), now);
+    let pressed = core.handle(panel_press("check_again:joining", &[], "b1"), now);
     assert!(reads(&sends_over_time(&mut core, pressed, now)));
 }
 

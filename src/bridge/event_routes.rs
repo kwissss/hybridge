@@ -10,11 +10,11 @@ impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
             Event::ChatLine(ChatText { text, colors }) => {
-                let Some(line) = ClassifiedLine::new(&text, &colors) else {
-                    self.trace.received = Some("empty");
+                let line = ClassifiedLine::new(&text, &colors);
+                self.trace.received = Some(line_kind(line.as_ref()));
+                let Some(line) = line else {
                     return vec![];
                 };
-                self.trace.received = Some(line_kind(&line));
                 if self.motd.login_line(&line) {
                     return vec![];
                 }

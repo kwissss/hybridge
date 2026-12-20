@@ -27,7 +27,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
             embeds_to(
                 OFFICER_CHANNEL,
                 vec![embed(
-                    "KRISTIAAAAAAAAAN",
+                    "TIDEWATERRRRRRRR",
                     GRAY,
                     &[&format!(
                         "Hypixel connected, Discord connected, up 5s, version {VERSION}."
@@ -181,7 +181,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
             "{:?}",
             embeds_to(
                 GUILD_CHANNEL,
-                vec![embed("KRISTIAAAAAAAAAN", GRAY, &[answer])]
+                vec![embed("TIDEWATERRRRRRRR", GRAY, &[answer])]
             )
         )]
     );

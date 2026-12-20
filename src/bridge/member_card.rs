@@ -172,11 +172,11 @@ fn ban_text(ban: &Ban) -> String {
 }
 
 impl Core {
-    pub(super) fn member_picked(&mut self, panel: NonZeroU64, uuid: PlayerUuid, input: &Press) {
+    pub(super) fn member_picked(&mut self, panel: NonZeroU64, uuid: PlayerUuid, press: &Press) {
         let card = ShownCard {
-            id: input.interaction.id,
+            id: press.interaction.id,
             uuid,
-            roles: input.roles.clone(),
+            roles: press.roles.clone(),
             line: None,
             asks: None,
         };
@@ -307,7 +307,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &Press,
+        press: &Press,
         now: Instant,
     ) -> Option<Answer> {
         if action == "back" {
@@ -328,22 +328,22 @@ impl Core {
         let Some(shown) = shown else {
             return Some(Answer::Redraw(vec![]));
         };
-        shown.roles = input.roles.clone();
+        shown.roles = press.roles.clone();
         let card = shown.id;
         let reply = Reply::Card {
-            interaction: input.interaction.clone(),
+            interaction: press.interaction.clone(),
             panel,
             card,
         };
-        let asker = Asker::command(input.user, input.name.clone(), input.roles.clone());
+        let asker = Asker::command(press.user, press.name.clone(), press.roles.clone());
         Some(match control {
-            CardControl::Act(name, _) => self.card_button_pressed(panel, name, asker, reply, now),
+            CardControl::Act(name, _) => self.card_action_pressed(panel, name, asker, reply, now),
             CardControl::Run(name, _) => {
                 match ACTIONS.iter().find(|action| action.definition.name == name) {
                     Some(action) => {
                         let player = self.card_player(&self.members.cards[&panel]);
                         let mut arguments = vec![player.plain().to_string()];
-                        arguments.extend(input.values.iter().cloned());
+                        arguments.extend(press.values.iter().cloned());
                         self.run_from_card(panel, action.definition, arguments, asker, reply, now)
                     }
                     None => Answer::Redraw(vec![]),
@@ -353,7 +353,7 @@ impl Core {
                 Some((request, _)) => {
                     let form = CardControl::Check(id).control().id(panel);
                     Answer::Reply(vec![Action::Respond {
-                        interaction: input.interaction.clone(),
+                        interaction: press.interaction.clone(),
                         response: check_modal(form, request),
                     }])
                 }
@@ -361,13 +361,13 @@ impl Core {
             },
             CardControl::Cancel(id) => self.cancel_on_card(panel, id),
             CardControl::Check(id) => {
-                let value = input.values.first().map_or("", String::as_str);
+                let value = press.values.first().map_or("", String::as_str);
                 self.check_on_card(panel, id, value, reply, now)
             }
         })
     }
 
-    fn card_button_pressed(
+    fn card_action_pressed(
         &mut self,
         panel: NonZeroU64,
         name: &str,

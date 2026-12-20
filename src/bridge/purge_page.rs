@@ -21,7 +21,9 @@ pub(super) static PAGE: Page = Page {
         button: "Open",
     }),
     opened: |core, _, now| core.read_guild_data(now),
-    control: |core, click| core.purge_control(click.panel, click.action, click.input, click.now),
+    control: |core, pressed| {
+        core.purge_control(pressed.panel, pressed.action, pressed.press, pressed.now)
+    },
     closed: |core, panel| core.purge_closed(panel),
     // A running purge goes on after the panel leaves the page, so its Back leads above the page.
     back: |core, _| match (&core.purge.run, &core.purge.review) {
@@ -102,14 +104,14 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &Press,
+        press: &Press,
         now: Instant,
     ) -> Answer {
         if let Some(rank) = action.strip_prefix("protect:") {
             let mut ranks = self.settings.protected_ranks().to_vec();
             self.toggle_rank(&mut ranks, &rank.into(), |rank| rank, |rank| rank);
             let new = SettingValue::RankList(ranks);
-            return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, input, now));
+            return Answer::Redraw(self.change(panel, Key::ProtectedRanks, new, press, now));
         }
         if let Some(review) = self.purge.review.as_mut()
             && let Some(page) = Paging::new(review.members.len(), review.page).turned(action)
@@ -133,7 +135,7 @@ impl Core {
                 Answer::Redraw(vec![])
             }
             "kick" if !self.connections.minecraft() => Answer::Refusal(NOT_CONNECTED.into()),
-            "kick" => Answer::Redraw(self.start_purge(panel, Asker::on_panel(input), now)),
+            "kick" => Answer::Redraw(self.start_purge(panel, Asker::on_panel(press), now)),
             "stop" => {
                 self.stop_purge("Stopped.");
                 Answer::Redraw(vec![])

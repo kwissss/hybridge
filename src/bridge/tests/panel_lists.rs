@@ -1,6 +1,6 @@
 use super::auto_ranks::rule;
 use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_opens};
-use super::panel::{click, input, panel_of, text};
+use super::panel::{member_press, panel_of, panel_press, text};
 use super::player_directory::guild_with;
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::*;
@@ -32,7 +32,7 @@ fn rows(above: Vec<Event>, count: usize) -> Vec<Event> {
 fn guild_master() -> Vec<Event> {
     vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
     ]
 }
 
@@ -87,10 +87,10 @@ fn id_of<'a>(panel: &'a Panel, label: &str) -> &'a str {
 }
 
 fn press(core: &mut Core, id: &str, now: Instant, token: &str) -> Panel {
-    panel_in(&core.handle(input(id, &[], &[ADMIN_ROLE], false, token), now))
+    panel_in(&core.handle(member_press(id, &[], &[ADMIN_ROLE], false, token), now))
 }
 
-// A list of `count` rows on its first page, and the time to click on.
+// A list of `count` rows on its first page, and the time to press on.
 type List = fn(usize) -> (Core, Instant, Panel);
 
 fn members_list(count: usize) -> (Core, Instant, Panel) {
@@ -107,7 +107,7 @@ fn purge_list(count: usize) -> (Core, Instant, Panel) {
         (stay(Some(30), None), seen(count)),
         rows(guild_master(), count),
     );
-    let first = panel_in(&core.handle(click("purge:review", &[], "b1"), later));
+    let first = panel_in(&core.handle(panel_press("purge:review", &[], "b1"), later));
     (core, later, first)
 }
 
@@ -122,7 +122,7 @@ fn auto_ranks_list(count: usize) -> (Core, Instant, Panel) {
     };
     let (mut core, now) = ready_core_with((settings(), kept));
     let opened = core.handle(
-        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
@@ -138,7 +138,7 @@ fn auto_ranks_list(count: usize) -> (Core, Instant, Panel) {
         fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild_with(&experience)),
         later,
     );
-    let first = panel_in(&core.handle(click("auto_ranks:save", &[], "b1"), later));
+    let first = panel_in(&core.handle(panel_press("auto_ranks:save", &[], "b1"), later));
     (core, later, first)
 }
 
@@ -270,8 +270,11 @@ fn a_list_of_sections_names_the_rest_that_does_not_fit() {
         player_names,
         ..Kept::default()
     });
-    let page =
-        panel_of(&core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "t1"), now)).clone();
+    let page = panel_of(&core.handle(
+        member_press("open:bans", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    ))
+    .clone();
     assert_eq!(sections(&page), 9);
     assert!(
         text(&page)
@@ -292,7 +295,7 @@ fn a_list_of_sections_names_the_rest_that_does_not_fit() {
         },
     ));
     let page = panel_of(&core.handle(
-        input("open:joining", &[], &[OFFICER_ROLE], false, "t1"),
+        member_press("open:joining", &[], &[OFFICER_ROLE], false, "t1"),
         now,
     ))
     .clone();

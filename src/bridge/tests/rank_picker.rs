@@ -1,7 +1,7 @@
 use super::auto_ranks::{members, rule};
 use super::invite_ranks::ranked_guild;
 use super::members_page::{feed, four_members};
-use super::panel::{click, panel_of, text};
+use super::panel::{panel_of, panel_press, text};
 use super::purge::{admin_opens, buttons};
 use super::setting_entries::audits;
 use super::*;
@@ -22,8 +22,8 @@ pub(super) fn ranks_read_from(start: impl Start, list: Vec<Event>) -> (Core, Ins
 
 // The options of the rank ceiling menu for role 30, as (label, value).
 fn ceiling_menu(core: &mut Core, now: Instant) -> Option<(Vec<(String, String)>, String)> {
-    core.handle(click("area:permissions", &[], "c1"), now);
-    let picked = core.handle(click("permissions:role", &["30"], "c2"), now);
+    core.handle(panel_press("area:permissions", &[], "c1"), now);
+    let picked = core.handle(panel_press("permissions:role", &["30"], "c2"), now);
     panel_of(&picked)
         .blocks
         .iter()
@@ -56,7 +56,7 @@ fn role(id: u64) -> NonZeroU64 {
 #[test]
 fn a_protected_rank_in_another_case_shows_once_as_chosen_and_its_button_removes_it() {
     let (mut core, now) = ranks_read(settings().with_protected_ranks(vec!["officer".into()]));
-    let page = core.handle(click("area:purge", &[], "b1"), now);
+    let page = core.handle(panel_press("area:purge", &[], "b1"), now);
     assert_eq!(
         rank_buttons(panel_of(&page), ":protect:"),
         [
@@ -65,12 +65,12 @@ fn a_protected_rank_in_another_case_shows_once_as_chosen_and_its_button_removes_
             ("Member", Style::Secondary)
         ]
     );
-    let actions = core.handle(click("purge:protect:Officer", &[], "b2"), now);
+    let actions = core.handle(panel_press("purge:protect:Officer", &[], "b2"), now);
     assert_eq!(
         audits(&actions),
         ["Protected ranks · Members › Purge\n**Before:** officer\n**After:** none"]
     );
-    let actions = core.handle(click("purge:protect:member", &[], "b3"), now);
+    let actions = core.handle(panel_press("purge:protect:member", &[], "b3"), now);
     assert_eq!(
         audits(&actions),
         ["Protected ranks · Members › Purge\n**Before:** none\n**After:** Member"]
@@ -81,7 +81,7 @@ fn a_protected_rank_in_another_case_shows_once_as_chosen_and_its_button_removes_
 fn a_rank_role_in_another_case_shows_once_and_a_new_role_replaces_it() {
     let start = settings().with_rank_roles(vec![("officer".into(), role(5))]);
     let (mut core, now) = ranks_read(start);
-    let page = core.handle(click("area:rank_roles", &[], "b1"), now);
+    let page = core.handle(panel_press("area:rank_roles", &[], "b1"), now);
     let menus: Vec<(&str, &[NonZeroU64])> = panel_of(&page)
         .blocks
         .iter()
@@ -104,7 +104,7 @@ fn a_rank_role_in_another_case_shows_once_and_a_new_role_replaces_it() {
             ("Role for Member", &[][..]),
         ]
     );
-    let actions = core.handle(click("rank:Officer", &["6"], "b2"), now);
+    let actions = core.handle(panel_press("rank:Officer", &["6"], "b2"), now);
     assert_eq!(
         audits(&actions),
         [
@@ -124,7 +124,7 @@ fn the_roles_summary_counts_a_rank_role_from_a_variable_in_another_case() {
             },
         )]);
     let (mut core, now) = ranks_read(start);
-    let topic = core.handle(click("area:members_topic", &[], "b1"), now);
+    let topic = core.handle(panel_press("area:members_topic", &[], "b1"), now);
     let shown = text(panel_of(&topic));
     assert!(shown.contains(" · Ranks 1 of 3\n"), "{shown}");
 }
@@ -160,12 +160,12 @@ fn a_rank_rule_in_another_case_shows_once_as_chosen_and_its_button_removes_it() 
         members(vec![rule("member", None, Some(30), None)]),
     );
     let (mut core, now) = ranks_read(start);
-    let page = core.handle(click("area:auto_ranks", &[], "b1"), now);
+    let page = core.handle(panel_press("area:auto_ranks", &[], "b1"), now);
     assert_eq!(
         rank_buttons(panel_of(&page), ":choose:"),
         [("Officer", Style::Secondary), ("Member", Style::Success)]
     );
-    let actions = core.handle(click("auto_ranks:choose:Member", &[], "b2"), now);
+    let actions = core.handle(panel_press("auto_ranks:choose:Member", &[], "b2"), now);
     assert_eq!(
         rank_buttons(panel_of(&actions), ":choose:"),
         [("Officer", Style::Secondary), ("Member", Style::Secondary)]
@@ -178,11 +178,11 @@ fn while_offline_the_rank_pages_wait_for_the_connection() {
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let purge = text(panel_of(&admin_opens(&mut core, now)));
     let auto_ranks = text(panel_of(
-        &core.handle(click("area:auto_ranks", &[], "b1"), now),
+        &core.handle(panel_press("area:auto_ranks", &[], "b1"), now),
     ));
-    core.handle(click("area:permissions", &[], "b2"), now);
+    core.handle(panel_press("area:permissions", &[], "b2"), now);
     let permissions = text(panel_of(
-        &core.handle(click("permissions:role", &["30"], "b3"), now),
+        &core.handle(panel_press("permissions:role", &["30"], "b3"), now),
     ));
     for shown in [purge, auto_ranks, permissions] {
         assert!(
@@ -203,7 +203,7 @@ fn the_permissions_and_automatic_ranks_pages_offer_only_ranks_below_the_bridge_a
         ("Senior Member", Style::Secondary),
         ("Member", Style::Secondary),
     ];
-    let auto_ranks = core.handle(click("area:auto_ranks", &[], "b2"), now);
+    let auto_ranks = core.handle(panel_press("area:auto_ranks", &[], "b2"), now);
     assert_eq!(rank_buttons(panel_of(&auto_ranks), ":choose:"), below);
     assert_eq!(
         ceiling_menu(&mut core, now),
@@ -223,7 +223,7 @@ fn the_permissions_and_automatic_ranks_pages_offer_only_ranks_below_the_bridge_a
 #[test]
 fn rank_roles_offer_every_rank_with_guild_master() {
     let (mut core, now) = ranks_read_from(settings(), ranked_guild());
-    let page = core.handle(click("area:rank_roles", &[], "b1"), now);
+    let page = core.handle(panel_press("area:rank_roles", &[], "b1"), now);
     let menus: Vec<&str> = panel_of(&page)
         .blocks
         .iter()
@@ -261,7 +261,7 @@ fn a_stored_rank_that_is_no_longer_offered_still_shows_as_chosen() {
     };
     let start = settings().with_protected_ranks(vec!["Elder".into()]);
     let (mut core, now) = ranks_read_from((start, kept), ranked_guild());
-    let purge = core.handle(click("area:purge", &[], "b1"), now);
+    let purge = core.handle(panel_press("area:purge", &[], "b1"), now);
     assert_eq!(
         rank_buttons(panel_of(&purge), ":protect:"),
         [

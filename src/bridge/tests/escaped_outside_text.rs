@@ -11,7 +11,7 @@ const GUILD: &str = "_Ember_Fall_";
 fn online_list(guild: &str, rank: &str) -> Vec<String> {
     let mut lines: Vec<String> = ONLINE_LIST[..5]
         .iter()
-        .map(|text| text.replace("TEST Guild Pls Ignore", guild))
+        .map(|text| text.replace("Quiet Harbor Lanterns", guild))
         .collect();
     lines.extend([
         String::new(),
@@ -78,7 +78,7 @@ fn a_waitlist_offer_escapes_the_guilds_name_but_not_in_its_command() {
     let info = info("Members: 124/125")
         .into_iter()
         .map(|event| match event {
-            Event::ChatLine(chat) => line(&chat.text.replace("TEST Guild Pls Ignore", GUILD)),
+            Event::ChatLine(chat) => line(&chat.text.replace("Quiet Harbor Lanterns", GUILD)),
             event => event,
         });
     let dm = offers::feed(&mut core, info.collect(), now);
@@ -97,7 +97,7 @@ fn the_online_answer_escapes_the_rank_on_discord_only() {
         slash.arguments = vec!["Top_Dog".into(), String::new()];
     }
     core.handle(online, now);
-    let actions = feed_list(&mut core, "TEST Guild Pls Ignore", "Top_Dog", after(now, 1));
+    let actions = feed_list(&mut core, "Quiet Harbor Lanterns", "Top_Dog", after(now, 1));
     assert!(
         shows(&actions, "**Top\\_Dog**\n`[MVP] Steve`"),
         "{actions:?}"

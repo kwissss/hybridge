@@ -24,7 +24,9 @@ pub(super) static PAGE: Page = Page {
         button: "Open",
     }),
     opened: |core, panel, now| core.members_opened(panel, now),
-    control: |core, click| core.members_control(click.panel, click.action, click.input, click.now),
+    control: |core, pressed| {
+        core.members_control(pressed.panel, pressed.action, pressed.press, pressed.now)
+    },
     closed: |core, panel| core.members_closed(panel),
     back: |core, panel| core.card_back(panel),
     ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
@@ -59,17 +61,17 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &Press,
+        press: &Press,
         now: Instant,
     ) -> Answer {
-        if let Some(answer) = self.card_control(panel, action, input, now) {
+        if let Some(answer) = self.card_control(panel, action, press, now) {
             return answer;
         }
         if action == "card" || action == "match" {
-            let value = input.values.first().map(String::as_str).unwrap_or_default();
+            let value = press.values.first().map(String::as_str).unwrap_or_default();
             return match PlayerUuid::parse(value) {
-                Some(uuid) => self.pick_member(panel, Some(uuid), value, input),
-                None if valid_player_name(value) => self.pick_member(panel, None, value, input),
+                Some(uuid) => self.pick_member(panel, Some(uuid), value, press),
+                None if valid_player_name(value) => self.pick_member(panel, None, value, press),
                 None => Answer::Redraw(vec![]),
             };
         }
@@ -87,11 +89,11 @@ impl Core {
             });
         }
         if action == "found" {
-            let part = input.values.first().map_or("", |value| value.trim());
+            let part = press.values.first().map_or("", |value| value.trim());
             if let [member] = self.matching(part).as_slice() {
                 let (uuid, player) = (member.uuid, member.name.plain().to_string());
                 self.members.found.remove(&panel);
-                return self.pick_member(panel, uuid, &player, input);
+                return self.pick_member(panel, uuid, &player, press);
             }
             self.members.found.insert(panel, part.into());
         }
@@ -108,11 +110,11 @@ impl Core {
         panel: NonZeroU64,
         uuid: Option<PlayerUuid>,
         name: &str,
-        input: &Press,
+        press: &Press,
     ) -> Answer {
         match uuid {
             Some(uuid) => {
-                self.member_picked(panel, uuid, input);
+                self.member_picked(panel, uuid, press);
                 Answer::Redraw(vec![])
             }
             None => Answer::Refusal(format!(

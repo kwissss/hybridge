@@ -5,12 +5,10 @@ use std::time::{Duration, Instant};
 use super::audit_entries::moderation_entry;
 use super::discord_text::OutsideText;
 
-use super::chat_line::ClassifiedLine;
-use super::commands::guild;
+use super::commands::{Definition, guild};
 use super::directory::Player;
-use super::game_permissions::GamePermission;
 use super::officer_actions::{Lookup, OfficerAction, Work};
-use super::runner::{GuildCommand, Outcome, entry_reply};
+use super::runner::{EntryCommand, Outcome};
 use super::{Action, Core, Part, PlayerUuid, Rank};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,
@@ -121,13 +119,14 @@ impl Core {
             return Some((None, self.save_invites(now)));
         }
         if let Some(rank) = &invite.rank {
-            self.run_in_game(InviteRank {
-                line: self.guild_line(&guild::SETRANK, player, rank.as_str()),
+            let line = self.guild_line(&guild::SETRANK, player, rank.as_str());
+            let given = InviteRank {
                 player: player.into(),
                 uuid,
                 officer: invite.officer,
                 rank: rank.clone(),
-            });
+            };
+            self.run_in_game(line, given);
         }
         Some((Some(invite), self.save_invites(now)))
     }
@@ -135,33 +134,19 @@ impl Core {
 
 // The rank of an officer's invite, once the player joined.
 struct InviteRank {
-    line: String,
     player: String,
     uuid: PlayerUuid,
     officer: NonZeroU64,
     rank: Rank,
 }
 
-impl GuildCommand for InviteRank {
-    fn line(&self) -> String {
-        self.line.clone()
+impl EntryCommand for InviteRank {
+    fn definition(&self) -> &'static Definition {
+        &guild::SETRANK
     }
 
-    fn kind(&self) -> &'static str {
-        guild::of(&guild::SETRANK).kind
-    }
-
-    fn read(
-        &self,
-        line: &ClassifiedLine,
-        account: Option<&str>,
-        own_join: bool,
-    ) -> Option<Outcome> {
-        entry_reply(&guild::SETRANK, &self.player, line, account, own_join)
-    }
-
-    fn permission(&self) -> Option<GamePermission> {
-        guild::of(&guild::SETRANK).permission
+    fn player(&self) -> &str {
+        &self.player
     }
 
     // A failed rank leaves the player at the guild's default rank, which an officer fixes by

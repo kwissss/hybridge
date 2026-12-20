@@ -19,7 +19,7 @@ fn kicked() -> Event {
 }
 
 // Captured on 2026-12-19: what Hypixel shows the Guild Master after /g disband and /g confirm.
-pub(super) const DISBANDED: &str = "[VIP+] KRISTIAAAAAAAAAN disbanded the guild.";
+pub(super) const DISBANDED: &str = "[VIP+] TIDEWATERRRRRRRR disbanded the guild.";
 
 // The member list showed the account in a guild.
 fn in_guild_core() -> (Core, Instant) {
@@ -30,7 +30,7 @@ fn outside_alert(reply: &str) -> Action {
     alert(
         AlertKind::OutsideGuild,
         &format!(
-            "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite KRISTIAAAAAAAAAN to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
+            "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite TIDEWATERRRRRRRR to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
         ),
         RED,
     )
@@ -42,7 +42,7 @@ fn the_accounts_own_leave_or_kick_puts_it_outside_a_guild_at_once() {
         (line(LEFT), LEFT),
         (
             line(DISBANDED),
-            "[VIP+] KRISTIAAAAAAAAAN disbanded the guild.",
+            "[VIP+] TIDEWATERRRRRRRR disbanded the guild.",
         ),
         (
             kicked(),
@@ -87,6 +87,8 @@ fn the_reason_of_the_accounts_own_kick_shows_as_typed_in_the_alert() {
             "[click](https://example.com)",
             "\\[click](https://example.com)",
         ),
+        // Only the bracket that opens the masked link takes an escape.
+        ("[VIP] Steve [a](b)", "[VIP] Steve \\[a](b)"),
     ] {
         let (mut core, now) = in_guild_core();
         let kick = format!("You were kicked from the guild by Alice for reason '{reason}'.");

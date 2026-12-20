@@ -1,12 +1,12 @@
 use super::member_card::{facts, page_open, selects};
-use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_clicks, officer_opens};
-use super::panel::{PANEL, input, labels, panel_of, text};
+use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_opens, officer_presses};
+use super::panel::{PANEL, labels, member_press, panel_of, text};
 use super::*;
 use crate::bridge::components::{COMPONENTS, component_count};
 
 fn finds(core: &mut Core, name: &str, now: Instant) -> Vec<Action> {
     core.handle(
-        input(
+        member_press(
             &format!("cfg:{PANEL}:members:found"),
             &[name],
             &[OFFICER_ROLE],
@@ -48,10 +48,10 @@ fn results(panel: &Panel) -> (String, Vec<(String, String)>) {
 #[test]
 fn find_a_member_asks_for_a_name() {
     let (mut core, later) = page_open();
-    let page = officer_clicks(&mut core, "members:prev", later);
+    let page = officer_presses(&mut core, "members:prev", later);
     assert_eq!(labels(panel_of(&page)), ["Find a member", "Back"]);
     assert_eq!(
-        officer_clicks(&mut core, "members:find", later),
+        officer_presses(&mut core, "members:find", later),
         [Action::PanelRespond {
             interaction: Interaction {
                 id: NonZeroU64::new(901).unwrap(),
@@ -90,16 +90,16 @@ fn a_name_that_several_members_have_shows_a_menu_of_them() {
         (
             "2 members match \"a\".".into(),
             vec![
-                ("KRISTIAAAAAAAAAN".into(), BRIDGE_ACCOUNT.to_string()),
+                ("TIDEWATERRRRRRRR".into(), BRIDGE_ACCOUNT.to_string()),
                 ("Alex".into(), ALEX.to_string()),
             ]
         )
     );
     // The results stay while the page redraws.
-    let page = officer_clicks(&mut core, "members:prev", later);
+    let page = officer_presses(&mut core, "members:prev", later);
     assert_eq!(results(panel_of(&page)).0, "2 members match \"a\".");
     let picked = core.handle(
-        input(
+        member_press(
             &format!("cfg:{PANEL}:members:match"),
             &[ALEX.as_str()],
             &[OFFICER_ROLE],
@@ -113,7 +113,7 @@ fn a_name_that_several_members_have_shows_a_menu_of_them() {
         "## Alex\nRank **Member**\n⚫ Seen <t:1690000000:R>\nNot linked"
     );
     // Back leads to the list with the results that the viewer left.
-    let back = officer_clicks(&mut core, "members:back", later);
+    let back = officer_presses(&mut core, "members:back", later);
     assert_eq!(results(panel_of(&back)).0, "2 members match \"a\".");
 }
 
@@ -123,7 +123,7 @@ fn one_match_left_reads_in_the_singular() {
     let (mut core, later) = page_open();
     finds(&mut core, "a", later);
     core.handle(line("[MVP+] Alex left the guild!"), later);
-    let page = officer_clicks(&mut core, "members:prev", later);
+    let page = officer_presses(&mut core, "members:prev", later);
     assert_eq!(results(panel_of(&page)).0, "1 member matches \"a\".");
 }
 
@@ -143,14 +143,17 @@ fn a_name_that_no_member_has_says_so() {
 fn more_matches_than_a_menu_holds_say_how_many_more() {
     let (mut core, now) = ready_core();
     // An admin's page also shows its setting, so it is the largest form of the page.
-    let opened = core.handle(input("open:members", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let opened = core.handle(
+        member_press("open:members", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
     sends_over_time(&mut core, opened, now);
     let mut list = vec![line("                             -- Member --")];
     list.extend((1..=30).map(|n| listed(&format!("[VIP] Player_{n:02} ●  "), &[false])));
     let later = now + Duration::from_secs(6);
     feed(&mut core, list_of(list), later);
     let found = core.handle(
-        input(
+        member_press(
             &format!("cfg:{PANEL}:members:found"),
             &["player"],
             &[ADMIN_ROLE],

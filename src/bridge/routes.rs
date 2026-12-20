@@ -20,7 +20,7 @@ impl Core {
         if let Some(server) = press.server
             && is_panel_control(&id)
         {
-            return self.panel_input(press, server, now);
+            return self.panel_press(press, server, now);
         }
         // The form opens from a confirmation button, which passed the server check.
         if let Some(confirmation) = check_form(&id) {

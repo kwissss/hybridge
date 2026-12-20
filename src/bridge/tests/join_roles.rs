@@ -162,7 +162,7 @@ fn join_roles_set_in_the_panel_go_to_linked_members_in_the_guild() {
     read_members(&mut core, now);
     super::panel::open(&mut core, now);
     let actions = core.handle(
-        super::panel::click("set:discord.join_roles", &["36"], "b1"),
+        super::panel::panel_press("set:discord.join_roles", &["36"], "b1"),
         now,
     );
     assert!(

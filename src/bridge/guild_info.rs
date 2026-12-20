@@ -19,10 +19,6 @@ pub(super) enum GuildInfoRead {
 }
 
 impl GuildRead for GuildInfoRead {
-    fn line(&self) -> String {
-        INFO_LINE.into()
-    }
-
     fn kind(&self) -> &'static str {
         INFO_LINE
     }
@@ -35,7 +31,7 @@ impl GuildRead for GuildInfoRead {
     ) -> Vec<Action> {
         let lines = answer.as_ref().map(Answer::lines);
         if let Some(lines) = &lines {
-            core.guild_info_shown(lines);
+            core.shown_guild.informed(lines);
         }
         match *self {
             GuildInfoRead::Overview => vec![],
@@ -44,11 +40,5 @@ impl GuildRead for GuildInfoRead {
                 core.leave_guild_named(leave, reply, lines.is_some(), now)
             }
         }
-    }
-}
-
-impl Core {
-    pub(super) fn guild_info_shown(&mut self, lines: &[&str]) {
-        self.shown_guild.informed(lines);
     }
 }

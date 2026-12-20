@@ -1,5 +1,6 @@
 use super::guild::Reply;
-use crate::bridge::chat_line::{self, ClassifiedLine};
+use crate::bridge::chat_line;
+use crate::bridge::runner::ReplyLine;
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
 const COMMAND_REJECTIONS: [&str; 34] = [
@@ -65,18 +66,16 @@ pub(in crate::bridge) fn rejects(line: &str) -> bool {
 pub(in crate::bridge) fn answer(
     succeeded: fn(&Reply) -> bool,
     player: &str,
-    line: &ClassifiedLine,
-    bridge_account: Option<&str>,
-    own_join: bool,
+    line: &ReplyLine,
 ) -> Option<(String, bool)> {
-    for part in line.parts().filter(|part| !part.contains(':')) {
-        let by_bridge = bridge_account.is_some_and(|account| mentions_player(part, account));
+    for part in line.line.parts().filter(|part| !part.contains(':')) {
+        let by_bridge = (line.account).is_some_and(|account| mentions_player(part, account));
         let reply = Reply {
             line: part,
             player,
             by_bridge,
-            chat: line.chat.as_ref(),
-            own_join,
+            chat: line.line.chat.as_ref(),
+            own_join: line.own_join,
         };
         if succeeded(&reply) {
             // A reply in guild chat, such as slow chat's, keeps only its text.

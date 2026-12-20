@@ -330,11 +330,11 @@ fn known(mut action: Action, uuid: PlayerUuid) -> Action {
 }
 
 // The bridge account's own line in guild chat, which shows that it is in a guild.
-const ONLINE_LINE_BACK: &str = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
+const ONLINE_LINE_BACK: &str = "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: The bridge is online.";
 
 // Shaped like a join notification captured on 2026-12-19, with the bridge account as the
 // player.
-const ACCOUNT_JOINED: &str = "[VIP+] KRISTIAAAAAAAAAN joined the guild!";
+const ACCOUNT_JOINED: &str = "[VIP+] TIDEWATERRRRRRRR joined the guild!";
 
 const MC_GREEN: u32 = 0x55FF55;
 
@@ -403,10 +403,10 @@ const ONLINE_QUERY: &str = "g online";
 // Captured from the bridge account's /g online in the test guild.
 const ONLINE_LIST: [&str; 10] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
     "                             -- Guild Master --",
-    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
     "Total Members: 1",
     "Online Members: 1",

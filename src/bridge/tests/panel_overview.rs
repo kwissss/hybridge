@@ -1,4 +1,4 @@
-use super::panel::{click, input, open, panel_of, text};
+use super::panel::{member_press, open, panel_of, panel_press, text};
 use super::*;
 
 #[test]
@@ -10,16 +10,16 @@ fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
         Some(Block::Divider { big: true })
     ));
     for prefix in ["a", "b", "c", "d", "e", "f"] {
-        core.handle(click("text:commands.prefix", &[prefix], "b1"), now);
+        core.handle(panel_press("text:commands.prefix", &[prefix], "b1"), now);
     }
-    let overview = core.handle(click("area:overview", &[], "b2"), now);
+    let overview = core.handle(panel_press("area:overview", &[], "b2"), now);
     assert_eq!(
         panel_of(&overview).blocks.last(),
         Some(&Block::Text(
             "-# Last change by <@7> · <t:1700000002:R>".into()
         ))
     );
-    let bridge = core.handle(click("area:bridge_topic", &[], "b3"), now);
+    let bridge = core.handle(panel_press("area:bridge_topic", &[], "b3"), now);
     let shown = text(panel_of(&bridge));
     assert!(
         shown.ends_with(
@@ -38,7 +38,7 @@ fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
 fn the_bridge_page_says_when_nothing_changed_yet() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let bridge = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    let bridge = core.handle(panel_press("area:bridge_topic", &[], "b1"), now);
     let shown = text(panel_of(&bridge));
     assert!(
         shown.ends_with("\n-# **Recent changes**\n-# None yet."),
@@ -98,7 +98,7 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
         "{shown}"
     );
     let topic = text(panel_of(
-        &core.handle(click("area:members_topic", &[], "b1"), now),
+        &core.handle(panel_press("area:members_topic", &[], "b1"), now),
     ));
     assert!(topic.contains(" · Join <@&36> · "), "{topic}");
 }
@@ -109,7 +109,7 @@ pub(super) const FOXES_LIST: [&str; 10] = [
     "Guild Name: Lunar Foxes",
     "",
     "                             -- Guild Master --",
-    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
     "Total Members: 75",
     "Online Members: 16",
@@ -137,7 +137,10 @@ fn list_comes(core: &mut Core, opened: Vec<Action>, now: Instant) -> Vec<Action>
 #[test]
 fn an_open_overview_takes_the_guilds_name_and_size_from_the_member_list() {
     let (mut core, now) = ready_core();
-    let opened = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let opened = core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
     assert_eq!(header(panel_of(&opened)).0, "## Hybridge settings");
     let listed = list_comes(&mut core, opened, now);
     let edits: Vec<&Action> = listed
@@ -163,7 +166,10 @@ fn an_open_overview_takes_the_guilds_name_and_size_from_the_member_list() {
 #[test]
 fn the_overview_is_hybridge_settings_again_once_the_account_leaves_its_guild() {
     let (mut core, now) = ready_core();
-    let opened = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let opened = core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
     list_comes(&mut core, opened, now);
     let later = now + Duration::from_secs(7);
     core.handle(line(super::account_leaves::LEFT), later);

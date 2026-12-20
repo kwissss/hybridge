@@ -2,7 +2,7 @@ use super::auto_links::{id, link, press};
 use super::invite_ranks::ranked_guild;
 use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_post};
 use super::member_list::read_list;
-use super::panel::{PANEL, click, input, panel_of, text};
+use super::panel::{PANEL, member_press, panel_of, panel_press, text};
 use super::*;
 
 pub(super) const SIGN_UP_CHANNEL: u64 = 50;
@@ -104,10 +104,13 @@ pub(super) fn open_waitlist() -> (Settings, Kept) {
 fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
     let (mut core, now) = ready_core();
     core.handle(sign_up_access(true), now);
-    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
+    core.handle(
+        member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
     let channel = SIGN_UP_CHANNEL.to_string();
     let actions = core.handle(
-        click("set:joining.waitlist_channel", &[&channel], "b1"),
+        panel_press("set:joining.waitlist_channel", &[&channel], "b1"),
         now,
     );
     let posted = posted(&actions, Some(sign_up_ref()));
@@ -120,7 +123,7 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
         "{actions:?}"
     );
     assert_eq!(core.handle(posted, now), [saved(&[], Some(sign_up_ref()))]);
-    let actions = core.handle(click("set:joining.waitlist_channel", &[], "b2"), now);
+    let actions = core.handle(panel_press("set:joining.waitlist_channel", &[], "b2"), now);
     assert!(
         actions.contains(&Action::EditMessage {
             message: sign_up_ref(),
@@ -150,8 +153,11 @@ fn a_refused_sign_up_message_alerts_the_admins() {
         (core, now, post)
     };
     let (mut core, now, post) = start();
-    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
-    core.handle(click("set:joining.waitlist_channel", &[], "b1"), now);
+    core.handle(
+        member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    core.handle(panel_press("set:joining.waitlist_channel", &[], "b1"), now);
     assert_eq!(
         core.handle(posted(&post, None), now),
         [],
@@ -363,14 +369,17 @@ fn officers_see_the_queue_and_remove_a_player() {
         )
     });
     let opened = core.handle(
-        input("open:joining", &[], &[OFFICER_ROLE], false, "t1"),
+        member_press("open:joining", &[], &[OFFICER_ROLE], false, "t1"),
         now,
     );
     let shown = text(panel_of(&opened));
     assert!(shown.contains("**1.** <@8> · Steve"), "{shown}");
     assert!(shown.contains("**2.** <@9> · Alex"), "{shown}");
     let control = format!("cfg:{PANEL}:joining:remove:8");
-    let actions = core.handle(input(&control, &[], &[OFFICER_ROLE], false, "b1"), now);
+    let actions = core.handle(
+        member_press(&control, &[], &[OFFICER_ROLE], false, "b1"),
+        now,
+    );
     let shown = text(panel_of(&actions));
     assert!(shown.contains("**1.** <@9> · Alex"), "{shown}");
     assert_eq!(

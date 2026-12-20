@@ -155,7 +155,7 @@ pub use events::{
     AccountState, Action, AlertKind, Attachment, Autocomplete, BridgePost, Button, ChatText,
     DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
     MemberSearch, MentionNames, PanelResponse, PostedEmbed, Press, PressKind, Relayed, Reply,
-    Response, Side, SlashCommand,
+    Response, Side, SlashCommand, StopReason,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};

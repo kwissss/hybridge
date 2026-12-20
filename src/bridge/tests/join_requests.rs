@@ -414,9 +414,9 @@ fn accept_also_works_as_a_slash_command() {
 #[test]
 fn accepting_without_a_request_says_who_has_none() {
     let (mut core, now) = in_guild_core();
-    core.handle(officer_slash("accept", &["KRISTIAAAAAAAAAN"], "t1"), now);
+    core.handle(officer_slash("accept", &["TIDEWATERRRRRRRR"], "t1"), now);
     // Captured from Hypixel, which reads the command as accepting an invitation.
-    let reply = "KRISTIAAAAAAAAAN has no request to join the guild.";
+    let reply = "TIDEWATERRRRRRRR has no request to join the guild.";
     assert_eq!(
         core.handle(line("Already in a guild!"), now),
         [
@@ -426,7 +426,7 @@ fn accepting_without_a_request_says_who_has_none() {
                 reply,
                 RED,
                 Some(members_page::BRIDGE_ACCOUNT),
-                &[("Player", "KRISTIAAAAAAAAAN"), ("By", "<@7>")],
+                &[("Player", "TIDEWATERRRRRRRR"), ("By", "<@7>")],
                 3
             ),
         ]

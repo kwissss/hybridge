@@ -1,11 +1,11 @@
-use super::panel::{input, panel_of, text, values};
+use super::panel::{member_press, panel_of, text, values};
 use super::*;
 
 const OTHER_PANEL: u64 = 910;
 
-// An admin's input on a second panel, which another admin opened.
+// An admin's press on a second panel, which another admin opened.
 fn other(control: &str, token: &str) -> Event {
-    match input(control, &[], &[ADMIN_ROLE], false, token) {
+    match member_press(control, &[], &[ADMIN_ROLE], false, token) {
         Event::SlashCommand(mut command) => {
             command.interaction.id = NonZeroU64::new(OTHER_PANEL).unwrap();
             Event::SlashCommand(command)
@@ -36,7 +36,7 @@ fn edits(actions: &[Action]) -> Vec<(&str, &Panel)> {
 fn two_panels_on_nicknames() -> (Core, Instant) {
     let (mut core, now) = ready_core();
     core.handle(
-        input("open:nicknames", &[], &[ADMIN_ROLE], false, "a1"),
+        member_press("open:nicknames", &[], &[ADMIN_ROLE], false, "a1"),
         now,
     );
     core.handle(other("open:nicknames", "b1"), now);
@@ -67,7 +67,7 @@ fn news_that_a_page_does_not_show_leaves_it_unedited() {
     let (mut core, now) = ready_core();
     // Opening the panel checks the API key, which the Nicknames page does not show.
     core.handle(
-        input("open:nicknames", &[], &[ADMIN_ROLE], false, "a1"),
+        member_press("open:nicknames", &[], &[ADMIN_ROLE], false, "a1"),
         now,
     );
     let checked = core.handle(
@@ -117,16 +117,16 @@ fn an_open_panel_gets_at_most_one_edit_in_2_seconds() {
 fn the_rank_roles_page_reads_the_ranks_and_shows_them_when_they_arrive() {
     let (mut core, now) = ready_core();
     let page = core.handle(
-        input("open:rank_roles", &[], &[ADMIN_ROLE], false, "b1"),
+        member_press("open:rank_roles", &[], &[ADMIN_ROLE], false, "b1"),
         now,
     );
     assert!(text(panel_of(&page)).contains("Reading the guild's ranks from its member list…"));
     let list = [
         "-----------------------------------------------------",
-        "Guild Name: TEST Guild Pls Ignore",
+        "Guild Name: Quiet Harbor Lanterns",
         "",
         "                             -- Guild Master --",
-        "[VIP+] KRISTIAAAAAAAAAN ●  ",
+        "[VIP+] TIDEWATERRRRRRRR ●  ",
         "",
         "                             -- Officer --",
         "[VIP] Steve ●  ",

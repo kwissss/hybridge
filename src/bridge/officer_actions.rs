@@ -2,16 +2,15 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::Press;
-use super::chat_line::{ClassifiedLine, Invitation};
+use super::chat_line::Invitation;
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
 use super::discord_text::OutsideText;
-use super::game_permissions::GamePermission;
 use super::limits::DailyLimit;
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
-use super::runner::{GuildCommand, Outcome, entry_reply};
+use super::runner::{EntryCommand, Outcome};
 use super::{Action, Card, Core, Kick, PlayerUuid, Rank};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
@@ -103,13 +102,13 @@ impl Asker {
         }
     }
 
-    pub(super) fn on_panel(input: &Press) -> Self {
+    pub(super) fn on_panel(press: &Press) -> Self {
         Self {
-            id: input.user,
-            name: input.name.clone(),
-            roles: input.roles.clone(),
+            id: press.user,
+            name: press.name.clone(),
+            roles: press.roles.clone(),
             via: Via::Panel {
-                manager: input.manager,
+                manager: press.manager,
             },
         }
     }
@@ -193,36 +192,21 @@ impl OfficerAction {
 }
 
 // A guild command that the action runs, whose outcome answers the officer.
-impl GuildCommand for OfficerAction {
-    fn line(&self) -> String {
-        match &self.work {
-            Work::InGame(line) | Work::Invite { line, .. } => line.clone(),
-            Work::Ban { .. } => unreachable!("only a guild command runs in the game"),
-        }
+impl EntryCommand for OfficerAction {
+    fn definition(&self) -> &'static Definition {
+        self.definition
     }
 
-    fn kind(&self) -> &'static str {
-        guild::of(self.definition).kind
-    }
-
-    fn read(
-        &self,
-        line: &ClassifiedLine,
-        account: Option<&str>,
-        own_join: bool,
-    ) -> Option<Outcome> {
-        entry_reply(self.definition, &self.player, line, account, own_join)
-    }
-
-    fn permission(&self) -> Option<GamePermission> {
-        guild::of(self.definition).permission
+    fn player(&self) -> &str {
+        &self.player
     }
 
     fn credit(&self, outcome: &Outcome) -> Option<Credit> {
         let guild = guild::of(self.definition);
-        (guild.credit && matches!(outcome, Outcome::Answered(_))).then(|| Credit {
+        let credited = guild.credit != guild::Credited::Nobody;
+        (credited && matches!(outcome, Outcome::Answered(_))).then(|| Credit {
             label: format!("{} (Discord)", self.officer.asker.name),
-            kick: (guild.second == guild::Second::Reason).then(|| Kick::Discord {
+            kick: (guild.credit == guild::Credited::Kicker).then(|| Kick::Discord {
                 officer: self.officer.asker.id,
                 reason: self.reason.clone(),
             }),

@@ -267,7 +267,7 @@ fn a_member_who_left_after_the_guild_data_was_read_gets_no_post() {
         ("left", Some("[VIP] Bob left the guild!"), 0),
         (
             "kicked",
-            Some("[VIP] Bob was kicked from the guild by [MVP+] KRISTIAAAAAAAAAN!"),
+            Some("[VIP] Bob was kicked from the guild by [MVP+] TIDEWATERRRRRRRR!"),
             0,
         ),
     ];

@@ -87,6 +87,11 @@ impl SendQueue {
         self.push_line(kind, line.into(), None, true, false);
     }
 
+    // A fixed line, such as `limbo`, is its own kind.
+    pub(super) fn push_fixed(&mut self, line: &'static str) {
+        self.push(line, line);
+    }
+
     pub(super) fn push_reply(&mut self, kind: &'static str, line: String) {
         self.push_line(kind, line, None, true, true);
     }
@@ -119,6 +124,10 @@ impl SendQueue {
             relayed: None,
             queued: self.event,
         });
+    }
+
+    pub(super) fn push_fixed_first(&mut self, line: &'static str) {
+        self.push_first(line, line);
     }
 
     pub(super) fn first(&self) -> Option<&str> {

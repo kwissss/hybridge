@@ -68,10 +68,6 @@ pub(in crate::bridge) type Asked = (Requester, OnlineOptions);
 struct OnlineRead;
 
 impl GuildRead for OnlineRead {
-    fn line(&self) -> String {
-        "g online".into()
-    }
-
     fn kind(&self) -> &'static str {
         "g online"
     }
@@ -219,7 +215,7 @@ impl Core {
         let whole = answer.as_ref().is_some_and(Answer::whole);
         let list = answer.map(|answer| answer.list()).unwrap_or_default();
         if let Some(name) = &list.name {
-            self.shown_guild.named(name.clone());
+            self.shown_guild.name_shown(name.clone());
         }
         let mut actions = Vec::new();
         for (requester, options) in requesters {

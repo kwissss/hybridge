@@ -31,7 +31,7 @@ pub(super) fn core_from(start: impl Start) -> Core {
 // The adapter's report of a login, with the bridge account's UUID.
 pub(super) fn account_login(name: &str) -> Event {
     let uuid = match name {
-        "KRISTIAAAAAAAAAN" => members_page::BRIDGE_ACCOUNT,
+        "TIDEWATERRRRRRRR" => members_page::BRIDGE_ACCOUNT,
         _ => auto_links::uuid_for(name),
     };
     Event::BridgeAccount {
@@ -56,7 +56,7 @@ pub(super) fn knows_steve() -> Kept {
 pub(super) fn ready_core_with(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     (core, now)
 }
 
@@ -124,7 +124,7 @@ pub(super) fn connected_core_with(start: impl Start) -> (Core, Instant) {
 pub(super) fn ranked_kept() -> Kept {
     let names = [
         (STEVE, "Steve"),
-        (members_page::BRIDGE_ACCOUNT, "KRISTIAAAAAAAAAN"),
+        (members_page::BRIDGE_ACCOUNT, "TIDEWATERRRRRRRR"),
     ];
     Kept {
         player_names: names
@@ -148,7 +148,7 @@ pub(super) fn read_ranks(core: &mut Core, now: Instant) {
     core.handle(slash("list", 9, "t0"), now);
     let list = members_page::list_of(vec![
         line("                             -- Guild Master --"),
-        members_page::listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         line(""),

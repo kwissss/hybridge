@@ -1,6 +1,6 @@
 use super::auto_ranks::{MOJANG_DAVE, guild, list_with_dave, members, profile, ranked_list, rule};
 use super::members_page::{BRIDGE_ACCOUNT, feed, fetches};
-use super::panel::input;
+use super::panel::member_press;
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
@@ -15,7 +15,7 @@ pub(super) fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
 pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let actions = feed(&mut core, ranked_list(), now);
     all_permissions(&mut core, now);
     let later = guild_info_answered(&mut core, now);
@@ -109,7 +109,7 @@ fn the_run_waits_while_the_account_is_outside_a_guild() {
     ];
     let (mut core, now) = connected_core_with(on(rules));
     core.handle(Event::Connected(Side::Discord), now);
-    let mut actions = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    let mut actions = core.handle(account_login("TIDEWATERRRRRRRR"), now);
     actions.extend(core.handle(line("You must be in a guild to use this command!"), now));
     actions.extend(core.handle(Event::Tick, now + DAY));
     let ran = |actions: &[Action]| {
@@ -242,7 +242,7 @@ fn the_run_uses_guild_data_from_the_last_hour_without_a_new_read() {
     let (mut core, now, started) = logged_in((settings, kept));
     assert_eq!(fetches(&started), Vec::<&Fetch>::new());
     let opened = core.handle(
-        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     let (later, _) = read(&mut core, opened, now);
@@ -275,7 +275,7 @@ fn a_run_refused_for_change_ranks_stops_until_checked_again() {
     };
     assert!(!ran(&core.handle(Event::Tick, day)));
     let opened = core.handle(
-        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
         day,
     );
     let page = super::panel::text(super::panel::panel_of(&opened));
@@ -286,7 +286,7 @@ fn a_run_refused_for_change_ranks_stops_until_checked_again() {
         "{page}"
     );
     let checked = core.handle(
-        super::panel::click("check_again:auto_ranks", &[], "b1"),
+        super::panel::panel_press("check_again:auto_ranks", &[], "b1"),
         day,
     );
     assert!(ran(&checked), "{checked:?}");
@@ -307,20 +307,26 @@ fn confirmed_rules_start_a_run_at_once_while_automatic_ranks_are_on() {
     let (mut core, now, started) = logged_in((settings, kept));
     assert_eq!(fetches(&started), Vec::<&Fetch>::new());
     let opened = core.handle(
-        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     let (later, _) = read(&mut core, opened, now);
     core.handle(
-        super::panel::click(
+        super::panel::panel_press(
             "auto_ranks:conditions:Elite",
             &["40000", "off", "off"],
             "b0",
         ),
         later,
     );
-    core.handle(super::panel::click("auto_ranks:save", &[], "b1"), later);
-    let confirmed = core.handle(super::panel::click("auto_ranks:confirm", &[], "b2"), later);
+    core.handle(
+        super::panel::panel_press("auto_ranks:save", &[], "b1"),
+        later,
+    );
+    let confirmed = core.handle(
+        super::panel::panel_press("auto_ranks:confirm", &[], "b2"),
+        later,
+    );
     assert!(
         confirmed.contains(&Action::Save(Part::LastRankRun(Some(wall(10))))),
         "{confirmed:?}"

@@ -129,7 +129,7 @@ fn game_level_replies_in_one_line_and_on_discord() {
             ),
             embeds_to(
                 GUILD_CHANNEL,
-                vec![embed("KRISTIAAAAAAAAAN", GRAY, &[reply])]
+                vec![embed("TIDEWATERRRRRRRR", GRAY, &[reply])]
             ),
         ]
     );

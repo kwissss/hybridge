@@ -1,5 +1,5 @@
 use super::members_page::{
-    BRIDGE_ACCOUNT, feed, four_members, list_of, listed, officer_clicks, officer_opens,
+    BRIDGE_ACCOUNT, feed, four_members, list_of, listed, officer_opens, officer_presses,
 };
 use super::panel::panel_of;
 use super::*;
@@ -72,7 +72,7 @@ pub(super) fn selects(panel: &Panel) -> Vec<&Select> {
 #[test]
 fn each_members_page_has_a_select_menu_of_its_members() {
     let (mut core, later) = page_open();
-    let page = officer_clicks(&mut core, "members:prev", later);
+    let page = officer_presses(&mut core, "members:prev", later);
     let options = |members: &[(&str, PlayerUuid)]| -> Vec<(String, String)> {
         members
             .iter()
@@ -85,7 +85,7 @@ fn each_members_page_has_a_select_menu_of_its_members() {
             id: "cfg:900:members:card".into(),
             placeholder: "Pick a member on this page".into(),
             options: options(&[
-                ("KRISTIAAAAAAAAAN", BRIDGE_ACCOUNT),
+                ("TIDEWATERRRRRRRR", BRIDGE_ACCOUNT),
                 ("Steve", STEVE),
                 ("Alex", ALEX),
                 ("Bob", BOB),
@@ -104,7 +104,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
     list.extend((1..=27).map(|n| listed(&format!("[VIP] Player_{n:02} ●  "), &[false])));
     let later = now + Duration::from_secs(6);
     feed(&mut core, list_of(list), later);
-    let page = officer_clicks(&mut core, "members:next", later);
+    let page = officer_presses(&mut core, "members:next", later);
     assert_eq!(
         selects(panel_of(&page)),
         [&Select::Choice {
@@ -121,7 +121,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
 
 fn picks(core: &mut Core, value: &str, now: Instant) -> Vec<Action> {
     core.handle(
-        super::panel::input(
+        super::panel::member_press(
             &format!("cfg:{}:members:card", super::panel::PANEL),
             &[value],
             &[OFFICER_ROLE],
@@ -218,7 +218,7 @@ fn picking_a_member_turns_the_page_into_their_card() {
 fn back_returns_to_the_member_list() {
     let (mut core, later) = page_open();
     picks(&mut core, STEVE.as_str(), later);
-    let list = officer_clicks(&mut core, "members:back", later);
+    let list = officer_presses(&mut core, "members:back", later);
     let shown = super::panel::text(panel_of(&list));
     assert!(shown.starts_with("## Member list\n4 members"), "{shown}");
     assert_eq!(selects(panel_of(&list)).len(), 1);
@@ -267,7 +267,7 @@ fn picking_a_member_whom_the_directory_does_not_know_opens_no_card() {
         super::joining_page::private_text(&picked),
         "Hybridge is still looking up Notch. Pick them again in a minute."
     );
-    let page = officer_clicks(&mut core, "members:prev", later);
+    let page = officer_presses(&mut core, "members:prev", later);
     assert!(
         !matches!(panel_of(&page).blocks.first(), Some(Block::Header { .. })),
         "{page:?}"
@@ -275,7 +275,7 @@ fn picking_a_member_whom_the_directory_does_not_know_opens_no_card() {
 }
 
 fn card_picked(core: &mut Core, value: &str, roles: &[u64], now: Instant) -> Panel {
-    let pick = super::panel::input(
+    let pick = super::panel::member_press(
         &format!("cfg:{}:members:card", super::panel::PANEL),
         &[value],
         roles,
@@ -427,7 +427,7 @@ fn check_again_under_the_buttons_turns_them_back_on_and_reads_the_permissions() 
             },
         };
         assert!(card.blocks.contains(&footnote), "{card:#?}");
-        let pressed = super::panel::input(&check_again, &[], &[OFFICER_ROLE], false, "b1");
+        let pressed = super::panel::member_press(&check_again, &[], &[OFFICER_ROLE], false, "b1");
         let checked = core.handle(pressed, later);
         assert_eq!(grey(panel_of(&checked)), (vec![], None), "{permissions:?}");
         assert!(

@@ -60,9 +60,9 @@ spaced: false,
             waits: None,
             sections: vec![
                 format!(
-                    "## {head}🎟️ A slot is yours\nA slot in **TEST Guild Pls Ignore** is free for you until {OFFER_END}."
+                    "## {head}🎟️ A slot is yours\nA slot in **Quiet Harbor Lanterns** is free for you until {OFFER_END}."
                 ),
-                "Hybridge invited **Steve**. Accept it in the game within 5 minutes of logging in, or run `/guild join TEST Guild Pls Ignore`.".into(),
+                "Hybridge invited **Steve**. Accept it in the game within 5 minutes of logging in, or run `/guild join Quiet Harbor Lanterns`.".into(),
                 "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it.".into(),
             ],
             buttons: offer_buttons(),

@@ -25,8 +25,8 @@ pub(super) static PAGE: Page = Page {
         button: "Edit",
     }),
     opened: |core, _, now| core.auto_ranks_opened(now),
-    control: |core, click| {
-        core.auto_ranks_control(click.panel, click.action, click.input, click.now)
+    control: |core, pressed| {
+        core.auto_ranks_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },
     ..Page::new(
         "auto_ranks",
@@ -203,7 +203,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &Press,
+        press: &Press,
         now: Instant,
     ) -> Answer {
         let turned = self.auto_ranks.preview.as_ref().and_then(|preview| {
@@ -232,11 +232,11 @@ impl Core {
             return Answer::Redraw(vec![]);
         }
         if let Some(rank) = action.strip_prefix("conditions:") {
-            return self.set_conditions(&rank.into(), &input.values);
+            return self.set_conditions(&rank.into(), &press.values);
         }
         match action {
             "edit" => {
-                let rule = input.values.first().and_then(|rank| {
+                let rule = press.values.first().and_then(|rank| {
                     let draft = &self.auto_ranks.draft;
                     draft
                         .iter()
@@ -303,7 +303,7 @@ impl Core {
             "confirm" => {
                 let what = "rank rules".into();
                 Answer::Redraw(
-                    self.change_kept(panel, input, now, what, Area::AutoRanks, |core| {
+                    self.change_kept(panel, press, now, what, Area::AutoRanks, |core| {
                         let before = rules_text(&core.auto_ranks.rules);
                         let part = core.confirm_rules()?;
                         Some((before, rules_text(&core.auto_ranks.rules), part))

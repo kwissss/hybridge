@@ -1,4 +1,4 @@
-use super::panel::{click, open};
+use super::panel::{open, panel_press};
 use super::*;
 
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
@@ -19,7 +19,7 @@ fn edited(actions: &[Action]) -> Vec<(&str, &Card)> {
 
 fn pressed_log_in(core: &mut Core, tokens: &[(&str, Instant)]) {
     for (token, at) in tokens {
-        core.handle(click("login:account", &[], token), *at);
+        core.handle(panel_press("login:account", &[], token), *at);
     }
 }
 
@@ -31,12 +31,12 @@ fn a_login_turns_the_reply_of_each_admin_who_pressed_log_in_green() {
     open(&mut core, now);
     pressed_log_in(&mut core, &[("b1", now), ("b2", now)]);
     let logged_in = core.handle(
-        account_login("KRISTIAAAAAAAAAN"),
+        account_login("TIDEWATERRRRRRRR"),
         now + Duration::from_secs(60),
     );
     let card = answer(
         "Microsoft login",
-        "✅ Logged in as **KRISTIAAAAAAAAAN**",
+        "✅ Logged in as **TIDEWATERRRRRRRR**",
         GREEN,
     );
     assert_eq!(
@@ -45,7 +45,7 @@ fn a_login_turns_the_reply_of_each_admin_who_pressed_log_in_green() {
         "{logged_in:?}"
     );
     let again = core.handle(
-        account_login("KRISTIAAAAAAAAAN"),
+        account_login("TIDEWATERRRRRRRR"),
         now + Duration::from_secs(120),
     );
     assert_eq!(edited(&again), [], "{again:?}");
@@ -136,7 +136,7 @@ fn a_reply_older_than_15_minutes_stays_as_it_is() {
         &[("b1", now), ("b2", now + Duration::from_secs(300))],
     );
     let logged_in = core.handle(
-        account_login("KRISTIAAAAAAAAAN"),
+        account_login("TIDEWATERRRRRRRR"),
         now + Duration::from_secs(901),
     );
     let tokens: Vec<&str> = edited(&logged_in)

@@ -30,7 +30,7 @@ use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, error, info, info_span, warn};
 
 use crate::api::Api;
-use crate::bridge::{Core, Event, Key, SettingValue, Settings};
+use crate::bridge::{Core, Event, Key, SettingValue, Settings, StopReason};
 use crate::config::{Config, HEALTH_PORT};
 use crate::discord::application::Application;
 use crate::discord::members::MemberFinder;
@@ -225,32 +225,32 @@ async fn main() -> ExitCode {
     let (reason, code) = tokio::select! {
         part = async {
             tokio::select! {
-                _ = &mut core_task => "core",
-                _ = gateway => "discord_gateway",
-                _ = minecraft_stopped => "minecraft_thread",
-                _ = token_refresh => "token_refresh",
-                _ = &mut post_worker => "discord_posts",
-                _ = &mut edit_worker => "discord_edits",
-                _ = &mut role_worker => "role_sync",
-                _ = &mut store_worker => "database_writer",
-                _ = &mut health => "health_server",
+                _ = &mut core_task => StopReason::Core,
+                _ = gateway => StopReason::DiscordGateway,
+                _ = minecraft_stopped => StopReason::MinecraftThread,
+                _ = token_refresh => StopReason::TokenRefresh,
+                _ = &mut post_worker => StopReason::DiscordPosts,
+                _ = &mut edit_worker => StopReason::DiscordEdits,
+                _ = &mut role_worker => StopReason::RoleSync,
+                _ = &mut store_worker => StopReason::DatabaseWriter,
+                _ = &mut health => StopReason::HealthServer,
                 _ = async {
                     match &mut metrics {
                         Some(metrics) => metrics.await,
                         None => std::future::pending().await,
                     }
-                } => "metrics_server",
+                } => StopReason::MetricsServer,
             }
         } => {
-            error!(part, "a part of the bridge stopped, so the process exits");
+            error!(part = part.name(), "a part of the bridge stopped, so the process exits");
             (part, ExitCode::FAILURE)
         }
         signal = shutdown_signal() => (signal, ExitCode::SUCCESS),
     };
     // The span records the stop also when the core is gone and cannot record it.
-    let stopping = info_span!("stop", hybridge.shutdown.reason = reason);
+    let stopping = info_span!("stop", hybridge.shutdown.reason = reason.name());
     async {
-        info!(reason, "shutting down");
+        info!(reason = reason.name(), "shutting down");
         readiness.store(false, Ordering::Relaxed);
         stop(
             &shutdown,
@@ -282,7 +282,7 @@ async fn main() -> ExitCode {
 // A finished task is skipped, because a JoinHandle panics when it is awaited a second time.
 async fn stop(
     shutdown: &mpsc::Sender<Event>,
-    reason: &'static str,
+    reason: StopReason,
     core_task: JoinHandle<()>,
     queues: [JoinHandle<()>; 2],
     role_worker: JoinHandle<()>,
@@ -372,11 +372,11 @@ async fn run_core(
 }
 
 // As PID 1 in a container, the process gets no default handler for SIGTERM.
-async fn shutdown_signal() -> &'static str {
+async fn shutdown_signal() -> StopReason {
     let mut terminate = signal(SignalKind::terminate()).expect("installing a SIGTERM handler");
     tokio::select! {
-        _ = terminate.recv() => "sigterm",
-        _ = tokio::signal::ctrl_c() => "sigint",
+        _ = terminate.recv() => StopReason::Sigterm,
+        _ = tokio::signal::ctrl_c() => StopReason::Sigint,
     }
 }
 

@@ -52,9 +52,19 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         self.links.codes.retain(|_, code| now < code.expires);
-        let Some(code) = requester.token().map(code_from) else {
-            return vec![];
-        };
+        let line = self.code_hint();
+        self.answer_secret(requester, line, now, |core, token, requester| {
+            core.give_link_code(member, code_from(token), requester, now)
+        })
+    }
+
+    fn give_link_code(
+        &mut self,
+        member: NonZeroU64,
+        code: String,
+        requester: Requester,
+        now: Instant,
+    ) -> Vec<Action> {
         let prefix = self.settings.command_prefix();
         // A code from a linked member switches their link to another account.
         let text = match self.links.of_discord(member) {
@@ -94,10 +104,7 @@ impl Core {
         }) = self.links.take_code(code, now)
         else {
             let text = if code.is_empty() {
-                format!(
-                    "Run /link on Discord to get a code, then type {}link <code> here.",
-                    self.settings.command_prefix()
-                )
+                self.code_hint()
             } else {
                 "That link code is wrong or expired.".into()
             };
@@ -121,6 +128,13 @@ impl Core {
         actions.extend(self.answer(waiting, CommandAnswer::on_discord(card).private(), now));
         actions.push(self.save_links());
         actions
+    }
+
+    fn code_hint(&self) -> String {
+        format!(
+            "Run /link on Discord to get a code, then type {}link <code> here.",
+            self.settings.command_prefix()
+        )
     }
 
     // Mojang cannot name the sender of the code, so the member who waits for it learns why.

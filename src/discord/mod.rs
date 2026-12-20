@@ -38,7 +38,6 @@ use crate::bridge::{
     Attachment, Autocomplete, BridgePost, DiscordMessage, DiscordUser, Event, Interaction,
     MentionNames, PostedEmbed, Press, PressKind, Reply, Side, SlashCommand,
 };
-use crate::spans::Fields;
 use crate::telemetry::Linked;
 use slash_commands::{arguments, focused, register_commands};
 
@@ -221,37 +220,6 @@ fn log_interaction(interaction: &DiscordInteraction) {
         control,
         "Discord interaction"
     );
-}
-
-// The ID is text, because a trace viewer in a browser rounds a number above 2^53.
-pub fn interaction_fields(event: &Event, fields: &mut Fields) {
-    let (interaction, kind, control) = match event {
-        Event::SlashCommand(command) => (
-            &command.interaction,
-            InteractionType::ApplicationCommand,
-            command.name.as_str(),
-        ),
-        Event::Autocomplete(autocomplete) => (
-            &autocomplete.interaction,
-            InteractionType::ApplicationCommandAutocomplete,
-            autocomplete.command.as_str(),
-        ),
-        Event::Press(press) => (
-            &press.interaction,
-            match press.kind {
-                PressKind::Control => InteractionType::MessageComponent,
-                PressKind::Form => InteractionType::ModalSubmit,
-            },
-            press.control.as_str(),
-        ),
-        _ => return,
-    };
-    fields.push((
-        "hybridge.discord.interaction.id",
-        interaction.id.to_string(),
-    ));
-    fields.push(("hybridge.discord.interaction.kind", kind.kind().into()));
-    fields.push(("hybridge.discord.interaction.control", control.into()));
 }
 
 // The server whose change can change what the bot may do there.

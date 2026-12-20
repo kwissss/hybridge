@@ -174,7 +174,7 @@ fn a_bridge_account_at_the_lowest_rank_can_give_no_rank() {
         line("                             -- Guild Master --"),
         listed("[MVP++] Notch ●  ", &[false]),
         line("                             -- Member --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  Carl ●  ", &[true, false]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  Carl ●  ", &[true, false]),
     ]);
     let later = read_list(&mut core, list, now);
     let text = "The bridge account can only give ranks below its own, Member.";

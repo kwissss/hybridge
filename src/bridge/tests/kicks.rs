@@ -154,9 +154,9 @@ fn a_kick_reason_passes_the_filtered_words() {
 fn a_confirmed_kick_of_the_bridge_account_is_refused() {
     let (mut core, now) = settled_core();
     let admin = &[ADMIN_ROLE];
-    core.handle(slash_as("kick", &["KRISTIAAAAAAAAAN", "test"], admin), now);
+    core.handle(slash_as("kick", &["TIDEWATERRRRRRRR", "test"], admin), now);
     core.handle(press("confirm:600", "b1"), now);
-    core.handle(submit("KRISTIAAAAAAAAAN"), now);
+    core.handle(submit("TIDEWATERRRRRRRR"), now);
     // Captured from Hypixel.
     let refusal = "You cannot kick yourself from the guild!";
     assert_eq!(
@@ -169,7 +169,7 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
                 RED,
                 Some(members_page::BRIDGE_ACCOUNT),
                 &[
-                    ("Player", "KRISTIAAAAAAAAAN"),
+                    ("Player", "TIDEWATERRRRRRRR"),
                     ("By", "<@7>"),
                     ("Reason", "test")
                 ],

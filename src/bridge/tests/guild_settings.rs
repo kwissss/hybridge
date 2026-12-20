@@ -13,12 +13,12 @@ fn slow_chat_answers_and_names_the_officer_in_the_notice() {
     // Captured from Hypixel.
     let cases = [
         (
-            "Guild > [VIP+] KRISTIAAAAAAAAAN enabled the chat throttle! You can only send messages every 10 seconds",
+            "Guild > [VIP+] TIDEWATERRRRRRRR enabled the chat throttle! You can only send messages every 10 seconds",
             "Alice (Discord) enabled the chat throttle! You can only send messages every 10 seconds",
             RED,
         ),
         (
-            "Guild > [VIP+] KRISTIAAAAAAAAAN disabled the chat throttle!",
+            "Guild > [VIP+] TIDEWATERRRRRRRR disabled the chat throttle!",
             "Alice (Discord) disabled the chat throttle!",
             GREEN,
         ),

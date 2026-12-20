@@ -2,7 +2,7 @@ use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, fetches, officer_opens, opened_with_key,
     steve_and_bob_offline, steve_offline,
 };
-use super::panel::input;
+use super::panel::member_press;
 use super::*;
 
 #[test]
@@ -17,7 +17,7 @@ fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
         edited(&answer),
         "## Member list\n3 members · 1 online now\n\
          **Guild Master**\n\
-         🟢 KRISTIAAAAAAAAAN · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
+         🟢 TIDEWATERRRRRRRR · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
          **Member**\n\
          ⚫ Bob\n\
          ⚫ Steve · seen <t:1690000000:R> · 12,345 guild experience in 7 days · joined <t:1700000000:D>"
@@ -77,7 +77,7 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
         edited(&answer),
         "## Member list\n3 members · 1 online now\n\
          **Guild Master**\n\
-         🟢 KRISTIAAAAAAAAAN\n\
+         🟢 TIDEWATERRRRRRRR\n\
          **Member**\n\
          ⚫ Bob\n\
          ⚫ Steve · seen <t:1690000000:R>\n\
@@ -105,7 +105,7 @@ fn the_members_page_and_automatic_ranks_wait_for_the_guild_data_with_the_same_wo
     ];
     let (mut core, now) = ready_core_with((settings(), super::auto_ranks::members(rules)));
     let opened = core.handle(
-        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);

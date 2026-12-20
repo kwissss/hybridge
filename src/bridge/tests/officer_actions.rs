@@ -4,16 +4,19 @@ use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::moderation::{audit, officer_slash, press, refused, result, slash_interaction, submit};
-use super::panel::{PANEL, input};
+use super::panel::{PANEL, member_press};
 use super::*;
 
 fn bans_page_form(values: &[&str]) -> Event {
     let control = format!("cfg:{PANEL}:bans:save");
-    input(&control, values, &[OFFICER_ROLE], false, "f1")
+    member_press(&control, values, &[OFFICER_ROLE], false, "f1")
 }
 
 fn open_bans_page(core: &mut Core, now: Instant) {
-    core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "p1"), now);
+    core.handle(
+        member_press("open:bans", &[], &[OFFICER_ROLE], false, "p1"),
+        now,
+    );
 }
 
 fn interaction(id: u64, token: &str) -> Interaction {
@@ -216,7 +219,7 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
     let down = || fetched_with_limit(fetch(), 429, "", None);
     let no_player = "No player is named NoSuchPlayer123.";
     let mojang_down = "The Mojang API is not available. Try again later.";
-    let member = "KRISTIAAAAAAAAAN is already in the guild.";
+    let member = "TIDEWATERRRRRRRR is already in the guild.";
     type Row<'a> = (
         &'a str,
         &'a [&'a str],
@@ -276,10 +279,10 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
         ),
         (
             "invite",
-            &["kristiaaaaaaaaan"],
+            &["tidewaterrrrrrrr"],
             None,
             Some(member),
-            "/invite KRISTIAAAAAAAAAN",
+            "/invite TIDEWATERRRRRRRR",
         ),
         (
             "promote",

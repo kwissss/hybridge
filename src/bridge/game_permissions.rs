@@ -9,10 +9,6 @@ use super::{Action, Core};
 pub(super) struct PermissionsRead;
 
 impl GuildRead for PermissionsRead {
-    fn line(&self) -> String {
-        "g mypermissions".into()
-    }
-
     fn kind(&self) -> &'static str {
         "g mypermissions"
     }

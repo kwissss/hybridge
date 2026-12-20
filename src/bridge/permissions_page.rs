@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use super::answer_style::plural;
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
-use super::panel_pages::{Answer, Area, Blocks, Click, Control, Page, Summary};
+use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
 use super::{Core, Rank};
@@ -19,7 +19,7 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Edit",
     }),
-    control: |core, click| core.permissions_control(click),
+    control: |core, pressed| core.permissions_control(pressed),
     closed: |core, panel| {
         core.permissions.picked.remove(&panel);
     },
@@ -137,24 +137,24 @@ impl Core {
         blocks
     }
 
-    fn permissions_control(&mut self, click: &Click) -> Answer {
-        let picked = click.input.values.first();
-        if click.action == "role" {
+    fn permissions_control(&mut self, pressed: &PagePress) -> Answer {
+        let picked = pressed.press.values.first();
+        if pressed.action == "role" {
             match picked.and_then(|value| value.parse().ok()) {
-                Some(role) => self.permissions.picked.insert(click.panel, role),
-                None => self.permissions.picked.remove(&click.panel),
+                Some(role) => self.permissions.picked.insert(pressed.panel, role),
+                None => self.permissions.picked.remove(&pressed.panel),
             };
             return Answer::Redraw(Vec::new());
         }
-        let Some(&role) = self.permissions.picked.get(&click.panel) else {
+        let Some(&role) = self.permissions.picked.get(&pressed.panel) else {
             return Answer::Redraw(Vec::new());
         };
-        if let Some(name) = click.action.strip_prefix("command:") {
+        if let Some(name) = pressed.action.strip_prefix("command:") {
             let Some(definition) = moderation_commands().find(|d| d.name == name) else {
                 return Answer::Redraw(Vec::new());
             };
             let what = format!("commands for <@&{role}>");
-            let (panel, by, now) = (click.panel, click.input, click.now);
+            let (panel, by, now) = (pressed.panel, pressed.press, pressed.now);
             return Answer::Redraw(self.change_kept(
                 panel,
                 by,
@@ -176,12 +176,12 @@ impl Core {
                 },
             ));
         }
-        if click.action == "rank" {
+        if pressed.action == "rank" {
             let ceiling = picked
                 .and_then(|value| value.strip_prefix("rank:"))
                 .map(Rank::from);
             let what = format!("highest rank that <@&{role}> may give");
-            let (panel, by, now) = (click.panel, click.input, click.now);
+            let (panel, by, now) = (pressed.panel, pressed.press, pressed.now);
             return Answer::Redraw(self.change_kept(
                 panel,
                 by,

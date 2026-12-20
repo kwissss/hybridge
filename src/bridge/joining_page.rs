@@ -21,8 +21,8 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Edit",
     }),
-    control: |core, click| {
-        Answer::Redraw(core.joining_control(click.action, click.input, click.now))
+    control: |core, pressed| {
+        Answer::Redraw(core.joining_control(pressed.action, pressed.press, pressed.now))
     },
     ..Page::new("joining", Level::Officer, Blocks::Own(Core::joining_page))
 };
@@ -73,12 +73,12 @@ impl Core {
         }));
     }
 
-    fn joining_control(&mut self, action: &str, input: &Press, now: Instant) -> Vec<Action> {
+    fn joining_control(&mut self, action: &str, press: &Press, now: Instant) -> Vec<Action> {
         match action
             .strip_prefix("remove:")
             .and_then(|member| member.parse().ok())
         {
-            Some(member) => self.remove_from_queue(member, input.user, now),
+            Some(member) => self.remove_from_queue(member, press.user, now),
             None => vec![],
         }
     }

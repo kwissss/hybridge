@@ -37,7 +37,7 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
         ),
         (
             "a kick",
-            line("[VIP] Alex was kicked from the guild by [MVP+] KRISTIAAAAAAAAAN!"),
+            line("[VIP] Alex was kicked from the guild by [MVP+] TIDEWATERRRRRRRR!"),
             Duration::ZERO,
             true,
         ),
@@ -83,11 +83,11 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
     let channel = super::waitlist::SIGN_UP_CHANNEL.to_string();
     let control = format!("cfg:{}:set:joining.waitlist_channel", super::panel::PANEL);
     core.handle(
-        super::panel::input("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     let actions = core.handle(
-        super::panel::input(&control, &[&channel], &[ADMIN_ROLE], false, "b1"),
+        super::panel::member_press(&control, &[&channel], &[ADMIN_ROLE], false, "b1"),
         now,
     );
     assert!(
@@ -106,11 +106,11 @@ fn the_waitlist_reads_the_guild_info_when_it_turns_on_with_nobody_waiting() {
     let channel = super::waitlist::SIGN_UP_CHANNEL.to_string();
     let control = format!("cfg:{}:set:joining.waitlist_channel", super::panel::PANEL);
     core.handle(
-        super::panel::input("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     let actions = core.handle(
-        super::panel::input(&control, &[&channel], &[ADMIN_ROLE], false, "b1"),
+        super::panel::member_press(&control, &[&channel], &[ADMIN_ROLE], false, "b1"),
         now,
     );
     assert_eq!(sends(actions), [Action::SendInGame("g info".into())]);

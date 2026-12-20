@@ -33,13 +33,16 @@ impl From<String> for OutsideText {
 }
 
 // Markdown, a mention, and a masked link show as typed. Outside text goes in the middle of a
-// line, so the Markdown that only starts a line needs no escape. Only a `[` with a `](` after it
-// can open a masked link, so a rank in brackets, as Hypixel writes "[VIP] Steve", stays as it is.
+// line, so the Markdown that only starts a line needs no escape. Only a `[` whose bracket closes
+// right before a `(` can open a masked link, so a rank in brackets, as Hypixel writes
+// "[VIP] Steve", stays as it is.
 impl fmt::Display for OutsideText {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut shown = String::with_capacity(self.0.len());
         for (at, character) in self.0.char_indices() {
-            let link = character == '[' && self.0[at..].contains("](");
+            let link = character == '['
+                && (self.0[at..].find(']'))
+                    .is_some_and(|close| self.0[at + close..].starts_with("]("));
             if link || matches!(character, '\\' | '*' | '_' | '~' | '`' | '|' | '<' | '@') {
                 shown.push('\\');
             }

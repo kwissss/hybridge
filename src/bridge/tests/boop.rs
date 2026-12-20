@@ -150,7 +150,7 @@ fn a_boop_answers_whoever_asked() {
     let bridge_line = |channel| {
         vec![embeds_to(
             channel,
-            vec![embed("KRISTIAAAAAAAAAN", GRAY, &["Booped Alex."])],
+            vec![embed("TIDEWATERRRRRRRR", GRAY, &["Booped Alex."])],
         )]
     };
     let deferred_and_edited = || {

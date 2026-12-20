@@ -203,7 +203,7 @@ impl Core {
             self.probe(Probe::First);
             // Limbo has no lobby chat, so the chat lines are mostly guild chat. It goes ahead
             // of the online line.
-            self.send_queue.push_first("limbo", "limbo");
+            self.send_queue.push_fixed_first("limbo");
             self.check_slots(now);
         }
         let mut actions: Vec<Action> = transition.alert.into_iter().collect();

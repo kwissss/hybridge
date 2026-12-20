@@ -6,7 +6,7 @@ use super::bans::{ban, core_with_ban};
 use super::feature_permissions::{channels, page};
 use super::join_requests::{JOINED, REQUEST};
 use super::offers::core_with_offer;
-use super::panel::{click, input, panel_of, text};
+use super::panel::{member_press, panel_of, panel_press, text};
 use super::waitlist::SIGN_UP_CHANNEL;
 use super::*;
 
@@ -55,7 +55,7 @@ fn withheld_channel(start: (Settings, Kept), channel: u64) -> (Core, Instant, Ve
 }
 
 fn check_again(page: &str) -> Event {
-    click(&format!("check_again:{page}"), &[], "b1")
+    panel_press(&format!("check_again:{page}"), &[], "b1")
 }
 
 fn synced(settings: Settings) -> (Settings, Kept) {
@@ -126,9 +126,12 @@ const GATED: [Gated; 12] = [
         withheld: || {
             let (mut core, now) = ready_core();
             core.handle(channels(&[(SIGN_UP_CHANNEL, false)]), now);
-            core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
+            core.handle(
+                member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+                now,
+            );
             let channel = SIGN_UP_CHANNEL.to_string();
-            let set = click("set:joining.waitlist_channel", &[&channel], "b1");
+            let set = panel_press("set:joining.waitlist_channel", &[&channel], "b1");
             let actions = core.handle(set, now);
             (core, now, actions)
         },
@@ -329,7 +332,7 @@ fn each_disabled_feature_shows_on_its_page_and_runs_once_it_gets_what_it_needs()
     for gated in &GATED {
         let (mut core, now, withheld) = (gated.withheld)();
         let opened = core.handle(
-            input(
+            member_press(
                 &format!("open:{}", gated.page),
                 &[],
                 &[ADMIN_ROLE],

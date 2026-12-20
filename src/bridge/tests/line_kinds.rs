@@ -13,7 +13,7 @@ fn the_core_names_the_kind_of_the_line_that_it_handled() {
             "-----------------------------------------------------",
             "boundary",
         ),
-        ("[MVP+] KnightBoxer joined the lobby!", "other"),
+        ("[MVP+] Lanternmoth joined the lobby!", "other"),
         ("", "empty"),
     ];
     for (text, kind) in cases {

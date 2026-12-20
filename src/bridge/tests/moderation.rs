@@ -3,8 +3,8 @@ use super::*;
 
 // The reply texts come from research of Hypixel's guild commands, not yet captured,
 // because the test guild has no second member.
-pub(super) const MUTED: &str = "[MVP+] KRISTIAAAAAAAAAN has muted [VIP] Steve for 1h";
-pub(super) const KICKED: &str = "[VIP] Steve was kicked from the guild by [MVP+] KRISTIAAAAAAAAAN!";
+pub(super) const MUTED: &str = "[MVP+] TIDEWATERRRRRRRR has muted [VIP] Steve for 1h";
+pub(super) const KICKED: &str = "[VIP] Steve was kicked from the guild by [MVP+] TIDEWATERRRRRRRR!";
 const PROMOTED: &str = "[VIP] Steve was promoted from Member to Officer";
 pub(super) const HIGHER_RANK: &str = "You cannot mute a guild member with a higher guild rank!";
 
@@ -311,7 +311,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
             "mute",
             vec!["everyone", "1h"],
             "g mute everyone 1h",
-            "[MVP+] KRISTIAAAAAAAAAN has muted the guild chat for 1h",
+            "[MVP+] TIDEWATERRRRRRRR has muted the guild chat for 1h",
             "Alice (Discord) has muted the guild chat for 1h",
             RED,
         ),
@@ -319,7 +319,7 @@ fn everyone_mutes_and_unmutes_the_whole_guild_chat() {
             "unmute",
             vec!["everyone"],
             "g unmute everyone",
-            "[MVP+] KRISTIAAAAAAAAAN has unmuted the guild chat!",
+            "[MVP+] TIDEWATERRRRRRRR has unmuted the guild chat!",
             "Alice (Discord) has unmuted the guild chat!",
             GREEN,
         ),

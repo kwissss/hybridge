@@ -90,10 +90,6 @@ impl MemberList {
 struct MemberListRead;
 
 impl GuildRead for MemberListRead {
-    fn line(&self) -> String {
-        "g members".into()
-    }
-
     fn kind(&self) -> &'static str {
         "g members"
     }

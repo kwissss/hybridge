@@ -6,11 +6,11 @@ fn chat_lines() {
     let cases = [
         (
             "captured: own guild chat line",
-            "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hybridge test 1795900973: guild chat at 10:30",
+            "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: hybridge test 1795900973: guild chat at 10:30",
             vec![chat_post(
                 GUILD_CHANNEL,
                 vec![embed(
-                    "KRISTIAAAAAAAAAN",
+                    "TIDEWATERRRRRRRR",
                     GRAY,
                     &["hybridge test 1795900973: guild chat at 10:30"],
                 )],
@@ -25,7 +25,7 @@ fn chat_lines() {
         ),
         (
             "captured: lobby join",
-            "[MVP+] KnightBoxer joined the lobby!",
+            "[MVP+] Lanternmoth joined the lobby!",
             vec![],
         ),
         ("captured: busy status", "You are currently BUSY", vec![]),
@@ -113,7 +113,7 @@ fn embed_color_is_the_rank_color() {
         (
             "captured: guild chat",
             captured(
-                "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: kris: color test 0102",
+                "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: kris: color test 0102",
                 &[
                     (0, 43520),
                     (8, 5635925),
@@ -130,7 +130,7 @@ fn embed_color_is_the_rank_color() {
         (
             "captured: officer chat",
             captured(
-                "Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: kris: officer color 0102",
+                "Officer > [VIP+] TIDEWATERRRRRRRR [GM]: kris: officer color 0102",
                 &[
                     (0, 43690),
                     (10, 5635925),
@@ -151,7 +151,7 @@ fn embed_color_is_the_rank_color() {
             relay(&mut core, event),
             [chat_post(
                 channel,
-                vec![embed("KRISTIAAAAAAAAAN", 0x55FF55, &[text])],
+                vec![embed("TIDEWATERRRRRRRR", 0x55FF55, &[text])],
                 chat,
                 1
             )],
@@ -222,13 +222,13 @@ fn bridge_account_lines_stay_in_the_game() {
     let mut core = core_from(settings());
     let now = Instant::now();
     let steps = [
-        (account_login("KRISTIAAAAAAAAAN"), vec![]),
+        (account_login("TIDEWATERRRRRRRR"), vec![]),
         (
-            line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
+            line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Alice: hello"),
             vec![],
         ),
         (
-            line("Officer > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hello"),
+            line("Officer > [VIP+] TIDEWATERRRRRRRR [GM]: Alice: hello"),
             vec![],
         ),
         (
@@ -254,7 +254,7 @@ fn bridge_account_lines_stay_in_the_game() {
 fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
     let mut core = core_from(settings());
     let now = Instant::now();
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let steps = [
         (
             Event::BridgeAccount {
@@ -265,10 +265,10 @@ fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
         ),
         (line("Guild > [VIP+] Bridgy [GM]: Alice: hello"), vec![]),
         (
-            line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: hi"),
+            line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: hi"),
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![embed("KRISTIAAAAAAAAAN", GRAY, &["hi"])],
+                vec![embed("TIDEWATERRRRRRRR", GRAY, &["hi"])],
                 Chat::Guild,
                 1,
             )],

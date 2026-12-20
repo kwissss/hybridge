@@ -1,4 +1,4 @@
-use super::panel::{PANEL, click, input, open, panel_of, text};
+use super::panel::{PANEL, member_press, open, panel_of, panel_press, text};
 use super::setting_entries::audits;
 use super::*;
 
@@ -27,8 +27,8 @@ fn joining_changed() -> Settings {
 fn reset_to_defaults_asks_first_and_resets_every_setting_of_its_page_on_reset() {
     let (mut core, now) = ready_core_with(joining_changed());
     open(&mut core, now);
-    core.handle(click("area:joining", &[], "b0"), now);
-    let asked = core.handle(click("reset:joining", &[], "b1"), now);
+    core.handle(panel_press("area:joining", &[], "b0"), now);
+    let asked = core.handle(panel_press("reset:joining", &[], "b1"), now);
     assert_eq!(audits(&asked), Vec::<String>::new());
     assert_eq!(
         last_blocks(&asked, 2),
@@ -40,7 +40,7 @@ fn reset_to_defaults_asks_first_and_resets_every_setting_of_its_page_on_reset() 
             ]),
         ]
     );
-    let actions = core.handle(click("confirm_reset:joining", &[], "b2"), now);
+    let actions = core.handle(panel_press("confirm_reset:joining", &[], "b2"), now);
     assert_eq!(
         audits(&actions),
         [
@@ -55,9 +55,9 @@ fn reset_to_defaults_asks_first_and_resets_every_setting_of_its_page_on_reset() 
 fn cancel_returns_the_reset_row_and_changes_nothing() {
     let (mut core, now) = ready_core_with(joining_changed());
     open(&mut core, now);
-    core.handle(click("area:joining", &[], "b0"), now);
-    core.handle(click("reset:joining", &[], "b1"), now);
-    let cancelled = core.handle(click("cancel_reset:joining", &[], "b2"), now);
+    core.handle(panel_press("area:joining", &[], "b0"), now);
+    core.handle(panel_press("reset:joining", &[], "b1"), now);
+    let cancelled = core.handle(panel_press("cancel_reset:joining", &[], "b2"), now);
     assert_eq!(audits(&cancelled), Vec::<String>::new());
     assert_eq!(
         last_blocks(&cancelled, 1),
@@ -153,7 +153,7 @@ fn each_page_shows_each_of_its_settings() {
             .iter_mut()
             .map(|(core, now)| {
                 let opened = core.handle(
-                    input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+                    member_press(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
                     *now,
                 );
                 text(panel_of(&opened))
@@ -185,7 +185,7 @@ fn a_setting_hides_while_the_switch_that_it_needs_is_off() {
     for (page, switch, setting, title) in pairs {
         let opened = |core: &mut Core, now: Instant| {
             let actions = core.handle(
-                input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+                member_press(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
                 now,
             );
             text(panel_of(&actions))
@@ -194,7 +194,10 @@ fn a_setting_hides_while_the_switch_that_it_needs_is_off() {
             let (mut core, now) = ready_core_with(settings().with_sources(sources));
             let shown = opened(&mut core, now);
             assert!(!shown.contains(title), "{setting:?} on {page}: {shown}");
-            let on = core.handle(click(&format!("toggle:{}", switch.name()), &[], "b1"), now);
+            let on = core.handle(
+                panel_press(&format!("toggle:{}", switch.name()), &[], "b1"),
+                now,
+            );
             let shown = text(panel_of(&on));
             assert!(shown.contains(title), "{setting:?} on {page}: {shown}");
         }
@@ -352,7 +355,7 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
     for (page, name, selected, choices, picks) in cases {
         let (mut core, now) = ready_core_with(start(name));
         open(&mut core, now);
-        let shown = core.handle(click(&format!("area:{page}"), &[], "b1"), now);
+        let shown = core.handle(panel_press(&format!("area:{page}"), &[], "b1"), now);
         let id = format!("cfg:{PANEL}:set:{name}");
         let menu = panel_of(&shown)
             .blocks
@@ -377,7 +380,7 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
             "{name}"
         );
         for (value, expected) in picks {
-            let actions = core.handle(click(&format!("set:{name}"), &[value], "b2"), now);
+            let actions = core.handle(panel_press(&format!("set:{name}"), &[value], "b2"), now);
             assert_eq!(audits(&actions), [*expected], "{name} {value}");
         }
     }
@@ -439,7 +442,7 @@ fn a_setting_that_belongs_to_a_switch_shows_under_it() {
                 .collect();
             let (mut core, now) = ready_core_with(switched_on.clone().with_sources(sources));
             let opened = core.handle(
-                input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+                member_press(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
                 now,
             );
             let texts: Vec<&str> = panel_of(&opened)
@@ -476,7 +479,7 @@ fn limits_show_while_their_switch_is_off() {
     ] {
         let (mut core, now) = ready_core_with(settings());
         let opened = core.handle(
-            input(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+            member_press(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
             now,
         );
         assert!(text(panel_of(&opened)).contains(title), "{title} on {page}");

@@ -121,7 +121,7 @@ fn a_shutdown_has_no_lines_left_to_post() {
         )]
     );
     assert_eq!(
-        core.handle(Event::ShuttingDown("sigterm"), now),
+        core.handle(Event::ShuttingDown(StopReason::Sigterm), now),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
             notice("The bridge is offline.", RED),
@@ -167,7 +167,7 @@ fn each_login_sends_the_online_line_after_limbo() {
 // online line only a mute sets a state.
 #[test]
 fn of_the_answers_to_the_online_line_only_a_mute_sets_the_account_state() {
-    let echo = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
+    let echo = "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: The bridge is online.";
     let cases = [
         ("echo", echo, None),
         (
@@ -189,7 +189,7 @@ fn of_the_answers_to_the_online_line_only_a_mute_sets_the_account_state() {
     for (name, reply, state) in cases {
         let mut core = core_from(settings());
         let start = Instant::now();
-        core.handle(account_login("KRISTIAAAAAAAAAN"), start);
+        core.handle(account_login("TIDEWATERRRRRRRR"), start);
         core.handle(Event::Connected(Side::Minecraft), start);
         core.handle(Event::Tick, start + Duration::from_secs(1));
         let actions = core.handle(line(reply), start + Duration::from_secs(1));
@@ -213,7 +213,7 @@ fn shutdown_announces_offline_while_ready() {
     let (mut core, now) = connected_core();
     core.handle(Event::Connected(Side::Discord), now);
     assert_eq!(
-        core.handle(Event::ShuttingDown("sigterm"), now),
+        core.handle(Event::ShuttingDown(StopReason::Sigterm), now),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
             notice("The bridge is offline.", RED)
@@ -221,7 +221,7 @@ fn shutdown_announces_offline_while_ready() {
     );
     let (mut core, now) = connected_core();
     assert_eq!(
-        core.handle(Event::ShuttingDown("sigterm"), now),
+        core.handle(Event::ShuttingDown(StopReason::Sigterm), now),
         [alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW)]
     );
 }
@@ -233,7 +233,7 @@ fn shutdown_marks_queued_messages_as_not_sent() {
     core.handle(discord_with_id(1, "one"), now);
     core.handle(discord_with_id(2, "two"), now);
     assert_eq!(
-        core.handle(Event::ShuttingDown("sigterm"), now),
+        core.handle(Event::ShuttingDown(StopReason::Sigterm), now),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
             rejected(two),

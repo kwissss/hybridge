@@ -4,7 +4,7 @@ use super::moderation::{
     KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
     result, slash_interaction, submit,
 };
-use super::panel::{PANEL, input, panel_of};
+use super::panel::{PANEL, member_press, panel_of};
 use super::*;
 
 pub(super) fn steve() -> Event {
@@ -117,7 +117,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
 pub(super) fn steve_a_member() -> Vec<Event> {
     members_page::list_of(vec![
         line("                             -- Guild Master --"),
-        members_page::listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         line(""),
@@ -138,14 +138,17 @@ fn core_with_member_list() -> (Core, Instant) {
 
 fn officer(control: &str, values: &[&str], token: &str) -> Event {
     let control = format!("cfg:{PANEL}:{control}");
-    input(&control, values, &[OFFICER_ROLE], false, token)
+    member_press(&control, values, &[OFFICER_ROLE], false, token)
 }
 
 fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
-    core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "t1"), now)
+    core.handle(
+        member_press("open:bans", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    )
 }
 
-fn click_interaction(token: &str) -> Interaction {
+fn press_interaction(token: &str) -> Interaction {
     Interaction {
         id: NonZeroU64::new(901).unwrap(),
         token: token.into(),
@@ -191,7 +194,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
     assert_eq!(
         core.handle(officer("bans:add", &[], "b1"), now),
         [Action::PanelRespond {
-            interaction: click_interaction("b1"),
+            interaction: press_interaction("b1"),
             response: PanelResponse::Form {
                 id: format!("cfg:{PANEL}:bans:save"),
                 title: "Ban a player".into(),
@@ -207,7 +210,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
         core.handle(officer("bans:save", &["Steve", "spam", "30d"], "f1"), now),
         [
             Action::Respond {
-                interaction: click_interaction("f1"),
+                interaction: press_interaction("f1"),
                 response: Response::Deferred { ephemeral: true },
             },
             Action::Fetch(Fetch::UuidOfName("steve".into())),
@@ -220,7 +223,7 @@ fn a_ban_from_the_page_of_a_player_outside_the_guild_asks_nothing() {
         [
             steve_stored(),
             Action::EditResponse {
-                interaction: click_interaction("f1"),
+                interaction: press_interaction("f1"),
                 card: answer(
                     "Ban",
                     "Banned **Steve** until <t:1702592002:f>. Reason: spam",
@@ -353,7 +356,7 @@ pub(super) fn core_with_ban(ban: Ban) -> (Core, Instant) {
         },
     ));
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     (core, now)
 }
 

@@ -1,13 +1,11 @@
 use std::time::{Instant, SystemTime};
 
 use super::cards::{GREEN, unix};
-use super::chat_line::ClassifiedLine;
 use super::commands::approvals::Approval;
 use super::commands::{Definition, audit_entry, guild};
 use super::discord_text::OutsideText;
-use super::game_permissions::GamePermission;
 use super::officer_actions::{OfficerAction, Work};
-use super::runner::{GuildCommand, Outcome, entry_reply};
+use super::runner::{EntryCommand, Outcome};
 use super::{Action, Card, CardHead, Core, PlayerUuid};
 
 // A moderation entry beside the player's head, with the player's UUID in the footer.
@@ -27,7 +25,6 @@ pub(super) fn moderation_entry(
 // a valid player. Its entry names no officer.
 pub(super) struct OwnAudited {
     pub(super) definition: &'static Definition,
-    pub(super) line: String,
     // The titles of the entry, and of a success.
     pub(super) titles: (&'static str, &'static str),
     pub(super) player: String,
@@ -35,32 +32,22 @@ pub(super) struct OwnAudited {
     pub(super) reason: String,
 }
 
-impl GuildCommand for OwnAudited {
-    fn line(&self) -> String {
-        self.line.clone()
+impl EntryCommand for OwnAudited {
+    fn definition(&self) -> &'static Definition {
+        self.definition
     }
 
-    fn kind(&self) -> &'static str {
-        guild::of(self.definition).kind
-    }
-
-    fn read(
-        &self,
-        line: &ClassifiedLine,
-        account: Option<&str>,
-        own_join: bool,
-    ) -> Option<Outcome> {
-        entry_reply(self.definition, &self.player, line, account, own_join)
-    }
-
-    fn permission(&self) -> Option<GamePermission> {
-        guild::of(self.definition).permission
+    fn player(&self) -> &str {
+        &self.player
     }
 
     fn answered(self: Box<Self>, _: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
-        let (reply, color) = outcome.reply();
         let (failed, done) = self.titles;
-        let title = if color == GREEN { done } else { failed };
+        let title = match outcome {
+            Outcome::Answered(_) => done,
+            _ => failed,
+        };
+        let (reply, color) = outcome.reply();
         let facts = [
             ("Player", OutsideText::from(&self.player).to_string()),
             ("Reason", self.reason),

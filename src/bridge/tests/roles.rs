@@ -40,16 +40,16 @@ pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
 }
 
 pub(super) fn account_lookup() -> Action {
-    Action::Fetch(Fetch::UuidOfName("kristiaaaaaaaaan".into()))
+    Action::Fetch(Fetch::UuidOfName("tidewaterrrrrrrr".into()))
 }
 
 // The format of the captured /g members output, with Steve added as an officer.
 const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
     "                             -- Guild Master --",
-    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
     "                             -- Officer --",
     "[VIP] Steve ●  ",
@@ -370,7 +370,7 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
         ]
     );
     let page = super::panel::text(super::panel::panel_of(&core.handle(
-        super::panel::input("open:roles", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::member_press("open:roles", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     )));
     assert!(
@@ -392,7 +392,7 @@ fn a_role_dropped_without_manage_roles_leaves_once_the_bot_gets_it() {
     core.handle(manage_roles(false), now);
     super::panel::open(&mut core, now);
     core.handle(
-        super::panel::click("set:discord.verified_role", &[], "b1"),
+        super::panel::panel_press("set:discord.verified_role", &[], "b1"),
         now,
     );
     let granted: Vec<Action> = core

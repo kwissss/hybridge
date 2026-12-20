@@ -46,7 +46,7 @@ fn list_shows_every_member_by_rank_with_a_dot_on_the_online_members() {
         card_of(&actions).sections,
         [
             "## Guild Members\n4 members, 2 online.".to_string(),
-            "### Guild Master\n🟢 KRISTIAAAAAAAAAN\n\
+            "### Guild Master\n🟢 TIDEWATERRRRRRRR\n\
              ### Officer\n🟢 Steve\n\
              ### Member\nAlex, Bob"
                 .to_string(),
@@ -226,7 +226,7 @@ fn a_player_whom_mojang_cannot_name_shows_by_the_name_of_the_join() {
         card_of(&actions).sections,
         [
             "## Guild Members\n5 members, 2 online.".to_string(),
-            "### Guild Master\n🟢 KRISTIAAAAAAAAAN\n\
+            "### Guild Master\n🟢 TIDEWATERRRRRRRR\n\
              ### Officer\n🟢 Steve\n\
              ### Member\nAlex, Bob\n\
              ### Rank not known yet\nStevie"

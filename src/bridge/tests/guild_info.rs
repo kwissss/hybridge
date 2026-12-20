@@ -64,7 +64,7 @@ fn listed() -> (Core, Instant) {
 #[test]
 fn the_bridge_reads_the_guild_info_once_the_member_list_shows_it_in_a_guild() {
     let (mut core, now) = connected_core();
-    let mut actions = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    let mut actions = core.handle(account_login("TIDEWATERRRRRRRR"), now);
     actions.extend(core.handle(line(ONLINE_LINE_BACK), now));
     assert!(!reads(&sends_over_time(&mut core, actions, now)));
     listed();

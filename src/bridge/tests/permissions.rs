@@ -1,6 +1,6 @@
 use super::invites::{INVITED, in_channel, named, prefix_invite};
 use super::moderation::{OFFICER, audit, deferred_privately, result, slash_interaction};
-use super::panel::{AVATAR, click, open, panel_of, text};
+use super::panel::{AVATAR, open, panel_of, panel_press, text};
 use super::setting_entries::audits;
 use super::*;
 
@@ -27,15 +27,18 @@ fn slash_invite(roles: &[u64]) -> Event {
 // An admin opens the Permissions page and picks the role to change.
 fn pick_role(core: &mut Core, role: u64, now: Instant) {
     open(core, now);
-    core.handle(click("area:permissions", &[], "t2"), now);
-    core.handle(click("permissions:role", &[&role.to_string()], "t3"), now);
+    core.handle(panel_press("area:permissions", &[], "t2"), now);
+    core.handle(
+        panel_press("permissions:role", &[&role.to_string()], "t3"),
+        now,
+    );
 }
 
 #[test]
 fn a_role_given_invite_on_the_page_invites_with_the_slash_command_and_the_prefix() {
     let (mut core, now) = ready_core_with(named());
     pick_role(&mut core, HELPER_ROLE, now);
-    core.handle(click("permissions:command:invite", &[], "t4"), now);
+    core.handle(panel_press("permissions:command:invite", &[], "t4"), now);
     let actions = core.handle(slash_invite(&[HELPER_ROLE]), now);
     assert_eq!(actions[..1], [deferred_privately("t1")]);
     assert_eq!(
@@ -122,7 +125,7 @@ fn saved(actions: &[Action]) -> Vec<&Part> {
 fn each_change_on_the_page_is_saved_and_audited() {
     let (mut core, now) = ready_core();
     pick_role(&mut core, HELPER_ROLE, now);
-    let given = core.handle(click("permissions:command:invite", &[], "t4"), now);
+    let given = core.handle(panel_press("permissions:command:invite", &[], "t4"), now);
     assert_eq!(
         saved(&given),
         [&Part::RolePermissions(vec![helper(&["invite"], None)])]
@@ -149,7 +152,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
         shown.contains("<@&30> · /invite · no rank ceiling"),
         "{shown}"
     );
-    let ceiling = core.handle(click("permissions:rank", &["rank:Member"], "t5"), now);
+    let ceiling = core.handle(panel_press("permissions:rank", &["rank:Member"], "t5"), now);
     assert_eq!(
         saved(&ceiling),
         [&Part::RolePermissions(vec![helper(
@@ -163,7 +166,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
             "Highest rank that <@&30> may give · Members › Staff › Permissions\n**Before:** none\n**After:** Member"
         ]
     );
-    let taken = core.handle(click("permissions:command:invite", &[], "t6"), now);
+    let taken = core.handle(panel_press("permissions:command:invite", &[], "t6"), now);
     assert_eq!(
         saved(&taken),
         [&Part::RolePermissions(vec![helper(&[], Some("Member"))])]
@@ -174,7 +177,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
             "Commands for <@&30> · Members › Staff › Permissions\n**Before:** /invite\n**After:** none"
         ]
     );
-    let cleared = core.handle(click("permissions:rank", &["none"], "t7"), now);
+    let cleared = core.handle(panel_press("permissions:rank", &["none"], "t7"), now);
     assert_eq!(saved(&cleared), [&Part::RolePermissions(vec![])]);
     assert_eq!(
         audits(&cleared),
@@ -207,13 +210,13 @@ fn a_kept_rank_ceiling_shows_on_the_page_after_a_restart() {
     };
     let (mut core, now) = ready_core_with(kept);
     open(&mut core, now);
-    let page = core.handle(click("area:permissions", &[], "t2"), now);
+    let page = core.handle(panel_press("area:permissions", &[], "t2"), now);
     let shown = text(panel_of(&page));
     assert!(
         shown.contains("<@&30> · /invite, /kick · gives ranks up to Officer"),
         "{shown}"
     );
-    let picked = core.handle(click("permissions:role", &["30"], "t3"), now);
+    let picked = core.handle(panel_press("permissions:role", &["30"], "t3"), now);
     assert_eq!(
         select_of(panel_of(&picked), "cfg:900:permissions:rank"),
         Select::Choice {
@@ -232,7 +235,7 @@ fn a_kept_rank_ceiling_shows_on_the_page_after_a_restart() {
 fn the_access_page_leads_to_the_permissions_page() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let access = core.handle(click("area:access", &[], "t2"), now);
+    let access = core.handle(panel_press("area:access", &[], "t2"), now);
     let buttons: Vec<(String, String)> = panel_of(&access)
         .blocks
         .iter()
@@ -254,8 +257,8 @@ fn the_access_page_leads_to_the_permissions_page() {
 fn the_command_toggles_of_a_role_have_a_line_that_explains_them() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    core.handle(click("area:permissions", &[], "t2"), now);
-    let picked = core.handle(click("permissions:role", &["30"], "t3"), now);
+    core.handle(panel_press("area:permissions", &[], "t2"), now);
+    let picked = core.handle(panel_press("permissions:role", &["30"], "t3"), now);
     let shown = text(panel_of(&picked));
     assert!(
         shown.contains("**Commands for <@&30>**\nMembers with this role can use the green ones.\n"),

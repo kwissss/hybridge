@@ -3,7 +3,7 @@ use super::feature_permissions::page;
 use super::member_card::grey;
 use super::members_page::{feed, list_of, listed, officer_opens};
 use super::moderation::{KICKED, audit_at};
-use super::panel::{PANEL, input, panel_of, text};
+use super::panel::{PANEL, member_press, panel_of, text};
 use super::*;
 
 // The officer opens the Members page and picks Steve, a Member, so the pick with ID 901 opens
@@ -14,7 +14,7 @@ pub(super) fn steve_picked(core: &mut Core, now: Instant) -> Instant {
     let later = now + Duration::from_secs(6);
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         line(""),
@@ -30,7 +30,7 @@ pub(super) fn steve_picked(core: &mut Core, now: Instant) -> Instant {
 }
 
 fn card_input(control: &str, values: &[&str], roles: &[u64]) -> Event {
-    input(
+    member_press(
         &format!("cfg:{PANEL}:members:{control}"),
         values,
         roles,
@@ -41,7 +41,7 @@ fn card_input(control: &str, values: &[&str], roles: &[u64]) -> Event {
 
 // Manage Server opens the panel, but only the roles give the level of the card's commands.
 fn manager_input(control: &str, values: &[&str]) -> Event {
-    input(
+    member_press(
         &format!("cfg:{PANEL}:members:{control}"),
         values,
         &[],
@@ -130,7 +130,7 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
             "g unmute Steve",
             "Unmute",
             "Member unmuted",
-            "[MVP+] KRISTIAAAAAAAAAN has unmuted [VIP] Steve",
+            "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve",
         ),
     ];
     for (button, game_line, title, done, reply) in rows {
@@ -428,7 +428,7 @@ fn an_answer_shows_only_on_the_card_that_asked() {
     let (mut core, now) = ranked_core_with(ranked_kept());
     let later = steve_picked(&mut core, now);
     officer_presses(&mut core, "promote", later);
-    let other = input(
+    let other = member_press(
         &format!("cfg:{PANEL}:members:card"),
         &[ALEX.as_str()],
         &[OFFICER_ROLE],

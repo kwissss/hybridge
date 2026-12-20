@@ -1,12 +1,12 @@
 use super::auto_links::{MOJANG_STEVE, link};
 use super::joining_page::private_text;
-use super::panel::{PANEL, click, input, labels, panel_of, text, values};
+use super::panel::{PANEL, labels, member_press, panel_of, panel_press, text, values};
 use super::setting_entries::audits;
 use super::*;
 
 const LIST_START: [&str; 3] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
 ];
 const LIST_END: [&str; 3] = [
@@ -32,14 +32,14 @@ pub(super) fn listed(text: &str, online: &[bool]) -> Event {
 
 pub(super) fn officer_opens(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(
-        input("open:members", &[], &[OFFICER_ROLE], false, "t1"),
+        member_press("open:members", &[], &[OFFICER_ROLE], false, "t1"),
         now,
     )
 }
 
-pub(super) fn officer_clicks(core: &mut Core, control: &str, now: Instant) -> Vec<Action> {
+pub(super) fn officer_presses(core: &mut Core, control: &str, now: Instant) -> Vec<Action> {
     core.handle(
-        input(
+        member_press(
             &format!("cfg:{PANEL}:{control}"),
             &[],
             &[OFFICER_ROLE],
@@ -69,7 +69,7 @@ pub(super) fn list_of(rows: Vec<Event>) -> Vec<Event> {
 pub(super) fn four_members() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         listed("[VIP] Steve ●  ", &[true]),
@@ -142,7 +142,7 @@ fn lists_the_members_by_rank(label: &str, list: Vec<Event>) {
         }
     }));
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let opened = officer_opens(&mut core, now);
     let shown = text(panel_of(&opened));
     assert!(
@@ -155,7 +155,7 @@ fn lists_the_members_by_rank(label: &str, list: Vec<Event>) {
         shown,
         "## Member list\n4 members · 2 online now\n\
          **Guild Master**\n\
-         🟢 KRISTIAAAAAAAAAN\n\
+         🟢 TIDEWATERRRRRRRR\n\
          **Officer**\n\
          🟢 Steve · <@7>\n\
          **Member**\n\
@@ -177,7 +177,7 @@ fn online_dots_in_the_member_list_set_the_last_seen_times_in_one_save() {
     let (mut core, later) = core_with_rows(&[(ALEX, "Alex", 1_690_000_000)]);
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
         listed("[VIP] Steve ●  [MVP+] Alex ●  Bob ●  ", &[true, true, true]),
     ]);
@@ -213,7 +213,7 @@ fn a_chat_line_shows_its_author_online() {
     feed(&mut core, steve_offline(), later);
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: hi"), later);
     assert_eq!(last_seen_saves(actions), []);
-    let shown = text(panel_of(&officer_clicks(&mut core, "members:prev", later)));
+    let shown = text(panel_of(&officer_presses(&mut core, "members:prev", later)));
     assert!(shown.contains("🟢 Steve"), "{shown}");
 }
 
@@ -229,17 +229,17 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
         later,
     );
-    let shown = text(panel_of(&officer_clicks(&mut core, "members:prev", later)));
+    let shown = text(panel_of(&officer_presses(&mut core, "members:prev", later)));
     assert!(
         shown.contains("1 online now") && shown.contains("⚫ Steve · seen <t:1700000008:R>"),
         "{shown}"
     );
 }
 
-fn core_with_rows(rows: &[(PlayerUuid, &str, u64)]) -> (Core, Instant) {
+pub(super) fn core_with_rows(rows: &[(PlayerUuid, &str, u64)]) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(seen_members(rows));
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     (core, now + Duration::from_secs(6))
@@ -249,7 +249,7 @@ fn core_with_rows(rows: &[(PlayerUuid, &str, u64)]) -> (Core, Instant) {
 pub(super) fn steve_offline() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
         listed("[VIP] Steve ●  ", &[false]),
     ])
@@ -317,7 +317,7 @@ pub(super) fn fetches(actions: &[Action]) -> Vec<&Fetch> {
 pub(super) fn steve_and_bob_offline() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
         listed("[VIP] Steve ●  Bob ●  ", &[false, false]),
     ])
@@ -354,7 +354,7 @@ fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
         ..Kept::default()
     });
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let shown = edited(&feed(
@@ -374,12 +374,15 @@ fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
     let (mut core, now) = ready_core();
     let opened = officer_opens(&mut core, now);
     assert_eq!(labels(panel_of(&opened)), ["Back"]);
-    let opened = core.handle(input("open:members", &[], &[ADMIN_ROLE], false, "t2"), now);
+    let opened = core.handle(
+        member_press("open:members", &[], &[ADMIN_ROLE], false, "t2"),
+        now,
+    );
     assert_eq!(
         values(panel_of(&opened)),
         [("Longest inactivity notice", "30d")]
     );
-    let form = core.handle(click("form:inactivity.max_duration", &[], "b1"), now);
+    let form = core.handle(panel_press("form:inactivity.max_duration", &[], "b1"), now);
     assert_eq!(
         form,
         [Action::PanelRespond {
@@ -400,13 +403,16 @@ fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
             },
         }]
     );
-    let refused = core.handle(click("text:inactivity.max_duration", &["long"], "b2"), now);
+    let refused = core.handle(
+        panel_press("text:inactivity.max_duration", &["long"], "b2"),
+        now,
+    );
     assert_eq!(
         private_text(&refused),
         "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month."
     );
     let actions = core.handle(
-        click("text:inactivity.max_duration", &[" 2 weeks "], "b3"),
+        panel_press("text:inactivity.max_duration", &[" 2 weeks "], "b3"),
         now,
     );
     assert_eq!(
@@ -456,7 +462,7 @@ fn the_page_shows_the_last_read_list_at_once() {
         shown.starts_with(
             "## Member list\n4 members · 2 online now\n\
              **Guild Master**\n\
-             🟢 KRISTIAAAAAAAAAN\n\
+             🟢 TIDEWATERRRRRRRR\n\
              **Officer**\n\
              🟢 Steve\n"
         ),
@@ -477,7 +483,7 @@ fn a_list_read_in_the_last_minute_is_not_read_again() {
 fn alex_online() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         listed("[VIP] Steve ●  ", &[false]),
@@ -510,7 +516,7 @@ fn a_burst_of_page_opens_sends_one_member_list_read() {
     for second in 0..3 {
         let now = at + Duration::from_secs(second);
         let topic = core.handle(
-            input("open:members_topic", &[], &[OFFICER_ROLE], false, "t1"),
+            member_press("open:members_topic", &[], &[OFFICER_ROLE], false, "t1"),
             now,
         );
         sent.extend(sends_over_time(&mut core, topic, now));
@@ -526,7 +532,7 @@ fn opening_the_members_topic_reads_an_old_list() {
         let (mut core, listed) = listed_after_login();
         let at = listed + Duration::from_secs(age);
         let topic = core.handle(
-            input("open:members_topic", &[], &[OFFICER_ROLE], false, "t1"),
+            member_press("open:members_topic", &[], &[OFFICER_ROLE], false, "t1"),
             at,
         );
         let sent = sends_over_time(&mut core, topic, at);

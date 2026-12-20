@@ -1,4 +1,4 @@
-use super::panel::{input, open, text};
+use super::panel::{member_press, open, text};
 use super::*;
 
 #[test]
@@ -59,12 +59,18 @@ fn the_api_key_is_checked_at_start_and_open_panels_show_the_result() {
 #[test]
 fn opening_the_panel_checks_an_unchecked_key_once() {
     let (mut core, now) = ready_core();
-    let opened = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let opened = core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
     assert!(
         opened.contains(&Action::Fetch(Fetch::KeyCheck)),
         "{opened:?}"
     );
-    let again = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t2"), now);
+    let again = core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t2"),
+        now,
+    );
     assert!(
         !again.contains(&Action::Fetch(Fetch::KeyCheck)),
         "{again:?}"

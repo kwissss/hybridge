@@ -12,7 +12,7 @@ const VERIFIED: u64 = 31;
 // The format of the captured /g members output, with two members on one line.
 const MEMBERS: [&str; 8] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
     "                             -- Guild Master --",
     "[MVP+] PolarBlunk ●  [VIP] Steve ●  ",

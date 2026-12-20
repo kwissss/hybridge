@@ -160,7 +160,7 @@ fn a_later_post_to_the_channel_waits_behind_a_notice_that_waits() {
 fn a_stop_posts_the_waiting_notice_without_the_head() {
     let (mut core, now) = heads_core(&[]);
     handle(&mut core, joined("Steve"), now);
-    let actions = handle(&mut core, Event::ShuttingDown("sigterm"), now);
+    let actions = handle(&mut core, Event::ShuttingDown(StopReason::Sigterm), now);
     assert_eq!(
         actions.first(),
         Some(&joined_card("", "Steve")),

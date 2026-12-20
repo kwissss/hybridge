@@ -2,8 +2,11 @@ use super::chat_line::{Chat, ChatLine, ClassifiedLine, Notification};
 
 // A fixed name for what a line from the game is, for the span of its event. It never holds the
 // line's text or a name. A packet without a kind of its own that holds a boundary, such as a line
-// of a guild read's answer, is `boundary`.
-pub(super) fn line_kind(line: &ClassifiedLine) -> &'static str {
+// of a guild read's answer, is `boundary`, and a packet with no line in it is `empty`.
+pub(super) fn line_kind(line: Option<&ClassifiedLine>) -> &'static str {
+    let Some(line) = line else {
+        return "empty";
+    };
     match line.chat {
         Some(ChatLine::Message {
             chat: Chat::Guild, ..

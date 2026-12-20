@@ -20,7 +20,9 @@ pub(super) static PAGE: Page = Page {
         core.motd_opened(panel);
         Vec::new()
     },
-    control: |core, click| core.motd_control(click.panel, click.action, click.input, click.now),
+    control: |core, pressed| {
+        core.motd_control(pressed.panel, pressed.action, pressed.press, pressed.now)
+    },
     closed: |core, panel| core.motd_closed(panel),
     ..Page::new(
         "motd",
@@ -92,7 +94,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &Press,
+        press: &Press,
         now: Instant,
     ) -> Answer {
         let refuse = |text: &str| Answer::Refusal(text.into());
@@ -124,7 +126,7 @@ impl Core {
                 let Some(before) = self.motd.forms.remove(&panel) else {
                     return refuse("This form is out of date. Open it again.");
                 };
-                let text = input.values.first().map(String::as_str).unwrap_or_default();
+                let text = press.values.first().map(String::as_str).unwrap_or_default();
                 let wanted = match self.form_lines(text) {
                     Ok(wanted) => wanted,
                     Err(text) => return Answer::Refusal(text),
@@ -139,10 +141,10 @@ impl Core {
                     panel,
                     "-# Checking the MOTD in the game before the save…".into(),
                 );
-                self.write_motd(Purpose::Form(panel), input.user, Some(before), wanted);
+                self.write_motd(Purpose::Form(panel), press.user, Some(before), wanted);
                 Answer::Redraw(vec![])
             }
-            _ => self.schedule_control(panel, action, input, now),
+            _ => self.schedule_control(panel, action, press, now),
         }
     }
 }

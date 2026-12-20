@@ -1,11 +1,14 @@
 use super::joining_page::private_text;
 use super::members_page::{edited, feed, four_members, list_of, listed};
-use super::panel::{click, input, linked_pages, panel_of, text, values};
+use super::panel::{linked_pages, member_press, panel_of, panel_press, text, values};
 use super::setting_entries::audits;
 use super::*;
 
 pub(super) fn admin_opens(core: &mut Core, now: Instant) -> Vec<Action> {
-    core.handle(input("open:purge", &[], &[ADMIN_ROLE], false, "t1"), now)
+    core.handle(
+        member_press("open:purge", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    )
 }
 
 pub(super) fn buttons(panel: &Panel) -> Vec<(&str, &str, Style)> {
@@ -25,16 +28,22 @@ pub(super) fn buttons(panel: &Panel) -> Vec<(&str, &str, Style)> {
 #[test]
 fn officers_can_neither_open_the_purge_nor_press_its_buttons() {
     let (mut core, now) = ready_core();
-    let opened = core.handle(input("open:purge", &[], &[OFFICER_ROLE], false, "t1"), now);
+    let opened = core.handle(
+        member_press("open:purge", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    );
     assert_eq!(private_text(&opened), "Only admins can change settings.");
     admin_opens(&mut core, now);
     let pressed = core.handle(
-        input("cfg:900:purge:review", &[], &[OFFICER_ROLE], false, "b1"),
+        member_press("cfg:900:purge:review", &[], &[OFFICER_ROLE], false, "b1"),
         now,
     );
     assert_eq!(private_text(&pressed), "Only admins can change settings.");
     let mut topic = |roles: &[u64], token: &str| {
-        let opened = core.handle(input("open:members_topic", &[], roles, false, token), now);
+        let opened = core.handle(
+            member_press("open:members_topic", &[], roles, false, token),
+            now,
+        );
         linked_pages(panel_of(&opened))
     };
     assert!(!topic(&[OFFICER_ROLE], "t2").contains(&"purge".into()));
@@ -52,7 +61,7 @@ fn with_a_key_admins_set_each_condition_in_a_form() {
             ("New members safe for", "Off"),
         ]
     );
-    let form = core.handle(click("form:purge.min_experience", &[], "b1"), now);
+    let form = core.handle(panel_press("form:purge.min_experience", &[], "b1"), now);
     assert_eq!(
         form,
         [Action::PanelRespond {
@@ -73,7 +82,7 @@ fn with_a_key_admins_set_each_condition_in_a_form() {
             },
         }]
     );
-    let refused = core.handle(click("text:purge.last_seen_days", &["0"], "b2"), now);
+    let refused = core.handle(panel_press("text:purge.last_seen_days", &["0"], "b2"), now);
     assert_eq!(
         private_text(&refused),
         "Write a whole number above 0, such as 30, or off."
@@ -101,10 +110,10 @@ fn with_a_key_admins_set_each_condition_in_a_form() {
         ),
     ];
     for (key, value, change) in changes {
-        let actions = core.handle(click(&format!("text:{key}"), &[value], "b3"), now);
+        let actions = core.handle(panel_press(&format!("text:{key}"), &[value], "b3"), now);
         assert_eq!(audits(&actions), [change]);
     }
-    let page = core.handle(click("area:purge", &[], "b4"), now);
+    let page = core.handle(panel_press("area:purge", &[], "b4"), now);
     assert_eq!(
         values(panel_of(&page))[..2],
         [
@@ -140,7 +149,7 @@ fn admins_protect_a_rank_with_its_button() {
     let later = now + Duration::from_secs(6);
     let page = edited(&feed(&mut core, four_members(), later));
     assert!(page.contains("**Protected ranks**"), "{page}");
-    let actions = core.handle(click("purge:protect:Officer", &[], "b1"), later);
+    let actions = core.handle(panel_press("purge:protect:Officer", &[], "b1"), later);
     assert_eq!(
         audits(&actions),
         ["Protected ranks · Members › Purge\n**Before:** none\n**After:** Officer"]
@@ -167,7 +176,7 @@ fn admins_protect_a_rank_with_its_button() {
         "{}",
         text(panel)
     );
-    let actions = core.handle(click("purge:protect:Officer", &[], "b2"), later);
+    let actions = core.handle(panel_press("purge:protect:Officer", &[], "b2"), later);
     assert_eq!(
         audits(&actions),
         ["Protected ranks · Members › Purge\n**Before:** Officer\n**After:** none"]
@@ -189,10 +198,10 @@ fn protection_is_set_for_every_rank_before_the_bridge_account_can_kick() {
         listed("Alex ●  ", &[true]),
         line(""),
         line("                             -- New_Sprout --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
     ]);
     feed(&mut core, list, later);
-    let page = core.handle(click("area:purge", &[], "b1"), later);
+    let page = core.handle(panel_press("area:purge", &[], "b1"), later);
     let panel = panel_of(&page);
     let ranks: Vec<_> = buttons(panel)
         .into_iter()
@@ -214,7 +223,7 @@ fn protection_is_set_for_every_rank_before_the_bridge_account_can_kick() {
         ),
         "{shown}"
     );
-    let actions = core.handle(click("purge:protect:Warden", &[], "b2"), later);
+    let actions = core.handle(panel_press("purge:protect:Warden", &[], "b2"), later);
     assert_eq!(
         audits(&actions),
         ["Protected ranks · Members › Purge\n**Before:** none\n**After:** Warden"]
@@ -246,6 +255,6 @@ pub(super) fn listed_without_key(start: (Settings, Kept), list: Vec<Event>) -> (
 
 pub(super) fn review(core: &mut Core, now: Instant) -> String {
     text(panel_of(
-        &core.handle(click("purge:review", &[], "b1"), now),
+        &core.handle(panel_press("purge:review", &[], "b1"), now),
     ))
 }
