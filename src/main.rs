@@ -161,6 +161,7 @@ async fn main() -> ExitCode {
         poster,
         posts,
         edits,
+        pending_edits: Arc::default(),
         api,
         priority,
         readiness: readiness.clone(),

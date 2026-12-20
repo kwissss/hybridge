@@ -1,6 +1,6 @@
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
@@ -41,6 +41,8 @@ pub struct Effects {
     pub posts: mpsc::Sender<PostJob>,
     // The edits of interaction messages, such as a panel or a deferred answer, in order.
     pub edits: mpsc::Sender<PostJob>,
+    // The jobs in the queue of edits that wait or run.
+    pub pending_edits: Arc<AtomicUsize>,
     pub api: Api,
     pub priority: Linked<Event>,
     pub readiness: Arc<AtomicBool>,
@@ -80,10 +82,8 @@ impl Effects {
     }
 
     // An interaction's first answer goes out at once on its own task, because Discord drops it
-    // after 3 seconds, and a slow one must not hold up the core loop. An answer that replaces a
-    // message is a deferred update, and its new content waits in the queue of edits, so the
-    // edits of one message keep their order. Each later edit with the interaction's token
-    // waits there behind the first answer.
+    // after 3 seconds, and a slow one must not hold up the core loop. Each later edit with the
+    // interaction's token waits in the queue of edits behind the first answer.
     fn answer(
         &self,
         first: impl Future<Output = ()> + Send + 'static,
@@ -106,7 +106,23 @@ impl Effects {
         );
     }
 
+    // Discord applies overlapping requests in any order. So an answer that replaces a message
+    // carries the new content only while no edit waits or runs, and later edits wait behind it in
+    // the queue of edits. Otherwise it is a deferred update and its content waits in the queue of
+    // edits, so the edits of one message keep their order. Only the core loop adds edits, so none
+    // comes in between the check and the answer.
+    fn edits_pending(&self) -> bool {
+        self.pending_edits.load(Ordering::Acquire) > 0
+    }
+
     fn edit(&self, job: impl Future<Output = ()> + Send + 'static) {
+        self.pending_edits.fetch_add(1, Ordering::Relaxed);
+        // A lost or dropped job drops its guard too.
+        let pending = PendingEdit(self.pending_edits.clone());
+        let job = async move {
+            job.await;
+            drop(pending);
+        };
         if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
             telemetry::warn_failed!("the queue of interaction edits is full", "an edit is lost");
         }
@@ -117,7 +133,7 @@ impl Effects {
             Action::PanelRespond {
                 interaction,
                 response: PanelResponse::Update(panel),
-            } => {
+            } if self.edits_pending() => {
                 let panel_poster = self.panel_poster.clone();
                 let edited = interaction.clone();
                 self.update(interaction, async move {
@@ -378,7 +394,7 @@ impl Effects {
             Action::Respond {
                 interaction,
                 response: Response::UpdateCard(card),
-            } => {
+            } if self.edits_pending() => {
                 let (poster, edited) = (self.poster.clone(), interaction.clone());
                 self.update(interaction, async move {
                     poster.edit_response(&edited, &card).await
@@ -410,6 +426,14 @@ impl Effects {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
             telemetry::warn_failed!("the queue to Minecraft is full", "a line is lost");
         }
+    }
+}
+
+struct PendingEdit(Arc<AtomicUsize>);
+
+impl Drop for PendingEdit {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Release);
     }
 }
 
