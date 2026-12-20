@@ -164,6 +164,9 @@ pub(super) const fn officer(
         cooldown: Duration::ZERO,
         arguments,
         run: Run::Guild(guild),
+        limit: None,
+        approval: None,
+        link_hint: false,
     }
 }
 

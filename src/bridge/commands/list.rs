@@ -15,6 +15,9 @@ pub const LIST: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[],
     run: Run::Discord(list),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[LIST];

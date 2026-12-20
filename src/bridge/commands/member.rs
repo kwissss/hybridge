@@ -14,6 +14,9 @@ pub const STATUS: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[],
     run: Run::Answer(status),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub const HELP: Definition = Definition {
@@ -25,6 +28,9 @@ pub const HELP: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[],
     run: Run::Answer(help),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub const RECONNECT: Definition = Definition {
@@ -36,6 +42,9 @@ pub const RECONNECT: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[],
     run: Run::Answer(reconnect),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[STATUS, HELP, RECONNECT];

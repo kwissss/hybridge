@@ -21,9 +21,10 @@ use std::time::{Duration, Instant};
 
 use super::cards::RED;
 pub use super::directory::valid_player_name;
+use super::limits::DailyLimit;
 use super::officer_actions::Asker;
 use super::officer_replies::Reply;
-use super::{Action, Caller, Card, Chat, Core, DiscordUser, Interaction, Requester};
+use super::{Action, Caller, Card, Chat, Core, DiscordUser, Interaction, Requester, Settings};
 use guild::Guild;
 
 // How a command runs.
@@ -151,6 +152,13 @@ pub struct Definition {
     // A slash command requires all its arguments.
     pub arguments: &'static [Argument],
     pub run: Run,
+    // The daily limit that an officer's use counts against.
+    pub limit: Option<DailyLimit>,
+    // The setting that makes an officer's use wait for an approval request.
+    pub approval: Option<fn(&Settings) -> bool>,
+    // With the prefix in a bridge channel, the member gets the link hint and the command does not
+    // run, because only a line from the game proves who owns the account.
+    pub link_hint: bool,
 }
 
 pub struct Argument {
@@ -174,6 +182,9 @@ pub enum Kind {
     // A guild rank as text, for which Discord suggests the ranks below the bridge account's. It
     // can hold spaces, so with the prefix it takes the rest of the message.
     Rank,
+    // A duration as text, such as 2 weeks, before a text with spaces. With the prefix the two
+    // share the rest of the message: the longest start that reads as a duration is this one.
+    DurationAndRest,
 }
 
 // Minecraft names have at most 16 characters.

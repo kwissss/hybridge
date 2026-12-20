@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use super::commands::link::{LINK, UNLINK};
 use super::commands::{Invocation, officer_prefix, works_in_game};
 use super::shown_name::ShownName;
 use super::{Action, Caller, Core, DiscordMessage, MessageRef, REJECTED, Requester, in_game};
@@ -58,7 +57,7 @@ impl Core {
                 // Only a line from the game proves who owns the account, so a link or
                 // unlink attempt on Discord gets a hint, whose buttons do it instead.
                 if let Some((definition, _)) = &command
-                    && [LINK.name, UNLINK.name].contains(&definition.name)
+                    && definition.link_hint
                 {
                     actions.push(origin.reply(self.link_hint(message.user)));
                 } else if let Some((definition, arguments)) = command
