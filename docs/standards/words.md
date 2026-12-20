@@ -155,7 +155,7 @@ The member card is a page of the panel, so the answer to its action is one line 
 
 ## Link members
 
-The Link members page under Members has a plain title, as other pages do, and one line under it on what it does. Its list says how many guild members aren't linked and how many have a suggestion, then one row for each, 20 to a page. A row names the player, then the suggested member and the source, or how many candidates a conflict has. Under the list, the "Pick a member to review" menu starts the review at that member, and the "Review N members" and "Link N suggested" buttons sit on one row. The bottom row holds Back, Previous, and Next. A review card has the player's head beside the name, rank, and last seen, then the suggested member's avatar beside the name that the server shows, the username, and why. The Skip and Link buttons follow Back in the bottom row, and Link is grey while the card has no member to link. These are the texts:
+The Link members page under Members has a plain title, as other pages do, and one line under it on what it does. Its list says how many guild members aren't linked and how many have a suggestion, then one row for each, 20 to a page. A row names the player, then the suggested member and the source, or how many candidates a conflict has. Under the list, the "Pick a member to review" menu starts the review at that member, and the "Review N members" and "Link N suggested" buttons sit on one row. The bottom row holds Back, Previous, and Next. A review card has the player's head beside the name, rank, and last seen, then the suggested member's avatar beside the name that the server shows, the username, and why. The Skip and Link buttons follow Back in the bottom row, and Link is grey while the card has no member to link. A pick in the member menu links that member at once and moves on, as Link does. These are the texts:
 
 ```text
 ## Link members
@@ -185,7 +185,6 @@ Suggested: **lantern.moth** · @lantern.moth
 -# Also suggested for Wren.
 2 candidates. Pick the right one in the menu.
 No suggestion. Pick their Discord member, or skip.
-Picked: **fernglade** · @fernglade
 @fernglade is linked to OldFern already. Pick someone else.
 Mossy is linked to @harbor_light already.
 -# 1 linked · 1 skipped

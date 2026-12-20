@@ -16,8 +16,6 @@ use super::{Action, Card, CardHead, Core, Link, PlayerUuid, head};
 pub(super) struct LinkReview {
     players: Vec<PlayerUuid>,
     at: usize,
-    // The member picked in the menu for the shown player, in place of the suggestion.
-    pick: Option<NonZeroU64>,
     // The member whom the card offered at its last draw, which Link links. The suggestion can
     // change before the card is drawn again.
     shown: Cell<Option<NonZeroU64>>,
@@ -71,14 +69,12 @@ impl Core {
 
     fn review_target(&self, view: &LinkMembersView, review: &LinkReview) -> Option<NonZeroU64> {
         let uuid = *review.players.get(review.at)?;
-        review.pick.or_else(|| {
-            let suggestions = self.link_suggestions(view);
-            let suggestion = suggestions.iter().find(|s| s.uuid == uuid)?;
-            match suggestion.candidates.as_slice() {
-                [only] => Some(only.member.discord),
-                _ => None,
-            }
-        })
+        let suggestions = self.link_suggestions(view);
+        let suggestion = suggestions.iter().find(|s| s.uuid == uuid)?;
+        match suggestion.candidates.as_slice() {
+            [only] => Some(only.member.discord),
+            _ => None,
+        }
     }
 
     pub(super) fn review_card(
@@ -112,23 +108,14 @@ impl Core {
                 avatar: Some(head(uuid)),
             },
         ];
-        let server = view.server();
         let suggestions = self.link_suggestions(view);
         let suggestion = suggestions.iter().find(|s| s.uuid == uuid);
         let candidates: &[Candidate] = suggestion.map_or(&[], |s| s.candidates.as_slice());
-        let picked = review.pick.is_some() || !candidates.is_empty();
-        match (review.pick, candidates) {
-            (Some(pick), _) => blocks.push(match server.iter().find(|m| m.discord == pick) {
-                Some(member) => Block::Header {
-                    text: format!("Picked: {}", member_line(member)),
-                    avatar: Some(member.avatar.clone()),
-                },
-                None => Block::Text(format!("Picked: <@{pick}>")),
-            }),
-            (None, []) => blocks.push(Block::Text(
+        match candidates {
+            [] => blocks.push(Block::Text(
                 "No suggestion. Pick their Discord member, or skip.".into(),
             )),
-            (None, [only]) => {
+            [only] => {
                 let mut text = format!(
                     "Suggested: {}\n-# {}",
                     member_line(&only.member),
@@ -146,7 +133,7 @@ impl Core {
                     avatar: Some(only.member.avatar.clone()),
                 });
             }
-            (None, many) => {
+            many => {
                 let mut lines = vec![format!(
                     "{} candidates. Pick the right one in the menu.",
                     many.len()
@@ -160,7 +147,7 @@ impl Core {
         }
         blocks.push(Block::Select(Select::Member {
             id: Control::Page(Area::LinkMembers, "member".into()).id(panel),
-            placeholder: if picked && candidates.len() < 2 {
+            placeholder: if candidates.len() == 1 {
                 "Not right? Pick their Discord member".into()
             } else {
                 "Pick their Discord member".into()
@@ -191,10 +178,16 @@ impl Core {
         ]
     }
 
-    pub(super) fn review_pick(&mut self, panel: NonZeroU64, pick: Option<NonZeroU64>) {
-        if let Some(review) = self.review_mut(panel) {
-            review.pick = pick;
-            review.refused = None;
+    // A pick links at once, as Link does for the suggestion.
+    pub(super) fn review_pick(
+        &mut self,
+        panel: NonZeroU64,
+        pick: Option<NonZeroU64>,
+        pressed_by: NonZeroU64,
+    ) -> Vec<Action> {
+        match pick {
+            Some(discord) => self.review_link_to(panel, discord, pressed_by),
+            None => Vec::new(),
         }
     }
 
@@ -205,15 +198,22 @@ impl Core {
         self.review_next(panel);
     }
 
-    // A refused link keeps the card on the same member.
     pub(super) fn review_link(&mut self, panel: NonZeroU64, pressed_by: NonZeroU64) -> Vec<Action> {
-        let Some(view) = self.link_view(panel) else {
-            return Vec::new();
-        };
-        let Shows::Review(review) = &view.shows else {
-            return Vec::new();
-        };
-        let (Some(&uuid), Some(discord)) = (review.players.get(review.at), review.shown.get())
+        let shown = self.review_mut(panel).and_then(|review| review.shown.get());
+        match shown {
+            Some(discord) => self.review_link_to(panel, discord, pressed_by),
+            None => Vec::new(),
+        }
+    }
+
+    // A refused link keeps the card on the same member.
+    fn review_link_to(
+        &mut self,
+        panel: NonZeroU64,
+        discord: NonZeroU64,
+        pressed_by: NonZeroU64,
+    ) -> Vec<Action> {
+        let Some(&uuid) = (self.review_mut(panel)).and_then(|review| review.players.get(review.at))
         else {
             return Vec::new();
         };
@@ -242,7 +242,6 @@ impl Core {
         let Some(review) = self.review_mut(panel) else {
             return;
         };
-        review.pick = None;
         review.refused = None;
         review.at += 1;
         while review

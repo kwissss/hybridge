@@ -323,7 +323,7 @@ impl Core {
                 self.link_show(panel, Shows::Preview(links));
             }
             "confirm" => actions = self.confirm_suggested(panel, pressed_by),
-            "member" => self.review_pick(panel, value.parse().ok()),
+            "member" => actions = self.review_pick(panel, value.parse().ok(), pressed_by),
             "link" => actions = self.review_link(panel, pressed_by),
             "skip" => self.review_skip(panel),
             _ => {}
