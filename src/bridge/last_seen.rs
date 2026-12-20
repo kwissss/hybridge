@@ -3,6 +3,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::chat_line::Notification;
 use super::directory::{Announcement, Player, Waiting};
+use super::member_list::Membership;
 use super::{Action, Core, Part, PlayerUuid};
 
 // When a guild member was last in the game. The UUID keeps it across name changes.
@@ -241,22 +242,17 @@ impl Core {
         self.seen_saved()
     }
 
-    // A pending name without a UUID may be any row's member, so every row stays.
+    // A row stays while its member's membership is not known yet.
     pub(super) fn settle_last_seen(&mut self) -> Vec<Action> {
         if !self.last_seen.check || self.member_list_finding() {
             return vec![];
         }
         self.last_seen.check = false;
-        let list = &self.member_list;
-        if !list.has_pending() {
-            let gone: Vec<PlayerUuid> = self
-                .last_seen
-                .uuids()
-                .filter(|uuid| !list.has(*uuid))
-                .collect();
-            for uuid in gone {
-                self.last_seen.remove(uuid);
-            }
+        let gone: Vec<PlayerUuid> = (self.last_seen.uuids())
+            .filter(|uuid| self.membership(*uuid) == Membership::Outside)
+            .collect();
+        for uuid in gone {
+            self.last_seen.remove(uuid);
         }
         self.seen_saved()
     }

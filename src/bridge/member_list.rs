@@ -93,15 +93,6 @@ pub(super) struct MemberList {
 }
 
 impl MemberList {
-    pub(super) fn has(&self, uuid: PlayerUuid) -> bool {
-        self.members.contains_key(&uuid)
-    }
-
-    // Names whose UUID the player directory did not give, or has not given yet.
-    pub(super) fn has_pending(&self) -> bool {
-        !self.pending.is_empty()
-    }
-
     // Pending names whose lookup has not answered or failed, which can be any player's. A name
     // that Mojang gives no player is an old name of a member who renamed, so it is nobody's now.
     fn has_unknown(&self) -> bool {
@@ -113,7 +104,7 @@ impl MemberList {
     fn membership(&self, uuid: PlayerUuid) -> Membership {
         if !self.known {
             Membership::Unknown
-        } else if self.has(uuid) {
+        } else if self.members.contains_key(&uuid) {
             Membership::In
         } else if !self.has_unknown() || self.left.contains(&uuid) {
             Membership::Outside
