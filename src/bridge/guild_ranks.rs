@@ -2,6 +2,8 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
+use super::discord_text::OutsideText;
+
 // A guild rank's name, in the spelling it came with. Hypixel takes a rank name in any case, so
 // two ranks are the same in any case.
 #[derive(Debug, Clone, Default)]
@@ -39,9 +41,10 @@ impl Hash for Rank {
     }
 }
 
+// A rank is outside text, so Discord text shows it escaped. Plain text takes `as_str`.
 impl fmt::Display for Rank {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        OutsideText::from(self.as_str()).fmt(f)
     }
 }
 

@@ -3,7 +3,8 @@ use std::time::{Instant, SystemTime};
 
 use super::answer_style::plural;
 use super::calendar::{date, is_leap};
-use super::cards::{GREEN, escaped};
+use super::cards::GREEN;
+use super::discord_text::OutsideText;
 use super::{Action, Card, Chat, Core, Part, PlayerUuid};
 
 // When a guild member joined the guild. The UUID keeps it across name changes.
@@ -110,7 +111,7 @@ impl Core {
                 plural(years, "year")
             );
             if let Some(channel) = self.settings.guild_channel() {
-                let section = format!("### 🎉 {}", escaped(&text));
+                let section = format!("### 🎉 {}", OutsideText::from(&text));
                 let card = Card::new(GREEN, Some(joined.uuid), vec![section], Vec::new());
                 actions.extend(self.post_card(channel, card));
             }

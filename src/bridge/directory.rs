@@ -3,6 +3,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
+use super::discord_text::OutsideText;
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::shown_name::ShownName;
 use super::{Action, Core, Part, PlayerUuid};
@@ -23,7 +24,7 @@ pub struct PlayerName {
 #[derive(Clone)]
 pub(super) struct Player {
     pub uuid: PlayerUuid,
-    pub name: String,
+    pub name: ShownName,
 }
 
 // What the player directory tells the features once a name has a UUID, or has none.
@@ -58,8 +59,8 @@ pub(super) struct Unknown {
 }
 
 impl Unknown {
-    pub fn text(&self) -> String {
-        self.missing.text(&self.name)
+    pub fn text(&self) -> OutsideText {
+        self.missing.text(&self.name).into()
     }
 }
 
@@ -202,7 +203,10 @@ impl Core {
     }
 
     fn bridge_account_player(&self) -> Option<(PlayerUuid, &str)> {
-        Some((self.bridge_account.uuid()?, self.bridge_account.name()?))
+        Some((
+            self.bridge_account.uuid()?,
+            self.bridge_account.name()?.plain(),
+        ))
     }
 
     // A UUID that the directory cannot name yet shows as itself, until find_name names it.
@@ -216,7 +220,7 @@ impl Core {
         let answer = match self.known_player(player) {
             Some((uuid, name)) => Ok(Player {
                 uuid,
-                name: name.into(),
+                name: ShownName::new(name),
             }),
             None if !valid_player_name(player) => Err(Missing::Invalid),
             None => return self.fetch(Fetch::UuidOfName(name), now),
@@ -279,13 +283,16 @@ impl Core {
                 }
                 let player = Player {
                     uuid: *uuid,
-                    name: name.clone(),
+                    name: ShownName::new(name),
                 };
                 actions.extend(self.name_announced(&player, now));
             }
         }
         let answer = match answer {
-            Some(Some((uuid, name))) => Ok(Player { uuid, name }),
+            Some(Some((uuid, name))) => Ok(Player {
+                uuid,
+                name: ShownName::new(&name),
+            }),
             Some(None) => Err(Missing::NoPlayer),
             None => Err(Missing::Unavailable),
         };

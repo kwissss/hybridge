@@ -1,10 +1,11 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::cards::{GREEN, RED, YELLOW, alert, escaped, unix};
+use super::cards::{GREEN, RED, YELLOW, alert, unix};
 use super::chat_line::{self, Notification};
 use super::commands::queries::Then;
 use super::disabled::Feature;
+use super::discord_text::OutsideText;
 use super::posts::Owner;
 use super::runner::Outcome;
 use super::{Action, Button, ButtonPress, Card, Core, MessageRef, PlayerUuid, Post, Response};
@@ -180,11 +181,13 @@ impl Core {
             dm: None,
         };
         let ends = self.offer_end(&held);
-        let guild = self.bridge_account.guild().unwrap_or("the guild");
+        let guild = self.bridge_account.guild().cloned();
+        let guild = guild.unwrap_or_else(|| "the guild".into());
         let sections = vec![
             format!("## 🎟️ A slot is yours\nA slot in **{guild}** is free for you until {ends}."),
             format!(
-                "Hybridge invited **{player}**. Accept it in the game within 5 minutes of logging in, or run `/guild join {guild}`."
+                "Hybridge invited **{player}**. Accept it in the game within 5 minutes of logging in, or run `/guild join {}`.",
+                guild.plain()
             ),
             "Press **Later** to go back to the end of the waitlist, or **No thanks** to leave it."
                 .into(),
@@ -207,7 +210,7 @@ impl Core {
     ) -> Vec<Action> {
         let (why, color) = match outcome {
             Outcome::Answered(_) => return vec![],
-            Outcome::Failed(reply) => (reply, RED),
+            Outcome::Failed(reply) => (reply.into(), RED),
             outcome => outcome.reply(),
         };
         let Some(index) = self.waitlist.offer_index(member) else {
@@ -215,10 +218,11 @@ impl Core {
         };
         let offer = &self.waitlist.offers[index];
         let text = format!(
-            "Hybridge couldn't invite {player}, who keeps their waitlist slot until {}. {why}",
+            "Hybridge couldn't invite {}, who keeps their waitlist slot until {}. {why}",
+            OutsideText::from(player),
             self.offer_end(offer)
         );
-        vec![Action::alert(alert(escaped(&text), color))]
+        vec![Action::alert(alert(text, color))]
     }
 
     pub(super) fn offer_dm_sent(

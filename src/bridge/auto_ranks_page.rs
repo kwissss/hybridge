@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
-use super::cards::escaped;
+
 use super::commands::Level;
 use super::components::{Paging, Parts};
 use super::guild_ranks::Rank;
@@ -70,7 +70,7 @@ fn condition(text: &str) -> Result<Option<u32>, String> {
 
 fn rule_line(rule: &RankRule, start: bool) -> String {
     let conditions = rule.conditions();
-    let rank = escaped(rule.rank.as_str());
+    let rank = &rule.rank;
     if start {
         format!("**{rank}** · Start")
     } else if conditions.is_empty() {
@@ -154,7 +154,7 @@ impl Core {
         let options: Vec<(String, String)> = shown
             .iter()
             .filter(|rule| start.as_ref() != Some(&rule.rank))
-            .map(|rule| (rule.rank.to_string(), rule.rank.to_string()))
+            .map(|rule| (rule.rank.as_str().into(), rule.rank.as_str().into()))
             .collect();
         if !options.is_empty() {
             blocks.push(Block::Select(Select::Choice {
@@ -246,9 +246,12 @@ impl Core {
                     return Answer::Redraw(vec![]);
                 };
                 Answer::Form(PanelResponse::Form {
-                    id: Control::Page(Area::AutoRanks, format!("conditions:{}", rule.rank))
-                        .id(panel),
-                    title: format!("Conditions to reach {}", rule.rank),
+                    id: Control::Page(
+                        Area::AutoRanks,
+                        format!("conditions:{}", rule.rank.as_str()),
+                    )
+                    .id(panel),
+                    title: format!("Conditions to reach {}", rule.rank.as_str()),
                     fields: vec![
                         condition_field(
                             "Least guild experience in 7 days, or off",

@@ -2,7 +2,6 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-use super::cards::escaped;
 use super::commands::level::{LEVEL, level_answer};
 use super::commands::skyblock::{
     Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
@@ -10,6 +9,7 @@ use super::commands::skyblock::{
 };
 use super::commands::{self, Definition, Invocation};
 use super::directory::{Player, Unknown, Waiting};
+use super::discord_text::OutsideText;
 use super::lookups::{Asking, Profile, Question};
 use super::{Action, Caller, Core, PlayerUuid, Requester, Response};
 
@@ -128,7 +128,10 @@ impl Core {
     ) -> Vec<Action> {
         match found {
             Ok(player) => self.look_up(requester, lookup, player, now),
-            Err(unknown) => self.lookup_answer(requester, lookup, Err(unknown.text()), now),
+            Err(unknown) => {
+                let text = unknown.text().plain().into();
+                self.lookup_answer(requester, lookup, Err(text), now)
+            }
         }
     }
 
@@ -139,7 +142,7 @@ impl Core {
         Player { uuid, name }: Player,
         now: Instant,
     ) -> Vec<Action> {
-        let entry = (requester, lookup, name);
+        let entry = (requester, lookup, name.plain().to_string());
         self.lookup_commands.asking.push(uuid, entry);
         self.ask_hypixel(Question::Profile(uuid), now)
     }
@@ -194,7 +197,8 @@ impl Core {
         let (text, card) = match profile.and_then(|profile| lookup.answer(&profile)) {
             Ok(answer) => answer,
             Err(text) => {
-                let card = commands::failure_card(lookup.definition().title, &escaped(&text));
+                let shown = OutsideText::from(&text).to_string();
+                let card = commands::failure_card(lookup.definition().title, &shown);
                 (text, card)
             }
         };

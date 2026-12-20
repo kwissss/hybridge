@@ -33,6 +33,7 @@ mod durations;
 mod escaped_link_names;
 mod escaped_names;
 mod escaped_officer_names;
+mod escaped_outside_text;
 mod expected_cards;
 mod feature_permissions;
 mod finding_members;

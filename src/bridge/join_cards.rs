@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
-use super::cards::{GREEN, RED, YELLOW, escaped};
+use super::cards::{GREEN, RED, YELLOW};
 use super::commands;
+use super::discord_text::OutsideText;
 use super::lookups::{Asking, Question};
 use super::posts::Owner;
 use super::waitlist::waiting;
@@ -63,7 +64,7 @@ pub struct JoinCards {
 }
 
 fn ended_card(posted: &Posted, end: End) -> Card {
-    let player = escaped(&posted.player);
+    let player = OutsideText::from(&posted.player);
     let (header, color) = match end {
         End::Joined => (
             format!("## ✅ Join request\n**{player}** joined the guild."),
@@ -115,7 +116,7 @@ impl Core {
         }
         let mut sections = vec![format!(
             "## 📨 Join request\n**{}** wants to join the guild.",
-            escaped(player)
+            OutsideText::from(player)
         )];
         sections.extend(facts.iter().cloned());
         let buttons = matches!(check.ban, Ok(None) | Err(_))
@@ -156,16 +157,16 @@ impl Core {
         lines.push(match ban {
             Ok(None) => "✅ Not banned.".into(),
             Ok(Some(reason)) => {
-                format!("⛔ Banned: {reason}")
+                format!("⛔ Banned: {}", OutsideText::from(reason))
             }
-            Err(text) => format!("⚠️ Couldn't check the bans. {}", escaped(text)),
+            Err(text) => format!("⚠️ Couldn't check the bans. {}", OutsideText::from(text)),
         });
         match level {
             Some(Ok(level)) => lines.push(format!("📈 SkyBlock level {level}.")),
             Some(Err(text)) => {
                 lines.push(format!(
                     "📈 Couldn't check the SkyBlock level. {}",
-                    escaped(&text)
+                    OutsideText::from(&text)
                 ));
             }
             None => {}

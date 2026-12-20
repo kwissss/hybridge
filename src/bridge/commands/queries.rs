@@ -6,6 +6,7 @@ use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::chat_line::{self, ClassifiedLine};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::officer_actions::OfficerAction;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::runner::{NO_ANSWER, Outcome, Owner, Read, Reader};
@@ -308,7 +309,7 @@ impl Core {
         }
         let text = match lines.as_slice() {
             [] => "Hypixel showed nothing.".to_string(),
-            [line] => (*line).to_string(),
+            [line] => OutsideText::from(*line).to_string(),
             _ => {
                 let mut text = lines.join("\n");
                 if text.len() > MAX_OUTPUT {
@@ -323,7 +324,11 @@ impl Core {
             }
         };
         if let Some(Then::Leave(mut leave, reply)) = request.then {
-            let Some(guild) = self.bridge_account.guild().map(String::from) else {
+            let Some(guild) = self
+                .bridge_account
+                .guild()
+                .map(|guild| guild.plain().to_string())
+            else {
                 return self.no_guild_name(&leave, reply);
             };
             leave.question = Some(guild::leave_question(&guild, ""));

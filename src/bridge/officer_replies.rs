@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 
 use super::cards::YELLOW;
 use super::commands::guild;
+use super::discord_text::OutsideText;
 use super::officer_actions::OfficerAction;
 use super::{Action, Card, Core, Interaction, MessageRef, Response};
 
@@ -94,11 +95,7 @@ impl Reply {
                     .expect("only commands with a name check ask first");
                 replace(
                     interaction,
-                    &format!(
-                        "{} **{}**…",
-                        check.doing,
-                        super::cards::escaped(&action.player)
-                    ),
+                    &format!("{} **{}**…", check.doing, OutsideText::from(&action.player)),
                 )
             }
             Reply::Approved(interaction) => replace(interaction, &action.running()),

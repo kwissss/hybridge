@@ -1,6 +1,5 @@
 use std::num::NonZeroU64;
 
-use super::cards::escaped;
 use super::commands::Level;
 use super::panel_pages::Control;
 use super::panel_view::{Block, Style, button};
@@ -21,7 +20,7 @@ impl Core {
         let mut lines = vec!["**Setup**".to_string()];
         let log_in = "❌ Log in the bridge account";
         match account {
-            Some(name) => lines.push(format!("✅ Logged in as **{}**", escaped(name))),
+            Some(name) => lines.push(format!("✅ Logged in as **{name}**")),
             None if level == Level::Admin && self.bridge_account.login_link().is_some() => {
                 blocks.push(Block::Text(lines.join("\n")));
                 lines.clear();
@@ -33,13 +32,10 @@ impl Core {
             None => lines.push(log_in.into()),
         }
         lines.push(match guild {
-            Some(guild) => format!("✅ In the guild **{}**{}", escaped(guild), self.rank_note()),
+            Some(guild) => format!("✅ In the guild **{guild}**{}", self.rank_note()),
             None => format!(
                 "❌ Invite {} to your guild{}",
-                account.map_or("the bridge account".into(), |name| format!(
-                    "**{}**",
-                    escaped(name)
-                )),
+                account.map_or("the bridge account".into(), |name| format!("**{name}**")),
                 if self.bridge_account.been_in_guild() {
                     ", then press Accept on the invitation in the log channel"
                 } else {

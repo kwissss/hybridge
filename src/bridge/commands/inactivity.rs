@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run, failure_card};
-use crate::bridge::cards::{GREEN, escaped};
+use crate::bridge::cards::GREEN;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::inactivity::{LONGEST_REASON, NoticeChange};
 use crate::bridge::{Action, Caller, Card, Core, Link, Requester, Response, durations};
 
@@ -107,7 +108,10 @@ fn answer(
         (Requester::Slash(interaction, _), changed) => {
             let (card, actions) = match changed {
                 Ok(changed) => (Card::titled(title, &changed.text, GREEN), changed.actions),
-                Err(text) => (failure_card(title, &escaped(&text)), Vec::new()),
+                Err(text) => (
+                    failure_card(title, &OutsideText::from(&text).to_string()),
+                    Vec::new(),
+                ),
             };
             let mut all = vec![Action::Respond {
                 interaction,

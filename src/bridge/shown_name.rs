@@ -1,25 +1,23 @@
 use std::fmt;
 
-use super::cards::escaped;
+use super::discord_text::OutsideText;
 
-// Discord text, such as a card or an audit entry, shows the name through `Display`, which escapes
-// the Markdown in it. Plain text, such as a webhook's username, a menu label, a form, a nickname,
-// a line in the game, a sort, or a match, takes `plain`.
+// A name from the player directory is outside text, which shows escaped through `Display`.
 #[derive(Clone, Debug)]
-pub(super) struct ShownName(String);
+pub(super) struct ShownName(OutsideText);
 
 impl ShownName {
     pub(super) fn new(name: &str) -> Self {
-        Self(name.to_string())
+        Self(name.into())
     }
 
     pub(super) fn plain(&self) -> &str {
-        &self.0
+        self.0.plain()
     }
 }
 
 impl fmt::Display for ShownName {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&escaped(&self.0))
+        self.0.fmt(formatter)
     }
 }

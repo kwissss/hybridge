@@ -110,7 +110,7 @@ impl Core {
                 {
                     actions.extend(self.link_code_unknown(code, &text, now));
                 }
-                actions.extend(self.reply_in_game(line.chat, text, now));
+                actions.extend(self.reply_in_game(line.chat, text.plain().into(), now));
             }
         }
         actions

@@ -9,6 +9,7 @@ use super::commands::moderation::Credit;
 use super::commands::online::is_output;
 use super::commands::queries::{Output, QueryRequest};
 use super::commands::{Definition, boop, guild, replies};
+use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::officer_actions::OfficerAction;
 use super::{Action, Core, PlayerUuid, Rank, Requester, motd};
@@ -119,10 +120,10 @@ pub(super) enum Outcome {
 
 impl Outcome {
     // The reply as an audit entry shows it, with its color.
-    pub(super) fn reply(self) -> (String, u32) {
+    pub(super) fn reply(self) -> (OutsideText, u32) {
         match self {
-            Outcome::Answered(reply) => (reply, GREEN),
-            Outcome::Failed(reply) | Outcome::Forbidden(reply) => (reply, RED),
+            Outcome::Answered(reply) => (reply.into(), GREEN),
+            Outcome::Failed(reply) | Outcome::Forbidden(reply) => (reply.into(), RED),
             Outcome::NoAnswer => (NO_ANSWER.into(), YELLOW),
             Outcome::Output(_) => unreachable!("only a query reads output"),
         }
@@ -297,9 +298,11 @@ impl Core {
                 ..
             }) if self.bridge_account_named(player)
         );
-        let taken = self
-            .runner
-            .read(line, self.bridge_account.name(), own_join)?;
+        let taken = self.runner.read(
+            line,
+            self.bridge_account.name().map(OutsideText::plain),
+            own_join,
+        )?;
         let (mut actions, credit) = match taken.settled {
             Some((owner, permission, outcome)) => {
                 let credit = owner.credit(&outcome);

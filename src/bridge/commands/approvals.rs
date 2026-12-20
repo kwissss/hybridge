@@ -6,8 +6,9 @@ use super::guild::{DEMOTE, KICK};
 use super::moderation::Waiting;
 use super::{Definition, Level, audit_entry, failure_card, find};
 use crate::bridge::audit_entries::moderation_entry;
-use crate::bridge::cards::{RED, YELLOW, escaped, unix};
+use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::posts::Owner;
@@ -114,8 +115,7 @@ impl Core {
         let until = unix(self.wall_time(now) + APPROVAL_TIME);
         let text = format!(
             "<@{}> asks for {}. Another officer can approve it until <t:{until}:f>.",
-            request.officer.asker.id,
-            escaped(&request.command)
+            request.officer.asker.id, request.command
         );
         let post = Post::Card {
             channel,
@@ -202,7 +202,7 @@ impl Core {
             response: Response::UpdateCard(Card::titled(title, text, color)),
         };
         if !approved {
-            let command = escaped(&request.command);
+            let command = &request.command;
             let text = format!("<@{user}> denied {command}.");
             let told = format!("<@{user}> denied your request for {command}.");
             let mut actions = vec![
@@ -243,7 +243,7 @@ impl Core {
             .flat_map(|(request, _, _)| {
                 let told = format!(
                     "Nobody approved your request for {} within 24 hours.",
-                    escaped(&request.command)
+                    request.command
                 );
                 [request.audit(ENDED, YELLOW), request.tell_officer(told)]
             })
@@ -276,7 +276,7 @@ impl Core {
                 Some(PendingApproval {
                     post: (*post)?,
                     officer: request.officer.asker.id,
-                    command: request.command.clone(),
+                    command: request.command.plain().into(),
                     player_uuid: request.player_uuid(),
                 })
             })
@@ -300,7 +300,7 @@ impl Core {
             let told = format!(
                 "The bridge restarted, so your request for {} ended and did not run. Run the \
                  command again if it is still needed.",
-                escaped(&request.command)
+                OutsideText::from(&request.command)
             );
             let ended = "The bridge restarted, so the request ended.";
             let entry = match request.player_uuid {
@@ -314,7 +314,7 @@ impl Core {
                 None => Action::audit(audit_entry(
                     title,
                     request.officer,
-                    &request.command,
+                    &OutsideText::from(&request.command).to_string(),
                     ended,
                     YELLOW,
                 )),

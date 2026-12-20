@@ -7,10 +7,11 @@ use super::guild::{self, Guild, GuildInput, RankChange, Second};
 use super::guild_command::{officer, plain};
 use super::queries::Then;
 use crate::bridge::bridge_account::Accept;
-use crate::bridge::cards::{RED, YELLOW, escaped};
+use crate::bridge::cards::{RED, YELLOW};
 use crate::bridge::chat_line::Invitation;
 use crate::bridge::commands::{self, Definition, Level, ModerationCommand, PLAYER, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Via, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
@@ -47,15 +48,16 @@ pub(in crate::bridge) fn invitation_button(id: &str) -> Option<&str> {
 pub(in crate::bridge) fn invitation_alert(invitation: &Invitation) -> Action {
     let text = format!(
         "**{}** invited the bridge account to join **{}**. Accept only if it's your guild.",
-        escaped(&invitation.inviter),
-        escaped(&invitation.guild)
+        invitation.inviter, invitation.guild
     );
     let button = Button {
         // Player names hold no colons, and the guild's name goes last. The button carries the
         // invitation, so its audit entry names it after a restart too.
         id: format!(
             "{INVITATION_ACCEPT}{}:{}:{}",
-            invitation.accept_as, invitation.inviter, invitation.guild
+            invitation.accept_as,
+            invitation.inviter.plain(),
+            invitation.guild.plain()
         ),
         label: "Accept",
         danger: false,
@@ -136,8 +138,8 @@ impl Core {
             player: arguments.first().cloned().unwrap_or_default(),
             second: arguments.get(1).cloned().unwrap_or_default(),
             filtered_words: self.settings.filtered_words(),
-            account: self.bridge_account.name(),
-            guild: self.bridge_account.guild(),
+            account: self.bridge_account.name().map(OutsideText::plain),
+            guild: self.bridge_account.guild().map(OutsideText::plain),
         };
         let line = match (guild.line)(&mut input) {
             Ok(line) => line,

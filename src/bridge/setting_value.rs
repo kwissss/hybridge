@@ -201,7 +201,7 @@ impl SettingValue {
             SettingValue::Ranks(ranks) => join(
                 ranks
                     .iter()
-                    .map(|(rank, role)| format!("{rank}={role}"))
+                    .map(|(rank, role)| format!("{}={role}", rank.as_str()))
                     .collect(),
             ),
             SettingValue::Flag(on) => on.to_string(),

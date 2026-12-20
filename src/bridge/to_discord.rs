@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use super::cards::unformatted;
 use super::chat_authors::Author;
 use super::chat_line::ClassifiedLine;
 use super::chat_look::{LineAuthor, NameColors};
@@ -49,7 +48,7 @@ impl Core {
                 self.account_joined(Some(guild));
                 vec![]
             }
-            Some(ChatLine::AccountLeft { text }) => self.account_left(&unformatted(&text), now),
+            Some(ChatLine::AccountLeft { text }) => self.account_left(text.into(), now),
             Some(ChatLine::List(list_line)) => {
                 self.collect_online(list_line);
                 vec![]

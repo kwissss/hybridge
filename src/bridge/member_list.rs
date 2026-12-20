@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::chat_line::{self, ChatLine, ListLine, Notification, Rejection};
 use super::directory::{Announcement, Player, Waiting};
+use super::discord_text::OutsideText;
 use super::guild_ranks::{GuildRanks, Place, Rank};
 use super::shown_name::ShownName;
 use super::{Action, Core, PlayerUuid};
@@ -158,7 +159,7 @@ impl Core {
             if let [reply] = lines
                 && chat_line::rejection(reply) == Some(Rejection::OutsideGuild)
             {
-                actions = self.account_listed(false, reply, now);
+                actions = self.account_listed(false, &OutsideText::from(*reply), now);
             }
             actions.extend(self.member_list_failed(now));
             return actions;
@@ -218,7 +219,7 @@ impl Core {
         };
         actions.extend(self.list_announced(listed, now));
         // After the list's guild name, which the join alert shows.
-        actions.extend(self.account_listed(true, "", now));
+        actions.extend(self.account_listed(true, &OutsideText::default(), now));
         actions
     }
 
@@ -285,7 +286,7 @@ impl Core {
 
     // The player directory now gives a pending name its UUID.
     pub(super) fn member_list_named(&mut self, player: &Player, now: Instant) -> Vec<Action> {
-        let key = player.name.to_ascii_lowercase();
+        let key = player.name.plain().to_ascii_lowercase();
         let Some((_, rank)) = self.member_list.pending.remove(&key) else {
             return vec![];
         };

@@ -145,8 +145,12 @@ The one place in the bridge that turns a player's name into a UUID, and a UUID i
 _Avoid_: Name cache, UUID cache, resolver
 
 **Shown name**:
-The name that the player directory gives for a player's UUID, or the UUID itself until Mojang names it, as the bridge shows it. A member list name that waits for the directory shows as listed. It is for display only and never keys or matches a player. Discord text, such as a card, a page, or an audit entry, shows it with its Markdown escaped, so an underscore in a name does not start italics. Plain text shows it as it is: a webhook's username, a menu option, a form's title, a nickname, a line in the game, and a command to Hypixel. In the code, a shown name is a `ShownName`, which `shown_name` and `link_name` give, as does each member of the member list.
+The name that the player directory gives for a player's UUID, or the UUID itself until Mojang names it, as the bridge shows it. A member list name that waits for the directory shows as listed. It is for display only and never keys or matches a player. Discord text, such as a card, a page, or an audit entry, shows it with its Markdown escaped, so an underscore in a name does not start italics. Plain text shows it as it is: a webhook's username, a menu option, a form's title, a nickname, a line in the game, and a command to Hypixel. In the code, a shown name is a `ShownName`, which `shown_name` and `link_name` give, as does each member of the member list. A shown name is one kind of outside text.
 _Avoid_: Player label, name text
+
+**Outside text**:
+Text that the bridge did not write: a player's name, a guild's name, a guild rank, a reply from Hypixel, or what a member or an officer typed, such as a command, a reason, or a MOTD line. Discord text shows it with its Markdown, mentions, and masked links escaped, so it shows as written and cannot format the card around it. A code span and plain text, such as a line in the game, a webhook's username, or a menu option, show it as it is. In the code, outside text is an `OutsideText`, a `ShownName`, or a `Rank`.
+_Avoid_: Untrusted text, user input
 
 **Guild experience**:
 The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.

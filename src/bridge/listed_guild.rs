@@ -1,6 +1,7 @@
 use super::Core;
-use super::cards::{escaped, unix};
+use super::cards::unix;
 use super::chat_line::{self, ChatLine, ListLine};
+use super::discord_text::OutsideText;
 
 // Hypixel's limit of members in a guild, as /g info shows it: "Members: 56/125".
 const MEMBER_LIMIT: u32 = 125;
@@ -8,7 +9,7 @@ const MEMBER_LIMIT: u32 = 125;
 // The guild's name and size as the last member list showed them.
 #[derive(Default)]
 pub(super) struct ListedGuild {
-    name: Option<String>,
+    name: Option<OutsideText>,
     members: Option<u32>,
     online: Option<u32>,
 }
@@ -27,7 +28,7 @@ impl Core {
         }
         if let (Some(name), Some(total), Some(online)) = (name, total, online) {
             let guild = &mut self.listed_guild;
-            guild.name = Some(name);
+            guild.name = Some(name.into());
             guild.members = Some(total);
             guild.online = Some(online);
         }
@@ -51,7 +52,7 @@ impl Core {
                 .into_iter()
                 .flatten()
                 .collect();
-                format!("## {}\n-# {}", escaped(name), about.join(" · "))
+                format!("## {name}\n-# {}", about.join(" · "))
             }
             _ => "## Hybridge settings".into(),
         }

@@ -2,12 +2,13 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::audit_entries::moderation_entry;
-use super::cards::{GREEN, YELLOW, escaped, unix};
+use super::cards::{GREEN, YELLOW, unix};
 use super::commands::approvals::Approval;
 use super::commands::bans::BAN;
 use super::commands::guild::{self, RankChange};
 use super::commands::{self, Level, failure_card};
 use super::directory::{Player, Unknown, Waiting};
+use super::discord_text::OutsideText;
 use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
@@ -57,9 +58,9 @@ fn ends(ban: &Ban) -> String {
 
 fn ban_audit(ban: &Ban, player: &str, approval: Approval) -> Action {
     let mut facts = vec![
-        ("Player", escaped(player)),
+        ("Player", OutsideText::from(player).to_string()),
         ("By", format!("<@{}>", ban.officer)),
-        ("Reason", ban.reason.clone()),
+        ("Reason", OutsideText::from(&ban.reason).to_string()),
         ("Until", ends(ban)),
     ];
     if let Approval::By(approver) = approval {
@@ -160,8 +161,11 @@ impl Core {
             .until
             .map(|until| format!(" until <t:{}:f>", unix(until)))
             .unwrap_or_default();
-        let shown = escaped(&player);
-        let text = format!("Banned **{shown}**{until}. Reason: {}", ban.reason);
+        let shown = OutsideText::from(&player);
+        let text = format!(
+            "Banned **{shown}**{until}. Reason: {}",
+            OutsideText::from(&ban.reason)
+        );
         let mut actions: Vec<Action> = running.into_iter().collect();
         // Without a member list, the player may still be in the guild.
         if self.listed(ban.uuid) == Some(false) {
@@ -193,20 +197,22 @@ impl Core {
         interaction: Interaction,
         found: Result<Player, Unknown>,
     ) -> Vec<Action> {
-        let found = found.map_err(|unknown| unknown.text()).and_then(|player| {
-            let index = self
-                .bans
-                .list
-                .iter()
-                .position(|ban| ban.uuid == player.uuid);
-            index.ok_or_else(|| format!("{} is not banned.", player.name))
-        });
+        let found = found
+            .map_err(|unknown| unknown.text().to_string())
+            .and_then(|player| {
+                let index = self
+                    .bans
+                    .list
+                    .iter()
+                    .position(|ban| ban.uuid == player.uuid);
+                index.ok_or_else(|| format!("{} is not banned.", player.name))
+            });
         let index = match found {
             Ok(index) => index,
             Err(text) => {
                 return vec![Action::EditResponse {
                     interaction,
-                    card: failure_card("Unban", &escaped(&text)),
+                    card: failure_card("Unban", &text),
                 }];
             }
         };
@@ -246,7 +252,7 @@ impl Core {
         actions.extend(ended.iter().map(|ban| {
             let facts = [
                 ("Player", self.shown_name(&ban.uuid).to_string()),
-                ("Reason", ban.reason.clone()),
+                ("Reason", OutsideText::from(&ban.reason).to_string()),
             ];
             moderation_entry("Ban ended", "", YELLOW, Some(ban.uuid), &facts)
         }));

@@ -122,11 +122,11 @@ impl Core {
         let mut options = vec![("No rank ceiling".to_string(), NO_CEILING.to_string())];
         let mut selected = NO_CEILING.to_string();
         for rank in picker.ranks {
-            let value = format!("rank:{}", rank.name);
+            let value = format!("rank:{}", rank.name.as_str());
             if rank.chosen {
                 selected.clone_from(&value);
             }
-            options.push((rank.name.to_string(), value));
+            options.push((rank.name.as_str().into(), value));
         }
         blocks.push(Block::Select(Select::Choice {
             id: Control::Page(Area::Permissions, "rank".into()).id(panel),

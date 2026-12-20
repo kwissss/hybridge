@@ -2,8 +2,9 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::answer_style::duration;
-use super::cards::{GREEN, YELLOW, escaped, notification, unix};
+use super::cards::{GREEN, YELLOW, notification, unix};
 use super::commands::Level;
+use super::discord_text::OutsideText;
 use super::{Action, Card, Core, Link, Part, durations};
 
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
@@ -100,7 +101,7 @@ impl Core {
         let ends = format!("<t:{}:f>", unix(until));
         let mut fields = vec![("Until".to_string(), ends.clone())];
         if !reason.is_empty() {
-            fields.push(("Reason".into(), reason));
+            fields.push(("Reason".into(), OutsideText::from(reason).to_string()));
         }
         let text = format!("{} is away", self.link_name(&link).plain());
         let post = notification(&text, Some(link.uuid), YELLOW).with_facts(fields);
@@ -162,7 +163,7 @@ impl Core {
         self.inactivity_notices.remove(target.discord);
         Ok(NoticeChange {
             line: text.clone(),
-            text: escaped(&text),
+            text: OutsideText::from(&text).to_string(),
             actions: self.inactivity_changed(post),
         })
     }

@@ -1,10 +1,10 @@
 use std::time::{Duration, Instant};
 
-use super::cards::escaped;
 use super::chat_line::{Invitation, Rejection};
 use super::commands::guild;
 use super::commands::moderation::invitation_alert;
 use super::directory::valid_player_name;
+use super::discord_text::OutsideText;
 use super::member_list::ListWanted;
 use super::{AccountState, Action, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, YELLOW, alert};
 
@@ -39,15 +39,15 @@ pub(super) enum Probe {
 // The bridge account's standing in Hypixel: its name, its guild, and whether it can speak there.
 #[derive(Default)]
 pub(super) struct BridgeAccount {
-    name: Option<String>,
+    name: Option<OutsideText>,
     // As the login gave it, so the player directory knows the account without Mojang.
     uuid: Option<PlayerUuid>,
     // Learned from the guild's own output, such as the online list.
-    guild: Option<String>,
+    guild: Option<OutsideText>,
     // From the member list. None until Hypixel shows it after a start.
     in_guild: Option<bool>,
     // Hypixel's refusal of the account's own line while a mute lasts.
-    mute: Option<String>,
+    mute: Option<OutsideText>,
     next_speak_check: Option<Instant>,
     // The Microsoft login link while the account is not logged in.
     login_link: Option<String>,
@@ -71,8 +71,8 @@ impl BridgeAccount {
         self.been_in_guild
     }
 
-    pub(super) fn name(&self) -> Option<&str> {
-        self.name.as_deref()
+    pub(super) fn name(&self) -> Option<&OutsideText> {
+        self.name.as_ref()
     }
 
     pub(super) fn uuid(&self) -> Option<PlayerUuid> {
@@ -84,7 +84,7 @@ impl BridgeAccount {
     }
 
     pub(super) fn logged_in(&mut self, name: String, uuid: PlayerUuid) {
-        self.name = Some(name);
+        self.name = Some(name.into());
         self.uuid = Some(uuid);
         self.login_link = None;
     }
@@ -103,12 +103,12 @@ impl BridgeAccount {
         self.login_link.as_deref()
     }
 
-    pub(super) fn guild(&self) -> Option<&str> {
-        self.guild.as_deref()
+    pub(super) fn guild(&self) -> Option<&OutsideText> {
+        self.guild.as_ref()
     }
 
     // The guild's name stays after Hypixel says that the account is in no guild.
-    pub(super) fn current_guild(&self) -> Option<&str> {
+    pub(super) fn current_guild(&self) -> Option<&OutsideText> {
         match self.in_guild {
             Some(false) => None,
             _ => self.guild(),
@@ -116,7 +116,7 @@ impl BridgeAccount {
     }
 
     pub(super) fn found_guild(&mut self, name: String) {
-        self.guild = Some(name);
+        self.guild = Some(name.into());
     }
 
     // The name of an earlier guild would be wrong now. Hypixel shows one join to the guild,
@@ -128,7 +128,7 @@ impl BridgeAccount {
             self.joining = true;
         }
         if self.guild.is_none() {
-            self.guild = guild;
+            self.guild = guild.map(OutsideText::from);
         }
         new
     }
@@ -210,7 +210,7 @@ impl BridgeAccount {
 
     // The member list, its refusal, or Hypixel's line about a leave or a kick showed whether the
     // account is in a guild.
-    fn listed(&mut self, in_guild: bool, reply: &str, now: Instant) -> Vec<Action> {
+    fn listed(&mut self, in_guild: bool, reply: &OutsideText, now: Instant) -> Vec<Action> {
         let before = self.state();
         self.in_guild = Some(in_guild);
         self.accepting = false;
@@ -222,13 +222,18 @@ impl BridgeAccount {
     }
 
     // The account's own line came back, or Hypixel refused it for a mute.
-    fn spoke(&mut self, mute: Option<String>, now: Instant) -> Vec<Action> {
+    fn spoke(&mut self, mute: Option<OutsideText>, now: Instant) -> Vec<Action> {
         let before = self.state();
         self.mute = mute;
-        self.changed(before, "", now)
+        self.changed(before, &OutsideText::default(), now)
     }
 
-    fn changed(&mut self, before: Option<AccountState>, reply: &str, now: Instant) -> Vec<Action> {
+    fn changed(
+        &mut self,
+        before: Option<AccountState>,
+        reply: &OutsideText,
+        now: Instant,
+    ) -> Vec<Action> {
         if self.mute.is_some() || self.in_guild == Some(false) {
             self.next_speak_check
                 .get_or_insert(now + SPEAK_CHECK_INTERVAL);
@@ -252,8 +257,8 @@ impl BridgeAccount {
         let alert = match state {
             AccountState::Speaking if joining || before == Some(AccountState::OutsideGuild) => {
                 // Without its own join line, the account's guild may be the one it left.
-                let guild = match self.guild.as_deref().filter(|_| joining) {
-                    Some(guild) => escaped(guild),
+                let guild = match self.guild.as_ref().filter(|_| joining) {
+                    Some(guild) => guild.to_string(),
                     None => "a guild".into(),
                 };
                 alert(
@@ -267,14 +272,16 @@ impl BridgeAccount {
             AccountState::Muted => alert(
                 format!(
                     "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {}",
-                    self.mute.as_deref().unwrap_or_default()
+                    self.mute.clone().unwrap_or_default()
                 ),
                 RED,
             ),
             AccountState::OutsideGuild => alert(
                 format!(
                     "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite {} to your guild in the game, or run /join <guild>. Hypixel says: {reply}",
-                    self.name.as_deref().unwrap_or("the bridge account")
+                    self.name
+                        .as_ref()
+                        .map_or("the bridge account".into(), OutsideText::to_string)
                 ),
                 RED,
             ),
@@ -322,7 +329,7 @@ impl Core {
     pub(super) fn account_listed(
         &mut self,
         in_guild: bool,
-        reply: &str,
+        reply: &OutsideText,
         now: Instant,
     ) -> Vec<Action> {
         let actions = self.bridge_account.listed(in_guild, reply, now);
@@ -347,8 +354,8 @@ impl Core {
     // Hypixel told the account that it left its guild or was kicked from it. The alert is the
     // only reaction: the old guild's member list stays until the next join, because without it
     // role sync would take the guild roles from every member.
-    pub(super) fn account_left(&mut self, reply: &str, now: Instant) -> Vec<Action> {
-        self.bridge_account.listed(false, reply, now)
+    pub(super) fn account_left(&mut self, reply: OutsideText, now: Instant) -> Vec<Action> {
+        self.bridge_account.listed(false, &reply, now)
     }
 
     // An invitation of the account, or the invitations that came while it was offline.
@@ -369,8 +376,7 @@ impl Core {
                     actions.push(Action::alert(alert(
                         format!(
                             "The bridge account accepts {}'s invitation to join {}.",
-                            escaped(inviter),
-                            escaped(guild)
+                            inviter, guild
                         ),
                         YELLOW,
                     )));

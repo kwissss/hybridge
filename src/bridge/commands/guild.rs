@@ -1,3 +1,4 @@
+use std::fmt;
 use std::time::Duration;
 
 pub(in crate::bridge) use super::guild_command::of;
@@ -7,9 +8,10 @@ use super::replies::{lacks_permission, mentions_player};
 use super::{
     Argument, Definition, GUILD_MEMBER, Kind, Level, PLAYER, PLAYER_OR_EVERYONE, valid_player_name,
 };
-use crate::bridge::cards::{escaped, unix};
+use crate::bridge::cards::unix;
 use crate::bridge::chat_line::{ChatLine, LEFT_GUILD};
 use crate::bridge::directory::{Missing, Player};
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::{Core, answer_style, durations, in_game};
 
@@ -273,7 +275,7 @@ fn invitable(core: &Core, player: &Player) -> Result<(), String> {
     };
     Err(format!(
         "{name} is banned {ends}. Lift the ban with /unban to invite them. Reason: {}",
-        ban.reason
+        OutsideText::from(&ban.reason)
     ))
 }
 
@@ -471,7 +473,7 @@ pub(in crate::bridge) fn offline_invite(player: &str) -> String {
     format!("Invited {player}. They're offline, and have {lasts} to accept once they're on.")
 }
 
-pub(in crate::bridge) fn already_member(player: &str) -> String {
+pub(in crate::bridge) fn already_member(player: impl fmt::Display) -> String {
     format!("{player} is already in the guild.")
 }
 
@@ -507,14 +509,21 @@ fn invite_explained(player: &str, reply: String) -> String {
 fn logout_question(account: &str, _: &str) -> String {
     format!(
         "Log out **{}**? Guild chat stops until someone logs in with the new link.",
-        escaped(account)
+        OutsideText::from(account)
     )
 }
 
 fn kick_question(player: &str, reason: &str) -> String {
-    format!("Kick {}? Reason: {reason}", escaped(player))
+    format!(
+        "Kick {}? Reason: {}",
+        OutsideText::from(player),
+        OutsideText::from(reason)
+    )
 }
 
 pub(in crate::bridge) fn leave_question(guild: &str, _: &str) -> String {
-    format!("Leave **{guild}**? Guild chat stops until the bridge account joins a guild again.")
+    format!(
+        "Leave **{}**? Guild chat stops until the bridge account joins a guild again.",
+        OutsideText::from(guild)
+    )
 }

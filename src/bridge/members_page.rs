@@ -3,9 +3,10 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::thousands;
-use super::cards::{escaped, unix};
+use super::cards::unix;
 use super::commands::{Level, valid_player_name};
 use super::components::{MENU_OPTIONS, Paging, Parts};
+use super::discord_text::OutsideText;
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::member_card::ShownCard;
@@ -116,7 +117,7 @@ impl Core {
             }
             None => Answer::Refusal(format!(
                 "Hybridge is still looking up {}. Pick them again in a minute.",
-                escaped(name)
+                OutsideText::from(name)
             )),
         }
     }
@@ -206,7 +207,7 @@ impl Core {
 
     fn found_members(&self, panel: NonZeroU64, part: &str) -> Vec<Block> {
         let matching = self.matching(part);
-        let part = escaped(part);
+        let part = OutsideText::from(part);
         let line = match matching.len() {
             0 => return vec![Block::Text(format!("No member matches \"{part}\"."))],
             count if count > MENU_OPTIONS => format!(
