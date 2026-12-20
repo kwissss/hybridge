@@ -18,6 +18,7 @@ pub(super) fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
         officer: OFFICER,
         at: wall(2),
         until,
+        left_to_officer: false,
     }
 }
 
@@ -88,7 +89,10 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
                     )
                 }
             },
-            Action::Save(Part::Bans(vec![ban("griefing", None)])),
+            Action::Save(Part::Bans(vec![Ban {
+                left_to_officer: true,
+                ..ban("griefing", None)
+            }])),
             ban_audit("griefing", "No end"),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
             Action::Save(Part::BeenInGuild(true)),

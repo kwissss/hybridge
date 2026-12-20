@@ -248,6 +248,7 @@ fn ban_of(uuid: PlayerUuid) -> Ban {
         officer: NonZeroU64::new(8).unwrap(),
         at: wall(0),
         until: None,
+        left_to_officer: false,
     }
 }
 

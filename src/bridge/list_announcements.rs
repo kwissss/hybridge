@@ -33,6 +33,7 @@ impl Core {
                 let players = players.into_iter().map(|(_, uuid)| uuid).collect();
                 actions.extend(self.auto_link_queue(players, now));
                 actions.extend(self.ranks_listed(now));
+                actions.extend(self.bans_outside());
                 self.slots_after_list(now);
                 actions
             }
@@ -47,11 +48,16 @@ impl Core {
                 actions.extend(self.auto_link_queue(vec![uuid], now));
                 actions
             }
-            ListAnnouncement::Changed(uuid) => self.sync_link_of(uuid),
+            ListAnnouncement::Changed(uuid) => {
+                let mut actions = self.sync_link_of(uuid);
+                actions.extend(self.bans_outside());
+                actions
+            }
             ListAnnouncement::Settled => {
                 self.slots_after_list(now);
                 let mut actions = self.sync_unlisted_links();
                 actions.extend(self.settle_last_seen());
+                actions.extend(self.bans_outside());
                 actions
             }
         }

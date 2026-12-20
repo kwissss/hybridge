@@ -328,7 +328,7 @@ A player's request to join the guild, which an officer accepts in the game or on
 _Avoid_: Application, guild application
 
 **Ban**:
-The bridge's record that keeps a player out of the guild, with a reason, the officer who set it, and an optional end. It follows the player's UUID, so a new name does not escape it. Officers set and lift bans with /ban and /unban, or on the Bans page. Hypixel does not know about bans, so a banned player can join through an officer's invite in the game. The bridge kicks a banned player who joins, with an alert, and so it does with a banned player whom a member list shows and the last list did not, such as one who joined while the bridge was offline. A player whose ban in this run asked the officer whether to kick them is left to the officer.
+The bridge's record that keeps a player out of the guild, with a reason, the officer who set it, and an optional end. It follows the player's UUID, so a new name does not escape it. Officers set and lift bans with /ban and /unban, or on the Bans page. Hypixel does not know about bans, so a banned player can join through an officer's invite in the game. The bridge kicks a banned player who joins, with an alert, and so it does with a banned player whom a member list shows and the last list did not, such as one who joined while the bridge was offline. Its alert then says that the player is in the guild, not that they joined. A ban that found the player in the guild asks the officer whether to kick them, and the bridge keeps that the kick is left to the officer, also across a restart, until it sees the player outside the guild.
 _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 
 **Daily limit**:

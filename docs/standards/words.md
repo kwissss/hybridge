@@ -124,6 +124,7 @@ Move the bot's role above @role.
 Nobody can move up to Elite because it is not below the bridge account's rank.
 Guild chat is off
 Steve joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
+Steve is in the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
 ```
 
 ## Grey buttons on the member card

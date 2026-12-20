@@ -3,12 +3,14 @@ use std::time::{Instant, SystemTime};
 use super::audit_entries::OwnAudited;
 use super::bans::Ban;
 use super::cards::{RED, YELLOW, alert};
+use super::commands::Definition;
 use super::commands::guild::{ACCEPT, KICK};
 use super::directory::{Player, Unknown, Waiting};
 use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
 use super::join_cards::JoinCheck;
 use super::lookups::{Asking, Question};
+use super::runner::{EntryCommand, Outcome};
 use super::{Action, AlertKind, Chat, Core, PlayerUuid, in_game};
 
 // The placeholder in the welcome template for the name of the player who joined.
@@ -170,7 +172,7 @@ impl Core {
             self.welcome(player);
             return actions;
         };
-        actions.extend(self.kick_banned(player, &ban));
+        actions.extend(self.kick_banned(player, &ban, BannedSeen::Joined));
         actions
     }
 
@@ -179,20 +181,23 @@ impl Core {
         let mut actions = Vec::new();
         for uuid in uuids {
             if let Some(ban) = self.bans.of(*uuid).cloned()
-                && !self.bans.asked.contains(uuid)
+                && !ban.left_to_officer
             {
                 let player = self.shown_name(uuid).plain().to_string();
-                actions.extend(self.kick_banned(&player, &ban));
+                actions.extend(self.kick_banned(&player, &ban, BannedSeen::Listed));
             }
         }
         actions
     }
 
-    // A join line and a member list can both find the same banned player, who gets one kick.
-    fn kick_banned(&mut self, player: &str, ban: &Ban) -> Option<Action> {
+    fn kick_banned(&mut self, player: &str, ban: &Ban, seen: BannedSeen) -> Option<Action> {
+        let seen = match seen {
+            BannedSeen::Joined => "joined the guild",
+            BannedSeen::Listed => "is in the guild",
+        };
         if !self.can_run(Feature::BanKicks) {
             let text = format!(
-                "{} joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. {WHO_GRANTS_IT}",
+                "{} {seen} but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. {WHO_GRANTS_IT}",
                 OutsideText::from(player)
             );
             return Some(Action::alert(
@@ -200,10 +205,10 @@ impl Core {
                 alert(text, RED),
             ));
         }
-        let line = self.guild_line(&KICK, player, &ban.reason);
-        if self.in_flight(&line) {
+        if !self.bans.kicking.insert(ban.uuid) {
             return None;
         }
+        let line = self.guild_line(&KICK, player, &ban.reason);
         let kick = OwnAudited {
             definition: &KICK,
             titles: (KICK.title, "Member kicked"),
@@ -211,9 +216,9 @@ impl Core {
             uuid: Some(ban.uuid),
             reason: format!("Banned: {}", OutsideText::from(&ban.reason)),
         };
-        self.run_in_game(line, kick);
+        self.run_in_game(line, BannedKick(kick));
         let text = format!(
-            "{} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
+            "{} {seen} but is banned, so Hybridge kicks them. Reason: {}",
             OutsideText::from(player),
             OutsideText::from(&ban.reason)
         );
@@ -318,5 +323,32 @@ impl Core {
     ) -> Vec<Action> {
         let note = format!("Auto-accept didn't take this player, because {why}.");
         self.join_request(player, JoinCheck::unbanned(uuid, note), level, now)
+    }
+}
+
+// How the bridge found a banned player in the guild.
+#[derive(Clone, Copy)]
+enum BannedSeen {
+    Joined,
+    Listed,
+}
+
+// The kick of a banned player.
+struct BannedKick(OwnAudited);
+
+impl EntryCommand for BannedKick {
+    fn definition(&self) -> &'static Definition {
+        self.0.definition
+    }
+
+    fn player(&self) -> &str {
+        &self.0.player
+    }
+
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
+        if let Some(uuid) = self.0.uuid {
+            core.bans.kicking.remove(&uuid);
+        }
+        Box::new(self.0).answered(core, outcome, now)
     }
 }

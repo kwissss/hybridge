@@ -1,7 +1,7 @@
 use super::bans::{ban, banned_kick_audit, core_with_ban, steve, steve_a_member};
 use super::join_requests::{JOINED, NOT_BANNED, NOT_LINKED, REQUEST, request_post};
 use super::members_page::{feed, officer_opens};
-use super::moderation::KICKED;
+use super::moderation::{KICKED, officer_slash};
 use super::*;
 
 #[test]
@@ -130,7 +130,7 @@ fn a_banned_player_in_the_first_member_list_is_kicked_with_an_alert() {
     let kicked = [
         alert(
             AlertKind::BannedJoinKicked,
-            "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
+            "Steve is in the guild but is banned, so Hybridge kicks them. Reason: griefing",
             RED,
         ),
         Action::SendInGame("g kick Steve griefing".into()),
@@ -171,9 +171,52 @@ fn a_banned_player_whom_the_directory_knows_is_kicked_at_the_first_member_list()
     assert!(
         actions.contains(&alert(
             AlertKind::BannedJoinKicked,
-            "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
+            "Steve is in the guild but is banned, so Hybridge kicks them. Reason: griefing",
             RED,
         )) && actions.contains(&Action::SendInGame("g kick Steve griefing".into())),
         "{actions:?}"
     );
+}
+
+fn saved_bans(actions: &[Action]) -> Vec<Ban> {
+    let saved = actions.iter().rev().find_map(|action| match action {
+        Action::Save(Part::Bans(bans)) => Some(bans.clone()),
+        _ => None,
+    });
+    saved.expect("the bans are saved")
+}
+
+// Steve's list after a restart, with what it sends.
+fn restart_lists_steve(bans: Vec<Ban>) -> Vec<Action> {
+    let (mut core, now) = core_with_ban(bans[0].clone());
+    let mut actions = feed(&mut core, steve_a_member(), now);
+    actions.extend(core.handle(steve(), now));
+    actions.extend(sends_over_time(&mut core, Vec::new(), now));
+    actions
+}
+
+// The ban asked the officer whether to kick Steve, who was in the guild, and nobody kicked him.
+// That choice holds across a restart until Steve leaves the guild.
+#[test]
+fn a_banned_member_left_to_the_officer_is_not_kicked_after_a_restart() {
+    let (mut core, now) = ready_core_with(Kept {
+        role_permissions: ranked_kept().role_permissions,
+        ..Kept::default()
+    });
+    core.handle(officer_slash("ban", &["steve", "griefing"], "t1"), now);
+    core.handle(steve(), now);
+    let banned = feed(&mut core, steve_a_member(), now);
+    let kicked = Action::SendInGame("g kick Steve griefing".into());
+    let actions = restart_lists_steve(saved_bans(&banned));
+    assert!(
+        !actions.contains(&kicked)
+            && !actions
+                .iter()
+                .any(|action| matches!(action, Action::Alert { .. })),
+        "{actions:?}"
+    );
+    let mut left = core.handle(line("[VIP] Steve left the guild!"), now);
+    left.extend(core.handle(steve(), now));
+    let actions = restart_lists_steve(saved_bans(&left));
+    assert!(actions.contains(&kicked), "{actions:?}");
 }

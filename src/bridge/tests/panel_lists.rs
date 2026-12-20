@@ -258,6 +258,7 @@ fn a_list_of_sections_names_the_rest_that_does_not_fit() {
             officer: NonZeroU64::new(7).unwrap(),
             at: wall(0),
             until: None,
+            left_to_officer: false,
         })
         .collect();
     let player_names = (1..=12)

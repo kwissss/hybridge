@@ -20,6 +20,7 @@ fn banned(names: &[&str]) -> Kept {
                 officer: NonZeroU64::new(7).unwrap(),
                 at: wall(0),
                 until: None,
+                left_to_officer: false,
             })
             .collect(),
         player_names: names

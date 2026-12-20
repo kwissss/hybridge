@@ -176,6 +176,7 @@ fn configured() -> (Settings, Kept) {
                 officer: id(8),
                 at: wall(0),
                 until: None,
+                left_to_officer: false,
             })
             .collect(),
         player_names: directory_knows(&names),

@@ -270,6 +270,7 @@ fn ban_of(uuid: PlayerUuid) -> Ban {
         officer: OFFICER,
         at: std::time::UNIX_EPOCH,
         until: None,
+        left_to_officer: false,
     }
 }
 

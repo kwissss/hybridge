@@ -7,11 +7,12 @@ impl Store {
     pub(super) fn bans(&self) -> Result<Vec<Ban>, ReadError> {
         self.rows(
             "bans",
-            "SELECT uuid, reason, officer, at, until FROM bans ORDER BY place",
+            "SELECT uuid, reason, officer, at, until, left_to_officer FROM bans ORDER BY place",
             [],
             |row| {
                 let (uuid, reason) = (player_uuid(row.get(0)?), row.get(1)?);
                 let (at, until) = (time(row.get(3)?), row.get::<_, Option<i64>>(4)?.map(time));
+                let left_to_officer = row.get(5)?;
                 Ok(uuid
                     .zip(discord_id(row.get(2)?))
                     .map(|(uuid, officer)| Ban {
@@ -20,6 +21,7 @@ impl Store {
                         officer,
                         at,
                         until,
+                        left_to_officer,
                     }))
             },
         )
@@ -29,8 +31,9 @@ impl Store {
         self.write("bans", |transaction| {
             transaction.execute("DELETE FROM bans", [])?;
             let mut insert = transaction.prepare(
-                "INSERT OR REPLACE INTO bans (uuid, reason, officer, at, until, place) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT OR REPLACE INTO bans \
+                 (uuid, reason, officer, at, until, left_to_officer, place) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             )?;
             for (place, ban) in (0_i64..).zip(bans) {
                 insert.execute(params![
@@ -39,6 +42,7 @@ impl Store {
                     sql_id(ban.officer),
                     unix(ban.at),
                     ban.until.map(unix),
+                    ban.left_to_officer,
                     place
                 ])?;
             }

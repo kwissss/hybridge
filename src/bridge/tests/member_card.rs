@@ -47,6 +47,7 @@ pub(super) fn page_open_with(
                 officer: NonZeroU64::new(8).unwrap(),
                 at: std::time::UNIX_EPOCH + Duration::from_secs(1_690_000_000),
                 until: Some(std::time::UNIX_EPOCH + Duration::from_secs(1_800_000_000)),
+                left_to_officer: false,
             }],
             ..Kept::default()
         },
