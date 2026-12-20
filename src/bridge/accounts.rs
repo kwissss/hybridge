@@ -9,7 +9,9 @@ use super::link_codes::LinkCode;
 use super::lookups::Asking;
 use super::profile_links::ProfileLink;
 use super::shown_name::ShownName;
-use super::{Action, Button, Card, Core, Interaction, Part, PlayerUuid, Requester, Response};
+use super::{
+    Action, Button, Card, CommandAnswer, Core, Interaction, Part, PlayerUuid, Requester, Response,
+};
 
 // A Discord member paired with a Minecraft account.
 #[derive(Debug, Clone, PartialEq)]
@@ -260,12 +262,11 @@ impl Core {
                 )];
             }
             Some(player) => {
-                let mut actions = vec![Action::Respond {
-                    interaction: interaction.clone(),
-                    response: Response::Deferred { ephemeral: true },
-                }];
-                let finding = LinkFinding::Unlink(Requester::Slash(interaction, None));
-                self.links.finding.push(&player, finding);
+                let (wait, requester) = Requester::slash(interaction, None).waits(true);
+                self.links
+                    .finding
+                    .push(&player, LinkFinding::Unlink(requester));
+                let mut actions: Vec<Action> = wait.into_iter().collect();
                 actions.extend(self.find_uuid(&player, now));
                 return actions;
             }
@@ -295,7 +296,7 @@ impl Core {
         actions
     }
 
-    // The player is the name as the player directory knows it. A slash reply was deferred.
+    // The player is the name as the player directory knows it.
     pub(super) fn unlink_found(
         &mut self,
         requester: Requester,
@@ -311,39 +312,21 @@ impl Core {
             Ok(player) => player.name.clone(),
             Err(unknown) => unknown.name.clone(),
         };
-        match (requester, link) {
-            (Requester::Game(chat), None) => {
-                self.reply_in_game(chat, format!("{player} is not linked to Discord."), now)
-            }
-            (Requester::Game(chat), Some(link)) => {
-                let mut actions = self.remove_link(&link);
-                actions.extend(self.reply_in_game(
-                    chat,
-                    format!("{player} is no longer linked to Discord."),
-                    now,
-                ));
-                actions
-            }
-            (Requester::Slash(interaction, _), None) => {
-                let text = found
-                    .err()
-                    .map_or_else(|| "There is no such link.".into(), |unknown| unknown.text());
-                let text = escaped(&text);
-                vec![Action::EditResponse {
-                    interaction,
-                    card: Card::titled(commands::link::UNLINK.title, &text, super::cards::RED),
-                }]
-            }
-            (Requester::Slash(interaction, _), Some(link)) => {
-                let text = format!("The link to {} is removed.", self.link_name(&link));
-                let mut actions = vec![Action::EditResponse {
-                    interaction,
-                    card: Card::titled(commands::link::UNLINK.title, &text, GREEN),
-                }];
-                actions.extend(self.remove_link(&link));
-                actions
-            }
-        }
+        let title = commands::link::UNLINK.title;
+        let Some(link) = link else {
+            let text = found
+                .err()
+                .map_or_else(|| "There is no such link.".into(), |unknown| unknown.text());
+            let card = Card::titled(title, &escaped(&text), super::cards::RED);
+            let line = format!("{player} is not linked to Discord.");
+            return self.answer(requester, CommandAnswer::new(line, card), now);
+        };
+        let text = format!("The link to {} is removed.", self.link_name(&link));
+        let line = format!("{player} is no longer linked to Discord.");
+        let answer = CommandAnswer::new(line, Card::titled(title, &text, GREEN));
+        let mut actions = self.answer(requester, answer, now);
+        actions.extend(self.remove_link(&link));
+        actions
     }
 
     pub(super) fn save_links(&self) -> Action {

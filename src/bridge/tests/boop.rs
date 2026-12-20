@@ -127,3 +127,105 @@ fn bp_boops_as_boop_does() {
         [Action::SendInGame("boop alex".into())]
     );
 }
+
+// The bridge's own answers on Discord, apart from the relayed lines of players.
+fn answers(actions: Vec<Action>) -> Vec<Action> {
+    actions
+        .into_iter()
+        .filter(|action| match action {
+            Action::PostChat(post) => post.relayed.is_empty(),
+            Action::Respond { .. }
+            | Action::EditResponse { .. }
+            | Action::Reply { .. }
+            | Action::PostCard { .. } => true,
+            _ => false,
+        })
+        .collect()
+}
+
+// Each row is where the boop was asked, the lines that go into the game, and the answers on
+// Discord. The answer comes after the boop went out, so a slash command defers.
+#[test]
+fn a_boop_answers_whoever_asked() {
+    let bridge_line = |channel| {
+        vec![embeds_to(
+            channel,
+            vec![embed("KRISTIAAAAAAAAAN", GRAY, &["Booped Alex."])],
+        )]
+    };
+    let deferred_and_edited = || {
+        vec![
+            Action::Respond {
+                interaction: interaction("t1"),
+                response: Response::Deferred { ephemeral: false },
+            },
+            Action::EditResponse {
+                interaction: interaction("t1"),
+                card: answer("Boop", "Booped Alex.", GREEN),
+            },
+        ]
+    };
+    let prefix_in = |channel| {
+        Event::DiscordMessage(Box::new(DiscordMessage {
+            channel,
+            ..message("!boop alex")
+        }))
+    };
+    let cases = [
+        (
+            "guild chat",
+            line("Guild > [VIP] Steve [Member]: !boop alex"),
+            vec!["boop alex", "gc Booped Alex."],
+            bridge_line(GUILD_CHANNEL),
+        ),
+        (
+            "officer chat",
+            line("Officer > [VIP] Steve [Officer]: !boop alex"),
+            vec!["boop alex", "oc Booped Alex."],
+            bridge_line(OFFICER_CHANNEL),
+        ),
+        (
+            "prefix in the guild channel",
+            prefix_in(GUILD_CHANNEL),
+            vec!["gc Alice: !boop alex", "boop alex", "gc Booped Alex."],
+            bridge_line(GUILD_CHANNEL),
+        ),
+        (
+            "prefix in the officer channel",
+            prefix_in(OFFICER_CHANNEL),
+            vec!["oc Alice: !boop alex", "boop alex", "oc Booped Alex."],
+            bridge_line(OFFICER_CHANNEL),
+        ),
+        (
+            "slash in the guild channel",
+            slash_in(GUILD_CHANNEL, "boop", Some("alex")),
+            vec!["gc Alice: /boop alex", "boop alex", "gc Booped Alex."],
+            deferred_and_edited(),
+        ),
+        (
+            "slash elsewhere",
+            slash_in(OTHER_CHANNEL, "boop", Some("alex")),
+            vec!["boop alex"],
+            deferred_and_edited(),
+        ),
+    ];
+    for (label, event, lines, expected) in cases {
+        let (mut core, now) = settled_core_with(knows_steve());
+        let mut actions = core.handle(event, now);
+        for second in 1..=5 {
+            actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
+        }
+        let later = now + Duration::from_secs(6);
+        actions.extend(core.handle(line(BOOPED), later));
+        actions.extend(core.handle(Event::Tick, later + Duration::from_secs(1)));
+        let (sent, others): (Vec<Action>, Vec<Action>) = actions
+            .into_iter()
+            .partition(|action| matches!(action, Action::SendInGame(_)));
+        let lines: Vec<Action> = lines
+            .into_iter()
+            .map(|text| Action::SendInGame(text.into()))
+            .collect();
+        assert_eq!(sent, lines, "{label}");
+        assert_eq!(answers(others), expected, "{label}");
+    }
+}

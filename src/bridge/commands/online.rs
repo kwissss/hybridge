@@ -8,7 +8,7 @@ use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::guild_reads::{Answer, GuildList, GuildRead};
 use crate::bridge::runner::NO_ANSWER;
-use crate::bridge::{Action, Card, Core, MessageRef, Rank, Requester, Response, commands};
+use crate::bridge::{Action, Card, CommandAnswer, Core, Rank, Requester, commands};
 
 pub const ONLINE: Definition = Definition {
     name: "online",
@@ -43,31 +43,24 @@ fn online(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     let Invocation {
         arguments,
         requester,
-        origin,
         ..
     } = invocation;
     if !core.connections.minecraft() {
-        return core.fail_online(requester, NOT_CONNECTED, false, now);
+        return core.fail_online(requester, NOT_CONNECTED, now);
     }
-    let mut actions = Vec::new();
-    if let Requester::Slash(interaction, _) = &requester {
-        actions.push(Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::Deferred { ephemeral: false },
-        });
-    }
-    let asked = (requester, OnlineOptions::from_arguments(&arguments), origin);
+    let (wait, requester) = requester.waits(false);
+    let asked = (requester, OnlineOptions::from_arguments(&arguments));
     match core.read_in_flight::<OnlineRead>() {
         Some(read) => read.requesters.push(asked),
         None => core.read_in_game(OnlineRead {
             requesters: vec![asked],
         }),
     }
-    actions
+    wait.into_iter().collect()
 }
 
-// A member who asked for the online list, how, and from which message for a prefix command.
-type Asked = (Requester, OnlineOptions, Option<MessageRef>);
+// A member who asked for the online list, and how.
+type Asked = (Requester, OnlineOptions);
 
 // The read of /g online, with each member who asked.
 struct OnlineRead {
@@ -207,12 +200,6 @@ pub fn online_card(
     Card::titled(&title, &text, GREEN)
 }
 
-// Where the list for a prefix command goes.
-enum ListTo {
-    Reply(MessageRef),
-    Channel(NonZeroU64),
-}
-
 impl Core {
     fn online_answered(
         &mut self,
@@ -226,69 +213,30 @@ impl Core {
             self.shown_guild.named(name.clone());
         }
         let mut actions = Vec::new();
-        for (requester, options, origin) in requesters {
+        for (requester, options) in requesters {
             if !whole {
-                actions.extend(self.fail_online(requester, NO_ANSWER, true, now));
+                actions.extend(self.fail_online(requester, NO_ANSWER, now));
                 continue;
             }
-            actions.extend(match requester {
-                Requester::Game(chat) => {
-                    // The list answers a prefix command from a bridge channel there, and goes to
-                    // the guild channel for one from the game.
-                    let sent = match origin {
-                        Some(origin) => Some(ListTo::Reply(origin)),
-                        None => self.access().guild_channel().map(ListTo::Channel),
-                    }
-                    .filter(|_| has_list(&list, &options));
-                    let line = game_line(&list, &options, sent.is_some());
-                    let mut actions = self.reply_in_game(chat, line, now);
-                    if let Some(sent) = sent {
-                        let card = online_card(&list, &options, |name| {
-                            self.link_of_player(name).map(|link| link.discord)
-                        });
-                        actions.push(match sent {
-                            ListTo::Reply(origin) => origin.reply(card),
-                            ListTo::Channel(channel) => Action::PostCard { channel, card },
-                        });
-                    }
-                    actions
-                }
-                Requester::Slash(interaction, chat) => {
-                    if let Some(chat) = chat {
-                        let line = game_line(&list, &options, true);
-                        self.answer_in_game(Some(chat), line);
-                    }
-                    let card = online_card(&list, &options, |name| {
-                        self.link_of_player(name).map(|link| link.discord)
-                    });
-                    vec![Action::EditResponse { interaction, card }]
-                }
+            let card = online_card(&list, &options, |name| {
+                self.link_of_player(name).map(|link| link.discord)
             });
+            let mut answer = CommandAnswer::new(game_line(&list, &options, true), card);
+            if has_list(&list, &options) {
+                answer = answer.listed(game_line(&list, &options, false));
+            }
+            actions.extend(self.answer(requester, answer, now));
         }
         actions
     }
 
-    // A deferred slash command already has its first response, so the answer edits it.
     pub(in crate::bridge) fn fail_online(
         &mut self,
         requester: Requester,
         text: &str,
-        deferred: bool,
         now: Instant,
     ) -> Vec<Action> {
         let card = commands::failure_card(ONLINE.title, text);
-        if let Requester::Slash(_, chat) = &requester {
-            self.answer_in_game(*chat, text.into());
-        }
-        match requester {
-            Requester::Game(chat) => self.reply_in_game(chat, text.into(), now),
-            Requester::Slash(interaction, _) if deferred => {
-                vec![Action::EditResponse { interaction, card }]
-            }
-            Requester::Slash(interaction, _) => vec![Action::Respond {
-                interaction,
-                response: Response::Card(card),
-            }],
-        }
+        self.answer(requester, CommandAnswer::new(text.into(), card), now)
     }
 }

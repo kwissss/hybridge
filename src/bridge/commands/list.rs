@@ -4,7 +4,7 @@ use super::{Definition, Invocation, Level, Run, failure_card};
 use crate::bridge::cards::GREEN;
 use crate::bridge::components::grouped;
 use crate::bridge::last_seen::Presence;
-use crate::bridge::{Action, Card, Core, Rank, Requester, Response};
+use crate::bridge::{Action, Card, CommandAnswer, Core, Rank};
 
 pub const LIST: Definition = Definition {
     name: "list",
@@ -20,18 +20,17 @@ pub const LIST: Definition = Definition {
 pub(super) const COMMANDS: &[Definition] = &[LIST];
 
 // The list that the bridge keeps, so the command adds no request to Hypixel.
-fn list(core: &mut Core, invocation: Invocation, _now: Instant) -> Vec<Action> {
-    let Requester::Slash(interaction, _) = invocation.requester else {
-        return vec![];
-    };
+fn list(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     if !core.member_list_known() {
-        return vec![Action::Respond {
-            interaction,
-            response: Response::PrivateCard(failure_card(
-                LIST.title,
-                "The bridge has not read the member list yet. Try again in a minute.",
-            )),
-        }];
+        let card = failure_card(
+            LIST.title,
+            "The bridge has not read the member list yet. Try again in a minute.",
+        );
+        return core.answer(
+            invocation.requester,
+            CommandAnswer::on_discord(card).private(),
+            now,
+        );
     }
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
     let mut online = 0;
@@ -57,8 +56,6 @@ fn list(core: &mut Core, invocation: Invocation, _now: Instant) -> Vec<Action> {
     }
     let summary = format!("## {}\n{total} members, {online} online.", LIST.title);
     let names = grouped(&groups, summary.len());
-    vec![Action::Respond {
-        interaction,
-        response: Response::Card(Card::new(GREEN, None, vec![summary, names], Vec::new())),
-    }]
+    let card = Card::new(GREEN, None, vec![summary, names], Vec::new());
+    core.answer(invocation.requester, CommandAnswer::on_discord(card), now)
 }

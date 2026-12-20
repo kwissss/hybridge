@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, PLAYER, Run};
-use crate::bridge::{Action, Caller, Core, Requester};
+use crate::bridge::{Action, Caller, Core};
 
 pub const LINK: Definition = Definition {
     name: "link",
@@ -51,37 +51,38 @@ pub(super) const COMMANDS: &[Definition] = &[LINK, UNLINK, FORCELINK];
 // name links through the Hypixel profile, and none gives a code.
 fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = invocation.argument();
-    match (invocation.requester, invocation.caller) {
-        (Requester::Game(chat), Caller::Game(author)) => {
-            core.redeem_link_code(author, &player.unwrap_or_default(), chat, now)
-        }
-        (Requester::Slash(interaction, _), Caller::Discord(member)) => match player {
-            Some(player) => {
+    match invocation.caller {
+        Caller::Game(author) => core.redeem_link_code(
+            author,
+            &player.unwrap_or_default(),
+            invocation.requester,
+            now,
+        ),
+        Caller::Discord(member) => match (invocation.requester.into_interaction(), player) {
+            (Some(interaction), Some(player)) => {
                 core.start_profile_link(member, &invocation.username, player, interaction, now)
             }
-            None => core.start_link(member, interaction, now),
+            (Some(interaction), None) => core.start_link(member, interaction, now),
+            (None, _) => vec![],
         },
-        _ => vec![],
     }
 }
 
 // From the game, !unlink removes the link of whoever wrote it, who owns the Minecraft account.
 fn unlink(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = invocation.argument();
-    match (invocation.requester, invocation.caller) {
-        (Requester::Game(chat), Caller::Game(author)) => {
-            core.unlink_found(Requester::Game(chat), Ok(author), now)
-        }
-        (Requester::Slash(interaction, _), Caller::Discord(member)) => {
-            core.unlink(member, invocation.level, player, interaction, now)
-        }
-        _ => vec![],
+    match invocation.caller {
+        Caller::Game(author) => core.unlink_found(invocation.requester, Ok(author), now),
+        Caller::Discord(member) => match invocation.requester.into_interaction() {
+            Some(interaction) => core.unlink(member, invocation.level, player, interaction, now),
+            None => vec![],
+        },
     }
 }
 
 fn force_link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let (Requester::Slash(interaction, _), Caller::Discord(admin)) =
-        (invocation.requester, invocation.caller)
+    let (Some(interaction), Caller::Discord(admin)) =
+        (invocation.requester.into_interaction(), invocation.caller)
     else {
         return vec![];
     };

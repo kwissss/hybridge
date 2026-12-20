@@ -5,8 +5,8 @@ use super::{Invocation, ModerationCommand, Run};
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::{
-    Action, Caller, CooldownOwner, Core, DiscordMessage, Level, MentionNames, MessageRef,
-    Requester, Response, SlashCommand, commands, in_game,
+    Action, Caller, CommandAnswer, CooldownOwner, Core, DiscordMessage, Level, MentionNames,
+    MessageRef, Requester, Response, SlashCommand, commands, in_game,
 };
 
 impl Core {
@@ -18,19 +18,18 @@ impl Core {
         let definition = invocation.definition;
         if self.cooling_down(&invocation.caller, definition, now) {
             // A refused game command gets no reply, so it cannot flood guild chat.
-            return match invocation.requester {
-                Requester::Game(_) => vec![],
-                Requester::Slash(interaction, _) => vec![Action::Respond {
-                    interaction,
-                    response: Response::PrivateCard(commands::failure_card(
-                        definition.title,
-                        &format!(
-                            "Wait a few seconds before you use /{} again.",
-                            definition.name
-                        ),
-                    )),
-                }],
-            };
+            let card = commands::failure_card(
+                definition.title,
+                &format!(
+                    "Wait a few seconds before you use /{} again.",
+                    definition.name
+                ),
+            );
+            return self.answer(
+                invocation.requester,
+                CommandAnswer::on_discord(card).private(),
+                now,
+            );
         }
         self.cooldowns.retain(|(_, name), last| {
             let cooldown = commands::find(name).map_or(Duration::ZERO, |found| found.cooldown);
@@ -41,22 +40,19 @@ impl Core {
         match &definition.run {
             Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(self, invocation, now),
             // Queries are slash commands only, because their output spans many lines.
-            Run::Query(_) => match invocation.requester {
-                Requester::Slash(interaction, _) => {
+            Run::Query(_) => match invocation.requester.into_interaction() {
+                Some(interaction) => {
                     let argument = invocation.arguments.into_iter().next();
                     self.start_query(definition, argument, interaction)
                 }
-                Requester::Game(_) => vec![],
+                None => vec![],
             },
             // Officer actions start on Discord, which names the officer.
-            Run::Guild(_) | Run::Officer(_) => match invocation.requester {
-                Requester::Game(chat) => {
-                    let prefix = self.settings.command_prefix();
-                    let text = format!("Use {prefix}{} in Discord.", definition.name);
-                    self.reply_in_game(chat, text, now)
-                }
-                Requester::Slash(..) => vec![],
-            },
+            Run::Guild(_) | Run::Officer(_) => {
+                let prefix = self.settings.command_prefix();
+                let text = format!("Use {prefix}{} in Discord.", definition.name);
+                self.answer(invocation.requester, CommandAnswer::in_game(text), now)
+            }
         }
     }
 
@@ -83,13 +79,8 @@ impl Core {
         // The reason of an inactivity notice has spaces, so it takes the rest of the line.
         if definition.name == commands::inactivity::INACTIVITY.name {
             let rest = words.collect::<Vec<_>>().join(" ").trim().to_string();
-            return Some((
-                definition,
-                Some(rest)
-                    .filter(|rest| !rest.is_empty())
-                    .into_iter()
-                    .collect(),
-            ));
+            let (length, reason) = commands::inactivity::split(&rest);
+            return Some((definition, vec![length, reason]));
         }
         // Only text arguments can be written in chat, and the first other kind ends them.
         let mut words = words.filter(|word| !word.is_empty());
@@ -256,11 +247,10 @@ impl Core {
             definition,
             arguments,
             caller,
-            requester: Requester::Slash(interaction, chat),
+            requester: Requester::slash(interaction, chat),
             level,
             username: String::new(),
             display_name: String::new(),
-            origin: None,
         };
         self.run_command(invocation, now)
     }
