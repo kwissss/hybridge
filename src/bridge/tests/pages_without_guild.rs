@@ -101,32 +101,34 @@ fn a_disconnected_bridge_keeps_the_pages_open_with_the_last_list() {
     assert!(page.contains("TIDEWATERRRRRRRR"), "{page}");
 }
 
+fn refused(id: u64, token: &str, text: &str) -> Vec<Action> {
+    vec![Action::Respond {
+        interaction: Interaction {
+            id: NonZeroU64::new(id).unwrap(),
+            token: token.into(),
+        },
+        response: Response::PrivateCard(titled("Settings", text, RED, &[])),
+    }]
+}
+
+// /config with the page's name and the Open button of an older panel refuse as the greyed
+// button does.
 #[test]
-fn a_page_reached_another_way_shows_the_reason() {
+fn a_page_reached_another_way_refuses_with_the_reason() {
     let (mut core, now) = ready_core();
     core.handle(line(OUTSIDE_GUILD), now);
-    let members = text(&admin_opens(&mut core, "members", now));
-    assert!(
-        members.contains("-# Needs the bridge account in a guild"),
-        "{members}"
-    );
-    assert!(!members.contains("Reading the member list"), "{members}");
-    for page in ["purge", "rank_roles"] {
-        let shown = text(&admin_opens(&mut core, page, now));
-        assert!(
-            shown.contains("-# Needs the bridge account in a guild"),
-            "{page}: {shown}"
+    let why = "Needs the bridge account in a guild.";
+    for page in ["members", "purge", "auto_ranks", "rank_roles"] {
+        let opened = core.handle(
+            member_press(&format!("open:{page}"), &[], &[ADMIN_ROLE], false, "t1"),
+            now,
         );
-        assert!(
-            !shown.contains("Reading the guild's ranks"),
-            "{page}: {shown}"
-        );
+        assert_eq!(opened, refused(super::panel::PANEL, "t1", why), "{page}");
     }
-    let auto_ranks = text(panel_of(
-        &core.handle(panel_press("area:auto_ranks", &[], "b1"), now),
-    ));
-    assert!(
-        auto_ranks.contains("Needs the bridge account in a guild"),
-        "{auto_ranks}"
+    core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
     );
+    let pressed = core.handle(panel_press("area:auto_ranks", &[], "b1"), now);
+    assert_eq!(pressed, refused(super::panel::PANEL + 1, "b1", why));
 }

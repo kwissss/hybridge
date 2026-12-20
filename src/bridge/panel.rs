@@ -147,6 +147,9 @@ impl Core {
         if level < area.page().level {
             return private(interaction, refusal(area.page().level));
         }
+        if let Some(why) = self.page_closed(area) {
+            return private(interaction, &format!("{why}."));
+        }
         let id = interaction.id;
         let pinned = self.pin_server(server, now);
         let opened = self.area_opened(id, area, now);
@@ -212,6 +215,11 @@ impl Core {
         };
         if level < control.level() {
             return private(press.interaction, refusal(control.level()));
+        }
+        if let Control::Area(area) = control
+            && let Some(why) = self.page_closed(area)
+        {
+            return private(press.interaction, &format!("{why}."));
         }
         // After a restart, the old panel's controls lead nowhere.
         let Some(open) = self.panels.open.get_mut(&id) else {

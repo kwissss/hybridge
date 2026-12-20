@@ -129,9 +129,11 @@ fn the_ladder_waits_for_the_member_list_and_says_so_when_it_fails() {
 #[test]
 fn while_offline_without_a_list_the_ladder_says_what_it_needs() {
     let (mut core, now) = ready_core();
-    core.handle(Event::Disconnected(Side::Minecraft), now);
+    admin_opens(&mut core, now);
+    let mut actions = core.handle(Event::Disconnected(Side::Minecraft), now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(3)));
     assert_closed(
-        panel_of(&admin_opens(&mut core, now)),
+        last_panel(&actions),
         "-# Needs the bridge account connected to Hypixel",
     );
 }
