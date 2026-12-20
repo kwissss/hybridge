@@ -193,8 +193,7 @@ fn only_topics_and_the_sections_that_open_a_page_have_emojis_and_every_title_has
             panel.blocks.get(1)
         );
         let first = title.strip_prefix("## ").unwrap().chars().next().unwrap();
-        // The approved Link members page shows the link mark in its title.
-        let marked = topics.contains(&page.as_str()) || page == "link_members";
+        let marked = topics.contains(&page.as_str());
         assert_eq!(first.is_alphanumeric(), !marked, "{title}");
         let page_link = format!("cfg:{PANEL}:area:");
         for block in &panel.blocks {

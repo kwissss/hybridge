@@ -4,11 +4,11 @@ use super::cards::{GREEN, unix};
 use super::components::MENU_OPTIONS;
 use super::discord_text::OutsideText;
 use super::last_seen::Presence;
-use super::link_members_page::{LinkMembersView, Shows, title};
+use super::link_members_page::{LinkMembersView, Shows, TITLE};
 use super::link_suggestions::{Candidate, ServerMember, Source};
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
-use super::{Action, Card, CardHead, Core, Link, Mark, PlayerUuid, Rank, head};
+use super::{Action, Card, CardHead, Core, Link, PlayerUuid, Rank, head};
 
 // One card for each unlinked guild member, in the order of the list when the review started.
 #[derive(Default)]
@@ -88,7 +88,6 @@ impl Core {
         let Some(&uuid) = review.players.get(review.at) else {
             return Vec::new();
         };
-        let mark = self.mark(Mark::Link);
         let count = review.players.len();
         let facts = self.member_facts(uuid);
         let mut player = format!(
@@ -102,7 +101,7 @@ impl Core {
             Presence::NotSeen => {}
         }
         let mut blocks = vec![
-            Block::Text(format!("{} · {} of {count}", title(&mark), review.at + 1)),
+            Block::Text(format!("{TITLE} · {} of {count}", review.at + 1)),
             Block::Header {
                 text: player,
                 avatar: Some(head(uuid)),

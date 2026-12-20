@@ -70,9 +70,7 @@ impl LinkMembersView {
     }
 }
 
-pub(super) fn title(mark: &str) -> String {
-    format!("## {mark} Link members")
-}
+pub(super) const TITLE: &str = "## Link members";
 
 fn button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
     page_button(panel, Area::LinkMembers, action, label, style)
@@ -111,13 +109,12 @@ impl Core {
         let Some(view) = self.link_view(panel) else {
             return Vec::new();
         };
-        let mark = self.mark(Mark::Link);
         match &view.shows {
             Shows::List => self.link_list(panel, view),
             Shows::Preview(links) => {
                 let (rows, paging) = preview_rows(self, links, view.page);
                 let mut lines = vec![
-                    title(&mark),
+                    TITLE.into(),
                     format!(
                         "**{} linked.** Their Hypixel profiles name these Discord accounts.",
                         match links.len() {
@@ -132,11 +129,7 @@ impl Core {
             }
             Shows::Review(review) => self.review_card(panel, view, review),
             Shows::Summary { linked, skipped } => {
-                let mut text = format!(
-                    "{}\n**Linked {}.**",
-                    title(&mark),
-                    plural(*linked as u64, "member")
-                );
+                let mut text = format!("{TITLE}\n**Linked {}.**", plural(*linked as u64, "member"));
                 if let Some(skipped) = skipped {
                     text.push_str(&format!(" Skipped {skipped}."));
                 }
@@ -153,13 +146,11 @@ impl Core {
     }
 
     fn link_list(&self, panel: NonZeroU64, view: &LinkMembersView) -> Vec<Block> {
-        let mark = self.mark(Mark::Link);
         let mut blocks = vec![
             Block::Text(format!(
-                "{}\nLink guild members to their Discord accounts. A suggestion comes from the \
+                "{TITLE}\nLink guild members to their Discord accounts. A suggestion comes from the \
                  Discord name on the player's Hypixel profile, or from a server member with the \
-                 same name.",
-                title(&mark)
+                 same name."
             )),
             Block::Divider { big: false },
         ];

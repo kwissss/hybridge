@@ -155,10 +155,10 @@ The member card is a page of the panel, so the answer to its action is one line 
 
 ## Link members
 
-The Link members page under Members has the link mark in its title, and one line under it on what it does. Its list says how many guild members aren't linked and how many have a suggestion, then one row for each, 20 to a page. A row names the player, then the suggested member and the source, or how many candidates a conflict has. Under the list, the "Pick a member to review" menu starts the review at that member, and the "Review N members" and "Link N suggested" buttons sit on one row. The bottom row holds Back, Previous, and Next. A review card has the player's head beside the name, rank, and last seen, then the suggested member's avatar beside the name that the server shows, the username, and why. The Skip and Link buttons follow Back in the bottom row, and Link is grey while the card has no member to link. These are the texts:
+The Link members page under Members has a plain title, as other pages do, and one line under it on what it does. Its list says how many guild members aren't linked and how many have a suggestion, then one row for each, 20 to a page. A row names the player, then the suggested member and the source, or how many candidates a conflict has. Under the list, the "Pick a member to review" menu starts the review at that member, and the "Review N members" and "Link N suggested" buttons sit on one row. The bottom row holds Back, Previous, and Next. A review card has the player's head beside the name, rank, and last seen, then the suggested member's avatar beside the name that the server shows, the username, and why. The Skip and Link buttons follow Back in the bottom row, and Link is grey while the card has no member to link. These are the texts:
 
 ```text
-## 🔗 Link members
+## Link members
 Link guild members to their Discord accounts. A suggestion comes from the Discord name on the player's Hypixel profile, or from a server member with the same name.
 -# Reading the server members from Discord…
 > ⚠️ **Suggestions are off** until the bot has the Server Members intent. Turn it on under Bot in the Discord Developer Portal.
@@ -174,7 +174,7 @@ Wren → @wren.and.quill · Hypixel profile · also suggested for another member
 -# Reading Hypixel profiles… 12 of 34
 **1 member gets linked.** Their Hypixel profiles name these Discord accounts.
 Lanternmoth → @lantern.moth
-## 🔗 Link members · 2 of 5
+## Link members · 2 of 5
 ### Lanternmoth
 Rank **Member** · seen 2 hours ago
 Suggested: **lantern.moth** · @lantern.moth

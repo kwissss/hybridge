@@ -113,7 +113,7 @@ fn shown(core: &mut Core, action: &str, values: &[&str], now: Instant) -> Panel 
     panel_of(&press(core, action, values, now)).clone()
 }
 
-const INTRO: &str = "## 🔗 Link members\n\
+const INTRO: &str = "## Link members\n\
     Link guild members to their Discord accounts. A suggestion comes from the Discord name on \
     the player's Hypixel profile, or from a server member with the same name.";
 
@@ -232,7 +232,7 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
     let preview = shown(&mut core, "suggested", &[], now);
     assert_eq!(
         text(&preview),
-        "## 🔗 Link members\n\
+        "## Link members\n\
          **1 member gets linked.** Their Hypixel profiles name these Discord accounts.\n\
          Lanternmoth → <@101>"
     );
@@ -266,7 +266,7 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
     let summary = panel_of(&actions);
     assert_eq!(
         text(summary),
-        "## 🔗 Link members\n**Linked 1 member.**\n\
+        "## Link members\n**Linked 1 member.**\n\
          -# 4 members are still not linked. Review again to pick their Discord accounts."
     );
     assert_eq!(rows(summary), [vec!["Back", "Review again"]]);

@@ -9,7 +9,7 @@ expression: components
     "components": [
       {
         "type": 10,
-        "content": "## 🔗 Link members\nLink guild members to their Discord accounts. A suggestion comes from the Discord name on the player's Hypixel profile, or from a server member with the same name."
+        "content": "## Link members\nLink guild members to their Discord accounts. A suggestion comes from the Discord name on the player's Hypixel profile, or from a server member with the same name."
       },
       {
         "type": 14,

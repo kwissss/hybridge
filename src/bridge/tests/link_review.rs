@@ -46,7 +46,7 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
     let first = press(&mut core, "review", &[], now);
     assert_eq!(
         card(&first),
-        "## 🔗 Link members · 1 of 5\n\
+        "## Link members · 1 of 5\n\
          ### Fern\\_Glade\nRank **Member**\n\
          No suggestion. Pick their Discord member, or skip.\n\
          -# 0 linked · 0 skipped"
@@ -58,7 +58,7 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
     let second = press(&mut core, "skip", &[], now);
     assert_eq!(
         card(&second),
-        "## 🔗 Link members · 2 of 5\n\
+        "## Link members · 2 of 5\n\
          ### Lanternmoth\nRank **Member**\n\
          Suggested: **lantern.moth** · @lantern.moth\n\
          -# Their Hypixel profile names this Discord account.\n\
@@ -94,7 +94,7 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
     );
     assert_eq!(
         card(&third),
-        "## 🔗 Link members · 3 of 5\n\
+        "## Link members · 3 of 5\n\
          ### Mossy\nRank **Member**\n\
          Suggested: **Sir Mossy (EU)** · @harbor\\_light\n\
          -# Same name as their Minecraft name. Check that it's them.\n\
@@ -111,7 +111,7 @@ fn a_pick_replaces_the_suggestion_and_a_linked_pick_is_refused_on_the_card() {
     let picked = press(&mut core, "member", &["109"], now);
     assert_eq!(
         card(&picked),
-        "## 🔗 Link members · 3 of 5\n\
+        "## Link members · 3 of 5\n\
          ### Mossy\nRank **Member**\n\
          Picked: **fernglade** · @fernglade\n\
          -# 0 linked · 0 skipped"
@@ -120,7 +120,7 @@ fn a_pick_replaces_the_suggestion_and_a_linked_pick_is_refused_on_the_card() {
     assert_eq!(links_made(&refused), 0, "{refused:?}");
     assert_eq!(
         card(&refused),
-        "## 🔗 Link members · 3 of 5\n\
+        "## Link members · 3 of 5\n\
          ### Mossy\nRank **Member**\n\
          Picked: **fernglade** · @fernglade\n\
          <@109> is linked to OldFern already. Pick someone else.\n\
@@ -146,7 +146,7 @@ fn after_the_last_member_the_summary_counts_the_links_and_skips() {
     let summary = press(&mut core, "link", &[], now);
     assert_eq!(
         card(&summary),
-        "## 🔗 Link members\n**Linked 1 member.** Skipped 0.\n\
+        "## Link members\n**Linked 1 member.** Skipped 0.\n\
          -# 4 members are still not linked. Review again to pick their Discord accounts."
     );
     assert_eq!(rows(panel_of(&summary)), [vec!["Back", "Review again"]]);
@@ -174,7 +174,7 @@ fn the_review_lists_every_candidate_of_a_conflict_and_waits_for_a_pick() {
     let first = press(&mut core, "review", &[], now);
     assert_eq!(
         card(&first),
-        "## 🔗 Link members · 1 of 1\n\
+        "## Link members · 1 of 1\n\
          ### Bramble\nRank **Member**\n\
          2 candidates. Pick the right one in the menu.\n\
          **bramble** · @bramble · Same name as their Minecraft name. Check that it's them.\n\
