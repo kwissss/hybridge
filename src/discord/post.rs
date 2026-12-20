@@ -28,6 +28,9 @@ use crate::bridge::{
     SetupMark,
 };
 use crate::heads::{Head, Heads};
+
+// The PNG of each SVG in assets/emojis, by its name, which build.rs makes.
+include!(concat!(env!("OUT_DIR"), "/emojis.rs"));
 use crate::telemetry;
 
 type Failure = Box<dyn std::error::Error + Send + Sync>;
@@ -297,11 +300,7 @@ impl Poster {
 
     pub async fn upload_setup_mark(&self, mark: SetupMark) -> Option<NonZeroU64> {
         let application = self.application.id().await?;
-        let image: &[u8] = match mark {
-            SetupMark::Done => include_bytes!(concat!(env!("OUT_DIR"), "/setup_done.png")),
-            SetupMark::ToDo => include_bytes!(concat!(env!("OUT_DIR"), "/setup_todo.png")),
-            SetupMark::Next => include_bytes!(concat!(env!("OUT_DIR"), "/setup_next.png")),
-        };
+        let (_, image) = EMOJI_IMAGES.iter().find(|(name, _)| *name == mark.name())?;
         self.upload_emoji(application, mark.name(), image).await
     }
 
