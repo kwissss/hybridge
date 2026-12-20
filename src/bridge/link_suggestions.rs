@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::link_members_page::LinkMembersView;
 use super::lookups::{KeyState, Question};
 use super::{Action, Core, PlayerUuid};
 
@@ -238,7 +239,6 @@ impl Core {
             return vec![];
         }
         let names = &mut self.profile_names;
-        names.read.retain(|uuid, _| players.contains(uuid));
         for uuid in players {
             let fresh = (names.read.get(&uuid)).is_some_and(|(at, _)| now - *at < FRESH);
             if !fresh && !names.queue.contains(&uuid) && names.current != Some(uuid) {
@@ -249,6 +249,29 @@ impl Core {
             return vec![];
         }
         self.profile_name_next(now)
+    }
+
+    // A full list shows every member, so the reads of players who left or got a link go. While a
+    // Link members page is open, the reads of the unlinked members start.
+    pub(super) fn link_members_listed(&mut self, now: Instant) -> Vec<Action> {
+        let unlinked = self.unlinked_members();
+        (self.profile_names.read).retain(|uuid, _| unlinked.contains(uuid));
+        self.read_while_open(unlinked, now)
+    }
+
+    // A member whose UUID became known, such as a pending name that the directory named.
+    pub(super) fn link_members_named(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        if !self.unlinked_members().contains(&uuid) {
+            return vec![];
+        }
+        self.read_while_open(vec![uuid], now)
+    }
+
+    fn read_while_open(&mut self, players: Vec<PlayerUuid>, now: Instant) -> Vec<Action> {
+        if self.panels.views::<LinkMembersView>().next().is_none() {
+            return vec![];
+        }
+        self.read_profile_names(players, now)
     }
 
     fn profile_name_next(&mut self, now: Instant) -> Vec<Action> {

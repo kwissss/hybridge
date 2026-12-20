@@ -72,6 +72,8 @@ impl LinkMembersView {
 
 pub(super) const TITLE: &str = "## Link members";
 
+const READING_LIST: &str = "-# Reading the guild member list…";
+
 pub(super) fn button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
     page_button(panel, Area::LinkMembers, action, label, style)
 }
@@ -131,6 +133,7 @@ impl Core {
                     text.push_str(&format!(" Skipped {skipped}."));
                 }
                 text.push_str(&match self.unlinked_members().len() {
+                    0 if self.reading_member_list() => format!("\n{READING_LIST}"),
                     0 => "\n-# Every guild member is linked now.".into(),
                     left => format!(
                         "\n-# {} still not linked. Review again to pick their Discord accounts.",
@@ -140,6 +143,11 @@ impl Core {
                 vec![Block::Text(text)]
             }
         }
+    }
+
+    // A pending name can be an unlinked member's.
+    fn reading_member_list(&self) -> bool {
+        !self.member_list_known() || self.member_list_finding()
     }
 
     fn link_list(&self, panel: NonZeroU64, view: &LinkMembersView) -> Vec<Block> {
@@ -172,8 +180,12 @@ impl Core {
             Some(ServerMemberRead::Members(_)) => {}
         }
         let suggestions = self.link_suggestions(view.server());
+        let reading_list = self.reading_member_list();
         if suggestions.is_empty() {
-            blocks.push(Block::Text("Every guild member is linked.".into()));
+            blocks.push(Block::Text(match reading_list {
+                true => READING_LIST.into(),
+                false => "Every guild member is linked.".into(),
+            }));
             return blocks;
         }
         let suggested = suggestions
@@ -194,6 +206,9 @@ impl Core {
                 "-# Reading Hypixel profiles… {done} of {}",
                 unlinked.len()
             ));
+        }
+        if reading_list {
+            lines.push(READING_LIST.into());
         }
         lines.extend(paging.line());
         blocks.push(Block::Text(lines.join("\n")));

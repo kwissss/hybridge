@@ -161,6 +161,7 @@ The Link members page under Members has a plain title, as other pages do, and on
 ## Link members
 Link guild members to their Discord accounts. A suggestion comes from the Discord name on the player's Hypixel profile, or from a server member with the same name.
 -# Reading the server members from Discord…
+-# Reading the guild member list…
 > ⚠️ **Suggestions are off** until the bot has the Server Members intent. Turn it on under Bot in the Discord Developer Portal.
 Discord didn't send the server members. Open the page again.
 Every guild member is linked.
