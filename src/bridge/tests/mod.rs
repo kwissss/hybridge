@@ -392,6 +392,8 @@ fn steve_joined() -> Action {
     join_card("### 👋 [VIP] Steve joined the guild!")
 }
 
+const ONLINE_QUERY: &str = "g online";
+
 // Captured from the bridge account's /g online in the test guild.
 const ONLINE_LIST: [&str; 10] = [
     "-----------------------------------------------------",

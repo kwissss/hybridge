@@ -1,8 +1,12 @@
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
-use super::Core;
 use super::calendar::{days_in_month, midnight};
-use super::commands::queries::Then;
+use super::guild_reads::{Answer, GuildRead};
+use super::officer_actions::OfficerAction;
+use super::officer_replies::Reply;
+use super::{Action, Core};
+
+pub(super) const INFO_LINE: &str = "g info";
 
 // The guild's level and age as the last guild info showed them.
 #[derive(Default)]
@@ -13,6 +17,42 @@ pub(super) struct GuildInfo {
     due: bool,
 }
 
+// A read of the guild info, which teaches the bridge the guild's name, level, and age first, so
+// what it is for reads them.
+pub(super) enum GuildInfoRead {
+    // The overview shows the guild's level and age.
+    Overview,
+    // The waitlist reads the free slots.
+    FreeSlots,
+    // The guild's name goes into the confirmation of /leave.
+    Leave(Box<OfficerAction>, Reply),
+}
+
+impl GuildRead for GuildInfoRead {
+    fn line(&self) -> String {
+        INFO_LINE.into()
+    }
+
+    fn answered(
+        self: Box<Self>,
+        core: &mut Core,
+        answer: Option<Answer>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let lines = answer.as_ref().map(Answer::lines);
+        if let Some(lines) = &lines {
+            core.guild_info_shown(lines);
+        }
+        match *self {
+            GuildInfoRead::Overview => vec![],
+            GuildInfoRead::FreeSlots => core.slots_read(lines.as_deref().unwrap_or_default(), now),
+            GuildInfoRead::Leave(leave, reply) => {
+                core.leave_guild_named(leave, reply, lines.is_some(), now)
+            }
+        }
+    }
+}
+
 impl Core {
     pub(super) fn read_guild_info_once_in_guild(&mut self) {
         self.guild_info.due = true;
@@ -20,13 +60,17 @@ impl Core {
 
     pub(super) fn read_guild_info_if_due(&mut self) {
         if self.bridge_account.in_guild() && std::mem::take(&mut self.guild_info.due) {
-            self.query_guild_info(Then::Overview);
+            self.read_in_game(GuildInfoRead::Overview);
         }
     }
 
     // Any read of the guild info, also a member's /guildinfo. A line that does not read leaves
     // the last value.
-    pub(super) fn guild_info_read(&mut self, lines: &[&str]) {
+    pub(super) fn guild_info_shown(&mut self, lines: &[&str]) {
+        // Hypixel centers the guild's name at the top of its info.
+        if let Some(name) = lines.first() {
+            self.bridge_account.found_guild((*name).to_string());
+        }
         let info = &mut self.guild_info;
         for line in lines {
             if let Some(level) = level(line) {

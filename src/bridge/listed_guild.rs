@@ -1,6 +1,6 @@
 use super::Core;
 use super::cards::{escaped, unix};
-use super::chat_line::{self, ChatLine, ListLine};
+use super::guild_reads::GuildList;
 
 // Hypixel's limit of members in a guild, as /g info shows it: "Members: 56/125".
 const MEMBER_LIMIT: u32 = 125;
@@ -15,19 +15,10 @@ pub(super) struct ListedGuild {
 
 impl Core {
     // A list without the name or a count leaves the last one.
-    pub(super) fn guild_listed(&mut self, lines: &[&str]) {
-        let (mut name, mut total, mut online) = (None, None, None);
-        for line in lines {
-            match chat_line::parse(line) {
-                Some(ChatLine::List(ListLine::Name(listed))) => name = Some(listed),
-                Some(ChatLine::List(ListLine::Total(count))) => total = Some(count),
-                Some(ChatLine::List(ListLine::Online(count))) => online = Some(count),
-                _ => {}
-            }
-        }
-        if let (Some(name), Some(total), Some(online)) = (name, total, online) {
+    pub(super) fn guild_listed(&mut self, list: &GuildList) {
+        if let (Some(name), Some(total), Some(online)) = (&list.name, list.total, list.online) {
             let guild = &mut self.listed_guild;
-            guild.name = Some(name);
+            guild.name = Some(name.clone());
             guild.members = Some(total);
             guild.online = Some(online);
         }
