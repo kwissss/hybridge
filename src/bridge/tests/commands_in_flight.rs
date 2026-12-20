@@ -93,31 +93,19 @@ fn each_command_without_an_answer_hears_so_once_its_ten_seconds_end() {
     }
 }
 
-// The adapter links the end to the send.
-fn ended(sent: Instant) -> Action {
-    Action::InFlightEnded { sent }
-}
-
 #[test]
 fn the_end_of_a_guild_read_names_the_event_that_sent_its_line() {
     let (mut core, now) = ready_core();
     // The member list went out a second before the core was ready.
     let sent = now - Duration::from_secs(1);
-    let answered = feed_online_list(&mut core, now);
-    assert_eq!(
-        answered
-            .iter()
-            .filter(|action| **action == ended(sent))
-            .count(),
-        1,
-        "{answered:?}"
-    );
+    let ended: Vec<Instant> = ONLINE_LIST
+        .iter()
+        .flat_map(|text| core.handle_traced(line(text), now).1.ended)
+        .collect();
+    assert_eq!(ended, [sent]);
     let (mut core, now) = ready_core();
-    let late = core.handle(Event::Tick, now + Duration::from_secs(9));
-    assert!(
-        late.contains(&ended(now - Duration::from_secs(1))),
-        "{late:?}"
-    );
+    let (_, late) = core.handle_traced(Event::Tick, now + Duration::from_secs(9));
+    assert_eq!(late.ended, [now - Duration::from_secs(1)]);
 }
 
 #[test]
@@ -128,11 +116,19 @@ fn the_end_of_a_member_command_names_the_event_that_sent_its_line() {
     ] {
         let (mut core, now) = settled_core();
         core.handle(slash_boop("alex"), now);
-        let actions = core.handle(line(answer), now + Duration::from_secs(1));
-        assert!(actions.contains(&ended(now)), "{label}: {actions:?}");
+        let (_, note) = core.handle_traced(line(answer), now + Duration::from_secs(1));
+        assert_eq!(note.ended, [now], "{label}");
     }
     let (mut core, now) = settled_core();
     core.handle(slash_boop("alex"), now);
-    let actions = core.handle(Event::Tick, now + Duration::from_secs(10));
-    assert!(actions.contains(&ended(now)), "no answer: {actions:?}");
+    let (_, note) = core.handle_traced(Event::Tick, now + Duration::from_secs(10));
+    assert_eq!(note.ended, [now], "no answer");
+}
+
+#[test]
+fn an_event_that_ends_no_command_names_no_send() {
+    let (mut core, now) = settled_core();
+    core.handle(slash_boop("alex"), now);
+    let (_, note) = core.handle_traced(Event::Tick, now + Duration::from_secs(1));
+    assert_eq!(note.ended, Vec::<Instant>::new());
 }

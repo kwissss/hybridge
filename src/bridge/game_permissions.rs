@@ -13,6 +13,10 @@ impl GuildRead for PermissionsRead {
         "g mypermissions".into()
     }
 
+    fn kind(&self) -> &'static str {
+        "g mypermissions"
+    }
+
     // A missing line would look like a missing permission.
     fn answered(
         self: Box<Self>,

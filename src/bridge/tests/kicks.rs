@@ -78,11 +78,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
         ]
     );
     assert_eq!(
-        without_ends(without_last_seen(after_the_wait(
-            &mut core,
-            line(KICKED),
-            now
-        ))),
+        without_last_seen(after_the_wait(&mut core, line(KICKED), now)),
         [
             result(modal_interaction(), "Kick", KICKED, GREEN),
             steve_kick("Member kicked", KICKED, GREEN, 3),
@@ -164,7 +160,7 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
     // Captured from Hypixel.
     let refusal = "You cannot kick yourself from the guild!";
     assert_eq!(
-        without_ends(core.handle(line(refusal), now)),
+        core.handle(line(refusal), now),
         [
             result(modal_interaction(), "Kick", refusal, RED),
             entry_at(

@@ -63,6 +63,15 @@ impl Reader {
         }
     }
 
+    // What the game line is, for the trace of its send.
+    fn kind(&self) -> &'static str {
+        match self {
+            Reader::Reply { definition, .. } => guild::of(definition).kind,
+            Reader::Motd(_) => "g motd",
+            Reader::Boop(_) => "boop",
+        }
+    }
+
     // The guild permission that the game line needs, which Hypixel's refusal shows the bridge
     // account's rank lacks.
     fn permission(&self) -> Option<GamePermission> {
@@ -300,7 +309,7 @@ fn guild_read(read: impl GuildRead) -> Work {
 impl Core {
     // The line goes out through the send queue, and its owner gets one outcome.
     pub(super) fn run_in_game(&mut self, line: String, reader: Reader, owner: Owner) {
-        self.send_queue.push(line.clone());
+        self.send_queue.push(reader.kind(), line.clone());
         let work = Work::Command {
             reader,
             owner: Box::new(owner),
@@ -311,14 +320,14 @@ impl Core {
 
     pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
         let line = read.line();
-        self.send_queue.push(line.clone());
+        self.send_queue.push(read.kind(), line.clone());
         self.runner.push(line, guild_read(read));
     }
 
     // Ahead of the lines that wait, so its answer comes before theirs.
     pub(super) fn read_first(&mut self, read: impl GuildRead) {
         let line = read.line();
-        self.send_queue.push_first(&[&line]);
+        self.send_queue.push_first(read.kind(), &line);
         self.runner.push_first(line, guild_read(read));
     }
 
@@ -380,7 +389,7 @@ impl Core {
             Some(settled) => (self.settle(settled, now), None),
             None => (vec![], None),
         };
-        actions.extend(sent.map(|sent| Action::InFlightEnded { sent }));
+        self.trace.ended.extend(sent);
         if !taken.used_up {
             actions.extend(self.chat_line(line.clone(), credit, now));
         }
@@ -391,7 +400,7 @@ impl Core {
         let mut actions = Vec::new();
         for (sent, settled) in self.runner.expired(now) {
             actions.extend(self.settle(settled, now));
-            actions.push(Action::InFlightEnded { sent });
+            self.trace.ended.push(sent);
         }
         actions
     }

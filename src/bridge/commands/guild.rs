@@ -35,7 +35,7 @@ pub const LOGOUT: Definition = Definition {
             }),
             offline: true,
             logs_out: true,
-            ..plain(logout_line, never)
+            ..plain("logout", logout_line, never)
         },
     )
 };
@@ -63,7 +63,7 @@ pub const MUTE: Definition = Definition {
             permission: Some(GamePermission::MuteMembers),
             second: Second::Length,
             everyone: true,
-            ..plain(mute_line, muted)
+            ..plain("g mute", mute_line, muted)
         },
     )
 };
@@ -77,7 +77,7 @@ pub const UNMUTE: Definition = officer(
         done: Some("Member unmuted"),
         permission: Some(GamePermission::MuteMembers),
         everyone: true,
-        ..plain(unmute_line, unmuted)
+        ..plain("g unmute", unmute_line, unmuted)
     },
 );
 
@@ -105,7 +105,7 @@ pub const INVITE: Definition = officer(
         done: Some("Player invited"),
         permission: Some(GamePermission::Invite),
         second: Second::Rank,
-        ..plain(invite_line, invited)
+        ..plain("g invite", invite_line, invited)
     },
 );
 
@@ -140,7 +140,7 @@ pub const KICK: Definition = Definition {
             done: Some("Member kicked"),
             permission: Some(GamePermission::Kick),
             second: Second::Reason,
-            ..plain(kick_line, kicked)
+            ..plain("g kick", kick_line, kicked)
         },
     )
 };
@@ -155,7 +155,7 @@ pub const PROMOTE: Definition = officer(
         player_check: Some(in_guild),
         done: Some("Member promoted"),
         permission: Some(GamePermission::ChangeRanks),
-        ..plain(promote_line, promoted)
+        ..plain("g promote", promote_line, promoted)
     },
 );
 
@@ -171,7 +171,7 @@ pub const DEMOTE: Definition = Definition {
             player_check: Some(in_guild),
             done: Some("Member demoted"),
             permission: Some(GamePermission::ChangeRanks),
-            ..plain(demote_line, demoted)
+            ..plain("g demote", demote_line, demoted)
         },
     )
 };
@@ -196,7 +196,7 @@ pub const SETRANK: Definition = officer(
         done: Some("Rank changed"),
         permission: Some(GamePermission::ChangeRanks),
         second: Second::Rank,
-        ..plain(setrank_line, rank_set)
+        ..plain("g setrank", setrank_line, rank_set)
     },
 );
 
@@ -212,7 +212,7 @@ pub const ACCEPT: Definition = officer(
         done: Some("Join request accepted"),
         permission: Some(GamePermission::Invite),
         accepts_join_request: true,
-        ..plain(accept_line, accepted)
+        ..plain("g accept", accept_line, accepted)
     },
 );
 
@@ -233,7 +233,7 @@ pub const LEAVE: Definition = Definition {
                 doing: "Leaving",
             }),
             names_guild: true,
-            ..plain(leave_line, left)
+            ..plain("g leave", leave_line, left)
         },
     )
 };
@@ -251,7 +251,7 @@ pub const JOIN: Definition = Definition {
             required: true,
             kind: Kind::Text,
         }],
-        plain(join_line, joined),
+        plain("g join", join_line, joined),
     )
 };
 
@@ -260,7 +260,7 @@ pub const SLOW: Definition = officer(
     "Slow Chat",
     "Turn slow chat on or off, with 10 seconds between messages",
     &[],
-    plain(slow_line, slowed),
+    plain("g slow", slow_line, slowed),
 );
 
 pub(super) const COMMANDS: &[Definition] = &[

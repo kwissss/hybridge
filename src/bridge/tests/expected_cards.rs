@@ -5,7 +5,7 @@ pub(super) fn notice(text: &str, color: u32) -> Action {
     card_to(GUILD_CHANNEL, titled(text, "", color, &[]))
 }
 
-pub(super) fn alert(kind: &'static str, text: &str, color: u32) -> Action {
+pub(super) fn alert(kind: AlertKind, text: &str, color: u32) -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
         kind,

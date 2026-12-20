@@ -16,7 +16,8 @@ use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Via, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{
-    Action, Button, Card, Core, Interaction, Kick, MessageRef, Press, Response, durations, in_game,
+    Action, AlertKind, Button, Card, Core, Interaction, Kick, MessageRef, Press, Response,
+    durations, in_game,
 };
 
 const INVITATION_ACCEPT: &str = "invitation-accept:";
@@ -33,7 +34,7 @@ const INVITATION: Definition = Definition {
         Guild {
             credit: false,
             done: Some("Invitation accepted"),
-            ..plain(guild::accept_line, guild::joined)
+            ..plain("g accept", guild::accept_line, guild::joined)
         },
     )
 };
@@ -67,7 +68,7 @@ pub(in crate::bridge) fn invitation_alert(invitation: &Invitation) -> Action {
         buttons: vec![button],
         ..Card::titled("Invitation", &text, YELLOW)
     };
-    Action::alert("invitation", card)
+    Action::alert(AlertKind::Invitation, card)
 }
 
 // The officer that the guild notification of a guild command names instead of the bridge

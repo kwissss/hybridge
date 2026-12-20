@@ -103,7 +103,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     assert_eq!(
         logged_out[0],
         alert(
-            "logging_out",
+            AlertKind::LoggingOut,
             "Logging out of Hypixel after /logout.",
             YELLOW
         )

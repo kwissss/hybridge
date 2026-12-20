@@ -143,10 +143,7 @@ fn without_a_key_the_card_has_no_skyblock_level() {
         )
     });
     let mut actions = core.handle(line(REQUEST), now);
-    actions.retain(|action| {
-        *action != Action::SendInGame("g info".into())
-            && !matches!(action, Action::SentFromQueue { .. })
-    });
+    actions.retain(|action| *action != Action::SendInGame("g info".into()));
     assert_eq!(
         untagged(actions),
         [known(
@@ -359,7 +356,7 @@ fn an_officer_accepts_a_join_request_with_the_button() {
         ]
     );
     assert_eq!(
-        without_ends(after_the_wait(&mut core, line(JOINED), now)),
+        after_the_wait(&mut core, line(JOINED), now),
         [
             result(button_interaction("b1"), "Accept", JOINED, GREEN),
             entry_at(
@@ -421,7 +418,7 @@ fn accepting_without_a_request_says_who_has_none() {
     // Captured from Hypixel, which reads the command as accepting an invitation.
     let reply = "KRISTIAAAAAAAAAN has no request to join the guild.";
     assert_eq!(
-        without_ends(core.handle(line("Already in a guild!"), now)),
+        core.handle(line("Already in a guild!"), now),
         [
             result(slash_interaction("t1"), "Accept", reply, RED),
             entry_at(

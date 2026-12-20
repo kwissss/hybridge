@@ -110,7 +110,7 @@ fn the_alert_of_a_daily_limit_escapes_the_typed_command() {
     let actions = core.handle(officer_slash("mute", &["_Bob_", "1h"], "t1"), now);
     let text = "<@7> reached the daily limit of 0 mutes, so /mute \\_Bob\\_ 1h did not run.";
     assert!(
-        actions.contains(&alert("daily_limit", text, RED)),
+        actions.contains(&alert(AlertKind::DailyLimit, text, RED)),
         "{actions:?}"
     );
 }

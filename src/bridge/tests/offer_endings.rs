@@ -11,14 +11,14 @@ use super::*;
 fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
     let (mut core, now) = core_with_offer();
     let later = now + Duration::from_secs(4);
-    assert_eq!(without_ends(core.handle(line(INVITED), later)), []);
+    assert_eq!(core.handle(line(INVITED), later), []);
     assert_eq!(
         core.handle(line(REQUEST), later),
         [Action::SendInGame("g accept Steve".into())],
         "auto-accept is off"
     );
     assert_eq!(
-        without_ends(core.handle(line(JOINED), later)),
+        core.handle(line(JOINED), later),
         [
             entry_at(
                 "Join request accepted",
@@ -137,7 +137,7 @@ fn an_offer_survives_a_restart() {
     });
     let start = now - Duration::from_secs(3);
     assert_eq!(
-        without_ends(core.handle(Event::Tick, start + Duration::from_secs(3599))),
+        core.handle(Event::Tick, start + Duration::from_secs(3599)),
         []
     );
     assert_eq!(

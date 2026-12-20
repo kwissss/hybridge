@@ -18,8 +18,8 @@ fn the_core_names_the_kind_of_the_line_that_it_handled() {
     ];
     for (text, kind) in cases {
         let (mut core, now) = ready_core();
-        core.handle(line(text), now);
-        assert_eq!(core.line_kind(), Some(kind), "{text}");
+        let (_, note) = core.handle_traced(line(text), now);
+        assert_eq!(note.received, Some(kind), "{text}");
     }
 }
 
@@ -27,6 +27,6 @@ fn the_core_names_the_kind_of_the_line_that_it_handled() {
 fn an_event_that_is_no_line_has_no_line_kind() {
     let (mut core, now) = ready_core();
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
-    core.handle(Event::Tick, now);
-    assert_eq!(core.line_kind(), None);
+    let (_, note) = core.handle_traced(Event::Tick, now);
+    assert_eq!(note.received, None);
 }

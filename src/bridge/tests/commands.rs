@@ -101,7 +101,7 @@ fn slash_online_waits_for_the_guild_list() {
         ]
     );
     assert_eq!(
-        without_ends(feed_online_list(&mut core, now)),
+        feed_online_list(&mut core, now),
         [Action::EditResponse {
             interaction: interaction("t1"),
             card: answer(
@@ -122,7 +122,7 @@ fn slash_online_without_an_answer() {
         []
     );
     assert_eq!(
-        without_ends(core.handle(Event::Tick, now + Duration::from_secs(10))),
+        core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
             interaction: interaction("t1"),
             card: answer("Online Members", "Hypixel did not answer.", RED)
@@ -202,7 +202,7 @@ fn online_timeout_starts_when_the_query_is_sent() {
         [gc("Alice: two"), Action::SendInGame("g online".into())]
     );
     assert_eq!(core.handle(Event::Tick, at(11)), []);
-    let answered = without_ends(core.handle(Event::Tick, at(12)));
+    let answered = core.handle(Event::Tick, at(12));
     assert!(
         matches!(answered.as_slice(), [Action::EditResponse { .. }]),
         "{answered:?}"

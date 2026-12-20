@@ -4,7 +4,7 @@ use super::cards::{RED, alert};
 use super::commands::level::skyblock_level;
 use super::lookup_answers::needed;
 use super::lookups::{Answer, Outcome, Question};
-use super::{Action, Core};
+use super::{Action, AlertKind, Core};
 
 impl Core {
     // A feature keeps its entry in its own state first, because a cached answer comes at once.
@@ -19,7 +19,7 @@ impl Core {
             match outcome {
                 Outcome::Fetch(fetch) => actions.extend(self.fetch(fetch, now)),
                 Outcome::Alert(text) => {
-                    actions.push(Action::alert("api_key_refused", alert(text, RED)));
+                    actions.push(Action::alert(AlertKind::ApiKeyRefused, alert(text, RED)));
                 }
                 Outcome::Answer(answer) => actions.extend(self.hypixel_answered(answer, now)),
             }

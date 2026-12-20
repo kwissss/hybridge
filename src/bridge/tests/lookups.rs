@@ -252,7 +252,7 @@ fn an_invalid_api_key_alerts_admins() {
         ),
         [
             alert(
-                "api_key_refused",
+                AlertKind::ApiKeyRefused,
                 "The Hypixel API refuses the API key, so lookups fail. Hypixel says: Invalid API key",
                 RED
             ),

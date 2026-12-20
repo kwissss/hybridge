@@ -17,7 +17,6 @@ use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
 use crate::instruments::Instruments;
 use crate::minecraft::ToMinecraft;
-use crate::spans::EventSpans;
 use crate::store::StoreJob;
 use crate::telemetry::{self, Linked, Traced};
 
@@ -52,8 +51,6 @@ pub struct Effects {
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
     pub logout: mpsc::Sender<()>,
     pub instruments: Instruments,
-    pub event_spans: EventSpans,
-    pub send_spans: EventSpans,
     pub stopping: bool,
 }
 
@@ -386,8 +383,6 @@ impl Effects {
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
             Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),
-            Action::SentFromQueue { queued } => self.event_spans.link(queued),
-            Action::InFlightEnded { sent } => self.send_spans.link(sent),
             Action::LogUnhandled { line, count } => {
                 info!(target: "hybridge::unhandled", line, count, "unhandled line");
             }

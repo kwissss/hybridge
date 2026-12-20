@@ -18,7 +18,7 @@ fn an_invitation_shows_the_inviter_and_its_button_accepts_the_hinted_name() {
         core.handle(line(OTHER_NAME), now),
         [Action::Alert {
             channel: Some(LOG_CHANNEL),
-            kind: "invitation",
+            kind: AlertKind::Invitation,
             card: Card {
                 buttons: vec![Button {
                     id: "invitation-accept:Steve:Alex:MyGuild".into(),
@@ -43,7 +43,7 @@ fn the_first_invitation_is_accepted_with_the_hinted_name() {
     let actions = core.handle(line(OTHER_NAME), now);
     assert!(
         actions.contains(&alert(
-            "invitation_accepted",
+            AlertKind::InvitationAccepted,
             "The bridge account accepts Alex's invitation to join MyGuild.",
             YELLOW
         )),

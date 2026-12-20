@@ -3,7 +3,9 @@ use std::time::{Duration, Instant};
 use super::bridge_account::Probe;
 use super::discord_text::OutsideText;
 
-use super::{Action, Card, Core, GREEN, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice};
+use super::{
+    Action, AlertKind, Card, Core, GREEN, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice,
+};
 
 const RECONNECTING: &str = "The bridge is reconnecting.";
 pub(super) const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
@@ -103,7 +105,7 @@ impl Connections {
         let mut transition = Transition::default();
         if first {
             if self.came_up.len() == 2 {
-                transition.alert = Some(Action::alert("back_online", back_online(account)));
+                transition.alert = Some(Action::alert(AlertKind::BackOnline, back_online(account)));
             }
         } else if !quiet {
             let (kind, card) = if up {
@@ -113,16 +115,16 @@ impl Connections {
                     }
                     _ => format!("Connected to {name}."),
                 };
-                ("connected", alert(text, GREEN))
+                (AlertKind::Connected, alert(text, GREEN))
             } else if planned && logout {
                 let text = "Logging out of Hypixel after /logout.";
-                ("logging_out", alert(text.into(), YELLOW))
+                (AlertKind::LoggingOut, alert(text.into(), YELLOW))
             } else if planned {
                 let text = "Reconnecting to Hypixel after /reconnect.";
-                ("reconnecting", alert(text.into(), YELLOW))
+                (AlertKind::Reconnecting, alert(text.into(), YELLOW))
             } else {
                 (
-                    "disconnected",
+                    AlertKind::Disconnected,
                     alert(format!("Disconnected from {name}."), RED),
                 )
             };
@@ -167,7 +169,7 @@ impl Connections {
         {
             self.discord_down_alerted = true;
             let card = alert("Disconnected from Discord.".into(), RED);
-            transition.alert = Some(Action::alert("disconnected", card));
+            transition.alert = Some(Action::alert(AlertKind::Disconnected, card));
         }
         transition
     }
@@ -201,7 +203,7 @@ impl Core {
             self.probe(Probe::First);
             // Limbo has no lobby chat, so the chat lines are mostly guild chat. It goes ahead
             // of the online line.
-            self.send_queue.push_first(&["limbo"]);
+            self.send_queue.push_first("limbo", "limbo");
             self.check_slots(now);
         }
         let mut actions: Vec<Action> = transition.alert.into_iter().collect();

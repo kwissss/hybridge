@@ -18,6 +18,9 @@ const NOTHING_TO_SHOW: [&str; 3] = [
 pub(super) trait GuildRead: Any + Send {
     fn line(&self) -> String;
 
+    // What the game line is, for the trace of its send, such as `g members`.
+    fn kind(&self) -> &'static str;
+
     // Whether a line outside a frame is the whole answer, such as a refusal.
     fn one_line(&self, text: &str) -> bool {
         NOTHING_TO_SHOW

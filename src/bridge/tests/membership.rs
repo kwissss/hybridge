@@ -110,7 +110,7 @@ fn leave_looks_up_an_unknown_guild_name_first() {
     let (mut core, now) = ready_core();
     let now = now + Duration::from_secs(10);
     assert_eq!(
-        without_ends(core.handle(admin_slash("leave", &[]), now)),
+        core.handle(admin_slash("leave", &[]), now),
         [
             Action::Respond {
                 interaction: slash_interaction("t1"),
@@ -123,7 +123,6 @@ fn leave_looks_up_an_unknown_guild_name_first() {
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect();
-    let actions = without_ends(actions);
     let [Action::EditResponse { interaction, card }] = actions.as_slice() else {
         panic!("{actions:?}");
     };
@@ -150,7 +149,7 @@ fn leave_without_an_answer_says_so_and_audits_it() {
     core.handle(admin_slash("leave", &[]), now);
     let text = "Hypixel didn't send the guild's name. Run /leave again.";
     assert_eq!(
-        without_ends(core.handle(Event::Tick, now + Duration::from_secs(10))),
+        core.handle(Event::Tick, now + Duration::from_secs(10)),
         [
             Action::EditResponse {
                 interaction: slash_interaction("t1"),
@@ -302,7 +301,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
     let (mut core, now) = settled_core();
     core.handle(admin_slash("join", &["SomeGuild"]), now);
     assert_eq!(
-        without_ends(core.handle(line(already), now)),
+        core.handle(line(already), now),
         [
             Action::EditResponse {
                 interaction: slash_interaction("t1"),
@@ -318,7 +317,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
     core.handle(press("confirm:600", "b1"), now);
     core.handle(submit("TEST Guild Pls Ignore"), now);
     assert_eq!(
-        without_ends(core.handle(line(master), now)),
+        core.handle(line(master), now),
         [
             Action::EditResponse {
                 interaction: modal_interaction(),

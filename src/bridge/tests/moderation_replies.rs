@@ -12,7 +12,7 @@ fn a_refusal_comes_back_to_the_officer_and_the_audit() {
     let (mut core, now) = settled_core();
     core.handle(slash_as("mute", &["Boss", "1h"], ADMIN), now);
     assert_eq!(
-        without_ends(core.handle(line(HIGHER_RANK), now)),
+        core.handle(line(HIGHER_RANK), now),
         [
             result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED),
             entry_at(
@@ -50,7 +50,7 @@ fn a_late_refusal_answers_the_command_sent_before_a_query() {
             .contains(&Action::SendInGame("g info".into()))
     );
     assert_eq!(
-        without_ends(core.handle(line(HIGHER_RANK), later)),
+        core.handle(line(HIGHER_RANK), later),
         [
             result(slash_interaction("t1"), "Mute", HIGHER_RANK, RED),
             entry_at(
@@ -100,7 +100,7 @@ fn hypixel_has_ten_seconds_after_the_send() {
     core.handle(Event::Tick, now + Duration::from_secs(1));
     core.handle(Event::Tick, now + Duration::from_secs(2));
     assert_eq!(
-        without_ends(core.handle(Event::Tick, now + Duration::from_secs(11))),
+        core.handle(Event::Tick, now + Duration::from_secs(11)),
         [
             result(
                 slash_interaction("t1"),
@@ -119,7 +119,7 @@ fn hypixel_has_ten_seconds_after_the_send() {
         ]
     );
     assert_eq!(
-        without_ends(core.handle(Event::Tick, now + Duration::from_secs(12))),
+        core.handle(Event::Tick, now + Duration::from_secs(12)),
         [
             result(
                 slash_interaction("t2"),

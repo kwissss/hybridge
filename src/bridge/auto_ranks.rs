@@ -9,7 +9,7 @@ use super::guild_ranks::{Place, Rank};
 use super::panel_pages::Area;
 use super::runner::Owner;
 use super::shown_name::ShownName;
-use super::{Action, Core, Part, PlayerUuid};
+use super::{Action, AlertKind, Core, Part, PlayerUuid};
 
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
 // As long as the lookups keep the guild data, so a fresh read would ask Hypixel nothing new.
@@ -288,7 +288,10 @@ impl Core {
                 "Automatic ranks skipped today's run. {rank} needs a condition. Set one on the \
                  Automatic ranks page."
             );
-            actions.push(Action::alert("auto_ranks_skipped", alert(text, YELLOW)));
+            actions.push(Action::alert(
+                AlertKind::AutoRanksSkipped,
+                alert(text, YELLOW),
+            ));
             return actions;
         }
         let judgement = self.judge(&rules, now);
@@ -299,7 +302,10 @@ impl Core {
                 None => "Hypixel didn't send every SkyBlock level.",
             };
             let text = format!("Automatic ranks skipped today's run. {why}");
-            actions.push(Action::alert("auto_ranks_skipped", alert(text, YELLOW)));
+            actions.push(Action::alert(
+                AlertKind::AutoRanksSkipped,
+                alert(text, YELLOW),
+            ));
             return actions;
         }
         for promotion in judgement.promotions {

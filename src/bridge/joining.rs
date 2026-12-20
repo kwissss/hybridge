@@ -9,7 +9,7 @@ use super::discord_text::OutsideText;
 use super::join_cards::JoinCheck;
 use super::lookups::{Asking, Question};
 use super::runner::Owner;
-use super::{Action, Chat, Core, PlayerUuid, in_game};
+use super::{Action, AlertKind, Chat, Core, PlayerUuid, in_game};
 
 // The placeholder in the welcome template for the name of the player who joined.
 pub const PLAYER: &str = "{player}";
@@ -158,7 +158,10 @@ impl Core {
                     "Hybridge could not check whether {} is banned. {text}",
                     OutsideText::from(player)
                 );
-                actions.push(Action::alert("ban_check_failed", alert(text, YELLOW)));
+                actions.push(Action::alert(
+                    AlertKind::BanCheckFailed,
+                    alert(text, YELLOW),
+                ));
                 (unknown.name, None)
             }
         };
@@ -172,7 +175,10 @@ impl Core {
                 "{} joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. {WHO_GRANTS_IT}",
                 OutsideText::from(player)
             );
-            actions.push(Action::alert("banned_join_not_kicked", alert(text, RED)));
+            actions.push(Action::alert(
+                AlertKind::BannedJoinNotKicked,
+                alert(text, RED),
+            ));
             return actions;
         }
         let owner = Owner::Audit {
@@ -187,7 +193,7 @@ impl Core {
             OutsideText::from(player),
             OutsideText::from(&ban.reason)
         );
-        actions.push(Action::alert("banned_join_kicked", alert(text, RED)));
+        actions.push(Action::alert(AlertKind::BannedJoinKicked, alert(text, RED)));
         actions
     }
 

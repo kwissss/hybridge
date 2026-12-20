@@ -82,7 +82,7 @@ fn an_approved_kick_counts_against_the_officer_who_asked() {
                 4
             ),
             alert(
-                "daily_limit",
+                AlertKind::DailyLimit,
                 "<@7> reached the daily limit of 1 kick, so /kick Steve spam did not run.",
                 RED
             ),
@@ -100,7 +100,7 @@ fn a_request_over_the_limit_is_refused_before_it_posts() {
             refused("Ban", text),
             audit_of("Ban", "/ban steve griefing", text, RED),
             alert(
-                "daily_limit",
+                AlertKind::DailyLimit,
                 "<@7> reached the daily limit of 0 bans, so /ban steve griefing did not run.",
                 RED
             ),

@@ -6,7 +6,10 @@ use super::commands::moderation::invitation_alert;
 use super::directory::valid_player_name;
 use super::discord_text::OutsideText;
 use super::member_list::ListWanted;
-use super::{AccountState, Action, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, YELLOW, alert};
+use super::{
+    AccountState, Action, AlertKind, Chat, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, YELLOW,
+    alert,
+};
 
 // A mute can end without a line in chat, so a muted bridge account writes the online line
 // again after this long, and one outside a guild reads the member list again.
@@ -251,14 +254,14 @@ impl BridgeAccount {
                 let text = format!(
                     "The bridge account joined {guild}. Discord messages reach the game now."
                 );
-                ("account_joined", alert(text, GREEN))
+                (AlertKind::AccountJoined, alert(text, GREEN))
             }
             AccountState::Speaking => (
-                "speaking",
+                AlertKind::Speaking,
                 alert("The bridge account can speak again.".into(), GREEN),
             ),
             AccountState::Muted => (
-                "muted",
+                AlertKind::Muted,
                 alert(
                     format!(
                         "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {}",
@@ -268,7 +271,7 @@ impl BridgeAccount {
                 ),
             ),
             AccountState::OutsideGuild => (
-                "outside_guild",
+                AlertKind::OutsideGuild,
                 alert(
                     format!(
                         "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite {} to your guild in the game, or run /join <guild>. Hypixel says: {reply}",
@@ -312,10 +315,10 @@ impl Core {
             // The bridge reads and writes guild chat, so it turns guild chat on again, and the
             // online line after it shows whether it can speak.
             Rejection::GuildChatOff => {
-                self.send_queue.push("g toggle");
+                self.send_queue.push("g toggle", "g toggle");
                 self.probe(Probe::Last);
                 vec![Action::alert(
-                    "guild_chat_turned_on",
+                    AlertKind::GuildChatTurnedOn,
                     alert(
                         "Guild chat was turned off for the bridge account, so Hybridge turned it on again.".into(),
                         YELLOW,
@@ -374,12 +377,15 @@ impl Core {
                 Invited::Accept => {
                     self.bridge_account.accepting = true;
                     let line = self.guild_line(&guild::ACCEPT, &invitation.accept_as, "");
-                    self.send_queue.push(line);
+                    self.send_queue.push(guild::of(&guild::ACCEPT).kind, line);
                     let text = format!(
                         "The bridge account accepts {}'s invitation to join {}.",
                         inviter, guild
                     );
-                    actions.push(Action::alert("invitation_accepted", alert(text, YELLOW)));
+                    actions.push(Action::alert(
+                        AlertKind::InvitationAccepted,
+                        alert(text, YELLOW),
+                    ));
                 }
             }
         }
@@ -402,10 +408,11 @@ impl Core {
     pub(super) fn probe(&mut self, place: Probe) {
         match place {
             Probe::First if self.send_queue.first() != Some(ONLINE_LINE) => {
-                self.send_queue.push_first(&[ONLINE_LINE]);
+                self.send_queue
+                    .push_first(Chat::Guild.chat_prefix(), ONLINE_LINE);
             }
             Probe::Last if self.send_queue.last() != Some(ONLINE_LINE) => {
-                self.send_queue.push(ONLINE_LINE);
+                self.send_queue.push(Chat::Guild.chat_prefix(), ONLINE_LINE);
             }
             Probe::First | Probe::Last => {}
         }

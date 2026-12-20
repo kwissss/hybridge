@@ -133,7 +133,7 @@ fn the_run_skips_the_day_while_a_rank_above_the_start_has_no_condition() {
     assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(2))))));
     let (later, listed) = read(&mut core, started, now);
     assert!(
-        listed.contains(&alert("auto_ranks_skipped", 
+        listed.contains(&alert(AlertKind::AutoRanksSkipped,
             "Automatic ranks skipped today's run. Elite needs a condition. Set one on the Automatic ranks page.",
             YELLOW
         )),
@@ -163,7 +163,7 @@ fn the_run_refreshes_levels_and_skips_the_day_when_hypixel_does_not_answer_for_o
     );
     assert!(
         failed.contains(&alert(
-            "auto_ranks_skipped",
+            AlertKind::AutoRanksSkipped,
             "Automatic ranks skipped today's run. Hypixel didn't send every SkyBlock level.",
             YELLOW
         )),
@@ -209,7 +209,7 @@ fn the_run_waits_for_the_uuid_of_each_member_and_skips_the_day_without_one() {
     let found = fetched(dave.clone(), MOJANG_DAVE);
     let no_player = fetched_with_limit(dave, 404, "", None);
     let skipped = alert(
-        "auto_ranks_skipped",
+        AlertKind::AutoRanksSkipped,
         "Automatic ranks skipped today's run. Hybridge couldn't look up every member.",
         YELLOW,
     );

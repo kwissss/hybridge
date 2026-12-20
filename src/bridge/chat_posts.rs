@@ -10,7 +10,7 @@ use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::head_emojis::HEAD_GAP;
 use super::posts::Owner;
-use super::{Action, Card, Chat, ChatLook, Core, MessageRef, PlayerUuid, Post, Relayed};
+use super::{Action, AlertKind, Card, Chat, ChatLook, Core, MessageRef, PlayerUuid, Post, Relayed};
 
 // Hypixel shows players without a rank in gray.
 pub const NO_RANK_COLOR: u32 = 0xAAAAAA;
@@ -332,7 +332,7 @@ impl Core {
                  as the player, so it posts them as embeds for now. Give the bot Manage Webhooks \
                  in that channel, or pick another chat look on the Chat look page of /config."
             );
-            actions.push(Action::alert("webhook_refused", alert(text, RED)));
+            actions.push(Action::alert(AlertKind::WebhookRefused, alert(text, RED)));
         }
         actions
     }

@@ -6,9 +6,8 @@ use tracing::field::Empty;
 use tracing::{Span, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-use crate::bridge::{Action, Event, Fetch, Post};
+use crate::bridge::{Action, Event, Fetch, Post, TraceNote};
 use crate::instruments::{action_name, side_name};
-use crate::minecraft::kind_and_player;
 
 // The attributes of an event or action span. They hold IDs, counts, and fixed names, never an
 // interaction token, a message, a command argument, or a form value. No field takes the Debug of
@@ -40,7 +39,7 @@ pub fn event_fields(event: &Event) -> Fields {
 
 // The span must declare each field that it records. The cause is the span that sent a follow-up
 // event, such as a post whose message ID comes back.
-pub fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanContext) -> Span {
+fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanContext) -> Span {
     let span = info_span!(
         "event",
         otel.name = name,
@@ -70,15 +69,63 @@ pub fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanCon
 // that waited longer than this many events with a span goes without a link.
 const KEPT_EVENT_SPANS: usize = 1024;
 
-// The spans of recent events, or of the lines that they sent, by the time that the core handled
-// each event. A line that the core sends from its send queue links to the event that queued it,
-// and the end of a guild command in flight links to the send of its line. Each event takes a new
-// time and sends at most one line, so the time names one span, and the times come in order.
+// The spans of recent events and of the lines that they sent, by the time that the core handled
+// each event, which the trace note of a later event names. A line that the core sends from its
+// send queue links to the event that queued it, and the end of a guild command in flight links to
+// the send of its line.
 #[derive(Default)]
-pub struct EventSpans(VecDeque<(Instant, SpanContext)>);
+pub struct Traces {
+    events: EventSpans,
+    sends: EventSpans,
+}
+
+impl Traces {
+    // The core does not log, so an event without actions would be an empty span, unless it ends a
+    // guild command, whose send it links to.
+    pub fn event(
+        &mut self,
+        name: &'static str,
+        mut fields: Fields,
+        actions: usize,
+        cause: SpanContext,
+        note: &TraceNote,
+        now: Instant,
+    ) -> Option<Span> {
+        if actions == 0 && note.ended.is_empty() {
+            return None;
+        }
+        if let Some(kind) = note.received {
+            fields.push(("hybridge.minecraft.line.kind", kind.into()));
+        }
+        let span = event(name, &fields, actions, cause);
+        self.events.record(now, &span);
+        for &sent in &note.ended {
+            self.sends.link(&span, sent);
+        }
+        if let Some(queued) = note.sent.as_ref().and_then(|sent| sent.queued) {
+            self.events.link(&span, queued);
+        }
+        Some(span)
+    }
+
+    // An event sends at most one line, so the note's line is the line of a send.
+    pub fn action(&mut self, action: &Action, note: &TraceNote, now: Instant) -> Option<Span> {
+        let span = action_span(action)?;
+        if let (Action::SendInGame(_), Some(sent)) = (action, &note.sent) {
+            span.record("hybridge.minecraft.command", sent.kind);
+            self.sends.record(now, &span);
+        }
+        Some(span)
+    }
+}
+
+// Each event takes a new time and sends at most one line, so the time names one span, and the
+// times come in order.
+#[derive(Default)]
+struct EventSpans(VecDeque<(Instant, SpanContext)>);
 
 impl EventSpans {
-    pub fn record(&mut self, at: Instant, span: &Span) {
+    fn record(&mut self, at: Instant, span: &Span) {
         if self.0.len() == KEPT_EVENT_SPANS {
             self.0.pop_front();
         }
@@ -86,24 +133,20 @@ impl EventSpans {
         self.0.push_back((at, context));
     }
 
-    // The link goes on the current span, which is the span of the event that sends the line or
-    // ends the guild command.
-    pub fn link(&self, queued: Instant) {
-        if let Ok(index) = self.0.binary_search_by_key(&queued, |(at, _)| *at) {
-            Span::current().add_link(self.0[index].1.clone());
+    fn link(&self, span: &Span, at: Instant) {
+        if let Ok(index) = self.0.binary_search_by_key(&at, |(recorded, _)| *recorded) {
+            span.add_link(self.0[index].1.clone());
         }
     }
 }
 
 // An action that only records a metric or writes a log line gets no span, and its line goes
 // under the event's span.
-pub fn action(action: &Action) -> Option<Span> {
+fn action_span(action: &Action) -> Option<Span> {
     if matches!(
         action,
         Action::SetAccountState(_)
             | Action::RelayedToGame(_)
-            | Action::SentFromQueue { .. }
-            | Action::InFlightEnded { .. }
             | Action::LogUnhandled { .. }
             | Action::SetReadiness(_)
     ) {
@@ -116,7 +159,7 @@ pub fn action(action: &Action) -> Option<Span> {
         hybridge.messages = Empty,
         hybridge.fetch = Empty,
         hybridge.player.uuid = Empty,
-        hybridge.minecraft.line.kind = Empty,
+        hybridge.minecraft.command = Empty,
         hybridge.alert = Empty,
     );
     match action {
@@ -139,11 +182,8 @@ pub fn action(action: &Action) -> Option<Span> {
             span.record("hybridge.discord.channel.id", channel.to_string());
         }
         Action::Fetch(fetch) => record(&span, &fetch_fields(fetch)),
-        Action::SendInGame(line) => {
-            span.record("hybridge.minecraft.line.kind", kind_and_player(line).0);
-        }
         Action::Alert { kind, .. } => {
-            span.record("hybridge.alert", *kind);
+            span.record("hybridge.alert", kind.name());
         }
         _ => {}
     }

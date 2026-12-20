@@ -23,6 +23,10 @@ impl GuildRead for GuildInfoRead {
         INFO_LINE.into()
     }
 
+    fn kind(&self) -> &'static str {
+        INFO_LINE
+    }
+
     fn answered(
         self: Box<Self>,
         core: &mut Core,

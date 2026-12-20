@@ -5,7 +5,9 @@ use super::cards::{GREEN, RED, YELLOW, alert};
 use super::disabled::Feature;
 use super::offers::{Held, Offer};
 use super::posts::Owner;
-use super::{Action, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response};
+use super::{
+    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
+};
 
 // Each player in line fills one cell, so a longer queue shows a full bar.
 const BAR_CELLS: usize = 10;
@@ -185,7 +187,7 @@ impl Core {
                 let text = format!(
                     "Hybridge could not post the waitlist sign-up message in <#{channel}>. Check that the bot can view and post in that channel."
                 );
-                vec![Action::alert("sign_up_not_posted", alert(text, RED))]
+                vec![Action::alert(AlertKind::SignUpNotPosted, alert(text, RED))]
             }
             None => vec![],
         }

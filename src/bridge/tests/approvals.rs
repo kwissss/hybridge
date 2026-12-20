@@ -273,7 +273,7 @@ fn a_request_ends_unanswered_after_24_hours() {
     core.handle(officer_slash("demote", &["Steve"], "t1"), now);
     sends_over_time(&mut core, Vec::new(), now);
     assert_eq!(
-        without_ends(core.handle(Event::Tick, now + Duration::from_secs(86_399))),
+        core.handle(Event::Tick, now + Duration::from_secs(86_399)),
         []
     );
     let end = now + Duration::from_secs(86_400);

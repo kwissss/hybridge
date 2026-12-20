@@ -131,7 +131,7 @@ use std::time::SystemTime;
 
 use crate::config::Source;
 use action_filters::{
-    posted, sends, sends_over_time, tag_of, untagged, untagged_post, without_alerts, without_ends,
+    posted, sends, sends_over_time, tag_of, untagged, untagged_post, without_alerts,
     without_last_seen, without_saves, without_sends,
 };
 use discord_inputs::{
@@ -438,11 +438,6 @@ fn gc(text: &str) -> Action {
 
 fn limbo() -> Action {
     Action::SendInGame("limbo".into())
-}
-
-// Follows a send from the send queue that an earlier event queued.
-fn from_queue(queued: Instant) -> Action {
-    Action::SentFromQueue { queued }
 }
 
 // Made with a Java port of UrlFormatter.kt from shrimple-guild/pridge at 480d447.

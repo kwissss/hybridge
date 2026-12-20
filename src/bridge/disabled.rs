@@ -7,7 +7,7 @@ use super::game_permissions::GamePermission;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::setting::{KEYS, Key, Settings};
-use super::{Action, Core, RankRule};
+use super::{Action, AlertKind, Core, RankRule};
 
 // A feature that the bridge runs only while it has what the feature needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -358,7 +358,7 @@ impl Core {
     fn start(&mut self, start: Start, before: &Settings, now: Instant) -> Vec<Action> {
         match start {
             Start::StatusCard if self.settings.log_channel().is_some() => {
-                vec![Action::alert("bridge_status", self.status_card())]
+                vec![Action::alert(AlertKind::BridgeStatus, self.status_card())]
             }
             Start::SignUp if self.waitlist_sign_up() != self.settings.waitlist_channel() => {
                 let actions = self.waitlist_moved(now);
