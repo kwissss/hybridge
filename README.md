@@ -198,7 +198,7 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 ## Operations
 
 - Logs are JSON lines on stdout. At the start, they name the version of Hybridge.
-- For each line that Hybridge sends to the game, the logs show its kind, such as `gc` or `g kick`, and its player if it has one. The text of the line is logged only at debug level (`RUST_LOG=info,opentelemetry_sdk=warn,hybridge::minecraft=debug`), because it can hold guild chat and officer chat.
+- For each line that Hybridge sends to the game, the logs show its kind, such as `gc` or `g kick`. The text of the line is logged only at debug level (`RUST_LOG=info,opentelemetry_sdk=warn,hybridge::minecraft=debug`), because it can hold guild chat and officer chat.
 - At debug level (`RUST_LOG=info,opentelemetry_sdk=warn,hybridge::discord::http=debug`), the logs show each request to Discord with its method, route, status, and duration, so a slow request shows.
 - Logs include each game line that Hybridge does not understand (`hybridge::unhandled`, which `RUST_LOG=info,opentelemetry_sdk=warn,hybridge::unhandled=off` turns off). To help Hybridge learn those lines, [open an issue](https://github.com/kwissss/hybridge/issues/new) with them.
 - Port 8080 serves `/health`, `/healthz/liveness`, and `/healthz/readiness`. Hybridge is ready while both connections are up. It is live until its core handles no event for 5 minutes. Then `/healthz/liveness` answers 503, so Kubernetes restarts it. During a stop, the endpoints keep answering and report not ready.
