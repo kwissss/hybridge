@@ -75,7 +75,7 @@ fn without_the_list_the_checklist_shows_plain_marks() {
         ### Setup · 0 of 3 done\n\
         ⬜ Log in with the bridge account\n\
         ⬜ Invite the bridge account to your guild\n\
-        -# In the game, run `/g invite` with the name of the bridge account\n\
+        -# Run `/g invite <bridge account>` in the game\n\
         ⬜ Pick the guild channel\n\
         <Guild channel>\n\
         ---\n\
@@ -108,7 +108,7 @@ fn the_first_open_step_gets_the_next_mark_and_the_later_ones_the_to_do_mark() {
             {NEXT} Log in with the bridge account\n\
             [Log in]\n\
             {TODO} Invite the bridge account to your guild\n\
-            -# In the game, run `/g invite` with the name of the bridge account\n\
+            -# Run `/g invite <bridge account>` in the game\n\
             {DONE} Guild channel <#42>\n\
             ---"
         )
@@ -191,7 +191,7 @@ fn an_admin_sees_how_to_invite_the_logged_in_account() {
     assert!(
         shown.contains(
             "\n⬜ Invite **TIDEWATERRRRRRRR** to your guild\n\
-            -# In the game, run `/g invite TIDEWATERRRRRRRR`\n"
+            -# Run `/g invite TIDEWATERRRRRRRR` in the game\n"
         ),
         "{shown}"
     );
@@ -214,7 +214,7 @@ fn the_invite_line_keeps_the_hint_about_the_invitation_in_the_log_channel() {
     assert!(
         shown.contains(
             "⬜ Invite **TIDEWATERRRRRRRR** to your guild, then press Accept on the invitation in the log channel\n\
-            -# In the game, run `/g invite TIDEWATERRRRRRRR`\n"
+            -# Run `/g invite TIDEWATERRRRRRRR` in the game\n"
         ),
         "{shown}"
     );

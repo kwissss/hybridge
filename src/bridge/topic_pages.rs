@@ -7,7 +7,6 @@ use super::components::Parts;
 use super::member_list::ListWanted;
 use super::panel_pages::{AREAS, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
-use super::setting::Key;
 
 const OPEN: &str = "Open";
 
@@ -51,10 +50,13 @@ pub(super) static CHAT: Page = Page {
 pub(super) static BRIDGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
+            let log = match core.settings.log_channel() {
+                Some(channel) => format!("<#{channel}>"),
+                None => "not set".into(),
+            };
             format!(
-                "### 🌉\u{2002}Bridge\nAPI key {} · Log {}",
+                "### 🌉\u{2002}Bridge\nAPI key: {} · Log channel: {log}",
                 core.key_status(),
-                core.shown(Key::LogChannel),
             )
         },
         button: OPEN,

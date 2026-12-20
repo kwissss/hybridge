@@ -23,7 +23,7 @@ fn a_rejected_hypixel_key_alerts_once_and_shows_in_the_panel() {
     assert_eq!(alerts(core.handle(response(403), now)), 1);
     assert_eq!(alerts(core.handle(response(403), now)), 0);
     let shown = text(&open(&mut core, now));
-    assert!(shown.contains("API key rejected by Hypixel"), "{shown}");
+    assert!(shown.contains("API key: rejected by Hypixel"), "{shown}");
     core.handle(response(200), now);
     assert_eq!(alerts(core.handle(response(403), now)), 1);
 }
@@ -31,7 +31,7 @@ fn a_rejected_hypixel_key_alerts_once_and_shows_in_the_panel() {
 #[test]
 fn the_api_key_is_checked_at_start_and_open_panels_show_the_result() {
     let (mut core, now) = ready_core();
-    assert!(text(&open(&mut core, now)).contains("API key set, checking it with Hypixel"));
+    assert!(text(&open(&mut core, now)).contains("API key: set, checking it with Hypixel"));
     let checks: Vec<Action> = core
         .handle(Event::CheckKey, now)
         .into_iter()
@@ -53,7 +53,7 @@ fn the_api_key_is_checked_at_start_and_open_panels_show_the_result() {
     let [Action::EditPanel { panel, .. }] = edits.as_slice() else {
         panic!("{edits:?}");
     };
-    assert!(text(panel).contains("API key working"), "{}", text(panel));
+    assert!(text(panel).contains("API key: working"), "{}", text(panel));
 }
 
 #[test]

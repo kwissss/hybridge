@@ -121,10 +121,8 @@ impl Core {
         };
         if guild.is_none() && admin {
             invite.push_str(&match account {
-                Some(name) => format!("\n-# In the game, run `/g invite {}`", name.plain()),
-                None => {
-                    "\n-# In the game, run `/g invite` with the name of the bridge account".into()
-                }
+                Some(name) => format!("\n-# Run `/g invite {}` in the game", name.plain()),
+                None => "\n-# Run `/g invite <bridge account>` in the game".into(),
             });
         }
         blocks.push(Block::Text(invite));

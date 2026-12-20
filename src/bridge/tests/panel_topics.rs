@@ -289,7 +289,7 @@ fn the_bridge_section_shows_the_api_key_and_the_log_channel() {
         .collect();
     assert_eq!(
         bridge,
-        ["### 🌉\u{2002}Bridge\n-# API key set, checking it with Hypixel · Log <#45>"]
+        ["### 🌉\u{2002}Bridge\n-# API key: set, checking it with Hypixel · Log channel: <#45>"]
     );
 }
 

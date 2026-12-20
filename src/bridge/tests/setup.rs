@@ -82,7 +82,7 @@ fn an_admin_sees_a_log_in_button_and_no_one_sees_the_link_on_the_panel() {
         ⬜ Log in with the bridge account\n\
         [Log in]\n\
         ⬜ Invite the bridge account to your guild\n\
-        -# In the game, run `/g invite` with the name of the bridge account\n\
+        -# Run `/g invite <bridge account>` in the game\n\
         ✅ Guild channel <#42>\n\
         ---"
     );
@@ -200,7 +200,7 @@ fn a_fresh_install_shows_every_step_as_not_done() {
         ### Setup · 0 of 3 done\n\
         ⬜ Log in with the bridge account\n\
         ⬜ Invite the bridge account to your guild\n\
-        -# In the game, run `/g invite` with the name of the bridge account\n\
+        -# Run `/g invite <bridge account>` in the game\n\
         ⬜ Pick the guild channel\n\
         <Guild channel>\n\
         ---\n\
@@ -378,7 +378,7 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
     assert!(
         shown.contains(
             "⬜ Invite **TIDEWATERRRRRRRR** to your guild\n\
-            -# In the game, run `/g invite TIDEWATERRRRRRRR`\n"
+            -# Run `/g invite TIDEWATERRRRRRRR` in the game\n"
         ),
         "{shown}"
     );

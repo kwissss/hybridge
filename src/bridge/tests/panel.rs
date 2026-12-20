@@ -160,7 +160,7 @@ fn manage_server_or_an_admin_role_opens_the_panel() {
         "{by_manager}"
     );
     let shown = text(&open(&mut core, now));
-    assert!(shown.contains(" · Log <#45>"), "{shown}");
+    assert!(shown.contains(" · Log channel: <#45>"), "{shown}");
     let chat = text(panel_of(
         &core.handle(panel_press("area:chat_topic", &[], "b1"), now),
     ));

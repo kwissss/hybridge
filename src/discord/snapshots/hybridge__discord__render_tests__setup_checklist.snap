@@ -33,7 +33,7 @@ expression: components
       },
       {
         "type": 10,
-        "content": "<:setup_todo:7000002> Invite the bridge account to your guild\n-# In the game, run `/g invite` with the name of the bridge account"
+        "content": "<:setup_todo:7000002> Invite the bridge account to your guild\n-# Run `/g invite <bridge account>` in the game"
       },
       {
         "type": 10,
@@ -116,7 +116,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 🌉 Bridge\n-# API key set, checking it with Hypixel · Log none"
+            "content": "### 🌉 Bridge\n-# API key: set, checking it with Hypixel · Log channel: not set"
           }
         ],
         "accessory": {
