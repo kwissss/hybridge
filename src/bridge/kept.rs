@@ -3,8 +3,8 @@ use std::time::{Duration, SystemTime};
 
 use super::{
     Ban, Change, Departure, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, PlayerUuid, RankRule, Refusal, RolePermissions, Seen, SeenChanges,
-    WaitlistState,
+    PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal, RolePermissions, Seen,
+    SeenChanges, WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -77,4 +77,6 @@ kept_state! {
     BeenInGuild been_in_guild: bool,
     // The bridge's Discord server, where /config was first used.
     BridgeServer bridge_server: Option<NonZeroU64>,
+    // The recommended items whose button an admin pressed, which then show no button.
+    RecommendedPressed recommended_pressed: Vec<Recommended>,
 }

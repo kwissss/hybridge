@@ -100,6 +100,7 @@ fn button(button: &PanelButton) -> Component {
         label: Some(button.label.clone()),
         sku_id: None,
         style: match button.style {
+            Style::Primary => ButtonStyle::Primary,
             Style::Secondary => ButtonStyle::Secondary,
             Style::Success => ButtonStyle::Success,
             Style::Danger => ButtonStyle::Danger,

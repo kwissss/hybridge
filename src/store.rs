@@ -28,6 +28,7 @@ mod motd;
 mod permissions;
 mod player_names;
 mod rank_rules;
+mod recommended_pressed;
 mod settings;
 mod skyblock_version;
 mod waitlist;
@@ -151,6 +152,7 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
     CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
     CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT;
+    CREATE TABLE recommended_pressed (item TEXT NOT NULL PRIMARY KEY, place INTEGER NOT NULL) STRICT;
 "];
 
 #[derive(Clone)]
@@ -237,6 +239,7 @@ impl Store {
             skyblock_version: self.skyblock_version()?,
             been_in_guild: self.been_in_guild()?,
             bridge_server: self.bridge_server()?,
+            recommended_pressed: self.recommended_pressed()?,
             history: self.history(5)?,
         })
     }
@@ -265,6 +268,7 @@ impl Store {
             Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
             Part::BeenInGuild(been) => self.save_been_in_guild(*been),
             Part::BridgeServer(server) => self.save_bridge_server(*server),
+            Part::RecommendedPressed(items) => self.save_recommended_pressed(items),
         }
     }
 

@@ -6,8 +6,9 @@ use super::commands::Level;
 use super::components::Parts;
 use super::setting::{KEYS, Key};
 use super::{
-    Action, Core, PanelResponse, Rank, access_page, auto_ranks_page, bans_page, joining_page,
-    members_page, motd_page, panel_view, permissions_page, purge_page, settings_pages, topic_pages,
+    Action, Core, PanelResponse, Rank, Recommended, access_page, auto_ranks_page, bans_page,
+    joining_page, members_page, motd_page, panel_view, permissions_page, purge_page,
+    settings_pages, topic_pages,
 };
 
 // A page of the panel: its name in control IDs, who can open it, its section on the page above
@@ -179,6 +180,8 @@ pub(super) enum Control {
     Page(Area, String),
     // Log in on the setup checklist, which answers with the login link.
     Login,
+    // A recommended item's button, which opens the page where it is set.
+    Recommended(Recommended),
     // Move to another server asks first, and only ConfirmMove forgets the bridge's server.
     Move,
     ConfirmMove,
@@ -200,6 +203,7 @@ impl Control {
             Control::CheckAgain(area) => ("check_again", area.page().name),
             Control::Page(area, argument) => (area.page().name, argument.as_str()),
             Control::Login => ("login", "account"),
+            Control::Recommended(item) => ("recommended", item.name()),
             Control::Move => ("move", "server"),
             Control::ConfirmMove => ("confirm_move", "server"),
             Control::CancelMove => ("cancel_move", "server"),
@@ -223,6 +227,7 @@ impl Control {
             "rank" => Control::Rank(argument.into()),
             "check_again" => Control::CheckAgain(Area::find(argument)?),
             "login" => Control::Login,
+            "recommended" => Control::Recommended(Recommended::from_name(argument)?),
             "move" => Control::Move,
             "confirm_move" => Control::ConfirmMove,
             "cancel_move" => Control::CancelMove,

@@ -52,6 +52,7 @@ pub struct PanelButton {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Style {
+    Primary,
     Secondary,
     Success,
     Danger,
@@ -273,6 +274,11 @@ impl Core {
         ];
         blocks.extend(status);
         blocks.push(Block::Divider { big: false });
+        let recommended = self.recommended(panel, level);
+        if !recommended.is_empty() {
+            blocks.extend(recommended);
+            blocks.push(Block::Divider { big: false });
+        }
         if let Some(problems) = self.needs_attention() {
             blocks.extend([Block::Text(problems), Block::Divider { big: false }]);
         }

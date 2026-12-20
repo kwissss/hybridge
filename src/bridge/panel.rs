@@ -223,6 +223,11 @@ impl Core {
                 open.area = *area;
                 actions.extend(self.area_opened(id, *area, now));
             }
+            Control::Recommended(item) => {
+                open.area = item.area();
+                actions.extend(self.recommended_pressed(*item));
+                actions.extend(self.area_opened(id, item.area(), now));
+            }
             Control::Page(area, action) => {
                 let pressed = PagePress {
                     panel: id,

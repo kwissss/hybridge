@@ -243,8 +243,8 @@ fn the_topic_sections_name_their_pages_in_a_few_words() {
     let (mut core, now) = ranked_core_with(settings());
     let overview = super::panel::text(&open(&mut core, now));
     for section in [
-        "### 👥\u{2002}Members\nJoining, bans, purge, ranks, roles, staff\n",
-        "### 🗨️\u{2002}Chat\nChannels, messages, chat look, MOTD, news\n",
+        "### 👥\u{2002}Members\n-# Joining, bans, purge, ranks, roles, staff\n",
+        "### 🗨️\u{2002}Chat\n-# Channels, messages, chat look, MOTD, news\n",
     ] {
         assert!(overview.contains(section), "{section}\n{overview}");
     }
@@ -257,11 +257,11 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
     let chat = core.handle(panel_press("area:chat_topic", &[], "b1"), now);
     let chat = super::panel::text(panel_of(&chat));
     assert!(
-        chat.contains("\n### 📨 Messages\nPrefix `!` · Links Pridge · Filtered 0 words\n"),
+        chat.contains("\n### 📨 Messages\n-# Prefix `!` · Links Pridge · Filtered 0 words\n"),
         "{chat}"
     );
     assert!(
-        chat.contains("\n### 🎨 Chat look\nLook embed · Hypixel rank off · Guild rank off\n"),
+        chat.contains("\n### 🎨 Chat look\n-# Look embed · Hypixel rank off · Guild rank off\n"),
         "{chat}"
     );
     let page = core.handle(
@@ -289,7 +289,7 @@ fn the_bridge_section_shows_the_api_key_and_the_log_channel() {
         .collect();
     assert_eq!(
         bridge,
-        ["### 🌉\u{2002}Bridge\nAPI key set, checking it with Hypixel · Log <#45>"]
+        ["### 🌉\u{2002}Bridge\n-# API key set, checking it with Hypixel · Log <#45>"]
     );
 }
 

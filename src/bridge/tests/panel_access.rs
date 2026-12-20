@@ -102,8 +102,8 @@ fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
     assert_eq!(
         sections(&overview),
         [
-            "### 👥\u{2002}Members\nMember list, joining, bans",
-            "### 🗨️\u{2002}Chat\nThe guild's MOTD",
+            "### 👥\u{2002}Members\n-# Member list, joining, bans",
+            "### 🗨️\u{2002}Chat\n-# The guild's MOTD",
         ]
     );
     assert_eq!(
@@ -119,9 +119,9 @@ fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
         ["members", "joining", "bans", "overview"]
     );
     let shown = sections(&members);
-    assert_eq!(shown[2], "### 🚫 Bans\nNo player is banned", "{shown:?}");
+    assert_eq!(shown[2], "### 🚫 Bans\n-# No player is banned", "{shown:?}");
     assert_eq!(
-        shown[1], "### 🚪 Joining\nAuto-accept off · Welcome off",
+        shown[1], "### 🚪 Joining\n-# Auto-accept off · Welcome off",
         "{shown:?}"
     );
     let chat = core.handle(officer(&format!("cfg:{PANEL}:area:chat_topic"), "b2"), now);

@@ -2,14 +2,71 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::commands::{Level, failure_card};
-use super::panel_pages::Control;
+use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
 use super::setting::Key;
-use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, SetupMark, YELLOW};
+use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, Part, SetupMark, YELLOW};
 
 const LOGIN: &str = "Microsoft login";
 // Discord refuses an edit with an older interaction token.
 const REPLY_EDITABLE: Duration = Duration::from_secs(15 * 60);
+
+// An item of the Recommended list: a setting that the bridge works without. Its button opens the
+// page where it is set.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Recommended {
+    LogChannel,
+    OfficerChannel,
+    OfficerRoles,
+    AdminRoles,
+    ApiKey,
+}
+
+impl Recommended {
+    const ALL: [Recommended; 5] = [
+        Recommended::LogChannel,
+        Recommended::OfficerChannel,
+        Recommended::OfficerRoles,
+        Recommended::AdminRoles,
+        Recommended::ApiKey,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Recommended::LogChannel => "log_channel",
+            Recommended::OfficerChannel => "officer_channel",
+            Recommended::OfficerRoles => "officer_roles",
+            Recommended::AdminRoles => "admin_roles",
+            Recommended::ApiKey => "api_key",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Recommended> {
+        Recommended::ALL
+            .into_iter()
+            .find(|item| item.name() == name)
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Recommended::LogChannel => "Log channel",
+            Recommended::OfficerChannel => "Officer channel",
+            Recommended::OfficerRoles => "Officer roles",
+            Recommended::AdminRoles => "Admin roles",
+            Recommended::ApiKey => "Hypixel API key",
+        }
+    }
+
+    pub(super) fn area(self) -> Area {
+        match self {
+            Recommended::LogChannel => Key::LogChannel.page(),
+            Recommended::OfficerChannel => Key::OfficerChannel.page(),
+            Recommended::OfficerRoles => Key::OfficerRoles.page(),
+            Recommended::AdminRoles => Key::AdminRoles.page(),
+            Recommended::ApiKey => Area::Hypixel,
+        }
+    }
+}
 
 impl Core {
     // The setup checklist for the overview, or nothing once the required steps are done.
@@ -32,11 +89,24 @@ impl Core {
             })
         };
         let admin = level == Level::Admin;
-        let mut steps = vec![match account {
+        let done = required.iter().filter(|done| **done).count();
+        let login = match account {
             Some(name) => format!("{} Logged in as **{name}**", mark(0)),
-            None => format!("{} Log in the bridge account", mark(0)),
-        }];
-        steps.push(match guild {
+            None => format!("{} Log in with the bridge account", mark(0)),
+        };
+        let mut blocks = vec![Block::Text(format!(
+            "### Setup · {done} of {} done\n{login}",
+            required.len(),
+        ))];
+        if account.is_none() && admin && self.bridge_account.login_link().is_some() {
+            blocks.push(Block::Buttons(vec![button(
+                panel,
+                Control::Login,
+                "Log in",
+                Style::Primary,
+            )]));
+        }
+        let mut invite = match guild {
             Some(guild) => format!("{} In the guild **{guild}**{}", mark(1), self.rank_note()),
             None => format!(
                 "{} Invite {} to your guild{}",
@@ -48,29 +118,21 @@ impl Core {
                     ""
                 }
             ),
-        });
-        if let (None, Some(name), true) = (guild, account, admin) {
-            steps.push(format!("-# Run `/g invite {}` in game", name.plain()));
+        };
+        if guild.is_none() && admin {
+            invite.push_str(&match account {
+                Some(name) => format!("\n-# In the game, run `/g invite {}`", name.plain()),
+                None => {
+                    "\n-# In the game, run `/g invite` with the name of the bridge account".into()
+                }
+            });
         }
-        steps.push(match channel {
+        blocks.push(Block::Text(invite));
+        blocks.push(Block::Text(match channel {
             Some(channel) => format!("{} Guild channel <#{channel}>", mark(2)),
             None if admin => format!("{} Pick the guild channel", mark(2)),
             None => format!("{} Set the guild channel under 🗨️ Chat", mark(2)),
-        });
-        let done = required.iter().filter(|done| **done).count();
-        let mut blocks = vec![Block::Text(format!(
-            "### Setup · {done} of {} done\n{}",
-            required.len(),
-            steps.join("\n")
-        ))];
-        if account.is_none() && admin && self.bridge_account.login_link().is_some() {
-            blocks.push(Block::Buttons(vec![button(
-                panel,
-                Control::Login,
-                "Log in",
-                Style::Secondary,
-            )]));
-        }
+        }));
         // The Chat page's menu, so the pick changes the setting as it does there.
         if channel.is_none() && admin {
             blocks.push(Block::Select(Select::Channel {
@@ -79,22 +141,73 @@ impl Core {
                 selected: None,
             }));
         }
-        let mut optional = vec!["-# Optional".to_string()];
-        for (done, label) in [
-            (self.settings.log_channel().is_some(), "Log channel"),
-            (!self.settings.officer_roles().is_empty(), "Officer roles"),
-            (!self.settings.admin_roles().is_empty(), "Admin roles"),
-            (self.settings.lookups(), "Hypixel API key"),
-        ] {
-            let mark = self.setup_mark(if done {
+        blocks
+    }
+
+    // The recommended items with a button for each that is not handled yet, or nothing once each
+    // is handled. Only admins see it, because its buttons open admin pages.
+    pub(super) fn recommended(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+        if level != Level::Admin {
+            return Vec::new();
+        }
+        let open: Vec<Recommended> = Recommended::ALL
+            .into_iter()
+            .filter(|&item| {
+                !self.recommended_done(item) && !self.recommended_pressed.contains(&item)
+            })
+            .collect();
+        if open.is_empty() {
+            return Vec::new();
+        }
+        let done = Recommended::ALL
+            .into_iter()
+            .filter(|&item| self.recommended_done(item))
+            .count();
+        let mut lines = vec![format!(
+            "-# Recommended · {done} of {} done",
+            Recommended::ALL.len()
+        )];
+        for item in Recommended::ALL {
+            let mark = self.setup_mark(if self.recommended_done(item) {
                 SetupMark::Done
             } else {
                 SetupMark::ToDo
             });
-            optional.push(format!("{mark} {label}"));
+            lines.push(format!("{mark} {}", item.label()));
         }
-        blocks.push(Block::Text(optional.join("\n")));
-        blocks
+        let buttons = open
+            .into_iter()
+            .map(|item| {
+                button(
+                    panel,
+                    Control::Recommended(item),
+                    item.label(),
+                    Style::Secondary,
+                )
+            })
+            .collect();
+        vec![Block::Text(lines.join("\n")), Block::Buttons(buttons)]
+    }
+
+    fn recommended_done(&self, item: Recommended) -> bool {
+        match item {
+            Recommended::LogChannel => self.settings.log_channel().is_some(),
+            Recommended::OfficerChannel => self.settings.officer_channel().is_some(),
+            Recommended::OfficerRoles => !self.settings.officer_roles().is_empty(),
+            Recommended::AdminRoles => !self.settings.admin_roles().is_empty(),
+            Recommended::ApiKey => self.settings.lookups(),
+        }
+    }
+
+    // The first press of an item's button handles it, so its button goes away.
+    pub(super) fn recommended_pressed(&mut self, item: Recommended) -> Vec<Action> {
+        if self.recommended_pressed.contains(&item) {
+            return Vec::new();
+        }
+        self.recommended_pressed.push(item);
+        vec![Action::Save(Part::RecommendedPressed(
+            self.recommended_pressed.clone(),
+        ))]
     }
 
     // The private reply to an admin's Log in, while the bridge account waits for a login.
@@ -119,7 +232,7 @@ impl Core {
     // The code is no use now, so Log in shows again with the next one.
     pub(super) fn login_failed(&mut self, now: Instant) -> Vec<Action> {
         self.bridge_account.login_failed();
-        let text = "The login failed. Press Log in again for a new code.";
+        let text = "The login failed. Press Log in again to get a new code.";
         self.edit_login_replies(|| failure_card(LOGIN, text), now)
     }
 
@@ -128,18 +241,18 @@ impl Core {
         self.bridge_account.login_failed();
         let notice = Card::titled(
             LOGIN,
-            "The login code expired, so a new one follows.",
+            "The login code expired. A new code comes next.",
             YELLOW,
         );
         let mut actions = vec![Action::alert(AlertKind::LoginExpired, notice)];
-        let text = "The code expired. Press Log in again for a new code.";
+        let text = "The code expired. Press Log in again to get a new code.";
         actions.extend(self.edit_login_replies(|| failure_card(LOGIN, text), now));
         actions
     }
 
     // The core keeps the replies only in memory, so after a restart nothing could edit them.
     pub(super) fn stopping_login_replies(&mut self, now: Instant) -> Vec<Action> {
-        let text = "The bridge restarted, so this code no longer works. Press Log in again for a new code.";
+        let text = "The bridge restarted, so this code no longer works. Press Log in again to get a new code.";
         self.edit_login_replies(|| failure_card(LOGIN, text), now)
     }
 
