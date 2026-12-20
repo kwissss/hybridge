@@ -361,16 +361,22 @@ pub(crate) fn slash_command(interaction: &DiscordInteraction) -> Option<SlashCom
 
 pub(crate) fn press(interaction: &DiscordInteraction) -> Option<Press> {
     let user = interaction.author()?;
-    let (kind, control, values) = match &interaction.data {
+    let (kind, control, values, bots) = match &interaction.data {
         Some(InteractionData::MessageComponent(data)) => (
             PressKind::Control,
             data.custom_id.clone(),
             data.values.clone(),
+            (data.resolved.iter())
+                .flat_map(|resolved| resolved.users.values())
+                .filter(|user| user.bot)
+                .map(|user| user.id.into_nonzero())
+                .collect(),
         ),
         Some(InteractionData::ModalSubmit(data)) => (
             PressKind::Form,
             data.custom_id.clone(),
             data.components.iter().filter_map(typed_text).collect(),
+            Vec::new(),
         ),
         _ => return None,
     };
@@ -383,6 +389,7 @@ pub(crate) fn press(interaction: &DiscordInteraction) -> Option<Press> {
         kind,
         control,
         values,
+        bots,
         user: user.id.into_nonzero(),
         name: discord_user(user, member, false).display_name,
         avatar: avatar(user),

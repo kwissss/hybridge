@@ -1,7 +1,9 @@
+use std::cell::{Ref, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::link_members_page::LinkMembersView;
 use super::lookups::{KeyState, Question};
 use super::{Action, Core, PlayerUuid};
 
@@ -20,7 +22,7 @@ pub enum ServerMemberRead {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServerMember {
-    pub member: NonZeroU64,
+    pub discord: NonZeroU64,
     pub username: String,
     // The account's display name and the nickname on the server, where they are set.
     pub display_name: Option<String>,
@@ -48,25 +50,46 @@ pub(super) enum Source {
     Name,
 }
 
-pub(super) struct Candidate<'a> {
-    pub member: &'a ServerMember,
+pub(super) struct Candidate {
+    pub member: ServerMember,
     pub source: Source,
 }
 
 // The server members suggested for one unlinked guild member.
-pub(super) struct Suggestion<'a> {
+pub(super) struct Suggestion {
     pub uuid: PlayerUuid,
-    pub candidates: Vec<Candidate<'a>>,
+    pub candidates: Vec<Candidate>,
     // The other players who share a candidate with this one.
     pub shared: Vec<PlayerUuid>,
 }
 
-impl Suggestion<'_> {
+// What the suggestions depend on beside the server members: each unlinked member with the
+// Minecraft name and the profile's Discord name without a tag, both in lowercase, and the
+// linked Discord members.
+#[derive(PartialEq)]
+struct Inputs {
+    players: Vec<(PlayerUuid, String, Option<String>)>,
+    linked: Vec<NonZeroU64>,
+}
+
+// The suggestions of one Link members view, which a server can make costly to work out, so a
+// draw works them out again only after their inputs changed.
+#[derive(Default)]
+pub(super) struct Suggested(RefCell<Option<(Inputs, Vec<Suggestion>)>>);
+
+impl Suggested {
+    // The server members changed.
+    pub(super) fn clear(&mut self) {
+        *self.0.get_mut() = None;
+    }
+}
+
+impl Suggestion {
     // The member whom the player's Hypixel profile names, with no conflict.
     pub(super) fn proof(&self) -> Option<NonZeroU64> {
         match self.candidates.as_slice() {
             [only] if self.shared.is_empty() && only.source == Source::Profile => {
-                Some(only.member.member)
+                Some(only.member.discord)
             }
             _ => None,
         }
@@ -117,7 +140,7 @@ fn whole_word(name: &str, text: &str) -> bool {
 }
 
 // A server member's names in the forms that the rules compare, made once for all players.
-struct Compared<'a> {
+struct MemberNames<'a> {
     member: &'a ServerMember,
     username: String,
     // The display name and the nickname.
@@ -126,11 +149,11 @@ struct Compared<'a> {
     squashed: Vec<String>,
 }
 
-impl<'a> Compared<'a> {
+impl<'a> MemberNames<'a> {
     fn new(member: &'a ServerMember) -> Self {
         let names = [&member.nickname, &member.display_name];
         let other_names = names.iter().filter_map(|name| name.as_deref());
-        Compared {
+        MemberNames {
             member,
             username: member.username.to_lowercase(),
             other_names: other_names.clone().map(str::to_lowercase).collect(),
@@ -170,62 +193,33 @@ impl Core {
             .collect()
     }
 
-    // The suggestions for each unlinked guild member, in the order of unlinked_members. A
-    // server member with a link is never suggested.
-    pub(super) fn link_suggestions<'a>(&self, server: &'a [ServerMember]) -> Vec<Suggestion<'a>> {
-        let linked: HashSet<NonZeroU64> =
-            self.links.all().iter().map(|link| link.discord).collect();
-        let free: Vec<Compared> = server
-            .iter()
-            .filter(|member| !linked.contains(&member.member))
-            .map(Compared::new)
-            .collect();
-        let mut suggestions: Vec<Suggestion> = self
-            .unlinked_members()
-            .into_iter()
-            .map(|uuid| {
-                let player = self.shown_name(&uuid).plain().to_lowercase();
-                let player_squashed = squashed(&player);
-                let named = self.profile_names.read.get(&uuid);
-                let named = named.and_then(|(_, named)| named.as_deref()).map(tagless);
-                let candidates = free
-                    .iter()
-                    .filter_map(|compared| {
-                        let source =
-                            compared.source(&player, &player_squashed, named.as_deref())?;
-                        Some(Candidate {
-                            member: compared.member,
-                            source,
-                        })
-                    })
-                    .collect();
-                Suggestion {
-                    uuid,
-                    candidates,
-                    shared: Vec::new(),
-                }
-            })
-            .collect();
-        let mut by_member: HashMap<NonZeroU64, Vec<PlayerUuid>> = HashMap::new();
-        for suggestion in &suggestions {
-            for candidate in &suggestion.candidates {
-                by_member
-                    .entry(candidate.member.member)
-                    .or_default()
-                    .push(suggestion.uuid);
-            }
+    // The suggestions for each unlinked guild member, in the order of unlinked_members.
+    pub(super) fn link_suggestions<'v>(&self, view: &'v LinkMembersView) -> Ref<'v, [Suggestion]> {
+        let inputs = Inputs {
+            players: (self.unlinked_members().into_iter())
+                .map(|uuid| {
+                    let player = self.shown_name(&uuid).plain().to_lowercase();
+                    let named = self.profile_names.read.get(&uuid);
+                    let named = named.and_then(|(_, named)| named.as_deref()).map(tagless);
+                    (uuid, player, named)
+                })
+                .collect(),
+            linked: self.links.all().iter().map(|link| link.discord).collect(),
+        };
+        let cache = &view.suggested.0;
+        if cache
+            .borrow()
+            .as_ref()
+            .is_none_or(|(old, _)| *old != inputs)
+        {
+            let suggestions = worked_out(&inputs, view.server());
+            *cache.borrow_mut() = Some((inputs, suggestions));
         }
-        for suggestion in &mut suggestions {
-            for candidate in &suggestion.candidates {
-                let others = &by_member[&candidate.member.member];
-                for &other in others {
-                    if other != suggestion.uuid && !suggestion.shared.contains(&other) {
-                        suggestion.shared.push(other);
-                    }
-                }
-            }
-        }
-        suggestions
+        Ref::map(cache.borrow(), |cached| {
+            cached
+                .as_ref()
+                .map_or(&[][..], |(_, suggestions)| suggestions)
+        })
     }
 
     // Reads the profiles of these players that no read in the last hour covers.
@@ -238,7 +232,6 @@ impl Core {
             return vec![];
         }
         let names = &mut self.profile_names;
-        names.read.retain(|uuid, _| players.contains(uuid));
         for uuid in players {
             let fresh = (names.read.get(&uuid)).is_some_and(|(at, _)| now - *at < FRESH);
             if !fresh && !names.queue.contains(&uuid) && names.current != Some(uuid) {
@@ -249,6 +242,29 @@ impl Core {
             return vec![];
         }
         self.profile_name_next(now)
+    }
+
+    // A full list shows every member, so the reads of players who left or got a link go. While a
+    // Link members page is open, the reads of the unlinked members start.
+    pub(super) fn link_members_listed(&mut self, now: Instant) -> Vec<Action> {
+        let unlinked = self.unlinked_members();
+        (self.profile_names.read).retain(|uuid, _| unlinked.contains(uuid));
+        self.read_while_open(unlinked, now)
+    }
+
+    // A member whose UUID became known, such as a pending name that the directory named.
+    pub(super) fn link_members_named(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        if !self.unlinked_members().contains(&uuid) {
+            return vec![];
+        }
+        self.read_while_open(vec![uuid], now)
+    }
+
+    fn read_while_open(&mut self, players: Vec<PlayerUuid>, now: Instant) -> Vec<Action> {
+        if self.panels.views::<LinkMembersView>().next().is_none() {
+            return vec![];
+        }
+        self.read_profile_names(players, now)
     }
 
     fn profile_name_next(&mut self, now: Instant) -> Vec<Action> {
@@ -287,4 +303,54 @@ impl Core {
                 .count()
         })
     }
+}
+
+// A server member with a link is never suggested.
+fn worked_out(inputs: &Inputs, server: &[ServerMember]) -> Vec<Suggestion> {
+    let linked: HashSet<NonZeroU64> = inputs.linked.iter().copied().collect();
+    let free: Vec<MemberNames> = server
+        .iter()
+        .filter(|member| !linked.contains(&member.discord))
+        .map(MemberNames::new)
+        .collect();
+    let mut suggestions: Vec<Suggestion> = (inputs.players.iter())
+        .map(|(uuid, player, named)| {
+            let player_squashed = squashed(player);
+            let candidates = free
+                .iter()
+                .filter_map(|names| {
+                    let source = names.source(player, &player_squashed, named.as_deref())?;
+                    Some(Candidate {
+                        member: names.member.clone(),
+                        source,
+                    })
+                })
+                .collect();
+            Suggestion {
+                uuid: *uuid,
+                candidates,
+                shared: Vec::new(),
+            }
+        })
+        .collect();
+    let mut by_member: HashMap<NonZeroU64, Vec<PlayerUuid>> = HashMap::new();
+    for suggestion in &suggestions {
+        for candidate in &suggestion.candidates {
+            by_member
+                .entry(candidate.member.discord)
+                .or_default()
+                .push(suggestion.uuid);
+        }
+    }
+    for suggestion in &mut suggestions {
+        for candidate in &suggestion.candidates {
+            let others = &by_member[&candidate.member.discord];
+            for &other in others {
+                if other != suggestion.uuid && !suggestion.shared.contains(&other) {
+                    suggestion.shared.push(other);
+                }
+            }
+        }
+    }
+    suggestions
 }

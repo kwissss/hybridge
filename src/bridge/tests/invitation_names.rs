@@ -116,6 +116,7 @@ fn other_name_press() -> Event {
         kind: PressKind::Control,
         control: "invitation-accept:Steve:Alex:MyGuild".into(),
         values: Vec::new(),
+        bots: Vec::new(),
         user: NonZeroU64::new(7).unwrap(),
         name: "Alice".into(),
         avatar: String::new(),

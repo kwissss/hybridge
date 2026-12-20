@@ -38,6 +38,7 @@ fn admin_press(button: &str) -> Event {
         kind: PressKind::Control,
         control: button.into(),
         values: Vec::new(),
+        bots: Vec::new(),
         user: NonZeroU64::new(7).unwrap(),
         name: "Alice".into(),
         avatar: String::new(),

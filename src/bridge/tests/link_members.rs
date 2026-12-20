@@ -14,7 +14,7 @@ pub(super) fn server_member(
     nickname: Option<&str>,
 ) -> ServerMember {
     ServerMember {
-        member: id(member),
+        discord: id(member),
         username: username.into(),
         display_name: display_name.map(String::from),
         nickname: nickname.map(String::from),
@@ -35,7 +35,7 @@ pub(super) struct Guild<'a> {
     pub roles: Vec<RolePermissions>,
 }
 
-fn guild_list(players: &[&str]) -> Vec<Event> {
+pub(super) fn guild_list(players: &[&str]) -> Vec<Event> {
     let row: String = players
         .iter()
         .map(|player| format!("{player} ●  "))
@@ -52,18 +52,24 @@ fn guild_list(players: &[&str]) -> Vec<Event> {
 pub(super) fn guild_core(guild: &Guild) -> (Core, Instant) {
     let mut known = guild.players.to_vec();
     known.push("OldFern");
+    let (mut core, now) = unlisted_core(guild, &known);
+    feed(&mut core, guild_list(guild.players), now);
+    (core, now)
+}
+
+// The core before the member list came, with the names that the player directory knows.
+fn unlisted_core(guild: &Guild, known: &[&str]) -> (Core, Instant) {
     let (mut core, now) = connected_core_with((
         settings().with_verified_role(Some(id(VERIFIED))),
         Kept {
             links: vec![link(109, "OldFern")],
-            player_names: directory_knows(&known),
+            player_names: directory_knows(known),
             role_permissions: guild.roles.clone(),
             ..Kept::default()
         },
     ));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(account_login("TIDEWATERRRRRRRR"), now);
-    feed(&mut core, guild_list(guild.players), now);
     (core, now)
 }
 
@@ -166,7 +172,7 @@ fn the_page_suggests_a_member_from_each_source_and_never_a_linked_one() {
 }
 
 #[test]
-fn a_conflict_shows_how_many_candidates_and_a_shared_proof_is_not_linked_in_bulk() {
+fn a_conflict_shows_how_many_candidates_and_link_suggested_leaves_out_a_shared_proof() {
     let (mut core, now) = page_core(&Guild {
         players: &["Bramble", "Quill", "Wren"],
         profiles: &[("Wren", "wren.and.quill")],
@@ -284,4 +290,52 @@ fn back_on_the_preview_leads_to_the_list() {
     assert_eq!(buttons[0].id, back);
     let list = text(&shown(&mut core, "list", &[], now));
     assert!(list.contains("**5 members aren't linked**"), "{list}");
+}
+
+const READING_LIST: &str = "-# Reading the guild member list…";
+
+#[test]
+fn a_page_opened_before_the_member_list_waits_for_it_and_then_reads_the_profiles() {
+    let guild = each_source();
+    let (mut core, now) = unlisted_core(&guild, &["Lanternmoth", "OldFern"]);
+    let opened = text(panel_of(&admin_opens(&mut core, now)));
+    assert!(opened.contains(READING_LIST), "{opened}");
+    assert!(!opened.contains("is linked"), "{opened}");
+    core.handle(
+        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        now,
+    );
+    let listed = feed(&mut core, guild_list(guild.players), now);
+    answer_profiles(&mut core, listed, &guild, now);
+    let list = text(&shown(&mut core, "list", &[], now));
+    assert!(
+        list.contains("Lanternmoth → <@101> · Hypixel profile"),
+        "{list}"
+    );
+}
+
+#[test]
+fn names_that_come_after_the_page_opened_get_their_profiles_read() {
+    let guild = Guild {
+        players: &["Lanternmoth"],
+        ..each_source()
+    };
+    let (mut core, now) = unlisted_core(&guild, &["OldFern"]);
+    admin_opens(&mut core, now);
+    core.handle(
+        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        now,
+    );
+    feed(&mut core, guild_list(guild.players), now);
+    let waiting = text(&shown(&mut core, "list", &[], now));
+    assert!(waiting.contains(READING_LIST), "{waiting}");
+    assert!(!waiting.contains("is linked"), "{waiting}");
+    let named = core.handle(super::auto_links::mojang("Lanternmoth"), now);
+    answer_profiles(&mut core, named, &guild, now);
+    let list = text(&shown(&mut core, "list", &[], now));
+    assert!(
+        list.contains("Lanternmoth → <@101> · Hypixel profile"),
+        "{list}"
+    );
+    assert!(!list.contains(READING_LIST), "{list}");
 }

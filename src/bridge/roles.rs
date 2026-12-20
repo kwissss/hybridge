@@ -64,6 +64,10 @@ impl Core {
         let mut actions = self.take_waiting_removals(&mut dropped);
         let links: Vec<Link> = self.links.all().to_vec();
         actions.extend(self.sync_links(&links, &dropped));
+        if !dropped.is_empty() && !self.role_sync.waiting.dropped.is_empty() {
+            self.role_sync.waiting.dropped.clear();
+            actions.push(self.save_waiting_removals());
+        }
         actions
     }
 
@@ -74,14 +78,24 @@ impl Core {
     }
 
     // Once the bot has Manage Roles, each member's waiting roles leave, and the roles that the
-    // bridge no longer manages join `dropped`, which leaves the linked members.
+    // bridge no longer manages join `dropped`, which leaves the linked members. Those stay
+    // waiting until the sync that removes them ends, so a restart before then keeps them.
     fn take_waiting_removals(&mut self, dropped: &mut Vec<NonZeroU64>) -> Vec<Action> {
         if !self.removals_go() || self.role_sync.waiting == WaitingRemovals::default() {
             return Vec::new();
         }
-        let waiting = std::mem::take(&mut self.role_sync.waiting);
-        dropped.extend(waiting.dropped);
-        let mut actions: Vec<Action> = (waiting.members.into_iter())
+        let carried = self.run_dropped().to_vec();
+        let waiting = &mut self.role_sync.waiting;
+        for role in &waiting.dropped {
+            if !dropped.contains(role) && !carried.contains(role) {
+                dropped.push(*role);
+            }
+        }
+        if waiting.members.is_empty() {
+            return Vec::new();
+        }
+        let members = std::mem::take(&mut waiting.members);
+        let mut actions: Vec<Action> = (members.into_iter())
             .map(|(member, remove)| Action::SyncRoles {
                 channel: None,
                 member,
@@ -104,6 +118,15 @@ impl Core {
             actions.extend(self.resync_all(&dropped));
         }
         actions
+    }
+
+    pub(super) fn keep_dropped(&mut self, dropped: &[NonZeroU64]) {
+        let waiting = &mut self.role_sync.waiting.dropped;
+        for role in dropped {
+            if !waiting.contains(role) {
+                waiting.push(*role);
+            }
+        }
     }
 
     pub(super) fn save_waiting_removals(&self) -> Action {
@@ -303,7 +326,7 @@ impl Core {
         if !self.can_run(Feature::RoleSync) {
             let mut actions = Vec::new();
             if !dropped.is_empty() {
-                self.role_sync.waiting.dropped.extend(dropped);
+                self.keep_dropped(dropped);
                 actions.push(self.save_waiting_removals());
             }
             let links = self.links.all().to_vec();

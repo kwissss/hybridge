@@ -83,7 +83,7 @@ impl MemberFinder {
                 after = page.last().map(|member| member.user.id);
                 found.extend(page.into_iter().filter(|member| !member.user.bot).map(|member| {
                     ServerMember {
-                        member: member.user.id.into_nonzero(),
+                        discord: member.user.id.into_nonzero(),
                         avatar: avatar(&member.user),
                         username: member.user.name,
                         display_name: member.user.global_name,

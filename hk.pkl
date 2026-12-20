@@ -10,16 +10,9 @@ steps {
   ["zizmor"] = Builtins.zizmor
   ["shellcheck"] = Builtins.shellcheck
   ["shfmt"] = Builtins.shfmt
-  ["oxfmt"] = (Builtins.oxfmt) {
-    // Helm templates are not plain YAML, and helm-docs writes the chart README.
-    exclude = List(
-      "**/pnpm-lock.yaml",
-      "**/package-lock.json",
-      "charts/hybridge/templates/**",
-      "charts/hybridge/README.md",
-      "src/discord/snapshots/**"
-    )
-  }
+  // oxfmt skips the paths in .oxfmtrc.json also when hk names them: Helm templates are not
+  // plain YAML, and helm-docs writes the chart README.
+  ["oxfmt"] = Builtins.oxfmt
   ["typos"] = Builtins.typos
   ["ruff"] = Builtins.ruff
   ["ruff-format"] = Builtins.ruff_format
@@ -29,5 +22,8 @@ steps {
   }
   ["docs-names"] = new Step {
     check = "mise run docs-names"
+  }
+  ["rank-text"] = new Step {
+    check = "scripts/rank-text.py"
   }
 }

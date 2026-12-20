@@ -40,6 +40,7 @@ pub(super) fn member_press(
         kind: PressKind::Control,
         control: control.into(),
         values: values.iter().map(|&value| value.into()).collect(),
+        bots: Vec::new(),
         user: NonZeroU64::new(MEMBER).unwrap(),
         name: "Alice".into(),
         avatar: AVATAR.into(),

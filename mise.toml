@@ -44,8 +44,8 @@ description = "Check the format of the files that rustfmt does not cover"
 run = ["oxfmt --check .", "shfmt -d scripts", "ruff format --check scripts"]
 
 [tasks.lint]
-description = "Check spelling, the Python script, and the Dockerfile"
-run = ["typos", "ruff check scripts", "hadolint Dockerfile"]
+description = "Check spelling, the Python scripts, the Dockerfile, and the ranks in Discord text"
+run = ["typos", "ruff check scripts", "hadolint Dockerfile", "scripts/rank-text.py"]
 
 [tasks.chart]
 description = "Lint and test the Helm chart, and check its generated README"

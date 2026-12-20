@@ -5,9 +5,9 @@ use super::answer_style::plural;
 use super::commands::{self, Level};
 use super::components::{Paging, Parts};
 use super::disabled::notice;
-use super::link_review::Review;
-use super::link_suggestions::{ServerMember, ServerMemberRead, Source, Suggestion};
-use super::member_list::ListWanted;
+use super::link_review::LinkReview;
+use super::link_suggestions::{ServerMember, ServerMemberRead, Source, Suggested, Suggestion};
+use super::member_list::{ListWanted, Membership};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::{Action, Core, Link, Mark, PlayerUuid};
@@ -44,6 +44,7 @@ pub(super) struct LinkMembersView {
     page: usize,
     // None until Discord answers the read.
     server: Option<ServerMemberRead>,
+    pub(super) suggested: Suggested,
     pub(super) shows: Shows,
 }
 
@@ -51,9 +52,13 @@ pub(super) struct LinkMembersView {
 pub(super) enum Shows {
     #[default]
     List,
-    // The links that Link N suggested makes once confirmed.
-    Preview(Vec<Link>),
-    Review(Review),
+    // The links that Link N suggested makes once confirmed, and whether a Confirm waited,
+    // because the member list could not tell that each player is still in the guild.
+    Preview {
+        links: Vec<Link>,
+        waited: bool,
+    },
+    Review(LinkReview),
     // How many links the review or the preview made, and how many members the review skipped.
     Summary {
         linked: usize,
@@ -72,11 +77,13 @@ impl LinkMembersView {
 
 pub(super) const TITLE: &str = "## Link members";
 
-fn button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
+const READING_LIST: &str = "-# Reading the guild member list…";
+
+pub(super) fn button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
     page_button(panel, Area::LinkMembers, action, label, style)
 }
 
-fn turns(paging: &Paging, panel: NonZeroU64) -> Vec<PanelButton> {
+fn paging_buttons(paging: &Paging, panel: NonZeroU64) -> Vec<PanelButton> {
     match paging.buttons(panel, Area::LinkMembers) {
         Some(Block::Buttons(buttons)) => buttons,
         _ => Vec::new(),
@@ -93,7 +100,10 @@ impl Core {
 
     pub(super) fn server_members_read(&mut self, read: ServerMemberRead) {
         for view in self.panels.views_mut::<LinkMembersView>() {
-            view.server.get_or_insert_with(|| read.clone());
+            if view.server.is_none() {
+                view.server = Some(read.clone());
+                view.suggested.clear();
+            }
         }
     }
 
@@ -111,20 +121,24 @@ impl Core {
         };
         match &view.shows {
             Shows::List => self.link_list(panel, view),
-            Shows::Preview(links) => {
+            Shows::Preview { links, waited } => {
                 let (rows, paging) = preview_rows(self, links, view.page);
                 let mut lines = vec![
                     TITLE.into(),
                     format!(
                         "**{} linked.** Their Hypixel profiles name these Discord accounts.",
-                        match links.len() {
-                            1 => "1 member gets".into(),
-                            count => format!("{count} members get"),
-                        }
+                        members(links.len(), "gets", "get")
                     ),
                 ];
                 lines.extend(paging.shown(&rows).iter().cloned());
                 lines.extend(paging.line());
+                if *waited {
+                    lines.push(
+                        "The bridge can't check right now that these players are still in the \
+                         guild. Try again in a moment."
+                            .into(),
+                    );
+                }
                 vec![Block::Text(lines.join("\n"))]
             }
             Shows::Review(review) => self.review_card(panel, view, review),
@@ -134,15 +148,21 @@ impl Core {
                     text.push_str(&format!(" Skipped {skipped}."));
                 }
                 text.push_str(&match self.unlinked_members().len() {
+                    0 if self.reading_member_list() => format!("\n{READING_LIST}"),
                     0 => "\n-# Every guild member is linked now.".into(),
                     left => format!(
                         "\n-# {} still not linked. Review again to pick their Discord accounts.",
-                        are(left)
+                        members(left, "is", "are")
                     ),
                 });
                 vec![Block::Text(text)]
             }
         }
+    }
+
+    // A pending name can be an unlinked member's.
+    fn reading_member_list(&self) -> bool {
+        !self.member_list_known() || self.member_list_finding()
     }
 
     fn link_list(&self, panel: NonZeroU64, view: &LinkMembersView) -> Vec<Block> {
@@ -174,9 +194,13 @@ impl Core {
             )),
             Some(ServerMemberRead::Members(_)) => {}
         }
-        let suggestions = self.link_suggestions(view.server());
+        let suggestions = self.link_suggestions(view);
+        let reading_list = self.reading_member_list();
         if suggestions.is_empty() {
-            blocks.push(Block::Text("Every guild member is linked.".into()));
+            blocks.push(Block::Text(match reading_list {
+                true => READING_LIST.into(),
+                false => "Every guild member is linked.".into(),
+            }));
             return blocks;
         }
         let suggested = suggestions
@@ -184,10 +208,10 @@ impl Core {
             .filter(|suggestion| !suggestion.candidates.is_empty())
             .count();
         let rows = self.suggestion_rows(&suggestions);
-        let paging = Paging::new(rows.iter().map(|row| row.len() + 1), view.page);
+        let paging = paging(&rows, view.page);
         let mut lines = vec![format!(
             "**{}** · {}",
-            not_linked(suggestions.len()),
+            members(suggestions.len(), "isn't linked", "aren't linked"),
             plural(suggested as u64, "suggestion")
         )];
         lines.extend(paging.shown(&rows).iter().cloned());
@@ -197,6 +221,9 @@ impl Core {
                 "-# Reading Hypixel profiles… {done} of {}",
                 unlinked.len()
             ));
+        }
+        if reading_list {
+            lines.push(READING_LIST.into());
         }
         lines.extend(paging.line());
         blocks.push(Block::Text(lines.join("\n")));
@@ -236,7 +263,7 @@ impl Core {
                     [] => format!("{player} · no suggestion"),
                     [only] => format!(
                         "{player} → <@{}> · {}",
-                        only.member.member,
+                        only.member.discord,
                         match only.source {
                             Source::Profile => "Hypixel profile",
                             Source::ProfileName => "display name on Hypixel profile",
@@ -257,20 +284,18 @@ impl Core {
             .collect()
     }
 
+    fn list_rows(&self, view: &LinkMembersView) -> Vec<String> {
+        self.suggestion_rows(&self.link_suggestions(view))
+    }
+
     fn link_members_buttons(&self, panel: NonZeroU64) -> Vec<PanelButton> {
         let Some(view) = self.link_view(panel) else {
             return Vec::new();
         };
         match &view.shows {
-            Shows::List => {
-                let rows = self.suggestion_rows(&self.link_suggestions(view.server()));
-                turns(
-                    &Paging::new(rows.iter().map(|row| row.len() + 1), view.page),
-                    panel,
-                )
-            }
-            Shows::Preview(links) => {
-                let mut buttons = turns(&preview_rows(self, links, view.page).1, panel);
+            Shows::List => paging_buttons(&paging(&self.list_rows(view), view.page), panel),
+            Shows::Preview { links, .. } => {
+                let mut buttons = paging_buttons(&preview_rows(self, links, view.page).1, panel);
                 let label = format!("Link {}", plural(links.len() as u64, "member"));
                 buttons.push(button(panel, "confirm", &label, Style::Success));
                 buttons
@@ -286,7 +311,7 @@ impl Core {
     fn link_members_control(&mut self, pressed: &PagePress) -> Answer {
         let panel = pressed.panel;
         let value = pressed.press.values.first().map_or("", String::as_str);
-        let staff = pressed.press.user;
+        let pressed_by = pressed.press.user;
         let mut actions = Vec::new();
         match pressed.action {
             "list" => self.link_show(panel, Shows::List),
@@ -295,7 +320,7 @@ impl Core {
             "pick" => self.start_review(panel, PlayerUuid::parse(value)),
             "suggested" => {
                 let links = match self.link_view(panel) {
-                    Some(view) => self.link_suggestions(view.server()),
+                    Some(view) => self.link_suggestions(view),
                     None => return Answer::Redraw(actions),
                 }
                 .iter()
@@ -306,11 +331,12 @@ impl Core {
                     })
                 })
                 .collect();
-                self.link_show(panel, Shows::Preview(links));
+                let waited = false;
+                self.link_show(panel, Shows::Preview { links, waited });
             }
-            "confirm" => actions = self.confirm_suggested(panel, staff),
-            "member" => self.review_pick(panel, value.parse().ok()),
-            "link" => actions = self.review_link(panel, staff),
+            "confirm" => actions = self.confirm_suggested(panel, pressed_by),
+            "member" => actions = self.review_pick(panel, pressed.press),
+            "link" => actions = self.review_link(panel, pressed_by),
             "skip" => self.review_skip(panel),
             _ => {}
         }
@@ -329,27 +355,42 @@ impl Core {
             return;
         };
         let paging = match &view.shows {
-            Shows::Preview(links) => preview_rows(self, links, view.page).1,
-            _ => {
-                let rows = self.suggestion_rows(&self.link_suggestions(view.server()));
-                Paging::new(rows.iter().map(|row| row.len() + 1), view.page)
-            }
+            Shows::Preview { links, .. } => preview_rows(self, links, view.page).1,
+            _ => paging(&self.list_rows(view), view.page),
         };
         if let (Some(page), Some(view)) = (paging.turned(action), self.link_view_mut(panel)) {
             view.page = page;
         }
     }
 
-    // A pair that changed since the preview, such as a link made in the meantime, is left out.
-    fn confirm_suggested(&mut self, panel: NonZeroU64, staff: NonZeroU64) -> Vec<Action> {
-        let links = match self.link_view(panel).map(|view| &view.shows) {
-            Some(Shows::Preview(links)) => links.clone(),
+    // A pair that changed since the preview, such as a link made in the meantime or a player
+    // who left the guild, is left out.
+    fn confirm_suggested(&mut self, panel: NonZeroU64, pressed_by: NonZeroU64) -> Vec<Action> {
+        let links = match self.link_view_mut(panel).map(|view| &mut view.shows) {
+            Some(Shows::Preview { links, waited }) => {
+                *waited = false;
+                links.clone()
+            }
             _ => return Vec::new(),
         };
+        if links
+            .iter()
+            .any(|link| self.membership(link.uuid) == Membership::Unknown)
+        {
+            if let Some(Shows::Preview { waited, .. }) =
+                self.link_view_mut(panel).map(|view| &mut view.shows)
+            {
+                *waited = true;
+            }
+            return Vec::new();
+        }
         let mut actions = Vec::new();
         let mut linked = 0;
         for link in links {
-            if let Ok(made) = self.link_by_staff(link, staff) {
+            if self.membership(link.uuid) == Membership::Outside {
+                continue;
+            }
+            if let Ok(made) = self.link_from_page(link, pressed_by) {
                 actions.extend(made);
                 linked += 1;
             }
@@ -371,20 +412,16 @@ fn preview_rows(core: &Core, links: &[Link], page: usize) -> (Vec<String>, Pagin
         .iter()
         .map(|link| format!("{} → <@{}>", core.link_name(link), link.discord))
         .collect();
-    let paging = Paging::new(rows.iter().map(|row| row.len() + 1), page);
+    let paging = paging(&rows, page);
     (rows, paging)
 }
 
-fn not_linked(count: usize) -> String {
-    match count {
-        1 => "1 member isn't linked".into(),
-        count => format!("{count} members aren't linked"),
-    }
+fn paging(rows: &[String], page: usize) -> Paging {
+    Paging::new(rows.iter().map(|row| row.len() + 1), page)
 }
 
-fn are(count: usize) -> String {
-    match count {
-        1 => "1 member is".into(),
-        count => format!("{count} members are"),
-    }
+// "1 member is", "2 members are".
+fn members(count: usize, one: &str, more: &str) -> String {
+    let verb = if count == 1 { one } else { more };
+    format!("{} {verb}", plural(count as u64, "member"))
 }

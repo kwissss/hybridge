@@ -1,8 +1,10 @@
 use super::auto_links::{id, link, uuid_for};
 use super::joining_page::private_text;
 use super::link_members::{
-    Guild, LINKER_ROLE, each_source, guild_core, page_core, press, server_member,
+    Guild, LINKER_ROLE, admin_opens, each_source, guild_core, guild_list, page_core, press,
+    server_member,
 };
+use super::members_page::feed;
 use super::panel::{PANEL, linked_pages, member_press, panel_of, rows, text};
 use super::*;
 
@@ -104,30 +106,22 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
 }
 
 #[test]
-fn a_pick_replaces_the_suggestion_and_a_linked_pick_is_refused_on_the_card() {
+fn a_pick_in_the_member_menu_links_at_once_and_a_linked_pick_is_refused_on_the_card() {
     let (mut core, now) = page_core(&each_source());
     let mossy = uuid_for("Mossy");
     press(&mut core, "pick", &[mossy.as_str()], now);
-    let picked = press(&mut core, "member", &["109"], now);
-    assert_eq!(
-        card(&picked),
-        "## Link members · 3 of 5\n\
-         ### Mossy\nRank **Member**\n\
-         Picked: **fernglade** · @fernglade\n\
-         -# 0 linked · 0 skipped"
-    );
-    let refused = press(&mut core, "link", &[], now);
+    let refused = press(&mut core, "member", &["109"], now);
     assert_eq!(links_made(&refused), 0, "{refused:?}");
     assert_eq!(
         card(&refused),
         "## Link members · 3 of 5\n\
          ### Mossy\nRank **Member**\n\
-         Picked: **fernglade** · @fernglade\n\
+         Suggested: **Sir Mossy (EU)** · @harbor\\_light\n\
+         -# Same name as their Minecraft name. Check that it's them.\n\
          <@109> is linked to OldFern already. Pick someone else.\n\
          -# 0 linked · 0 skipped"
     );
-    press(&mut core, "member", &["105"], now);
-    let linked = press(&mut core, "link", &[], now);
+    let linked = press(&mut core, "member", &["105"], now);
     assert!(
         linked.contains(&Action::Save(Part::Links(vec![
             link(109, "OldFern"),
@@ -182,8 +176,7 @@ fn the_review_lists_every_candidate_of_a_conflict_and_waits_for_a_pick() {
          -# 0 linked · 0 skipped"
     );
     assert!(!link_enabled(&first));
-    press(&mut core, "member", &["107"], now);
-    let linked = press(&mut core, "link", &[], now);
+    let linked = press(&mut core, "member", &["107"], now);
     assert_eq!(links_made(&linked), 1, "{linked:?}");
 }
 
@@ -284,4 +277,151 @@ fn an_admin_without_a_forcelink_role_opens_the_page() {
     let (mut core, now) = guild_core(&each_source());
     let opened = officer_opens(&mut core, "link_members", &[ADMIN_ROLE], now);
     assert!(card(&opened).contains("**5 members aren't linked**"));
+}
+
+// Mossy's profile names a second member after the card showed the first, and before the card
+// can show the change. Link links the member on the card.
+#[test]
+fn link_links_the_member_that_the_card_shows() {
+    let guild = each_source();
+    let (mut core, now) = guild_core(&guild);
+    admin_opens(&mut core, now);
+    core.handle(
+        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        now,
+    );
+    let none = super::auto_links::named(None);
+    for player in ["Fern_Glade", "Lanternmoth"] {
+        core.handle(fetched(Fetch::Player(uuid_for(player)), &none), now);
+    }
+    let mossy = uuid_for("Mossy");
+    let shown = press(&mut core, "pick", &[mossy.as_str()], now);
+    assert!(
+        card(&shown).contains("Suggested: **Sir Mossy (EU)** · @harbor\\_light"),
+        "{}",
+        card(&shown)
+    );
+    let named = super::auto_links::named(Some("rockgarden"));
+    core.handle(fetched(Fetch::Player(mossy), &named), now);
+    let linked = press(&mut core, "link", &[], now);
+    assert!(
+        linked.contains(&Action::Save(Part::Links(vec![
+            link(109, "OldFern"),
+            link(104, "Mossy")
+        ]))),
+        "{linked:?}"
+    );
+}
+
+// A new list a minute later, which a second panel's Members page asks for, with a name that the
+// player directory is still looking up. The time returned is after the list.
+fn list_again(core: &mut Core, players: &[&str], now: Instant) -> Instant {
+    let later = now + Duration::from_secs(61);
+    let mut open = super::panel::member_press("open:members", &[], &[ADMIN_ROLE], false, "t9");
+    if let Event::SlashCommand(command) = &mut open {
+        command.interaction.id = id(950);
+    }
+    let opened = core.handle(open, later);
+    sends_over_time(core, opened, later);
+    let listed = later + Duration::from_secs(6);
+    for text in super::queries::INFO {
+        core.handle(line(text), listed);
+    }
+    feed(core, guild_list(players), listed);
+    listed
+}
+
+#[test]
+fn link_skips_a_member_who_left_the_guild_since_the_card_showed() {
+    let (mut core, now) = page_core(&each_source());
+    let mossy = uuid_for("Mossy");
+    press(&mut core, "pick", &[mossy.as_str()], now);
+    core.handle(line("[VIP] Mossy left the guild!"), now);
+    let skipped = press(&mut core, "link", &[], now);
+    assert_eq!(links_made(&skipped), 0, "{skipped:?}");
+    let shown = card(&skipped);
+    assert!(shown.contains("· 4 of 5"), "{shown}");
+    assert!(
+        shown.ends_with(
+            "Mossy isn't in the guild anymore, so they weren't linked.\n\
+             -# 0 linked · 1 skipped"
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_pick_waits_while_the_member_list_cannot_tell_that_the_player_is_in_the_guild() {
+    let (mut core, now) = page_core(&each_source());
+    let mossy = uuid_for("Mossy");
+    press(&mut core, "pick", &[mossy.as_str()], now);
+    let players = [
+        "Fern_Glade",
+        "Lanternmoth",
+        "Pebble_Miner",
+        "Quill",
+        "Stranger",
+    ];
+    let later = list_again(&mut core, &players, now);
+    let refused = press(&mut core, "member", &["105"], later);
+    assert_eq!(links_made(&refused), 0, "{refused:?}");
+    let shown = card(&refused);
+    assert!(shown.contains("· 3 of 5"), "{shown}");
+    assert!(
+        shown.contains(
+            "The bridge can't check right now that Mossy is still in the guild. Try again in a \
+             moment."
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
+fn a_bot_picked_in_the_member_menu_is_refused() {
+    let (mut core, now) = page_core(&each_source());
+    press(&mut core, "review", &[], now);
+    let mut pick = super::panel::panel_press("link_members:member", &["120"], "b1");
+    if let Event::Press(press) = &mut pick {
+        press.bots = vec![id(120)];
+    }
+    let refused = core.handle(pick, now);
+    assert_eq!(links_made(&refused), 0, "{refused:?}");
+    let shown = card(&refused);
+    assert!(shown.contains("· 1 of 5"), "{shown}");
+    assert!(
+        shown.contains("<@120> is a bot. Pick their own account."),
+        "{shown}"
+    );
+}
+
+#[test]
+fn link_suggested_leaves_out_a_player_who_left_and_waits_while_the_list_cannot_tell() {
+    let (mut core, now) = page_core(&each_source());
+    press(&mut core, "suggested", &[], now);
+    core.handle(line("[VIP] Lanternmoth left the guild!"), now);
+    let summary = press(&mut core, "confirm", &[], now);
+    assert_eq!(links_made(&summary), 0, "{summary:?}");
+    assert!(
+        card(&summary).starts_with("## Link members\n**Linked 0 members.**"),
+        "{}",
+        card(&summary)
+    );
+
+    let (mut core, now) = page_core(&Guild {
+        players: &["Lanternmoth", "Mossy"],
+        ..each_source()
+    });
+    press(&mut core, "suggested", &[], now);
+    let later = list_again(&mut core, &["Mossy", "Stranger"], now);
+    let refused = press(&mut core, "confirm", &[], later);
+    assert_eq!(links_made(&refused), 0, "{refused:?}");
+    assert!(
+        card(&refused).ends_with(
+            "Lanternmoth → <@101>\n\
+             The bridge can't check right now that these players are still in the guild. Try \
+             again in a moment."
+        ),
+        "{}",
+        card(&refused)
+    );
 }

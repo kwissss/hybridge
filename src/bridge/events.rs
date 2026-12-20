@@ -181,6 +181,8 @@ pub struct Press {
     // The picked channels, roles, or options, or what the member typed into a form's text
     // fields, in order.
     pub values: Vec<String>,
+    // The picked users of a member menu who are bots.
+    pub bots: Vec<NonZeroU64>,
     pub user: NonZeroU64,
     // The member's name as the server shows it.
     pub name: String,
