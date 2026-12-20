@@ -8,7 +8,7 @@ use super::commands::guild::INVITE;
 use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::guild_info::GuildInfoRead;
-use super::member_list::ListWanted;
+use super::member_list::{ListWanted, Membership};
 use super::posts::Owner;
 use super::runner::{EntryCommand, Outcome};
 use super::{Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
@@ -128,10 +128,14 @@ impl Core {
         self.read_in_game(GuildInfoRead::FreeSlots);
     }
 
+    // The free slots wait while the member list can't tell whether the first player in the
+    // queue is in the guild.
     pub(super) fn slots_after_list(&mut self, now: Instant) {
+        let first = (self.waitlist.queue.first())
+            .and_then(|member| self.links.of_discord(*member))
+            .map(|link| link.uuid);
         if self.waitlist.waits_for_list
-            && self.member_list_known()
-            && !self.member_list.has_unknown()
+            && first.is_none_or(|uuid| self.membership(uuid) != Membership::Unknown)
         {
             self.waitlist.waits_for_list = false;
             self.check_slots(now);
@@ -172,17 +176,14 @@ impl Core {
             let Some(uuid) = self.links.of_discord(member).map(|link| link.uuid) else {
                 continue;
             };
-            if self.listed(uuid) == Some(true) || self.bans.of(uuid).is_some() {
+            let membership = self.membership(uuid);
+            if membership == Membership::In || self.bans.of(uuid).is_some() {
                 continue;
             }
-            // The player can be in the guild under a name that the list shows but the player
-            // directory can't name yet. A new list asks again for the names whose lookup failed.
-            if !self.member_list.outside(uuid) {
+            if membership == Membership::Unknown {
                 self.waitlist.queue.insert(0, member);
                 self.waitlist.waits_for_list = true;
-                if !self.member_list_finding() {
-                    self.want_member_list(ListWanted::Fresh, now);
-                }
+                self.want_member_list(ListWanted::Known, now);
                 break;
             }
             actions.extend(self.offer(member, uuid, now));

@@ -3,6 +3,7 @@ use std::time::Instant;
 
 use super::cards::{GREEN, RED, YELLOW, alert};
 use super::disabled::Feature;
+use super::member_list::Membership;
 use super::offers::{Held, Offer};
 use super::posts::Owner;
 use super::{
@@ -222,7 +223,7 @@ impl Core {
                     let text = "You need a linked Minecraft account to join the waitlist. Run /link first.";
                     return vec![reply(text, RED)];
                 };
-                if self.listed(link.uuid) == Some(true) {
+                if self.membership(link.uuid) == Membership::In {
                     return vec![reply("You are already in the guild.", RED)];
                 }
                 if self.bans.of(link.uuid).is_some() {
