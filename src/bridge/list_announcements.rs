@@ -33,6 +33,7 @@ impl Core {
                 let players = players.into_iter().map(|(_, uuid)| uuid).collect();
                 actions.extend(self.auto_link_queue(players, now));
                 actions.extend(self.ranks_listed(now));
+                self.slots_after_list(now);
                 actions
             }
             ListAnnouncement::Failed => {
@@ -48,7 +49,7 @@ impl Core {
             }
             ListAnnouncement::Changed(uuid) => self.sync_link_of(uuid),
             ListAnnouncement::Settled => {
-                self.check_slots(now);
+                self.slots_after_list(now);
                 let mut actions = self.sync_unlisted_links();
                 actions.extend(self.settle_last_seen());
                 actions

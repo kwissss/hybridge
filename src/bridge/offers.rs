@@ -127,6 +127,13 @@ impl Core {
         self.read_in_game(GuildInfoRead::FreeSlots);
     }
 
+    pub(super) fn slots_after_list(&mut self, now: Instant) {
+        if self.waitlist.held && self.member_list_known() && !self.member_list.has_pending() {
+            self.waitlist.held = false;
+            self.check_slots(now);
+        }
+    }
+
     // A leave or a kick frees a slot.
     pub(super) fn slot_freed(&mut self, kind: Notification, now: Instant) {
         if matches!(kind, Notification::LeftGuild | Notification::Kicked) {
@@ -164,10 +171,10 @@ impl Core {
             if self.listed(uuid) == Some(true) || self.bans.of(uuid).is_some() {
                 continue;
             }
-            // The player can be in the guild under a pending name, so the queue waits for the
-            // member list to settle, which reads the slots again.
+            // The player can be in the guild under a pending name.
             if !self.member_list.outside(uuid) {
                 self.waitlist.queue.insert(0, member);
+                self.waitlist.held = true;
                 break;
             }
             actions.extend(self.offer(member, uuid, now));

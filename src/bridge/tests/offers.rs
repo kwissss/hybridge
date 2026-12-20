@@ -339,15 +339,12 @@ fn a_banned_player_gets_no_offer() {
 // and Hypixel answers the guild info first. Steve joined while the bridge was offline.
 #[test]
 fn a_queued_player_whose_listed_name_waits_for_mojang_gets_no_offer() {
-    let (settings, kept) = queued(&[8, 9]);
-    let kept = Kept {
-        player_names: vec![PlayerName {
-            uuid: STEVE,
-            name: "Steve".into(),
-            at: unix_time(1_700_000_000 - 15 * 86_400),
-        }],
-        ..kept
-    };
+    let (settings, mut kept) = queued(&[8, 9]);
+    for name in &mut kept.player_names {
+        if name.uuid == STEVE {
+            name.at = unix_time(1_700_000_000 - 15 * 86_400);
+        }
+    }
     let (mut core, now) = ready_core_with((settings, kept));
     let actions = feed(&mut core, super::bans::steve_a_member(), now);
     assert!(
@@ -371,6 +368,27 @@ fn a_queued_player_whose_listed_name_waits_for_mojang_gets_no_offer() {
             .iter()
             .any(|action| matches!(action, Action::Post { .. }))
             && !actions.contains(&Action::SendInGame("g invite Steve".into())),
+        "{actions:?}"
+    );
+    // Steve is in the guild and leaves the queue, and the slot goes to Alex. The read of the
+    // permissions and of the guild info that the member list started answer first.
+    assert_eq!(
+        sends(actions),
+        [
+            super::own_permissions::read_sent(),
+            guild_info_read(),
+            guild_info_read()
+        ]
+    );
+    let later = now + Duration::from_secs(5);
+    all_permissions(&mut core, later);
+    core.handle(guild_info_packet(), later);
+    let actions = feed(&mut core, info("Members: 124/125"), later);
+    assert!(
+        actions.contains(&audit(
+            "Offered <@9> (Alex) a slot until <t:1700086407:f>.",
+            GREEN
+        )),
         "{actions:?}"
     );
 }

@@ -38,6 +38,8 @@ pub struct Waitlist {
     // A read of the guild info for a free slot is on its way.
     pub(super) checking: bool,
     pub(super) last_check: Option<Instant>,
+    // The free slots wait for a member list that shows who is outside the guild.
+    pub(super) held: bool,
     // The sign-up message waits for Discord to tell whether the bot can post in its channel.
     pub(super) sign_up_waits: bool,
 }
