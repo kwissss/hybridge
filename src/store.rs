@@ -40,8 +40,8 @@ pub const DATABASE: &str = "/config/hybridge.db";
 // Each entry moves the schema one version up. An entry never changes after a release, and
 // SQLite's user_version holds the number of entries applied.
 const MIGRATIONS: &[&str] = &["
-    CREATE TABLE microsoft_token (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL);
-    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE microsoft_token (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL) STRICT;
+    CREATE TABLE settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT;
     CREATE TABLE history (
         id INTEGER PRIMARY KEY,
         at INTEGER NOT NULL,
@@ -49,32 +49,32 @@ const MIGRATIONS: &[&str] = &["
         setting TEXT NOT NULL,
         old TEXT,
         new TEXT
-    );
-    CREATE TABLE links (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL);
-    CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL);
-    CREATE TABLE link_refusals (uuid TEXT PRIMARY KEY, discord INTEGER NOT NULL, named TEXT);
-    CREATE TABLE mutes (uuid TEXT PRIMARY KEY, until INTEGER NOT NULL);
-    CREATE TABLE last_seen (uuid TEXT PRIMARY KEY, at INTEGER NOT NULL);
+    ) STRICT;
+    CREATE TABLE links (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT;
+    CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT;
+    CREATE TABLE link_refusals (uuid TEXT NOT NULL PRIMARY KEY, discord INTEGER NOT NULL, named TEXT) STRICT;
+    CREATE TABLE mutes (uuid TEXT NOT NULL PRIMARY KEY, until INTEGER NOT NULL) STRICT;
+    CREATE TABLE last_seen (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL) STRICT;
     CREATE TABLE bans (
-        uuid TEXT PRIMARY KEY,
+        uuid TEXT NOT NULL PRIMARY KEY,
         reason TEXT NOT NULL,
         officer INTEGER NOT NULL,
         at INTEGER NOT NULL,
         until INTEGER
-    );
-    CREATE TABLE waitlist (place INTEGER PRIMARY KEY, member INTEGER NOT NULL);
+    ) STRICT;
+    CREATE TABLE waitlist (place INTEGER PRIMARY KEY, member INTEGER NOT NULL) STRICT;
     CREATE TABLE sign_up (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         channel INTEGER NOT NULL,
         message INTEGER NOT NULL
-    );
+    ) STRICT;
     CREATE TABLE offers (
         member INTEGER PRIMARY KEY,
         uuid TEXT NOT NULL,
         until INTEGER NOT NULL,
         dm_channel INTEGER,
         dm_message INTEGER
-    );
+    ) STRICT;
     CREATE TABLE motd_schedule (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         lines TEXT NOT NULL,
@@ -82,14 +82,14 @@ const MIGRATIONS: &[&str] = &["
         end_at INTEGER,
         officer INTEGER NOT NULL,
         previous TEXT
-    );
+    ) STRICT;
     CREATE TABLE inactivity (
         member INTEGER PRIMARY KEY,
         reason TEXT NOT NULL,
         until INTEGER NOT NULL
-    );
-    CREATE TABLE limit_uses (officer INTEGER NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL);
-    CREATE TABLE join_dates (uuid TEXT PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER);
+    ) STRICT;
+    CREATE TABLE limit_uses (officer INTEGER NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+    CREATE TABLE join_dates (uuid TEXT NOT NULL PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER) STRICT;
     CREATE TABLE departures (
         uuid TEXT NOT NULL,
         at INTEGER NOT NULL,
@@ -97,37 +97,37 @@ const MIGRATIONS: &[&str] = &["
         officer INTEGER,
         kicker TEXT,
         reason TEXT
-    );
+    ) STRICT;
     CREATE TABLE approvals (
         channel INTEGER NOT NULL,
         message INTEGER NOT NULL,
         officer INTEGER NOT NULL,
         command TEXT NOT NULL,
         player_uuid TEXT
-    );
-    CREATE TABLE player_names (uuid TEXT PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL);
-    CREATE TABLE role_permissions (role INTEGER NOT NULL UNIQUE, rank_ceiling TEXT);
+    ) STRICT;
+    CREATE TABLE player_names (uuid TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL) STRICT;
+    CREATE TABLE role_permissions (role INTEGER PRIMARY KEY, rank_ceiling TEXT, place INTEGER NOT NULL) STRICT;
     CREATE TABLE role_commands (
         role INTEGER NOT NULL,
         command TEXT NOT NULL,
         PRIMARY KEY (role, command)
-    );
+    ) STRICT;
     CREATE TABLE given_join_roles (
         uuid TEXT NOT NULL,
         role INTEGER NOT NULL,
         PRIMARY KEY (uuid, role)
-    );
-    CREATE TABLE rank_rules (rank TEXT PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER);
-    CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);
+    ) STRICT;
+    CREATE TABLE rank_rules (rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER) STRICT;
+    CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT;
     CREATE TABLE invites (
-        uuid TEXT PRIMARY KEY,
+        uuid TEXT NOT NULL PRIMARY KEY,
         officer INTEGER NOT NULL,
         rank TEXT,
         until INTEGER NOT NULL
-    );
-    CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL);
-    CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1));
-    CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL);
+    ) STRICT;
+    CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
+    CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
+    CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT;
 "];
 
 #[derive(Clone)]
@@ -395,5 +395,7 @@ mod database_tests;
 mod link_tests;
 #[cfg(test)]
 mod player_tests;
+#[cfg(test)]
+mod schema_tests;
 #[cfg(test)]
 mod tests;
