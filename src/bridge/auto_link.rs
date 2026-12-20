@@ -7,7 +7,7 @@ use super::commands::{self, Level};
 use super::lookups::{KeyState, Question};
 use super::{
     Action, Block, Card, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Part,
-    PlayerUuid, Press, Response, Style,
+    PlayerUuid, Press, Requester, Response, Style,
 };
 
 // Members set their Discord name on the profile at any time, so a profile without a match
@@ -352,6 +352,7 @@ impl Core {
                 )),
             }];
         }
-        self.unlink(press.user, Level::Everyone, None, press.interaction, now)
+        let requester = Requester::press(press.interaction);
+        self.unlink(press.user, Level::Everyone, None, requester, now)
     }
 }

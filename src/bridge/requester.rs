@@ -2,21 +2,23 @@ use std::time::Instant;
 
 use super::{Action, Card, Chat, Core, Interaction, MessageRef, Response};
 
-// Who asked for a member command, which decides where each form of its answer goes. A command
-// gives its answer here and never asks who asked.
+// Who asked for a command, which decides where each form of its answer goes. A command gives its
+// answer here and never asks who asked.
+#[derive(Clone)]
 pub(super) struct Requester(Origin);
 
+#[derive(Clone)]
 enum Origin {
     // A player in guild chat or officer chat.
     Game(Chat),
     // A member with the prefix in a bridge channel, whose message a card replies to.
     Prefix(Chat, MessageRef),
-    // A slash command, with the paired chat of a bridge channel. A deferred one already has its
-    // first response, so the answer edits it.
+    // A slash command, with the paired chat of a bridge channel, or a press. One that has its
+    // first response, deferred or not, gets the answer as an edit of it.
     Slash {
         interaction: Interaction,
         chat: Option<Chat>,
-        deferred: bool,
+        responded: bool,
     },
 }
 
@@ -84,37 +86,49 @@ impl Requester {
         Self(Origin::Slash {
             interaction,
             chat,
-            deferred: false,
+            responded: false,
         })
+    }
+
+    // A press answers as a slash command from outside the bridge channels does.
+    pub(super) fn press(interaction: Interaction) -> Self {
+        Self::slash(interaction, None)
     }
 
     // The answer comes later, so a slash command gets a deferred response now, which the answer
     // then edits. Only the member sees a private one.
     pub(super) fn waits(self, private: bool) -> (Option<Action>, Requester) {
-        match self.0 {
+        let wait = match &self.0 {
             Origin::Slash {
                 interaction,
+                responded: false,
+                ..
+            } => Some(Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Deferred { ephemeral: private },
+            }),
+            _ => None,
+        };
+        (wait, self.responded())
+    }
+
+    fn responded(self) -> Self {
+        match self.0 {
+            Origin::Slash {
+                interaction, chat, ..
+            } => Self(Origin::Slash {
+                interaction,
                 chat,
-                deferred: false,
-            } => (
-                Some(Action::Respond {
-                    interaction: interaction.clone(),
-                    response: Response::Deferred { ephemeral: private },
-                }),
-                Self(Origin::Slash {
-                    interaction,
-                    chat,
-                    deferred: true,
-                }),
-            ),
-            origin => (None, Self(origin)),
+                responded: true,
+            }),
+            origin => Self(origin),
         }
     }
 
-    // A command on Discord only, whose own flow answers the interaction, such as a link code.
-    pub(super) fn into_interaction(self) -> Option<Interaction> {
-        match self.0 {
-            Origin::Slash { interaction, .. } => Some(interaction),
+    // Discord's interaction token is a secret, which only a slash command or a press has.
+    pub(super) fn token(&self) -> Option<&str> {
+        match &self.0 {
+            Origin::Slash { interaction, .. } => Some(&interaction.token),
             Origin::Game(_) | Origin::Prefix(..) => None,
         }
     }
@@ -157,7 +171,7 @@ impl Core {
             Origin::Slash {
                 interaction,
                 chat,
-                deferred,
+                responded,
             } => {
                 if !private && let Some(line) = line {
                     self.answer_in_game(chat, line);
@@ -165,7 +179,7 @@ impl Core {
                 let Some(card) = card else {
                     return vec![];
                 };
-                vec![match (deferred, private) {
+                vec![match (responded, private) {
                     (true, _) => Action::EditResponse { interaction, card },
                     (false, true) => Action::Respond {
                         interaction,
@@ -178,6 +192,18 @@ impl Core {
                 }]
             }
         }
+    }
+
+    // The answer now, and the requester whose next answer replaces it, such as the card of a
+    // link code, which the use of the code replaces.
+    pub(super) fn answer_kept(
+        &mut self,
+        requester: Requester,
+        answer: CommandAnswer,
+        now: Instant,
+    ) -> (Vec<Action>, Requester) {
+        let later = requester.clone().responded();
+        (self.answer(requester, answer, now), later)
     }
 
     fn answer_line(&mut self, chat: Chat, line: Option<String>, now: Instant) -> Vec<Action> {
