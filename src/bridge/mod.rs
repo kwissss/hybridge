@@ -203,6 +203,7 @@ use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
+pub use setup::Recommended;
 pub use setup_marks::SetupMark;
 use setup_marks::SetupMarks;
 use shown_guild::ShownGuild;
@@ -252,6 +253,7 @@ pub struct Core {
     logout_reply: Option<officer_replies::Reply>,
     // The private replies to the presses of Log in, with the time of each press.
     login_replies: Vec<(Requester, Instant)>,
+    recommended_pressed: Vec<Recommended>,
     fetches: FetchQueue,
     lookups: Lookups,
     lookup_commands: LookupCommands,
@@ -321,6 +323,7 @@ impl Core {
             skyblock_version,
             been_in_guild,
             bridge_server,
+            recommended_pressed,
             history,
         } = kept;
         Self {
@@ -360,6 +363,7 @@ impl Core {
             started: None,
             logout_reply: None,
             login_replies: Vec::new(),
+            recommended_pressed,
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),

@@ -8,12 +8,16 @@ use super::panel_lists::members_list;
 use super::setup_marks::marks_listed;
 use super::*;
 
-// A fresh install with the setup marks uploaded and no guild channel, which an admin picks on the
-// checklist.
+// A fresh install with the setup marks uploaded, a login link, and no guild channel, which an
+// admin picks on the checklist, and no log channel, which the Recommended list offers.
 pub(crate) fn setup_checklist() -> Panel {
-    let mut core = core_from(settings().with_guild_channel(None));
+    let mut core = core_from(settings().with_guild_channel(None).with_log_channel(None));
     let now = Instant::now();
     core.handle(marks_listed(), now);
+    core.handle(
+        Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
+        now,
+    );
     open(&mut core, now)
 }
 

@@ -4,7 +4,7 @@ use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
 use crate::bridge::{
     Ban, DailyLimit, InactivityNotice, LimitUse, MessageRef, MotdSchedule, Offer, PendingApproval,
-    RankRule, RolePermissions, WaitlistState,
+    RankRule, Recommended, RolePermissions, WaitlistState,
 };
 
 // Each test gets its own folder, so the tests can run at the same time.
@@ -327,6 +327,19 @@ fn that_the_bridge_account_was_in_a_guild_survives_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert!(kept(&store).been_in_guild);
+}
+
+#[test]
+fn the_pressed_recommended_items_survive_a_restart() {
+    let folder = Folder::new("recommended-pressed");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).recommended_pressed, []);
+    save(&store, Part::RecommendedPressed(vec![Recommended::ApiKey]));
+    let pressed = vec![Recommended::OfficerRoles, Recommended::ApiKey];
+    save(&store, Part::RecommendedPressed(pressed.clone()));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).recommended_pressed, pressed);
 }
 
 #[test]

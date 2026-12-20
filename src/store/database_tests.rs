@@ -209,6 +209,7 @@ fn a_failed_read_stops_the_start() {
         "skyblock_version",
         "been_in_guild",
         "bridge_server",
+        "recommended_pressed",
         "history",
     ];
     for table in tables {
