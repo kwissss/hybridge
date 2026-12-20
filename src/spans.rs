@@ -5,8 +5,9 @@ use opentelemetry::trace::{SpanContext, TraceContextExt, TraceId};
 use tracing::field::Empty;
 use tracing::{Span, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
+use twilight_model::application::interaction::InteractionType;
 
-use crate::bridge::{Action, Event, Fetch, Post, TraceNote};
+use crate::bridge::{Action, Event, Fetch, Post, PressKind, TraceNote};
 use crate::instruments::{action_name, side_name};
 
 // The attributes of an event or action span. They hold IDs, counts, and fixed names, never an
@@ -18,7 +19,7 @@ pub type Fields = Vec<(&'static str, String)>;
 
 pub fn event_fields(event: &Event) -> Fields {
     let mut fields = Fields::new();
-    crate::discord::interaction_fields(event, &mut fields);
+    interaction_fields(event, &mut fields);
     match event {
         Event::Connected(side) | Event::Disconnected(side) => {
             fields.push(("hybridge.side", side_name(*side).into()));
@@ -38,6 +39,37 @@ pub fn event_fields(event: &Event) -> Fields {
         _ => {}
     }
     fields
+}
+
+// The ID is text, because a trace viewer in a browser rounds a number above 2^53.
+fn interaction_fields(event: &Event, fields: &mut Fields) {
+    let (interaction, kind, control) = match event {
+        Event::SlashCommand(command) => (
+            &command.interaction,
+            InteractionType::ApplicationCommand,
+            command.name.as_str(),
+        ),
+        Event::Autocomplete(autocomplete) => (
+            &autocomplete.interaction,
+            InteractionType::ApplicationCommandAutocomplete,
+            autocomplete.command.as_str(),
+        ),
+        Event::Press(press) => (
+            &press.interaction,
+            match press.kind {
+                PressKind::Control => InteractionType::MessageComponent,
+                PressKind::Form => InteractionType::ModalSubmit,
+            },
+            press.control.as_str(),
+        ),
+        _ => return,
+    };
+    fields.push((
+        "hybridge.discord.interaction.id",
+        interaction.id.to_string(),
+    ));
+    fields.push(("hybridge.discord.interaction.kind", kind.kind().into()));
+    fields.push(("hybridge.discord.interaction.control", control.into()));
 }
 
 // The span must declare each field that it records. The cause is the span that sent a follow-up
