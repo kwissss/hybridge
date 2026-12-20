@@ -1,4 +1,4 @@
-FROM rust:1.100.1-alpine@sha256:b8769b1979dc43609b76fbdedeef1cf9eab05958d18dea18cf8a73e6f50a4ba8 AS build
+FROM rust:1.100.1-alpine@sha256:1906bb6dd3d6de828a5b0707f06fb35c1f1de4e79c3bceb0193df54e7caa6d32 AS build
 WORKDIR /src
 RUN mkdir -p /dirs/config
 # The dependencies and the emoji images build in their own layer, which stays
