@@ -210,7 +210,7 @@ The place where an answer of Hypixel starts or ends, which Hypixel shows with a 
 _Avoid_: Frame line, separator
 
 **Guild command in flight**:
-A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. Each one has an owner, such as an officer's reply, an audit entry, the purge, an offer, or a boop, which gets one outcome: answered, failed, or no answer after 10 seconds. A guild read has no owner, and its kind takes the answer. In the code, the `Runner` keeps them.
+A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. A guild read takes a framed answer. Every other one takes one reply, which also takes its usual way, as the other lines do. Its kind knows its game line, how it reads the reply, the guild permission that a refusal shows the bridge account's rank lacks, and what its outcome feeds, such as an officer's reply, an audit entry, the purge, an offer, the MOTD save, or a boop. The outcome comes once: answered, failed, refused for a permission, or no answer after 10 seconds. In the code, such a kind is a `GuildCommand`, and the `Runner` keeps all the commands in flight.
 _Avoid_: Waiter, pending command
 
 **Guild read**:

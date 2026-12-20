@@ -1,14 +1,13 @@
-use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
+use super::audit_entries::OwnAudited;
 use super::cards::{RED, YELLOW, alert};
-use super::commands::guild::{ACCEPT, INVITE, KICK};
+use super::commands::guild::{ACCEPT, KICK};
 use super::directory::{Player, Unknown, Waiting};
 use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
 use super::join_cards::JoinCheck;
 use super::lookups::{Asking, Question};
-use super::runner::Owner;
 use super::{Action, AlertKind, Chat, Core, PlayerUuid, in_game};
 
 // The placeholder in the welcome template for the name of the player who joined.
@@ -181,13 +180,14 @@ impl Core {
             ));
             return actions;
         }
-        let owner = Owner::Audit {
+        self.run_in_game(OwnAudited {
+            definition: &KICK,
+            line: self.guild_line(&KICK, player, &ban.reason),
             titles: (KICK.title, "Member kicked"),
             player: player.into(),
             uuid: Some(ban.uuid),
             reason: format!("Banned: {}", OutsideText::from(&ban.reason)),
-        };
-        self.run_on_own(&KICK, player, &ban.reason, owner);
+        });
         let text = format!(
             "{} joined the guild but is banned, so Hybridge kicks them. Reason: {}",
             OutsideText::from(player),
@@ -273,22 +273,15 @@ impl Core {
         vec![]
     }
 
-    pub(super) fn invite_on_own(&mut self, player: &str, member: NonZeroU64) {
-        let owner = Owner::Offer {
-            player: player.into(),
-            member,
-        };
-        self.run_on_own(&INVITE, player, "", owner);
-    }
-
     fn accept_on_own(&mut self, player: &str, uuid: PlayerUuid, reason: String) {
-        let owner = Owner::Audit {
+        self.run_in_game(OwnAudited {
+            definition: &ACCEPT,
+            line: self.guild_line(&ACCEPT, player, ""),
             titles: ("Auto-accept", "Join request accepted"),
             player: player.into(),
             uuid: Some(uuid),
             reason,
-        };
-        self.run_on_own(&ACCEPT, player, "", owner);
+        });
     }
 
     fn not_taken(

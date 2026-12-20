@@ -5,10 +5,12 @@ use std::time::{Duration, Instant};
 use super::audit_entries::moderation_entry;
 use super::discord_text::OutsideText;
 
+use super::chat_line::ClassifiedLine;
 use super::commands::guild;
 use super::directory::Player;
+use super::game_permissions::GamePermission;
 use super::officer_actions::{Lookup, OfficerAction, Work};
-use super::runner::{Outcome, Owner};
+use super::runner::{GuildCommand, Outcome, entry_reply};
 use super::{Action, Core, Part, PlayerUuid, Rank};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,
@@ -119,45 +121,84 @@ impl Core {
             return Some((None, self.save_invites(now)));
         }
         if let Some(rank) = &invite.rank {
-            let owner = Owner::InviteRank {
+            self.run_in_game(InviteRank {
+                line: self.guild_line(&guild::SETRANK, player, rank.as_str()),
                 player: player.into(),
                 uuid,
                 officer: invite.officer,
                 rank: rank.clone(),
-            };
-            self.run_on_own(&guild::SETRANK, player, rank.as_str(), owner);
+            });
         }
         Some((Some(invite), self.save_invites(now)))
     }
 }
 
-// A failed rank leaves the player at the guild's default rank, which an officer fixes by
-// hand.
-pub(super) fn invite_rank_audit(
+// The rank of an officer's invite, once the player joined.
+struct InviteRank {
+    line: String,
     player: String,
     uuid: PlayerUuid,
     officer: NonZeroU64,
-    rank: &Rank,
-    outcome: Outcome,
-) -> Action {
-    let given = matches!(outcome, Outcome::Answered(_));
-    let (mut reply, color) = outcome.reply();
-    let title = match given {
-        true => "Rank changed",
-        false => {
-            reply = format!(
-                "{} {player} keeps the guild's default rank. Give {} with /setrank.",
-                reply.plain(),
-                rank.as_str()
-            )
-            .into();
-            guild::SETRANK.title
-        }
-    };
-    let facts = [
-        ("Player", OutsideText::from(&player).to_string()),
-        ("Invited by", format!("<@{officer}>")),
-        ("Rank", rank.to_string()),
-    ];
-    moderation_entry(title, &reply.to_string(), color, Some(uuid), &facts)
+    rank: Rank,
+}
+
+impl GuildCommand for InviteRank {
+    fn line(&self) -> String {
+        self.line.clone()
+    }
+
+    fn kind(&self) -> &'static str {
+        guild::of(&guild::SETRANK).kind
+    }
+
+    fn read(
+        &self,
+        line: &ClassifiedLine,
+        account: Option<&str>,
+        own_join: bool,
+    ) -> Option<Outcome> {
+        entry_reply(&guild::SETRANK, &self.player, line, account, own_join)
+    }
+
+    fn permission(&self) -> Option<GamePermission> {
+        guild::of(&guild::SETRANK).permission
+    }
+
+    // A failed rank leaves the player at the guild's default rank, which an officer fixes by
+    // hand.
+    fn answered(self: Box<Self>, _: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
+        let Self {
+            player,
+            uuid,
+            officer,
+            rank,
+            ..
+        } = *self;
+        let given = matches!(outcome, Outcome::Answered(_));
+        let (mut reply, color) = outcome.reply();
+        let title = match given {
+            true => "Rank changed",
+            false => {
+                reply = format!(
+                    "{} {player} keeps the guild's default rank. Give {} with /setrank.",
+                    reply.plain(),
+                    rank.as_str()
+                )
+                .into();
+                guild::SETRANK.title
+            }
+        };
+        let facts = [
+            ("Player", OutsideText::from(&player).to_string()),
+            ("Invited by", format!("<@{officer}>")),
+            ("Rank", rank.to_string()),
+        ];
+        vec![moderation_entry(
+            title,
+            &reply.to_string(),
+            color,
+            Some(uuid),
+            &facts,
+        )]
+    }
 }

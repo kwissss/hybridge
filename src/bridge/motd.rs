@@ -6,8 +6,9 @@ use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, ClassifiedLine, MotdReply};
 use super::commands::replies;
 use super::discord_text::OutsideText;
+use super::game_permissions::GamePermission;
 use super::guild_reads::{Answer, GuildRead};
-use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
+use super::runner::{GuildCommand, NO_ANSWER, Outcome};
 use super::{Action, Card, Core, MotdSchedule, in_game};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".
@@ -128,11 +129,15 @@ impl Step {
         }
     }
 
-    fn reader(&self) -> Reader {
-        Reader::Motd(match self {
+    fn in_game(&self) -> MotdStep {
+        let reply = match self {
             Step::Clear => MotdReply::Cleared,
             Step::Set(..) | Step::Add(..) => MotdReply::LineSet,
-        })
+        };
+        MotdStep {
+            line: self.line(),
+            reply,
+        }
     }
 
     fn apply(&self, lines: &mut Vec<String>) {
@@ -144,19 +149,44 @@ impl Step {
     }
 }
 
-pub(super) fn read_reply(wanted: MotdReply, line: &ClassifiedLine) -> Option<Outcome> {
-    chat_line::motd_replies(line).find_map(|(part, reply)| {
-        if reply == Some(wanted) {
-            return Some(Outcome::Answered(part.into()));
-        }
-        if part.contains(':') || !replies::rejects(part) {
-            None
-        } else if replies::lacks_permission(part) {
-            Some(Outcome::Forbidden(part.into()))
-        } else {
-            Some(Outcome::Failed(part.into()))
-        }
-    })
+// The oldest step of the MOTD save, whose outcome the save takes.
+struct MotdStep {
+    line: String,
+    reply: MotdReply,
+}
+
+impl GuildCommand for MotdStep {
+    fn line(&self) -> String {
+        self.line.clone()
+    }
+
+    fn kind(&self) -> &'static str {
+        "g motd"
+    }
+
+    // A MOTD line can hold a colon, so the reply is read without the colon rule for chat.
+    fn read(&self, line: &ClassifiedLine, _: Option<&str>, _: bool) -> Option<Outcome> {
+        chat_line::motd_replies(line).find_map(|(part, reply)| {
+            if reply == Some(self.reply) {
+                return Some(Outcome::Answered(part.into()));
+            }
+            if part.contains(':') || !replies::rejects(part) {
+                None
+            } else if replies::lacks_permission(part) {
+                Some(Outcome::Forbidden(part.into()))
+            } else {
+                Some(Outcome::Failed(part.into()))
+            }
+        })
+    }
+
+    fn permission(&self) -> Option<GamePermission> {
+        Some(GamePermission::ModifyMotd)
+    }
+
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
+        core.motd_step_answered(outcome)
+    }
 }
 
 // Hypixel has no command that removes or moves one line, so such a change writes every line.
@@ -323,13 +353,12 @@ impl Core {
 
     fn next_motd_step(&mut self) {
         if let Some(step) = self.motd.save.as_ref().and_then(|save| save.steps.front()) {
-            let (line, reader) = (step.line(), step.reader());
-            self.run_in_game(line, reader, Owner::MotdStep);
+            self.run_in_game(step.in_game());
         }
     }
 
     // Hypixel answers in order, so the outcome is the save's oldest step's.
-    pub(super) fn motd_step_answered(&mut self, outcome: Outcome) -> Vec<Action> {
+    fn motd_step_answered(&mut self, outcome: Outcome) -> Vec<Action> {
         // The schedule waits for the permission, as it does when a read of the permissions lacks
         // it.
         if matches!(outcome, Outcome::Forbidden(_))

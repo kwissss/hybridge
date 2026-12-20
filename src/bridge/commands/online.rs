@@ -53,23 +53,19 @@ fn online(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
         return core.fail_online(requester, NOT_CONNECTED, now);
     }
     let (wait, requester) = requester.waits(false);
-    let asked = (requester, OnlineOptions::from_arguments(&arguments));
-    match core.read_in_flight::<OnlineRead>() {
-        Some(read) => read.requesters.push(asked),
-        None => core.read_in_game(OnlineRead {
-            requesters: vec![asked],
-        }),
+    if core.online_asked.is_empty() {
+        core.read_in_game(OnlineRead);
     }
+    let asked = (requester, OnlineOptions::from_arguments(&arguments));
+    core.online_asked.push(asked);
     wait.into_iter().collect()
 }
 
 // A member who asked for the online list, and how.
-type Asked = (Requester, OnlineOptions);
+pub(in crate::bridge) type Asked = (Requester, OnlineOptions);
 
-// The read of /g online, with each member who asked.
-struct OnlineRead {
-    requesters: Vec<Asked>,
-}
+// The read of /g online, which answers each member in `online_asked`.
+struct OnlineRead;
 
 impl GuildRead for OnlineRead {
     fn line(&self) -> String {
@@ -100,7 +96,8 @@ impl GuildRead for OnlineRead {
         answer: Option<Answer>,
         now: Instant,
     ) -> Vec<Action> {
-        core.online_answered(self.requesters, answer, now)
+        let requesters = std::mem::take(&mut core.online_asked);
+        core.online_answered(requesters, answer, now)
     }
 }
 

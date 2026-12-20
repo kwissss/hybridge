@@ -8,7 +8,6 @@ use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
 use super::officer_actions::{Asker, Lookup, Officer, OfficerAction, Via, Work};
 use super::officer_replies::Reply;
-use super::runner::Owner;
 use super::shown_name::ShownName;
 use super::{Action, Core};
 
@@ -175,19 +174,8 @@ impl Core {
 
     fn run_guild_command(&mut self, mut action: OfficerAction, reply: Reply) -> Vec<Action> {
         let (running, reply) = reply.runs_in_game(&action);
-        let purge = matches!(reply, Reply::Purge);
         action.reply = Some(reply);
-        let (Work::InGame(line) | Work::Invite { line, .. }) = &action.work else {
-            unreachable!("only a guild command runs in the game")
-        };
-        let (line, reader) = (line.clone(), action.reader());
-        // The purge hears each outcome itself.
-        let owner = if purge {
-            Owner::Purge(action)
-        } else {
-            Owner::Officer(action)
-        };
-        self.run_in_game(line, reader, owner);
+        self.run_in_game(action);
         running.into_iter().collect()
     }
 
