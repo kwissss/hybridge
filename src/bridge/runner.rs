@@ -7,7 +7,7 @@ use super::commands::moderation::Credit;
 use super::commands::{Definition, guild, replies};
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
-use super::guild_reads::{Answer, Framed, GuildRead};
+use super::guild_reads::{Framed, GuildRead};
 use super::{Action, Core};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
@@ -153,20 +153,22 @@ impl Work {
         matches!(self, Work::Read { .. })
     }
 
-    // A wait that ran out leaves no outcome.
-    fn settled(self) -> Settled {
+    // With the credit for the line that settled a command. A wait that ran out leaves no
+    // outcome.
+    fn settle(self, core: &mut Core, now: Instant) -> (Vec<Action>, Option<Credit>) {
         match self {
             Work::Command { command, outcome } => {
-                Settled::Command(command, outcome.unwrap_or(Outcome::NoAnswer))
+                let outcome = outcome.unwrap_or(Outcome::NoAnswer);
+                let credit = command.credit(&outcome);
+                if let (Some(permission), Outcome::Forbidden(_)) = (command.permission(), &outcome)
+                {
+                    core.forbidden_in_game(permission, now);
+                }
+                (command.answered(core, outcome, now), credit)
             }
-            Work::Read { read, framed } => Settled::Read(read, framed.answer()),
+            Work::Read { read, framed } => (read.answered(core, framed.answer(), now), None),
         }
     }
-}
-
-enum Settled {
-    Command(Box<dyn GuildCommand>, Outcome),
-    Read(Box<dyn GuildRead>, Option<Answer>),
 }
 
 // Hypixel answers guild commands in order, so a line goes to the first command that went out
@@ -178,7 +180,7 @@ pub(super) struct Runner {
 
 struct Taken {
     // With the time that the line went out.
-    settled: Option<(Instant, Settled)>,
+    settled: Option<(Instant, Work)>,
     used_up: bool,
 }
 
@@ -206,19 +208,19 @@ impl Runner {
         let used_up = self.entries[index].work.swallows();
         let settled = done.then(|| {
             let entry = self.entries.remove(index).expect("the entry read the line");
-            (sent, entry.work.settled())
+            (sent, entry.work)
         });
         Some(Taken { settled, used_up })
     }
 
     // With the time that each line went out.
-    fn expired(&mut self, now: Instant) -> Vec<(Instant, Settled)> {
+    fn expired(&mut self, now: Instant) -> Vec<(Instant, Work)> {
         let (late, waiting): (VecDeque<Entry>, _) = std::mem::take(&mut self.entries)
             .into_iter()
             .partition(|entry| entry.sent.is_some_and(|sent| now >= sent + REPLY_TIMEOUT));
         self.entries = waiting;
         late.into_iter()
-            .filter_map(|entry| Some((entry.sent?, entry.work.settled())))
+            .filter_map(|entry| Some((entry.sent?, entry.work)))
             .collect()
     }
 
@@ -296,15 +298,7 @@ impl Core {
         })?;
         let (sent, settled) = taken.settled.unzip();
         let (mut actions, credit) = match settled {
-            Some(Settled::Command(command, outcome)) => {
-                let credit = command.credit(&outcome);
-                if let (Some(permission), Outcome::Forbidden(_)) = (command.permission(), &outcome)
-                {
-                    self.forbidden_in_game(permission, now);
-                }
-                (command.answered(self, outcome, now), credit)
-            }
-            Some(settled) => (self.settle(settled, now), None),
+            Some(work) => work.settle(self, now),
             None => (vec![], None),
         };
         self.trace.ended.extend(sent);
@@ -316,17 +310,10 @@ impl Core {
 
     pub(super) fn in_flight_expired(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (sent, settled) in self.runner.expired(now) {
-            actions.extend(self.settle(settled, now));
+        for (sent, work) in self.runner.expired(now) {
+            actions.extend(work.settle(self, now).0);
             self.trace.ended.push(sent);
         }
         actions
-    }
-
-    fn settle(&mut self, settled: Settled, now: Instant) -> Vec<Action> {
-        match settled {
-            Settled::Command(command, outcome) => command.answered(self, outcome, now),
-            Settled::Read(read, answer) => read.answered(self, answer, now),
-        }
     }
 }
