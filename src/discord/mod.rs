@@ -427,3 +427,6 @@ fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> D
         bot: user.bot || webhook,
     }
 }
+
+#[cfg(test)]
+mod render_tests;

@@ -108,6 +108,7 @@ mod rank_limits;
 mod rank_picker;
 mod rank_reach;
 mod relay_counts;
+pub(crate) mod render_samples;
 mod restarts;
 mod returning_players;
 mod roles;

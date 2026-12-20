@@ -93,7 +93,7 @@ fn press(core: &mut Core, id: &str, now: Instant, token: &str) -> Panel {
 // A list of `count` rows on its first page, and the time to press on.
 type List = fn(usize) -> (Core, Instant, Panel);
 
-fn members_list(count: usize) -> (Core, Instant, Panel) {
+pub(super) fn members_list(count: usize) -> (Core, Instant, Panel) {
     let (mut core, now) = ready_core_with(seen(count));
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);

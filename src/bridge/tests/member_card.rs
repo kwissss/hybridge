@@ -10,7 +10,7 @@ pub(super) fn page_open() -> (Core, Instant) {
     page_open_with(Vec::new(), Vec::new())
 }
 
-fn page_open_with(
+pub(super) fn page_open_with(
     inactivity_notices: Vec<InactivityNotice>,
     role_permissions: Vec<RolePermissions>,
 ) -> (Core, Instant) {
@@ -274,7 +274,7 @@ fn picking_a_member_whom_the_directory_does_not_know_opens_no_card() {
     );
 }
 
-fn card_picked(core: &mut Core, value: &str, roles: &[u64], now: Instant) -> Panel {
+pub(super) fn card_picked(core: &mut Core, value: &str, roles: &[u64], now: Instant) -> Panel {
     let pick = super::panel::member_press(
         &format!("cfg:{}:members:card", super::panel::PANEL),
         &[value],
@@ -324,7 +324,7 @@ fn a_viewer_without_an_officer_role_sees_every_button_grey() {
     assert_eq!(grey(&card), (vec![], None));
 }
 
-const KICKER_ROLE: u64 = 55;
+pub(super) const KICKER_ROLE: u64 = 55;
 
 #[test]
 fn a_role_with_a_command_permission_turns_on_that_button() {
@@ -451,7 +451,7 @@ fn relisted(core: &mut Core, rows: Vec<Event>, now: Instant) -> Instant {
 }
 
 // The bridge account is an Officer under Bob, the Guild Master.
-fn account_an_officer(core: &mut Core, now: Instant) -> Instant {
+pub(super) fn account_an_officer(core: &mut Core, now: Instant) -> Instant {
     let rows = vec![
         line("                             -- Guild Master --"),
         listed("[MVP+] Bob ●  ", &[false]),

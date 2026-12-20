@@ -1,0 +1,175 @@
+use twilight_model::channel::message::component::Component;
+
+use super::card;
+use super::panel_components::components;
+use crate::bridge::tests::render_samples;
+use crate::bridge::{Card, CardHead, Panel, component_count};
+use crate::heads::Head;
+
+// Discord's limits for a message with layout components, from its component reference.
+const COMPONENTS: usize = 40;
+const TEXT: usize = 4000;
+const CUSTOM_ID: usize = 100;
+const BUTTON_LABEL: usize = 80;
+const BUTTONS_IN_A_ROW: usize = 5;
+const MENU_OPTIONS: usize = 25;
+const PLACEHOLDER: usize = 150;
+const OPTION_TEXT: usize = 100;
+const TEXTS_IN_A_SECTION: usize = 3;
+
+// The snapshots live outside src/, which holds code only.
+fn snapshot(name: &str, components: &[Component]) {
+    let mut settings = insta::Settings::clone_current();
+    settings.set_snapshot_path("../../snapshots");
+    settings.bind(|| insta::assert_json_snapshot!(name, components));
+}
+
+// The head as the adapter has it once the cached file of the player's head is read.
+fn drawn(card: &Card) -> Vec<Component> {
+    let head = match &card.head {
+        Some(CardHead::Thumbnail(_)) => Head::File(Vec::new()),
+        Some(CardHead::Picture(url)) => Head::Url(url.clone()),
+        None => Head::Missing,
+    };
+    card::components(card, &head, true)
+}
+
+// Every component counts toward Discord's limit, also one inside a container or a section.
+fn count(components: &[Component]) -> usize {
+    components
+        .iter()
+        .map(|component| {
+            1 + match component {
+                Component::Container(container) => count(&container.components),
+                Component::Section(section) => {
+                    count(&section.components) + count(std::slice::from_ref(&section.accessory))
+                }
+                Component::ActionRow(row) => count(&row.components),
+                _ => 0,
+            }
+        })
+        .sum()
+}
+
+fn text_length(components: &[Component]) -> usize {
+    components
+        .iter()
+        .map(|component| match component {
+            Component::Container(container) => text_length(&container.components),
+            Component::Section(section) => text_length(&section.components),
+            Component::TextDisplay(text) => text.content.chars().count(),
+            _ => 0,
+        })
+        .sum()
+}
+
+fn check_custom_id(id: &str) {
+    let length = id.chars().count();
+    assert!((1..=CUSTOM_ID).contains(&length), "custom_id {id:?}");
+}
+
+fn check_controls(components: &[Component]) {
+    for component in components {
+        match component {
+            Component::Container(container) => check_controls(&container.components),
+            Component::Section(section) => {
+                let texts = section.components.len();
+                assert!((1..=TEXTS_IN_A_SECTION).contains(&texts), "{section:?}");
+                check_controls(std::slice::from_ref(&section.accessory));
+            }
+            Component::ActionRow(row) => {
+                let menus = row
+                    .components
+                    .iter()
+                    .filter(|inner| matches!(inner, Component::SelectMenu(_)))
+                    .count();
+                let fits = match menus {
+                    0 => row.components.len() <= BUTTONS_IN_A_ROW,
+                    _ => row.components.len() == 1,
+                };
+                assert!(fits, "{row:?}");
+                check_controls(&row.components);
+            }
+            Component::Button(button) => {
+                check_custom_id(button.custom_id.as_deref().unwrap_or_default());
+                let label = button.label.as_deref().unwrap_or_default();
+                assert!(label.chars().count() <= BUTTON_LABEL, "label {label:?}");
+            }
+            Component::SelectMenu(menu) => {
+                check_custom_id(&menu.custom_id);
+                let placeholder = menu.placeholder.as_deref().unwrap_or_default();
+                assert!(
+                    placeholder.chars().count() <= PLACEHOLDER,
+                    "{placeholder:?}"
+                );
+                let options = menu.options.as_deref().unwrap_or_default();
+                assert!(options.len() <= MENU_OPTIONS, "{menu:?}");
+                for option in options {
+                    assert!(option.label.chars().count() <= OPTION_TEXT, "{option:?}");
+                    assert!(option.value.chars().count() <= OPTION_TEXT, "{option:?}");
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn check_limits(components: &[Component]) {
+    assert!(count(components) <= COMPONENTS, "{}", count(components));
+    assert!(
+        text_length(components) <= TEXT,
+        "{}",
+        text_length(components)
+    );
+    check_controls(components);
+}
+
+// The core holds a page to the limit with its own count, so that count must match the drawing.
+fn check_panel(name: &str, panel: &Panel) {
+    let drawn = components(panel);
+    check_limits(&drawn);
+    assert_eq!(component_count(panel), count(&drawn), "{name}");
+    snapshot(name, &drawn);
+}
+
+fn check_card(name: &str, card: &Card) {
+    let drawn = drawn(card);
+    check_limits(&drawn);
+    snapshot(name, &drawn);
+}
+
+#[test]
+fn the_setup_checklist_shows_its_marks_and_the_channel_menu() {
+    check_panel("setup_checklist", &render_samples::setup_checklist());
+}
+
+#[test]
+fn a_member_card_shows_grey_buttons_and_the_reasons_under_them() {
+    check_panel(
+        "member_card_grey_buttons",
+        &render_samples::member_card_with_grey_buttons(),
+    );
+}
+
+#[test]
+fn a_long_list_shows_its_first_page_and_the_paging_buttons() {
+    check_panel("paged_member_list", &render_samples::paged_member_list());
+}
+
+#[test]
+fn a_confirmation_shows_its_question_and_buttons() {
+    check_card(
+        "logout_confirmation",
+        &render_samples::logout_confirmation(),
+    );
+}
+
+#[test]
+fn a_list_near_the_text_limit_stays_within_it() {
+    check_card("long_member_list", &render_samples::long_member_list());
+}
+
+#[test]
+fn a_join_request_shows_the_head_beside_its_first_section() {
+    check_card("join_request", &render_samples::join_request());
+}

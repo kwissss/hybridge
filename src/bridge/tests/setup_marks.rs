@@ -11,7 +11,7 @@ const DONE: &str = "<:setup_done:7000001>";
 const TODO: &str = "<:setup_todo:7000002>";
 const NEXT: &str = "<:setup_next:7000003>";
 
-fn marks_listed() -> Event {
+pub(super) fn marks_listed() -> Event {
     listed(&[
         ("setup_done", DONE_ID),
         ("setup_todo", TODO_ID),
