@@ -156,7 +156,7 @@ const LOG_CHANNEL: NonZeroU64 = NonZeroU64::new(45).unwrap();
 
 const MESSAGE_ID: NonZeroU64 = NonZeroU64::new(1000).unwrap();
 
-// The bridge's Discord server, where the panel inputs come from.
+// The bridge's Discord server, where the slash commands and presses come from.
 const SERVER: NonZeroU64 = NonZeroU64::new(800).unwrap();
 
 const OTHER_SERVER: NonZeroU64 = NonZeroU64::new(801).unwrap();

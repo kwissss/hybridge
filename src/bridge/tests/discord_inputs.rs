@@ -23,6 +23,7 @@ pub(super) fn slash_with_roles(name: &str, user: u64, token: &str, roles: &[u64]
             .iter()
             .map(|&role| NonZeroU64::new(role).unwrap())
             .collect(),
+        manager: false,
         server: Some(SERVER),
     })
 }
@@ -74,6 +75,7 @@ pub(super) fn slash_in(channel: NonZeroU64, name: &str, argument: Option<&str>) 
         user: NonZeroU64::new(7).unwrap(),
         author: user("Alice"),
         roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
+        manager: false,
         server: Some(SERVER),
     })
 }

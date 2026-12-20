@@ -71,14 +71,17 @@ fn the_unlink_button_removes_only_the_pressers_link() {
         ..Kept::default()
     };
     let (mut core, now) = connected_core_with(settings);
-    let press = Event::ButtonPress(ButtonPress {
+    let press = Event::Press(Press {
         interaction: Interaction {
             id: NonZeroU64::new(700).unwrap(),
             token: "b1".into(),
         },
-        button: "unlink".into(),
+        kind: PressKind::Control,
+        control: "unlink".into(),
+        values: Vec::new(),
         user: NonZeroU64::new(8).unwrap(),
-        author: user("Bob"),
+        name: "Bob".into(),
+        avatar: String::new(),
         roles: Vec::new(),
         manager: false,
         server: Some(SERVER),

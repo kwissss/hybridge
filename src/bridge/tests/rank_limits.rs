@@ -30,6 +30,7 @@ pub(super) fn slash_as(name: &str, arguments: &[&str], roles: &[u64]) -> Event {
             .iter()
             .map(|&role| NonZeroU64::new(role).unwrap())
             .collect(),
+        manager: false,
         server: Some(SERVER),
     })
 }

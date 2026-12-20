@@ -1,9 +1,9 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::Press;
 use super::commands::Level;
 use super::components::{List, Parts};
-use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::setting::Key;
@@ -73,7 +73,7 @@ impl Core {
         }));
     }
 
-    fn joining_control(&mut self, action: &str, input: &PanelInput, now: Instant) -> Vec<Action> {
+    fn joining_control(&mut self, action: &str, input: &Press, now: Instant) -> Vec<Action> {
         match action
             .strip_prefix("remove:")
             .and_then(|member| member.parse().ok())

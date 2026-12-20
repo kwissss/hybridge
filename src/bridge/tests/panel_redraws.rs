@@ -5,14 +5,18 @@ const OTHER_PANEL: u64 = 910;
 
 // An admin's input on a second panel, which another admin opened.
 fn other(control: &str, token: &str) -> Event {
-    let Event::PanelInput(mut input) = input(control, &[], &[ADMIN_ROLE], false, token) else {
-        unreachable!();
-    };
-    input.interaction.id = NonZeroU64::new(OTHER_PANEL).unwrap();
-    if !control.starts_with("open:") {
-        input.control = format!("cfg:{OTHER_PANEL}:{control}");
+    match input(control, &[], &[ADMIN_ROLE], false, token) {
+        Event::SlashCommand(mut command) => {
+            command.interaction.id = NonZeroU64::new(OTHER_PANEL).unwrap();
+            Event::SlashCommand(command)
+        }
+        Event::Press(mut press) => {
+            press.interaction.id = NonZeroU64::new(OTHER_PANEL).unwrap();
+            press.control = format!("cfg:{OTHER_PANEL}:{control}");
+            Event::Press(press)
+        }
+        _ => unreachable!(),
     }
-    Event::PanelInput(input)
 }
 
 fn edits(actions: &[Action]) -> Vec<(&str, &Panel)> {

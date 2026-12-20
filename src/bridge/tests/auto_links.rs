@@ -336,11 +336,14 @@ fn auto_link_alone_reads_the_member_list_again_after_six_hours() {
 }
 
 pub(super) fn press(button: &str, user: u64) -> Event {
-    Event::ButtonPress(ButtonPress {
+    Event::Press(Press {
         interaction: interaction("b1"),
-        button: button.into(),
+        kind: PressKind::Control,
+        control: button.into(),
+        values: Vec::new(),
         user: id(user),
-        author: super::user("Alice"),
+        name: "Alice".into(),
+        avatar: String::new(),
         roles: Vec::new(),
         manager: false,
         server: Some(SERVER),
@@ -351,30 +354,29 @@ pub(super) fn press(button: &str, user: u64) -> Event {
 fn turning_auto_link_off_stops_the_checks_in_the_queue() {
     let (mut core, now) = core_with_members(auto_settings());
     core.handle(
-        Event::PanelInput(PanelInput {
+        Event::SlashCommand(SlashCommand {
             interaction: Interaction {
                 id: id(900),
                 token: "p1".into(),
             },
-            kind: InputKind::Command,
-            control: "open:overview".into(),
-            values: Vec::new(),
+            name: CONFIG.into(),
+            arguments: vec!["overview".into()],
+            channel: OTHER_CHANNEL,
             user: id(3),
-            name: "Alice".into(),
-            avatar: super::panel::AVATAR.into(),
+            author: super::user("Alice"),
             roles: vec![id(ADMIN_ROLE)],
             manager: false,
-            server: SERVER,
+            server: Some(SERVER),
         }),
         now,
     );
     core.handle(
-        Event::PanelInput(PanelInput {
+        Event::Press(Press {
             interaction: Interaction {
                 id: id(901),
                 token: "p2".into(),
             },
-            kind: InputKind::Control,
+            kind: PressKind::Control,
             control: "cfg:900:toggle:discord.auto_link".into(),
             values: Vec::new(),
             user: id(3),
@@ -382,7 +384,7 @@ fn turning_auto_link_off_stops_the_checks_in_the_queue() {
             avatar: super::panel::AVATAR.into(),
             roles: vec![id(ADMIN_ROLE)],
             manager: false,
-            server: SERVER,
+            server: Some(SERVER),
         }),
         now,
     );

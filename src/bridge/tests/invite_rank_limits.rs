@@ -35,6 +35,7 @@ fn invite_as(roles: &[u64], rank: &str) -> Event {
             .iter()
             .map(|&role| NonZeroU64::new(role).unwrap())
             .collect(),
+        manager: false,
         server: Some(SERVER),
     })
 }

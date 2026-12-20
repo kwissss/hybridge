@@ -15,8 +15,7 @@ use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Via, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{
-    Action, Button, ButtonPress, Card, Core, Interaction, Kick, MessageRef, Response, durations,
-    in_game,
+    Action, Button, Card, Core, Interaction, Kick, MessageRef, Press, Response, durations, in_game,
 };
 
 const INVITATION_ACCEPT: &str = "invitation-accept:";
@@ -220,18 +219,18 @@ impl Core {
     // The button is on a message that the officers share, so anyone there can press it.
     pub(in crate::bridge) fn accept_pressed(
         &mut self,
-        press: ButtonPress,
+        press: Press,
         player: String,
         now: Instant,
     ) -> Vec<Action> {
-        let ButtonPress {
+        let Press {
             interaction,
             user,
-            author,
+            name,
             roles,
             ..
         } = press;
-        let asker = Asker::command(user, author.display_name, roles);
+        let asker = Asker::command(user, name, roles);
         let refusal = "Only officers can accept join requests.";
         let misplaced = self.bridge_account.may_accept(Accept::JoinRequest).err();
         let refusals = (refusal, misplaced);
@@ -242,7 +241,7 @@ impl Core {
     // The invitation is in the log channel, which officers may read too.
     pub(in crate::bridge) fn invitation_pressed(
         &mut self,
-        press: ButtonPress,
+        press: Press,
         button: String,
         now: Instant,
     ) -> Vec<Action> {
@@ -252,17 +251,17 @@ impl Core {
             inviter: parts.next().unwrap_or_default().into(),
             guild: parts.next().unwrap_or_default().into(),
         };
-        let ButtonPress {
+        let Press {
             interaction,
             user,
-            author,
+            name,
             roles,
             manager,
             ..
         } = press;
         let asker = Asker {
             id: user,
-            name: author.display_name,
+            name,
             roles,
             via: Via::Panel { manager },
         };

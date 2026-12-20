@@ -11,7 +11,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, GuildMarker};
 
 use super::http::send;
-use crate::bridge::{Argument, Definition, Kind, all_commands, config_areas};
+use crate::bridge::{Argument, CONFIG, Definition, Kind, all_commands, config_areas};
 
 #[expect(
     deprecated,
@@ -69,7 +69,7 @@ pub async fn register_commands(
     };
     // Officers open /config too, and Discord knows no officer permission, so every member sees it.
     commands.push(command(
-        "config",
+        CONFIG,
         "Open the panel for the guild and the settings",
         vec![area],
     ));
@@ -130,8 +130,15 @@ fn option(name: &str, description: &str, kind: CommandOptionType) -> CommandOpti
 // Discord may send the options in any order, so they follow the definition. A missing
 // optional argument is an empty text.
 pub fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
+    // /config takes its area as its one option.
     let Some(definition) = all_commands().find(|definition| definition.name == name) else {
-        return Vec::new();
+        return options
+            .iter()
+            .filter_map(|option| match &option.value {
+                CommandOptionValue::String(value) => Some(value.clone()),
+                _ => None,
+            })
+            .collect();
     };
     definition
         .arguments

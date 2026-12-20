@@ -7,7 +7,7 @@ use super::disabled::Feature;
 use super::guild_info::GuildInfoRead;
 use super::posts::Owner;
 use super::runner::Outcome;
-use super::{Action, Button, ButtonPress, Card, Core, MessageRef, PlayerUuid, Post, Response};
+use super::{Action, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
 const OFFER_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -245,7 +245,7 @@ impl Core {
 
     pub(super) fn offer_pressed(
         &mut self,
-        press: ButtonPress,
+        press: Press,
         action: &str,
         now: Instant,
     ) -> Vec<Action> {

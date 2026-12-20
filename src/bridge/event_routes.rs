@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::ClassifiedLine;
+use super::panel::CONFIG;
 use super::{Action, Card, ChatText, Core, Event, OFFLINE, Response, commands};
 
 impl Core {
@@ -21,6 +22,9 @@ impl Core {
                     return self.unhandled.came(line, now).into_iter().collect();
                 }
                 self.chat_line(line, None, now)
+            }
+            Event::SlashCommand(command) if command.name == CONFIG => {
+                self.config_command(command, now)
             }
             Event::SlashCommand(command) => self
                 .refuse_other_server(command.server, &command.interaction)
@@ -44,11 +48,7 @@ impl Core {
                 vec![]
             }
             Event::Tick => vec![],
-            Event::ButtonPress(press) => self
-                .refuse_other_server(press.server, &press.interaction)
-                .unwrap_or_else(|| self.button_pressed(press, now)),
-            Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
-            Event::PanelInput(input) => self.panel_input(input, now),
+            Event::Press(press) => self.pressed(press, now),
             Event::BotAccess { server, access } => self.bot_access(server, access, now),
             Event::RemovedFromServer(server) => self.removed_from_server(server, now),
             Event::Fetched(fetched) => self.fetched(fetched, now),
