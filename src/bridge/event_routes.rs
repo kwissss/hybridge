@@ -78,7 +78,7 @@ impl Core {
                 }
                 actions
             }
-            Event::ShuttingDown => {
+            Event::ShuttingDown(_) => {
                 let mut actions = vec![Action::alert(
                     AlertKind::Stopping,
                     alert("Hybridge is stopping.".into(), YELLOW),

@@ -105,7 +105,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Closed(_) => "closed",
         Event::BridgeAccount { .. } => "bridge_account",
         Event::Tick => "tick",
-        Event::ShuttingDown => "shutting_down",
+        Event::ShuttingDown(_) => "shutting_down",
         Event::Problem(_) => "problem",
         Event::LoginPrompt(_) => "login_prompt",
         Event::LoginFailed(_) => "login_failed",

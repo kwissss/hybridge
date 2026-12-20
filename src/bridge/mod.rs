@@ -385,7 +385,7 @@ impl Core {
     // The actions, and beside them the trace facts of the event, which change nothing that
     // members see.
     pub fn handle_traced(&mut self, event: Event, now: Instant) -> (Vec<Action>, TraceNote) {
-        let stopping = event == Event::ShuttingDown;
+        let stopping = matches!(event, Event::ShuttingDown(_));
         let pressed = routes::pressed(&event);
         let first = self.started.is_none();
         self.send_queue.event(now);

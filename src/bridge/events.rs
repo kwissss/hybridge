@@ -25,7 +25,8 @@ pub enum Event {
         uuid: PlayerUuid,
     },
     Tick,
-    ShuttingDown,
+    // Why the bridge stops, for its trace: sigterm, sigint, or the part of the bridge that stopped.
+    ShuttingDown(&'static str),
     // Something an admin needs to know, such as a kick reason or a login error.
     Problem(String),
     LoginPrompt(String),

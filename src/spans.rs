@@ -32,6 +32,7 @@ pub fn event_fields(event: &Event) -> Fields {
             fields.push(("hybridge.discord.channel.id", message.channel.to_string()));
         }
         Event::Fetched(fetched) => fields.extend(fetch_fields(&fetched.fetch)),
+        Event::ShuttingDown(reason) => fields.push(("hybridge.shutdown.reason", (*reason).into())),
         _ => {}
     }
     fields
@@ -53,6 +54,7 @@ fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanContext
         hybridge.fetch = Empty,
         hybridge.player.uuid = Empty,
         hybridge.minecraft.line.kind = Empty,
+        hybridge.shutdown.reason = Empty,
     );
     record(&span, fields);
     span.add_link(cause);
