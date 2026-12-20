@@ -12,7 +12,7 @@ impl Core {
     // an admin's press of Log in shows it, in a private reply.
     pub(super) fn setup_checklist(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
         let account = self.bridge_account.name();
-        let guild = self.bridge_account.current_guild();
+        let guild = self.current_guild();
         let channel = self.settings.guild_channel();
         if account.is_some() && guild.is_some() && channel.is_some() {
             return Vec::new();

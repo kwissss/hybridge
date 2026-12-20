@@ -189,8 +189,7 @@ impl Core {
         if side == Side::Minecraft && up {
             // Ranks and members can change while the bridge is away.
             self.member_list_on_login();
-            self.read_permissions_once_in_guild();
-            self.read_guild_info_once_in_guild();
+            self.shown_guild.read_once_in_guild();
             self.probe(Probe::First);
             // Limbo has no lobby chat, so the chat lines are mostly guild chat. It goes ahead
             // of the online line.

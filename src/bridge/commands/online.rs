@@ -223,7 +223,7 @@ impl Core {
         let whole = answer.as_ref().is_some_and(Answer::whole);
         let list = answer.map(|answer| answer.list()).unwrap_or_default();
         if let Some(name) = &list.name {
-            self.bridge_account.found_guild(name.clone());
+            self.shown_guild.named(name.clone());
         }
         let mut actions = Vec::new();
         for (requester, options, origin) in requesters {
