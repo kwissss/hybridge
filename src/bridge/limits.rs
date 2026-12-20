@@ -3,7 +3,6 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::plural;
 use super::cards::{RED, alert, unix};
-use super::commands::Definition;
 use super::discord_text::OutsideText;
 use super::{Action, AlertKind, Core, Part};
 
@@ -18,7 +17,7 @@ pub enum DailyLimit {
 }
 
 impl DailyLimit {
-    // The name in the store, which is also the command's name.
+    // The name in the store.
     pub fn name(self) -> &'static str {
         match self {
             DailyLimit::Kick => "kick",
@@ -31,13 +30,6 @@ impl DailyLimit {
         [DailyLimit::Kick, DailyLimit::Mute, DailyLimit::Ban]
             .into_iter()
             .find(|limit| limit.name() == name)
-    }
-
-    // The limit of an officer action, if it has one.
-    pub(super) fn of(definition: &Definition) -> Option<DailyLimit> {
-        [DailyLimit::Kick, DailyLimit::Mute, DailyLimit::Ban]
-            .into_iter()
-            .find(|limit| limit.name() == definition.name)
     }
 }
 

@@ -18,6 +18,9 @@ pub const SKILLS: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[PLAYER, choice("skill", "One skill, such as farming")],
     run: Run::Answer(skills),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub const CATACOMBS: Definition = Definition {
@@ -29,6 +32,9 @@ pub const CATACOMBS: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[PLAYER, choice("class", "One class, such as mage")],
     run: Run::Answer(catacombs),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub const SLAYER: Definition = Definition {
@@ -40,6 +46,9 @@ pub const SLAYER: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[PLAYER, choice("slayer", "One slayer, such as zombie")],
     run: Run::Answer(slayer),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[SKILLS, CATACOMBS, SLAYER];

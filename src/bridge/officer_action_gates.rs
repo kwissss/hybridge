@@ -6,7 +6,6 @@ use super::commands::run::level_text;
 use super::commands::{self, Definition, Level, audit_entry, failure_card, guild};
 use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
-use super::limits::DailyLimit;
 use super::officer_actions::{Asker, Lookup, Officer, OfficerAction, Via, Work};
 use super::officer_replies::Reply;
 use super::shown_name::ShownName;
@@ -56,7 +55,7 @@ impl Core {
         // A known UUID shows the player's head on the audit entry.
         let uuid = arguments.first().and_then(|player| self.uuid_of(player));
         OfficerAction {
-            limit: DailyLimit::of(definition).filter(|_| level < Level::Admin),
+            limit: definition.limit.filter(|_| level < Level::Admin),
             approval: self.approval(definition, level),
             lookup: Lookup::NotNeeded(uuid),
             ..OfficerAction::new(definition, arguments, officer, work)

@@ -17,6 +17,9 @@ pub const LEVEL: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[PLAYER],
     run: Run::Answer(level),
+    limit: None,
+    approval: None,
+    link_hint: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[LEVEL];

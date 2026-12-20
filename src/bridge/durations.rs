@@ -38,6 +38,18 @@ pub(super) fn parse(text: &str) -> Option<Duration> {
     (total > 0).then(|| Duration::from_secs(total))
 }
 
+// The longest start of the text that reads as a duration, and the rest. Without one, the whole
+// text is the duration, so that its answer says it is unreadable.
+pub(super) fn split(text: &str) -> (String, String) {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    (1..=words.len())
+        .rev()
+        .find(|&count| parse(&words[..count].join(" ")).is_some())
+        .map_or((text.into(), String::new()), |count| {
+            (words[..count].join(" "), words[count..].join(" "))
+        })
+}
+
 // Hypixel takes one number and one unit, and it reads "1mo" as one minute. So the duration
 // goes as one number of the largest unit that fits it exactly.
 pub(super) fn hypixel(duration: Duration) -> String {

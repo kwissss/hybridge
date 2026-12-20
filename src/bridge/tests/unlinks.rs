@@ -130,3 +130,44 @@ fn unlink_in_the_game_waits_for_the_senders_uuid() {
         [gc("Steve is no longer linked to Discord.")]
     );
 }
+
+// Only a line from the game proves who owns the account, so the prefix on Discord unlinks
+// nothing, and the message only goes to the game.
+#[test]
+fn unlink_with_the_prefix_on_discord_gets_the_link_hint() {
+    let (mut core, now) = connected_core_with(Kept {
+        links: vec![link(9, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve"]),
+        ..Kept::default()
+    });
+    let actions = core.handle(discord("Alice", "!unlink"), now);
+    let button = |id: &str, label, danger| Button {
+        id: id.into(),
+        label,
+        danger,
+        emoji: None,
+        disabled: false,
+    };
+    let hint = Card {
+        buttons: vec![
+            button("link-code", "Link another account", false),
+            button("unlink", "Unlink", true),
+        ],
+        ..answer(
+            "Link",
+            "You are linked to Steve. Run /link to link another account, or /unlink to remove the link.",
+            GREEN,
+        )
+    };
+    assert_eq!(
+        actions,
+        [
+            Action::Reply {
+                channel: GUILD_CHANNEL,
+                message: MESSAGE_ID,
+                card: hint
+            },
+            gc("Alice: !unlink")
+        ]
+    );
+}

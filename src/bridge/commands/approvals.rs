@@ -1,8 +1,6 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::bans::BAN;
-use super::guild::{DEMOTE, KICK};
 use super::moderation::Waiting;
 use super::{Definition, Level, audit_entry, failure_card, find};
 use crate::bridge::audit_entries::moderation_entry;
@@ -70,14 +68,9 @@ impl OfficerAction {
 impl Core {
     // Admins need no approval.
     pub(in crate::bridge) fn approval(&self, definition: &Definition, level: Level) -> Approval {
-        let s = &self.settings;
-        let on = [
-            (&KICK, s.kick_approval()),
-            (&BAN, s.ban_approval()),
-            (&DEMOTE, s.demote_approval()),
-        ]
-        .iter()
-        .any(|(action, on)| *on && action.name == definition.name);
+        let on = definition
+            .approval
+            .is_some_and(|setting| setting(&self.settings));
         if on && level < Level::Admin {
             Approval::Needed
         } else {
