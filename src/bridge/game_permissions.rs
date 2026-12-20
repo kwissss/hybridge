@@ -6,7 +6,7 @@ use super::member_list::ListAnnouncement;
 use super::{Action, Core};
 
 // The read of the guild permissions of the bridge account's rank.
-struct PermissionsRead;
+pub(super) struct PermissionsRead;
 
 impl GuildRead for PermissionsRead {
     fn line(&self) -> String {
@@ -115,18 +115,6 @@ impl Core {
 
     pub(super) fn forbidden_in_game(&mut self, permission: GamePermission, now: Instant) {
         self.game_refusals.refuse(permission, now);
-    }
-
-    // After a login or a join, the permissions are read once the member list shows the account
-    // in a guild, since Hypixel refuses the read outside one.
-    pub(super) fn read_permissions_once_in_guild(&mut self) {
-        self.permissions_read_due = true;
-    }
-
-    pub(super) fn read_permissions_if_due(&mut self) {
-        if self.bridge_account.in_guild() && std::mem::take(&mut self.permissions_read_due) {
-            self.read_in_game(PermissionsRead);
-        }
     }
 
     // A listed permission is granted, and a missing one is refused, so its feature stays off

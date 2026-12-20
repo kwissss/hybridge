@@ -136,7 +136,7 @@ impl Core {
             second: arguments.get(1).cloned().unwrap_or_default(),
             filtered_words: self.settings.filtered_words(),
             account: self.bridge_account.name(),
-            guild: self.bridge_account.guild(),
+            guild: self.shown_guild.name(),
         };
         let line = match (guild.line)(&mut input) {
             Ok(line) => line,
@@ -194,7 +194,7 @@ impl Core {
         self.pass_gates(action, reply, now)
     }
 
-    // The guild info read the guild's name into the bridge account, or did not answer.
+    // The guild info read the guild's name into the shown guild, or did not answer.
     pub(in crate::bridge) fn leave_guild_named(
         &mut self,
         mut leave: Box<OfficerAction>,
@@ -202,7 +202,7 @@ impl Core {
         answered: bool,
         now: Instant,
     ) -> Vec<Action> {
-        let guild = (self.bridge_account.guild())
+        let guild = (self.shown_guild.name())
             .filter(|_| answered)
             .map(String::from);
         let Some(guild) = guild else {

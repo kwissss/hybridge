@@ -28,11 +28,10 @@ pub(super) enum ListWanted {
 
 // What the member list tells the features that read it.
 pub(super) enum ListAnnouncement {
-    // A full list came, with the names that had an online dot, the guild's name, and whether
-    // the bridge account's rank differs from the last list.
+    // A full list came, with the names that had an online dot, and whether the bridge
+    // account's rank differs from the last list.
     Listed {
         online: Vec<String>,
-        guild: Option<String>,
         account_rank_changed: bool,
     },
     // Hypixel did not show the list, so the old one stays.
@@ -164,7 +163,6 @@ impl Core {
 
     fn member_list_read(&mut self, answer: &Answer, now: Instant) -> Vec<Action> {
         let shown = answer.list();
-        self.guild_listed(&shown);
         if shown.total.is_none() {
             let mut actions = Vec::new();
             if let [reply] = answer.lines().as_slice()
@@ -175,6 +173,7 @@ impl Core {
             actions.extend(self.member_list_failed(now));
             return actions;
         }
+        self.shown_guild.listed(&shown);
         let mut members = HashMap::new();
         let mut pending = HashMap::new();
         let unranked = (None, &shown.unranked);
@@ -215,7 +214,6 @@ impl Core {
         }
         let listed = ListAnnouncement::Listed {
             online: answer.online().to_vec(),
-            guild: shown.name,
             account_rank_changed,
         };
         actions.extend(self.list_announced(listed, now));

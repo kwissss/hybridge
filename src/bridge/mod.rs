@@ -53,7 +53,6 @@ mod limits;
 mod link_codes;
 mod links;
 mod list_announcements;
-mod listed_guild;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
@@ -99,6 +98,7 @@ mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod setup;
+mod shown_guild;
 mod shown_name;
 mod suggestions;
 mod to_discord;
@@ -155,7 +155,6 @@ use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use game_permissions::GameRefusals;
 use guild_data::GuildData;
-use guild_info::GuildInfo;
 use guild_notifications::GuildNotifications;
 pub use guild_ranks::Rank;
 pub use head_emojis::HeadEmoji;
@@ -172,7 +171,6 @@ use last_seen::LastSeen;
 pub use last_seen::{Seen, SeenChanges};
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
-use listed_guild::ListedGuild;
 use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
@@ -198,6 +196,7 @@ use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
+use shown_guild::ShownGuild;
 use unhandled::Unhandled;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
@@ -251,8 +250,7 @@ pub struct Core {
     links: Links,
     auto_links: AutoLinks,
     member_list: MemberList,
-    listed_guild: ListedGuild,
-    guild_info: GuildInfo,
+    shown_guild: ShownGuild,
     role_sync: RoleSync,
     mutes: Mutes,
     moderation: Moderation,
@@ -285,8 +283,6 @@ pub struct Core {
     // The last write to the database failed.
     writes_failing: bool,
     game_refusals: GameRefusals,
-    // A login or a join of the bridge account waits to read its permissions.
-    permissions_read_due: bool,
 }
 
 impl Core {
@@ -320,8 +316,7 @@ impl Core {
             links: Links::new(links),
             auto_links: AutoLinks::new(link_notices, link_refusals),
             member_list: MemberList::default(),
-            listed_guild: ListedGuild::default(),
-            guild_info: GuildInfo::default(),
+            shown_guild: ShownGuild::default(),
             role_sync: RoleSync::new(given_join_roles),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
@@ -369,7 +364,6 @@ impl Core {
             head_emojis: HeadEmojis::default(),
             writes_failing: false,
             game_refusals: GameRefusals::default(),
-            permissions_read_due: false,
         }
     }
 
