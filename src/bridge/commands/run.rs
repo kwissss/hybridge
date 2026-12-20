@@ -186,7 +186,7 @@ impl Core {
         }
         let level = self.level_for(&roles, definition);
         if level < definition.level {
-            let card = commands::failure_card("Not allowed", &level_text(definition));
+            let card = commands::failure_card("Not allowed", &self.level_text(&roles, definition));
             return vec![Action::Respond {
                 interaction,
                 response: Response::PrivateCard(card),
@@ -258,12 +258,4 @@ fn cooldown_owner(caller: &Caller) -> CooldownOwner {
         Caller::Discord(member) => CooldownOwner::Member(*member),
         Caller::Game(author) => CooldownOwner::Player(author.uuid),
     }
-}
-
-pub(in crate::bridge) fn level_text(definition: &commands::Definition) -> String {
-    format!(
-        "Only {} can use /{}.",
-        definition.level.members(),
-        definition.name
-    )
 }

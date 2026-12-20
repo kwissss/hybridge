@@ -18,7 +18,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - Discord roles and nicknames can follow the guild, and join roles go to linked members who join.
 - Officers invite, kick, mute, ban, and change ranks from Discord, and each action posts an audit entry.
 - Daily limits and approval requests protect the guild from a rogue or stolen officer account.
-- Command permissions give single officer commands to a Discord role.
+- Command permissions turn single officer commands on or off for a Discord role, and can give it /forcelink.
 - A purge kicks the guild members who fail the conditions that an admin sets.
 - Automatic ranks promote guild members once a day by guild experience, days in the guild, or SkyBlock level.
 - Auto-accept, a waitlist for a full guild, and a welcome message handle new players.

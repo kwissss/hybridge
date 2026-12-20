@@ -187,6 +187,7 @@ fn configured() -> (Settings, Kept) {
             .map(|n| RolePermissions {
                 role: id(OFFICER_ROLE + 1000 * n),
                 commands: vec!["kick".into(), "mute".into()],
+                turned_off: Vec::new(),
                 rank_ceiling: Some("Elite".into()),
             })
             .collect(),

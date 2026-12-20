@@ -19,7 +19,7 @@ pub(super) struct PickedRank {
 // chosen rank that is not offered, and the note to show while the member list is unread.
 pub(super) struct RankPicker {
     pub(super) ranks: Vec<PickedRank>,
-    pub(super) note: Option<&'static str>,
+    pub(super) note: Option<String>,
 }
 
 impl RankPicker {
@@ -80,12 +80,9 @@ impl Core {
                 });
             }
         }
-        let note = (!self.member_list_known()).then(|| {
-            if self.connections.minecraft() {
-                READING_RANKS
-            } else {
-                RANKS_OFFLINE
-            }
+        let note = (!self.member_list_known()).then(|| match self.member_list_missing() {
+            Some(why) => format!("-# {why}"),
+            None => READING_RANKS.into(),
         });
         RankPicker { ranks, note }
     }

@@ -4,6 +4,7 @@ use super::logout::admin_slash;
 use super::marks::marks_listed;
 use super::member_card::{KICKER_ROLE, account_an_officer, card_picked, page_open_with};
 use super::member_list::{full_guild, full_guild_core};
+use super::nickname_previews::{edit_of, nickname_core, read_answered, turn_on};
 use super::panel::open;
 use super::panel_lists::members_list;
 use super::*;
@@ -27,6 +28,7 @@ pub(crate) fn member_card_with_grey_buttons() -> Panel {
     let kicker = RolePermissions {
         role: NonZeroU64::new(KICKER_ROLE).unwrap(),
         commands: vec!["kick".into()],
+        turned_off: Vec::new(),
         rank_ceiling: None,
     };
     let (mut core, later) = page_open_with(Vec::new(), vec![kicker]);
@@ -37,6 +39,13 @@ pub(crate) fn member_card_with_grey_buttons() -> Panel {
 // The first page of a member list of 30, which shows 20 rows and the paging buttons.
 pub(crate) fn paged_member_list() -> Panel {
     members_list(30).2
+}
+
+// The preview of nickname sync, with one member to rename and the grey lines of those left out.
+pub(crate) fn nickname_preview() -> Panel {
+    let (mut core, now) = nickname_core();
+    turn_on(&mut core, now);
+    edit_of(&core.handle(read_answered(), now)).clone()
 }
 
 // The question of /logout, with its Confirm and Cancel buttons.

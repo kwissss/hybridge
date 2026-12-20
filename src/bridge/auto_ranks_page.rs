@@ -26,6 +26,7 @@ pub(super) static PAGE: Page = Page {
         button: "Edit",
     }),
     opened: |core, _, now| core.auto_ranks_opened(now),
+    needs_member_list: true,
     control: |core, pressed| {
         core.auto_ranks_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },
@@ -133,7 +134,10 @@ impl Core {
                 .filter(|rule| ranks.place(&rule.rank).is_none()),
         );
         let closed = self.ladder_closed();
-        let mut lines = vec![format!("### Ladder\n{}", closed.unwrap_or(ADD_RANKS))];
+        let mut lines = vec![format!(
+            "### Ladder\n{}",
+            closed.as_deref().unwrap_or(ADD_RANKS)
+        )];
         lines.extend(
             shown
                 .iter()
@@ -176,15 +180,18 @@ impl Core {
     }
 
     // Why no rank can be added to the ladder now.
-    fn ladder_closed(&self) -> Option<&'static str> {
+    fn ladder_closed(&self) -> Option<String> {
+        if let Some(why) = self.member_list_missing() {
+            return Some(format!("-# {why}"));
+        }
         if self.bridge_account.outside_guild() {
-            return Some(OUTSIDE_GUILD);
+            return Some(OUTSIDE_GUILD.into());
         }
         let reach = self.rank_reach();
         if !reach.ranks().is_empty() {
             return None;
         }
-        Some(if !self.connections.minecraft() {
+        Some(String::from(if !self.connections.minecraft() {
             RANKS_OFFLINE
         } else if self.guild_data.listing() {
             READING_RANKS
@@ -197,7 +204,7 @@ impl Core {
                 Some(_) if !self.settings.lookups() => NO_HELD_RANKS,
                 Some(_) => NO_RANKS,
             }
-        })
+        }))
     }
 
     fn auto_ranks_control(

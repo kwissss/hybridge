@@ -30,6 +30,7 @@ pub(super) static PAGE: Page = Page {
         core.purge_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },
     closed: |core, panel| core.purge_closed(panel),
+    needs_member_list: true,
     // A running purge goes on after the panel leaves the page, so its Back leads above the page.
     back: |core, _| match (&core.purge.run, &core.purge.review) {
         (Some(run), _) if run.current.is_some() => Some(Control::Area(Area::Purge.parent())),
@@ -89,8 +90,7 @@ impl Core {
             return rows;
         }
         let picker = self.every_rank_picker(self.settings.protected_ranks());
-        rows.blocks
-            .extend(picker.note.map(|note| Block::Text(note.into())));
+        rows.blocks.extend(picker.note.clone().map(Block::Text));
         let reach = self.rank_reach();
         if let Some(own) = reach.account()
             && reach.ranks().is_empty()

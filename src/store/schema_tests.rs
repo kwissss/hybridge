@@ -32,7 +32,7 @@ const SCHEMA: [&str; 30] = [
     "CREATE TABLE rank_rules ( rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
     "CREATE TABLE recommended_pressed (item TEXT NOT NULL PRIMARY KEY, place INTEGER NOT NULL) STRICT",
-    "CREATE TABLE role_commands ( role INTEGER NOT NULL, command TEXT NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (role, command) ) STRICT",
+    "CREATE TABLE role_commands ( role INTEGER NOT NULL, command TEXT NOT NULL, allowed INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (role, command) ) STRICT",
     "CREATE TABLE role_permissions (role INTEGER PRIMARY KEY, rank_ceiling TEXT, place INTEGER NOT NULL) STRICT",
     "CREATE TABLE settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT",
     "CREATE TABLE sign_up ( id INTEGER PRIMARY KEY CHECK (id = 1), channel INTEGER NOT NULL, message INTEGER NOT NULL ) STRICT",
@@ -91,6 +91,7 @@ fn the_stored_words_stay_as_released() {
     let officers = RolePermissions {
         role: member(8),
         commands: Vec::new(),
+        turned_off: Vec::new(),
         rank_ceiling: Some("Senior Member".into()),
     };
     save(&store, Part::RolePermissions(vec![officers]));

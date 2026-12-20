@@ -225,6 +225,7 @@ fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_na
             add: vec![member, officer],
             remove: vec![],
             nickname: None,
+            in_run: false,
         }),
         "{actions:?}"
     );

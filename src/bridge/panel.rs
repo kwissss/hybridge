@@ -293,6 +293,9 @@ impl Core {
                 let new = SettingValue::Ranks(ranks);
                 actions.extend(self.change(id, Key::RankRoles, new, &press, now));
             }
+            Control::Toggle(Key::SyncNicknames) if self.nickname_preview_wanted() => {
+                actions.extend(self.preview_nicknames());
+            }
             Control::Set(key) | Control::Toggle(key) | Control::Text(key) => {
                 let new = match self.new_value(&control, *key, &press.values) {
                     Ok(new) => new,

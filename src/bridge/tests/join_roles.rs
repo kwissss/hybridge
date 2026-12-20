@@ -120,6 +120,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                     .map(role)
                     .to_vec(),
                 nickname: None,
+                in_run: false,
             },
             Action::SyncRoles {
                 channel: Some(GUILD_CHANNEL),
@@ -127,6 +128,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 add: [VERIFIED, MEMBER, OFFICER, EVENTS, JOIN].map(role).to_vec(),
                 remove: vec![role(PLAIN)],
                 nickname: Some("Steve".into()),
+                in_run: false,
             },
         ]
     );
@@ -150,6 +152,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
                 .map(role)
                 .to_vec(),
             nickname: None,
+            in_run: false,
         }),
         "{actions:?}"
     );
@@ -166,7 +169,7 @@ fn join_roles_set_in_the_panel_go_to_linked_members_in_the_guild() {
         now,
     );
     assert!(
-        actions.contains(&sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN])),
+        actions.contains(&in_run(sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]))),
         "{actions:?}"
     );
     assert!(actions.contains(&given(&[JOIN])), "{actions:?}");
@@ -204,6 +207,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
                 .map(role)
                 .to_vec(),
             nickname: None,
+            in_run: false,
         }]
     );
     assert!(actions.contains(&given(&[])), "{actions:?}");

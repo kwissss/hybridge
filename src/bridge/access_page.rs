@@ -28,7 +28,7 @@ pub(super) static PAGE: Page = Page {
             parts.settings(core.setting_fields(panel, Area::Access));
             parts.push(Block::Section {
                 text: format!(
-                    "{} **Command permissions**\nGives a role single moderation commands.",
+                    "{} **Command permissions**\nTurns single commands on or off for a role.",
                     core.mark(Mark::PagePermissions)
                 ),
                 button: button(

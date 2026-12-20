@@ -110,6 +110,7 @@ const ACTIONS: [CardAction; 7] = [
 #[derive(Clone, Copy, PartialEq)]
 enum Grey {
     Level,
+    TurnedOff,
     Rank,
     Permission(GamePermission),
 }
@@ -120,6 +121,9 @@ fn footnote(greys: &[(&CardAction, Grey)]) -> Option<String> {
     let has = |reason| greys.iter().any(|&(_, grey)| grey == reason);
     if has(Grey::Level) {
         lines.push("You need an officer role for the grey buttons.".to_string());
+    }
+    if has(Grey::TurnedOff) {
+        lines.push("Your roles can't use the grey buttons.".into());
     }
     if has(Grey::Rank) {
         lines.push("Their rank is too high for the bridge account.".into());
@@ -518,7 +522,11 @@ impl Core {
     // The card keeps to the roles, so Manage Server, which opens the panel, counts for nothing.
     fn grey(&self, action: &CardAction, roles: &[NonZeroU64], beyond_reach: bool) -> Option<Grey> {
         if self.level_for(roles, action.definition) < action.definition.level {
-            return Some(Grey::Level);
+            return Some(if self.level_of(roles) < action.definition.level {
+                Grey::Level
+            } else {
+                Grey::TurnedOff
+            });
         }
         let permission = action.permission()?;
         if beyond_reach {

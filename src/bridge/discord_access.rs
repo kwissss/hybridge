@@ -120,6 +120,18 @@ impl Access<'_> {
             .collect()
     }
 
+    // Discord lets the bot change only a member whose roles are all below the bot's highest.
+    pub(super) fn above_bot(&self, roles: &[NonZeroU64]) -> bool {
+        let Some(bot) = self.bot else {
+            return false;
+        };
+        roles.iter().any(|role| {
+            bot.role_positions
+                .get(role)
+                .is_some_and(|&position| position >= bot.top_role)
+        })
+    }
+
     pub(super) fn icon(&self) -> Option<String> {
         self.bot.and_then(|bot| bot.icon.clone())
     }

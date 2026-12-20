@@ -2,7 +2,6 @@ use std::time::Instant;
 
 use super::cards::RED;
 use super::commands::approvals::Approval;
-use super::commands::run::level_text;
 use super::commands::{self, Definition, Level, audit_entry, failure_card, guild};
 use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
@@ -24,14 +23,15 @@ impl Core {
         refusal: Option<&str>,
     ) -> Result<(Officer, Reply), Vec<Action>> {
         let level = match asker.via {
-            Via::Command => self.level_for(&asker.roles, definition),
             Via::Panel { manager: true } => Level::Admin,
-            Via::Panel { manager: false } => self.level_of(&asker.roles),
+            Via::Command | Via::Panel { manager: false } => {
+                self.level_for(&asker.roles, definition)
+            }
         };
         if level < definition.level {
             let (title, text) = match refusal {
                 Some(text) => (definition.title, text.to_string()),
-                None => ("Not allowed", level_text(definition)),
+                None => ("Not allowed", self.level_text(&asker.roles, definition)),
             };
             let answer = self.answer_officer(reply, failure_card(title, &text));
             let command = commands::written(definition, arguments);

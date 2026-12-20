@@ -64,6 +64,13 @@ pub enum Event {
     // Discord refused to change this member's nickname, as it does for the server owner and
     // for a member whose highest role is above the bot's.
     NicknameRefused(NonZeroU64),
+    // The answer to a read of the linked members' nicknames.
+    Nicknames(NicknameRead),
+    // What Discord did with the role sync of this member in a sync run.
+    MemberSynced {
+        member: NonZeroU64,
+        outcome: SyncOutcome,
+    },
     // The message of the post with this tag, or None when Discord refused it.
     Posted {
         tag: PostTag,
@@ -92,6 +99,34 @@ pub enum MemberSearch {
     Member(NonZeroU64),
     NoMember,
     // Discord did not answer, so the search says nothing about the member.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum NicknameRead {
+    // The linked members on the Discord server. A member who is not there is left out.
+    Members(Vec<NamedMember>),
+    // Discord did not answer, so the read says nothing about the nicknames.
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct NamedMember {
+    pub member: NonZeroU64,
+    // The name that the server shows: the nickname, else the display name, else the username.
+    pub name: String,
+    pub roles: Vec<NonZeroU64>,
+    pub owner: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SyncOutcome {
+    Done,
+    // Discord refused the nickname, as it does for the server owner and for a member whose
+    // highest role is above the bot's.
+    NicknameRefused,
+    NotOnServer,
+    // Discord refused or failed a role or the nickname for another reason.
     Failed,
 }
 
@@ -350,13 +385,20 @@ pub enum Action {
         username: String,
     },
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
-    // The guild channel finds the Discord server.
+    // The guild channel finds the Discord server. In a sync run, Event::MemberSynced answers.
     SyncRoles {
         channel: Option<NonZeroU64>,
         member: NonZeroU64,
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
+        in_run: bool,
+    },
+    // Reads the names and roles of these members on the Discord server, after the role syncs
+    // before it. Event::Nicknames answers. The guild channel finds the Discord server.
+    ReadNicknames {
+        channel: Option<NonZeroU64>,
+        members: Vec<NonZeroU64>,
     },
     // Reads the roles that a member has now, after the role syncs before it. Event::MemberRoles
     // answers. The guild channel finds the Discord server.

@@ -317,6 +317,23 @@ impl Core {
         self.member_list.known
     }
 
+    // Why the pages that show the member list can't open: the bridge never read one, and can't
+    // read one now.
+    pub(super) fn member_list_missing(&self) -> Option<&'static str> {
+        if self.member_list_known() {
+            return None;
+        }
+        if !self.connections.minecraft() {
+            return Some(match self.bridge_account.name() {
+                None => "Needs the bridge account logged in",
+                Some(_) => "Needs the bridge account connected to Hypixel",
+            });
+        }
+        self.bridge_account
+            .outside_guild()
+            .then_some("Needs the bridge account in a guild")
+    }
+
     pub(super) fn member_list_reading(&self) -> bool {
         self.member_list.reading
     }

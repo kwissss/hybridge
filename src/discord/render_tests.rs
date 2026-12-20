@@ -154,6 +154,11 @@ fn a_long_list_shows_its_first_page_and_the_paging_buttons() {
 }
 
 #[test]
+fn the_nickname_preview_shows_its_list_and_the_rename_button() {
+    check_panel("nickname_preview", &render_samples::nickname_preview());
+}
+
+#[test]
 fn a_confirmation_shows_its_question_and_buttons() {
     check_card(
         "logout_confirmation",

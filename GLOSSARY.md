@@ -57,7 +57,7 @@ The guild notification of a member who logs in or out, as the bridge posts it on
 _Avoid_: Join message, leave message (a join or a leave is of the guild), online notice
 
 **Officer**:
-A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run moderation commands and use the guild pages of `/config`.
+A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run the moderation commands that admins leave on for that role and use the guild pages of `/config`.
 _Avoid_: Moderator
 
 **Admin**:
@@ -141,7 +141,7 @@ A MOTD that the bridge writes at a start time that an officer sets on the MOTD p
 _Avoid_: Timed MOTD, MOTD event
 
 **Member list**:
-The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers, or until the next list when the directory finds no UUID for the name. A pending name can be any member's, such as after a rename, so a member whom the list does not show counts as outside the guild only once no listed name is pending, or after a guild notification shows them leave. Until then a linked member keeps their roles, and the waitlist makes no offer. The bridge reads the list after each login and at once after the bridge account's own join, because the list shows whether the account is in a guild. Until the list shows that, a read that fails goes again a minute later. While role sync or auto-link is on, the bridge also reads the list every 6 hours. It also reads the list when a feature needs a fresh one, and when the Members topic or the Members page opens more than a minute after the last read, with one read at a time. The Members page shows the last list at once and redraws when the new one comes. Only before the first list does it say that it reads the member list from Hypixel. While the bridge account is outside a guild, Hypixel refuses the list, so the bridge reads it on its own every 5 minutes, to see when the account joins one. Joins, leaves, kicks, and rank changes update it between reads. The list also gives the guild's name, how many members it has, and how many are online, which the overview shows.
+The guild's members and their ranks, which the bridge reads in the game with `/g members`. The bridge holds each member by UUID: a listed name that the player directory does not know yet waits as pending until the directory answers, or until the next list when the directory finds no UUID for the name. A pending name can be any member's, such as after a rename, so a member whom the list does not show counts as outside the guild only once no listed name is pending, or after a guild notification shows them leave. Until then a linked member keeps their roles, and the waitlist makes no offer. The bridge reads the list after each login and at once after the bridge account's own join, because the list shows whether the account is in a guild. Until the list shows that, a read that fails goes again a minute later. While role sync or auto-link is on, the bridge also reads the list every 6 hours. It also reads the list when a feature needs a fresh one, and when the Members topic or the Members page opens more than a minute after the last read, with one read at a time. The Members page shows the last list at once and redraws when the new one comes. Only before the first list does it say that it reads the member list from Hypixel. While the bridge has no list and can't read one, because the bridge account is not logged in, not connected to Hypixel, or not in a guild, the sections of the Member list, Purge, Automatic ranks, and Rank roles pages grey out their buttons and say what the bridge needs, such as "Needs the bridge account in a guild", and each of those pages says the same in place of the list or the ranks. A bridge that read a list before keeps those pages open with the last list. While the bridge account is outside a guild, Hypixel refuses the list, so the bridge reads it on its own every 5 minutes, to see when the account joins one. Joins, leaves, kicks, and rank changes update it between reads. The list also gives the guild's name, how many members it has, and how many are online, which the overview shows.
 _Avoid_: Roster
 
 **Guild info**:
@@ -309,7 +309,7 @@ A command that staff run on Discord. The bridge account then carries out a guild
 _Avoid_: Staff command
 
 **Admin command**:
-A command that only admins can run, such as /reconnect, /logout, /join, and /leave. /join and /leave are also moderation commands.
+A command that only admins can run, such as /reconnect, /logout, /join, and /leave. /join and /leave are also moderation commands. A command permission can give /forcelink to a role.
 _Avoid_: Operator command
 
 **Suggestion**:
@@ -337,7 +337,7 @@ An officer's kick, ban, or demotion, with /demote or with /setrank to a lower ra
 _Avoid_: Vote, sign-off, second approval
 
 **Command permission**:
-An admin's choice on the Permissions page that lets the members of a Discord role use one moderation command that officers use, on top of the officer roles. Such a member runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. Permissions go to roles only, never to single members: a role with one member covers one member.
+An admin's choice on the Permissions page that turns one command on or off for a Discord role. An officer role starts with every moderation command, and any other role with none. A member whose role has a moderation command turned on runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. /forcelink is the one admin command that an admin can turn on for a role, and it is off for every role until then. A member can use each command that any of their roles allows, and admins can use every command. Permissions go to roles only, never to single members: a role with one member covers one member.
 _Avoid_: Grant, override, whitelist
 
 **Guild rank**:
@@ -423,6 +423,14 @@ _Avoid_: Rename, name update
 **Verification**:
 The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member roles while the player is in the guild, the join roles, and the rank roles. Nickname sync skips a member with an exempt role, which is a role from the nickname exempt roles, and a member whom Discord refuses to rename, such as the server owner or a member above the bot. A member who loses their exempt role gets the Minecraft name again at the next sync.
 _Avoid_: Verify, for the link itself
+
+**Sync run**:
+The role sync or nickname sync of many linked members at once, one member at a time: after a change of a role sync setting or a permission that it needs, which syncs every link, and after nickname sync turns on, which renames the members that its preview listed. The Role sync, Rank roles, and Nicknames pages show its progress with a Stop button, and its summary after the last member, with each member that failed and why, until one of those pages opens again. The log channel gets one entry for the whole run. Stop ends the run after the member in flight, and the members that it did not reach keep their old roles and nickname until the next sync. A new change during a run starts it over with every member. A sync of one member, such as after a new link, is no run. In the code, it is a `SyncRun`.
+_Avoid_: Bulk sync, batch
+
+**Nickname preview**:
+What the Nicknames page shows when an admin turns nickname sync on, before the setting changes: the bridge reads each linked member's name and roles on the Discord server, then lists each member that it would rename with the name today and the Minecraft name, 20 to a page, and counts those that it leaves out: already named right, with an exempt role, refused by Discord, or not on the server. Rename saves the setting and starts a sync run over the listed members. Back leaves nickname sync off. A variable that sets nickname sync skips the preview.
+_Avoid_: Rename preview
 
 **Join role**:
 A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A member who removes a join role, or whose join role an admin removes, does not get it back. The bridge keeps the join roles that it gave by the player's UUID. When that member leaves the guild or unlinks, the bridge removes all join roles and forgets them, so a return gives them again. A join role that an admin adds goes at once to every linked member in the guild who has not had it. A guild member role, by contrast, is given back when removed.

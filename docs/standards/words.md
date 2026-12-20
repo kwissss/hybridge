@@ -132,6 +132,7 @@ The member card shows each of its buttons, with its emoji at the start of its la
 
 ```text
 You need an officer role for the grey buttons.
+Your roles can't use the grey buttons.
 Their rank is too high for the bridge account.
 Mute and Unmute are off until the bridge account's rank has Mute Members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
 Promote, Demote, Set rank, Mute, Unmute, and Kick are off until the bridge account's rank has Change ranks, Mute Members, and Kick Members. The Guild Master can add them to that rank, or a member with Change ranks can move the bridge account to a rank that has them.

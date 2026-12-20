@@ -101,6 +101,11 @@ impl Core {
                 self.nickname_refused(member);
                 vec![]
             }
+            Event::MemberSynced { member, outcome } => self.member_synced(member, outcome),
+            Event::Nicknames(read) => {
+                self.nicknames_read(read);
+                vec![]
+            }
             Event::Posted { tag, message } => self.posted(tag, message, now),
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::Written(result) => self.written(result),
