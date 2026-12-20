@@ -3,25 +3,17 @@
   "title": "hybridge chart values",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "discord"
-  ],
+  "required": ["discord"],
   "properties": {
     "replicaCount": {
       "type": "integer",
-      "enum": [
-        0,
-        1
-      ]
+      "enum": [0, 1]
     },
     "controller": {
       "type": "object",
       "properties": {
         "type": {
-          "enum": [
-            "deployment",
-            "statefulset"
-          ]
+          "enum": ["deployment", "statefulset"]
         }
       },
       "additionalProperties": false
@@ -41,18 +33,11 @@
           "pattern": "^$|^sha256:[a-f0-9]{64}$"
         },
         "pullPolicy": {
-          "enum": [
-            "Always",
-            "IfNotPresent",
-            "Never"
-          ]
+          "enum": ["Always", "IfNotPresent", "Never"]
         }
       },
       "additionalProperties": false,
-      "required": [
-        "repository",
-        "pullPolicy"
-      ]
+      "required": ["repository", "pullPolicy"]
     },
     "imagePullSecrets": {
       "type": "array"
@@ -72,9 +57,7 @@
         }
       },
       "additionalProperties": false,
-      "required": [
-        "existingSecret"
-      ]
+      "required": ["existingSecret"]
     },
     "env": {
       "type": "object",
@@ -90,11 +73,7 @@
         }
       },
       "additionalProperties": {
-        "type": [
-          "string",
-          "number",
-          "boolean"
-        ]
+        "type": ["string", "number", "boolean"]
       }
     },
     "extraEnv": {
@@ -148,11 +127,7 @@
       "type": "object",
       "properties": {
         "type": {
-          "enum": [
-            "ClusterIP",
-            "NodePort",
-            "LoadBalancer"
-          ]
+          "enum": ["ClusterIP", "NodePort", "LoadBalancer"]
         }
       },
       "additionalProperties": false
@@ -168,10 +143,7 @@
           "type": "string"
         },
         "storageClass": {
-          "type": [
-            "string",
-            "null"
-          ]
+          "type": ["string", "null"]
         },
         "accessModes": {
           "type": "array",
@@ -207,10 +179,7 @@
             "minProperties": 1
           },
           "then": {
-            "required": [
-              "kind",
-              "name"
-            ]
+            "required": ["kind", "name"]
           }
         },
         "annotations": {
@@ -225,9 +194,7 @@
                 "const": false
               }
             },
-            "required": [
-              "enabled"
-            ]
+            "required": ["enabled"]
           },
           "then": {
             "properties": {
@@ -244,9 +211,7 @@
                 "minLength": 1
               }
             },
-            "required": [
-              "existingClaim"
-            ]
+            "required": ["existingClaim"]
           },
           "then": {
             "properties": {
@@ -263,9 +228,7 @@
                 "const": false
               }
             },
-            "required": [
-              "enabled"
-            ]
+            "required": ["enabled"]
           },
           "then": {
             "properties": {

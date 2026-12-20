@@ -21,28 +21,28 @@ These rules cover every text that someone reads on Discord or in the game: panel
 
 ## Examples
 
-| Before | After |
-| --- | --- |
-| Members with these roles use officer or admin commands. | Who can use officer and admin commands. |
-| Officer roles · officer chat and moderation | **Officer roles** · Can moderate and see officer chat. |
-| Each officer can kick, mute, and ban this often in 24 hours. Admins have no limit. | How many times one officer can do each per day. |
-| Kicks · 10 a day · with /kick, then a "Change kicks" button | A "Kicks: 10 a day" button |
-| A "Hypixel status: on" button | **Hypixel status** · Posts Hypixel outages and fixes. · with an "On" button at the right |
-| A "Schedule MOTD" button | **Schedule MOTD** · Shows a MOTD for a set time, then puts the old one back. · with a "Schedule" button at the right |
-| **Minimum level** · Auto-accept takes only players at this SkyBlock level or higher. | **↳ Minimum level** · For auto-accept: only players at this SkyBlock level or higher. |
-| A plain "Waitlist is off until the bot can view and post in #channel." under the waitlist's menu | > ⚠️ **Waitlist is off** until the bot can view and post in #channel. |
-| **Guild channel**, then its menu | **Guild channel** · Guild chat shows here, and messages here go to the game. · then its menu |
-| An officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval. | Needs a second officer's OK |
-| Member · no conditions, so its members only move up | Member · Start, with "needs a condition" on each rank above it that has none |
-| 🟢 Hypixel: Steve, as a status line of the panel | Connected to Hypixel as Steve. The "Back online" alert in the log channel is the exception: it shows one 🟢 line for each side, such as "🟢 Discord" and "🟢 Hypixel: Steve" |
-| 🔴 Not relaying: no guild channel is set | 🔴 Guild chat is off: no guild channel is set |
-| Hypixel did not list the MOTD: You do not have a MOTD! Use /guild motd add to add one! | The guild has no MOTD yet. Under it, a "Set MOTD" section with a "Set" button, which become "Edit MOTD" and "Edit" once the MOTD has lines |
-| ⚫ **Bob** · not seen yet | ⚫ Bob, with no last seen text until the bridge sees Bob online |
-| 🟢 **Steve** · online now | 🟢 Steve, with only the rank headings of the member list in bold |
-| **Steve**, an online member in /list | 🟢 Steve, with a plain name as in the member list |
-| **Alex** · Member · seen 2 months ago, in the purge list | Alex · Member · seen 2 months ago, with plain names as in the member list |
-| **Alex** · Member → Officer, in the Automatic ranks preview | Alex · Member → Officer, with plain names as in the member list and the purge list |
-| A "Pick a member" menu, and only a "Next" button on the first page | A "Pick a member on this page" menu, and "Previous" and "Next" on one row on every page, with "Previous" disabled on the first page and "Next" disabled on the last |
+| Before                                                                                                                   | After                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Members with these roles use officer or admin commands.                                                                  | Who can use officer and admin commands.                                                                                                                                      |
+| Officer roles · officer chat and moderation                                                                              | **Officer roles** · Can moderate and see officer chat.                                                                                                                       |
+| Each officer can kick, mute, and ban this often in 24 hours. Admins have no limit.                                       | How many times one officer can do each per day.                                                                                                                              |
+| Kicks · 10 a day · with /kick, then a "Change kicks" button                                                              | A "Kicks: 10 a day" button                                                                                                                                                   |
+| A "Hypixel status: on" button                                                                                            | **Hypixel status** · Posts Hypixel outages and fixes. · with an "On" button at the right                                                                                     |
+| A "Schedule MOTD" button                                                                                                 | **Schedule MOTD** · Shows a MOTD for a set time, then puts the old one back. · with a "Schedule" button at the right                                                         |
+| **Minimum level** · Auto-accept takes only players at this SkyBlock level or higher.                                     | **↳ Minimum level** · For auto-accept: only players at this SkyBlock level or higher.                                                                                        |
+| A plain "Waitlist is off until the bot can view and post in #channel." under the waitlist's menu                         | > ⚠️ **Waitlist is off** until the bot can view and post in #channel.                                                                                                        |
+| **Guild channel**, then its menu                                                                                         | **Guild channel** · Guild chat shows here, and messages here go to the game. · then its menu                                                                                 |
+| An officer's action waits in the officer channel until another officer or an admin approves it. Admins need no approval. | Needs a second officer's OK                                                                                                                                                  |
+| Member · no conditions, so its members only move up                                                                      | Member · Start, with "needs a condition" on each rank above it that has none                                                                                                 |
+| 🟢 Hypixel: Steve, as a status line of the panel                                                                         | Connected to Hypixel as Steve. The "Back online" alert in the log channel is the exception: it shows one 🟢 line for each side, such as "🟢 Discord" and "🟢 Hypixel: Steve" |
+| 🔴 Not relaying: no guild channel is set                                                                                 | 🔴 Guild chat is off: no guild channel is set                                                                                                                                |
+| Hypixel did not list the MOTD: You do not have a MOTD! Use /guild motd add to add one!                                   | The guild has no MOTD yet. Under it, a "Set MOTD" section with a "Set" button, which become "Edit MOTD" and "Edit" once the MOTD has lines                                   |
+| ⚫ **Bob** · not seen yet                                                                                                | ⚫ Bob, with no last seen text until the bridge sees Bob online                                                                                                              |
+| 🟢 **Steve** · online now                                                                                                | 🟢 Steve, with only the rank headings of the member list in bold                                                                                                             |
+| **Steve**, an online member in /list                                                                                     | 🟢 Steve, with a plain name as in the member list                                                                                                                            |
+| **Alex** · Member · seen 2 months ago, in the purge list                                                                 | Alex · Member · seen 2 months ago, with plain names as in the member list                                                                                                    |
+| **Alex** · Member → Officer, in the Automatic ranks preview                                                              | Alex · Member → Officer, with plain names as in the member list and the purge list                                                                                           |
+| A "Pick a member" menu, and only a "Next" button on the first page                                                       | A "Pick a member on this page" menu, and "Previous" and "Next" on one row on every page, with "Previous" disabled on the first page and "Next" disabled on the last          |
 
 ## Chat look
 

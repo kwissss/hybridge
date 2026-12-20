@@ -94,6 +94,19 @@ jobs:
           install_args: shellcheck
       - run: mise run shellcheck
 
+  format-and-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: aqua:oxc-project/oxc/oxfmt shfmt ruff typos hadolint
+      - run: mise run format
+      - run: mise run lint
+
   file-size:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -153,7 +166,18 @@ jobs:
   ci-success:
     name: CI success
     if: ${{ always() }}
-    needs: [rustfmt, clippy, tests, cargo-deny, workflows, shellcheck, file-size, docs-names, chart, image]
+    needs:
+      - rustfmt
+      - clippy
+      - tests
+      - cargo-deny
+      - workflows
+      - shellcheck
+      - format-and-lint
+      - file-size
+      - docs-names
+      - chart
+      - image
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

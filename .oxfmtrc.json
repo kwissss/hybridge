@@ -1,0 +1,10 @@
+{
+  "printWidth": 100,
+  "ignorePatterns": [
+    ".claude/**",
+    ".private/**",
+    "charts/hybridge/templates/**",
+    "charts/hybridge/README.md",
+    "src/discord/snapshots/**"
+  ]
+}

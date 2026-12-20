@@ -6,13 +6,13 @@ Every answer to a command in the game uses one compact style. The helpers in `sr
 
 Pridge reformats only the lines of the bridge account. It tests each line against the rules in its `formats_default.json` (shrimple-guild/pridge, commit 480d447):
 
-- A line that matches a rule shows as a colored block of several lines. Many rules use ` | ` between fields.
+- A line that matches a rule shows as a colored block of several lines. Many rules use `|` between fields.
 - The last rule, `^(.+): (.+)$`, shows a line as a relayed Discord message, with the text before the first `: ` as the sender.
 - A line that matches no rule shows unchanged.
 
 ## Rules
 
-1. An answer that Pridge has a rule for uses that rule's exact shape, ` | ` included. For example, `/level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge.
+1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `/level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge.
 2. Any other answer has no `: `, so Pridge cannot take it for a Discord message. For example: `12 of 40 online. List sent to Discord.`
 3. One answer is one line. A sentence ends with a period.
 4. A number over 999 has a comma as the thousands separator: `12,345`. A very large value can use `k` or `M`, with at most one decimal: `1.2M`.

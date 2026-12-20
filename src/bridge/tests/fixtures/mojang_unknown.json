@@ -1,4 +1,4 @@
 {
-  "path" : "/minecraft/profile/lookup/name/NoSuchPlayer123",
-  "errorMessage" : "Couldn't find any profile with name NoSuchPlayer123"
+  "path": "/minecraft/profile/lookup/name/NoSuchPlayer123",
+  "errorMessage": "Couldn't find any profile with name NoSuchPlayer123"
 }

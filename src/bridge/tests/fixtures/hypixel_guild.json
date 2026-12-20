@@ -34,8 +34,8 @@
       }
     ],
     "ranks": [
-      {"name": "Member", "default": true, "priority": 1, "created": 1795898259699},
-      {"name": "Officer", "priority": 2, "created": 1795898259699}
+      { "name": "Member", "default": true, "priority": 1, "created": 1795898259699 },
+      { "name": "Officer", "priority": 2, "created": 1795898259699 }
     ]
   }
 }

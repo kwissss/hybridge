@@ -27,25 +27,25 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 
 Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. Commands that show Hypixel's guild output work as slash commands only.
 
-| Command | What it does |
-| --- | --- |
-| `level [player]` | shows a SkyBlock level |
-| `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels |
-| `online [rank] [count]` | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
-| `boop <player>` | boops a player on Hypixel |
-| `status` | shows the connections, the uptime, and the version |
-| `help` | lists the commands |
-| `/config [area]` | opens the settings panel |
-| `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
-| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank` | runs the guild command, for officers |
-| `/accept <player>` | accepts a join request, for officers |
-| `/ban <player> <reason> [duration]`, `/unban <player>` | bans or unbans a player, for officers |
-| `/join <guild>`, `/leave` | joins or leaves a guild, for admins |
-| `/guildinfo`, `/quest`, `/top`, `/member <player>` | shows guild information |
-| `/history`, `/log`, `/slow` | shows the guild history or the audit log, or turns slow chat on or off, for officers |
-| `/link [player]`, `/unlink` | links or unlinks your Minecraft account |
-| `inactivity <duration> [reason]`, `back [player]` | starts or ends an inactivity notice |
-| `/forcelink <member> <player>` | links a member without proof, for admins |
+| Command                                                                             | What it does                                                                                                                            |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `level [player]`                                                                    | shows a SkyBlock level                                                                                                                  |
+| `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels                                                                                               |
+| `online [rank] [count]`                                                             | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
+| `boop <player>`                                                                     | boops a player on Hypixel                                                                                                               |
+| `status`                                                                            | shows the connections, the uptime, and the version                                                                                      |
+| `help`                                                                              | lists the commands                                                                                                                      |
+| `/config [area]`                                                                    | opens the settings panel                                                                                                                |
+| `/reconnect`, `/logout`                                                             | starts a new Minecraft session, or logs the bridge account out, for admins                                                              |
+| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank`           | runs the guild command, for officers                                                                                                    |
+| `/accept <player>`                                                                  | accepts a join request, for officers                                                                                                    |
+| `/ban <player> <reason> [duration]`, `/unban <player>`                              | bans or unbans a player, for officers                                                                                                   |
+| `/join <guild>`, `/leave`                                                           | joins or leaves a guild, for admins                                                                                                     |
+| `/guildinfo`, `/quest`, `/top`, `/member <player>`                                  | shows guild information                                                                                                                 |
+| `/history`, `/log`, `/slow`                                                         | shows the guild history or the audit log, or turns slow chat on or off, for officers                                                    |
+| `/link [player]`, `/unlink`                                                         | links or unlinks your Minecraft account                                                                                                 |
+| `inactivity <duration> [reason]`, `back [player]`                                   | starts or ends an inactivity notice                                                                                                     |
+| `/forcelink <member> <player>`                                                      | links a member without proof, for admins                                                                                                |
 
 ## Before you start
 
@@ -79,15 +79,15 @@ To keep Hypixel from muting the bridge account, Hybridge cuts a Discord message 
 
 Hypixel lets a rank kick, mute, promote, and demote members only up to its own rank. Give the bridge account the highest rank below Guild Master, and in the game, turn on these permissions for it with `/g permissions`:
 
-| Permission | Needed for |
-| --- | --- |
-| Officer Chat | the officer channel |
-| Invite members | `/invite` and the waitlist offers |
-| Kick Members | `/kick`, the purge, and the kick of a banned player |
-| Mute Members | `/mute` and `/unmute` |
-| Change ranks | `/promote`, `/demote`, `/setrank`, and automatic ranks |
-| Modify Guild MOTD | the MOTD page |
-| Audit Log | `/log` |
+| Permission        | Needed for                                             |
+| ----------------- | ------------------------------------------------------ |
+| Officer Chat      | the officer channel                                    |
+| Invite members    | `/invite` and the waitlist offers                      |
+| Kick Members      | `/kick`, the purge, and the kick of a banned player    |
+| Mute Members      | `/mute` and `/unmute`                                  |
+| Change ranks      | `/promote`, `/demote`, `/setrank`, and automatic ranks |
+| Modify Guild MOTD | the MOTD page                                          |
+| Audit Log         | `/log`                                                 |
 
 Hybridge reads the permissions of its rank with `/g mypermissions` after each login and join. When a permission is missing, or Hypixel refuses a feature for it, `/config` shows the feature as disabled and names the permission.
 
@@ -141,57 +141,57 @@ So to go back to an older version, you also need the copy of the database from b
 
 Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set with `/config` on Discord, by admins and by members with Manage Server. A setting can also come from an environment variable, which then locks it in the panel.
 
-| Setting | Variable | Default |
-| --- | --- | --- |
-| `discord.token` | `HYBRIDGE__DISCORD__TOKEN` | required |
-| `discord.server` | `HYBRIDGE__DISCORD__SERVER` | none, the server where `/config` first opens |
-| `discord.guild_channel` | `HYBRIDGE__DISCORD__GUILD_CHANNEL` | none |
-| `discord.officer_channel` | `HYBRIDGE__DISCORD__OFFICER_CHANNEL` | none |
-| `discord.log_channel` | `HYBRIDGE__DISCORD__LOG_CHANNEL` | none |
-| `discord.officer_roles` | `HYBRIDGE__DISCORD__OFFICER_ROLES` | none |
-| `discord.admin_roles` | `HYBRIDGE__DISCORD__ADMIN_ROLES` | none |
-| `discord.verified_role` | `HYBRIDGE__DISCORD__VERIFIED_ROLE` | none |
-| `discord.guild_member_roles` | `HYBRIDGE__DISCORD__GUILD_MEMBER_ROLES` | none, as `123,456` |
-| `discord.join_roles` | `HYBRIDGE__DISCORD__JOIN_ROLES` | none, as `123,456` |
-| `discord.rank_roles` | `HYBRIDGE__DISCORD__RANK_ROLES` | none, as `Officer=123,Member=456` |
-| `discord.sync_nicknames` | `HYBRIDGE__DISCORD__SYNC_NICKNAMES` | `false` |
-| `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, as `123,456` |
-| `discord.auto_link` | `HYBRIDGE__DISCORD__AUTO_LINK` | `true` |
-| `relay.chat_look` | `HYBRIDGE__RELAY__CHAT_LOOK` | `card`, `embed`, or `player` |
-| `relay.card_head` | `HYBRIDGE__RELAY__CARD_HEAD` | `small`, `large`, or `off` |
-| `relay.embed_head` | `HYBRIDGE__RELAY__EMBED_HEAD` | `true` |
-| `relay.player_post` | `HYBRIDGE__RELAY__PLAYER_POST` | `text` or `card` |
-| `relay.chat_time` | `HYBRIDGE__RELAY__CHAT_TIME` | `false` |
-| `relay.hypixel_rank` | `HYBRIDGE__RELAY__HYPIXEL_RANK` | `false` |
-| `relay.guild_rank` | `HYBRIDGE__RELAY__GUILD_RANK` | `true` |
-| `relay.chat_color` | `HYBRIDGE__RELAY__CHAT_COLOR` | `rank`, `plus`, `guild_rank`, or `none` |
-| `relay.link_encoder` | `HYBRIDGE__RELAY__LINK_ENCODER` | `pridge` or `none` |
-| `relay.filtered_words` | `HYBRIDGE__RELAY__FILTERED_WORDS` | none, as `word,two words` |
-| `guild_notifications.logins` | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS` | `latest`, `on`, or `off` |
-| `guild_notifications.channel` | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL` | the guild channel |
-| `joining.auto_accept` | `HYBRIDGE__JOINING__AUTO_ACCEPT` | `false` |
-| `joining.min_level` | `HYBRIDGE__JOINING__MIN_LEVEL` | `0` |
-| `joining.waitlist_channel` | `HYBRIDGE__JOINING__WAITLIST_CHANNEL` | none |
-| `inactivity.max_duration` | `HYBRIDGE__INACTIVITY__MAX_DURATION` | `30d`, as `2 weeks` or `14d` |
-| `joining.welcome` | `HYBRIDGE__JOINING__WELCOME` | `false` |
-| `joining.welcome_template` | `HYBRIDGE__JOINING__WELCOME_TEMPLATE` | `Welcome to the guild, {player}!` |
-| `limits.kicks` | `HYBRIDGE__LIMITS__KICKS` | `10` a day, or `off` |
-| `limits.mutes` | `HYBRIDGE__LIMITS__MUTES` | `20` a day, or `off` |
-| `limits.bans` | `HYBRIDGE__LIMITS__BANS` | `5` a day, or `off` |
-| `approval.kick` | `HYBRIDGE__APPROVAL__KICK` | `false` |
-| `approval.ban` | `HYBRIDGE__APPROVAL__BAN` | `false` |
-| `approval.demote` | `HYBRIDGE__APPROVAL__DEMOTE` | `false` |
-| `purge.last_seen_days` | `HYBRIDGE__PURGE__LAST_SEEN_DAYS` | `off`, or a number of days |
-| `purge.min_experience` | `HYBRIDGE__PURGE__MIN_EXPERIENCE` | `off`, or a number |
-| `purge.new_member_days` | `HYBRIDGE__PURGE__NEW_MEMBER_DAYS` | `off`, or a number of days |
-| `purge.protected_ranks` | `HYBRIDGE__PURGE__PROTECTED_RANKS` | none, as `Guild Master,Officer` |
-| `auto_ranks.enabled` | `HYBRIDGE__AUTO_RANKS__ENABLED` | `false` |
-| `hypixel_news.status` | `HYBRIDGE__HYPIXEL_NEWS__STATUS` | `true` |
-| `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true` |
-| `hypixel.api_key` | `HYBRIDGE__HYPIXEL__API_KEY` | none |
-| `commands.prefix` | `HYBRIDGE__COMMANDS__PREFIX` | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
-| `metrics.enabled` | `HYBRIDGE__METRICS__ENABLED` | `true` |
-| `metrics.port` | `HYBRIDGE__METRICS__PORT` | `9090` |
+| Setting                         | Variable                                   | Default                                                                               |
+| ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `discord.token`                 | `HYBRIDGE__DISCORD__TOKEN`                 | required                                                                              |
+| `discord.server`                | `HYBRIDGE__DISCORD__SERVER`                | none, the server where `/config` first opens                                          |
+| `discord.guild_channel`         | `HYBRIDGE__DISCORD__GUILD_CHANNEL`         | none                                                                                  |
+| `discord.officer_channel`       | `HYBRIDGE__DISCORD__OFFICER_CHANNEL`       | none                                                                                  |
+| `discord.log_channel`           | `HYBRIDGE__DISCORD__LOG_CHANNEL`           | none                                                                                  |
+| `discord.officer_roles`         | `HYBRIDGE__DISCORD__OFFICER_ROLES`         | none                                                                                  |
+| `discord.admin_roles`           | `HYBRIDGE__DISCORD__ADMIN_ROLES`           | none                                                                                  |
+| `discord.verified_role`         | `HYBRIDGE__DISCORD__VERIFIED_ROLE`         | none                                                                                  |
+| `discord.guild_member_roles`    | `HYBRIDGE__DISCORD__GUILD_MEMBER_ROLES`    | none, as `123,456`                                                                    |
+| `discord.join_roles`            | `HYBRIDGE__DISCORD__JOIN_ROLES`            | none, as `123,456`                                                                    |
+| `discord.rank_roles`            | `HYBRIDGE__DISCORD__RANK_ROLES`            | none, as `Officer=123,Member=456`                                                     |
+| `discord.sync_nicknames`        | `HYBRIDGE__DISCORD__SYNC_NICKNAMES`        | `false`                                                                               |
+| `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, as `123,456`                                                                    |
+| `discord.auto_link`             | `HYBRIDGE__DISCORD__AUTO_LINK`             | `true`                                                                                |
+| `relay.chat_look`               | `HYBRIDGE__RELAY__CHAT_LOOK`               | `card`, `embed`, or `player`                                                          |
+| `relay.card_head`               | `HYBRIDGE__RELAY__CARD_HEAD`               | `small`, `large`, or `off`                                                            |
+| `relay.embed_head`              | `HYBRIDGE__RELAY__EMBED_HEAD`              | `true`                                                                                |
+| `relay.player_post`             | `HYBRIDGE__RELAY__PLAYER_POST`             | `text` or `card`                                                                      |
+| `relay.chat_time`               | `HYBRIDGE__RELAY__CHAT_TIME`               | `false`                                                                               |
+| `relay.hypixel_rank`            | `HYBRIDGE__RELAY__HYPIXEL_RANK`            | `false`                                                                               |
+| `relay.guild_rank`              | `HYBRIDGE__RELAY__GUILD_RANK`              | `true`                                                                                |
+| `relay.chat_color`              | `HYBRIDGE__RELAY__CHAT_COLOR`              | `rank`, `plus`, `guild_rank`, or `none`                                               |
+| `relay.link_encoder`            | `HYBRIDGE__RELAY__LINK_ENCODER`            | `pridge` or `none`                                                                    |
+| `relay.filtered_words`          | `HYBRIDGE__RELAY__FILTERED_WORDS`          | none, as `word,two words`                                                             |
+| `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `latest`, `on`, or `off`                                                              |
+| `guild_notifications.channel`   | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL`   | the guild channel                                                                     |
+| `joining.auto_accept`           | `HYBRIDGE__JOINING__AUTO_ACCEPT`           | `false`                                                                               |
+| `joining.min_level`             | `HYBRIDGE__JOINING__MIN_LEVEL`             | `0`                                                                                   |
+| `joining.waitlist_channel`      | `HYBRIDGE__JOINING__WAITLIST_CHANNEL`      | none                                                                                  |
+| `inactivity.max_duration`       | `HYBRIDGE__INACTIVITY__MAX_DURATION`       | `30d`, as `2 weeks` or `14d`                                                          |
+| `joining.welcome`               | `HYBRIDGE__JOINING__WELCOME`               | `false`                                                                               |
+| `joining.welcome_template`      | `HYBRIDGE__JOINING__WELCOME_TEMPLATE`      | `Welcome to the guild, {player}!`                                                     |
+| `limits.kicks`                  | `HYBRIDGE__LIMITS__KICKS`                  | `10` a day, or `off`                                                                  |
+| `limits.mutes`                  | `HYBRIDGE__LIMITS__MUTES`                  | `20` a day, or `off`                                                                  |
+| `limits.bans`                   | `HYBRIDGE__LIMITS__BANS`                   | `5` a day, or `off`                                                                   |
+| `approval.kick`                 | `HYBRIDGE__APPROVAL__KICK`                 | `false`                                                                               |
+| `approval.ban`                  | `HYBRIDGE__APPROVAL__BAN`                  | `false`                                                                               |
+| `approval.demote`               | `HYBRIDGE__APPROVAL__DEMOTE`               | `false`                                                                               |
+| `purge.last_seen_days`          | `HYBRIDGE__PURGE__LAST_SEEN_DAYS`          | `off`, or a number of days                                                            |
+| `purge.min_experience`          | `HYBRIDGE__PURGE__MIN_EXPERIENCE`          | `off`, or a number                                                                    |
+| `purge.new_member_days`         | `HYBRIDGE__PURGE__NEW_MEMBER_DAYS`         | `off`, or a number of days                                                            |
+| `purge.protected_ranks`         | `HYBRIDGE__PURGE__PROTECTED_RANKS`         | none, as `Guild Master,Officer`                                                       |
+| `auto_ranks.enabled`            | `HYBRIDGE__AUTO_RANKS__ENABLED`            | `false`                                                                               |
+| `hypixel_news.status`           | `HYBRIDGE__HYPIXEL_NEWS__STATUS`           | `true`                                                                                |
+| `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true`                                                                                |
+| `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none                                                                                  |
+| `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
+| `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |
+| `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
 
 Each variable also has a `_FILE` form that reads the value from a file. If a variable is wrong, Hybridge does not start and logs all errors.
 
@@ -242,10 +242,10 @@ spec:
     - name: backup
       image: alpine
       command: [sh, -c, "apk add --no-cache sqlite && sleep 3600"]
-      volumeMounts: [{name: data, mountPath: /config}]
+      volumeMounts: [{ name: data, mountPath: /config }]
   volumes:
     - name: data
-      persistentVolumeClaim: {claimName: <pvc>}
+      persistentVolumeClaim: { claimName: <pvc> }
 ```
 
 To back up, run `kubectl exec hybridge-backup -- sqlite3 /config/hybridge.db ".backup /tmp/hybridge.db"`, then `kubectl cp hybridge-backup:/tmp/hybridge.db hybridge.db`, then `chmod 600 hybridge.db`. Do not copy `hybridge.db` alone: if Hybridge stopped in the middle of a write, the rest of that write is in `hybridge.db-journal`, and `sqlite3` takes it into account. To restore, run `kubectl exec hybridge-backup -- rm -f /config/hybridge.db-journal`, then `kubectl cp hybridge.db hybridge-backup:/config/hybridge.db`, then `kubectl exec hybridge-backup -- sh -c 'chown 65532:65532 /config/hybridge.db && chmod 600 /config/hybridge.db'`. Then delete the pod and scale Hybridge back to 1.
@@ -254,12 +254,12 @@ To back up, run `kubectl exec hybridge-backup -- sqlite3 /config/hybridge.db ".b
 
 Hybridge can also send traces, metrics, and logs to an OpenTelemetry collector over OTLP. The export is off until you set `OTEL_EXPORTER_OTLP_ENDPOINT`, for example to `http://otel-collector:4318`. Hybridge sends OTLP only over HTTP with protobuf, so use the HTTP port of the collector, which is usually 4318. The logs on stdout and `/metrics` stay on.
 
-| Variable | Default |
-| --- | --- |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | none, so a signal is exported only if its own endpoint is set |
-| `OTEL_SERVICE_NAME` | `hybridge` |
-| `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, `OTEL_LOGS_EXPORTER` | `otlp`, or `none` to keep that signal off |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf`, the only value that Hybridge accepts |
+| Variable                                                              | Default                                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                                         | none, so a signal is exported only if its own endpoint is set |
+| `OTEL_SERVICE_NAME`                                                   | `hybridge`                                                    |
+| `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, `OTEL_LOGS_EXPORTER` | `otlp`, or `none` to keep that signal off                     |
+| `OTEL_EXPORTER_OTLP_PROTOCOL`                                         | `http/protobuf`, the only value that Hybridge accepts         |
 
 Each signal can also have its own endpoint, such as `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, with the full URL that ends in `/v1/traces`, `/v1/metrics`, or `/v1/logs`. A signal with its own endpoint is exported even if `OTEL_EXPORTER_OTLP_ENDPOINT` is unset. If one of the variables above or an endpoint or protocol of a signal is wrong, Hybridge does not start and names the variable.
 
@@ -267,17 +267,17 @@ The OpenTelemetry SDK reads the other standard variables itself, such as `OTEL_E
 
 An event that Hybridge handles, such as a chat line or a slash command, starts a trace when it does something. An event that changes nothing, such as most chat lines and ticks, gets no trace, but the event duration metric still counts it. The actions of the event, such as a Discord post, and the requests to Discord, Hypixel, Mojang, and the player heads at nmsr.nickac.dev are spans in that trace. The requests that register the slash commands on a Discord server and list the head emojis at the start have their own traces, `register_commands` and `list_head_emojis`. Each Microsoft login and each refresh of the cached token has its own trace, `microsoft_login`, with a span for each step and the outcome in `hybridge.login.outcome`: `logged_in`, `refreshed`, `expired`, `failed`, or `stopped` when Hybridge stops during the login. A failure names the step that failed in `error.type`. The login code, its link, and the login tokens stay out of the traces and the exported logs, whatever `RUST_LOG` says. Each stop has its own trace, `stop`, with the reason in `hybridge.shutdown.reason`, also when the part that stopped is the core. The spans have attributes that start with `hybridge.`, such as the Discord channel, the interaction and its control, the kind of fetch, the player's UUID, the kind of a line from the game in `hybridge.minecraft.line.kind`, such as `guild_chat` or `logged_in`, the kind of a line that Hybridge sends to the game in `hybridge.minecraft.command`, such as `gc` or `g members`, the kind of an alert in `hybridge.alert`, such as `back_online` or `outside_guild`, and why Hybridge stops in `hybridge.shutdown.reason`: `sigterm`, `sigint`, or the part that stopped, such as `minecraft_thread` or `health_server`. They never hold a token, a message, or a command argument. An event that answers an earlier action, such as the message ID of a post, links to the trace of that action. A line that waits in the send queue, such as a Discord message for the game or the member list after a login, goes later with another event, such as a tick, and that event links to the trace of the event that queued the line. The event that ends a guild command, such as `/g members`, with Hypixel's answer or after 10 seconds without one, links to the span that sent the command's line. An action that fails for good has the error status. A log line written during a trace carries its trace ID, and on stdout the event span shows it as the `trace_id` field.
 
-| Metric | Type | Meaning |
-| --- | --- | --- |
-| `hybridge_build_info` | gauge | 1, with the version as a label |
-| `hybridge_connected` | gauge | 1 while Hybridge is connected, for each `side`: `minecraft` or `discord` |
-| `hybridge_messages_relayed_total` | counter | the messages that reached the other side, for each `to` side and `chat`: `guild` or `officer`. A message to the game counts when the game shows it, and a message to Discord counts when Discord takes the post. |
-| `hybridge_bridge_account_muted` | gauge | 1 while Hypixel reports the bridge account as muted |
-| `hybridge_bridge_account_in_guild` | gauge | 0 while Hypixel reports the bridge account outside a guild |
-| `hybridge_database_failed_writes_total` | counter | the writes to the database that failed, for each `what`, such as `bans` or `a setting` |
-| `hybridge_event_duration_seconds` | histogram | the time to handle an event and apply its actions, without the Discord posts, for each `event` |
-| `http_client_request_duration_seconds` | histogram | the requests to Discord, Hypixel, Mojang, and the player heads, for each host, method, path, and status or `error_type` |
-| `hybridge_hypixel_rate_limit_remaining` | gauge | the requests left for the Hypixel API key until its limit resets |
+| Metric                                  | Type      | Meaning                                                                                                                                                                                                          |
+| --------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hybridge_build_info`                   | gauge     | 1, with the version as a label                                                                                                                                                                                   |
+| `hybridge_connected`                    | gauge     | 1 while Hybridge is connected, for each `side`: `minecraft` or `discord`                                                                                                                                         |
+| `hybridge_messages_relayed_total`       | counter   | the messages that reached the other side, for each `to` side and `chat`: `guild` or `officer`. A message to the game counts when the game shows it, and a message to Discord counts when Discord takes the post. |
+| `hybridge_bridge_account_muted`         | gauge     | 1 while Hypixel reports the bridge account as muted                                                                                                                                                              |
+| `hybridge_bridge_account_in_guild`      | gauge     | 0 while Hypixel reports the bridge account outside a guild                                                                                                                                                       |
+| `hybridge_database_failed_writes_total` | counter   | the writes to the database that failed, for each `what`, such as `bans` or `a setting`                                                                                                                           |
+| `hybridge_event_duration_seconds`       | histogram | the time to handle an event and apply its actions, without the Discord posts, for each `event`                                                                                                                   |
+| `http_client_request_duration_seconds`  | histogram | the requests to Discord, Hypixel, Mojang, and the player heads, for each host, method, path, and status or `error_type`                                                                                          |
+| `hybridge_hypixel_rate_limit_remaining` | gauge     | the requests left for the Hypixel API key until its limit resets                                                                                                                                                 |
 
 The two bridge account metrics have no value until Hypixel shows how the account stands, and the rate limit metric has none until the first request to Hypixel. In a path, IDs, tokens, and emoji are replaced, for example `/channels/{id}/messages`, so each metric has few series. Over OTLP, the metric names use dots, such as `hybridge.connected`.
 
