@@ -159,6 +159,16 @@ fn the_nickname_preview_shows_its_list_and_the_rename_button() {
 }
 
 #[test]
+fn the_link_members_page_shows_its_suggestions_menu_and_buttons() {
+    check_panel("link_members_page", &render_samples::link_members_page());
+}
+
+#[test]
+fn a_review_card_shows_the_player_and_the_suggested_member_with_pictures() {
+    check_panel("link_review_card", &render_samples::link_review_card());
+}
+
+#[test]
 fn a_confirmation_shows_its_question_and_buttons() {
     check_card(
         "logout_confirmation",

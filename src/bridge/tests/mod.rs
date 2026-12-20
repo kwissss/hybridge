@@ -63,6 +63,8 @@ mod kick_and_ban_approvals;
 mod kicks;
 mod last_seen;
 mod line_kinds;
+mod link_members;
+mod link_review;
 mod links;
 mod login_notices;
 mod login_replies;

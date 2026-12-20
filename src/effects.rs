@@ -384,6 +384,16 @@ impl Effects {
                     .in_current_span(),
                 );
             }
+            Action::ReadServerMembers { channel } => {
+                let (finder, priority) = (self.member_finder.clone(), self.priority.clone());
+                tokio::spawn(
+                    async move {
+                        let read = finder.read_all(channel).await;
+                        let _ = priority.send(Event::ServerMembers(read));
+                    }
+                    .in_current_span(),
+                );
+            }
             Action::SyncRoles {
                 channel,
                 member,

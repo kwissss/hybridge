@@ -115,7 +115,8 @@ impl Core {
     ) -> Vec<Block> {
         AREAS
             .into_iter()
-            .filter(|&sub| sub != area && sub.parent() == area && level >= sub.page().level)
+            .filter(|&sub| sub != area && sub.parent() == area)
+            .filter(|&sub| self.opens(sub, level, self.panel_roles(panel)))
             .filter_map(|sub| Some((sub, sub.page().summary.as_ref()?)))
             .map(|(sub, summary)| {
                 let mut text = (summary.text)(self, level);

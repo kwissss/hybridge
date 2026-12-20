@@ -394,7 +394,7 @@ pub(crate) fn press(interaction: &DiscordInteraction) -> Option<Press> {
 
 // Discord's own picture for a member without an avatar comes from the ID, or from the
 // discriminator of an account that still has one.
-fn avatar(user: &User) -> String {
+pub(super) fn avatar(user: &User) -> String {
     let id = user.id;
     match (user.avatar, user.discriminator) {
         (Some(hash), _) => format!("https://cdn.discordapp.com/avatars/{id}/{hash}.png?size=128"),

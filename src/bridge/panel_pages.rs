@@ -2,13 +2,14 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
-use super::commands::Level;
+use super::commands::{Definition, Level};
 use super::components::Parts;
+use super::panel_view::PanelButton;
 use super::setting::{KEYS, Key};
 use super::{
     Action, Core, PanelResponse, Rank, Recommended, access_page, auto_ranks_page, bans_page,
-    joining_page, members_page, motd_page, nicknames_page, panel_view, permissions_page,
-    purge_page, role_sync_pages, settings_pages, topic_pages,
+    joining_page, link_members_page, members_page, motd_page, nicknames_page, panel_view,
+    permissions_page, purge_page, role_sync_pages, settings_pages, topic_pages,
 };
 
 // A page of the panel: its name in control IDs, who can open it, its section on the page above
@@ -25,6 +26,10 @@ pub(super) struct Page {
     // Where the Back button leads while the page shows something inside it, such as a member
     // card. None leads to the page above it.
     pub(super) back: fn(&Core, NonZeroU64) -> Option<Control>,
+    // The page's own buttons after Back in the bottom row, such as Previous and Next.
+    pub(super) buttons: fn(&Core, NonZeroU64) -> Vec<PanelButton>,
+    // A command whose permission on the Permissions page opens the page too.
+    pub(super) command: Option<&'static Definition>,
     // The page shows the member list or the guild's ranks, so its section greys out its button
     // while the bridge has no list and can't read one.
     pub(super) needs_member_list: bool,
@@ -42,6 +47,8 @@ impl Page {
             control: |_, _| Answer::Redraw(Vec::new()),
             closed: |_, _| {},
             back: |_, _| None,
+            buttons: |_, _| Vec::new(),
+            command: None,
             needs_member_list: false,
         }
     }
@@ -111,6 +118,7 @@ pages! {
     Staff in Overview, "Staff" => topic_pages::STAFF,
     BridgeTopic in Overview, "Bridge" => topic_pages::BRIDGE,
     Members in MembersTopic, "Member list" => members_page::PAGE,
+    LinkMembers in MembersTopic, "Link members" => link_members_page::PAGE,
     Joining in MembersTopic, "Joining" => joining_page::PAGE,
     Bans in MembersTopic, "Bans" => bans_page::PAGE,
     Purge in MembersTopic, "Purge" => purge_page::PAGE,

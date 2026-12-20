@@ -55,6 +55,9 @@ mod last_seen;
 mod limits;
 mod line_kinds;
 mod link_codes;
+mod link_members_page;
+mod link_review;
+mod link_suggestions;
 mod links;
 mod list_announcements;
 mod login_notices;
@@ -183,6 +186,8 @@ use last_seen::LastSeen;
 pub use last_seen::{Downtime, Seen, SeenChanges};
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
+use link_suggestions::ProfileNames;
+pub use link_suggestions::{ServerMember, ServerMemberRead};
 use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
@@ -263,6 +268,7 @@ pub struct Core {
     lookup_commands: LookupCommands,
     links: Links,
     auto_links: AutoLinks,
+    profile_names: ProfileNames,
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
@@ -336,6 +342,7 @@ impl Core {
         Self {
             links: Links::new(links),
             auto_links: AutoLinks::new(link_notices, link_refusals),
+            profile_names: ProfileNames::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::new(given_join_roles, waiting_role_removals),
@@ -471,6 +478,7 @@ impl Core {
                 Action::SyncRoles { channel, .. }
                 | Action::ReadMemberRoles { channel, .. }
                 | Action::ReadNicknames { channel, .. }
+                | Action::ReadServerMembers { channel }
                 | Action::FindMember { channel, .. } => {
                     *channel = self.settings.guild_channel();
                 }
