@@ -205,6 +205,7 @@ use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
+pub use setup::Recommended;
 use shown_guild::ShownGuild;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
@@ -225,10 +226,10 @@ enum CooldownOwner {
 }
 
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
-const ONLINE_LINE: &str = "gc The bridge is online.";
+const ONLINE_LINE: &str = "gc Bridge is online.";
 
-const ONLINE: &str = "The bridge is online.";
-const OFFLINE: &str = "The bridge is offline.";
+const ONLINE: &str = "Bridge is online.";
+const OFFLINE: &str = "Bridge is offline.";
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
 pub const SEND_INTERVAL: Duration = Duration::from_secs(1);
@@ -250,6 +251,7 @@ pub struct Core {
     logout_reply: Option<officer_replies::Reply>,
     // The private replies to the presses of Log in, with the time of each press.
     login_replies: Vec<(Requester, Instant)>,
+    recommended_pressed: Vec<Recommended>,
     fetches: FetchQueue,
     lookups: Lookups,
     lookup_commands: LookupCommands,
@@ -319,6 +321,7 @@ impl Core {
             skyblock_version,
             been_in_guild,
             bridge_server,
+            recommended_pressed,
             history,
         } = kept;
         Self {
@@ -358,6 +361,7 @@ impl Core {
             started: None,
             logout_reply: None,
             login_replies: Vec::new(),
+            recommended_pressed,
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),

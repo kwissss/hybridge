@@ -69,7 +69,7 @@ fn an_admin_sees_a_log_in_button_and_no_one_sees_the_link_on_the_panel() {
         by_admin.blocks.contains(&Block::Buttons(vec![PanelButton {
             id: format!("cfg:{PANEL}:login:account"),
             label: "Log in".into(),
-            style: Style::Secondary,
+            style: Style::Primary,
             disabled: false,
         }])),
         "{by_admin:?}"
@@ -79,20 +79,16 @@ fn an_admin_sees_a_log_in_button_and_no_one_sees_the_link_on_the_panel() {
         "## Hybridge settings\n\
         ---\n\
         ### Setup · 1 of 3 done\n\
-        ⬜ Log in the bridge account\n\
-        ⬜ Invite the bridge account to your guild\n\
-        ✅ Guild channel <#42>\n\
+        ⬜ Log in with the bridge account\n\
         [Log in]\n\
-        -# Optional\n\
-        ✅ Log channel\n\
-        ✅ Officer roles\n\
-        ✅ Admin roles\n\
-        ✅ Hypixel API key\n\
+        ⬜ Invite the bridge account to your guild\n\
+        -# Run `/g invite <bridge account>` in the game\n\
+        ✅ Guild channel <#42>\n\
         ---"
     );
     let by_officer = officer_opens(&mut core, now);
     assert!(
-        top(&by_officer).contains("⬜ Log in the bridge account\n"),
+        top(&by_officer).contains("⬜ Log in with the bridge account\n"),
         "{by_officer:?}"
     );
     for panel in [&by_admin, &by_officer] {
@@ -202,15 +198,19 @@ fn a_fresh_install_shows_every_step_as_not_done() {
         "## Hybridge settings\n\
         ---\n\
         ### Setup · 0 of 3 done\n\
-        ⬜ Log in the bridge account\n\
+        ⬜ Log in with the bridge account\n\
         ⬜ Invite the bridge account to your guild\n\
+        -# Run `/g invite <bridge account>` in the game\n\
         ⬜ Pick the guild channel\n\
         <Guild channel>\n\
-        -# Optional\n\
+        ---\n\
+        -# Recommended · 0 of 5 done\n\
         ⬜ Log channel\n\
+        ⬜ Officer channel\n\
         ⬜ Officer roles\n\
         ⬜ Admin roles\n\
         ⬜ Hypixel API key\n\
+        [Log channel][Officer channel][Officer roles][Admin roles][Hypixel API key]\n\
         ---"
     );
 }
@@ -228,11 +228,6 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
         ✅ In the guild **Quiet Harbor Lanterns** (Guild Master)\n\
         ⬜ Pick the guild channel\n\
         <Guild channel>\n\
-        -# Optional\n\
-        ✅ Log channel\n\
-        ✅ Officer roles\n\
-        ✅ Admin roles\n\
-        ✅ Hypixel API key\n\
         ---"
     );
 }
@@ -243,7 +238,7 @@ fn an_officer_sees_where_to_set_the_guild_channel_and_no_menu() {
     let (mut core, now) = ranked_core_with((settings().with_guild_channel(None), ranked_kept()));
     let shown = top(&officer_opens(&mut core, now));
     assert!(
-        shown.contains("⬜ Set the guild channel under 🗨️ Chat\n-# Optional"),
+        shown.contains("⬜ Set the guild channel under 🗨️ Chat\n---"),
         "{shown}"
     );
 }
@@ -258,6 +253,14 @@ fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
         ---\n\
         Connected to Hypixel as TIDEWATERRRRRRRR\n\
         Guild chat goes to <#42>\n\
+        ---\n\
+        -# Recommended · 4 of 5 done\n\
+        ⬜ Log channel\n\
+        ✅ Officer channel\n\
+        ✅ Officer roles\n\
+        ✅ Admin roles\n\
+        ✅ Hypixel API key\n\
+        [Log channel]\n\
         ---"
     );
 }
@@ -280,6 +283,14 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
         ---\n\
         🔴 Not connected to Hypixel\n\
         🔴 Guild chat is off: not connected to Hypixel\n\
+        ---\n\
+        -# Recommended · 4 of 5 done\n\
+        ⬜ Log channel\n\
+        ✅ Officer channel\n\
+        ✅ Officer roles\n\
+        ✅ Admin roles\n\
+        ✅ Hypixel API key\n\
+        [Log channel]\n\
         ---"
     );
     assert_eq!(shown.color, YELLOW);
@@ -304,6 +315,14 @@ fn the_overview_names_why_it_does_not_relay() {
         ---\n\
         Connected to Hypixel as TIDEWATERRRRRRRR\n\
         🔴 Guild chat is off\n\
+        ---\n\
+        -# Recommended · 4 of 5 done\n\
+        ⬜ Log channel\n\
+        ✅ Officer channel\n\
+        ✅ Officer roles\n\
+        ✅ Admin roles\n\
+        ✅ Hypixel API key\n\
+        [Log channel]\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
         ↳ ⚠️ **The guild channel is off** until the bot can view and post in <#42>.\n\
@@ -336,6 +355,14 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
         Connected to Hypixel as TIDEWATERRRRRRRR\n\
         Guild chat goes to <#42>\n\
         ---\n\
+        -# Recommended · 4 of 5 done\n\
+        ⬜ Log channel\n\
+        ✅ Officer channel\n\
+        ✅ Officer roles\n\
+        ✅ Admin roles\n\
+        ✅ Hypixel API key\n\
+        [Log channel]\n\
+        ---\n\
         **⚠️ NEEDS ATTENTION**\n\
         ↳ ⚠️ **The officer channel is off** until the bot can view and post in <#43>.\n\
         ↳ ⚠️ **Role sync is off** until the bot has Manage Roles.\n\
@@ -349,7 +376,10 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
     let (mut core, now) = ready_core_with((settings(), ranked_kept()));
     let shown = top(&open(&mut core, now));
     assert!(
-        shown.contains("⬜ Invite **TIDEWATERRRRRRRR** to your guild\n"),
+        shown.contains(
+            "⬜ Invite **TIDEWATERRRRRRRR** to your guild\n\
+            -# Run `/g invite TIDEWATERRRRRRRR` in the game\n"
+        ),
         "{shown}"
     );
     core.handle(slash("list", 9, "t0"), now);

@@ -405,7 +405,7 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
     assert_eq!(sends(core.handle(Event::Tick, at(601))), [online_line()]);
     assert_eq!(
         core.handle(
-            line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: The bridge is online."),
+            line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Bridge is online."),
             at(601)
         ),
         [

@@ -115,15 +115,19 @@ fn without_the_list_the_checklist_shows_plain_marks() {
         "## Hybridge settings\n\
         ---\n\
         ### Setup · 0 of 3 done\n\
-        ⬜ Log in the bridge account\n\
+        ⬜ Log in with the bridge account\n\
         ⬜ Invite the bridge account to your guild\n\
+        -# Run `/g invite <bridge account>` in the game\n\
         ⬜ Pick the guild channel\n\
         <Guild channel>\n\
-        -# Optional\n\
+        ---\n\
+        -# Recommended · 0 of 5 done\n\
         ⬜ Log channel\n\
+        ⬜ Officer channel\n\
         ⬜ Officer roles\n\
         ⬜ Admin roles\n\
         ⬜ Hypixel API key\n\
+        [Log channel][Officer channel][Officer roles][Admin roles][Hypixel API key]\n\
         ---"
     );
 }
@@ -143,33 +147,31 @@ fn the_first_open_step_gets_the_next_mark_and_the_later_ones_the_to_do_mark() {
             "## Hybridge settings\n\
             ---\n\
             ### Setup · 1 of 3 done\n\
-            {NEXT} Log in the bridge account\n\
-            {TODO} Invite the bridge account to your guild\n\
-            {DONE} Guild channel <#42>\n\
+            {NEXT} Log in with the bridge account\n\
             [Log in]\n\
-            -# Optional\n\
-            {DONE} Log channel\n\
-            {DONE} Officer roles\n\
-            {DONE} Admin roles\n\
-            {DONE} Hypixel API key\n\
+            {TODO} Invite the bridge account to your guild\n\
+            -# Run `/g invite <bridge account>` in the game\n\
+            {DONE} Guild channel <#42>\n\
             ---"
         )
     );
 }
 
 #[test]
-fn optional_items_never_get_the_next_mark() {
+fn recommended_items_never_get_the_next_mark() {
     let mut core = fresh_core();
     let now = Instant::now();
     core.handle(marks_listed(), now);
     let shown = top(&manager_opens(&mut core, now));
     assert!(
         shown.ends_with(&format!(
-            "-# Optional\n\
+            "-# Recommended · 0 of 5 done\n\
             {TODO} Log channel\n\
+            {TODO} Officer channel\n\
             {TODO} Officer roles\n\
             {TODO} Admin roles\n\
             {TODO} Hypixel API key\n\
+            [Log channel][Officer channel][Officer roles][Admin roles][Hypixel API key]\n\
             ---"
         )),
         "{shown}"
@@ -186,7 +188,7 @@ fn an_open_overview_shows_a_mark_once_it_is_uploaded() {
     );
     let shown = top(&manager_opens(&mut core, now));
     assert!(
-        shown.contains("\n⬜ Log in the bridge account\n"),
+        shown.contains("\n⬜ Log in with the bridge account\n"),
         "{shown}"
     );
     let actions = core.handle(uploaded(Mark::SetupNext, Some(NEXT_ID)), now);
@@ -201,7 +203,7 @@ fn an_open_overview_shows_a_mark_once_it_is_uploaded() {
         panic!("{actions:?}");
     };
     assert!(
-        shown.contains(&format!("\n{NEXT} Log in the bridge account\n")),
+        shown.contains(&format!("\n{NEXT} Log in with the bridge account\n")),
         "{shown}"
     );
 }
@@ -218,7 +220,7 @@ fn a_failed_upload_leaves_the_plain_mark() {
     let shown = top(&manager_opens(&mut core, now));
     assert!(
         shown.contains(&format!(
-            "\n⬜ Log in the bridge account\n{TODO} Invite the bridge account to your guild\n"
+            "\n⬜ Log in with the bridge account\n{TODO} Invite the bridge account to your guild\n"
         )),
         "{shown}"
     );
@@ -231,7 +233,7 @@ fn an_admin_sees_how_to_invite_the_logged_in_account() {
     assert!(
         shown.contains(
             "\n⬜ Invite **TIDEWATERRRRRRRR** to your guild\n\
-            -# Run `/g invite TIDEWATERRRRRRRR` in game\n"
+            -# Run `/g invite TIDEWATERRRRRRRR` in the game\n"
         ),
         "{shown}"
     );
@@ -254,7 +256,7 @@ fn the_invite_line_keeps_the_hint_about_the_invitation_in_the_log_channel() {
     assert!(
         shown.contains(
             "⬜ Invite **TIDEWATERRRRRRRR** to your guild, then press Accept on the invitation in the log channel\n\
-            -# Run `/g invite TIDEWATERRRRRRRR` in game\n"
+            -# Run `/g invite TIDEWATERRRRRRRR` in the game\n"
         ),
         "{shown}"
     );
@@ -391,7 +393,7 @@ fn the_connection_cards_show_the_online_and_disconnected_marks() {
                 Card::new(
                     GREEN,
                     None,
-                    vec![format!("{ONLINE} The bridge is online.")],
+                    vec![format!("{ONLINE} Bridge is online.")],
                     Vec::new()
                 )
             ),
@@ -405,7 +407,7 @@ fn the_connection_cards_show_the_online_and_disconnected_marks() {
             Card::new(
                 RED,
                 None,
-                vec![format!("{DISCONNECTED} The bridge is offline.")],
+                vec![format!("{DISCONNECTED} Bridge is offline.")],
                 Vec::new()
             )
         )),
@@ -524,10 +526,12 @@ fn the_overview_shows_the_disconnected_and_warning_marks() {
     );
     let shown = top(&open(&mut core, now));
     assert!(
+        shown.contains(&format!("\n{DISCONNECTED} Guild chat is off\n")),
+        "{shown}"
+    );
+    assert!(
         shown.ends_with(&format!(
-            "{DISCONNECTED} Guild chat is off\n\
-            ---\n\
-            **{WARNING} NEEDS ATTENTION**\n\
+            "**{WARNING} NEEDS ATTENTION**\n\
             ↳ {WARNING} **The guild channel is off** until the bot can view and post in <#42>.\n\
             ---"
         )),

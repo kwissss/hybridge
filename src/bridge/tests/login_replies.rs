@@ -69,7 +69,7 @@ fn a_failed_login_tells_each_admin_to_press_log_in_again() {
             "b1",
             &answer(
                 "Microsoft login",
-                "The login failed. Press Log in again for a new code.",
+                "The login failed. Press Log in again to get a new code.",
                 RED,
             )
         )],
@@ -95,7 +95,7 @@ fn an_expired_code_tells_each_admin_to_press_log_in_again_without_a_problem_aler
     let expired = core.handle(Event::LoginExpired, now + Duration::from_secs(890));
     let card = answer(
         "Microsoft login",
-        "The code expired. Press Log in again for a new code.",
+        "The code expired. Press Log in again to get a new code.",
         RED,
     );
     let notice = Action::Alert {
@@ -103,7 +103,7 @@ fn an_expired_code_tells_each_admin_to_press_log_in_again_without_a_problem_aler
         kind: AlertKind::LoginExpired,
         card: titled(
             "Microsoft login",
-            "The login code expired, so a new one follows.",
+            "The login code expired. A new code comes next.",
             YELLOW,
             &[],
         ),
@@ -163,7 +163,7 @@ fn a_stop_tells_each_admin_with_an_open_reply_that_the_code_no_longer_works() {
     );
     let card = answer(
         "Microsoft login",
-        "The bridge restarted, so this code no longer works. Press Log in again for a new code.",
+        "The bridge restarted, so this code no longer works. Press Log in again to get a new code.",
         RED,
     );
     assert_eq!(edited(&stopped), [("b2", &card)], "{stopped:?}");

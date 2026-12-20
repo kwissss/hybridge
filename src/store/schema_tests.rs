@@ -1,11 +1,13 @@
 use super::tests::{Folder, member, save};
 use super::*;
-use crate::bridge::{DailyLimit, KEYS, LimitUse, RolePermissions, SettingValue, all_commands};
+use crate::bridge::{
+    DailyLimit, KEYS, LimitUse, Recommended, RolePermissions, SettingValue, all_commands,
+};
 
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 28] = [
+const SCHEMA: [&str; 29] = [
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE bans ( uuid TEXT NOT NULL PRIMARY KEY, reason TEXT NOT NULL, officer INTEGER NOT NULL, at INTEGER NOT NULL, until INTEGER, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT",
@@ -28,6 +30,7 @@ const SCHEMA: [&str; 28] = [
     "CREATE TABLE player_names (uuid TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL) STRICT",
     "CREATE TABLE rank_rules ( rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
+    "CREATE TABLE recommended_pressed (item TEXT NOT NULL PRIMARY KEY, place INTEGER NOT NULL) STRICT",
     "CREATE TABLE role_commands ( role INTEGER NOT NULL, command TEXT NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (role, command) ) STRICT",
     "CREATE TABLE role_permissions (role INTEGER PRIMARY KEY, rank_ceiling TEXT, place INTEGER NOT NULL) STRICT",
     "CREATE TABLE settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT",
@@ -93,6 +96,27 @@ fn the_stored_words_stay_as_released() {
     assert_eq!(
         texts(&folder, "SELECT rank_ceiling FROM role_permissions"),
         ["Senior Member"]
+    );
+    let items = vec![
+        Recommended::LogChannel,
+        Recommended::OfficerChannel,
+        Recommended::OfficerRoles,
+        Recommended::AdminRoles,
+        Recommended::ApiKey,
+    ];
+    save(&store, Part::RecommendedPressed(items));
+    assert_eq!(
+        texts(
+            &folder,
+            "SELECT item FROM recommended_pressed ORDER BY place"
+        ),
+        [
+            "log_channel",
+            "officer_channel",
+            "officer_roles",
+            "admin_roles",
+            "api_key"
+        ]
     );
     let commands: Vec<&str> = all_commands().map(|command| command.name).collect();
     assert_eq!(

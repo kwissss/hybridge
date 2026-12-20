@@ -7,7 +7,6 @@ use super::components::Parts;
 use super::member_list::ListWanted;
 use super::panel_pages::{AREAS, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
-use super::setting::Key;
 
 const OPEN: &str = "Open";
 
@@ -51,10 +50,13 @@ pub(super) static CHAT: Page = Page {
 pub(super) static BRIDGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
+            let log = match core.settings.log_channel() {
+                Some(channel) => format!("<#{channel}>"),
+                None => "not set".into(),
+            };
             format!(
-                "### 🌉\u{2002}Bridge\nAPI key {} · Log {}",
+                "### 🌉\u{2002}Bridge\nAPI key: {} · Log channel: {log}",
                 core.key_status(),
-                core.shown(Key::LogChannel),
             )
         },
         button: OPEN,
@@ -93,7 +95,7 @@ impl Core {
             .filter(|&sub| sub != area && sub.parent() == area && level >= sub.page().level)
             .filter_map(|sub| Some((sub, sub.page().summary.as_ref()?)))
             .map(|(sub, summary)| Block::Section {
-                text: (summary.text)(self, level),
+                text: subtext_under_heading(&(summary.text)(self, level)),
                 button: button(panel, Control::Area(sub), summary.button, Style::Secondary),
             })
             .collect()
@@ -136,4 +138,12 @@ impl Core {
         ]);
         parts
     }
+}
+
+fn subtext_under_heading(summary: &str) -> String {
+    let mut lines = summary.lines();
+    let heading = lines.next().unwrap_or_default();
+    lines.fold(heading.to_string(), |text, line| {
+        format!("{text}\n-# {line}")
+    })
 }

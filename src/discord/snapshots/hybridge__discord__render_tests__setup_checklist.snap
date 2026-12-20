@@ -18,7 +18,26 @@ expression: components
       },
       {
         "type": 10,
-        "content": "### Setup · 0 of 3 done\n<:setup_next:7000003> Log in the bridge account\n<:setup_todo:7000002> Invite the bridge account to your guild\n<:setup_todo:7000002> Pick the guild channel"
+        "content": "### Setup · 0 of 3 done\n<:setup_next:7000003> Log in with the bridge account"
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:login:account",
+            "label": "Log in",
+            "style": 1
+          }
+        ]
+      },
+      {
+        "type": 10,
+        "content": "<:setup_todo:7000002> Invite the bridge account to your guild\n-# Run `/g invite <bridge account>` in the game"
+      },
+      {
+        "type": 10,
+        "content": "<:setup_todo:7000002> Pick the guild channel"
       },
       {
         "type": 1,
@@ -38,8 +57,24 @@ expression: components
         ]
       },
       {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
         "type": 10,
-        "content": "-# Optional\n<:setup_done:7000001> Log channel\n<:setup_done:7000001> Officer roles\n<:setup_done:7000001> Admin roles\n<:setup_done:7000001> Hypixel API key"
+        "content": "-# Recommended · 4 of 5 done\n<:setup_todo:7000002> Log channel\n<:setup_done:7000001> Officer channel\n<:setup_done:7000001> Officer roles\n<:setup_done:7000001> Admin roles\n<:setup_done:7000001> Hypixel API key"
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:recommended:log_channel",
+            "label": "Log channel",
+            "style": 2
+          }
+        ]
       },
       {
         "type": 14,
@@ -51,7 +86,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 👥 Members\nJoining, bans, purge, ranks, roles, staff"
+            "content": "### 👥 Members\n-# Joining, bans, purge, ranks, roles, staff"
           }
         ],
         "accessory": {
@@ -66,7 +101,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 🗨️ Chat\nChannels, messages, chat look, MOTD, news"
+            "content": "### 🗨️ Chat\n-# Channels, messages, chat look, MOTD, news"
           }
         ],
         "accessory": {
@@ -81,7 +116,7 @@ expression: components
         "components": [
           {
             "type": 10,
-            "content": "### 🌉 Bridge\nAPI key set, checking it with Hypixel · Log <#45>"
+            "content": "### 🌉 Bridge\n-# API key: set, checking it with Hypixel · Log channel: not set"
           }
         ],
         "accessory": {
