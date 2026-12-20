@@ -113,7 +113,7 @@ The steps of a first run at the top of the overview, each with a setup mark. Thr
 _Avoid_: Wizard, onboarding, setup guide
 
 **Recommended list**:
-The settings that the bridge works without but that an admin usually wants, under the setup checklist or the status lines of an admin's overview: the log channel, the officer channel, the officer roles, the admin roles, and the Hypixel API key, each with a setup mark, and a count of those that are set. A row of buttons under the list has one button for each item that is still open, and the button opens the page where the item is set. An item is handled once it is set or once an admin pressed its button, and a handled item has no button. The bridge keeps the pressed items across a restart. Once each item is handled, the list goes away. In the code, an item is a `Recommended`.
+The settings that the bridge works without but that an admin usually wants, under the setup checklist or the status lines of an admin's overview: the log channel, the officer channel, the officer roles, the admin roles, and the Hypixel API key, each with a setup mark, and a count of those that are set. A row of buttons under the list has one button for each item that is still open, and the button opens the page where the item is set. An item is handled once it is set or once an admin pressed its button, and a handled item has no button. The bridge keeps the pressed items across a restart. Reset to defaults and Move to another server forget the presses of the items whose settings they clear, so those buttons show again. Once each item is handled, the list goes away. In the code, an item is a `Recommended`.
 _Avoid_: Optional steps
 
 **Login code**:

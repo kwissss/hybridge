@@ -92,6 +92,7 @@ impl Core {
         let mut actions = vec![Action::ForgetSettings(
             keys.iter().map(|key| key.name()).collect(),
         )];
+        actions.extend(self.recommended_reset(&keys));
         actions.extend(self.permissions.forget().map(Action::Save));
         actions.extend(self.forget_server_roles());
         actions.extend(self.forget_sign_up(on_server, now));

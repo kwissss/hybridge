@@ -57,14 +57,19 @@ impl Recommended {
         }
     }
 
-    pub(super) fn area(self) -> Area {
+    // The API key is no setting of the panel.
+    fn key(self) -> Option<Key> {
         match self {
-            Recommended::LogChannel => Key::LogChannel.page(),
-            Recommended::OfficerChannel => Key::OfficerChannel.page(),
-            Recommended::OfficerRoles => Key::OfficerRoles.page(),
-            Recommended::AdminRoles => Key::AdminRoles.page(),
-            Recommended::ApiKey => Area::BridgeTopic,
+            Recommended::LogChannel => Some(Key::LogChannel),
+            Recommended::OfficerChannel => Some(Key::OfficerChannel),
+            Recommended::OfficerRoles => Some(Key::OfficerRoles),
+            Recommended::AdminRoles => Some(Key::AdminRoles),
+            Recommended::ApiKey => None,
         }
+    }
+
+    pub(super) fn area(self) -> Area {
+        self.key().map_or(Area::BridgeTopic, Key::page)
     }
 }
 
@@ -207,6 +212,20 @@ impl Core {
             return Vec::new();
         }
         self.recommended_pressed.push(item);
+        vec![Action::Save(Part::RecommendedPressed(
+            self.recommended_pressed.clone(),
+        ))]
+    }
+
+    // A reset or a move took these settings back to their defaults, so the buttons of their
+    // items show again.
+    pub(super) fn recommended_reset(&mut self, keys: &[Key]) -> Vec<Action> {
+        let before = self.recommended_pressed.len();
+        self.recommended_pressed
+            .retain(|item| item.key().is_none_or(|key| !keys.contains(&key)));
+        if self.recommended_pressed.len() == before {
+            return Vec::new();
+        }
         vec![Action::Save(Part::RecommendedPressed(
             self.recommended_pressed.clone(),
         ))]
