@@ -421,6 +421,14 @@ _Avoid_: Rename, name update
 The Discord roles and nickname that follow a link: the verified role for every linked member, the guild member roles while the player is in the guild, the join roles, and the rank roles. Nickname sync skips a member with an exempt role, which is a role from the nickname exempt roles, and a member whom Discord refuses to rename, such as the server owner or a member above the bot. A member who loses their exempt role gets the Minecraft name again at the next sync.
 _Avoid_: Verify, for the link itself
 
+**Sync run**:
+The role sync or nickname sync of many linked members at once, one member at a time: after a change of a role sync setting or a permission that it needs, which syncs every link, and after nickname sync turns on, which renames the members that its preview listed. The Role sync, Rank roles, and Nicknames pages show its progress with a Stop button, and its summary after the last member, with each member that failed and why, until one of those pages opens again. The log channel gets one entry for the whole run. Stop ends the run after the member in flight, and the members that it did not reach keep their old roles and nickname until the next sync. A new change during a run starts it over with every member. A sync of one member, such as after a new link, is no run. In the code, it is a `SyncRun`.
+_Avoid_: Bulk sync, batch
+
+**Nickname preview**:
+What the Nicknames page shows when an admin turns nickname sync on, before the setting changes: the bridge reads each linked member's name and roles on the Discord server, then lists each member that it would rename with the name today and the Minecraft name, 20 to a page, and counts those that it leaves out: already named right, with an exempt role, refused by Discord, or not on the server. Rename saves the setting and starts a sync run over the listed members. Back leaves nickname sync off. A variable that sets nickname sync skips the preview.
+_Avoid_: Rename preview
+
 **Join role**:
 A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A member who removes a join role, or whose join role an admin removes, does not get it back. The bridge keeps the join roles that it gave by the player's UUID. When that member leaves the guild or unlinks, the bridge removes all join roles and forgets them, so a return gives them again. A join role that an admin adds goes at once to every linked member in the guild who has not had it. A guild member role, by contrast, is given back when removed.
 _Avoid_: Welcome role, starter role, one-time role

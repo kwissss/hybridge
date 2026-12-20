@@ -1,11 +1,12 @@
 use std::num::NonZeroU64;
+use std::time::Instant;
 
 use super::commands::Level;
 use super::components::Parts;
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::setting::Key;
-use super::{Core, Mark};
+use super::{Action, Core, Mark};
 
 const EDIT: &str = "Edit";
 
@@ -34,15 +35,18 @@ pub(super) static ROLES: Page = Page {
         text: |core, _| roles_summary(core),
         button: EDIT,
     }),
+    opened: sync_page_opened,
+    control: |core, pressed| core.sync_run_control(pressed.action),
     ..Page::new(
         "roles",
         Level::Admin,
         Blocks::Own(|core, panel, _| {
-            let mut parts = Parts::from(vec![
-                Block::Text("## Role sync\nRoles follow linked accounts.".into()),
-                Block::Divider { big: false },
-            ]);
-            parts.settings(core.setting_fields(panel, Area::Roles));
+            let mut parts = sync_page(
+                core,
+                panel,
+                Area::Roles,
+                "## Role sync\nRoles follow linked accounts.",
+            );
             parts.extend([
                 rank_roles_section(core, panel),
                 Block::Section {
@@ -88,15 +92,40 @@ fn rank_roles_section(core: &Core, panel: NonZeroU64) -> Block {
 
 pub(super) static RANK_ROLES: Page = Page {
     needs_member_list: true,
+    opened: sync_page_opened,
+    control: |core, pressed| core.sync_run_control(pressed.action),
     ..Page::new(
         "rank_roles",
         Level::Admin,
-        Blocks::Settings("## Rank roles\nLinked members in the guild get the role of their rank."),
+        Blocks::Own(|core, panel, _| {
+            sync_page(
+                core,
+                panel,
+                Area::RankRoles,
+                "## Rank roles\nLinked members in the guild get the role of their rank.",
+            )
+        }),
     )
 };
 
-pub(super) static NICKNAMES: Page =
-    Page::new("nicknames", Level::Admin, Blocks::Settings("## Nicknames"));
+// A page of role sync: its heading, the sync run's progress or summary, and its settings.
+pub(super) fn sync_page<'a>(
+    core: &'a Core,
+    panel: NonZeroU64,
+    area: Area,
+    heading: &str,
+) -> Parts<'a> {
+    let mut parts = Parts::from(vec![Block::Text(heading.into())]);
+    parts.extend(core.sync_run_blocks(panel, area));
+    parts.push(Block::Divider { big: false });
+    parts.settings(core.setting_fields(panel, area));
+    parts
+}
+
+pub(super) fn sync_page_opened(core: &mut Core, _: NonZeroU64, _: Instant) -> Vec<Action> {
+    core.forget_ended_sync_run();
+    Vec::new()
+}
 
 pub(super) static LIMITS: Page = Page {
     summary: Some(Summary {

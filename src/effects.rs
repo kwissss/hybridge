@@ -379,6 +379,7 @@ impl Effects {
                 add,
                 remove,
                 nickname,
+                in_run,
             } => {
                 let job = RoleJob::Sync {
                     channel,
@@ -386,11 +387,16 @@ impl Effects {
                     add,
                     remove,
                     nickname,
+                    in_run,
                 };
                 let _ = self.role_jobs.send(Traced::current(job)).await;
             }
             Action::ReadMemberRoles { channel, member } => {
                 let job = RoleJob::ReadRoles { channel, member };
+                let _ = self.role_jobs.send(Traced::current(job)).await;
+            }
+            Action::ReadNicknames { channel, members } => {
+                let job = RoleJob::ReadNicknames { channel, members };
                 let _ = self.role_jobs.send(Traced::current(job)).await;
             }
             Action::Audit { channel, card } => {

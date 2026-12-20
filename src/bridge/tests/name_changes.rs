@@ -56,6 +56,7 @@ fn new_nickname() -> Action {
         add: Vec::new(),
         remove: Vec::new(),
         nickname: Some("Steve".into()),
+        in_run: false,
     }
 }
 

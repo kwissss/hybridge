@@ -383,6 +383,7 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::FindMember { .. }
         | Action::SyncRoles { .. }
         | Action::ReadMemberRoles { .. }
+        | Action::ReadNicknames { .. }
         | Action::UploadHeadEmoji { .. }
         | Action::UploadMark { .. }
         | Action::DeleteMessage { .. }
