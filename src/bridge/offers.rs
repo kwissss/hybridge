@@ -8,6 +8,7 @@ use super::commands::guild::INVITE;
 use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::guild_info::GuildInfoRead;
+use super::member_list::ListWanted;
 use super::posts::Owner;
 use super::runner::{EntryCommand, Outcome};
 use super::{Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
@@ -128,8 +129,11 @@ impl Core {
     }
 
     pub(super) fn slots_after_list(&mut self, now: Instant) {
-        if self.waitlist.held && self.member_list_known() && !self.member_list.has_pending() {
-            self.waitlist.held = false;
+        if self.waitlist.waits_for_list
+            && self.member_list_known()
+            && !self.member_list.has_unknown()
+        {
+            self.waitlist.waits_for_list = false;
             self.check_slots(now);
         }
     }
@@ -171,10 +175,14 @@ impl Core {
             if self.listed(uuid) == Some(true) || self.bans.of(uuid).is_some() {
                 continue;
             }
-            // The player can be in the guild under a pending name.
+            // The player can be in the guild under a name that the list shows but the player
+            // directory can't name yet. A new list asks again for the names whose lookup failed.
             if !self.member_list.outside(uuid) {
                 self.waitlist.queue.insert(0, member);
-                self.waitlist.held = true;
+                self.waitlist.waits_for_list = true;
+                if !self.member_list_finding() {
+                    self.want_member_list(ListWanted::Fresh, now);
+                }
                 break;
             }
             actions.extend(self.offer(member, uuid, now));

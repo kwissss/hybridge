@@ -74,9 +74,9 @@ impl Core {
             .collect()
     }
 
-    // The members whom a list did not show lose their roles once no listed name is pending.
+    // The members whom a list did not show lose their roles once no listed name is unknown.
     pub(super) fn sync_unlisted_links(&mut self) -> Vec<Action> {
-        if self.member_list.has_pending() {
+        if self.member_list.has_unknown() {
             return Vec::new();
         }
         let links: Vec<Link> = (self.links.all().iter())
