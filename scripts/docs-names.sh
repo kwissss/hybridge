@@ -10,7 +10,7 @@ problems=()
 declare -A words=()
 while IFS= read -r word; do
 	words[$word]=1
-done < <(grep -rhoIE '[A-Za-z_][A-Za-z0-9_]*' src | sort -u)
+done < <(grep -rhoE '[A-Za-z_][A-Za-z0-9_]*' src | sort -u)
 
 declare -A allowed=()
 if [[ -f $allow_file ]]; then
