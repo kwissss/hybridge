@@ -87,6 +87,8 @@ fn the_reason_of_the_accounts_own_kick_shows_as_typed_in_the_alert() {
             "[click](https://example.com)",
             "\\[click](https://example.com)",
         ),
+        // Only the bracket that opens the masked link takes an escape.
+        ("[VIP] Steve [a](b)", "[VIP] Steve \\[a](b)"),
     ] {
         let (mut core, now) = in_guild_core();
         let kick = format!("You were kicked from the guild by Alice for reason '{reason}'.");
