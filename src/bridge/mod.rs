@@ -225,10 +225,10 @@ enum CooldownOwner {
 }
 
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
-const ONLINE_LINE: &str = "gc The bridge is online.";
+const ONLINE_LINE: &str = "gc Bridge is online.";
 
-const ONLINE: &str = "The bridge is online.";
-const OFFLINE: &str = "The bridge is offline.";
+const ONLINE: &str = "Bridge is online.";
+const OFFLINE: &str = "Bridge is offline.";
 
 const REJECTED: &str = "❌";
 

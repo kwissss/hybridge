@@ -332,7 +332,7 @@ fn known(mut action: Action, uuid: PlayerUuid) -> Action {
 }
 
 // The bridge account's own line in guild chat, which shows that it is in a guild.
-const ONLINE_LINE_BACK: &str = "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: The bridge is online.";
+const ONLINE_LINE_BACK: &str = "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Bridge is online.";
 
 // Shaped like a join notification captured on 2026-12-19, with the bridge account as the
 // player.
@@ -511,7 +511,7 @@ fn censored(id: u64, emoji: &'static str) -> Action {
 }
 
 fn online_line() -> Action {
-    gc("The bridge is online.")
+    gc("Bridge is online.")
 }
 
 // A guild notification card waits up to 5 seconds for the lookup of its player.
