@@ -40,6 +40,7 @@ mod guild_notifications;
 mod guild_ranks;
 mod guild_reads;
 mod head_emojis;
+mod head_names;
 mod hypixel_answers;
 mod hypixel_news;
 mod in_game;
@@ -165,8 +166,8 @@ use game_permissions::GameRefusals;
 use guild_data::GuildData;
 use guild_notifications::GuildNotifications;
 pub use guild_ranks::Rank;
-pub use head_emojis::HeadEmoji;
 use head_emojis::HeadEmojis;
+pub use head_emojis::{HeadArt, HeadEmoji, HeadUpload};
 use hypixel_news::HypixelNews;
 pub use inactivity::InactivityNotice;
 use inactivity::InactivityNotices;
@@ -325,6 +326,8 @@ impl Core {
             been_in_guild,
             bridge_server,
             recommended_pressed,
+            mark_art,
+            head_art,
             history,
         } = kept;
         Self {
@@ -379,8 +382,8 @@ impl Core {
             login_notices: LoginNoticeState::default(),
             unhandled: Unhandled::default(),
             news: HypixelNews::new(skyblock_version),
-            head_emojis: HeadEmojis::default(),
-            marks: Marks::default(),
+            head_emojis: HeadEmojis::new(head_art),
+            marks: Marks::new(mark_art),
             writes_failing: false,
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),

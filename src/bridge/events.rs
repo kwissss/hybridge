@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::{
-    BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, Mark, MessageRef,
-    Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
+    BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload, Link, Mark,
+    MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -82,10 +82,9 @@ pub enum Event {
     Written(Result<(), String>),
     // The application's emojis at the start, or None when Discord did not list them.
     HeadEmojis(Option<Vec<HeadEmoji>>),
-    // The new emoji of a player's head, or None when the upload failed.
     HeadEmojiUploaded {
         uuid: PlayerUuid,
-        emoji: Option<NonZeroU64>,
+        upload: HeadUpload,
     },
     // The new emoji of a mark, or None when the upload failed.
     MarkUploaded {
@@ -411,14 +410,20 @@ pub enum Action {
         tag: PostTag,
         post: Post,
     },
-    // Uploads the head of the player with this UUID as an application emoji, after it deletes
-    // the emoji that it replaces. Event::HeadEmojiUploaded answers.
+    // Uploads the face of the player with this UUID as an application emoji of this name, after
+    // it deletes the emoji that it replaces. It uploads nothing when the face has the art of
+    // `unless`. Event::HeadEmojiUploaded answers.
     UploadHeadEmoji {
         uuid: PlayerUuid,
+        name: String,
         replaces: Option<NonZeroU64>,
+        unless: Option<String>,
     },
-    // Uploads the image of a mark as an application emoji, after it deletes the head emoji that
-    // it replaces. Event::MarkUploaded answers.
+    DeleteEmoji {
+        emoji: NonZeroU64,
+    },
+    // Uploads the image of a mark as an application emoji, after it deletes the emoji that it
+    // replaces. Event::MarkUploaded answers.
     UploadMark {
         mark: Mark,
         replaces: Option<NonZeroU64>,

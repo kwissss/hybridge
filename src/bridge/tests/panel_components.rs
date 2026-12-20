@@ -1,5 +1,5 @@
 use super::auto_links::{directory_knows, uuid_for};
-use super::marks::long_marks_listed;
+use super::marks::list_long_marks;
 use super::members_page::{feed, list_of, listed};
 use super::panel::{PANEL, member_press, text};
 use super::*;
@@ -119,7 +119,7 @@ fn over_the_limit(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -
 fn a_fresh_install_draws_every_page_within_discords_limits() {
     let mut core = core_from(Settings::default());
     let now = Instant::now();
-    core.handle(long_marks_listed(), now);
+    list_long_marks(&mut core, now);
     with_icon(&mut core, now);
     assert_eq!(
         over_the_limit(&mut core, now, &[], true),
@@ -220,7 +220,7 @@ fn read_many_ranks(core: &mut Core, now: Instant) {
 #[test]
 fn a_configured_bridge_draws_every_page_within_discords_limits() {
     let (mut core, now) = settled_core_with(configured());
-    core.handle(long_marks_listed(), now);
+    list_long_marks(&mut core, now);
     read_many_ranks(&mut core, now);
     with_icon(&mut core, now);
     assert_eq!(
@@ -358,7 +358,7 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_limits() {
         .with_waitlist_channel(None);
     kept.links = vec![super::auto_links::link(8, "Steve")];
     let (mut core, now) = settled_core_with((settings, kept));
-    core.handle(long_marks_listed(), now);
+    list_long_marks(&mut core, now);
     read_many_ranks(&mut core, now);
     // A closed waitlist lets auto-accept take the request.
     let asked = super::auto_accept::steve_requests(&mut core, now);

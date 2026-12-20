@@ -362,7 +362,7 @@ fn each_disabled_feature_shows_on_its_page_and_runs_once_it_gets_what_it_needs()
 #[test]
 fn a_disabled_settings_title_shows_the_warning_mark() {
     let (mut core, now, _) = withheld_channel((settings(), ranked_kept()), 42);
-    core.handle(super::marks::marks_listed(), now);
+    super::marks::list_marks(&mut core, now);
     let shown = page(&mut core, "channels", now);
     assert!(shown.contains("**<:warning:"), "{shown}");
     assert!(!shown.contains("**⚠️ Guild channel**"), "{shown}");

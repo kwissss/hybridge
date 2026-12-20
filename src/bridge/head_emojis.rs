@@ -2,7 +2,10 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::{Action, Card, CardHead, ChatPost, Core, PlayerUuid, Post, RelayedLines, Response};
+use super::head_names::{emoji_name, head_of};
+use super::{
+    Action, Card, CardHead, ChatPost, Core, Part, PlayerUuid, Post, RelayedLines, Response,
+};
 
 // Between a head emoji and the bold name after it.
 pub const HEAD_GAP: &str = "\u{2002}";
@@ -10,8 +13,9 @@ pub const HEAD_GAP: &str = "\u{2002}";
 const EMOJI_LIMIT: usize = 2000;
 // A new head takes a few hundred milliseconds, and a post goes without it after this long.
 const WAIT: Duration = Duration::from_secs(5);
-// Players change skins, so a head emoji is uploaded again after a day.
-const FRESH: Duration = Duration::from_secs(24 * 3600);
+// Players change skins, and the head service lets a face be cached for 4 hours, so the bridge
+// then downloads the face again.
+const FRESH: Duration = Duration::from_secs(4 * 3600);
 // A Discord ID holds its creation time in the bits above the lowest 22, as milliseconds since
 // 2015-01-01.
 const DISCORD_EPOCH: Duration = Duration::from_millis(1_420_070_400_000);
@@ -23,8 +27,27 @@ pub struct HeadEmoji {
     pub id: NonZeroU64,
 }
 
-#[derive(Default)]
+// The art of a head emoji that the bridge uploaded, with when the bridge uploaded it or last
+// found the player's face the same.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HeadArt {
+    pub emoji: NonZeroU64,
+    pub art: String,
+    pub checked: SystemTime,
+}
+
+// The answer to Action::UploadHeadEmoji.
+#[derive(Debug, Clone, PartialEq)]
+pub enum HeadUpload {
+    Uploaded { emoji: NonZeroU64, art: String },
+    // The face has the art of the player's head emoji, so nothing was uploaded.
+    Same,
+    Failed,
+}
+
 pub(super) struct HeadEmojis {
+    // The kept art until the list, by the emoji's ID.
+    art: HashMap<NonZeroU64, HeadArt>,
     // None until the adapter lists the application's emojis at the start, and for the whole
     // run when the list failed, because a second emoji of a name would follow.
     listed: Option<Listed>,
@@ -48,6 +71,10 @@ struct Emoji {
     id: NonZeroU64,
     // None for a head that no card showed in this run, which goes first when the limit is near.
     used: Option<Instant>,
+    second_name: bool,
+    // None for an emoji whose art the bridge does not know.
+    art: Option<String>,
+    checked: SystemTime,
 }
 
 struct Held {
@@ -79,29 +106,65 @@ enum Place {
 }
 
 enum Ready {
-    Head(PlayerUuid, NonZeroU64),
+    Head(String, NonZeroU64),
     Without,
     Waiting,
 }
 
+impl HeadEmojis {
+    pub(super) fn new(art: Vec<HeadArt>) -> Self {
+        Self {
+            art: art.into_iter().map(|head| (head.emoji, head)).collect(),
+            listed: None,
+            held: VecDeque::new(),
+        }
+    }
+}
+
 impl Core {
-    pub(super) fn head_emojis_listed(&mut self, emojis: Option<&[HeadEmoji]>) {
+    pub(super) fn head_emojis_listed(&mut self, emojis: Option<&[HeadEmoji]>) -> Vec<Action> {
         let Some(emojis) = emojis else {
-            return;
+            return Vec::new();
         };
+        let mut kept = std::mem::take(&mut self.head_emojis.art);
         let mut listed = Listed::default();
+        let mut actions = Vec::new();
         for emoji in emojis {
-            if let Some(uuid) = PlayerUuid::parse(&emoji.name) {
-                let head = Emoji {
-                    id: emoji.id,
-                    used: None,
-                };
-                listed.heads.insert(uuid, head);
-            } else {
+            let Some((uuid, second_name)) = head_of(&emoji.name) else {
                 listed.others += 1;
-            }
+                continue;
+            };
+            let art = kept.remove(&emoji.id);
+            let head = Emoji {
+                id: emoji.id,
+                used: None,
+                second_name,
+                checked: art
+                    .as_ref()
+                    .map_or_else(|| made(emoji.id), |art| art.checked),
+                art: art.map(|art| art.art),
+            };
+            // A delete that failed after an upload leaves an emoji of each name, and the newer
+            // one has the player's face.
+            let older = match listed.heads.get(&uuid) {
+                Some(other) if other.id > head.id => head.id,
+                _ => match listed.heads.insert(uuid, head) {
+                    Some(other) => other.id,
+                    None => continue,
+                },
+            };
+            actions.push(Action::DeleteEmoji { emoji: older });
         }
         self.head_emojis.listed = Some(listed);
+        actions
+    }
+
+    // A mark of other art goes before the built art takes its name, so it frees its own place.
+    pub(super) fn mark_replaced(&mut self) {
+        if let Some(listed) = &mut self.head_emojis.listed {
+            listed.others = listed.others.saturating_sub(1);
+            listed.marks_uploading += 1;
+        }
     }
 
     // A mark always gets a place, so when the app is full, the least recently used head makes
@@ -122,19 +185,56 @@ impl Core {
         }
     }
 
-    pub(super) fn head_emoji_uploaded(&mut self, uuid: PlayerUuid, emoji: Option<NonZeroU64>) {
+    // A new face replaces the old emoji only once it is up, so a failed upload leaves the old
+    // head, and the next check comes after FRESH.
+    pub(super) fn head_emoji_uploaded(
+        &mut self,
+        uuid: PlayerUuid,
+        upload: HeadUpload,
+        now: Instant,
+    ) -> Vec<Action> {
+        let wall = self.wall_time(now);
         let Some(listed) = &mut self.head_emojis.listed else {
-            return;
+            return Vec::new();
         };
         listed.uploading.remove(&uuid);
-        match emoji {
-            Some(id) => {
-                listed.heads.insert(uuid, Emoji { id, used: None });
+        let mut actions = Vec::new();
+        match (upload, listed.heads.get_mut(&uuid)) {
+            (HeadUpload::Uploaded { emoji, art }, Some(old)) => {
+                actions.push(Action::DeleteEmoji { emoji: old.id });
+                old.id = emoji;
+                old.second_name = !old.second_name;
+                old.art = Some(art);
+                old.checked = wall;
             }
-            None => {
+            (HeadUpload::Uploaded { emoji, art }, None) => {
+                let head = Emoji {
+                    id: emoji,
+                    used: None,
+                    second_name: false,
+                    art: Some(art),
+                    checked: wall,
+                };
+                listed.heads.insert(uuid, head);
+            }
+            (HeadUpload::Same | HeadUpload::Failed, Some(old)) => old.checked = wall,
+            (HeadUpload::Same | HeadUpload::Failed, None) => {
                 listed.failed.insert(uuid);
+                return actions;
             }
         }
+        let mut art: Vec<HeadArt> = (listed.heads.values())
+            .filter_map(|head| {
+                Some(HeadArt {
+                    emoji: head.id,
+                    art: head.art.clone()?,
+                    checked: head.checked,
+                })
+            })
+            .collect();
+        art.sort_unstable_by_key(|head| head.emoji);
+        actions.push(Action::Save(Part::HeadArt(art)));
+        actions
     }
 
     // The lookup of a guild notification or a chat line gives its held card the head and the
@@ -224,7 +324,7 @@ impl Core {
             return true;
         };
         match self.head_for(waits, now, out) {
-            Ready::Head(uuid, id) => put_head(card, uuid, id),
+            Ready::Head(name, id) => put_head(card, &name, id),
             Ready::Waiting => return late,
             Ready::Without => {}
         }
@@ -254,16 +354,34 @@ impl Core {
         };
         if let Some(emoji) = listed.heads.get_mut(&uuid) {
             emoji.used = Some(now);
-            let id = emoji.id;
-            if wall.duration_since(made(id)).is_ok_and(|age| age >= FRESH) {
-                listed.heads.remove(&uuid);
-                listed.uploading.insert(uuid);
-                out.push(Action::UploadHeadEmoji {
-                    uuid,
-                    replaces: Some(id),
-                });
+            if listed.uploading.contains(&uuid) {
+                return Ready::Waiting;
             }
-            return Ready::Head(uuid, id);
+            let head = Ready::Head(emoji_name(uuid, emoji.second_name), emoji.id);
+            if wall
+                .duration_since(emoji.checked)
+                .is_ok_and(|age| age < FRESH)
+            {
+                return head;
+            }
+            let name = emoji_name(uuid, !emoji.second_name);
+            let unless = emoji.art.clone();
+            // The new face needs a place of its own while the old emoji stays.
+            listed.uploading.insert(uuid);
+            let Some(replaces) = listed.room() else {
+                listed.uploading.remove(&uuid);
+                if let Some(emoji) = listed.heads.get_mut(&uuid) {
+                    emoji.checked = wall;
+                }
+                return head;
+            };
+            out.push(Action::UploadHeadEmoji {
+                uuid,
+                name,
+                replaces,
+                unless,
+            });
+            return Ready::Waiting;
         }
         if listed.failed.contains(&uuid) {
             return Ready::Without;
@@ -272,7 +390,12 @@ impl Core {
             match listed.room() {
                 Some(replaces) => {
                     listed.uploading.insert(uuid);
-                    out.push(Action::UploadHeadEmoji { uuid, replaces });
+                    out.push(Action::UploadHeadEmoji {
+                        uuid,
+                        name: emoji_name(uuid, false),
+                        replaces,
+                        unless: None,
+                    });
                 }
                 None => {
                     listed.failed.insert(uuid);
@@ -286,13 +409,16 @@ impl Core {
 
 impl Listed {
     // Room for one more emoji: Some(None) when there is room, Some(the emoji to delete first)
-    // when the least recently used head must go, or None when only other emojis fill the app.
+    // when the least recently used head must go, or None when only other emojis and heads that
+    // get a new face fill the app.
     fn room(&mut self) -> Option<Option<NonZeroU64>> {
         let taken = self.heads.len() + self.others + self.uploading.len() + self.marks_uploading;
         if taken < EMOJI_LIMIT {
             return Some(None);
         }
-        let oldest = self.heads.iter().min_by_key(|(_, emoji)| emoji.used);
+        let heads = self.heads.iter();
+        let heads = heads.filter(|(uuid, _)| !self.uploading.contains(uuid));
+        let oldest = heads.min_by_key(|(_, emoji)| emoji.used);
         let oldest = oldest.map(|(uuid, _)| *uuid)?;
         self.heads.remove(&oldest).map(|emoji| Some(emoji.id))
     }
@@ -303,7 +429,7 @@ fn made(id: NonZeroU64) -> SystemTime {
 }
 
 // A heading keeps its marks at the start of the line, so the head goes after them.
-fn put_head(card: &mut Card, uuid: PlayerUuid, id: NonZeroU64) {
+fn put_head(card: &mut Card, name: &str, id: NonZeroU64) {
     let Some(first) = card.sections.first_mut() else {
         return;
     };
@@ -313,7 +439,7 @@ fn put_head(card: &mut Card, uuid: PlayerUuid, id: NonZeroU64) {
     } else {
         0
     };
-    first.insert_str(at, &format!("<:{uuid}:{id}>{HEAD_GAP}"));
+    first.insert_str(at, &format!("<:{name}:{id}>{HEAD_GAP}"));
 }
 
 fn place_of(action: &Action) -> Option<Place> {
@@ -385,6 +511,7 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::ReadMemberRoles { .. }
         | Action::ReadNicknames { .. }
         | Action::UploadHeadEmoji { .. }
+        | Action::DeleteEmoji { .. }
         | Action::UploadMark { .. }
         | Action::DeleteMessage { .. }
         | Action::SetAccountState(_)

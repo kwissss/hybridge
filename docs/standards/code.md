@@ -24,7 +24,7 @@ Every queue between the parts has a size and a defined behavior when it is full.
 - The Discord shard loop never waits, because twilight's shard sends its heartbeats only while it is polled. When the core's queue (1024) is full, the gateway loses the message or interaction with a warning, and the member can send it again.
 - The Minecraft handler, the token refresh, and the stop wait for room in the core's queue. The core waits for room in the store writes (64) and the role sync (256), because a lost write or role removal stays wrong.
 - The lines to Minecraft (64) are lost with a warning when full, because only a long disconnect fills the queue. A second `/logout` while one waits adds nothing.
-- A post or DM whose card names a player waits in the core, up to 5 seconds, for a new head emoji, and the later posts to the same channel or DM wait behind it, so they keep their order. An interaction answer or an edit never waits, and takes only a head that exists. A stop sends the waiting posts at once without their heads.
+- A post or DM whose card names a player waits in the core, up to 5 seconds, for a new head emoji or the check of an old one, and the later posts to the same channel or DM wait behind it, so they keep their order. An interaction answer or an edit never waits, and takes only a head that exists. A stop sends the waiting posts at once without their heads.
 - On a stop, the core posts the stopping alert and the offline notice itself, ahead of the post queue. The post queue gets what is left of the 5 seconds.
 
 ## Players

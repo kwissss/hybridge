@@ -1,4 +1,4 @@
-use super::marks::marks_listed;
+use super::marks::list_marks;
 use super::panel::{open, panel_press};
 use super::*;
 
@@ -174,7 +174,7 @@ fn a_stop_tells_each_admin_with_an_open_reply_that_the_code_no_longer_works() {
 fn the_login_reply_shows_the_success_mark_once_the_app_has_it() {
     let mut core = core_from(settings());
     let now = Instant::now();
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     core.handle(Event::LoginPrompt(LINK.into()), now);
     open(&mut core, now);
     pressed_log_in(&mut core, &[("b1", now)]);

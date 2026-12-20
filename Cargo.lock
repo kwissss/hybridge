@@ -2126,6 +2126,7 @@ dependencies = [
  "rusqlite",
  "rustls",
  "serde_json",
+ "sha2",
  "tokio",
  "tracing",
  "tracing-opentelemetry",

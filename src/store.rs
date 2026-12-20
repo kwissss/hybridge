@@ -19,6 +19,7 @@ mod been_in_guild;
 mod bridge_server;
 mod departures;
 mod downtimes;
+mod emoji_art;
 mod inactivity;
 mod join_dates;
 mod limits;
@@ -156,6 +157,8 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
     CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT;
     CREATE TABLE recommended_pressed (item TEXT NOT NULL PRIMARY KEY, place INTEGER NOT NULL) STRICT;
+    CREATE TABLE mark_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL) STRICT;
+    CREATE TABLE head_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL, checked INTEGER NOT NULL) STRICT;
 "];
 
 #[derive(Clone)]
@@ -244,6 +247,8 @@ impl Store {
             been_in_guild: self.been_in_guild()?,
             bridge_server: self.bridge_server()?,
             recommended_pressed: self.recommended_pressed()?,
+            mark_art: self.mark_art()?,
+            head_art: self.head_art()?,
             history: self.history(5)?,
         })
     }
@@ -274,6 +279,8 @@ impl Store {
             Part::BeenInGuild(been) => self.save_been_in_guild(*been),
             Part::BridgeServer(server) => self.save_bridge_server(*server),
             Part::RecommendedPressed(items) => self.save_recommended_pressed(items),
+            Part::MarkArt(marks) => self.save_mark_art(marks),
+            Part::HeadArt(heads) => self.save_head_art(heads),
         }
     }
 

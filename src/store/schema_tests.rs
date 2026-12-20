@@ -7,7 +7,7 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 30] = [
+const SCHEMA: [&str; 32] = [
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE bans ( uuid TEXT NOT NULL PRIMARY KEY, reason TEXT NOT NULL, officer INTEGER NOT NULL, at INTEGER NOT NULL, until INTEGER, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT",
@@ -15,6 +15,7 @@ const SCHEMA: [&str; 30] = [
     "CREATE TABLE departures ( uuid TEXT NOT NULL, at INTEGER NOT NULL, kicked INTEGER NOT NULL, officer INTEGER, kicker TEXT, reason TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE downtimes (since INTEGER NOT NULL PRIMARY KEY, until INTEGER) STRICT",
     "CREATE TABLE given_join_roles ( uuid TEXT NOT NULL, role INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (uuid, role) ) STRICT",
+    "CREATE TABLE head_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL, checked INTEGER NOT NULL) STRICT",
     "CREATE TABLE history ( id INTEGER PRIMARY KEY, at INTEGER NOT NULL, member INTEGER NOT NULL, setting TEXT NOT NULL, old TEXT, new TEXT ) STRICT",
     "CREATE TABLE inactivity ( member INTEGER PRIMARY KEY, reason TEXT NOT NULL, until INTEGER NOT NULL ) STRICT",
     "CREATE TABLE invites ( uuid TEXT NOT NULL PRIMARY KEY, officer INTEGER NOT NULL, rank TEXT, until INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
@@ -24,6 +25,7 @@ const SCHEMA: [&str; 30] = [
     "CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT",
     "CREATE TABLE link_refusals ( uuid TEXT NOT NULL PRIMARY KEY, discord INTEGER NOT NULL, named TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE links (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT",
+    "CREATE TABLE mark_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL) STRICT",
     "CREATE TABLE microsoft_token (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL) STRICT",
     "CREATE TABLE motd_schedule ( id INTEGER PRIMARY KEY CHECK (id = 1), lines TEXT NOT NULL, start_at INTEGER NOT NULL, end_at INTEGER, officer INTEGER NOT NULL, previous TEXT ) STRICT",
     "CREATE TABLE mutes (uuid TEXT NOT NULL PRIMARY KEY, until INTEGER NOT NULL, place INTEGER NOT NULL) STRICT",

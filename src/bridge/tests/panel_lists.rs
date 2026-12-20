@@ -1,5 +1,5 @@
 use super::auto_ranks::rule;
-use super::marks::long_marks_listed;
+use super::marks::list_long_marks;
 use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_opens};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::player_directory::guild_with;
@@ -340,7 +340,7 @@ fn full_rows(count: usize) -> (Core, Instant, Panel, Vec<String>) {
         ..seen_members(&seen)
     };
     let (mut core, now) = ready_core_with(kept);
-    core.handle(long_marks_listed(), now);
+    list_long_marks(&mut core, now);
     let opened = core.handle(
         member_press("open:members", &[], &[ADMIN_ROLE], false, "t1"),
         now,

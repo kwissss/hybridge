@@ -2,16 +2,23 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use reqwest::Client;
+use sha2::{Digest, Sha256};
 use tracing::{Instrument, warn};
 
 use crate::bridge::{PlayerUuid, head};
 use crate::telemetry::{HttpRequest, Outcome};
 
 const HOST: &str = "nmsr.nickac.dev";
-// Players change skins, so a head is downloaded again after a day.
-const FRESH: Duration = Duration::from_secs(24 * 3600);
+// Players change skins, and the head service lets a face be cached for 4 hours.
+const FRESH: Duration = Duration::from_secs(4 * 3600);
 // Discord drops an interaction response after 3 seconds, and some cards answer a button.
 const WAIT: Duration = Duration::from_secs(2);
+
+// A short hash of an emoji's image, which build.rs takes of each mark in the same way.
+pub fn art(image: &[u8]) -> String {
+    let hash = Sha256::digest(image);
+    hash[..8].iter().map(|byte| format!("{byte:02x}")).collect()
+}
 
 // The thumbnail of a card.
 pub enum Head {

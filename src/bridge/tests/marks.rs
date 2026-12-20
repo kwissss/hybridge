@@ -46,19 +46,37 @@ pub(super) const MARKS: [(&str, u64); 16] = [
     ("left", 7_000_016),
 ];
 
-pub(super) fn marks_listed() -> Event {
-    listed(&[&MARKS[..], &PAGE_MARKS].concat())
+// Lists the emojis, as an app whose marks have the built art: the core knows no art of a listed
+// mark, so each upload again gets the listed ID back. The rest of the actions come back.
+pub(super) fn list_known(core: &mut Core, emojis: &[(&str, u64)], now: Instant) -> Vec<Action> {
+    let mut rest = Vec::new();
+    for action in core.handle(listed(emojis), now) {
+        match action {
+            Action::UploadMark {
+                mark,
+                replaces: Some(id),
+            } if emojis.iter().any(|(name, _)| *name == mark.name()) => {
+                core.handle(uploaded(mark, Some(id.get())), now);
+            }
+            action => rest.push(action),
+        }
+    }
+    rest
+}
+
+pub(super) fn list_marks(core: &mut Core, now: Instant) {
+    list_known(core, &[&MARKS[..], &PAGE_MARKS].concat(), now);
 }
 
 // Every mark uploaded under a 19-digit ID, as long as Discord's IDs get, so text shows its marks
 // at their longest.
-pub(super) fn long_marks_listed() -> Event {
+pub(super) fn list_long_marks(core: &mut Core, now: Instant) {
     let marks: Vec<(&str, u64)> = Mark::ALL
         .iter()
         .zip(1_200_000_000_000_000_000..)
         .map(|(mark, id)| (mark.name(), id))
         .collect();
-    listed(&marks)
+    list_known(core, &marks, now);
 }
 
 pub(super) fn uploads(actions: &[Action]) -> Vec<&Action> {
@@ -89,7 +107,7 @@ fn the_marks_that_the_app_lacks_are_uploaded_once_at_the_start() {
     let mut core = fresh_core();
     let now = Instant::now();
     let start = [&[("logo", 1), ("setup_done", DONE_ID)][..], &PAGE_MARKS].concat();
-    let actions = core.handle(listed(&start), now);
+    let actions = list_known(&mut core, &start, now);
     let lacking = [
         Mark::SetupToDo,
         Mark::SetupNext,
@@ -114,7 +132,11 @@ fn the_marks_that_the_app_lacks_are_uploaded_once_at_the_start() {
     assert_eq!(uploads(&actions), lacking.iter().collect::<Vec<_>>());
     let mut again = fresh_core();
     assert_eq!(
-        uploads(&again.handle(marks_listed(), now)),
+        uploads(&list_known(
+            &mut again,
+            &[&MARKS[..], &PAGE_MARKS].concat(),
+            now
+        )),
         Vec::<&Action>::new()
     );
 }
@@ -152,7 +174,7 @@ fn without_the_list_the_checklist_shows_plain_marks() {
 fn the_first_open_step_gets_the_next_mark_and_the_later_ones_the_to_do_mark() {
     let mut core = core_from(settings());
     let now = Instant::now();
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     core.handle(
         Event::LoginPrompt("https://www.microsoft.com/link?otc=A".into()),
         now,
@@ -177,7 +199,7 @@ fn the_first_open_step_gets_the_next_mark_and_the_later_ones_the_to_do_mark() {
 fn recommended_items_never_get_the_next_mark() {
     let mut core = fresh_core();
     let now = Instant::now();
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     let shown = top(&manager_opens(&mut core, now));
     assert!(
         shown.ends_with(&format!(
@@ -198,8 +220,9 @@ fn recommended_items_never_get_the_next_mark() {
 fn an_open_overview_shows_a_mark_once_it_is_uploaded() {
     let mut core = fresh_core();
     let now = Instant::now();
-    core.handle(
-        listed(&[("setup_done", DONE_ID), ("setup_todo", TODO_ID)]),
+    list_known(
+        &mut core,
+        &[("setup_done", DONE_ID), ("setup_todo", TODO_ID)],
         now,
     );
     let shown = top(&manager_opens(&mut core, now));
@@ -228,8 +251,9 @@ fn an_open_overview_shows_a_mark_once_it_is_uploaded() {
 fn a_failed_upload_leaves_the_plain_mark() {
     let mut core = fresh_core();
     let now = Instant::now();
-    core.handle(
-        listed(&[("setup_done", DONE_ID), ("setup_todo", TODO_ID)]),
+    list_known(
+        &mut core,
+        &[("setup_done", DONE_ID), ("setup_todo", TODO_ID)],
         now,
     );
     core.handle(uploaded(Mark::SetupNext, None), now);
@@ -351,7 +375,7 @@ fn alerts_and_posts(actions: Vec<Action>) -> Vec<Action> {
 fn the_connection_cards_show_the_online_and_disconnected_marks() {
     let mut core = core_from(settings());
     let now = Instant::now();
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     core.handle(Event::Connected(Side::Minecraft), now);
     assert_eq!(
         alerts_and_posts(core.handle(Event::Connected(Side::Discord), now)),
@@ -396,7 +420,7 @@ fn the_connection_cards_show_the_online_and_disconnected_marks() {
 #[test]
 fn a_rejected_message_gets_the_error_mark() {
     let (mut core, now) = settled_core();
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     core.handle(discord("Alice", "hi"), now);
     let actions = core.handle(line("You cannot say the same message twice!"), now);
     assert_eq!(
@@ -434,7 +458,7 @@ fn a_join_request_shows_the_marks_of_its_facts() {
         },
     ));
     let now = Instant::now();
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     let post = core.handle(line(REQUEST), now);
     let facts = format!("{LINK} Not linked to a Discord account.\n{SUCCESS} Not banned.");
     assert_eq!(
@@ -467,7 +491,7 @@ fn list_shows_the_online_mark_before_the_online_members() {
             ..Kept::default()
         },
     ));
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     let later = read_list(&mut core, four_members(), now);
     let actions = core.handle(slash("list", 9, "t1"), later);
     let [
@@ -492,7 +516,7 @@ fn list_shows_the_online_mark_before_the_online_members() {
 #[test]
 fn the_overview_shows_the_disconnected_and_warning_marks() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     core.handle(
         bot_access(BotAccess {
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
@@ -524,7 +548,7 @@ fn the_overview_shows_the_disconnected_and_warning_marks() {
 #[test]
 fn the_member_card_shows_the_presence_and_ban_marks() {
     let (mut core, later) = page_open();
-    core.handle(marks_listed(), later);
+    list_marks(&mut core, later);
     assert_eq!(
         facts(&picks(&mut core, STEVE.as_str(), later)),
         format!("## Steve\nRank **Officer**\n{ONLINE} Online now\nLinked to <@7>")

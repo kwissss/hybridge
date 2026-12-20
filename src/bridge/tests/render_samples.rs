@@ -1,7 +1,7 @@
 // Cards and panel pages as the core makes them, for the render tests of the Discord adapter in
 // src/discord/render_tests.rs.
 use super::logout::admin_slash;
-use super::marks::marks_listed;
+use super::marks::list_marks;
 use super::member_card::{KICKER_ROLE, account_an_officer, card_picked, page_open_with};
 use super::member_list::{full_guild, full_guild_core};
 use super::nickname_previews::{edit_of, nickname_core, read_answered, turn_on};
@@ -14,7 +14,7 @@ use super::*;
 pub(crate) fn setup_checklist() -> Panel {
     let mut core = core_from(settings().with_guild_channel(None).with_log_channel(None));
     let now = Instant::now();
-    core.handle(marks_listed(), now);
+    list_marks(&mut core, now);
     core.handle(
         Event::LoginPrompt("https://www.microsoft.com/link?otc=ABCD1234".into()),
         now,

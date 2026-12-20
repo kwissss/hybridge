@@ -296,15 +296,26 @@ impl Effects {
                 }
             }
             // A post waits for the head, so the upload does not wait behind the post queue.
-            Action::UploadHeadEmoji { uuid, replaces } => {
+            Action::UploadHeadEmoji {
+                uuid,
+                name,
+                replaces,
+                unless,
+            } => {
                 let (poster, priority) = (self.poster.clone(), self.priority.clone());
                 tokio::spawn(
                     async move {
-                        let emoji = poster.upload_head_emoji(uuid, replaces).await;
-                        let _ = priority.send(Event::HeadEmojiUploaded { uuid, emoji });
+                        let upload = (poster)
+                            .upload_head_emoji(uuid, &name, replaces, unless.as_deref())
+                            .await;
+                        let _ = priority.send(Event::HeadEmojiUploaded { uuid, upload });
                     }
                     .in_current_span(),
                 );
+            }
+            Action::DeleteEmoji { emoji } => {
+                let poster = self.poster.clone();
+                tokio::spawn(async move { poster.delete_app_emoji(emoji).await }.in_current_span());
             }
             Action::UploadMark { mark, replaces } => {
                 let (poster, priority) = (self.poster.clone(), self.priority.clone());

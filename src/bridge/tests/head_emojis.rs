@@ -27,29 +27,69 @@ pub(super) fn listed(heads: &[(&str, u64)]) -> Event {
     Event::HeadEmojis(Some(emojis.collect()))
 }
 
+// The second name of Steve's head emoji: his UUID's digits 0 to f spelled as the letters g to v.
+const STEVE_SECOND: &str = "ommnrqnhrolqkggkqvlkklnqpnjkuutn";
+const ART: &str = "1f2e3d4c5b6a7980";
+const OLD_ART: &str = "0123456789abcdef";
+
 fn uploaded(uuid: PlayerUuid, emoji: Option<u64>) -> Event {
     Event::HeadEmojiUploaded {
         uuid,
-        emoji: emoji.map(emoji_id),
+        upload: match emoji {
+            Some(id) => HeadUpload::Uploaded {
+                emoji: emoji_id(id),
+                art: ART.into(),
+            },
+            None => HeadUpload::Failed,
+        },
     }
+}
+
+fn checked(uuid: PlayerUuid, upload: HeadUpload) -> Event {
+    Event::HeadEmojiUploaded { uuid, upload }
 }
 
 fn upload(uuid: PlayerUuid, replaces: Option<u64>) -> Action {
     Action::UploadHeadEmoji {
         uuid,
+        name: uuid.as_str().into(),
         replaces: replaces.map(emoji_id),
+        unless: None,
     }
+}
+
+// The upload of a new face for a head emoji that the player has, under its other name.
+fn upload_again(name: &str, replaces: Option<u64>, unless: Option<&str>) -> Action {
+    Action::UploadHeadEmoji {
+        uuid: STEVE,
+        name: name.into(),
+        replaces: replaces.map(emoji_id),
+        unless: unless.map(Into::into),
+    }
+}
+
+fn delete(id: u64) -> Action {
+    Action::DeleteEmoji {
+        emoji: emoji_id(id),
+    }
+}
+
+fn named_head(name: &str, id: u64) -> String {
+    format!("<:{name}:{}>\u{2002}", emoji_id(id))
 }
 
 // Each login notice posts, and the player directory knows Steve and Alex.
 fn heads_core(heads: &[(&str, u64)]) -> (Core, Instant) {
-    let start = (
-        settings().with_login_notices(LoginNotices::On),
-        seen_members(&[
-            (STEVE, "Steve", 1_600_000_000),
-            (ALEX, "Alex", 1_600_000_000),
-        ]),
-    );
+    heads_core_with(heads, Vec::new())
+}
+
+fn heads_core_with(heads: &[(&str, u64)], head_art: Vec<HeadArt>) -> (Core, Instant) {
+    let seen = seen_members(&[
+        (STEVE, "Steve", 1_600_000_000),
+        (ALEX, "Alex", 1_600_000_000),
+    ]);
+    let kept = Kept { head_art, ..seen };
+    let start = (settings().with_login_notices(LoginNotices::On), kept);
     let (mut core, now) = ready_core_with(start);
     core.handle(listed(heads), now);
     (core, now)
@@ -269,73 +309,192 @@ fn a_notice_goes_without_the_head_when_mojang_takes_5_seconds() {
     assert_eq!(handle(&mut core, found, late), []);
 }
 
-// Steve's head emoji was made a day before the wall clock, and the core starts 2 seconds after
-// it. The new head replaces the old emoji, which the first card shows meanwhile.
+// Steve's head emoji was made a day before the wall clock, so the bridge downloads his face
+// again, and the notice waits for the answer. The new face goes up under the other name before
+// the old emoji goes.
 #[test]
-fn a_head_emoji_older_than_a_day_is_uploaded_again() {
+fn a_head_emoji_older_than_4_hours_gets_the_new_face_before_the_old_one_goes() {
     let (mut core, now) = heads_core(&[(STEVE.as_str(), DAY_OLD)]);
     assert_eq!(
         handle(&mut core, joined("Steve"), now),
-        [
-            upload(STEVE, Some(DAY_OLD)),
-            joined_card(&head(STEVE, DAY_OLD), "Steve"),
-        ]
+        [upload_again(STEVE_SECOND, None, None)]
     );
     let later = now + Duration::from_millis(300);
     assert_eq!(
         handle(&mut core, uploaded(STEVE, Some(UPLOADED)), later),
-        []
+        [
+            joined_card(&named_head(STEVE_SECOND, UPLOADED), "Steve"),
+            delete(DAY_OLD),
+        ]
     );
     assert_eq!(
         handle(&mut core, joined("Steve"), later),
-        [joined_card(&head(STEVE, UPLOADED), "Steve")]
+        [joined_card(&named_head(STEVE_SECOND, UPLOADED), "Steve")]
     );
 }
 
 // The emoji was made at the wall clock, and the core starts 2 seconds after it.
 #[test]
-fn a_head_emoji_is_uploaded_again_once_it_is_a_day_old() {
+fn a_head_emoji_is_checked_once_it_is_4_hours_old() {
     let (mut core, now) = heads_core(&[(STEVE.as_str(), 77)]);
-    let young = now + Duration::from_secs(86_397);
+    let young = now + Duration::from_secs(14_397);
     assert_eq!(
         handle(&mut core, joined("Steve"), young),
         [joined_card(&head(STEVE, 77), "Steve")]
     );
-    let day_old = now + Duration::from_secs(86_398);
+    let old = now + Duration::from_secs(14_398);
     assert_eq!(
-        handle(&mut core, joined("Steve"), day_old),
-        [
-            upload(STEVE, Some(77)),
-            joined_card(&head(STEVE, 77), "Steve")
-        ]
+        handle(&mut core, joined("Steve"), old),
+        [upload_again(STEVE_SECOND, None, None)]
     );
 }
 
-// Alex's new head takes the place of the day-old one, so Steve's head then needs Bob's place.
+// The face that the bridge uploaded 5 hours ago is still Steve's, so his emoji stays, and the
+// next check comes 4 hours after this one.
 #[test]
-fn at_the_limit_a_head_that_is_uploaded_again_keeps_its_place() {
-    let (mut core, now) = at_the_limit(&[(ALEX.as_str(), DAY_OLD), (BOB.as_str(), 2)]);
-    assert_eq!(
-        handle(&mut core, joined("Alex"), now),
-        [
-            upload(ALEX, Some(DAY_OLD)),
-            joined_card(&head(ALEX, DAY_OLD), "Alex"),
-        ]
-    );
-    assert_eq!(
-        handle(&mut core, joined("Steve"), now + Duration::from_secs(1)),
-        [upload(STEVE, Some(2))]
-    );
-}
-
-// The old emoji is gone with the failed upload, so Steve goes without a head until the next start.
-#[test]
-fn after_a_failed_upload_again_the_player_goes_without_a_head() {
-    let (mut core, now) = heads_core(&[(STEVE.as_str(), DAY_OLD)]);
-    handle(&mut core, joined("Steve"), now);
-    assert_eq!(handle(&mut core, uploaded(STEVE, None), now), []);
+fn a_face_that_is_the_same_keeps_its_emoji_for_another_4_hours() {
+    let art = HeadArt {
+        emoji: emoji_id(DAY_OLD),
+        art: OLD_ART.into(),
+        checked: wall(2) - Duration::from_secs(5 * 3600),
+    };
+    let (mut core, now) = heads_core_with(&[(STEVE.as_str(), DAY_OLD)], vec![art]);
     assert_eq!(
         handle(&mut core, joined("Steve"), now),
-        [joined_card("", "Steve")]
+        [upload_again(STEVE_SECOND, None, Some(OLD_ART))]
+    );
+    assert_eq!(
+        handle(&mut core, checked(STEVE, HeadUpload::Same), now),
+        [joined_card(&head(STEVE, DAY_OLD), "Steve")]
+    );
+    let before = now + Duration::from_secs(14_399);
+    assert_eq!(
+        handle(&mut core, joined("Steve"), before),
+        [joined_card(&head(STEVE, DAY_OLD), "Steve")]
+    );
+    assert_eq!(
+        handle(
+            &mut core,
+            joined("Steve"),
+            now + Duration::from_secs(14_400)
+        ),
+        [upload_again(STEVE_SECOND, None, Some(OLD_ART))]
+    );
+}
+
+// The kept time of the last check counts, not the age of the emoji.
+#[test]
+fn a_head_emoji_checked_an_hour_ago_stays_as_it_is() {
+    let art = HeadArt {
+        emoji: emoji_id(DAY_OLD),
+        art: OLD_ART.into(),
+        checked: wall(2) - Duration::from_secs(3600),
+    };
+    let (mut core, now) = heads_core_with(&[(STEVE.as_str(), DAY_OLD)], vec![art]);
+    assert_eq!(
+        handle(&mut core, joined("Steve"), now),
+        [joined_card(&head(STEVE, DAY_OLD), "Steve")]
+    );
+}
+
+#[test]
+fn the_art_and_the_time_of_a_check_are_kept() {
+    let art = HeadArt {
+        emoji: emoji_id(DAY_OLD),
+        art: OLD_ART.into(),
+        checked: wall(2) - Duration::from_secs(5 * 3600),
+    };
+    let (mut core, now) = heads_core_with(&[(STEVE.as_str(), DAY_OLD)], vec![art]);
+    core.handle(joined("Steve"), now);
+    let later = now + Duration::from_secs(1);
+    let saved = |actions: Vec<Action>| {
+        actions
+            .into_iter()
+            .filter(|action| matches!(action, Action::Save(_)))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        saved(core.handle(checked(STEVE, HeadUpload::Same), later)),
+        [Action::Save(Part::HeadArt(vec![HeadArt {
+            emoji: emoji_id(DAY_OLD),
+            art: OLD_ART.into(),
+            checked: wall(3),
+        }]))]
+    );
+    let much_later = later + Duration::from_secs(4 * 3600);
+    core.handle(joined("Steve"), much_later);
+    assert_eq!(
+        saved(core.handle(uploaded(STEVE, Some(UPLOADED)), much_later)),
+        [Action::Save(Part::HeadArt(vec![HeadArt {
+            emoji: emoji_id(UPLOADED),
+            art: ART.into(),
+            checked: wall(3 + 4 * 3600),
+        }]))]
+    );
+}
+
+// Alex's new face needs a place of its own while his old emoji stays, so Bob's head makes room.
+// Steve's notice waits behind Alex's, and his head takes the place of Alex's old emoji.
+#[test]
+fn at_the_limit_a_head_that_is_checked_takes_the_place_of_another_head() {
+    let (mut core, now) = at_the_limit(&[(ALEX.as_str(), DAY_OLD), (BOB.as_str(), 2)]);
+    let alex_second = "qhugqhugqhugqhugqhugqhugqhugqhug";
+    assert_eq!(
+        handle(&mut core, joined("Alex"), now),
+        [Action::UploadHeadEmoji {
+            uuid: ALEX,
+            name: alex_second.into(),
+            replaces: Some(emoji_id(2)),
+            unless: None,
+        }]
+    );
+    let later = now + Duration::from_secs(1);
+    assert_eq!(handle(&mut core, joined("Steve"), later), []);
+    let alex = Event::HeadEmojiUploaded {
+        uuid: ALEX,
+        upload: HeadUpload::Uploaded {
+            emoji: emoji_id(UPLOADED),
+            art: ART.into(),
+        },
+    };
+    assert_eq!(
+        handle(&mut core, alex, later),
+        [
+            joined_card(&named_head(alex_second, UPLOADED), "Alex"),
+            upload(STEVE, None),
+            delete(DAY_OLD),
+        ]
+    );
+}
+
+// The old emoji stays when the new face does not go up, and the next check comes in 4 hours.
+#[test]
+fn after_a_failed_check_the_player_keeps_the_old_head() {
+    let (mut core, now) = heads_core(&[(STEVE.as_str(), DAY_OLD)]);
+    handle(&mut core, joined("Steve"), now);
+    assert_eq!(
+        handle(&mut core, uploaded(STEVE, None), now),
+        [joined_card(&head(STEVE, DAY_OLD), "Steve")]
+    );
+    assert_eq!(
+        handle(&mut core, joined("Steve"), now),
+        [joined_card(&head(STEVE, DAY_OLD), "Steve")]
+    );
+}
+
+// A delete that failed after an upload leaves an emoji of each name, and the newer one has the
+// player's face.
+#[test]
+fn of_two_head_emojis_of_a_player_the_older_one_goes_at_the_start() {
+    let (settings, kept) = (
+        settings().with_login_notices(LoginNotices::On),
+        seen_members(&[(STEVE, "Steve", 1_600_000_000)]),
+    );
+    let (mut core, now) = ready_core_with((settings, kept));
+    let actions = core.handle(listed(&[(STEVE.as_str(), 77), (STEVE_SECOND, 78)]), now);
+    assert!(actions.contains(&delete(77)), "{actions:?}");
+    assert_eq!(
+        handle(&mut core, joined("Steve"), now),
+        [joined_card(&named_head(STEVE_SECOND, 78), "Steve")]
     );
 }
