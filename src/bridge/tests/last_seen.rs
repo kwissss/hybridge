@@ -135,3 +135,39 @@ fn a_login_during_a_member_list_read_joins_the_read_s_one_save() {
         [written(vec![at(STEVE), at(ALEX)])]
     );
 }
+
+// The stop comes 2 seconds after the wall clock of the settings, and the next start 14 days
+// later. A downtime that ended before Steve was last seen can change no time away, so it goes.
+#[test]
+fn a_stop_begins_a_downtime_that_the_next_start_ends() {
+    let rows = [(STEVE, "Steve", 1_690_000_000)];
+    let (mut core, now) = connected_core_with(seen_members(&rows));
+    let open = Downtime {
+        since: wall(2),
+        until: None,
+    };
+    let stopped = core.handle(Event::ShuttingDown(StopReason::Sigterm), now);
+    assert!(
+        stopped.contains(&Action::Save(Part::Downtimes(vec![open.clone()]))),
+        "{stopped:?}"
+    );
+    let start = wall(2 + 14 * 86_400);
+    let old = Downtime {
+        since: unix_time(1_680_000_000),
+        until: Some(unix_time(1_680_100_000)),
+    };
+    let mut core = core_from((
+        settings().with_wall_start(start),
+        Kept {
+            downtimes: vec![old, open],
+            ..seen_members(&rows)
+        },
+    ));
+    assert_eq!(
+        core.handle(Event::Tick, now),
+        [Action::Save(Part::Downtimes(vec![Downtime {
+            since: wall(2),
+            until: Some(start),
+        }]))]
+    );
+}

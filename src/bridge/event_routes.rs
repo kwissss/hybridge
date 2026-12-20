@@ -85,6 +85,7 @@ impl Core {
                 )];
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
+                actions.push(self.stop_downtime(now));
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error));
                 if self.connections.ready() {

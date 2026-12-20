@@ -121,7 +121,7 @@ fn a_shutdown_has_no_lines_left_to_post() {
         )]
     );
     assert_eq!(
-        core.handle(Event::ShuttingDown(StopReason::Sigterm), now),
+        without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
             notice("🔴 Bridge is offline.", RED),
@@ -213,7 +213,7 @@ fn shutdown_announces_offline_while_ready() {
     let (mut core, now) = connected_core();
     core.handle(Event::Connected(Side::Discord), now);
     assert_eq!(
-        core.handle(Event::ShuttingDown(StopReason::Sigterm), now),
+        without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
             notice("🔴 Bridge is offline.", RED)
@@ -221,7 +221,7 @@ fn shutdown_announces_offline_while_ready() {
     );
     let (mut core, now) = connected_core();
     assert_eq!(
-        core.handle(Event::ShuttingDown(StopReason::Sigterm), now),
+        without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW)]
     );
 }
@@ -233,7 +233,7 @@ fn shutdown_marks_queued_messages_as_not_sent() {
     core.handle(discord_with_id(1, "one"), now);
     core.handle(discord_with_id(2, "two"), now);
     assert_eq!(
-        core.handle(Event::ShuttingDown(StopReason::Sigterm), now),
+        without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
             rejected(two),

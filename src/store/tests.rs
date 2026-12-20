@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
 use crate::bridge::{
-    Ban, DailyLimit, InactivityNotice, LimitUse, MessageRef, MotdSchedule, Offer, PendingApproval,
-    RankRule, Recommended, RolePermissions, WaitlistState,
+    Ban, DailyLimit, Downtime, InactivityNotice, LimitUse, MessageRef, MotdSchedule, Offer,
+    PendingApproval, RankRule, Recommended, RolePermissions, WaitlistState,
 };
 
 // Each test gets its own folder, so the tests can run at the same time.
@@ -303,6 +303,30 @@ fn rank_rules_in_their_order_and_the_last_run_survive_a_restart() {
         .map(|rule| rule.days)
         .collect();
     assert_eq!(days, [Some(2)]);
+}
+
+#[test]
+fn the_downtimes_survive_a_restart() {
+    let folder = Folder::new("downtimes");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).downtimes, []);
+    let at = |seconds| UNIX_EPOCH + Duration::from_secs(seconds);
+    let downtimes = vec![
+        Downtime {
+            since: at(1_700_000_000),
+            until: Some(at(1_700_100_000)),
+        },
+        Downtime {
+            since: at(1_700_200_000),
+            until: None,
+        },
+    ];
+    save(&store, Part::Downtimes(downtimes.clone()));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).downtimes, downtimes);
+    save(&store, Part::Downtimes(Vec::new()));
+    assert_eq!(kept(&store).downtimes, []);
 }
 
 #[test]

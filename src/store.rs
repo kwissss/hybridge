@@ -18,6 +18,7 @@ mod bans;
 mod been_in_guild;
 mod bridge_server;
 mod departures;
+mod downtimes;
 mod inactivity;
 mod join_dates;
 mod limits;
@@ -62,6 +63,7 @@ const MIGRATIONS: &[&str] = &["
     ) STRICT;
     CREATE TABLE mutes (uuid TEXT NOT NULL PRIMARY KEY, until INTEGER NOT NULL, place INTEGER NOT NULL) STRICT;
     CREATE TABLE last_seen (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL) STRICT;
+    CREATE TABLE downtimes (since INTEGER NOT NULL PRIMARY KEY, until INTEGER) STRICT;
     CREATE TABLE bans (
         uuid TEXT NOT NULL PRIMARY KEY,
         reason TEXT NOT NULL,
@@ -222,6 +224,7 @@ impl Store {
             link_refusals: self.link_refusals()?,
             mutes: self.mutes(now)?,
             last_seen: self.last_seen()?,
+            downtimes: self.downtimes()?,
             bans: self.bans()?,
             waitlist: self.waitlist(now)?,
             motd_schedule: self.motd_schedule()?,
@@ -251,6 +254,7 @@ impl Store {
             Part::LinkRefusals(refusals) => self.save_link_refusals(refusals),
             Part::Mutes(mutes) => self.save_mutes(mutes, now),
             Part::LastSeen(changes) => self.save_last_seen(changes),
+            Part::Downtimes(downtimes) => self.save_downtimes(downtimes),
             Part::Bans(bans) => self.save_bans(bans),
             Part::Waitlist(waitlist) => self.save_waitlist(waitlist, now),
             Part::MotdSchedule(schedule) => self.save_motd_schedule(schedule.as_ref()),

@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Ban, Change, Departure, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal, RolePermissions, Seen,
-    SeenChanges, WaitlistState,
+    Ban, Change, Departure, Downtime, InactivityNotice, Invite, JoinDate, LimitUse, Link,
+    MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal,
+    RolePermissions, Seen, SeenChanges, WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -51,6 +51,8 @@ kept_state! {
     Mutes mutes: Vec<(PlayerUuid, Duration)>,
     // The table has a row for each guild member, so a save holds only the changed rows.
     LastSeen last_seen: Vec<Seen> => SeenChanges,
+    // The times when the bridge was not running, which last seen times do not cover.
+    Downtimes downtimes: Vec<Downtime>,
     Bans bans: Vec<Ban>,
     Waitlist waitlist: WaitlistState,
     MotdSchedule motd_schedule: Option<MotdSchedule>,

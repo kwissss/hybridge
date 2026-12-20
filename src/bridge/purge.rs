@@ -27,6 +27,8 @@ pub(super) struct Review {
     pub(super) members: Vec<(PlayerUuid, String)>,
     // Members whom no condition can judge, such as without a last seen time or guild data.
     pub(super) unseen: usize,
+    // Members whom the last seen condition would judge gone, but not without the downtimes.
+    pub(super) offline: usize,
     pub(super) page: usize,
 }
 
@@ -86,6 +88,7 @@ impl Core {
         let since = |at| wall.duration_since(at).unwrap_or_default();
         let mut members = Vec::new();
         let mut unseen = 0;
+        let mut offline = 0;
         for member in self.listed_members() {
             // A member who joined after the member list has no known rank, so no protected
             // rank can be ruled out.
@@ -122,14 +125,15 @@ impl Core {
                 Presence::Seen(at) => Some(at),
                 _ => None,
             };
-            let gone = stay
-                .last_seen_days()
-                .zip(seen)
-                .is_some_and(|(count, at)| since(at) > days(count));
+            let last_seen = stay.last_seen_days().map(days).zip(seen);
+            let gone = last_seen.is_some_and(|(limit, at)| self.away_since(at, now) > limit);
             let idle = min_experience
                 .zip(experience)
                 .is_some_and(|(least, experience)| experience < u64::from(least));
             if !gone && !idle {
+                if last_seen.is_some_and(|(limit, at)| since(at) > limit) {
+                    offline += 1;
+                }
                 continue;
             }
             let mut row = format!("{} · {rank}", member.name);
@@ -148,6 +152,7 @@ impl Core {
         Ok(Review {
             members,
             unseen,
+            offline,
             page: 0,
         })
     }
