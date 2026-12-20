@@ -174,6 +174,10 @@ fn without_the_list_the_checklist_shows_plain_marks() {
 fn the_first_open_step_gets_the_next_mark_and_the_later_ones_the_to_do_mark() {
     let mut core = core_from(settings());
     let now = Instant::now();
+    core.handle(
+        super::feature_permissions::channels(&[(GUILD_CHANNEL.get(), true)]),
+        now,
+    );
     list_marks(&mut core, now);
     core.handle(
         Event::LoginPrompt("https://www.microsoft.com/link?otc=A".into()),
@@ -332,6 +336,10 @@ fn only_an_admin_gets_the_guild_channel_menu_while_none_is_set() {
         "{by_officer:?}"
     );
     let mut set = core_from(settings());
+    set.handle(
+        super::feature_permissions::channels(&[(GUILD_CHANNEL.get(), true)]),
+        now,
+    );
     assert!(!top(&open(&mut set, now)).contains("<Guild channel>"));
 }
 
@@ -359,9 +367,12 @@ fn a_pick_in_the_checklist_sets_the_guild_channel_as_the_channels_page_does() {
             .any(|action| matches!(action, Action::SaveSetting(_))),
         "{from_overview:?}"
     );
+    // The step is done once Discord says that the bot can view and post in the channel.
     let shown = top(panel_of(&from_overview));
-    assert!(shown.contains("\n✅ Guild channel <#777>\n"), "{shown}");
-    assert!(!shown.contains("<Guild channel>"), "{shown}");
+    assert!(
+        shown.contains("\n⬜ Guild channel <#777>\n<Guild channel>"),
+        "{shown}"
+    );
 }
 
 fn alerts_and_posts(actions: Vec<Action>) -> Vec<Action> {

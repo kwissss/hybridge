@@ -81,7 +81,8 @@ impl Core {
         let account = self.bridge_account.name();
         let guild = self.current_guild();
         let channel = self.settings.guild_channel();
-        let channel_works = channel.is_some() && self.disabled_of(Key::GuildChannel).is_empty();
+        let channel_works = channel.is_some_and(|channel| self.access().can_post_known(channel))
+            && self.disabled_of(Key::GuildChannel).is_empty();
         if account.is_some() && guild.is_some() && channel_works {
             return Vec::new();
         }

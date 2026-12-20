@@ -64,6 +64,7 @@ fn alerts(actions: &[Action]) -> Vec<&Action> {
 fn an_admin_sees_a_log_in_button_and_no_one_sees_the_link_on_the_panel() {
     let mut core = core_from(settings());
     let now = Instant::now();
+    core.handle(channels(&[(GUILD_CHANNEL.get(), true)]), now);
     core.handle(Event::LoginPrompt(LINK.into()), now);
     let by_admin = open(&mut core, now);
     assert!(
@@ -247,6 +248,7 @@ fn an_officer_sees_where_to_set_the_guild_channel_and_no_menu() {
 #[test]
 fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
+    core.handle(channels(&[(GUILD_CHANNEL.get(), true)]), now);
     assert_eq!(
         top(&open(&mut core, now)),
         "## Quiet Harbor Lanterns\n\
@@ -275,6 +277,7 @@ fn the_overview_is_blurple_while_it_relays_with_nothing_to_fix() {
 #[test]
 fn the_overview_turns_yellow_while_it_does_not_relay() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
+    core.handle(channels(&[(GUILD_CHANNEL.get(), true)]), now);
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let shown = open(&mut core, now);
     assert_eq!(
@@ -384,6 +387,7 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
 #[test]
 fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
     let (mut core, now) = ready_core_with((settings(), ranked_kept()));
+    core.handle(channels(&[(GUILD_CHANNEL.get(), true)]), now);
     let shown = top(&open(&mut core, now));
     assert!(
         shown.contains(
@@ -508,5 +512,27 @@ fn after_a_guild_the_checklist_points_to_the_invitation_in_the_log_channel() {
             "⬜ Invite **TIDEWATERRRRRRRR** to your guild, then press Accept on the invitation in the log channel\n"
         ),
         "{shown}"
+    );
+}
+
+// A variable can set a channel that the bot's server doesn't have, and before Discord tells the
+// bot's access, nobody knows whether the bot can post. Either way the step stays open.
+#[test]
+fn a_guild_channel_that_discord_has_not_confirmed_keeps_its_setup_step_open() {
+    let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
+    let unknown = top(&open(&mut core, now));
+    assert!(
+        unknown.contains("\n⬜ Guild channel <#42>\n<Guild channel>"),
+        "{unknown}"
+    );
+    let officer_channel_only = BotAccess {
+        channels: [(OFFICER_CHANNEL, true)].into(),
+        ..BotAccess::default()
+    };
+    core.handle(access_on(SERVER, officer_channel_only), now);
+    let missing = top(&open(&mut core, now));
+    assert!(
+        missing.contains("\n⬜ Guild channel <#42>\n<Guild channel>"),
+        "{missing}"
     );
 }

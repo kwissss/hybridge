@@ -299,6 +299,10 @@ fn changes_a_setting(id: &str) -> bool {
 fn every_setting_on_every_page_has_a_line_that_says_what_it_does() {
     let (mut core, now) = settled_core_with(configured());
     read_many_ranks(&mut core, now);
+    core.handle(
+        super::feature_permissions::channels(&[(GUILD_CHANNEL.get(), true)]),
+        now,
+    );
     let mut bare = Vec::new();
     for (name, panel) in drawn(&mut core, now, &[ADMIN_ROLE], false) {
         let mut above = "";

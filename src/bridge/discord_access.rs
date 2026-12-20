@@ -65,6 +65,12 @@ impl Access<'_> {
             .is_none_or(|bot| bot.channels.get(&channel) != Some(&false))
     }
 
+    // Unlike can_post, false until Discord says that the bot can view and post in it.
+    pub(super) fn can_post_known(&self, channel: NonZeroU64) -> bool {
+        self.bot
+            .is_some_and(|bot| bot.channels.get(&channel) == Some(&true))
+    }
+
     fn postable(&self, channel: Option<NonZeroU64>) -> Option<NonZeroU64> {
         channel.filter(|&channel| self.can_post(channel))
     }
