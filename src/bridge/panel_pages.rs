@@ -25,6 +25,9 @@ pub(super) struct Page {
     // Where the Back button leads while the page shows something inside it, such as a member
     // card. None leads to the page above it.
     pub(super) back: fn(&Core, NonZeroU64) -> Option<Control>,
+    // The page shows the member list or the guild's ranks, so its section greys out its button
+    // while the bridge has no list and can't read one.
+    pub(super) needs_member_list: bool,
 }
 
 impl Page {
@@ -39,6 +42,7 @@ impl Page {
             control: |_, _| Answer::Redraw(Vec::new()),
             closed: |_, _| {},
             back: |_, _| None,
+            needs_member_list: false,
         }
     }
 }

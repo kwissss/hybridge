@@ -1,7 +1,9 @@
+use std::num::NonZeroU64;
+
 use super::commands::Level;
 use super::components::Parts;
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
-use super::panel_view::{Block, Style, button};
+use super::panel_view::{Block, PanelButton, Style, button};
 use super::setting::Key;
 use super::{Core, Mark};
 
@@ -42,18 +44,7 @@ pub(super) static ROLES: Page = Page {
             ]);
             parts.settings(core.setting_fields(panel, Area::Roles));
             parts.extend([
-                Block::Section {
-                    text: format!(
-                        "{} **Rank roles**\nEach guild rank gets its own role.",
-                        core.mark(Mark::PageRankRoles)
-                    ),
-                    button: button(
-                        panel,
-                        Control::Area(Area::RankRoles),
-                        EDIT,
-                        Style::Secondary,
-                    ),
-                },
+                rank_roles_section(core, panel),
                 Block::Section {
                     text: format!(
                         "{} **Nicknames**\nNicknames become Minecraft names.",
@@ -72,11 +63,37 @@ pub(super) static ROLES: Page = Page {
     )
 };
 
-pub(super) static RANK_ROLES: Page = Page::new(
-    "rank_roles",
-    Level::Admin,
-    Blocks::Settings("## Rank roles\nLinked members in the guild get the role of their rank."),
-);
+fn rank_roles_section(core: &Core, panel: NonZeroU64) -> Block {
+    let mut text = format!(
+        "{} **Rank roles**\nEach guild rank gets its own role.",
+        core.mark(Mark::PageRankRoles)
+    );
+    let closed = core.page_closed(Area::RankRoles);
+    if let Some(why) = closed {
+        text.push_str(&format!("\n-# {why}"));
+    }
+    Block::Section {
+        text,
+        button: PanelButton {
+            disabled: closed.is_some(),
+            ..button(
+                panel,
+                Control::Area(Area::RankRoles),
+                EDIT,
+                Style::Secondary,
+            )
+        },
+    }
+}
+
+pub(super) static RANK_ROLES: Page = Page {
+    needs_member_list: true,
+    ..Page::new(
+        "rank_roles",
+        Level::Admin,
+        Blocks::Settings("## Rank roles\nLinked members in the guild get the role of their rank."),
+    )
+};
 
 pub(super) static NICKNAMES: Page =
     Page::new("nicknames", Level::Admin, Blocks::Settings("## Nicknames"));

@@ -6,7 +6,7 @@ use super::commands::Level;
 use super::components::Parts;
 use super::member_list::ListWanted;
 use super::panel_pages::{AREAS, Area, Blocks, Control, Page, Summary};
-use super::panel_view::{Block, Style, button};
+use super::panel_view::{Block, PanelButton, Style, button};
 
 const OPEN: &str = "Open";
 
@@ -117,11 +117,31 @@ impl Core {
             .into_iter()
             .filter(|&sub| sub != area && sub.parent() == area && level >= sub.page().level)
             .filter_map(|sub| Some((sub, sub.page().summary.as_ref()?)))
-            .map(|(sub, summary)| Block::Section {
-                text: subtext_under_heading(&(summary.text)(self, level)),
-                button: button(panel, Control::Area(sub), summary.button, Style::Secondary),
+            .map(|(sub, summary)| {
+                let mut text = (summary.text)(self, level);
+                let closed = self.page_closed(sub);
+                if let Some(why) = closed {
+                    text.push('\n');
+                    text.push_str(why);
+                }
+                Block::Section {
+                    text: subtext_under_heading(&text),
+                    button: PanelButton {
+                        disabled: closed.is_some(),
+                        ..button(panel, Control::Area(sub), summary.button, Style::Secondary)
+                    },
+                }
             })
             .collect()
+    }
+
+    // Why the page can't open now. Discord shows no tooltip on a disabled button, so its
+    // section says why.
+    pub(super) fn page_closed(&self, area: Area) -> Option<&'static str> {
+        area.page()
+            .needs_member_list
+            .then(|| self.member_list_missing())
+            .flatten()
     }
 
     fn account_name(&self) -> String {
