@@ -281,6 +281,8 @@ An event that Hybridge handles, such as a chat line or a slash command, starts a
 
 The two bridge account metrics have no value until Hypixel shows how the account stands, and the rate limit metric has none until the first request to Hypixel. In a path, IDs, tokens, and emoji are replaced, for example `/channels/{id}/messages`, so each metric has few series. Over OTLP, the metric names use dots, such as `hybridge.connected`.
 
+On Kubernetes, `monitoring.prometheusRule.enabled` in the Helm chart adds alerts for a connection that stays lost for 10 minutes, failed database writes, and a bridge account that is muted or outside a guild.
+
 ## Releases
 
 Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. It also publishes the Helm chart to `oci://ghcr.io/kwissss/charts/hybridge` with the same version, pinned to the image digest. Each image has an SBOM and a build provenance attestation. Cosign keyless signing signs the chart and the attestation manifest of the image, which names the image digest. The summary of each release run lists the `cosign verify` commands.

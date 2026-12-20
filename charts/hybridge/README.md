@@ -64,6 +64,8 @@ Kubernetes: `>=1.25.0-0`
 | livenessProbe | object | `{"httpGet":{"path":"/healthz/liveness","port":"health"},"periodSeconds":10,"timeoutSeconds":5}` | Liveness probe. |
 | metrics.enabled | bool | `true` | Serve Prometheus metrics. |
 | metrics.port | int | `9090` | Metrics port. The health endpoints use port 8080. |
+| monitoring.prometheusRule.enabled | bool | `false` | Create a Prometheus Operator PrometheusRule with alerts for a lost connection, failed database writes, and a muted bridge account or one outside a guild. Its rules match the metrics that the ServiceMonitor scrapes. |
+| monitoring.prometheusRule.labels | object | `{}` | Additional PrometheusRule labels, such as the label that the Prometheus rule selector matches. |
 | monitoring.serviceMonitor.enabled | bool | `false` | Create a Prometheus Operator ServiceMonitor; requires its CRD and `metrics.enabled`. |
 | monitoring.serviceMonitor.interval | string | `"30s"` | Scrape interval. |
 | monitoring.serviceMonitor.labels | object | `{}` | Additional ServiceMonitor labels. |
