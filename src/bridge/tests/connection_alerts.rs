@@ -25,7 +25,9 @@ fn a_start_posts_one_back_online_alert_for_both_sides() {
     );
     assert_eq!(
         alerts(core.handle(Event::Connected(Side::Discord), now)),
-        [back_online("🟢 Discord\n🟢 Hypixel: Steve\\_1")]
+        [back_online(
+            "Connected to Discord.\nConnected to Hypixel as Steve\\_1."
+        )]
     );
 }
 
@@ -44,7 +46,7 @@ fn connection_changes_raise_alerts() {
         (Event::Connected(Side::Discord), vec![]),
         (
             Event::Connected(Side::Minecraft),
-            vec![back_online("🟢 Discord\n🟢 Hypixel")],
+            vec![back_online("Connected to Discord.\nConnected to Hypixel.")],
         ),
         (
             Event::Problem("Hypixel closed the connection: You were kicked for spam.".into()),
