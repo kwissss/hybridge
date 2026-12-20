@@ -96,11 +96,15 @@ fn rules_text(rules: &[RankRule]) -> String {
     rules.join("; ")
 }
 
+#[derive(Default)]
+pub(super) struct AutoRanksView {
+    preview: Option<Preview>,
+}
+
 impl Core {
     fn auto_ranks_opened(&mut self, now: Instant) -> Vec<Action> {
         let ranks = &mut self.auto_ranks;
         ranks.draft = ranks.rules.clone();
-        ranks.preview = None;
         ranks.retry_levels();
         self.read_guild_data(now)
     }
@@ -112,7 +116,7 @@ impl Core {
         ]);
         parts.settings(self.setting_fields(panel, Area::AutoRanks));
         parts.push(Block::Divider { big: false });
-        match &self.auto_ranks.preview {
+        match self.rank_preview(panel) {
             Some(preview) => {
                 let judgement = self.judge(&self.auto_ranks.draft, preview.at);
                 parts.extend(preview_blocks(panel, &judgement, preview));
@@ -214,11 +218,11 @@ impl Core {
         press: &Press,
         now: Instant,
     ) -> Answer {
-        let turned = self.auto_ranks.preview.as_ref().and_then(|preview| {
+        let turned = self.rank_preview(panel).and_then(|preview| {
             let judgement = self.judge(&self.auto_ranks.draft, preview.at);
             promotion_paging(&promotion_rows(&judgement.promotions), preview.page).turned(action)
         });
-        if let (Some(page), Some(preview)) = (turned, self.auto_ranks.preview.as_mut()) {
+        if let (Some(page), Some(preview)) = (turned, self.rank_preview_mut(panel)) {
             preview.page = page;
             return Answer::Redraw(vec![]);
         }
@@ -287,25 +291,28 @@ impl Core {
                     }
                     (rule.experience, rule.days, rule.level) = (None, None, None);
                 }
-                self.auto_ranks.preview = Some(Preview {
-                    page: 0,
-                    at: now,
-                    new_start,
-                });
+                if let Some(view) = self.panels.view_mut::<AutoRanksView>(panel) {
+                    view.preview = Some(Preview {
+                        page: 0,
+                        at: now,
+                        new_start,
+                    });
+                }
                 self.auto_ranks.retry_levels();
                 Answer::Redraw(vec![])
             }
             "cancel" => {
-                self.auto_ranks.preview = None;
+                self.drop_rank_preview(panel);
                 Answer::Redraw(vec![])
             }
-            "confirm" if self.auto_ranks.preview.is_none() => Answer::Redraw(vec![]),
+            "confirm" if self.rank_preview(panel).is_none() => Answer::Redraw(vec![]),
             // Before the member list, Save could not place the ranks on the ladder.
             "confirm" if let Some(refusal) = self.ladder_refusal() => refusal,
             "confirm" if !self.judge(&self.auto_ranks.draft, now).complete() => Answer::Refusal(
                 "The preview isn't done yet. Confirm once it shows every member.".into(),
             ),
             "confirm" => {
+                self.drop_rank_preview(panel);
                 let what = "rank rules".into();
                 Answer::Redraw(
                     self.change_kept(panel, press, now, what, Area::AutoRanks, |core| {
@@ -316,6 +323,23 @@ impl Core {
                 )
             }
             _ => Answer::Redraw(vec![]),
+        }
+    }
+
+    fn rank_preview(&self, panel: NonZeroU64) -> Option<&Preview> {
+        self.panels.view::<AutoRanksView>(panel)?.preview.as_ref()
+    }
+
+    fn rank_preview_mut(&mut self, panel: NonZeroU64) -> Option<&mut Preview> {
+        self.panels
+            .view_mut::<AutoRanksView>(panel)?
+            .preview
+            .as_mut()
+    }
+
+    fn drop_rank_preview(&mut self, panel: NonZeroU64) {
+        if let Some(view) = self.panels.view_mut::<AutoRanksView>(panel) {
+            view.preview = None;
         }
     }
 

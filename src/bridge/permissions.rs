@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::commands::{Definition, Level};
@@ -18,16 +17,11 @@ pub struct RolePermissions {
 #[derive(Default)]
 pub struct Permissions {
     roles: Vec<RolePermissions>,
-    // The role that each open panel changes on the Permissions page.
-    pub(super) picked: HashMap<NonZeroU64, NonZeroU64>,
 }
 
 impl Permissions {
     pub fn new(roles: Vec<RolePermissions>) -> Self {
-        Self {
-            roles,
-            picked: HashMap::new(),
-        }
+        Self { roles }
     }
 
     // The roles belong to the bridge's old server. None when no role had a permission.

@@ -77,6 +77,7 @@ mod offers;
 mod officer_action_gates;
 mod officer_actions;
 mod officer_replies;
+mod page_view;
 mod panel;
 mod panel_pages;
 mod panel_view;
@@ -189,7 +190,6 @@ use lookups::Lookups;
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
-use members_page::Members;
 pub use message_ref::MessageRef;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -272,7 +272,6 @@ pub struct Core {
     motd: Motd,
     last_seen: LastSeen,
     directory: Directory,
-    members: Members,
     guild_data: GuildData,
     purge: purge::Purge,
     auto_ranks: AutoRanks,
@@ -373,7 +372,6 @@ impl Core {
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),
-            members: Members::default(),
             guild_data: GuildData::default(),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run),

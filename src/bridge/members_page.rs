@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
@@ -26,39 +25,29 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Open",
     }),
-    opened: |core, panel, now| core.members_opened(panel, now),
+    opened: |core, _, now| core.members_opened(now),
     control: |core, pressed| {
         core.members_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },
-    closed: |core, panel| core.members_closed(panel),
     back: |core, panel| core.card_back(panel),
     needs_member_list: true,
     ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
 };
 
 #[derive(Default)]
-pub(super) struct Members {
-    // The page that each panel shows, counted from 0.
-    pages: HashMap<NonZeroU64, usize>,
-    // The part of a name that each panel last looked for, while it matched no member or several.
-    found: HashMap<NonZeroU64, String>,
-    // The member card that each panel shows in place of the list.
-    pub(super) cards: HashMap<NonZeroU64, ShownCard>,
+pub(super) struct MembersView {
+    // Counted from 0.
+    page: usize,
+    // The part of a name that the panel last looked for, while it matched no member or several.
+    found: Option<String>,
+    // The member card that the panel shows in place of the list.
+    pub(super) card: Option<ShownCard>,
 }
 
 impl Core {
-    fn members_opened(&mut self, panel: NonZeroU64, now: Instant) -> Vec<Action> {
-        self.members.pages.insert(panel, 0);
-        self.members.found.remove(&panel);
-        self.members.cards.remove(&panel);
+    fn members_opened(&mut self, now: Instant) -> Vec<Action> {
         self.want_member_list(ListWanted::Recent, now);
         self.ask_guild_data(now)
-    }
-
-    pub(super) fn members_closed(&mut self, panel: NonZeroU64) {
-        self.members.pages.remove(&panel);
-        self.members.found.remove(&panel);
-        self.members.cards.remove(&panel);
     }
 
     pub(super) fn members_control(
@@ -96,16 +85,23 @@ impl Core {
             let part = press.values.first().map_or("", |value| value.trim());
             if let [member] = self.matching(part).as_slice() {
                 let (uuid, player) = (member.uuid, member.name.plain().to_string());
-                self.members.found.remove(&panel);
+                if let Some(view) = self.panels.view_mut::<MembersView>(panel) {
+                    view.found = None;
+                }
                 return self.pick_member(panel, uuid, &player, press);
             }
-            self.members.found.insert(panel, part.into());
+            if let Some(view) = self.panels.view_mut::<MembersView>(panel) {
+                view.found = Some(part.into());
+            }
         }
-        let page = self.members.pages.get(&panel).copied().unwrap_or(0);
+        let Some(view) = self.panels.view::<MembersView>(panel) else {
+            return Answer::Redraw(vec![]);
+        };
         let members = self.members_by_rank();
         let rows = self.member_rows(&members);
-        if let Some(page) = member_paging(&members, &rows, page).turned(action) {
-            self.members.pages.insert(panel, page);
+        let turned = member_paging(&members, &rows, view.page).turned(action);
+        if let (Some(page), Some(view)) = (turned, self.panels.view_mut::<MembersView>(panel)) {
+            view.page = page;
         }
         Answer::Redraw(vec![])
     }
@@ -165,7 +161,8 @@ impl Core {
             .filter(|uuid| matches!(self.presence(*uuid), Presence::Online))
             .count();
         let rows = self.member_rows(&members);
-        let page = self.members.pages.get(&panel).copied().unwrap_or(0);
+        let view = self.panels.view::<MembersView>(panel);
+        let page = view.map_or(0, |view| view.page);
         let paging = member_paging(&members, &rows, page);
         let mut lines = vec![format!("{} members · {online} online now", members.len())];
         let mut heading = None;
@@ -197,7 +194,7 @@ impl Core {
                 Style::Secondary,
             )]));
         }
-        if let Some(part) = self.members.found.get(&panel) {
+        if let Some(part) = view.and_then(|view| view.found.as_ref()) {
             blocks.extend(self.found_members(panel, part));
         }
         blocks
