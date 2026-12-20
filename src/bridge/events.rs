@@ -29,9 +29,10 @@ pub enum Event {
     // Something an admin needs to know, such as a kick reason or a login error.
     Problem(String),
     LoginPrompt(String),
-    // The login of the bridge account failed or its Microsoft code expired, with the problem.
-    // The next try brings a new code.
+    // The login of the bridge account failed, with the problem. The next try brings a new code.
     LoginFailed(String),
+    // Nobody logged in with the login code before it expired. A new code follows at once.
+    LoginExpired,
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
     Autocomplete(Autocomplete),
@@ -456,6 +457,7 @@ pub enum AlertKind {
     Invitation,
     InvitationAccepted,
     LoggingOut,
+    LoginExpired,
     LoginPrompt,
     Muted,
     OfferDmFailed,
@@ -491,6 +493,7 @@ impl AlertKind {
             AlertKind::Invitation => "invitation",
             AlertKind::InvitationAccepted => "invitation_accepted",
             AlertKind::LoggingOut => "logging_out",
+            AlertKind::LoginExpired => "login_expired",
             AlertKind::LoginPrompt => "login_prompt",
             AlertKind::Muted => "muted",
             AlertKind::OfferDmFailed => "offer_dm_failed",

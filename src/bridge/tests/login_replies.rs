@@ -58,7 +58,7 @@ fn a_failed_login_tells_each_admin_to_press_log_in_again() {
     core.handle(Event::LoginPrompt(LINK.into()), now);
     open(&mut core, now);
     pressed_log_in(&mut core, &[("b1", now)]);
-    let problem = "The Microsoft login failed: Authentication timed out";
+    let problem = "The Minecraft login failed: the account does not own Minecraft";
     let failed = core.handle(
         Event::LoginFailed(problem.into()),
         now + Duration::from_secs(890),
@@ -69,7 +69,7 @@ fn a_failed_login_tells_each_admin_to_press_log_in_again() {
             "b1",
             &answer(
                 "Microsoft login",
-                "The code expired or the login failed. Press Log in again for a new code.",
+                "The login failed. Press Log in again for a new code.",
                 RED,
             )
         )],
@@ -80,6 +80,46 @@ fn a_failed_login_tells_each_admin_to_press_log_in_again() {
         "{failed:?}"
     );
     // The old code is no use now, so the button comes back with the next one.
+    let reopened = open(&mut core, now + Duration::from_secs(891));
+    assert!(!format!("{reopened:?}").contains(":login:"), "{reopened:?}");
+}
+
+// Nobody used the code in time, which is no failure, so the log channel gets no red alert.
+#[test]
+fn an_expired_code_tells_each_admin_to_press_log_in_again_without_a_problem_alert() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(Event::LoginPrompt(LINK.into()), now);
+    open(&mut core, now);
+    pressed_log_in(&mut core, &[("b1", now)]);
+    let expired = core.handle(Event::LoginExpired, now + Duration::from_secs(890));
+    let card = answer(
+        "Microsoft login",
+        "The code expired. Press Log in again for a new code.",
+        RED,
+    );
+    let notice = Action::Alert {
+        channel: Some(LOG_CHANNEL),
+        kind: AlertKind::LoginExpired,
+        card: titled(
+            "Microsoft login",
+            "The login code expired, so a new one follows.",
+            YELLOW,
+            &[],
+        ),
+    };
+    assert_eq!(edited(&expired), [("b1", &card)], "{expired:?}");
+    assert!(expired.contains(&notice), "{expired:?}");
+    assert!(
+        !expired.iter().any(|action| matches!(
+            action,
+            Action::Alert {
+                kind: AlertKind::Problem,
+                ..
+            }
+        )),
+        "{expired:?}"
+    );
     let reopened = open(&mut core, now + Duration::from_secs(891));
     assert!(!format!("{reopened:?}").contains(":login:"), "{reopened:?}");
 }

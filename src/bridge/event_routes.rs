@@ -67,6 +67,7 @@ impl Core {
                 actions.extend(self.login_failed(now));
                 actions
             }
+            Event::LoginExpired => self.login_expired(now),
             Event::LoginPrompt(link) => {
                 let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());

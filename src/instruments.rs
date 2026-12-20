@@ -109,6 +109,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Problem(_) => "problem",
         Event::LoginPrompt(_) => "login_prompt",
         Event::LoginFailed(_) => "login_failed",
+        Event::LoginExpired => "login_expired",
         Event::DiscordMessage(_) => "discord_message",
         Event::SlashCommand(_) => "slash_command",
         Event::Autocomplete(_) => "autocomplete",

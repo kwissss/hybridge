@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use azalea::auth::cache::ExpiringValue;
-use azalea::auth::{self, AccessTokenResponse};
+use azalea::auth::{self, AccessTokenResponse, GetMicrosoftAuthTokenError};
 use azalea::prelude::Account;
 use tokio::sync::mpsc;
 use tracing::{info, warn};
@@ -21,19 +21,23 @@ pub(crate) fn login_client() -> reqwest::Client {
         .expect("the HTTP client has a valid configuration")
 }
 
+pub(crate) enum LoginError {
+    // Nobody logged in with the login code before it expired.
+    Expired,
+    Failed(String),
+}
+
 pub(crate) async fn login(
     http: &reqwest::Client,
     events: &mpsc::Sender<Event>,
     store: &Store,
-) -> Result<Account, String> {
-    let token = microsoft_token(http, events, store)
-        .await
-        .map_err(|err| format!("The Microsoft login failed: {err}"))?;
+) -> Result<Account, LoginError> {
+    let token = microsoft_token(http, events, store).await?;
     // azalea sends these requests with a client of its own, which has no timeout.
     tokio::time::timeout(LOGIN_TIMEOUT, Account::with_microsoft_access_token(token))
         .await
-        .map_err(|_| "The Minecraft login timed out".to_string())?
-        .map_err(|err| format!("The Minecraft login failed: {err}"))
+        .map_err(|_| LoginError::Failed("The Minecraft login timed out".into()))?
+        .map_err(|err| LoginError::Failed(format!("The Minecraft login failed: {err}")))
 }
 
 pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
@@ -71,7 +75,7 @@ async fn microsoft_token(
     http: &reqwest::Client,
     events: &mpsc::Sender<Event>,
     store: &Store,
-) -> Result<ExpiringValue<AccessTokenResponse>, String> {
+) -> Result<ExpiringValue<AccessTokenResponse>, LoginError> {
     if let Some(cached) = read_token_cache(store).await {
         if !cached.is_expired() {
             return Ok(cached);
@@ -88,7 +92,7 @@ async fn microsoft_token(
     }
     let code = auth::get_ms_link_code(http, None, None)
         .await
-        .map_err(|err| err.to_string())?;
+        .map_err(microsoft_failed)?;
     let link = format!("{}?otc={}", code.verification_uri, code.user_code);
     info!(
         link,
@@ -97,11 +101,17 @@ async fn microsoft_token(
         "Microsoft login: open the link and log in with the bridge account"
     );
     let _ = events.send(Event::LoginPrompt(link)).await;
-    let token = auth::get_ms_auth_token(http, code, None)
-        .await
-        .map_err(|err| err.to_string())?;
+    let token = match auth::get_ms_auth_token(http, code, None).await {
+        Ok(token) => token,
+        Err(GetMicrosoftAuthTokenError::Timeout) => return Err(LoginError::Expired),
+        Err(err) => return Err(microsoft_failed(err)),
+    };
     write_token_cache(store, &token).await;
     Ok(token)
+}
+
+fn microsoft_failed(err: GetMicrosoftAuthTokenError) -> LoginError {
+    LoginError::Failed(format!("The Microsoft login failed: {err}"))
 }
 
 async fn read_token_cache(store: &Store) -> Option<ExpiringValue<AccessTokenResponse>> {

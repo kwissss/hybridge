@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use super::commands::{Level, failure_card};
 use super::panel_pages::Control;
 use super::panel_view::{Block, Style, button};
-use super::{Action, Card, CommandAnswer, Core, GREEN, YELLOW};
+use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, YELLOW};
 
 const LOGIN: &str = "Microsoft login";
 // Discord refuses an edit with an older interaction token.
@@ -92,8 +92,22 @@ impl Core {
     // The code is no use now, so Log in shows again with the next one.
     pub(super) fn login_failed(&mut self, now: Instant) -> Vec<Action> {
         self.bridge_account.login_failed();
-        let text = "The code expired or the login failed. Press Log in again for a new code.";
+        let text = "The login failed. Press Log in again for a new code.";
         self.edit_login_replies(|| failure_card(LOGIN, text), now)
+    }
+
+    // Nobody used the code in time, which is no failure, so the alert is no problem.
+    pub(super) fn login_expired(&mut self, now: Instant) -> Vec<Action> {
+        self.bridge_account.login_failed();
+        let notice = Card::titled(
+            LOGIN,
+            "The login code expired, so a new one follows.",
+            YELLOW,
+        );
+        let mut actions = vec![Action::alert(AlertKind::LoginExpired, notice)];
+        let text = "The code expired. Press Log in again for a new code.";
+        actions.extend(self.edit_login_replies(|| failure_card(LOGIN, text), now));
+        actions
     }
 
     fn edit_login_replies(&mut self, card: impl Fn() -> Card, now: Instant) -> Vec<Action> {
