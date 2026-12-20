@@ -1,0 +1,98 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 5793266,
+    "components": [
+      {
+        "type": 10,
+        "content": "## 🔗 Link members\nLink guild members to their Discord accounts. A suggestion comes from the Discord name on the player's Hypixel profile, or from a server member with the same name."
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "**5 members aren't linked** · 4 suggestions\nFern\\_Glade · no suggestion\nLanternmoth → <@101> · Hypixel profile\nMossy → <@104> · name match\nPebble\\_Miner → <@103> · name match\nQuill → <@102> · display name on Hypixel profile"
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 3,
+            "options": [
+              {
+                "default": false,
+                "label": "Fern_Glade",
+                "value": "0000000000004665726e5f476c616465"
+              },
+              {
+                "default": false,
+                "label": "Lanternmoth",
+                "value": "00000000004c616e7465726e6d6f7468"
+              },
+              {
+                "default": false,
+                "label": "Mossy",
+                "value": "00000000000000000000004d6f737379"
+              },
+              {
+                "default": false,
+                "label": "Pebble_Miner",
+                "value": "00000000506562626c655f4d696e6572"
+              },
+              {
+                "default": false,
+                "label": "Quill",
+                "value": "00000000000000000000005175696c6c"
+              }
+            ],
+            "custom_id": "cfg:900:link_members:pick",
+            "disabled": false,
+            "max_values": 1,
+            "min_values": 1,
+            "placeholder": "Pick a member to review"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:link_members:review",
+            "label": "Review 5 members",
+            "style": 1
+          },
+          {
+            "type": 2,
+            "custom_id": "cfg:900:link_members:suggested",
+            "label": "Link 1 suggested",
+            "style": 2
+          }
+        ]
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 2
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:area:members_topic",
+            "label": "Back",
+            "style": 2
+          }
+        ]
+      }
+    ]
+  }
+]

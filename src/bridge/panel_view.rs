@@ -78,6 +78,11 @@ pub enum Select {
         options: Vec<(String, String)>,
         selected: String,
     },
+    // A menu of the Discord server's members.
+    Member {
+        id: String,
+        placeholder: String,
+    },
 }
 
 pub(super) static OVERVIEW: Page = Page::new(
@@ -188,6 +193,7 @@ impl Core {
         let inside = (area.page().back)(self, panel);
         let back = inside.clone().unwrap_or(Control::Area(area.parent()));
         let mut row = vec![button(panel, back, "Back", Style::Secondary)];
+        row.extend((area.page().buttons)(self, panel));
         // A view inside the page, such as a list to check, shows none of the page's settings.
         if inside.is_none()
             && area.keys().iter().any(|&key| {

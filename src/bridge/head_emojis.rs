@@ -486,6 +486,7 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::SyncRoles { .. }
         | Action::ReadMemberRoles { .. }
         | Action::ReadNicknames { .. }
+        | Action::ReadServerMembers { .. }
         | Action::UploadHeadEmoji { .. }
         | Action::DeleteEmoji { .. }
         | Action::UploadMark { .. }

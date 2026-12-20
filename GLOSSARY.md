@@ -352,7 +352,7 @@ An officer's kick, ban, or demotion, with /demote or with /setrank to a lower ra
 _Avoid_: Vote, sign-off, second approval
 
 **Command permission**:
-An admin's choice on the Permissions page that turns one command on or off for a Discord role. An officer role starts with every moderation command, and any other role with none. A member whose role has a moderation command turned on runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. /forcelink is the one admin command that an admin can turn on for a role, in a section of its own, and it is off for every role until then. Its `Definition` marks it as `grantable`. A member can use each command that any of their roles allows, and admins can use every command. Permissions go to roles only, never to single members: a role with one member covers one member.
+An admin's choice on the Permissions page that turns one command on or off for a Discord role. An officer role starts with every moderation command, and any other role with none. A member whose role has a moderation command turned on runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. /forcelink is the one admin command that an admin can turn on for a role, in a section of its own, and it is off for every role until then. A role with /forcelink also opens the Link members page. Its `Definition` marks it as `grantable`. A member can use each command that any of their roles allows, and admins can use every command. Permissions go to roles only, never to single members: a role with one member covers one member.
 _Avoid_: Grant, override, whitelist
 
 **Guild rank**:
@@ -430,6 +430,14 @@ _Avoid_: Connection
 **Auto-link**:
 A link that the bridge makes without the member, because the player is in the guild and their Hypixel profile names the member's Discord username. It never replaces a link, and the member hears about it the next time they speak in a bridge channel.
 _Avoid_: Auto-verify
+
+**Link members**:
+The page under Members where staff link unlinked guild members to their Discord accounts, such as in a new guild, so the members don't each run /link. Admins open it, and so does a role that has /forcelink on the Permissions page. It reads every member of the Discord server, which needs the Server Members intent, and the Discord name on each unlinked member's Hypixel profile, one profile at a time, and it says how far the reads got. It lists the unlinked members, 20 to a page, each with its suggestion. "Link N suggested" links, after a preview, only the members whose Hypixel profile names a server member's username with no conflict. The review shows one card for each unlinked member: Link links and moves on, Skip moves on, and a pick in the member menu replaces the suggestion. A link made here never replaces a link, writes an audit entry that names the staff member, runs the role sync at once, and sends the member nothing. In the code, the page's suggestions are `link_suggestions`.
+_Avoid_: Bulk link, mass link
+
+**Link suggestion**:
+A server member whom Link members offers for an unlinked guild member, from three sources, strongest first: the player's Hypixel profile names the member's username, ignoring case and an old #1234 tag, which is the only proof; the profile names the member's display name or nickname instead; or a name of the member equals the Minecraft name, ignoring case and `_`, `.`, `-`, and spaces, or the nickname holds the Minecraft name as a whole word, such as "Sir Mossy (EU)". A server member with a link is never suggested. A player with more than one candidate, or a member who is the candidate of more than one player, is a conflict, and staff pick.
+_Avoid_: Match, guess
 
 **Name change**:
 A new Minecraft name of a guild member, which the bridge notices by UUID when Mojang gives the player directory a new name, such as after the member list or a chat line shows a name that the directory does not know. A linked member keeps the link, because it follows the UUID, and the officer channel gets a post such as "Steve is now Alex".

@@ -152,3 +152,44 @@ The member card is a page of the panel, so the answer to its action is one line 
 **Kick** · Cancelled.
 **Kick** · Nobody confirmed it within a minute.
 ```
+
+## Link members
+
+The Link members page under Members has the link mark in its title, and one line under it on what it does. Its list says how many guild members aren't linked and how many have a suggestion, then one row for each, 20 to a page. A row names the player, then the suggested member and the source, or how many candidates a conflict has. Under the list, the "Pick a member to review" menu starts the review at that member, and the "Review N members" and "Link N suggested" buttons sit on one row. The bottom row holds Back, Previous, and Next. A review card has the player's head beside the name, rank, and last seen, then the suggested member's avatar beside the name that the server shows, the username, and why. The Skip and Link buttons follow Back in the bottom row, and Link is grey while the card has no member to link. These are the texts:
+
+```text
+## 🔗 Link members
+Link guild members to their Discord accounts. A suggestion comes from the Discord name on the player's Hypixel profile, or from a server member with the same name.
+-# Reading the server members from Discord…
+> ⚠️ **Suggestions are off** until the bot has the Server Members intent. Turn it on under Bot in the Discord Developer Portal.
+Discord didn't send the server members. Open the page again.
+Every guild member is linked.
+**5 members aren't linked** · 4 suggestions
+Lanternmoth → @lantern.moth · Hypixel profile
+Quill → @quill_new · display name on Hypixel profile
+Mossy → @harbor_light · name match
+Fern_Glade · no suggestion
+Bramble · 2 candidates
+Wren → @wren.and.quill · Hypixel profile · also suggested for another member
+-# Reading Hypixel profiles… 12 of 34
+**1 member gets linked.** Their Hypixel profiles name these Discord accounts.
+Lanternmoth → @lantern.moth
+## 🔗 Link members · 2 of 5
+### Lanternmoth
+Rank **Member** · seen 2 hours ago
+Suggested: **lantern.moth** · @lantern.moth
+-# Their Hypixel profile names this Discord account.
+-# Their Hypixel profile names this display name, not the username. Check that it's them.
+-# Same name as their Minecraft name. Check that it's them.
+-# Also suggested for Wren.
+2 candidates. Pick the right one in the menu.
+No suggestion. Pick their Discord member, or skip.
+Picked: **fernglade** · @fernglade
+@fernglade is linked to OldFern already. Pick someone else.
+Mossy is linked to @harbor_light already.
+-# 1 linked · 1 skipped
+**Linked 21 members.** Skipped 4.
+-# 9 members are still not linked. Review again to pick their Discord accounts.
+-# Every guild member is linked now.
+Only admins and roles with /forcelink can use this page.
+```

@@ -99,7 +99,7 @@ On the Limits page of `/config`, admins can make a kick, a ban, or a demotion wa
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot) and copy the bot token.
 2. On the Bot page, turn off Public Bot, so that only you can add the bot to a server. Hybridge registers its commands in each server that the bot joins, and until setup, the first server where `/config` opens becomes the bridge's server.
-3. Under "Privileged Gateway Intents", turn on the Message Content intent. For auto-links, also turn on the Server Members intent.
+3. Under "Privileged Gateway Intents", turn on the Message Content intent. For auto-links and the Link members page, also turn on the Server Members intent.
 4. Invite the bot to your server with the OAuth2 scope `bot`.
 5. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions. For the chat look that posts as the player, also give it Manage Webhooks there. Without it, Hybridge posts the lines as embeds and sends an alert.
 6. For the role sync, give it Manage Roles and Manage Nicknames, and move its role above the synced roles.

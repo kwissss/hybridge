@@ -75,6 +75,7 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
             "chat_topic",
             "joining",
             "limits",
+            "link_members",
             "members",
             "members_topic",
             "messages",
@@ -167,8 +168,8 @@ fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
     );
 }
 
-// Emojis mark the topics and every section that leads to a page, and the ↳ of a setting that
-// belongs to a switch is no emoji. Every page has a divider under its title.
+// Emojis mark the topics, Link members, and every section that leads to a page, and the ↳ of a
+// setting that belongs to a switch is no emoji. Every page has a divider under its title.
 #[test]
 fn only_topics_and_the_sections_that_open_a_page_have_emojis_and_every_title_has_a_divider_under_it()
  {
@@ -192,11 +193,9 @@ fn only_topics_and_the_sections_that_open_a_page_have_emojis_and_every_title_has
             panel.blocks.get(1)
         );
         let first = title.strip_prefix("## ").unwrap().chars().next().unwrap();
-        assert_eq!(
-            first.is_alphanumeric(),
-            !topics.contains(&page.as_str()),
-            "{title}"
-        );
+        // The approved Link members page shows the link mark in its title.
+        let marked = topics.contains(&page.as_str()) || page == "link_members";
+        assert_eq!(first.is_alphanumeric(), !marked, "{title}");
         let page_link = format!("cfg:{PANEL}:area:");
         for block in &panel.blocks {
             if let Block::Section { text, button } = block {

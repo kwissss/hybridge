@@ -45,6 +45,8 @@ struct OpenPanel {
     area: Area,
     // The level of the member who opened it, which decides the pages that it shows.
     level: Level,
+    // The roles of the member at the last press, for a page that a command permission opens.
+    roles: Vec<NonZeroU64>,
     changes: Vec<String>,
     // Reset to defaults was pressed, and the page asks before it resets.
     asks_reset: bool,
@@ -127,6 +129,17 @@ fn refusal(level: Level) -> &'static str {
     }
 }
 
+fn page_refusal(area: Area) -> String {
+    let page = area.page();
+    match page.command {
+        Some(command) => format!(
+            "Only admins and roles with /{} can use this page.",
+            command.name
+        ),
+        None => refusal(page.level).into(),
+    }
+}
+
 fn private(interaction: Interaction, text: &str) -> Vec<Action> {
     vec![Action::Respond {
         interaction,
@@ -153,7 +166,8 @@ impl Core {
             .arguments
             .first()
             .map_or(Area::Overview, |area| Area::from_name(area));
-        self.open_panel(command.interaction, server, level, area, true, now)
+        let opener = (level, command.roles);
+        self.open_panel(command.interaction, server, opener, area, true, now)
     }
 
     fn panel_level(&self, manager: bool, roles: &[NonZeroU64]) -> Level {
@@ -164,25 +178,58 @@ impl Core {
         }
     }
 
+    // A page opens for its level, or for a role that has the page's command.
+    pub(super) fn opens(&self, area: Area, level: Level, roles: &[NonZeroU64]) -> bool {
+        level >= area.page().level
+            || (area.page().command)
+                .is_some_and(|command| roles.iter().any(|&role| self.allows(role, command)))
+    }
+
+    pub(super) fn panel_roles(&self, panel: NonZeroU64) -> &[NonZeroU64] {
+        self.panels
+            .open
+            .get(&panel)
+            .map_or(&[], |open| open.roles.as_slice())
+    }
+
     // /config posts a new panel, and Open again turns the closed panel into one.
     fn open_panel(
         &mut self,
         interaction: Interaction,
         server: NonZeroU64,
-        level: Level,
+        (level, roles): (Level, Vec<NonZeroU64>),
         area: Area,
         new_message: bool,
         now: Instant,
     ) -> Vec<Action> {
-        if level < area.page().level {
-            return private(interaction, refusal(area.page().level));
+        if !self.opens(area, level, &roles) {
+            return private(interaction, &page_refusal(area));
         }
         if let Some(why) = self.page_closed(area) {
             return private(interaction, &format!("{why}."));
         }
         let id = interaction.id;
-        // The first draw reads the view state by the panel's ID, which an older panel can share.
-        self.panels.open.remove(&id);
+        // The first draw reads the view state and the roles by the panel's ID, which an older
+        // panel can share.
+        self.panels.open.insert(
+            id,
+            OpenPanel {
+                interaction: interaction.clone(),
+                used: now,
+                area,
+                level,
+                roles,
+                changes: Vec::new(),
+                asks_reset: false,
+                asks_move: false,
+                view: PageView::fresh(area),
+                shown: Panel {
+                    color: 0,
+                    blocks: Vec::new(),
+                },
+                edited: None,
+            },
+        );
         let pinned = self.pin_server(server, now);
         let opened = self.area_opened(id, area, now);
         // A key that failed to answer before gets another check when someone looks.
@@ -192,21 +239,9 @@ impl Core {
             checks = self.hypixel_outcomes(outcomes, now);
         }
         let panel = self.panel_view(id, area, level);
-        self.panels.open.insert(
-            id,
-            OpenPanel {
-                interaction: interaction.clone(),
-                used: now,
-                area,
-                level,
-                changes: Vec::new(),
-                asks_reset: false,
-                asks_move: false,
-                view: PageView::fresh(area),
-                shown: panel.clone(),
-                edited: None,
-            },
-        );
+        if let Some(open) = self.panels.open.get_mut(&id) {
+            open.shown = panel.clone();
+        }
         let response = if new_message {
             PanelResponse::Open(panel)
         } else {
@@ -233,7 +268,15 @@ impl Core {
         }
         let level = self.panel_level(press.manager, &press.roles);
         if press.control == REOPEN {
-            return self.open_panel(press.interaction, server, level, Area::Overview, false, now);
+            let opener = (level, press.roles.clone());
+            return self.open_panel(
+                press.interaction,
+                server,
+                opener,
+                Area::Overview,
+                false,
+                now,
+            );
         }
         let lost = |interaction| {
             vec![Action::PanelRespond {
@@ -246,8 +289,14 @@ impl Core {
         let Some((id, control)) = Control::parse(&press.control) else {
             return lost(press.interaction);
         };
-        if level < control.level() {
-            return private(press.interaction, refusal(control.level()));
+        let refused = match &control {
+            Control::Area(area) | Control::Page(area, _) | Control::CheckAgain(area) => {
+                (!self.opens(*area, level, &press.roles)).then(|| page_refusal(*area))
+            }
+            _ => (level < control.level()).then(|| refusal(control.level()).into()),
+        };
+        if let Some(text) = refused {
+            return private(press.interaction, &text);
         }
         if let Control::Area(area) = control
             && let Some(why) = self.page_closed(area)
@@ -258,6 +307,7 @@ impl Core {
         let Some(open) = self.panels.open.get_mut(&id) else {
             return lost(press.interaction);
         };
+        open.roles = press.roles.clone();
         let mut actions = Vec::new();
         match &control {
             Control::Area(area) => {

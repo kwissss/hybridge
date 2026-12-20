@@ -1,4 +1,5 @@
 use super::auto_ranks_page::AutoRanksView;
+use super::link_members_page::LinkMembersView;
 use super::members_page::MembersView;
 use super::motd_page::MotdView;
 use super::nicknames_page::NicknamesView;
@@ -52,6 +53,7 @@ macro_rules! views {
 
 views! {
     Members => MembersView,
+    LinkMembers => LinkMembersView,
     Motd => MotdView,
     Permissions => PermissionsView,
     Nicknames => NicknamesView,

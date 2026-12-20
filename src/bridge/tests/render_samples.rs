@@ -1,5 +1,6 @@
 // Cards and panel pages as the core makes them, for the render tests of the Discord adapter in
 // src/discord/render_tests.rs.
+use super::link_members::{each_source, page_core, press};
 use super::logout::admin_slash;
 use super::marks::list_marks;
 use super::member_card::{KICKER_ROLE, account_an_officer, card_picked, page_open_with};
@@ -46,6 +47,19 @@ pub(crate) fn nickname_preview() -> Panel {
     let (mut core, now) = nickname_core();
     turn_on(&mut core, now);
     edit_of(&core.handle(read_answered(), now)).clone()
+}
+
+// The Link members page with a suggestion from each source and a member with none.
+pub(crate) fn link_members_page() -> Panel {
+    let (mut core, now) = page_core(&each_source());
+    super::panel::panel_of(&press(&mut core, "list", &[], now)).clone()
+}
+
+// The review card of a member whose Hypixel profile names a server member.
+pub(crate) fn link_review_card() -> Panel {
+    let (mut core, now) = page_core(&each_source());
+    press(&mut core, "review", &[], now);
+    super::panel::panel_of(&press(&mut core, "skip", &[], now)).clone()
 }
 
 // The question of /logout, with its Confirm and Cancel buttons.

@@ -107,6 +107,10 @@ impl Core {
                 self.nicknames_read(read);
                 vec![]
             }
+            Event::ServerMembers(read) => {
+                self.server_members_read(read);
+                vec![]
+            }
             Event::Posted { tag, message } => self.posted(tag, message, now),
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::Written(result) => self.written(result),

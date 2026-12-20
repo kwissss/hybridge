@@ -170,6 +170,7 @@ fn menu(select: &Select) -> Component {
             ),
             ..base(id, SelectMenuType::Text, placeholder)
         },
+        Select::Member { id, placeholder } => base(id, SelectMenuType::User, placeholder),
     })
 }
 

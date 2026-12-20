@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 
+use super::link_suggestions::ServerMemberRead;
 use super::{
     BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload, Link, Mark,
     MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
@@ -66,6 +67,7 @@ pub enum Event {
     NicknameRefused(NonZeroU64),
     // The answer to a read of the linked members' nicknames.
     Nicknames(NicknameRead),
+    ServerMembers(ServerMemberRead),
     // What Discord did with the role sync of this member in a sync run.
     MemberSynced {
         member: NonZeroU64,
@@ -398,6 +400,11 @@ pub enum Action {
     ReadNicknames {
         channel: Option<NonZeroU64>,
         members: Vec<NonZeroU64>,
+    },
+    // Reads every member of the Discord server. Event::ServerMembers answers. The guild channel
+    // finds the Discord server.
+    ReadServerMembers {
+        channel: Option<NonZeroU64>,
     },
     // Reads the roles that a member has now, after the role syncs before it. Event::MemberRoles
     // answers. The guild channel finds the Discord server.

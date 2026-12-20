@@ -1,0 +1,287 @@
+use super::auto_links::{id, link, uuid_for};
+use super::joining_page::private_text;
+use super::link_members::{
+    Guild, LINKER_ROLE, each_source, guild_core, page_core, press, server_member,
+};
+use super::panel::{PANEL, linked_pages, member_press, panel_of, rows, text};
+use super::*;
+
+fn card(actions: &[Action]) -> String {
+    text(panel_of(actions))
+}
+
+fn placeholder(actions: &[Action]) -> String {
+    panel_of(actions)
+        .blocks
+        .iter()
+        .find_map(|block| match block {
+            Block::Select(Select::Member { placeholder, .. }) => Some(placeholder.clone()),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no member menu: {actions:?}"))
+}
+
+// Whether the Link button of the card can be pressed.
+fn link_enabled(actions: &[Action]) -> bool {
+    let Some(Block::Buttons(buttons)) = panel_of(actions).blocks.last() else {
+        panic!("{actions:?}");
+    };
+    let link = buttons
+        .iter()
+        .find(|button| button.label == "Link")
+        .unwrap();
+    !link.disabled
+}
+
+fn links_made(actions: &[Action]) -> usize {
+    actions
+        .iter()
+        .filter(|action| matches!(action, Action::Audit { .. }))
+        .count()
+}
+
+#[test]
+fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() {
+    let (mut core, now) = page_core(&each_source());
+    let first = press(&mut core, "review", &[], now);
+    assert_eq!(
+        card(&first),
+        "## 🔗 Link members · 1 of 5\n\
+         ### Fern\\_Glade\nRank **Member**\n\
+         No suggestion. Pick their Discord member, or skip.\n\
+         -# 0 linked · 0 skipped"
+    );
+    assert_eq!(placeholder(&first), "Pick their Discord member");
+    assert_eq!(rows(panel_of(&first)), [vec!["Back", "Skip", "Link"]]);
+    assert!(!link_enabled(&first));
+
+    let second = press(&mut core, "skip", &[], now);
+    assert_eq!(
+        card(&second),
+        "## 🔗 Link members · 2 of 5\n\
+         ### Lanternmoth\nRank **Member**\n\
+         Suggested: **lantern.moth** · @lantern.moth\n\
+         -# Their Hypixel profile names this Discord account.\n\
+         -# 0 linked · 1 skipped"
+    );
+    assert!(link_enabled(&second));
+
+    let third = press(&mut core, "link", &[], now);
+    let lanternmoth = uuid_for("Lanternmoth");
+    assert_eq!(
+        third[1..],
+        [
+            Action::Save(Part::Links(vec![
+                link(109, "OldFern"),
+                link(101, "Lanternmoth")
+            ])),
+            entry(
+                "Link members",
+                "<@101> is linked to Lanternmoth.",
+                GREEN,
+                Some(lanternmoth),
+                &[("By", "<@7>")]
+            ),
+            Action::SyncRoles {
+                channel: Some(GUILD_CHANNEL),
+                member: id(101),
+                add: vec![id(31)],
+                remove: Vec::new(),
+                nickname: None,
+                in_run: false,
+            },
+        ]
+    );
+    assert_eq!(
+        card(&third),
+        "## 🔗 Link members · 3 of 5\n\
+         ### Mossy\nRank **Member**\n\
+         Suggested: **Sir Mossy (EU)** · @harbor\\_light\n\
+         -# Same name as their Minecraft name. Check that it's them.\n\
+         -# 1 linked · 1 skipped"
+    );
+    assert_eq!(placeholder(&third), "Not right? Pick their Discord member");
+}
+
+#[test]
+fn a_pick_replaces_the_suggestion_and_a_linked_pick_is_refused_on_the_card() {
+    let (mut core, now) = page_core(&each_source());
+    let mossy = uuid_for("Mossy");
+    press(&mut core, "pick", &[mossy.as_str()], now);
+    let picked = press(&mut core, "member", &["109"], now);
+    assert_eq!(
+        card(&picked),
+        "## 🔗 Link members · 3 of 5\n\
+         ### Mossy\nRank **Member**\n\
+         Picked: **fernglade** · @fernglade\n\
+         -# 0 linked · 0 skipped"
+    );
+    let refused = press(&mut core, "link", &[], now);
+    assert_eq!(links_made(&refused), 0, "{refused:?}");
+    assert_eq!(
+        card(&refused),
+        "## 🔗 Link members · 3 of 5\n\
+         ### Mossy\nRank **Member**\n\
+         Picked: **fernglade** · @fernglade\n\
+         <@109> is linked to OldFern already. Pick someone else.\n\
+         -# 0 linked · 0 skipped"
+    );
+    press(&mut core, "member", &["105"], now);
+    let linked = press(&mut core, "link", &[], now);
+    assert!(
+        linked.contains(&Action::Save(Part::Links(vec![
+            link(109, "OldFern"),
+            link(105, "Mossy")
+        ]))),
+        "{linked:?}"
+    );
+    assert!(card(&linked).contains("· 4 of 5"), "{}", card(&linked));
+}
+
+#[test]
+fn after_the_last_member_the_summary_counts_the_links_and_skips() {
+    let (mut core, now) = page_core(&each_source());
+    let quill = uuid_for("Quill");
+    press(&mut core, "pick", &[quill.as_str()], now);
+    let summary = press(&mut core, "link", &[], now);
+    assert_eq!(
+        card(&summary),
+        "## 🔗 Link members\n**Linked 1 member.** Skipped 0.\n\
+         -# 4 members are still not linked. Review again to pick their Discord accounts."
+    );
+    assert_eq!(rows(panel_of(&summary)), [vec!["Back", "Review again"]]);
+    let again = press(&mut core, "again", &[], now);
+    assert!(card(&again).contains("· 1 of 4"), "{}", card(&again));
+    let list = press(&mut core, "list", &[], now);
+    assert!(
+        card(&list).contains("**4 members aren't linked**"),
+        "{}",
+        card(&list)
+    );
+}
+
+#[test]
+fn the_review_lists_every_candidate_of_a_conflict_and_waits_for_a_pick() {
+    let (mut core, now) = page_core(&Guild {
+        players: &["Bramble"],
+        profiles: &[],
+        server: vec![
+            server_member(106, "bramble", None, None),
+            server_member(107, "brambleberry", Some("Bramble."), None),
+        ],
+        roles: Vec::new(),
+    });
+    let first = press(&mut core, "review", &[], now);
+    assert_eq!(
+        card(&first),
+        "## 🔗 Link members · 1 of 1\n\
+         ### Bramble\nRank **Member**\n\
+         2 candidates. Pick the right one in the menu.\n\
+         **bramble** · @bramble · Same name as their Minecraft name. Check that it's them.\n\
+         **Bramble.** · @brambleberry · Same name as their Minecraft name. Check that it's them.\n\
+         -# 0 linked · 0 skipped"
+    );
+    assert!(!link_enabled(&first));
+    press(&mut core, "member", &["107"], now);
+    let linked = press(&mut core, "link", &[], now);
+    assert_eq!(links_made(&linked), 1, "{linked:?}");
+}
+
+#[test]
+fn a_link_from_the_page_sends_the_member_nothing() {
+    let (mut core, now) = page_core(&each_source());
+    press(&mut core, "suggested", &[], now);
+    let actions = press(&mut core, "confirm", &[], now);
+    assert_eq!(links_made(&actions), 1);
+    assert!(
+        !actions.iter().any(|action| matches!(
+            action,
+            Action::DirectMessage { .. } | Action::LinkNotice { .. }
+        )),
+        "{actions:?}"
+    );
+    // The member speaks in a bridge channel, which is when an auto-link's notice goes out.
+    let spoke = core.handle(
+        Event::DiscordMessage(Box::new(DiscordMessage {
+            user: id(101),
+            ..message("hi")
+        })),
+        now,
+    );
+    assert!(
+        !spoke
+            .iter()
+            .any(|action| matches!(action, Action::LinkNotice { .. })),
+        "{spoke:?}"
+    );
+}
+
+fn officer_opens(core: &mut Core, area: &str, roles: &[u64], now: Instant) -> Vec<Action> {
+    core.handle(
+        member_press(&format!("open:{area}"), &[], roles, false, "t1"),
+        now,
+    )
+}
+
+fn linker() -> Vec<RolePermissions> {
+    vec![RolePermissions {
+        role: id(LINKER_ROLE),
+        commands: vec!["forcelink".into()],
+        turned_off: Vec::new(),
+        rank_ceiling: None,
+    }]
+}
+
+#[test]
+fn only_admins_and_roles_with_forcelink_open_the_page() {
+    let guild = Guild {
+        roles: linker(),
+        ..each_source()
+    };
+    let (mut core, now) = guild_core(&guild);
+    let refused = officer_opens(&mut core, "link_members", &[OFFICER_ROLE], now);
+    assert_eq!(
+        private_text(&refused),
+        "Only admins and roles with /forcelink can use this page."
+    );
+    let topic = officer_opens(&mut core, "members_topic", &[OFFICER_ROLE], now);
+    assert!(
+        !linked_pages(panel_of(&topic))
+            .iter()
+            .any(|page| page == "link_members"),
+        "{topic:?}"
+    );
+
+    let roles = [OFFICER_ROLE, LINKER_ROLE];
+    let topic = officer_opens(&mut core, "members_topic", &roles, now);
+    assert!(
+        linked_pages(panel_of(&topic))
+            .iter()
+            .any(|page| page == "link_members")
+    );
+    let opened = officer_opens(&mut core, "link_members", &roles, now);
+    assert!(card(&opened).contains("**5 members aren't linked**"));
+    let review = |roles: &[u64]| {
+        member_press(
+            &format!("cfg:{PANEL}:link_members:review"),
+            &[],
+            roles,
+            false,
+            "b1",
+        )
+    };
+    let reviewed = core.handle(review(&roles), now);
+    assert!(card(&reviewed).contains("· 1 of 5"), "{reviewed:?}");
+    let refused = core.handle(review(&[OFFICER_ROLE]), now);
+    assert_eq!(
+        private_text(&refused),
+        "Only admins and roles with /forcelink can use this page."
+    );
+}
+
+#[test]
+fn an_admin_without_a_forcelink_role_opens_the_page() {
+    let (mut core, now) = guild_core(&each_source());
+    let opened = officer_opens(&mut core, "link_members", &[ADMIN_ROLE], now);
+    assert!(card(&opened).contains("**5 members aren't linked**"));
+}
