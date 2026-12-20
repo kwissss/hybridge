@@ -7,6 +7,8 @@ use std::os::unix::ffi::OsStringExt;
 
 mod errors;
 mod otel;
+mod settings;
+mod start_log;
 
 fn run(env: &[(&str, &str)], files: &[(&str, &str)]) -> Result<Config, Vec<ConfigError>> {
     let files: HashMap<String, String> = files
@@ -132,6 +134,30 @@ fn values_and_sources() {
             ),
         ),
         (
+            "no Discord server by default",
+            &[TOKEN, CHANNEL],
+            &[],
+            |c| {
+                (
+                    c.discord.server.value.show(),
+                    c.discord.server.source.clone(),
+                )
+            },
+            ("none", Source::Default),
+        ),
+        (
+            "Discord server from variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__DISCORD__SERVER", "800")],
+            &[],
+            |c| {
+                (
+                    c.discord.server.value.show(),
+                    c.discord.server.source.clone(),
+                )
+            },
+            ("800", env_source("HYBRIDGE__DISCORD__SERVER")),
+        ),
+        (
             "guild channel from variable",
             &[TOKEN, CHANNEL],
             &[],
@@ -209,13 +235,6 @@ fn values_and_sources() {
             ),
         ),
         (
-            "guild notifications on by default",
-            &[TOKEN, CHANNEL],
-            &[],
-            |c| shown(c, Key::Notifications),
-            ("true", Source::Default),
-        ),
-        (
             "guild notifications channel from variable",
             &[
                 TOKEN,
@@ -258,93 +277,106 @@ fn values_and_sources() {
             |c| shown(c, Key::MinLevel),
             ("100", env_source("HYBRIDGE__JOINING__MIN_LEVEL")),
         ),
+        (
+            "welcome message off by default",
+            &[TOKEN, CHANNEL],
+            &[],
+            |c| shown(c, Key::Welcome),
+            ("false", Source::Default),
+        ),
+        (
+            "welcome template by default",
+            &[TOKEN, CHANNEL],
+            &[],
+            |c| shown(c, Key::WelcomeTemplate),
+            ("Welcome to the guild, {player}!", Source::Default),
+        ),
+        (
+            "welcome template from variable",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__JOINING__WELCOME_TEMPLATE", "Hi {player}"),
+            ],
+            &[],
+            |c| shown(c, Key::WelcomeTemplate),
+            (
+                "Hi {player}",
+                env_source("HYBRIDGE__JOINING__WELCOME_TEMPLATE"),
+            ),
+        ),
+        (
+            "longest inactivity notice by default",
+            &[TOKEN, CHANNEL],
+            &[],
+            |c| shown(c, Key::MaxInactivity),
+            ("30d", Source::Default),
+        ),
+        (
+            "longest inactivity notice from variable",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__INACTIVITY__MAX_DURATION", "2 weeks"),
+            ],
+            &[],
+            |c| shown(c, Key::MaxInactivity),
+            ("14d", env_source("HYBRIDGE__INACTIVITY__MAX_DURATION")),
+        ),
+        (
+            "mute limit turned off by variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__LIMITS__MUTES", "off")],
+            &[],
+            |c| shown(c, Key::MuteLimit),
+            ("off", env_source("HYBRIDGE__LIMITS__MUTES")),
+        ),
+        (
+            "kick approval turned on by variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__APPROVAL__KICK", "true")],
+            &[],
+            |c| shown(c, Key::KickApproval),
+            ("true", env_source("HYBRIDGE__APPROVAL__KICK")),
+        ),
+        (
+            "last seen condition off by default",
+            &[TOKEN, CHANNEL],
+            &[],
+            |c| shown(c, Key::PurgeLastSeen),
+            ("off", Source::Default),
+        ),
+        (
+            "guild experience condition from variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__PURGE__MIN_EXPERIENCE", "75000")],
+            &[],
+            |c| shown(c, Key::PurgeExperience),
+            ("75000", env_source("HYBRIDGE__PURGE__MIN_EXPERIENCE")),
+        ),
+        (
+            "new member days from variable",
+            &[TOKEN, CHANNEL, ("HYBRIDGE__PURGE__NEW_MEMBER_DAYS", "14")],
+            &[],
+            |c| shown(c, Key::PurgeNewMembers),
+            ("14", env_source("HYBRIDGE__PURGE__NEW_MEMBER_DAYS")),
+        ),
+        (
+            "protected ranks from variable",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__PURGE__PROTECTED_RANKS", "Guild Master,Veteran"),
+            ],
+            &[],
+            |c| shown(c, Key::ProtectedRanks),
+            (
+                "Guild Master, Veteran",
+                env_source("HYBRIDGE__PURGE__PROTECTED_RANKS"),
+            ),
+        ),
     ];
     for (name, env, files, pick, (value, source)) in cases {
         let config = run(env, files).unwrap_or_else(|e| panic!("{name}: {e:?}"));
         assert_eq!(pick(&config), (value.to_string(), source.clone()), "{name}");
     }
-}
-
-#[test]
-fn rows_show_values_and_sources_without_secrets() {
-    let config = run(&[TOKEN, CHANNEL], &[]).unwrap();
-    let rows = config.rows();
-    let row = |key: &str| {
-        rows.iter()
-            .find(|row| row.0 == key)
-            .map(|(_, value, source)| (value.as_str(), source.as_str()))
-    };
-    assert_eq!(
-        row("discord.token"),
-        Some(("[hidden]", "HYBRIDGE__DISCORD__TOKEN"))
-    );
-    assert_eq!(
-        row("discord.guild_channel"),
-        Some(("1234567890", "HYBRIDGE__DISCORD__GUILD_CHANNEL"))
-    );
-    assert_eq!(row("metrics.port"), Some(("9090", "default")));
-    assert_eq!(row("commands.prefix"), Some(("!", "default")));
-    assert_eq!(row("discord.officer_channel"), Some(("none", "default")));
-    assert_eq!(row("relay.link_encoder"), Some(("pridge", "default")));
-    assert_eq!(row("relay.filtered_words"), Some(("none", "default")));
-    assert_eq!(row("hypixel.api_key"), Some(("none", "default")));
-    assert_eq!(row("discord.rank_roles"), Some(("none", "default")));
-    assert_eq!(row("discord.auto_link"), Some(("true", "default")));
-    assert_eq!(
-        row("otel.exporter_otlp_endpoint"),
-        Some(("none", "default"))
-    );
-    assert_eq!(
-        row("otel.exporter_otlp_protocol"),
-        Some(("http/protobuf", "default"))
-    );
-    assert_eq!(row("otel.service_name"), Some(("hybridge", "default")));
-    assert_eq!(row("otel.logs_exporter"), Some(("otlp", "default")));
-    assert_eq!(rows.len(), 28);
-    assert!(!format!("{rows:?}").contains("t0ken"));
-}
-
-#[test]
-fn the_hypixel_api_key_is_optional_and_hidden() {
-    let config = run(&[TOKEN, CHANNEL], &[]).unwrap();
-    assert!(config.hypixel.api_key.value.is_none());
-    let key = ("HYBRIDGE__HYPIXEL__API_KEY", "k3y-value");
-    let config = run(&[TOKEN, CHANNEL, key], &[]).unwrap();
-    assert_eq!(
-        config.hypixel.api_key.value.as_ref().map(Secret::expose),
-        Some("k3y-value")
-    );
-    let rows = config.rows();
-    assert!(rows.contains(&(
-        "hypixel.api_key".into(),
-        "[hidden]".into(),
-        "HYBRIDGE__HYPIXEL__API_KEY".into()
-    )));
-    assert!(!format!("{rows:?} {config:?}").contains("k3y-value"));
-}
-
-#[test]
-fn rows_show_values_as_they_are_written() {
-    let env = [
-        TOKEN,
-        CHANNEL,
-        ("HYBRIDGE__DISCORD__OFFICER_CHANNEL", "55"),
-        ("HYBRIDGE__RELAY__FILTERED_WORDS", "bad,worse"),
-        ("HYBRIDGE__DISCORD__ADMIN_ROLES", "7,8"),
-        ("HYBRIDGE__RELAY__LINK_ENCODER", "none"),
-    ];
-    let rows = run(&env, &[]).unwrap().rows();
-    let value = |key: &str| {
-        rows.iter()
-            .find(|row| row.0 == key)
-            .map(|row| row.1.clone())
-            .unwrap()
-    };
-    assert_eq!(value("discord.officer_channel"), "55");
-    assert_eq!(value("relay.filtered_words"), "bad, worse");
-    assert_eq!(value("discord.admin_roles"), "7, 8");
-    assert_eq!(value("relay.link_encoder"), "none");
-    assert_eq!(value("guild_notifications.enabled"), "true");
 }
 
 #[test]
@@ -413,14 +445,6 @@ fn variables_that_are_not_utf8() {
             },
         ]
     );
-}
-
-#[test]
-fn secrets_are_hidden() {
-    let config = run(&[TOKEN, CHANNEL], &[]).unwrap();
-    let shown = format!("{config:?}");
-    assert!(!shown.contains("t0ken"), "{shown}");
-    assert!(shown.contains("[hidden]"), "{shown}");
 }
 
 #[test]

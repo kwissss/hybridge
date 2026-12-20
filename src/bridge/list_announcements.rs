@@ -1,0 +1,71 @@
+use std::time::Instant;
+
+use super::member_list::ListAnnouncement;
+use super::{Action, Core, PlayerUuid};
+
+impl Core {
+    // Each feature that reads the member list hears of a change here.
+    pub(super) fn list_announced(
+        &mut self,
+        announcement: ListAnnouncement,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = self.rank_changed(&announcement, now);
+        actions.extend(self.announced(announcement, now));
+        actions
+    }
+
+    fn announced(&mut self, announcement: ListAnnouncement, now: Instant) -> Vec<Action> {
+        match announcement {
+            ListAnnouncement::Listed { online, .. } => {
+                let mut actions = self.sync_all_links();
+                actions.extend(self.seen_in_list(online, now));
+                self.guild_data_listed();
+                let mut players: Vec<(String, PlayerUuid)> = self
+                    .listed_members()
+                    .into_iter()
+                    .filter_map(|member| {
+                        let name = member.name.plain().to_ascii_lowercase();
+                        Some((name, member.uuid?))
+                    })
+                    .collect();
+                players.sort();
+                let players = players.into_iter().map(|(_, uuid)| uuid).collect();
+                actions.extend(self.auto_link_queue(players, now));
+                actions.extend(self.link_members_listed(now));
+                actions.extend(self.ranks_listed(now));
+                actions.extend(self.bans_outside());
+                self.slots_after_list(now);
+                actions
+            }
+            ListAnnouncement::Failed => {
+                self.guild_data_listed();
+                self.ranks_not_listed()
+            }
+            ListAnnouncement::Joined(uuid) => {
+                let mut actions = self.auto_link_queue(vec![uuid], now);
+                actions.extend(self.link_members_named(uuid, now));
+                actions
+            }
+            ListAnnouncement::Named(uuid) => {
+                let mut actions = self.banned_listed(&[uuid]);
+                actions.extend(self.sync_link_of(uuid));
+                actions.extend(self.auto_link_queue(vec![uuid], now));
+                actions.extend(self.link_members_named(uuid, now));
+                actions
+            }
+            ListAnnouncement::Changed(uuid) => {
+                let mut actions = self.sync_link_of(uuid);
+                actions.extend(self.bans_outside());
+                actions
+            }
+            ListAnnouncement::Settled => {
+                self.slots_after_list(now);
+                let mut actions = self.sync_unlisted_links();
+                actions.extend(self.settle_last_seen());
+                actions.extend(self.bans_outside());
+                actions
+            }
+        }
+    }
+}

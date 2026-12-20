@@ -1,0 +1,313 @@
+use std::os::unix::fs::PermissionsExt;
+
+use super::tests::{Folder, kept, member, save};
+use super::*;
+use crate::bridge::Ban;
+use crate::bridge::tests::{STEVE, player_uuid};
+
+#[test]
+fn the_microsoft_token_is_replaced_and_kept() {
+    let folder = Folder::new("token");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token(), None);
+    store.save_microsoft_token("first");
+    store.save_microsoft_token("second");
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().as_deref(), Some("second"));
+}
+
+#[test]
+fn a_setting_change_keeps_the_value_and_a_history_row() {
+    let folder = Folder::new("settings");
+    let store = Store::open(&folder.database()).unwrap();
+    let at = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let set = Change {
+        at,
+        member: member(42),
+        setting: "discord.officer_channel".into(),
+        old: None,
+        new: Some("55".into()),
+    };
+    let reset = Change {
+        at: at + Duration::from_secs(60),
+        old: Some("55".into()),
+        new: None,
+        ..set.clone()
+    };
+    let prefix = Change {
+        setting: "commands.prefix".into(),
+        new: Some("?".into()),
+        ..set.clone()
+    };
+    store.change_setting(&set).unwrap();
+    store.change_setting(&prefix).unwrap();
+    assert_eq!(
+        store.settings().unwrap(),
+        [
+            ("commands.prefix".to_string(), "?".to_string()),
+            ("discord.officer_channel".to_string(), "55".to_string()),
+        ]
+    );
+    // A change of kept state leaves the settings alone.
+    let rules = Change {
+        setting: "rank rules".into(),
+        old: Some("none".into()),
+        new: Some("Member".into()),
+        ..set.clone()
+    };
+    store.record_change(&rules).unwrap();
+    store.change_setting(&reset).unwrap();
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        store.settings().unwrap(),
+        [("commands.prefix".to_string(), "?".to_string())]
+    );
+    assert_eq!(kept(&store).history, [reset, rules, prefix, set]);
+}
+
+#[test]
+fn forgotten_settings_leave_without_a_history_row() {
+    let folder = Folder::new("forgotten-settings");
+    let store = Store::open(&folder.database()).unwrap();
+    let set = |setting: &str, value: &str| Change {
+        at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        member: member(42),
+        setting: setting.into(),
+        old: None,
+        new: Some(value.into()),
+    };
+    let channel = set("discord.guild_channel", "55");
+    let prefix = set("commands.prefix", "?");
+    store.change_setting(&channel).unwrap();
+    store.change_setting(&prefix).unwrap();
+    store
+        .forget_settings(&["discord.guild_channel", "discord.verified_role"])
+        .unwrap();
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        store.settings().unwrap(),
+        [("commands.prefix".to_string(), "?".to_string())]
+    );
+    assert_eq!(kept(&store).history, [prefix, channel]);
+}
+
+#[test]
+fn a_refreshed_token_replaces_only_the_token_it_came_from() {
+    let folder = Folder::new("token-refresh");
+    let store = Store::open(&folder.database()).unwrap();
+    store.save_microsoft_token("old");
+    store.replace_microsoft_token("old", "refreshed");
+    assert_eq!(store.microsoft_token().as_deref(), Some("refreshed"));
+    // A /logout between the read and the refresh cleared the token.
+    store.clear_microsoft_token();
+    store.replace_microsoft_token("refreshed", "late");
+    assert_eq!(store.microsoft_token(), None);
+}
+
+#[test]
+fn a_database_from_a_newer_version_stops_the_start() {
+    let folder = Folder::new("newer");
+    drop(Store::open(&folder.database()).unwrap());
+    let connection = Connection::open(folder.database()).unwrap();
+    connection.pragma_update(None, "user_version", 2).unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a newer database opened");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert_eq!(
+        err.to_string(),
+        "/config/hybridge.db has schema version 2, but this Hybridge knows only up to 1, so \
+         start the newer Hybridge that wrote it"
+    );
+}
+
+fn backups(folder: &Folder) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(&folder.0)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".bak"))
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn a_fresh_or_current_database_gets_no_copy() {
+    let folder = Folder::new("no-backup");
+    drop(Store::open(&folder.database()).unwrap());
+    drop(Store::open(&folder.database()).unwrap());
+    assert_eq!(backups(&folder), Vec::<String>::new());
+}
+
+#[test]
+fn only_the_bridge_user_can_read_the_database() {
+    let folder = Folder::new("mode");
+    let store = Store::open(&folder.database()).unwrap();
+    store.save_microsoft_token("secret");
+    let mode = std::fs::metadata(folder.database())
+        .unwrap()
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn a_failed_write_reports_its_error_and_keeps_nothing() {
+    let folder = Folder::new("no-journal");
+    let store = Store::open(&folder.database()).unwrap();
+    let ban = Ban {
+        uuid: STEVE,
+        reason: "griefing".into(),
+        officer: member(1),
+        at: UNIX_EPOCH,
+        until: None,
+        left_to_officer: false,
+    };
+    // SQLite cannot create its journal where a folder has the journal's name.
+    let journal = folder.0.join("hybridge.db-journal");
+    std::fs::create_dir(&journal).unwrap();
+    let Err(err) = store.save(&Part::Bans(vec![ban.clone()]), UNIX_EPOCH) else {
+        panic!("a write went through without a journal");
+    };
+    assert_eq!(err.to_string(), "disk I/O error");
+    std::fs::remove_dir(&journal).unwrap();
+    assert_eq!(kept(&store).bans, []);
+    save(&store, Part::Bans(vec![ban.clone()]));
+    assert_eq!(kept(&store).bans, [ban]);
+}
+
+// A save deletes the whole table and writes the core's state, so a start without the rows that
+// it could not read would delete them.
+#[test]
+fn a_failed_read_stops_the_start() {
+    let tables = [
+        "links",
+        "link_notices",
+        "link_refusals",
+        "mutes",
+        "last_seen",
+        "bans",
+        "waitlist",
+        "sign_up",
+        "offers",
+        "motd_schedule",
+        "inactivity",
+        "limit_uses",
+        "join_dates",
+        "departures",
+        "approvals",
+        "player_names",
+        "role_permissions",
+        "role_commands",
+        "given_join_roles",
+        "waiting_role_removals",
+        "rank_rules",
+        "rank_run",
+        "invites",
+        "skyblock_version",
+        "been_in_guild",
+        "bridge_server",
+        "recommended_pressed",
+        "mark_art",
+        "head_art",
+        "history",
+    ];
+    for table in tables {
+        let folder = Folder::new(&format!("unreadable-{table}"));
+        drop(Store::open(&folder.database()).unwrap());
+        let connection = Connection::open(folder.database()).unwrap();
+        connection
+            .execute_batch(&format!("DROP TABLE {table}"))
+            .unwrap();
+        drop(connection);
+        let store = Store::open(&folder.database()).unwrap();
+        assert!(store.kept(UNIX_EPOCH).is_err(), "{table} read as empty");
+    }
+    let folder = Folder::new("unreadable-settings");
+    drop(Store::open(&folder.database()).unwrap());
+    let connection = Connection::open(folder.database()).unwrap();
+    connection.execute_batch("DROP TABLE settings").unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()).unwrap().settings() else {
+        panic!("the settings read as empty");
+    };
+    assert_eq!(
+        err.to_string(),
+        "cannot read the settings from /config/hybridge.db: no such table: settings. Start \
+         again, or restore the file from a backup if the error stays"
+    );
+}
+
+#[test]
+fn a_damaged_database_stops_the_start() {
+    let folder = Folder::new("damaged");
+    let store = Store::open(&folder.database()).unwrap();
+    let ban = |n: u64| Ban {
+        uuid: player_uuid(&format!("{n:032x}")),
+        reason: "griefing ".repeat(20),
+        officer: member(1),
+        at: UNIX_EPOCH,
+        until: None,
+        left_to_officer: false,
+    };
+    save(&store, Part::Bans((1..200).map(ban).collect()));
+    drop(store);
+    // The header and the schema on the first page stay whole, and a page of bans breaks.
+    let mut bytes = std::fs::read(folder.database()).unwrap();
+    bytes[4096 * 4..4096 * 4 + 300].fill(0xff);
+    std::fs::write(folder.database(), bytes).unwrap();
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a damaged database opened");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert_eq!(
+        err.to_string(),
+        "/config/hybridge.db is damaged: database disk image is malformed. Restore it from a \
+         backup"
+    );
+}
+
+fn application_id(folder: &Folder) -> i64 {
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .query_row("PRAGMA application_id", [], |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn a_new_database_is_marked_as_hybridge() {
+    let folder = Folder::new("application-id");
+    drop(Store::open(&folder.database()).unwrap());
+    // "HYBR" in ASCII.
+    assert_eq!(application_id(&folder), 0x4859_4252);
+    drop(Store::open(&folder.database()).unwrap());
+}
+
+#[test]
+fn a_database_of_another_program_stops_the_start() {
+    let folder = Folder::new("foreign");
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .execute_batch("PRAGMA application_id = 1234; CREATE TABLE notes (text TEXT)")
+        .unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a database of another program opened");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert_eq!(
+        err.to_string(),
+        "/config/hybridge.db belongs to another program, whose application ID is 1234. Move it \
+         away, and Hybridge makes a new one"
+    );
+    assert_eq!(application_id(&folder), 1234);
+    let connection = Connection::open(folder.database()).unwrap();
+    let tables: i64 = connection
+        .query_row("SELECT count(*) FROM sqlite_schema", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(tables, 1);
+}

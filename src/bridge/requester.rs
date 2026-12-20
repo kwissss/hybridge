@@ -1,0 +1,225 @@
+use std::time::Instant;
+
+use super::{Action, Card, Chat, Core, Interaction, MessageRef, Response};
+
+// Who asked for a command, which decides where each form of its answer goes. A command gives its
+// answer here and never asks who asked.
+#[derive(Clone)]
+pub(super) struct Requester(Origin);
+
+#[derive(Clone)]
+enum Origin {
+    // A player in guild chat or officer chat.
+    Game(Chat),
+    // A member with the prefix in a bridge channel, whose message a card replies to.
+    Prefix(Chat, MessageRef),
+    // A slash command, with the paired chat of a bridge channel, or a press. One that has its
+    // first response, deferred or not, gets the answer as an edit of it.
+    Slash {
+        interaction: Interaction,
+        chat: Option<Chat>,
+        responded: bool,
+    },
+}
+
+// A member command's answer in its two forms, which show the same facts: one line in the game,
+// and a card on Discord.
+pub(super) struct CommandAnswer {
+    line: Option<String>,
+    card: Option<Card>,
+    // Only the member sees the card, and the paired chat gets no line.
+    private: bool,
+    // A list that a player in the game gets on Discord too, and the line for when no channel
+    // takes it.
+    unlisted: Option<String>,
+}
+
+impl CommandAnswer {
+    pub(super) fn new(line: String, card: Card) -> Self {
+        Self::of(Some(line), Some(card))
+    }
+
+    pub(super) fn in_game(line: String) -> Self {
+        Self::of(Some(line), None)
+    }
+
+    pub(super) fn on_discord(card: Card) -> Self {
+        Self::of(None, Some(card))
+    }
+
+    fn of(line: Option<String>, card: Option<Card>) -> Self {
+        Self {
+            line,
+            card,
+            private: false,
+            unlisted: None,
+        }
+    }
+
+    pub(super) fn private(self) -> Self {
+        Self {
+            private: true,
+            ..self
+        }
+    }
+
+    // The game never gets the list, so a player in the game gets the card in the guild channel,
+    // and a member with the prefix gets it as a reply.
+    pub(super) fn listed(self, unlisted: String) -> Self {
+        Self {
+            unlisted: Some(unlisted),
+            ..self
+        }
+    }
+}
+
+impl Requester {
+    pub(super) fn game(chat: Chat) -> Self {
+        Self(Origin::Game(chat))
+    }
+
+    pub(super) fn prefix(chat: Chat, message: MessageRef) -> Self {
+        Self(Origin::Prefix(chat, message))
+    }
+
+    pub(super) fn slash(interaction: Interaction, chat: Option<Chat>) -> Self {
+        Self(Origin::Slash {
+            interaction,
+            chat,
+            responded: false,
+        })
+    }
+
+    // A press answers as a slash command from outside the bridge channels does.
+    pub(super) fn press(interaction: Interaction) -> Self {
+        Self::slash(interaction, None)
+    }
+
+    // The answer comes later, so a slash command gets a deferred response now, which the answer
+    // then edits. Only the member sees a private one.
+    pub(super) fn waits(self, private: bool) -> (Option<Action>, Requester) {
+        let wait = match &self.0 {
+            Origin::Slash {
+                interaction,
+                responded: false,
+                ..
+            } => Some(Action::Respond {
+                interaction: interaction.clone(),
+                response: Response::Deferred { ephemeral: private },
+            }),
+            _ => None,
+        };
+        (wait, self.responded())
+    }
+
+    fn responded(self) -> Self {
+        match self.0 {
+            Origin::Slash {
+                interaction, chat, ..
+            } => Self(Origin::Slash {
+                interaction,
+                chat,
+                responded: true,
+            }),
+            origin => Self(origin),
+        }
+    }
+}
+
+impl Core {
+    pub(super) fn answer(
+        &mut self,
+        requester: Requester,
+        answer: CommandAnswer,
+        now: Instant,
+    ) -> Vec<Action> {
+        let CommandAnswer {
+            line,
+            card,
+            private,
+            unlisted,
+        } = answer;
+        match requester.0 {
+            Origin::Game(chat) => {
+                let posted = unlisted.as_ref().and(self.access().guild_channel());
+                let line = if posted.is_some() {
+                    line
+                } else {
+                    unlisted.or(line)
+                };
+                let mut actions = self.answer_line(chat, line, now);
+                if let (Some(channel), Some(card)) = (posted, card) {
+                    actions.push(Action::PostCard { channel, card });
+                }
+                actions
+            }
+            Origin::Prefix(chat, message) => {
+                let mut actions = self.answer_line(chat, line, now);
+                if let (Some(_), Some(card)) = (unlisted, card) {
+                    actions.push(message.reply(card));
+                }
+                actions
+            }
+            Origin::Slash {
+                interaction,
+                chat,
+                responded,
+            } => {
+                if !private && let Some(line) = line {
+                    self.answer_in_game(chat, line);
+                }
+                let Some(card) = card else {
+                    return vec![];
+                };
+                vec![match (responded, private) {
+                    (true, _) => Action::EditResponse { interaction, card },
+                    (false, true) => Action::Respond {
+                        interaction,
+                        response: Response::PrivateCard(card),
+                    },
+                    (false, false) => Action::Respond {
+                        interaction,
+                        response: Response::Card(card),
+                    },
+                }]
+            }
+        }
+    }
+
+    // The answer now, and the requester whose next answer replaces it, such as the card of a
+    // link code, which the use of the code replaces.
+    pub(super) fn answer_kept(
+        &mut self,
+        requester: Requester,
+        answer: CommandAnswer,
+        now: Instant,
+    ) -> (Vec<Action>, Requester) {
+        let later = requester.clone().responded();
+        (self.answer(requester, answer, now), later)
+    }
+
+    // Discord's interaction token is a secret that only the member who asked sees, from which
+    // an answer such as a link code comes. A requester without one, such as a player in the game,
+    // gets the line instead.
+    pub(super) fn answer_secret(
+        &mut self,
+        requester: Requester,
+        line: String,
+        now: Instant,
+        with_secret: impl FnOnce(&mut Core, &str, Requester) -> Vec<Action>,
+    ) -> Vec<Action> {
+        match &requester.0 {
+            Origin::Slash { interaction, .. } => {
+                let token = interaction.token.clone();
+                with_secret(self, &token, requester)
+            }
+            Origin::Game(_) | Origin::Prefix(..) => {
+                self.answer(requester, CommandAnswer::in_game(line), now)
+            }
+        }
+    }
+
+    fn answer_line(&mut self, chat: Chat, line: Option<String>, now: Instant) -> Vec<Action> {
+        line.map_or_else(Vec::new, |line| self.reply_in_game(chat, line, now))
+    }
+}

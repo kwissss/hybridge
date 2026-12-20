@@ -64,11 +64,15 @@ Kubernetes: `>=1.25.0-0`
 | livenessProbe | object | `{"httpGet":{"path":"/healthz/liveness","port":"health"},"periodSeconds":10,"timeoutSeconds":5}` | Liveness probe. |
 | metrics.enabled | bool | `true` | Serve Prometheus metrics. |
 | metrics.port | int | `9090` | Metrics port. The health endpoints use port 8080. |
+| monitoring.prometheusRule.enabled | bool | `false` | Create a Prometheus Operator PrometheusRule with alerts for a lost connection, failed database writes, and a muted bridge account or one outside a guild. Its rules match the metrics that the ServiceMonitor scrapes. |
+| monitoring.prometheusRule.labels | object | `{}` | Additional PrometheusRule labels, such as the label that the Prometheus rule selector matches. |
 | monitoring.serviceMonitor.enabled | bool | `false` | Create a Prometheus Operator ServiceMonitor; requires its CRD and `metrics.enabled`. |
 | monitoring.serviceMonitor.interval | string | `"30s"` | Scrape interval. |
 | monitoring.serviceMonitor.labels | object | `{}` | Additional ServiceMonitor labels. |
 | monitoring.serviceMonitor.scrapeTimeout | string | `"10s"` | Scrape timeout. |
 | nameOverride | string | `""` | Override the application name. |
+| networkPolicy.enabled | bool | `false` | Create a NetworkPolicy for incoming traffic. The pod's own node, and so the kubelet probes, can always reach it. Outgoing traffic stays open, because Hypixel, Discord, the player heads at nmsr.nickac.dev, and the Microsoft login change their IP addresses and a NetworkPolicy matches no host names. |
+| networkPolicy.from | list | `[]` | Sources that may reach the health and metrics ports, as NetworkPolicy `from` peers, such as a `namespaceSelector` for Prometheus. Empty admits no one. |
 | nodeSelector | object | `{}` | Node selector. |
 | persistence.accessModes | list | `["ReadWriteOnce"]` | Access modes for a new PVC. |
 | persistence.annotations | object | `{}` | Annotations for a new PVC. |
@@ -88,5 +92,5 @@ Kubernetes: `>=1.25.0-0`
 | serviceAccount.create | bool | `true` | Create a ServiceAccount without API credentials mounted into the pod. |
 | serviceAccount.name | string | `""` | Existing ServiceAccount name; defaults to the release name when creating one. |
 | startupProbe | object | `{"failureThreshold":60,"httpGet":{"path":"/healthz/liveness","port":"health"},"periodSeconds":5}` | Startup probe, which allows time for database migrations before liveness checks begin. |
-| terminationGracePeriodSeconds | int | `30` | Grace period for the offline notice and the last database writes. |
+| terminationGracePeriodSeconds | int | `40` | Grace period for the offline notice and the last database writes. |
 | tolerations | list | `[]` | Scheduling tolerations. |

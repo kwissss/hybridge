@@ -1,70 +1,55 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::{Invocation, Run};
+use super::{Invocation, ModerationCommand, Run};
+use crate::bridge::officer_actions::Asker;
+use crate::bridge::officer_replies::Reply;
 use crate::bridge::{
-    Action, Caller, Core, DiscordMessage, Level, MentionNames, RED, Requester, Response,
-    SlashCommand, commands, in_game,
+    Action, Caller, CommandAnswer, CooldownOwner, Core, DiscordMessage, Level, MentionNames,
+    MessageRef, Requester, Response, SlashCommand, commands, durations, in_game,
 };
 
 impl Core {
     pub(in crate::bridge) fn run_command(
         &mut self,
-        definition: &'static commands::Definition,
-        arguments: Vec<String>,
-        caller: Caller,
-        requester: Requester,
-        level: Level,
+        invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
-        if self.cooling_down(&caller, definition, now) {
+        let definition = invocation.definition;
+        if self.cooling_down(&invocation.caller, definition, now) {
             // A refused game command gets no reply, so it cannot flood guild chat.
-            return match requester {
-                Requester::Game(_) => vec![],
-                Requester::Slash(interaction, _) => vec![Action::Respond {
-                    interaction,
-                    response: Response::Embed {
-                        embed: commands::failure_embed(
-                            definition.title,
-                            &format!(
-                                "Wait a few seconds before you use /{} again.",
-                                definition.name
-                            ),
-                        ),
-                        ephemeral: true,
-                    },
-                }],
-            };
+            let card = commands::failure_card(
+                definition.title,
+                &format!(
+                    "Wait a few seconds before you use /{} again.",
+                    definition.name
+                ),
+            );
+            return self.answer(
+                invocation.requester,
+                CommandAnswer::on_discord(card).private(),
+                now,
+            );
         }
         self.cooldowns.retain(|(_, name), last| {
             let cooldown = commands::find(name).map_or(Duration::ZERO, |found| found.cooldown);
             now.duration_since(*last) < cooldown
         });
         self.cooldowns
-            .insert((caller.clone(), definition.name), now);
-        let argument = arguments.first().cloned();
+            .insert((cooldown_owner(&invocation.caller), definition.name), now);
         match &definition.run {
-            Run::Answer(run) | Run::Private(run) => run(
-                self,
-                Invocation {
-                    arguments,
-                    caller,
-                    requester,
-                    level,
-                    username: String::new(),
-                    display_name: String::new(),
-                },
-                now,
-            ),
+            Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(self, invocation, now),
             // Queries are slash commands only, because their output spans many lines.
-            Run::Query(_) => match requester {
-                Requester::Slash(interaction, _) => {
-                    self.start_query(definition, argument, interaction)
-                }
-                Requester::Game(_) => vec![],
-            },
-            // Guild commands start from the slash command, which names the officer.
-            Run::Guild(_) => vec![],
+            Run::Query(_) => {
+                let argument = invocation.arguments.into_iter().next();
+                self.start_query(definition, argument, invocation.requester, now)
+            }
+            // Officer actions start on Discord, which names the officer.
+            Run::Guild(_) | Run::Officer(_) => {
+                let prefix = self.settings.command_prefix();
+                let text = format!("Use {prefix}{} in Discord.", definition.name);
+                self.answer(invocation.requester, CommandAnswer::in_game(text), now)
+            }
         }
     }
 
@@ -75,36 +60,91 @@ impl Core {
         now: Instant,
     ) -> bool {
         self.cooldowns
-            .get(&(caller.clone(), definition.name))
+            .get(&(cooldown_owner(caller), definition.name))
             .is_some_and(|last| now.duration_since(*last) < definition.cooldown)
     }
 
     pub(in crate::bridge) fn prefix_command(
         &self,
         text: &str,
-    ) -> Option<(&'static commands::Definition, Option<String>)> {
+        works: fn(&commands::Definition) -> bool,
+    ) -> Option<(&'static commands::Definition, Vec<String>)> {
         let mut words = text
-            .strip_prefix(self.settings.command_prefix.as_str())?
+            .strip_prefix(self.settings.command_prefix())?
             .split(' ');
-        let definition = commands::find(words.next()?).filter(|d| commands::works_in_game(d))?;
-        let argument = words.find(|word| !word.is_empty()).map(String::from);
-        Some((definition, argument))
+        let definition = commands::find(words.next()?).filter(|d| works(d))?;
+        // Only text arguments can be written in chat, and the first other kind ends them.
+        let mut words = words.filter(|word| !word.is_empty());
+        let mut arguments = Vec::new();
+        for argument in definition.arguments {
+            let word = match argument.kind {
+                commands::Kind::Text => words.next().map(String::from),
+                commands::Kind::Rank => Some(words.by_ref().collect::<Vec<_>>().join(" "))
+                    .filter(|rank| !rank.is_empty()),
+                commands::Kind::DurationAndRest => {
+                    let rest = words.by_ref().collect::<Vec<_>>().join(" ");
+                    let (length, rest) = durations::split(&rest);
+                    arguments.extend([length, rest]);
+                    break;
+                }
+                _ => None,
+            };
+            let Some(word) = word else { break };
+            arguments.push(word);
+        }
+        Some((definition, arguments))
+    }
+
+    // An officer command with the prefix from a bridge channel runs as its slash command does,
+    // and it answers with a reply to the message.
+    pub(in crate::bridge) fn officer_prefix_command(
+        &mut self,
+        definition: &'static commands::Definition,
+        arguments: Vec<String>,
+        message: &DiscordMessage,
+        now: Instant,
+    ) -> Vec<Action> {
+        let reply = Reply::Message(MessageRef {
+            channel: message.channel,
+            message: message.id,
+        });
+        let name = message.author.display_name.clone();
+        let command = ModerationCommand {
+            definition,
+            arguments,
+            asker: Asker::command(message.user, name, message.roles.clone()),
+            reply,
+        };
+        self.start_moderation(command, now)
     }
 
     // Discord's Administrator permission counts for nothing; only the configured roles do.
     pub(in crate::bridge) fn level_of(&self, roles: &[NonZeroU64]) -> Level {
         if roles
             .iter()
-            .any(|role| self.settings.admin_roles.contains(role))
+            .any(|role| self.settings.admin_roles().contains(role))
         {
             Level::Admin
         } else if roles
             .iter()
-            .any(|role| self.settings.officer_roles.contains(role))
+            .any(|role| self.settings.officer_roles().contains(role))
         {
             Level::Officer
         } else {
             Level::Everyone
+        }
+    }
+
+    // A slash command, or a button or form of the member card, that starts an officer action.
+    pub(in crate::bridge) fn start_officer_action(
+        &mut self,
+        command: ModerationCommand,
+        now: Instant,
+    ) -> Vec<Action> {
+        match command.definition.run {
+            Run::Guild(_) => self.start_moderation(command, now),
+            Run::Officer(start) => start(self, command, now),
+            Run::Answer(_) | Run::Private(_) | Run::Discord(_) | Run::Query(_) => vec![],
         }
     }
 
@@ -121,14 +161,12 @@ impl Core {
             user,
             author,
             roles,
+            ..
         } = command;
         let refusal = |title: &str, text: String| {
             vec![Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Embed {
-                    embed: commands::failure_embed(title, &text),
-                    ephemeral: true,
-                },
+                response: Response::PrivateCard(commands::failure_card(title, &text)),
             }]
         };
         let Some(definition) = commands::find(&name) else {
@@ -137,46 +175,28 @@ impl Core {
                 format!("Hybridge has no /{name} command."),
             );
         };
-        let level = self.level_of(&roles);
+        if commands::starts_officer_action(definition) {
+            let command = ModerationCommand {
+                definition,
+                arguments,
+                asker: Asker::command(user, author.display_name, roles),
+                reply: Reply::New(interaction),
+            };
+            return self.start_officer_action(command, now);
+        }
+        let level = self.level_for(&roles, definition);
         if level < definition.level {
-            let text = format!("Only {} can use /{name}.", definition.level.members());
-            let mut actions = refusal("Not allowed", text.clone());
-            if matches!(definition.run, Run::Guild(_)) {
-                actions.push(Action::audit(commands::audit_embed(
-                    definition.title,
-                    user,
-                    &commands::written(definition, &arguments),
-                    &text,
-                    RED,
-                )));
-            }
-            return actions;
+            let card = commands::failure_card("Not allowed", &self.level_text(&roles, definition));
+            return vec![Action::Respond {
+                interaction,
+                response: Response::PrivateCard(card),
+            }];
         }
-        match definition.run {
-            Run::Private(run) => {
-                let invocation = Invocation {
-                    arguments,
-                    caller: Caller::Discord(user),
-                    requester: Requester::Slash(interaction, None),
-                    level,
-                    username: author.username.clone(),
-                    display_name: author.display_name.clone(),
-                };
-                return run(self, invocation, now);
-            }
-            Run::Guild(_) => {
-                return self.start_moderation(
-                    definition,
-                    arguments,
-                    user,
-                    &author,
-                    interaction,
-                    now,
-                );
-            }
-            Run::Answer(_) | Run::Query(_) => {}
+        if let Run::Private(run) = definition.run {
+            let invocation =
+                Invocation::on_discord(definition, arguments, user, &author, interaction, level);
+            return run(self, invocation, now);
         }
-        let argument = arguments.first().cloned();
         let caller = Caller::Discord(user);
         let chat = self
             .chat_of(channel)
@@ -184,15 +204,24 @@ impl Core {
         if let Some(chat) = chat
             && !self.cooling_down(&caller, definition, now)
         {
-            let content = match &argument {
-                Some(argument) => format!("/{name} {argument}"),
-                None => format!("/{name}"),
-            };
+            let content = std::iter::once(format!("/{name}"))
+                .chain(
+                    arguments
+                        .iter()
+                        .zip(definition.arguments)
+                        .filter(|(text, argument)| {
+                            argument.kind == commands::Kind::Text && !text.is_empty()
+                        })
+                        .map(|(text, _)| text.clone()),
+                )
+                .collect::<Vec<_>>()
+                .join(" ");
             let message = DiscordMessage {
                 id: interaction.id,
                 channel,
                 user,
                 author,
+                roles,
                 content,
                 reply_to: None,
                 sticker: false,
@@ -203,20 +232,30 @@ impl Core {
             let rendered = in_game::render(
                 chat,
                 &message,
-                self.settings.link_encoder,
-                &self.settings.filtered_words,
+                self.settings.link_encoder(),
+                self.settings.filtered_words(),
+                None,
             );
             for line in rendered.lines {
-                self.send_queue.push(line);
+                self.send_queue.push(chat.chat_prefix(), line);
             }
         }
-        self.run_command(
+        let invocation = Invocation {
             definition,
             arguments,
             caller,
-            Requester::Slash(interaction, chat),
+            requester: Requester::slash(interaction, chat),
             level,
-            now,
-        )
+            username: String::new(),
+            display_name: String::new(),
+        };
+        self.run_command(invocation, now)
+    }
+}
+
+fn cooldown_owner(caller: &Caller) -> CooldownOwner {
+    match caller {
+        Caller::Discord(member) => CooldownOwner::Member(*member),
+        Caller::Game(author) => CooldownOwner::Player(author.uuid),
     }
 }

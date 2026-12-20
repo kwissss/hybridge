@@ -1,0 +1,335 @@
+use super::auto_links::directory_knows;
+use super::guild_notifications::{LEVEL_UP, guild_news};
+use super::marks::list_long_marks;
+use super::members_page::{feed, four_members, list_of, listed};
+use super::own_permissions::read_sent;
+use super::*;
+
+fn steve_known() -> (Core, Instant) {
+    ready_core_with((
+        settings().with_lookups(false),
+        Kept {
+            player_names: directory_knows(&["Steve"]),
+            ..Kept::default()
+        },
+    ))
+}
+
+// The first /list asks the game for the member list, which comes on the next tick, and the
+// guild info goes out after it. The time returned is after the cooldown.
+pub(super) fn read_list(core: &mut Core, list: Vec<Event>, now: Instant) -> Instant {
+    core.handle(slash("list", 9, "t0"), now);
+    sends_over_time(core, Vec::new(), now);
+    let listed = now + Duration::from_secs(6);
+    feed(core, list, listed);
+    guild_info_sent(core, listed);
+    now + Duration::from_secs(11)
+}
+
+fn card_of(actions: &[Action]) -> &Card {
+    match actions {
+        [
+            Action::Respond {
+                response: Response::Card(card),
+                ..
+            },
+        ] => card,
+        _ => panic!("{actions:?}"),
+    }
+}
+
+#[test]
+fn list_shows_every_member_by_rank_with_a_dot_on_the_online_members() {
+    let (mut core, now) = steve_known();
+    let later = read_list(&mut core, four_members(), now);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&actions).sections,
+        [
+            "## Guild Members\n4 members, 2 online.".to_string(),
+            "### Guild Master\n🟢 TIDEWATERRRRRRRR\n\
+             ### Officer\n🟢 Steve\n\
+             ### Member\nAlex, Bob"
+                .to_string(),
+        ]
+    );
+}
+
+#[test]
+fn list_counts_a_guild_of_one_member_in_the_singular() {
+    let (mut core, now) = steve_known();
+    let alone = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+    ]);
+    let later = read_list(&mut core, alone, now);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&actions).sections[0],
+        "## Guild Members\n1 member, 1 online."
+    );
+}
+
+#[test]
+fn a_private_message_with_dots_adds_nobody_to_the_member_list() {
+    let (mut core, now) = steve_known();
+    let mut list = four_members();
+    list.insert(5, listed("From [VIP] Mallory: [MVP] Mallory ●  ", &[true]));
+    let later = read_list(&mut core, list, now);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&actions).sections[0],
+        "## Guild Members\n4 members, 2 online."
+    );
+}
+
+// The login's read of the member list is on its way.
+#[test]
+fn list_before_the_first_member_list_waits_for_it() {
+    let (mut core, now) = steve_known();
+    let actions = core.handle(slash("list", 9, "t0"), now);
+    assert_eq!(
+        actions,
+        [reply(
+            "t0",
+            answer(
+                "Guild Members",
+                "The bridge has not read the member list yet. Try again in a minute.",
+                RED
+            ),
+            true
+        ),]
+    );
+    assert_eq!(sends_over_time(&mut core, actions, now), []);
+}
+
+// 125 members, Hypixel's largest guild, in rows of 5 as the member list writes them, all online.
+pub(super) fn full_guild(name: impl Fn(usize) -> String) -> (Vec<String>, Vec<Event>) {
+    let names: Vec<String> = (0..125).map(name).collect();
+    let mut rows = vec![line("                             -- Guild Master --")];
+    rows.extend(names.chunks(5).map(|row| {
+        let text: String = row.iter().map(|name| format!("{name} ●  ")).collect();
+        listed(&text, &[true; 5])
+    }));
+    (names, list_of(rows))
+}
+
+pub(super) fn full_guild_core(names: &[String], list: Vec<Event>) -> (Core, Instant) {
+    let known: Vec<&str> = names.iter().map(String::as_str).collect();
+    let (mut core, now) = ready_core_with((
+        settings().with_lookups(false),
+        Kept {
+            player_names: directory_knows(&known),
+            ..Kept::default()
+        },
+    ));
+    let later = read_list(&mut core, list, now);
+    (core, later)
+}
+
+fn text_length(card: &Card) -> usize {
+    card.sections
+        .iter()
+        .map(|section| section.chars().count())
+        .sum()
+}
+
+#[test]
+fn a_guild_of_125_members_with_the_longest_names_fits_in_one_message() {
+    let (names, list) = full_guild(|index| format!("LongestNameN{index:04}"));
+    let (mut core, later) = full_guild_core(&names, list);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    let card = card_of(&actions);
+    assert_eq!(
+        card.sections[0],
+        "## Guild Members\n125 members, 125 online."
+    );
+    for name in &names {
+        assert!(card.sections[1].contains(&format!("🟢 {name}")), "{name}");
+    }
+    // Discord allows 4000 characters of text in a message with layout components.
+    assert!(text_length(card) <= 4000, "{}", text_length(card));
+}
+
+#[test]
+fn online_names_with_uploaded_marks_end_in_a_count_of_the_rest_within_the_text_limit() {
+    let (names, list) = full_guild(|index| format!("LongestNameN{index:04}"));
+    let (mut core, later) = full_guild_core(&names, list);
+    list_long_marks(&mut core, later);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    let card = card_of(&actions);
+    // Each name takes 48 bytes with its mark and the comma before it, so 81 fit after the 41 of
+    // the summary, the heading, and room for the last line.
+    let last = "<:online:1200000000000000003> LongestNameN0080\nand 44 more.";
+    assert!(card.sections[1].ends_with(last), "{}", card.sections[1]);
+    assert!(text_length(card) <= 4000, "{}", text_length(card));
+}
+
+#[test]
+fn names_past_the_text_limit_end_in_a_count_of_the_rest() {
+    let (names, list) = full_guild(|index| format!("{}{index:04}", "_".repeat(12)));
+    let (mut core, later) = full_guild_core(&names, list);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    let card = card_of(&actions);
+    // Each name escapes its underscores and has the online dot, which counts as its 4 bytes, so
+    // it takes 33 bytes. After the 41 of the summary, the heading, and room for the last line,
+    // 112 names fit in 4000.
+    let last = format!("🟢 {}0111\nand 13 more.", "\\_".repeat(12));
+    assert!(card.sections[1].ends_with(&last), "{}", card.sections[1]);
+    assert!(text_length(card) <= 4000, "{}", text_length(card));
+}
+
+#[test]
+fn list_from_a_bridge_channel_stays_out_of_the_game() {
+    let (mut core, now) = steve_known();
+    let later = read_list(&mut core, four_members(), now);
+    let actions = core.handle(slash_in(GUILD_CHANNEL, "list", None), later);
+    assert!(matches!(card_of(&actions).sections[..], [_, _]));
+    assert_eq!(sends_over_time(&mut core, actions, later), []);
+}
+
+// The directory knows Steve, and the bridge account from its login, so only Alex and Bob wait.
+#[test]
+fn each_listed_name_that_the_directory_does_not_know_is_looked_up_at_arrival() {
+    let (mut core, now) = steve_known();
+    core.handle(slash("list", 9, "t0"), now);
+    sends_over_time(&mut core, Vec::new(), now);
+    let actions = feed(&mut core, four_members(), now + Duration::from_secs(6));
+    assert_eq!(
+        super::members_page::fetches(&actions),
+        [
+            &Fetch::UuidOfName("alex".into()),
+            &Fetch::UuidOfName("bob".into())
+        ]
+    );
+}
+
+// The member list holds Alex as pending until Mojang names him, and then his link gets the
+// roles of his rank.
+#[test]
+fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_names_them() {
+    let member = NonZeroU64::new(32).unwrap();
+    let officer = NonZeroU64::new(33).unwrap();
+    let (mut core, now) = connected_core_with((
+        settings()
+            .with_guild_member_roles(vec![member])
+            .with_rank_roles(vec![("Officer".into(), officer)]),
+        Kept {
+            links: vec![super::auto_links::link(8, "Alex")],
+            ..Kept::default()
+        },
+    ));
+    core.handle(Event::Tick, now);
+    let listed = feed(
+        &mut core,
+        list_of(vec![
+            line("                             -- Officer --"),
+            listed("[VIP] Alex ●  ", &[true]),
+        ]),
+        now,
+    );
+    assert!(
+        listed.contains(&Action::Fetch(Fetch::UuidOfName("alex".into()))),
+        "{listed:?}"
+    );
+    let actions = core.handle(super::auto_links::mojang("Alex"), now);
+    assert!(
+        actions.contains(&Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
+            member: super::auto_links::id(8),
+            add: vec![member, officer],
+            remove: vec![],
+            nickname: None,
+            in_run: false,
+        }),
+        "{actions:?}"
+    );
+}
+
+#[test]
+fn a_player_whom_mojang_cannot_name_shows_by_the_name_of_the_join() {
+    let (mut core, now) = steve_known();
+    let later = read_list(&mut core, four_members(), now);
+    core.handle(line("[VIP] Stevie joined the guild!"), later);
+    core.handle(no_player("stevie"), later);
+    let actions = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&actions).sections,
+        [
+            "## Guild Members\n5 members, 2 online.".to_string(),
+            "### Guild Master\n🟢 TIDEWATERRRRRRRR\n\
+             ### Officer\n🟢 Steve\n\
+             ### Member\nAlex, Bob\n\
+             ### Rank not known yet\nStevie"
+                .to_string(),
+        ]
+    );
+}
+
+// The page asks for a fresh list and /list for any list while the login's read is on its way,
+// and its answer serves both.
+#[test]
+fn requests_while_a_read_is_on_its_way_join_it() {
+    let (mut core, now) = steve_known();
+    let mut actions = super::members_page::officer_opens(&mut core, now);
+    actions.extend(core.handle(slash("list", 9, "t0"), now));
+    assert_eq!(sends_over_time(&mut core, actions, now), []);
+    feed(&mut core, four_members(), now + Duration::from_secs(6));
+    guild_info_sent(&mut core, now + Duration::from_secs(6));
+    let answered = core.handle(slash("list", 9, "t1"), now + Duration::from_secs(11));
+    assert_eq!(
+        card_of(&answered).sections[0],
+        "## Guild Members\n4 members, 2 online."
+    );
+}
+
+const OUTSIDE_GUILD: &str = "You must be in a guild to use this command!";
+
+// Hypixel refuses the member list while the account is in no guild, so the bridge asks only
+// every five minutes, to see whether the account joined one.
+#[test]
+fn the_member_list_waits_while_the_account_is_outside_a_guild() {
+    let (mut core, now) = steve_known();
+    core.handle(line(OUTSIDE_GUILD), now);
+    let asked = core.handle(slash("list", 9, "t0"), now);
+    let mut sent = sends_over_time(&mut core, asked, now);
+    for minute in 1..=4 {
+        let later = now + Duration::from_secs(60 * minute);
+        sent.extend(sends_over_time(&mut core, Vec::new(), later));
+    }
+    assert_eq!(sent, []);
+    let later = now + Duration::from_secs(300);
+    let checked = core.handle(Event::Tick, later);
+    assert_eq!(
+        sends_over_time(&mut core, checked, later),
+        [Action::SendInGame("g members".into())]
+    );
+    let listed = feed(&mut core, four_members(), later);
+    assert_eq!(
+        sends_over_time(&mut core, listed, later),
+        [read_sent(), Action::SendInGame("g info".into())]
+    );
+}
+
+// Hypixel frames a guild level-up with dashed lines, as it frames the member list.
+#[test]
+fn a_guild_level_up_while_the_member_list_is_read_is_posted_and_the_list_still_reads() {
+    let (mut core, now) = steve_known();
+    core.handle(slash("list", 9, "t0"), now);
+    sends_over_time(&mut core, Vec::new(), now);
+    let level_up = after_the_wait(&mut core, line(LEVEL_UP), now + Duration::from_secs(1));
+    assert_eq!(
+        without_saves(level_up),
+        [card_to(
+            GUILD_CHANNEL,
+            guild_news("The Guild has reached Level 12!")
+        )]
+    );
+    feed(&mut core, four_members(), now + Duration::from_secs(6));
+    guild_info_sent(&mut core, now + Duration::from_secs(6));
+    let actions = core.handle(slash("list", 9, "t1"), now + Duration::from_secs(11));
+    assert_eq!(
+        card_of(&actions).sections[0],
+        "## Guild Members\n4 members, 2 online."
+    );
+}

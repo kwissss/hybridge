@@ -1,52 +1,57 @@
+use std::collections::HashSet;
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Instant, SystemTime};
 
-use super::commands::guild;
-use super::commands::moderation::ModerationRequest;
-use super::commands::{self, failure_embed, result_embed};
-use super::embeds::{Embed, GREEN, YELLOW, unix};
-use super::lookups::UuidUse;
-use super::panel_pages::Area;
-use super::{Action, Core, Interaction, Response, in_game, mute_sync};
+use super::audit_entries::moderation_entry;
+use super::cards::{GREEN, YELLOW, unix};
+use super::commands::approvals::Approval;
+use super::commands::bans::BAN;
+use super::commands::guild::{self, RankChange};
+use super::commands::{self, Level, failure_card};
+use super::directory::{Player, Unknown, Waiting};
+use super::discord_text::OutsideText;
+use super::member_list::Membership;
+use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
+use super::officer_replies::Reply;
+use super::rank_limits::RankAsked;
+use super::{Action, Card, CommandAnswer, Core, Part, PlayerUuid, Requester, durations, in_game};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ban {
-    // Lowercase, without dashes.
-    pub uuid: String,
-    // The name when the ban was set.
-    pub player: String,
+    pub uuid: PlayerUuid,
     pub reason: String,
     pub officer: NonZeroU64,
     pub at: SystemTime,
     // None for a ban without an end.
     pub until: Option<SystemTime>,
+    // The ban found the player in the guild and asked the officer whether to kick them, so a
+    // member list kicks nobody until the bridge sees the player outside the guild.
+    pub left_to_officer: bool,
 }
 
 #[derive(Default)]
 pub struct Bans {
     list: Vec<Ban>,
-}
-
-// A ban from /ban or the Bans page, while Mojang looks up the UUID. Its reply was deferred.
-pub struct BanRequest {
-    reason: String,
-    length: Option<Duration>,
-    officer: NonZeroU64,
-    officer_name: String,
-    interaction: Interaction,
+    // Unbans, by the officer, and who asked.
+    pub(super) finding: Waiting<(NonZeroU64, Requester)>,
+    // A join line and a member list can both find the same banned player, who gets one kick.
+    pub(super) kicking: HashSet<PlayerUuid>,
 }
 
 impl Bans {
     pub fn new(list: Vec<Ban>) -> Self {
-        Self { list }
+        Self {
+            list,
+            ..Self::default()
+        }
     }
 
     pub(super) fn all(&self) -> &[Ban] {
         &self.list
     }
 
-    pub(super) fn of(&self, uuid: &str) -> Option<&Ban> {
+    pub(super) fn of(&self, uuid: PlayerUuid) -> Option<&Ban> {
         self.list.iter().find(|ban| ban.uuid == uuid)
     }
 }
@@ -58,16 +63,17 @@ fn ends(ban: &Ban) -> String {
     }
 }
 
-fn ban_audit(ban: &Ban) -> Action {
-    Action::audit(Embed {
-        fields: vec![
-            ("Member".into(), format!("<@{}>", ban.officer)),
-            ("Player".into(), ban.player.clone()),
-            ("Reason".into(), ban.reason.clone()),
-            ("Ends".into(), ends(ban)),
-        ],
-        ..result_embed("Ban", "", GREEN)
-    })
+fn ban_audit(ban: &Ban, player: &str, approval: Approval) -> Action {
+    let mut facts = vec![
+        ("Player", OutsideText::from(player).to_string()),
+        ("By", format!("<@{}>", ban.officer)),
+        ("Reason", OutsideText::from(&ban.reason).to_string()),
+        ("Until", ends(ban)),
+    ];
+    if let Approval::By(approver) = approval {
+        facts.push(("Approved by", format!("<@{approver}>")));
+    }
+    moderation_entry("Player banned", "", GREEN, Some(ban.uuid), &facts)
 }
 
 impl Core {
@@ -76,11 +82,14 @@ impl Core {
     pub(super) fn start_ban(
         &mut self,
         arguments: &[String],
-        officer: NonZeroU64,
-        officer_name: String,
-        interaction: Interaction,
+        asker: Asker,
+        reply: Reply,
         now: Instant,
     ) -> Result<Vec<Action>, String> {
+        let (officer, reply) = match self.pass_level(&BAN, asker, arguments, reply, None) {
+            Ok(passed) => passed,
+            Err(refused) => return Ok(refused),
+        };
         let argument = |index: usize| arguments.get(index).map_or("", |text| text.trim());
         let (player, reason, duration) = (argument(0), argument(1), argument(2));
         if !commands::valid_player_name(player) {
@@ -91,163 +100,163 @@ impl Core {
         }
         let length = match duration {
             "" => None,
-            text => Some(
-                mute_sync::length(text)
-                    .ok_or("Write the duration as a number and a unit, for example 12h or 30d.")?,
-            ),
+            text => Some(durations::parse(text).ok_or(durations::UNREADABLE)?),
         };
         // A banned member gets kicked with the reason, so it must fit into the kick.
         if self.kick_line(player, reason).len() > in_game::LINE_LIMIT {
             return Err("The reason is too long.".into());
         }
-        let request = BanRequest {
+        let action = OfficerAction {
+            player: player.into(),
+            lookup: Lookup::NotLookedUp,
             reason: reason.into(),
-            length,
-            officer,
-            officer_name,
-            interaction: interaction.clone(),
+            // Admins have no rank limit.
+            rank: (officer.level < Level::Admin).then(|| RankAsked {
+                change: &RankChange::Kept,
+                named: String::new(),
+            }),
+            ..self.asked(&BAN, arguments, officer, Work::Ban { length })
         };
-        let mut actions = vec![Action::Respond {
-            interaction,
-            response: Response::Deferred { ephemeral: true },
-        }];
-        actions.extend(self.find_uuid(player, UuidUse::Ban(request), now));
-        Ok(actions)
+        Ok(self.pass_gates(action, reply, now))
+    }
+
+    pub(super) fn ban_check(&self, player: &Player) -> Result<(), String> {
+        match self.bans.of(player.uuid) {
+            Some(_) => Err(format!("{} is already banned.", player.name)),
+            None => Ok(()),
+        }
     }
 
     pub(super) fn start_unban(
         &mut self,
         player: &str,
         officer: NonZeroU64,
-        interaction: Interaction,
+        requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
-        let mut actions = vec![Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::Deferred { ephemeral: true },
-        }];
-        let purpose = UuidUse::Unban {
-            officer,
-            interaction,
-        };
-        actions.extend(self.find_uuid(player, purpose, now));
+        let (wait, requester) = requester.waits(true);
+        let mut actions: Vec<Action> = wait.into_iter().collect();
+        self.bans.finding.push(player, (officer, requester));
+        actions.extend(self.find_uuid(player, now));
         actions
     }
 
-    pub(super) fn find_uuid(
+    pub(super) fn run_ban(
         &mut self,
-        player: &str,
-        purpose: UuidUse,
+        action: OfficerAction,
+        reply: Reply,
         now: Instant,
     ) -> Vec<Action> {
-        let outcomes = self.lookups.find_uuid(player.into(), purpose, now);
-        self.lookup_outcomes(outcomes, now)
-    }
-
-    // The player is Mojang's spelling of the name.
-    pub(super) fn ban_found(
-        &mut self,
-        request: BanRequest,
-        player: &str,
-        uuid: Result<String, String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let token = request.interaction.token.clone();
-        let edit = |text: &str| {
-            vec![Action::EditResponse {
-                token: token.clone(),
-                embed: failure_embed("Ban", text),
-            }]
+        // The kick's question edits the second officer's request, so the request says first
+        // that the ban runs.
+        let (running, reply) = reply.runs_now(&action);
+        let (Work::Ban { length }, Lookup::Found(uuid)) = (action.work, action.lookup) else {
+            unreachable!("a ban runs once the player directory gave the UUID")
         };
-        let uuid = match uuid {
-            Ok(uuid) => uuid,
-            Err(text) => return edit(&text),
-        };
-        if self.bans.of(&uuid).is_some() {
-            return edit(&format!("{player} is already banned."));
-        }
         let at = self.wall_time(now);
+        let player = action.player;
+        // A player whom the member list does not show outside the guild may still be in it.
+        let in_guild = self.membership(uuid) != Membership::Outside;
         let ban = Ban {
             uuid,
-            player: player.into(),
-            reason: request.reason,
-            officer: request.officer,
+            reason: action.reason,
+            officer: action.officer.asker.id,
             at,
-            until: request.length.map(|length| at + length),
+            until: length.map(|length| at + length),
+            left_to_officer: in_guild,
         };
         let until = ban
             .until
             .map(|until| format!(" until <t:{}:f>", unix(until)))
             .unwrap_or_default();
-        let text = format!("Banned **{}**{until}. Reason: {}", ban.player, ban.reason);
-        // Without a member list, the player may still be in the guild.
-        let mut actions = if self.roster_lists(&ban.player) == Some(false) {
-            vec![Action::EditResponse {
-                token,
-                embed: result_embed("Ban", &text, GREEN),
-            }]
+        let shown = OutsideText::from(&player);
+        let text = format!(
+            "Banned **{shown}**{until}. Reason: {}",
+            OutsideText::from(&ban.reason)
+        );
+        let mut actions: Vec<Action> = running.into_iter().collect();
+        if !in_guild {
+            actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
         } else {
-            let line = self.kick_line(&ban.player, &ban.reason);
-            let kick = ModerationRequest::kick(
-                &ban.player,
-                &ban.reason,
-                line,
-                request.officer,
-                request.officer_name,
-                token,
-            );
-            let question = format!("{text}\nKick {} now?", ban.player);
-            self.confirm_later(kick, &question, request.interaction, now)
-        };
-        let audit = ban_audit(&ban);
+            let line = self.kick_line(&player, &ban.reason);
+            let level = action.officer.level;
+            let officer = action.officer;
+            let mut kick = OfficerAction::kick(&player, ban.uuid, &ban.reason, line, officer);
+            // An approved ban brings its kick along.
+            kick.approval = match action.approval {
+                Approval::By(approver) => Approval::By(approver),
+                _ => self.approval(&guild::KICK, level),
+            };
+            kick.question = Some(format!("{text}\nKick {shown} now?"));
+            actions.extend(self.pass_gates(kick, reply, now));
+        }
+        let audit = ban_audit(&ban, &player, action.approval);
+        let uuid = ban.uuid;
         self.bans.list.push(ban);
-        actions.extend([Action::SaveBans(self.bans.list.clone()), audit]);
-        actions.extend(self.redraw_panels(|area| area == Area::Bans));
+        actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
+        actions.extend(self.ban_left_queue(uuid, now));
         actions
     }
 
     pub(super) fn unban_found(
         &mut self,
         officer: NonZeroU64,
-        token: String,
-        player: &str,
-        uuid: Result<String, String>,
+        requester: Requester,
+        found: Result<Player, Unknown>,
+        now: Instant,
     ) -> Vec<Action> {
-        let found = uuid.and_then(|uuid| {
-            let index = self.bans.list.iter().position(|ban| ban.uuid == uuid);
-            index.ok_or_else(|| format!("{player} is not banned."))
-        });
+        let found = found
+            .map_err(|unknown| unknown.text().to_string())
+            .and_then(|player| {
+                let index = self
+                    .bans
+                    .list
+                    .iter()
+                    .position(|ban| ban.uuid == player.uuid);
+                index.ok_or_else(|| format!("{} is not banned.", player.name))
+            });
         let index = match found {
             Ok(index) => index,
             Err(text) => {
-                return vec![Action::EditResponse {
-                    token,
-                    embed: failure_embed("Unban", &text),
-                }];
+                let answer = CommandAnswer::on_discord(failure_card("Unban", &text)).private();
+                return self.answer(requester, answer, now);
             }
         };
-        let text = format!("Lifted the ban of **{}**.", self.bans.list[index].player);
-        let mut actions = vec![Action::EditResponse {
-            token,
-            embed: result_embed("Unban", &text, GREEN),
-        }];
+        let uuid = &self.bans.list[index].uuid;
+        let text = format!("Lifted the ban of **{}**.", self.shown_name(uuid));
+        let answer = CommandAnswer::on_discord(Card::titled("Unban", &text, GREEN)).private();
+        let mut actions = self.answer(requester, answer, now);
         actions.extend(self.lift_ban(index, officer));
-        actions.extend(self.redraw_panels(|area| area == Area::Bans));
         actions
     }
 
     pub(super) fn lift_ban(&mut self, index: usize, officer: NonZeroU64) -> Vec<Action> {
         let ban = self.bans.list.remove(index);
+        let facts = [
+            ("Player", self.shown_name(&ban.uuid).to_string()),
+            ("By", format!("<@{officer}>")),
+        ];
         vec![
-            Action::SaveBans(self.bans.list.clone()),
-            Action::audit(Embed {
-                fields: vec![
-                    ("Member".into(), format!("<@{officer}>")),
-                    ("Player".into(), ban.player),
-                ],
-                ..result_embed("Unban", "", GREEN)
-            }),
+            Action::Save(Part::Bans(self.bans.list.clone())),
+            moderation_entry("Ban lifted", "", GREEN, Some(ban.uuid), &facts),
         ]
+    }
+
+    // A player whom the bridge sees outside the guild gets a kick when a list shows them again.
+    pub(super) fn bans_outside(&mut self) -> Vec<Action> {
+        let outside: Vec<PlayerUuid> = (self.bans.list.iter())
+            .filter(|ban| ban.left_to_officer && self.membership(ban.uuid) == Membership::Outside)
+            .map(|ban| ban.uuid)
+            .collect();
+        if outside.is_empty() {
+            return vec![];
+        }
+        for ban in &mut self.bans.list {
+            if outside.contains(&ban.uuid) {
+                ban.left_to_officer = false;
+            }
+        }
+        vec![Action::Save(Part::Bans(self.bans.list.clone()))]
     }
 
     pub(super) fn expire_bans(&mut self, now: Instant) -> Vec<Action> {
@@ -260,12 +269,14 @@ impl Core {
         if ended.is_empty() {
             return vec![];
         }
-        let mut actions = vec![Action::SaveBans(self.bans.list.clone())];
+        let mut actions = vec![Action::Save(Part::Bans(self.bans.list.clone()))];
         actions.extend(ended.iter().map(|ban| {
-            let text = format!("The ban of {} ended.", ban.player);
-            Action::audit(result_embed("Ban", &text, YELLOW))
+            let facts = [
+                ("Player", self.shown_name(&ban.uuid).to_string()),
+                ("Reason", OutsideText::from(&ban.reason).to_string()),
+            ];
+            moderation_entry("Ban ended", "", YELLOW, Some(ban.uuid), &facts)
         }));
-        actions.extend(self.redraw_panels(|area| area == Area::Bans));
         actions
     }
 

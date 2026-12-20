@@ -1,16 +1,19 @@
+use std::fmt;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, Run};
-use crate::bridge::awaiting::{NO_ANSWER, Waiter};
+use crate::bridge::cards::GREEN;
 use crate::bridge::chat_line::{self, ChatLine, ListLine};
-use crate::bridge::embeds::{Embed, GREEN};
-use crate::bridge::{
-    Action, Core, ONLINE_QUERY, OnlineRequest, Requester, Response, commands, in_game,
-};
+use crate::bridge::components::grouped;
+use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::guild_reads::{Answer, GuildList, GuildRead};
+use crate::bridge::runner::NO_ANSWER;
+use crate::bridge::{Action, Card, CommandAnswer, Core, Rank, Requester, commands};
 
 pub const ONLINE: Definition = Definition {
     name: "online",
+    aliases: &[],
     title: "Online Members",
     description: "List the guild members who are online",
     level: Level::Everyone,
@@ -25,13 +28,17 @@ pub const ONLINE: Definition = Definition {
         },
         Argument {
             name: "count",
-            description: "Only the number of online members",
+            description: "Show only the count",
             max_length: 5,
             required: false,
             kind: Kind::Flag,
         },
     ],
     run: Run::Answer(online),
+    limit: None,
+    approval: None,
+    link_hint: false,
+    grantable: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[ONLINE];
@@ -44,299 +51,198 @@ fn online(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
         ..
     } = invocation;
     if !core.connections.minecraft() {
-        return core.fail_online(
-            requester,
-            "The bridge is not connected to Hypixel.",
-            false,
-            now,
-        );
+        return core.fail_online(requester, NOT_CONNECTED, now);
     }
-    let mut actions = Vec::new();
-    if let Requester::Slash(interaction, _) = &requester {
-        actions.push(Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::Deferred { ephemeral: false },
-        });
+    let (wait, requester) = requester.waits(false);
+    if core.online_asked.is_empty() {
+        core.read_in_game(OnlineRead);
     }
-    let request = core.online_request.get_or_insert_with(|| {
-        core.send_queue.push(ONLINE_QUERY);
-        core.awaiting.push(Waiter::Online, ONLINE_QUERY);
-        OnlineRequest {
-            requesters: Vec::new(),
-            list: OnlineList::default(),
-        }
-    });
-    request
-        .requesters
-        .push((requester, OnlineOptions::from_arguments(&arguments)));
-    actions
+    let asked = (requester, OnlineOptions::from_arguments(&arguments));
+    core.online_asked.push(asked);
+    wait.into_iter().collect()
 }
 
-#[derive(Debug, Default)]
-pub struct OnlineList {
-    pub groups: Vec<(String, Vec<String>)>,
-    pub online: u32,
-    pub total: u32,
+// A member who asked for the online list, and how.
+pub(in crate::bridge) type Asked = (Requester, OnlineOptions);
+
+// The read of /g online, which answers each member in `online_asked`.
+struct OnlineRead;
+
+impl GuildRead for OnlineRead {
+    fn kind(&self) -> &'static str {
+        "g online"
+    }
+
+    // A refusal is no list, so it takes its usual way as a chat line.
+    fn one_line(&self, _: &str) -> bool {
+        false
+    }
+
+    // A list line shows what it is, so the list needs no opening boundary.
+    fn opens(&self, text: &str) -> bool {
+        matches!(chat_line::parse(text), Some(ChatLine::List(_)))
+    }
+
+    fn last_line(&self, text: &str) -> bool {
+        matches!(chat_line::parse(text), Some(ChatLine::List(ListLine::End)))
+    }
+
+    fn answered(
+        self: Box<Self>,
+        core: &mut Core,
+        answer: Option<Answer>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let requesters = std::mem::take(&mut core.online_asked);
+        core.online_answered(requesters, answer, now)
+    }
 }
 
-// Names that do not fit in `room` bytes become a count, so the reply stays one line.
-pub fn online_line(list: &OnlineList, options: &OnlineOptions, room: usize) -> String {
+// Members in the game can run /g online themselves, so the game never gets the names.
+fn game_line(list: &GuildList, options: &OnlineOptions, listed_on_discord: bool) -> String {
     let groups = groups(list, options);
     if let Some(rank) = &options.rank
         && groups.is_empty()
     {
-        return nobody(rank);
+        return nobody(rank.as_str());
     }
-    if options.count {
-        return count(list, options, &groups);
+    let line = count(list, options.rank.as_ref().map(Rank::as_str), &groups);
+    if listed_on_discord && !options.count {
+        format!("{line} List sent to Discord.")
+    } else {
+        line
     }
-    let names: Vec<&str> = groups
-        .iter()
-        .flat_map(|(_, members)| members)
-        .map(|member| member.rsplit(' ').next().unwrap_or(member))
-        .collect();
-    let mut line = match &options.rank {
-        Some(rank) => format!("{rank} online:"),
-        None => format!("Online {}/{}:", list.online, list.total),
-    };
-    for (shown, name) in names.iter().enumerate() {
-        let separator = if shown == 0 { " " } else { ", " };
-        let rest = names.len() - shown - 1;
-        let more = if rest == 0 {
-            0
-        } else {
-            format!(" and {rest} more").len()
-        };
-        if line.len() + separator.len() + name.len() + more > room {
-            line.push_str(&format!(" and {} more", names.len() - shown));
-            return line;
-        }
-        line.push_str(separator);
-        line.push_str(name);
-    }
-    line
 }
 
-fn groups<'a>(list: &'a OnlineList, options: &OnlineOptions) -> Vec<&'a (String, Vec<String>)> {
+// The count option and a rank that nobody online has leave no list to send.
+fn has_list(list: &GuildList, options: &OnlineOptions) -> bool {
+    !options.count && (options.rank.is_none() || !groups(list, options).is_empty())
+}
+
+fn groups<'a>(list: &'a GuildList, options: &OnlineOptions) -> Vec<&'a (Rank, Vec<String>)> {
     list.groups
         .iter()
-        .filter(|(rank, _)| {
-            options
-                .rank
-                .as_ref()
-                .is_none_or(|wanted| rank.eq_ignore_ascii_case(wanted))
-        })
+        .filter(|(rank, _)| options.rank.as_ref().is_none_or(|wanted| rank == wanted))
         .collect()
 }
 
-fn nobody(rank: &str) -> String {
+fn nobody(rank: impl fmt::Display) -> String {
     format!("Nobody with the rank {rank} is online.")
 }
 
-fn count(list: &OnlineList, options: &OnlineOptions, groups: &[&(String, Vec<String>)]) -> String {
+fn count(
+    list: &GuildList,
+    rank: Option<impl fmt::Display>,
+    groups: &[&(Rank, Vec<String>)],
+) -> String {
     let online: usize = groups.iter().map(|(_, members)| members.len()).sum();
-    match &options.rank {
+    match rank {
         Some(rank) => format!("{online} with the rank {rank} online."),
-        None => format!("{} of {} online.", list.online, list.total),
+        None => format!(
+            "{} of {} online.",
+            counted(list.online),
+            counted(list.total)
+        ),
     }
 }
 
+// A count that the list left out shows as 0.
+fn counted(count: Option<u32>) -> u32 {
+    count.unwrap_or_default()
+}
+
 pub struct OnlineOptions {
-    pub rank: Option<String>,
+    pub rank: Option<Rank>,
     pub count: bool,
 }
 
 impl OnlineOptions {
     pub fn from_arguments(arguments: &[String]) -> Self {
         Self {
-            rank: arguments.first().filter(|rank| !rank.is_empty()).cloned(),
+            rank: arguments
+                .first()
+                .filter(|rank| !rank.is_empty())
+                .map(|rank| Rank::from(rank.as_str())),
             count: arguments.get(1).is_some_and(|count| count == "true"),
         }
     }
 }
 
-// Discord shows at most 4096 characters in an embed's description.
-const MAX_DESCRIPTION: usize = 4000;
-
-// A list too long for one embed goes over several, so a big guild never fails.
-// A linked member shows with their Discord mention, which an embed shows without a ping.
-pub fn online_embeds(
-    list: &OnlineList,
+// A list too long for one card ends with the number of members that it leaves out, as /list
+// does. A linked member shows with their Discord mention, which a card shows without a ping.
+pub fn online_card(
+    list: &GuildList,
     options: &OnlineOptions,
     discord_of: impl Fn(&str) -> Option<NonZeroU64>,
-) -> Vec<Embed> {
-    let embed = |author: Option<String>, description: String| Embed {
-        author,
-        icon_url: None,
-        color: GREEN,
-        description,
-        fields: Vec::new(),
-    };
-    let title = format!("Online Members: {} of {}", list.online, list.total);
+) -> Card {
+    let title = format!(
+        "Online Members: {} of {}",
+        counted(list.online),
+        counted(list.total)
+    );
     let groups = groups(list, options);
     if let Some(rank) = &options.rank
         && groups.is_empty()
     {
-        return vec![embed(Some(title), nobody(rank))];
+        return Card::titled(&title, &nobody(rank), GREEN);
     }
     if options.count {
-        return vec![embed(Some(title), count(list, options, &groups))];
+        return Card::titled(&title, &count(list, options.rank.as_ref(), &groups), GREEN);
     }
-    // A rank too long for one embed goes on over several lines.
-    let mut lines = Vec::new();
-    for (rank, members) in groups {
-        let mut line = format!("**{rank}**:");
-        let mut first = true;
-        for member in members {
-            let name = member.rsplit(' ').next().unwrap_or(member);
-            let shown = match discord_of(name) {
-                Some(discord) => format!("`{member}` <@{discord}>"),
-                None => format!("`{member}`"),
-            };
-            if !first && line.len() + 2 + shown.len() > MAX_DESCRIPTION {
-                lines.push(std::mem::replace(
-                    &mut line,
-                    format!("**{rank}** (continued):"),
-                ));
-                first = true;
-            }
-            line.push_str(if first { " " } else { ", " });
-            line.push_str(&shown);
-            first = false;
-        }
-        lines.push(line);
-    }
-    let mut descriptions = vec![String::new()];
-    for line in lines {
-        let current = descriptions.last_mut().expect("starts with one");
-        if !current.is_empty() && current.len() + 1 + line.len() > MAX_DESCRIPTION {
-            descriptions.push(String::new());
-        }
-        let current = descriptions.last_mut().expect("starts with one");
-        if !current.is_empty() {
-            current.push('\n');
-        }
-        current.push_str(&line);
-    }
-    descriptions
+    let shown: Vec<(String, Vec<String>)> = groups
         .into_iter()
-        .enumerate()
-        .map(|(i, description)| embed((i == 0).then(|| title.clone()), description))
-        .collect()
-}
-
-// The lines of Hypixel's /g online output, frames included.
-pub(in crate::bridge) fn is_output(line: &str) -> bool {
-    line.trim().starts_with("----------")
-        || matches!(chat_line::parse(line), Some(ChatLine::List(_)))
+        .map(|(rank, members)| {
+            let members = members.iter().map(|member| {
+                let name = member.rsplit(' ').next().unwrap_or(member);
+                match discord_of(name) {
+                    Some(discord) => format!("`{member}` <@{discord}>"),
+                    None => format!("`{member}`"),
+                }
+            });
+            (format!("**{rank}**"), members.collect())
+        })
+        .collect();
+    let text = grouped(&shown, format!("**{title}**\n").len());
+    Card::titled(&title, &text, GREEN)
 }
 
 impl Core {
-    // The online list did not come in time.
-    pub(in crate::bridge) fn online_expired(&mut self, now: Instant) -> Vec<Action> {
-        let Some(request) = self.online_request.take() else {
-            return vec![];
-        };
+    fn online_answered(
+        &mut self,
+        requesters: Vec<Asked>,
+        answer: Option<Answer>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let whole = answer.as_ref().is_some_and(Answer::whole);
+        let list = answer.map(|answer| answer.list()).unwrap_or_default();
+        if let Some(name) = &list.name {
+            self.shown_guild.name_shown(name.clone());
+        }
         let mut actions = Vec::new();
-        for (requester, _) in request.requesters {
-            actions.extend(self.fail_online(requester, NO_ANSWER, true, now));
+        for (requester, options) in requesters {
+            if !whole {
+                actions.extend(self.fail_online(requester, NO_ANSWER, now));
+                continue;
+            }
+            let card = online_card(&list, &options, |name| {
+                self.link_of_player(name).map(|link| link.discord)
+            });
+            let mut answer = CommandAnswer::new(game_line(&list, &options, true), card);
+            if has_list(&list, &options) {
+                answer = answer.listed(game_line(&list, &options, false));
+            }
+            actions.extend(self.answer(requester, answer, now));
         }
         actions
     }
 
-    pub(in crate::bridge) fn collect_online(
-        &mut self,
-        list_line: ListLine,
-        now: Instant,
-    ) -> Vec<Action> {
-        if let ListLine::Name(name) = list_line {
-            self.bridge_account.found_guild(name);
-            return vec![];
-        }
-        let Some(request) = &mut self.online_request else {
-            return vec![];
-        };
-        let list = &mut request.list;
-        match list_line {
-            // Kept above, whether or not a list was asked for.
-            ListLine::Name(_) => {}
-            ListLine::Rank(rank) => list.groups.push((rank, Vec::new())),
-            ListLine::Members(members) => {
-                if let Some((_, group)) = list.groups.last_mut() {
-                    group.extend(members);
-                }
-            }
-            ListLine::Total(total) => list.total = total,
-            ListLine::Online(online) => list.online = online,
-            ListLine::End => {
-                let request = self
-                    .online_request
-                    .take()
-                    .expect("the request is still pending");
-                self.awaiting.done(Waiter::Online);
-                let mut actions = Vec::new();
-                for (requester, options) in request.requesters {
-                    actions.extend(match requester {
-                        Requester::Game(chat) => {
-                            let line =
-                                online_line(&request.list, &options, in_game::line_room(chat));
-                            self.reply_in_game(chat, line, now)
-                        }
-                        Requester::Slash(interaction, chat) => {
-                            if let Some(chat) = chat {
-                                let line =
-                                    online_line(&request.list, &options, in_game::line_room(chat));
-                                self.answer_in_game(Some(chat), line);
-                            }
-                            let links = &self.links;
-                            let mut embeds = online_embeds(&request.list, &options, |name| {
-                                links.of_player(name).map(|link| link.discord)
-                            })
-                            .into_iter();
-                            let first = embeds.next().expect("one embed at least");
-                            std::iter::once(Action::EditResponse {
-                                token: interaction.token.clone(),
-                                embed: first,
-                            })
-                            .chain(embeds.map(|embed| Action::FollowUp {
-                                token: interaction.token.clone(),
-                                embed,
-                            }))
-                            .collect()
-                        }
-                    });
-                }
-                return actions;
-            }
-        }
-        vec![]
-    }
-
-    // A deferred slash command already has its first response, so the answer edits it.
     pub(in crate::bridge) fn fail_online(
         &mut self,
         requester: Requester,
         text: &str,
-        deferred: bool,
         now: Instant,
     ) -> Vec<Action> {
-        let embed = commands::failure_embed(ONLINE.title, text);
-        if let Requester::Slash(_, chat) = &requester {
-            self.answer_in_game(*chat, text.into());
-        }
-        match requester {
-            Requester::Game(chat) => self.reply_in_game(chat, text.into(), now),
-            Requester::Slash(interaction, _) if deferred => vec![Action::EditResponse {
-                token: interaction.token,
-                embed,
-            }],
-            Requester::Slash(interaction, _) => vec![Action::Respond {
-                interaction,
-                response: Response::Embed {
-                    embed,
-                    ephemeral: false,
-                },
-            }],
-        }
+        let card = commands::failure_card(ONLINE.title, text);
+        self.answer(requester, CommandAnswer::new(text.into(), card), now)
     }
 }

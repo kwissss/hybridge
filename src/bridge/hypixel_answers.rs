@@ -1,0 +1,57 @@
+use std::time::Instant;
+
+use super::cards::{RED, alert};
+use super::commands::level::skyblock_level;
+use super::lookup_answers::needed;
+use super::lookups::{Answer, Outcome, Question};
+use super::{Action, AlertKind, Core};
+
+impl Core {
+    // A feature keeps its entry in its own state first, because a cached answer comes at once.
+    pub(super) fn ask_hypixel(&mut self, question: Question, now: Instant) -> Vec<Action> {
+        let outcomes = self.lookups.ask(question, now);
+        self.hypixel_outcomes(outcomes, now)
+    }
+
+    pub(super) fn hypixel_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for outcome in outcomes {
+            match outcome {
+                Outcome::Fetch(fetch) => actions.extend(self.fetch(fetch, now)),
+                Outcome::Alert(text) => {
+                    actions.push(Action::alert(AlertKind::ApiKeyRefused, alert(text, RED)));
+                }
+                Outcome::Answer(answer) => actions.extend(self.hypixel_answered(answer, now)),
+            }
+        }
+        actions
+    }
+
+    // Each feature takes the entries that waited for the answer from its own state.
+    fn hypixel_answered(&mut self, answer: Answer, now: Instant) -> Vec<Action> {
+        match answer {
+            Answer::Profile(uuid, profile) => {
+                let mut actions = self.lookup_answered(uuid, &profile, now);
+                for player in self.joining.asking.collect(uuid) {
+                    let level =
+                        needed(&profile, &player).map(|found| skyblock_level(&found.member));
+                    actions.extend(self.join_level_found(&player, uuid, level, now));
+                }
+                for (player, check) in self.join_cards.asking.collect(uuid) {
+                    let level =
+                        needed(&profile, &player).map(|found| skyblock_level(&found.member));
+                    actions.extend(self.join_request(&player, check, Some(level), now));
+                }
+                self.rank_level_found(uuid, &profile, now);
+                actions
+            }
+            Answer::DiscordName(uuid, named) => {
+                let mut actions = self.profile_link_answered(uuid, &named, now);
+                actions.extend(self.profile_name_read(uuid, &named, now));
+                actions.extend(self.auto_link_answered(uuid, named, now));
+                actions
+            }
+            Answer::Guild(guild) => self.guild_data_read(guild, now),
+        }
+    }
+}

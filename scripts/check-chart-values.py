@@ -15,8 +15,16 @@ cases = [
         [*secret, "persistence.enabled=false", "persistence.existingClaim=keep"],
         "existingClaim",
     ),
-    ("the token as a plain value", [*secret, "env.HYBRIDGE__DISCORD__TOKEN=x"], "HYBRIDGE__DISCORD__TOKEN"),
-    ("a variable that is no setting", [*secret, "env.DISCORD_TOKEN=x"], "DISCORD_TOKEN"),
+    (
+        "the token as a plain value",
+        [*secret, "env.HYBRIDGE__DISCORD__TOKEN=x"],
+        "HYBRIDGE__DISCORD__TOKEN",
+    ),
+    (
+        "a variable that is no setting",
+        [*secret, "env.DISCORD_TOKEN=x"],
+        "DISCORD_TOKEN",
+    ),
     ("metrics on the health port", [*secret, "metrics.port=8080"], "port"),
     (
         "an incomplete data source",

@@ -2,6 +2,9 @@ services:
   hybridge:
     image: ghcr.io/kwissss/hybridge:0.1
     restart: unless-stopped
+    # The stop waits for the offline notice, the queued writes, and the telemetry flush, up
+    # to 32 seconds, and Docker kills the process after 10 seconds by default.
+    stop_grace_period: 40s
     user: "65532:65532"
     read_only: true
     cap_drop: [ALL]
@@ -12,6 +15,9 @@ services:
       - discord-token
     volumes:
       - config:/config
+    # SQLite writes temporary files for large sorts, and the root filesystem is read-only.
+    tmpfs:
+      - /tmp
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:9090:9090"

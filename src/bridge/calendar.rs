@@ -1,0 +1,52 @@
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use super::cards::unix;
+
+// The dates are counted in years that start in March, so that the leap day comes last, as in
+// Howard Hinnant's civil calendar algorithms.
+const DAY: u64 = 86_400;
+// Days from 0000-03-01 to 1970-01-01.
+const TO_EPOCH: u64 = 719_468;
+// Days in 400 years.
+const ERA: u64 = 146_097;
+
+pub(super) fn is_leap(year: u64) -> bool {
+    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+}
+
+pub(super) fn days_in_month(year: u64, month: u64) -> u64 {
+    match month {
+        2 if is_leap(year) => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    }
+}
+
+// Year, month, and day.
+pub(super) fn date(time: SystemTime) -> (u64, u64, u64) {
+    let days = unix(time) / DAY + TO_EPOCH;
+    let (era, day_of_era) = (days / ERA, days % ERA);
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_from_march = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_from_march + 2) / 5 + 1;
+    let month = if month_from_march < 10 {
+        month_from_march + 3
+    } else {
+        month_from_march - 9
+    };
+    let year = era * 400 + year_of_era + u64::from(month <= 2);
+    (year, month, day)
+}
+
+// The start of a valid date from 1970 on, in UTC.
+pub(super) fn midnight(year: u64, month: u64, day: u64) -> SystemTime {
+    let year = if month <= 2 { year - 1 } else { year };
+    let (era, year_of_era) = (year / 400, year % 400);
+    let day_of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days = era * ERA + day_of_era - TO_EPOCH;
+    UNIX_EPOCH + Duration::from_secs(days * DAY)
+}

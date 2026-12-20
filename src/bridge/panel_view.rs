@@ -1,17 +1,20 @@
 use std::num::NonZeroU64;
 
-use super::Core;
+use super::answer_style::plural;
+use super::cards::{YELLOW, unix};
 use super::commands::Level;
-use super::embeds::unix;
+use super::components::Parts;
+use super::disabled::notice;
 use super::lookups::KeyState;
 use super::panel::Change;
-use super::panel_pages::{Area, Control};
-use super::setting::{Key, describe};
+use super::panel_pages::{Area, Blocks, Control, Page};
+use super::setting::{Key, SettingValue, describe};
+use super::{Chat, Core, Mark};
 
-// Discord allows 40 components in a message, and a section with its button takes 3.
-pub(super) const SHOWN: usize = 8;
-const BLURPLE: u32 = 0x5865F2;
+pub(super) const BLURPLE: u32 = 0x5865F2;
 const GREY: u32 = 0x4F545C;
+// The closed panel's button. It names no panel, so it still opens one after a restart.
+pub(super) const REOPEN: &str = "cfg:reopen";
 
 // A settings panel in the shape of Discord's layout components, which the adapter draws.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,7 +25,7 @@ pub struct Panel {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Block {
-    // The title and status, beside the bot's avatar.
+    // A title beside a picture, such as the overview's title beside the Discord server's icon.
     Header {
         text: String,
         avatar: Option<String>,
@@ -44,10 +47,12 @@ pub struct PanelButton {
     pub id: String,
     pub label: String,
     pub style: Style,
+    pub disabled: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Style {
+    Primary,
     Secondary,
     Success,
     Danger,
@@ -68,36 +73,46 @@ pub enum Select {
     },
     Choice {
         id: String,
+        placeholder: String,
         // Label and value of each option.
         options: Vec<(String, String)>,
         selected: String,
     },
+    // A menu of the Discord server's members.
+    Member {
+        id: String,
+        placeholder: String,
+    },
 }
+
+pub(super) static OVERVIEW: Page = Page::new(
+    "overview",
+    Level::Officer,
+    Blocks::Own(|core, panel, level| core.overview(panel, level).into()),
+);
 
 pub fn closed(changes: &[String]) -> Panel {
     let text = if changes.is_empty() {
-        "### ⚙️ Settings panel closed\nNo settings changed in it.".to_string()
+        "### Settings panel closed\nNothing changed.".to_string()
     } else {
         let lines: Vec<String> = changes.iter().map(|line| format!("- {line}")).collect();
         format!(
-            "### ⚙️ Settings panel closed\n{} changed in it:\n{}",
-            plural(changes.len(), "setting"),
+            "### Settings panel closed\n{} changed:\n{}",
+            plural(changes.len() as u64, "setting"),
             lines.join("\n")
         )
     };
     Panel {
         color: GREY,
-        blocks: vec![Block::Text(format!(
-            "{text}\n-# Run `/config` to open it again."
-        ))],
-    }
-}
-
-fn plural(count: usize, noun: &str) -> String {
-    if count == 1 {
-        format!("1 {noun}")
-    } else {
-        format!("{count} {noun}s")
+        blocks: vec![
+            Block::Text(text),
+            Block::Buttons(vec![PanelButton {
+                id: REOPEN.into(),
+                label: "Open again".into(),
+                style: Style::Secondary,
+                disabled: false,
+            }]),
+        ],
     }
 }
 
@@ -111,232 +126,194 @@ pub(super) fn button(
         id: control.id(panel),
         label: label.into(),
         style,
+        disabled: false,
     }
+}
+
+// A button of the page's own controls.
+pub(super) fn page_button(
+    panel: NonZeroU64,
+    area: Area,
+    action: &str,
+    label: &str,
+    style: Style,
+) -> PanelButton {
+    button(panel, Control::Page(area, action.into()), label, style)
 }
 
 impl Core {
     pub(super) fn panel_view(&self, panel: NonZeroU64, area: Area, level: Level) -> Panel {
-        let blocks = match area {
-            Area::Overview => self.overview(panel, level),
-            _ => {
-                let mut blocks = self.area_page(panel, area, level);
-                blocks.push(Block::Divider { big: true });
-                let mut row = vec![button(
-                    panel,
-                    Control::Area(Area::Overview),
-                    "Back",
-                    Style::Secondary,
-                )];
-                if area
-                    .keys()
-                    .iter()
-                    .any(|&key| self.locked(key).is_none() && self.value(key).is_some())
-                {
-                    row.push(button(
-                        panel,
-                        Control::Reset(area),
-                        "Reset to defaults",
-                        Style::Danger,
-                    ));
-                }
-                blocks.push(Block::Buttons(row));
-                blocks
+        let parts = match area.page().blocks {
+            Blocks::Settings(heading) => {
+                let mut parts = Parts::from(vec![
+                    Block::Text(heading.into()),
+                    Block::Divider { big: false },
+                ]);
+                parts.settings(self.setting_fields(panel, area));
+                parts
             }
+            Blocks::Topic(heading) => {
+                let mut parts = Parts::from(vec![
+                    Block::Text(heading(self)),
+                    Block::Divider { big: false },
+                ]);
+                parts.extend(self.sub_page_sections(panel, area, level));
+                parts
+            }
+            Blocks::Own(blocks) => blocks(self, panel, level),
         };
+        // The overview is the panel's home, with no way back.
+        if area == Area::Overview {
+            let attention = self.not_relaying().is_some() || !self.problems().is_empty();
+            return Panel {
+                color: if attention { YELLOW } else { BLURPLE },
+                blocks: parts.laid_out(None, Vec::new(), &[]),
+            };
+        }
+        let attention = self.disabled().iter().any(|disabled| disabled.area == area);
+        let top = self.disabled_on_top(panel, area, parts.disabled());
+        let mut bottom = vec![Block::Divider { big: true }];
+        bottom.extend(self.bottom_row(panel, area));
+        // The list keeps room for the question of a pressed Reset to defaults, the bottom row's
+        // largest form, so the question never takes the page over Discord's limit.
+        let mut largest = vec![Block::Divider { big: true }];
+        largest.extend(reset_question(panel, area));
         Panel {
-            color: BLURPLE,
-            blocks,
+            color: if attention { YELLOW } else { BLURPLE },
+            blocks: parts.laid_out(top, bottom, &largest),
         }
     }
 
-    // A value for the overview, with a lock when the environment sets it.
-    fn shown(&self, key: Key) -> String {
-        let value = self.settings.get(key).describe(key);
-        if self.locked(key).is_some() {
+    // Back, and Reset to defaults while the page shows its settings and one is changed, or the
+    // question of a pressed Reset to defaults.
+    fn bottom_row(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
+        if self.panels.asks_reset(panel) {
+            return reset_question(panel, area);
+        }
+        let inside = (area.page().back)(self, panel);
+        let back = inside.clone().unwrap_or(Control::Area(area.parent()));
+        let mut row = vec![button(panel, back, "Back", Style::Secondary)];
+        row.extend((area.page().buttons)(self, panel));
+        // A view inside the page, such as a list to check, shows none of the page's settings.
+        if inside.is_none()
+            && area.keys().iter().any(|&key| {
+                self.settings.locked(key).is_none() && key.stored(&self.settings.get(key)).is_some()
+            })
+        {
+            row.push(button(
+                panel,
+                Control::Reset(area),
+                "Reset to defaults",
+                Style::Danger,
+            ));
+        }
+        vec![Block::Buttons(row)]
+    }
+
+    // A value for a page's section, with a lock when the environment sets it.
+    pub(super) fn shown(&self, key: Key) -> String {
+        let value = self.settings.get(key).describe();
+        if self.settings.locked(key).is_some() {
             format!("{value} 🔒")
         } else {
             value
         }
     }
 
-    fn status(&self) -> String {
-        let mut lines = Vec::new();
-        lines.push(match self.settings.guild_channel {
-            None => "⏸️ Not relaying: no guild chat channel is set".to_string(),
-            Some(_) if !self.connections.minecraft() => {
-                "⏸️ Not relaying: not connected to Hypixel".into()
-            }
-            Some(_) => "✅ Relaying guild chat".into(),
-        });
-        let Some(access) = &self.panels.access else {
-            return lines.join("\n");
+    // The Hypixel connection and the relay, one line each.
+    pub(super) fn status_lines(&self) -> String {
+        let online = self.mark(Mark::Online);
+        let hypixel = match (self.connections.minecraft(), self.bridge_account.name()) {
+            (true, Some(name)) => format!("-# {online} Connected to Hypixel as {name}"),
+            (true, None) => format!("-# {online} Connected to Hypixel"),
+            (false, _) => format!("{} Not connected to Hypixel", self.mark(Mark::Disconnected)),
         };
-        let roles = &self.settings.roles;
-        let channels = [
-            self.settings.guild_channel,
-            self.settings.officer_channel,
-            self.settings.log_channel,
-            self.settings.notification_channel,
-        ];
-        for channel in channels.into_iter().flatten() {
-            if access.channels.get(&channel) == Some(&false) {
-                lines.push(format!("⚠️ The bot cannot view or post in <#{channel}>"));
+        let relay = match (self.not_relaying(), self.settings.guild_channel()) {
+            (None, Some(channel)) => format!("-# {online} Guild chat goes to <#{channel}>"),
+            (reason, _) => {
+                let disconnected = self.mark(Mark::Disconnected);
+                format!("{disconnected} {}", reason.unwrap_or_default())
             }
-        }
-        let synced: Vec<NonZeroU64> = roles.managed().collect();
-        if !synced.is_empty() && !access.manage_roles {
-            lines.push("⚠️ Role sync needs the **Manage Roles** permission".into());
-        }
-        for role in synced {
-            if access
-                .role_positions
-                .get(&role)
-                .is_some_and(|&position| position >= access.top_role)
-            {
-                lines.push(format!("⚠️ Move the bot's role above <@&{role}>"));
-            }
-        }
-        if roles.nicknames && !access.manage_nicknames {
-            lines.push("⚠️ Nickname sync needs the **Manage Nicknames** permission".into());
-        }
-        lines.join("\n")
+        };
+        format!("{hypixel}\n{relay}")
     }
 
-    // An officer sees only the guild pages, which come after the settings.
+    // The problems under their heading, or nothing without a problem.
+    pub(super) fn needs_attention(&self) -> Option<String> {
+        let problems = self.problems();
+        let lines: Vec<String> = problems.iter().map(|line| format!("↳ {line}")).collect();
+        let warning = self.mark(Mark::Warning);
+        (!problems.is_empty())
+            .then(|| format!("**{warning} NEEDS ATTENTION**\n{}", lines.join("\n")))
+    }
+
+    pub(super) fn not_relaying(&self) -> Option<&'static str> {
+        match self.settings.guild_channel() {
+            None => Some("Guild chat is off: no guild channel is set"),
+            Some(_) if !self.connections.minecraft() => {
+                Some("Guild chat is off: not connected to Hypixel")
+            }
+            Some(_) if self.bridge_channel(Chat::Guild).is_none() => Some("Guild chat is off"),
+            Some(_) => None,
+        }
+    }
+
+    // The disabled features, the ladder ranks out of the rank reach, and the roles above the
+    // bot's.
+    pub(super) fn problems(&self) -> Vec<String> {
+        let mut lines = self.disabled_lines();
+        if self.settings.auto_ranks() {
+            lines.extend(self.out_of_reach(&self.auto_ranks.rules));
+        }
+        for role in self.access().roles_above_bot() {
+            let warning = self.mark(Mark::Warning);
+            lines.push(notice(
+                &warning,
+                "Move the bot's role",
+                &format!("above <@&{role}>."),
+            ));
+        }
+        lines
+    }
+
+    // The status, then a section for each topic that the member can open.
     fn overview(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
-        let edit = |area: Area| button(panel, Control::Area(area), "Edit", Style::Secondary);
+        let mut status = self.setup_checklist(panel, level);
+        if status.is_empty() {
+            status.push(Block::Text(self.status_lines()));
+        }
         let mut blocks = vec![
             Block::Header {
-                text: format!("## ⚙️ Hybridge settings\n{}", self.status()),
-                avatar: self
-                    .panels
-                    .access
-                    .as_ref()
-                    .and_then(|access| access.avatar.clone()),
+                text: self.overview_title(),
+                avatar: self.access().icon(),
             },
-            Block::Divider { big: true },
+            Block::Divider { big: false },
         ];
-        if level == Level::Admin {
-            blocks.extend(self.settings_sections(panel));
+        blocks.extend(status);
+        blocks.push(Block::Divider { big: false });
+        let recommended = self.recommended(panel, level);
+        if !recommended.is_empty() {
+            blocks.extend(recommended);
             blocks.push(Block::Divider { big: false });
         }
-        blocks.extend([
-            Block::Section {
-                text: "### 📝 MOTD\nThe guild's message of the day".into(),
-                button: edit(Area::Motd),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text:
-                    "### 👥 Members\nThe guild's members, when each was last seen, and their links"
-                        .into(),
-                button: edit(Area::Members),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: match self.bans.all().len() {
-                    0 => "### 🚫 Bans\nNo player is banned".into(),
-                    count => format!("### 🚫 Bans\n{}", plural(count, "banned player")),
-                },
-                button: edit(Area::Bans),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 🚪 Joining\nAuto-accept {}",
-                    self.shown(Key::AutoAccept)
-                ),
-                button: edit(Area::Joining),
-            },
-            Block::Divider { big: true },
-        ]);
-        if level == Level::Admin {
-            blocks.push(Block::Text(self.history_text()));
+        if let Some(problems) = self.needs_attention() {
+            blocks.extend([Block::Text(problems), Block::Divider { big: false }]);
+        }
+        blocks.extend(self.sub_page_sections(panel, Area::Overview, level));
+        blocks.push(Block::Divider { big: true });
+        if level == Level::Admin
+            && let Some(change) = self.panels.history.first()
+        {
+            blocks.push(Block::Text(format!(
+                "-# Last change by <@{}> · <t:{}:R>",
+                change.member,
+                unix(change.at)
+            )));
         }
         blocks
     }
 
-    fn settings_sections(&self, panel: NonZeroU64) -> Vec<Block> {
-        let edit = |area: Area| button(panel, Control::Area(area), "Edit", Style::Secondary);
-        let ranks = self.roster_ranks();
-        let rank_count = if ranks.is_empty() {
-            format!("{} set", self.settings.roles.ranks.len())
-        } else {
-            let set = ranks
-                .iter()
-                .filter(|rank| {
-                    self.settings
-                        .roles
-                        .ranks
-                        .iter()
-                        .any(|(name, _)| name == *rank)
-                })
-                .count();
-            format!("{set} of {}", ranks.len())
-        };
-        vec![
-            Block::Section {
-                text: format!(
-                    "### 💬 Channels\nGuild {} · Officer {}\nLog {} · Notifications {}",
-                    self.shown(Key::GuildChannel),
-                    self.shown(Key::OfficerChannel),
-                    self.shown(Key::LogChannel),
-                    self.shown(Key::NotificationChannel),
-                ),
-                button: edit(Area::Channels),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 🛡️ Access\nOfficers {} · Admins {}",
-                    self.shown(Key::OfficerRoles),
-                    self.shown(Key::AdminRoles),
-                ),
-                button: edit(Area::Access),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 🎭 Role sync\nVerified {} · Guild member {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
-                    self.shown(Key::VerifiedRole),
-                    self.shown(Key::GuildMemberRole),
-                    self.shown(Key::SyncNicknames),
-                    self.shown(Key::AutoLink),
-                ),
-                button: edit(Area::Roles),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 📨 Relay\nPrefix {} · Links {} · Filtered {}",
-                    self.shown(Key::Prefix),
-                    self.shown(Key::LinkEncoder),
-                    self.shown(Key::FilteredWords),
-                ),
-                button: edit(Area::Relay),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!(
-                    "### 📣 Guild notifications\nPosting {}",
-                    self.shown(Key::Notifications)
-                ),
-                button: edit(Area::Notifications),
-            },
-            Block::Divider { big: false },
-            Block::Section {
-                text: format!("### 🔑 Hypixel\nAPI key {}", self.key_status()),
-                button: button(
-                    panel,
-                    Control::Area(Area::Hypixel),
-                    "Details",
-                    Style::Secondary,
-                ),
-            },
-        ]
-    }
-
-    fn history_text(&self) -> String {
+    pub(super) fn history_text(&self) -> String {
         if self.panels.history.is_empty() {
             return "-# **Recent changes**\n-# None yet.".into();
         }
@@ -345,7 +322,7 @@ impl Core {
     }
 
     pub(super) fn key_status(&self) -> &'static str {
-        if !self.settings.lookups {
+        if !self.settings.lookups() {
             return "not set";
         }
         match self.lookups.key {
@@ -356,16 +333,34 @@ impl Core {
     }
 }
 
+fn reset_question(panel: NonZeroU64, area: Area) -> Vec<Block> {
+    vec![
+        Block::Text("Reset all settings on this page?".into()),
+        Block::Buttons(vec![
+            button(panel, Control::ConfirmReset(area), "Reset", Style::Danger),
+            button(
+                panel,
+                Control::CancelReset(area),
+                "Cancel",
+                Style::Secondary,
+            ),
+        ]),
+    ]
+}
+
 fn history_line(change: &Change) -> String {
     let when = unix(change.at);
     let what = match Key::from_name(&change.setting) {
-        Some(Key::FilteredWords) => "changed the filtered words".into(),
+        // The words stay out of the history.
+        Some(key) if matches!(key.default_value(), SettingValue::Words(_)) => {
+            format!("changed the {}", key.label())
+        }
         Some(key) => format!(
             "set the {} to {}",
             key.label(),
             describe(key, change.new.as_deref())
         ),
-        None => format!("changed {}", change.setting),
+        None => format!("changed the {}", change.setting),
     };
     format!("-# <@{}> {what} · <t:{when}:R>", change.member)
 }

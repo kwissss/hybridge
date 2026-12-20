@@ -1,0 +1,120 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 5793266,
+    "components": [
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "## Bob\nRank **Guild Master**\nNot linked"
+          }
+        ],
+        "accessory": {
+          "type": 11,
+          "media": {
+            "url": "https://nmsr.nickac.dev/face/b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0?width=128"
+          }
+        }
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "🚫 **Banned**, ends <t:1800000000:R>\n-# griefing · by <@8>"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:members:act:promote:901",
+            "disabled": true,
+            "label": "⬆️ Promote",
+            "style": 2
+          },
+          {
+            "type": 2,
+            "custom_id": "cfg:900:members:act:demote:901",
+            "disabled": true,
+            "label": "⬇️ Demote",
+            "style": 2
+          },
+          {
+            "type": 2,
+            "custom_id": "cfg:900:members:act:setrank:901",
+            "disabled": true,
+            "label": "🎖️ Set rank",
+            "style": 2
+          },
+          {
+            "type": 2,
+            "custom_id": "cfg:900:members:act:mute:901",
+            "disabled": true,
+            "label": "🔇 Mute",
+            "style": 2
+          },
+          {
+            "type": 2,
+            "custom_id": "cfg:900:members:act:unmute:901",
+            "disabled": true,
+            "label": "🔊 Unmute",
+            "style": 2
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:members:act:kick:901",
+            "disabled": true,
+            "label": "👢 Kick",
+            "style": 4
+          },
+          {
+            "type": 2,
+            "custom_id": "cfg:900:members:act:ban:901",
+            "disabled": true,
+            "label": "🔨 Ban",
+            "style": 4
+          }
+        ]
+      },
+      {
+        "type": 10,
+        "content": "-# You need an officer role for the grey buttons. Their rank is too high for the bridge account."
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 2
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:members:back",
+            "label": "Back",
+            "style": 2
+          }
+        ]
+      }
+    ]
+  }
+]

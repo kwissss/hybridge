@@ -1,0 +1,305 @@
+use std::future::IntoFuture;
+use std::sync::Arc;
+use std::time::Duration;
+
+use azalea::auth::cache::ExpiringValue;
+use azalea::auth::{self, AccessTokenResponse, GetMicrosoftAuthTokenError};
+use azalea::prelude::Account;
+use tokio::sync::{Mutex, mpsc, watch};
+use tracing::field::Empty;
+use tracing::instrument::Instrumented;
+use tracing::{Instrument, Span, info, info_span, warn};
+
+use crate::bridge::Event;
+use crate::store::Store;
+use crate::telemetry::LOGIN_CODE;
+
+// azalea refreshes the Microsoft token only in memory, so the cache needs its own refresh.
+const TOKEN_REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
+// reqwest has no timeout by default, so a stalled login would never reach the retry.
+const LOGIN_TIMEOUT: Duration = Duration::from_secs(30);
+
+pub(crate) fn login_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(LOGIN_TIMEOUT)
+        .build()
+        .expect("the HTTP client has a valid configuration")
+}
+
+pub(crate) enum LoginError {
+    // Nobody logged in with the login code before it expired.
+    Expired,
+    // The step names the failure on the trace.
+    Failed { step: &'static str, problem: String },
+    Stopped,
+}
+
+// A span exports only when it ends, so the stop ends a login that waits, for up to 15 minutes,
+// before the telemetry flushes. Otherwise the trace loses the login's span.
+#[derive(Clone)]
+pub struct LoginStop {
+    stopping: watch::Sender<bool>,
+    running: Arc<Mutex<()>>,
+}
+
+impl LoginStop {
+    pub fn new() -> Self {
+        Self {
+            stopping: watch::Sender::new(false),
+            running: Arc::default(),
+        }
+    }
+
+    // Returns once no login runs.
+    pub async fn stop(&self) {
+        self.stopping.send_replace(true);
+        let _ = self.running.lock().await;
+    }
+}
+
+pub(crate) async fn login(
+    http: &reqwest::Client,
+    events: &mpsc::Sender<Event>,
+    store: &Store,
+    stop: &LoginStop,
+) -> Result<Account, LoginError> {
+    // The span ends before the stop can go on.
+    let _running = stop.running.lock().await;
+    let mut stopping = stop.stopping.subscribe();
+    async {
+        let result = tokio::select! {
+            result = log_in(http, events, store) => result,
+            _ = stopping.wait_for(|stopping| *stopping) => Err(LoginError::Stopped),
+        };
+        match &result {
+            Ok(_) => ended(Ended::LoggedIn),
+            Err(LoginError::Expired) => ended(Ended::Expired),
+            Err(LoginError::Failed { step, .. }) => ended(Ended::Failed(step)),
+            Err(LoginError::Stopped) => ended(Ended::Stopped),
+        }
+        result
+    }
+    .instrument(login_span())
+    .await
+}
+
+async fn log_in(
+    http: &reqwest::Client,
+    events: &mpsc::Sender<Event>,
+    store: &Store,
+) -> Result<Account, LoginError> {
+    let token = microsoft_token(http, events, store).await?;
+    let step = "with_microsoft_access_token";
+    // azalea sends these requests with a client of its own, which has no timeout.
+    tokio::time::timeout(
+        LOGIN_TIMEOUT,
+        azalea_call(step, Account::with_microsoft_access_token(token)),
+    )
+    .await
+    .map_err(|_| LoginError::Failed {
+        step: "timeout",
+        problem: "The Minecraft login timed out".into(),
+    })?
+    .map_err(|err| LoginError::Failed {
+        step,
+        problem: format!("The Minecraft login failed: {err}"),
+    })
+}
+
+// A login or a refresh of the cached token. The trace export drops azalea's spans, so each call
+// to azalea gets a span of Hybridge's own, and azalea's logs show as its events.
+fn login_span() -> Span {
+    info_span!(
+        "microsoft_login",
+        hybridge.login.outcome = Empty,
+        error.type = Empty,
+        otel.status_code = Empty,
+    )
+}
+
+fn azalea_call<F: IntoFuture>(name: &'static str, call: F) -> Instrumented<F::IntoFuture> {
+    call.into_future()
+        .instrument(info_span!("azalea_call", otel.name = name))
+}
+
+// How a login or a refresh ended, which its span records.
+enum Ended {
+    LoggedIn,
+    Expired,
+    Refreshed,
+    Stopped,
+    // The step that failed.
+    Failed(&'static str),
+}
+
+fn ended(outcome: Ended) {
+    let span = Span::current();
+    let outcome = match outcome {
+        Ended::LoggedIn => "logged_in",
+        Ended::Expired => "expired",
+        Ended::Refreshed => "refreshed",
+        Ended::Stopped => "stopped",
+        Ended::Failed(step) => {
+            span.record("error.type", step);
+            span.record("otel.status_code", "error");
+            "failed"
+        }
+    };
+    span.record("hybridge.login.outcome", outcome);
+}
+
+pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
+    let http = login_client();
+    loop {
+        tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
+        let Some(stored) = blocking(&store, Store::microsoft_token).await else {
+            continue;
+        };
+        let Some(cached) = parse_token_cache(&stored).filter(ExpiringValue::is_expired) else {
+            continue;
+        };
+        let step = "refresh_ms_auth_token";
+        let refresh = auth::refresh_ms_auth_token(&http, &cached.data.refresh_token, None, None);
+        async {
+            match azalea_call(step, refresh).await {
+                Ok(fresh) => {
+                    let fresh = token_json(&fresh);
+                    blocking(&store, move |store| {
+                        store.replace_microsoft_token(&stored, &fresh);
+                    })
+                    .await;
+                    ended(Ended::Refreshed);
+                }
+                Err(err) => {
+                    warn!(error = %err, "cannot refresh the cached Microsoft token");
+                    ended(Ended::Failed(step));
+                    let problem = format!(
+                        "Cannot refresh the cached Microsoft token, so the next start may need a new login: {err}"
+                    );
+                    let _ = events.send(Event::Problem(problem)).await;
+                }
+            }
+        }
+        .instrument(login_span())
+        .await;
+    }
+}
+
+// azalea's own login flow prints the device code as plain text, so this flow logs it as JSON
+// and sends it to the log channel instead.
+async fn microsoft_token(
+    http: &reqwest::Client,
+    events: &mpsc::Sender<Event>,
+    store: &Store,
+) -> Result<ExpiringValue<AccessTokenResponse>, LoginError> {
+    if let Some(cached) = read_token_cache(store).await {
+        if !cached.is_expired() {
+            return Ok(cached);
+        }
+        let refresh = auth::refresh_ms_auth_token(http, &cached.data.refresh_token, None, None);
+        match azalea_call("refresh_ms_auth_token", refresh).await {
+            Ok(fresh) => {
+                write_token_cache(store, &fresh).await;
+                return Ok(fresh);
+            }
+            Err(err) => {
+                warn!(error = %err, "cannot refresh the Microsoft token, starting a new login")
+            }
+        }
+    }
+    let step = "get_ms_link_code";
+    let code = azalea_call(step, auth::get_ms_link_code(http, None, None))
+        .await
+        .map_err(|err| microsoft_failed(step, err))?;
+    let link = format!("{}?otc={}", code.verification_uri, code.user_code);
+    info!(
+        target: LOGIN_CODE,
+        link,
+        verification_uri = code.verification_uri,
+        user_code = code.user_code,
+        "Microsoft login: open the link and log in with the bridge account"
+    );
+    let _ = events.send(Event::LoginPrompt(link)).await;
+    let token = azalea_call(AUTH_TOKEN_STEP, auth::get_ms_auth_token(http, code, None))
+        .await
+        .map_err(auth_token_failed)?;
+    write_token_cache(store, &token).await;
+    Ok(token)
+}
+
+const AUTH_TOKEN_STEP: &str = "get_ms_auth_token";
+
+// azalea gives up waiting for the login once the login code expires.
+pub(crate) fn auth_token_failed(err: GetMicrosoftAuthTokenError) -> LoginError {
+    match err {
+        GetMicrosoftAuthTokenError::Timeout => LoginError::Expired,
+        err => microsoft_failed(AUTH_TOKEN_STEP, err),
+    }
+}
+
+fn microsoft_failed(step: &'static str, err: GetMicrosoftAuthTokenError) -> LoginError {
+    LoginError::Failed {
+        step,
+        problem: format!("The Microsoft login failed: {err}"),
+    }
+}
+
+async fn read_token_cache(store: &Store) -> Option<ExpiringValue<AccessTokenResponse>> {
+    parse_token_cache(&blocking(store, Store::microsoft_token).await?)
+}
+
+fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>> {
+    serde_json::from_str(stored)
+        .inspect_err(|err| warn!(error = %err, "ignoring an unreadable Microsoft token"))
+        .ok()
+}
+
+async fn write_token_cache(store: &Store, token: &ExpiringValue<AccessTokenResponse>) {
+    let token = token_json(token);
+    blocking(store, move |store| store.save_microsoft_token(&token)).await;
+}
+
+// SQLite blocks, so a store call leaves the async worker threads.
+pub(crate) async fn blocking<T: Send + 'static>(
+    store: &Store,
+    call: impl FnOnce(&Store) -> T + Send + 'static,
+) -> T {
+    let store = store.clone();
+    tokio::task::spawn_blocking(move || call(&store))
+        .await
+        .expect("a store call does not panic")
+}
+
+fn token_json(token: &ExpiringValue<AccessTokenResponse>) -> String {
+    serde_json::to_string(token).expect("the token serializes to JSON")
+}
+
+#[cfg(test)]
+mod tests {
+    use azalea::auth::GetMicrosoftAuthTokenError;
+
+    use super::{LoginError, auth_token_failed};
+
+    #[test]
+    fn a_timed_out_wait_for_the_login_means_the_code_expired() {
+        assert!(matches!(
+            auth_token_failed(GetMicrosoftAuthTokenError::Timeout),
+            LoginError::Expired
+        ));
+    }
+
+    #[test]
+    fn another_error_of_the_wait_fails_at_its_step() {
+        let unreadable = serde_json::from_str::<u8>("").unwrap_err();
+        let LoginError::Failed { step, problem } =
+            auth_token_failed(GetMicrosoftAuthTokenError::Json(unreadable))
+        else {
+            panic!("an unreadable answer is no expired code");
+        };
+        assert_eq!(step, "get_ms_auth_token");
+        assert_eq!(
+            problem,
+            "The Microsoft login failed: EOF while parsing a value at line 1 column 0"
+        );
+    }
+}

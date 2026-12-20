@@ -1,0 +1,388 @@
+use super::auto_links::link;
+use super::moderation::{officer_slash, refused, slash_interaction};
+use super::*;
+
+const TWO_WEEKS: u64 = 14 * 86_400;
+
+fn linked() -> Kept {
+    Kept {
+        links: vec![link(9, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve"]),
+        ..Kept::default()
+    }
+}
+
+fn member_slash(name: &str, arguments: &[&str]) -> Event {
+    Event::SlashCommand(SlashCommand {
+        interaction: slash_interaction("t1"),
+        name: name.into(),
+        arguments: arguments.iter().map(|&argument| argument.into()).collect(),
+        channel: OTHER_CHANNEL,
+        user: NonZeroU64::new(9).unwrap(),
+        author: user("Alice"),
+        roles: Vec::new(),
+        manager: false,
+        server: Some(SERVER),
+    })
+}
+
+fn notice(reason: &str, until: SystemTime) -> InactivityNotice {
+    InactivityNotice {
+        member: NonZeroU64::new(9).unwrap(),
+        reason: reason.into(),
+        until,
+    }
+}
+
+fn answered(title: &str, text: &str) -> Action {
+    Action::Respond {
+        interaction: slash_interaction("t1"),
+        response: Response::PrivateCard(answer(title, text, GREEN)),
+    }
+}
+
+fn away_post(fields: &[(&str, &str)]) -> Action {
+    let mut card = notification("Steve is away", YELLOW);
+    card.sections.push(facts_section(fields));
+    card_to(OFFICER_CHANNEL, card)
+}
+
+fn officer_post(text: &str, color: u32) -> Action {
+    card_to(OFFICER_CHANNEL, notification(text, color))
+}
+
+fn officer_posts(actions: &[Action]) -> Vec<&Action> {
+    actions
+        .iter()
+        .filter(|action| {
+            matches!(action, Action::PostCard { channel, .. } if *channel == OFFICER_CHANNEL)
+        })
+        .collect()
+}
+
+#[test]
+fn a_linked_member_sets_a_notice_that_the_officers_see() {
+    let (mut core, now) = ready_core_with(linked());
+    assert_eq!(
+        core.handle(member_slash("inactivity", &["2 weeks", "vacation"]), now),
+        [
+            answered(
+                "Inactivity notice",
+                "Inactivity notice set for 14d, until <t:1701209602:f>."
+            ),
+            Action::Save(Part::InactivityNotices(vec![notice(
+                "vacation",
+                wall(2 + TWO_WEEKS)
+            )])),
+            away_post(&[("Until", "<t:1701209602:f>"), ("Reason", "vacation")]),
+        ]
+    );
+}
+
+#[test]
+fn a_notice_from_the_game_takes_the_duration_and_the_rest_as_the_reason() {
+    let (mut core, now) = ready_core_with(linked());
+    let actions = core.handle(
+        line("Guild > [VIP] Steve [Member]: !inactivity 2 weeks off to the sea"),
+        now,
+    );
+    assert!(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![notice(
+            "off to the sea",
+            wall(2 + TWO_WEEKS)
+        )]))),
+        "{actions:?}"
+    );
+    assert_eq!(
+        officer_posts(&actions),
+        [&away_post(&[
+            ("Until", "<t:1701209602:f>"),
+            ("Reason", "off to the sea")
+        ])]
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Inactivity notice set for 14d.")]
+    );
+}
+
+#[test]
+fn a_reason_with_line_breaks_stays_on_one_line() {
+    let (mut core, now) = ready_core_with(linked());
+    let actions = core.handle(
+        member_slash("inactivity", &["2 weeks", "off\nto the\n\n# sea"]),
+        now,
+    );
+    assert!(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![notice(
+            "off to the # sea",
+            wall(2 + TWO_WEEKS)
+        )]))),
+        "{actions:?}"
+    );
+}
+
+// The slash command holds the reason to 100 characters, but a Discord message can hold 4,000.
+#[test]
+fn a_reason_over_100_characters_is_refused() {
+    let (mut core, now) = ready_core_with(linked());
+    let fits = format!("!inactivity 2w {}", "é".repeat(100));
+    let actions = core.handle(discord("Alice", &fits), now);
+    assert_eq!(officer_posts(&actions).len(), 1, "{actions:?}");
+    let (mut core, now) = ready_core_with(linked());
+    let long = format!("!inactivity 2w {}", "a".repeat(101));
+    let actions = core.handle(discord("Alice", &long), now);
+    assert_eq!(officer_posts(&actions), Vec::<&Action>::new());
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::InactivityNotices(_)))),
+        "{actions:?}"
+    );
+    assert!(sends_over_time(&mut core, actions, now).contains(&gc(
+        "The reason is too long. Shorten it to 100 characters or fewer."
+    )),);
+}
+
+#[test]
+fn a_notice_without_a_reason_shows_only_its_end() {
+    let (mut core, now) = ready_core_with(linked());
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
+    assert_eq!(
+        officer_posts(&actions),
+        [&away_post(&[("Until", "<t:1701209602:f>")])]
+    );
+}
+
+#[test]
+fn a_new_notice_replaces_the_old_one() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("exams", wall(100))],
+        ..linked()
+    });
+    let actions = core.handle(member_slash("inactivity", &["2 weeks", ""]), now);
+    assert!(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![notice(
+            "",
+            wall(2 + TWO_WEEKS)
+        )]))),
+        "{actions:?}"
+    );
+}
+
+#[test]
+fn a_notice_over_the_limit_is_refused_with_the_limit() {
+    let cases = [
+        (Duration::from_secs(30 * 86_400), "31d", "30d"),
+        (Duration::from_secs(7 * 86_400), "2 weeks", "7d"),
+    ];
+    for (limit, duration, shown) in cases {
+        let settings = settings().with_max_inactivity(limit);
+        let (mut core, now) = ready_core_with((settings, linked()));
+        let text = format!("The longest inactivity notice is {shown}. Pick a shorter one.");
+        assert_eq!(
+            core.handle(member_slash("inactivity", &[duration, ""]), now),
+            [refused("Inactivity notice", &text)],
+            "{duration}"
+        );
+        let actions = core.handle(
+            line(&format!(
+                "Guild > [VIP] Steve [Member]: !inactivity {duration}"
+            )),
+            now + Duration::from_secs(10),
+        );
+        assert!(officer_posts(&actions).is_empty(), "{actions:?}");
+        assert_eq!(
+            sends_over_time(&mut core, actions, now + Duration::from_secs(10)),
+            [gc(&text)]
+        );
+    }
+}
+
+#[test]
+fn an_unreadable_duration_gets_examples() {
+    let (mut core, now) = ready_core_with(linked());
+    assert_eq!(
+        core.handle(member_slash("inactivity", &["soon", ""]), now),
+        [refused(
+            "Inactivity notice",
+            "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month."
+        )]
+    );
+}
+
+#[test]
+fn a_member_without_a_link_is_told_to_link_first() {
+    let (mut core, now) = ready_core();
+    let text = "Link your Minecraft account first, with /link on Discord.";
+    assert_eq!(
+        core.handle(member_slash("inactivity", &["2 weeks", ""]), now),
+        [refused("Inactivity notice", text)]
+    );
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
+    actions.extend(core.handle(super::auto_links::mojang("Steve"), now));
+    assert_eq!(sends_over_time(&mut core, actions, now), [gc(text)]);
+}
+
+#[test]
+fn the_member_ends_the_notice_early() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
+        ..linked()
+    });
+    assert_eq!(
+        core.handle(member_slash("back", &[""]), now),
+        [
+            answered("Back", "Your inactivity notice ended."),
+            Action::Save(Part::InactivityNotices(vec![])),
+            officer_post("Steve is back", GREEN),
+        ]
+    );
+    assert_eq!(
+        core.handle(member_slash("back", &[""]), now + Duration::from_secs(10)),
+        [refused(
+            "Back",
+            "You have no inactivity notice. Set one with the inactivity command before you go away."
+        )]
+    );
+}
+
+#[test]
+fn the_member_ends_the_notice_from_the_game() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
+        ..linked()
+    });
+    let actions = core.handle(line("Guild > [VIP] Steve [Member]: !back"), now);
+    assert!(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![]))),
+        "{actions:?}"
+    );
+    assert_eq!(
+        officer_posts(&actions),
+        [&officer_post("Steve is back", GREEN)]
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Your inactivity notice ended.")]
+    );
+}
+
+#[test]
+fn an_officer_removes_a_notice() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
+        ..linked()
+    });
+    assert_eq!(
+        core.handle(officer_slash("back", &["steve"], "t1"), now),
+        [
+            answered("Back", "Removed the inactivity notice of Steve."),
+            Action::Save(Part::InactivityNotices(vec![])),
+            officer_post("Alice removed the inactivity notice of Steve", YELLOW),
+        ]
+    );
+    assert_eq!(
+        core.handle(officer_slash("back", &["Steve"], "t1"), now),
+        [refused(
+            "Back",
+            "Steve has no inactivity notice. Check the name, or see who is away on the Members page."
+        )]
+    );
+}
+
+#[test]
+fn only_officers_remove_the_notice_of_another_player() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
+        links: vec![link(9, "Steve"), link(10, "Alex")],
+        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
+        ..Kept::default()
+    });
+    let text = "Only officers can end another player's notice.";
+    let alex = Event::SlashCommand(SlashCommand {
+        user: NonZeroU64::new(10).unwrap(),
+        ..match member_slash("back", &["Steve"]) {
+            Event::SlashCommand(command) => command,
+            _ => unreachable!(),
+        }
+    });
+    assert_eq!(core.handle(alex, now), [refused("Back", text)]);
+    let actions = core.handle(line("Guild > [VIP] Alex [Member]: !back Steve"), now);
+    assert_eq!(sends_over_time(&mut core, actions, now), [gc(text)]);
+}
+
+#[test]
+fn a_notice_ends_by_itself_at_its_end() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(100))],
+        ..linked()
+    });
+    let before = core.handle(Event::Tick, now + Duration::from_secs(97));
+    assert!(
+        !before
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::InactivityNotices(_)))),
+        "{before:?}"
+    );
+    let after = core.handle(Event::Tick, now + Duration::from_secs(98));
+    assert!(
+        after.contains(&Action::Save(Part::InactivityNotices(vec![]))),
+        "{after:?}"
+    );
+    assert!(officer_posts(&after).is_empty(), "{after:?}");
+}
+
+// The directory knows the linked member by the name before the change, so the new name waits
+// for Mojang.
+fn renamed() -> Kept {
+    Kept {
+        links: vec![link(9, "Steve")],
+        player_names: vec![PlayerName {
+            uuid: STEVE,
+            name: "OldSteve".into(),
+            at: wall(0),
+        }],
+        ..Kept::default()
+    }
+}
+
+#[test]
+fn a_notice_from_a_new_name_waits_for_the_players_uuid() {
+    let (mut core, now) = ready_core_with(renamed());
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
+        "{actions:?}"
+    );
+    actions.extend(core.handle(super::auto_links::mojang("Steve"), now));
+    assert!(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![notice(
+            "",
+            wall(2 + TWO_WEEKS)
+        )]))),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Inactivity notice set for 14d.")]
+    );
+}
+
+#[test]
+fn a_new_name_ends_the_notice_once_the_directory_answers() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
+        ..renamed()
+    });
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !back"), now);
+    actions.extend(core.handle(super::auto_links::mojang("Steve"), now));
+    assert!(
+        actions.contains(&Action::Save(Part::InactivityNotices(vec![]))),
+        "{actions:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Your inactivity notice ended.")]
+    );
+}

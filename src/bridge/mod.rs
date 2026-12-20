@@ -1,191 +1,246 @@
+mod access_page;
 mod accounts;
+mod anniversaries;
+mod answer_style;
+mod audit_entries;
 mod auto_link;
-mod awaiting;
+mod auto_rank_levels;
+mod auto_ranks;
+mod auto_ranks_page;
 mod bans;
 mod bans_page;
 mod bridge_account;
+mod calendar;
+mod cards;
+mod chat_authors;
 mod chat_line;
+mod chat_look;
+mod chat_posts;
 mod closed;
 mod commands;
+mod components;
+mod config_change;
 mod connection;
-mod embeds;
+mod departures;
+mod directory;
+mod directory_answers;
+mod disabled;
+mod discord_access;
+mod discord_text;
+mod durations;
+mod emoji_slots;
+mod event_routes;
 mod events;
+mod fetch_queue;
+mod game_permissions;
+mod game_text;
+mod guild_api;
+mod guild_data;
+mod guild_info;
+mod guild_notifications;
+mod guild_ranks;
+mod guild_reads;
+mod head_emojis;
+mod head_names;
+mod hypixel_answers;
+mod hypixel_news;
 mod in_game;
+mod inactivity;
+mod invites;
+mod join_cards;
 mod joining;
+mod joining_page;
+mod kept;
 mod last_seen;
+mod limits;
+mod line_kinds;
+mod link_codes;
+mod link_members_page;
+mod link_review;
+mod link_suggestions;
 mod links;
+mod list_announcements;
+mod login_notices;
 mod lookup_answers;
 mod lookups;
+mod marks;
+mod member_card;
+mod member_card_control;
+mod member_facts;
+mod member_list;
 mod members_page;
+mod message_ref;
 mod motd;
+mod motd_page;
+mod motd_schedule;
 mod mute_sync;
+mod name_changes;
+mod nicknames_page;
 mod offers;
+mod officer_action_gates;
+mod officer_actions;
+mod officer_replies;
+mod page_view;
 mod panel;
-mod panel_areas;
 mod panel_pages;
 mod panel_view;
+mod permissions;
+mod permissions_page;
+mod player_uuid;
+mod posts;
+mod profile_links;
+mod purge;
+mod purge_page;
+mod rank_limits;
+mod rank_picker;
+mod rank_reach;
+mod requester;
+mod role_sync_pages;
 mod roles;
+mod routes;
+mod runner;
 mod send_queue;
+mod server_moves;
 mod setting;
+mod setting_choices;
+mod setting_controls;
+mod setting_fields;
+mod setting_macros;
+mod setting_spec;
+mod setting_value;
+mod settings_pages;
+mod setup;
+mod shown_guild;
+mod shown_name;
+mod suggestions;
+mod sync_runs;
 mod to_discord;
 mod to_game;
+mod topic_pages;
+mod trace_note;
+mod unhandled;
 mod waitlist;
-mod waitlist_page;
+mod writes;
 
-use crate::config::Source;
 use std::collections::HashMap;
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 pub use accounts::Link;
 use accounts::Links;
+pub use anniversaries::JoinDate;
+use anniversaries::JoinDates;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
-use awaiting::{Awaiting, Waiter};
+use auto_ranks::AutoRanks;
+pub use auto_ranks::RankRule;
 pub use bans::Ban;
 use bans::Bans;
 use bridge_account::BridgeAccount;
+pub use cards::{Card, CardHead};
+use cards::{GREEN, RED, YELLOW, alert, notice, notification};
+pub use cards::{head, unix};
+use chat_authors::ChatAuthors;
 pub use chat_line::Chat;
 use chat_line::{ChatLine, Rejection};
+pub use chat_look::{ChatColor, ChatLook, HeadSize, PlayerPost};
+pub use chat_posts::{AsPlayer, ChatEmbed, ChatPost, RelayedLines};
+use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
 pub use closed::stop_reason;
 use commands::Level;
+pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
-use commands::online::OnlineList;
-use commands::queries::Queries;
+use commands::online::Asked;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
+pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
-use embeds::{
-    BATCH_WINDOW, Batch, GREEN, RED, YELLOW, alert, chat_embed, login_prompt, notice,
-    notification_embed,
-};
-pub use embeds::{Embed, unix};
+use departures::Departures;
+pub use departures::{Departure, Kick};
+pub use directory::PlayerName;
+use directory::{Directory, Player};
+pub use discord_access::BotAccess;
+use discord_access::DiscordAccess;
 pub use events::{
-    AccountState, Action, Attachment, Button, ButtonPress, ChatText, DiscordMessage, DiscordUser,
-    Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, ModalSubmit,
-    PanelResponse, PostedEmbed, Relayed, Reply, Response, Side, SlashCommand,
+    AccountState, Action, AlertKind, Attachment, Autocomplete, BridgePost, Button, ChatText,
+    DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
+    MemberSearch, MentionNames, NamedMember, NicknameRead, PanelResponse, PostedEmbed, Press,
+    PressKind, Relayed, Reply, Response, Side, SlashCommand, StopReason, SyncOutcome,
 };
+use fetch_queue::FetchQueue;
+pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
+use game_permissions::GameRefusals;
+use guild_data::GuildData;
+use guild_notifications::GuildNotifications;
+pub use guild_ranks::Rank;
+use head_emojis::HeadEmojis;
+pub use head_emojis::{HeadArt, HeadEmoji, HeadUpload};
+use hypixel_news::HypixelNews;
+pub use inactivity::InactivityNotice;
+use inactivity::InactivityNotices;
+pub use invites::Invite;
+use invites::Invites;
+use join_cards::JoinCards;
 use joining::Joining;
+pub use kept::{Kept, Part};
 use last_seen::LastSeen;
-pub use last_seen::Seen;
+pub use last_seen::{Downtime, Seen, SeenChanges};
+use limits::LimitUses;
+pub use limits::{DailyLimit, LimitUse};
+use link_suggestions::ProfileNames;
+pub use link_suggestions::{ServerMember, ServerMemberRead};
+use login_notices::LoginNoticeState;
+pub use login_notices::LoginNotices;
+use lookup_answers::LookupCommands;
 use lookups::Lookups;
-pub use lookups::{ApiResponse, Fetch, Fetched, RateLimit};
-use members_page::Members;
+use marks::Marks;
+pub use marks::{Mark, ReactionEmoji};
+use member_list::MemberList;
+pub use message_ref::MessageRef;
 use motd::Motd;
+pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
 pub use offers::Offer;
 use panel::Panels;
-pub use panel::{BotAccess, Change, PanelInput};
+pub use panel::{CONFIG, Change};
+pub use panel_pages::config_areas;
 pub use panel_view::{Block, Panel, PanelButton, Select, Style};
-pub use roles::RoleSync;
-use roles::Roster;
+use permissions::Permissions;
+pub use permissions::RolePermissions;
+pub use player_uuid::PlayerUuid;
+use posts::Posts;
+pub use posts::{Post, PostTag};
+use rank_limits::RankWaits;
+use requester::{CommandAnswer, Requester};
+use roles::RoleSync;
+pub use roles::WaitingRemovals;
+use runner::Runner;
 use send_queue::SendQueue;
-pub use setting::{KEYS, Key, SettingValue};
+pub use setting::{KEYS, Key, SettingValue, Settings};
+pub use setup::Recommended;
+use shown_guild::ShownGuild;
+pub use trace_note::{SentLine, TraceNote};
+use unhandled::Unhandled;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Caller {
-    Game(String),
+    // After the player directory named the author of the chat line.
+    Game(Player),
     Discord(NonZeroU64),
 }
 
-enum Requester {
-    Game(Chat),
-    // A member command from a bridge channel also answers in the paired chat.
-    Slash(Interaction, Option<Chat>),
+// Whose cooldown a command starts. A player's is kept by UUID, so a name change keeps it.
+#[derive(PartialEq, Eq, Hash)]
+enum CooldownOwner {
+    Member(NonZeroU64),
+    Player(PlayerUuid),
 }
 
-const ONLINE_QUERY: &str = "g online";
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
-const ONLINE_LINE: &str = "gc The bridge is online.";
+const ONLINE_LINE: &str = "gc Bridge is online.";
 
-struct OnlineRequest {
-    requesters: Vec<(Requester, commands::online::OnlineOptions)>,
-    list: OnlineList,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct MessageRef {
-    pub channel: NonZeroU64,
-    pub message: NonZeroU64,
-}
-
-impl MessageRef {
-    fn reply(self, embed: Embed, buttons: Vec<Button>) -> Action {
-        Action::Reply {
-            channel: self.channel,
-            message: self.message,
-            embed,
-            buttons,
-        }
-    }
-
-    fn react(self, emoji: &'static str) -> Action {
-        Action::AddReaction {
-            channel: self.channel,
-            message: self.message,
-            emoji,
-        }
-    }
-
-    fn unreact(self, emoji: &'static str) -> Action {
-        Action::RemoveReaction {
-            channel: self.channel,
-            message: self.message,
-            emoji,
-        }
-    }
-}
-
-const ONLINE: &str = "The bridge is online.";
-const OFFLINE: &str = "The bridge is offline.";
-
-const REJECTED: &str = "❌";
-
-pub struct Settings {
-    pub guild_channel: Option<NonZeroU64>,
-    pub officer_channel: Option<NonZeroU64>,
-    // Without their own channel, guild notifications go to the guild chat channel.
-    pub notification_channel: Option<NonZeroU64>,
-    pub notifications: bool,
-    pub log_channel: Option<NonZeroU64>,
-    pub link_encoder: LinkEncoder,
-    pub filtered_words: Vec<String>,
-    pub command_prefix: String,
-    pub officer_roles: Vec<NonZeroU64>,
-    pub admin_roles: Vec<NonZeroU64>,
-    // Where each panel setting came from. A variable locks its setting in the panel.
-    pub sources: Vec<(Key, Source)>,
-    // Lookups need the admin's Hypixel API key.
-    pub lookups: bool,
-    // As the link store held them at start.
-    pub links: Vec<Link>,
-    // Auto-links that their members have not heard about, as the store held them.
-    pub link_notices: Vec<Link>,
-    // Removed links that auto-link does not make again, as the store held them.
-    pub link_refusals: Vec<Refusal>,
-    // Links guild members whose Hypixel profile names their Discord account.
-    pub auto_link: bool,
-    pub roles: RoleSync,
-    // Game mutes of guild members as the store held them, with the time left.
-    pub mutes: Vec<(String, Duration)>,
-    // The wall clock at the start, for the times in the change history.
-    pub wall_start: SystemTime,
-    // The latest setting changes, newest first, as the store held them.
-    pub history: Vec<Change>,
-    // The last seen time of each guild member, as the store held them.
-    pub last_seen: Vec<Seen>,
-    // As the store held them at start.
-    pub bans: Vec<Ban>,
-    // Accepts join requests from linked players who are not banned.
-    pub auto_accept: bool,
-    // The SkyBlock level that auto-accept asks for. 0 asks for none.
-    pub min_level: u16,
-    // The waitlist is open while it has a channel for its sign-up message.
-    pub waitlist_channel: Option<NonZeroU64>,
-    // As the store held it at start.
-    pub waitlist: WaitlistState,
-}
+const ONLINE: &str = "Bridge is online.";
+const OFFLINE: &str = "Bridge is offline.";
 
 // Hypixel publishes no chat rate limit, so this is a cautious guess.
 pub const SEND_INTERVAL: Duration = Duration::from_secs(1);
@@ -195,244 +250,241 @@ pub struct Core {
     connections: Connections,
     bridge_account: BridgeAccount,
     send_queue: SendQueue,
-    batches: Vec<Batch>,
+    chat_posts: ChatPosts,
+    chat_authors: ChatAuthors,
     // By the command's name.
-    cooldowns: HashMap<(Caller, &'static str), Instant>,
-    online_request: Option<OnlineRequest>,
-    awaiting: Awaiting,
+    cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
+    runner: Runner,
+    // The members who wait for the `/g online` read in flight, which answers them all.
+    online_asked: Vec<Asked>,
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
-    logout_reply: Option<String>,
+    logout_reply: Option<officer_replies::Reply>,
+    // The private replies to the presses of Log in, with the time of each press.
+    login_replies: Vec<(Requester, Instant)>,
+    recommended_pressed: Vec<Recommended>,
+    fetches: FetchQueue,
     lookups: Lookups,
+    lookup_commands: LookupCommands,
     links: Links,
     auto_links: AutoLinks,
-    roster: Roster,
+    profile_names: ProfileNames,
+    member_list: MemberList,
+    shown_guild: ShownGuild,
+    role_sync: RoleSync,
     mutes: Mutes,
     moderation: Moderation,
-    queries: Queries,
     panels: Panels,
+    discord_access: DiscordAccess,
     motd: Motd,
     last_seen: LastSeen,
-    members: Members,
+    directory: Directory,
+    guild_data: GuildData,
+    purge: purge::Purge,
+    auto_ranks: AutoRanks,
     bans: Bans,
     joining: Joining,
+    invites: Invites,
+    join_cards: JoinCards,
+    posts: Posts,
+    login_notices: LoginNoticeState,
     waitlist: Waitlist,
+    inactivity_notices: InactivityNotices,
+    limit_uses: LimitUses,
+    permissions: Permissions,
+    rank_waits: RankWaits,
+    join_dates: JoinDates,
+    departures: Departures,
+    notifications: GuildNotifications,
+    unhandled: Unhandled,
+    news: HypixelNews,
+    head_emojis: HeadEmojis,
+    marks: Marks,
+    // The last write to the database failed.
+    writes_failing: bool,
+    game_refusals: GameRefusals,
+    // The trace facts of the event that the core handles.
+    trace: TraceNote,
 }
 
 impl Core {
-    pub fn new(mut settings: Settings) -> Self {
+    pub fn new(settings: Settings, kept: Kept) -> Self {
+        let Kept {
+            links,
+            link_notices,
+            link_refusals,
+            mutes,
+            last_seen,
+            downtimes,
+            bans,
+            waitlist,
+            motd_schedule,
+            inactivity_notices,
+            limit_uses,
+            join_dates,
+            departures,
+            pending_approvals,
+            player_names,
+            role_permissions,
+            given_join_roles,
+            waiting_role_removals,
+            rank_rules,
+            last_rank_run,
+            invites,
+            skyblock_version,
+            been_in_guild,
+            bridge_server,
+            recommended_pressed,
+            mark_art,
+            head_art,
+            history,
+        } = kept;
         Self {
-            links: Links::new(std::mem::take(&mut settings.links)),
-            auto_links: AutoLinks::new(
-                std::mem::take(&mut settings.link_notices),
-                std::mem::take(&mut settings.link_refusals),
+            links: Links::new(links),
+            auto_links: AutoLinks::new(link_notices, link_refusals),
+            profile_names: ProfileNames::default(),
+            member_list: MemberList::default(),
+            shown_guild: ShownGuild::default(),
+            role_sync: RoleSync::new(given_join_roles, waiting_role_removals),
+            mutes: Mutes::new(mutes),
+            panels: Panels::new(history),
+            // The variable's server leaves the kept one as it is.
+            discord_access: DiscordAccess::new(
+                bridge_server.filter(|_| settings.server().is_none()),
             ),
-            roster: Roster::default(),
-            mutes: Mutes::new(std::mem::take(&mut settings.mutes)),
-            panels: Panels::new(std::mem::take(&mut settings.history)),
-            last_seen: LastSeen::new(std::mem::take(&mut settings.last_seen)),
-            bans: Bans::new(std::mem::take(&mut settings.bans)),
-            waitlist: Waitlist::new(std::mem::take(&mut settings.waitlist)),
+            last_seen: LastSeen::new(last_seen, downtimes),
+            directory: Directory::new(player_names),
+            bans: Bans::new(bans),
+            waitlist: Waitlist::new(waitlist),
+            inactivity_notices: InactivityNotices::new(inactivity_notices),
+            motd: Motd::new(motd_schedule),
+            limit_uses: LimitUses::new(limit_uses),
+            permissions: Permissions::new(role_permissions),
+            rank_waits: RankWaits::default(),
+            join_dates: JoinDates::new(join_dates),
+            departures: Departures::new(departures),
+            notifications: GuildNotifications::default(),
+            moderation: Moderation::new(pending_approvals),
             settings,
             connections: Connections::default(),
-            bridge_account: BridgeAccount::default(),
+            bridge_account: BridgeAccount::new(been_in_guild),
             send_queue: SendQueue::default(),
-            batches: Vec::new(),
+            chat_posts: ChatPosts::default(),
+            chat_authors: ChatAuthors::default(),
             cooldowns: HashMap::new(),
-            online_request: None,
-            awaiting: Awaiting::default(),
+            runner: Runner::default(),
+            online_asked: Vec::new(),
             started: None,
             logout_reply: None,
+            login_replies: Vec::new(),
+            recommended_pressed,
+            fetches: FetchQueue::default(),
             lookups: Lookups::default(),
-            moderation: Moderation::default(),
-            queries: Queries::default(),
-            motd: Motd::default(),
-            members: Members::default(),
+            lookup_commands: LookupCommands::default(),
+            guild_data: GuildData::default(),
+            purge: purge::Purge::default(),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run),
             joining: Joining::default(),
+            invites: Invites::new(invites),
+            join_cards: JoinCards::default(),
+            posts: Posts::default(),
+            login_notices: LoginNoticeState::default(),
+            unhandled: Unhandled::default(),
+            news: HypixelNews::new(skyblock_version),
+            head_emojis: HeadEmojis::new(head_art),
+            marks: Marks::new(mark_art),
+            writes_failing: false,
+            game_refusals: GameRefusals::default(),
+            trace: TraceNote::default(),
         }
     }
 
+    #[cfg(test)]
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        self.handle_traced(event, now).0
+    }
+
+    // The actions, and beside them the trace facts of the event, which change nothing that
+    // members see.
+    pub fn handle_traced(&mut self, event: Event, now: Instant) -> (Vec<Action>, TraceNote) {
+        let stopping = matches!(event, Event::ShuttingDown(_));
+        let pressed = routes::pressed(&event);
         let first = self.started.is_none();
+        self.send_queue.event(now);
         if first {
             self.start_mutes(now);
+            self.start_invites(now);
         }
         self.started.get_or_insert(now);
-        let mut actions = self.apply(event, now);
+        // Old answers of the player directory go before the event can read them.
+        self.directory_tick(now);
+        let mut actions = Vec::new();
+        if first {
+            self.forget_unused_names();
+            self.start_downtime(now);
+        }
+        actions.extend(self.fetch_tick(now));
+        // A refusal from a day ago goes before the event, such as a panel, can show it.
+        actions.extend(self.game_refusals_tick(now));
+        actions.extend(self.apply(event, now));
         if first {
             actions.extend(self.start_waitlist(now));
+            actions.extend(self.end_kept_approvals());
         }
         actions.extend(self.connection_tick(now));
-        for waiter in self.awaiting.expired(now) {
-            actions.extend(match waiter {
-                Waiter::Moderation => self.moderation_expired(),
-                Waiter::Query => self.query_expired(now),
-                Waiter::Online => self.online_expired(now),
-                Waiter::Motd => self.motd_expired(),
-                Waiter::Joining => self.joining_expired(),
-            });
-        }
+        actions.extend(self.in_flight_expired(now));
         actions.extend(self.expired_confirmations(now));
+        actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));
+        actions.extend(self.expire_inactivity_notices(now));
+        actions.extend(self.expire_join_requests(now));
+        actions.extend(self.motd_schedule_tick(now));
+        actions.extend(self.anniversaries_tick(now));
+        actions.extend(self.auto_ranks_tick(now));
+        actions.extend(self.news_tick(now));
+        actions.extend(self.unhandled.due(now));
+
         actions.extend(self.waitlist_tick(now));
+        if !stopping {
+            actions.extend(self.alive_tick(now));
+        }
         actions.extend(self.close_idle_panels(now));
-        if self.roster_due(now) {
-            self.query_roster();
-        }
-        let outcomes = self.lookups.tick(now);
-        actions.extend(self.lookup_outcomes(outcomes, now));
-        let (due, open): (Vec<Batch>, _) = std::mem::take(&mut self.batches)
-            .into_iter()
-            .partition(|batch| now.duration_since(batch.opened) >= BATCH_WINDOW);
-        self.batches = open;
-        actions.extend(due.into_iter().map(Batch::post));
-        if self.connections.minecraft()
-            && self.bridge_account.speak_check_due(now)
-            && !self.send_queue.contains(ONLINE_LINE)
-        {
-            self.send_queue.push(ONLINE_LINE);
-        }
+        self.member_list_tick(now);
+        self.speak_check_tick(now);
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());
-        self.address(&mut actions);
-        actions
+        actions.extend(self.redraw_changed_panels(now));
+        self.address(&mut actions, now);
+        let mut actions = self.place_head_emojis(actions, stopping, now);
+        routes::answer_unanswered(&mut actions, pressed);
+        (actions, std::mem::take(&mut self.trace))
     }
 
-    // The core knows the channels, so it addresses what the adapter posts for it.
-    fn address(&self, actions: &mut [Action]) {
+    // The core knows the channels, so it addresses what the adapter posts for it, and it
+    // stamps the time on the footer of each audit entry.
+    fn address(&self, actions: &mut [Action], now: Instant) {
         for action in actions {
             match action {
-                Action::Alert { channel, .. } | Action::Audit { channel, .. } => {
-                    *channel = self.settings.log_channel;
+                Action::Alert { channel, .. } => {
+                    *channel = self.access().log_channel();
                 }
-                Action::SyncRoles { channel, .. } | Action::FindMember { channel, .. } => {
-                    *channel = self.settings.guild_channel;
+                // The entry of a move already names the old server's log channel.
+                Action::Audit { channel, card } => {
+                    if channel.is_none() {
+                        *channel = self.access().log_channel();
+                    }
+                    card.stamp(self.wall_time(now));
+                }
+                Action::SyncRoles { channel, .. }
+                | Action::ReadMemberRoles { channel, .. }
+                | Action::ReadNicknames { channel, .. }
+                | Action::ReadServerMembers { channel }
+                | Action::FindMember { channel, .. } => {
+                    *channel = self.settings.guild_channel();
                 }
                 _ => {}
             }
         }
-    }
-
-    fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
-        match event {
-            Event::ChatLine(ChatText { text: line, colors }) => {
-                // Each waiting guild command sees the line in the order it went out.
-                for waiter in self.awaiting.order() {
-                    match waiter {
-                        Waiter::Query => {
-                            if let Some(actions) = self.query_line(&line, &colors, now) {
-                                return actions;
-                            }
-                        }
-                        Waiter::Moderation => {
-                            let (mut actions, officer) = self.moderation_reply(&line);
-                            if !actions.is_empty() {
-                                actions.extend(self.chat_line(line, &colors, officer, now));
-                                return actions;
-                            }
-                        }
-                        Waiter::Motd => {
-                            if let Some(mut actions) = self.motd_reply(&line) {
-                                actions.extend(self.chat_line(line, &colors, None, now));
-                                return actions;
-                            }
-                        }
-                        Waiter::Joining => {
-                            if let Some(mut actions) = self.joining_reply(&line) {
-                                actions.extend(self.chat_line(line, &colors, None, now));
-                                return actions;
-                            }
-                        }
-                        // The list and its frame lines reach the online list through chat_line.
-                        Waiter::Online if commands::online::is_output(&line) => break,
-                        Waiter::Online => {}
-                    }
-                }
-                self.chat_line(line, &colors, None, now)
-            }
-            Event::SlashCommand(command) => self.slash_command(command, now),
-            Event::Connected(side) => self.set_connection(side, true, now),
-            Event::Disconnected(side) => self.set_connection(side, false, now),
-            Event::BridgeAccount(name) => {
-                self.bridge_account.logged_in(name);
-                vec![]
-            }
-            Event::Tick => vec![],
-            Event::ButtonPress(press) => self.button_pressed(press, now),
-            Event::ModalSubmit(submit) => self.modal_submitted(submit, now),
-            Event::PanelInput(input) => self.panel_input(input, now),
-            Event::BotAccess(access) => self.bot_access(access),
-            Event::Fetched(fetched) => {
-                let key = self.lookups.key;
-                let outcomes = self.lookups.fetched(fetched, now);
-                let mut actions = self.lookup_outcomes(outcomes, now);
-                if self.lookups.key != key {
-                    actions.extend(self.redraw_panels(|_| true));
-                }
-                actions
-            }
-            Event::CheckKey if self.settings.lookups => {
-                let outcomes = self.lookups.check_key(now);
-                self.lookup_outcomes(outcomes, now)
-            }
-            Event::CheckKey => vec![],
-            Event::Closed(reason) => self.closed(&reason),
-            Event::Problem(problem) => vec![Action::alert(alert(problem, RED))],
-            Event::LoginPrompt(link) => {
-                let mut actions = vec![Action::alert(login_prompt(&link))];
-                if let Some(token) = self.logout_reply.take() {
-                    let text = format!("Open {link} and log in with the bridge account.");
-                    actions.push(Action::EditResponse {
-                        token,
-                        embed: commands::result_embed(commands::guild::LOGOUT.title, &text, YELLOW),
-                    });
-                }
-                actions
-            }
-            Event::ShuttingDown => {
-                let mut actions =
-                    vec![Action::alert(alert("Hybridge is stopping.".into(), YELLOW))];
-                actions.extend(self.batches.drain(..).map(Batch::post));
-                actions.extend(self.send_queue.drop_all());
-                if self.connections.ready() {
-                    actions.extend(self.notice(OFFLINE, RED));
-                }
-                actions
-            }
-            Event::DiscordMessage(message) => self.discord_message(*message, now),
-            Event::MemberFound { username, search } => self.member_found(&username, search, now),
-            Event::DirectMessageFailed(link) => self.link_notice_failed(link),
-            Event::SignUpPosted { channel, message } => self.sign_up_posted(channel, message, now),
-            Event::DirectMessageSent { member, message } => {
-                self.offer_dm_sent(member, message, now)
-            }
-        }
-    }
-
-    fn add_to_batch(
-        &mut self,
-        channel: NonZeroU64,
-        embed: Embed,
-        chat: Option<Chat>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let index = match self
-            .batches
-            .iter()
-            .position(|batch| batch.channel == channel)
-        {
-            Some(index) => index,
-            None => {
-                self.batches.push(Batch::new(channel, now));
-                self.batches.len() - 1
-            }
-        };
-        let Err(embed) = self.batches[index].add(embed, chat) else {
-            return vec![];
-        };
-        let mut fresh = Batch::new(channel, now);
-        let _ = fresh.add(embed, chat);
-        vec![std::mem::replace(&mut self.batches[index], fresh).post()]
     }
 
     fn chat_of(&self, channel: NonZeroU64) -> Option<Chat> {
@@ -443,26 +495,11 @@ impl Core {
 
     fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
         match chat {
-            Chat::Guild => self.settings.guild_channel,
-            Chat::Officer => self.settings.officer_channel,
+            Chat::Guild => self.access().guild_channel(),
+            Chat::Officer => self.access().officer_channel(),
         }
-    }
-
-    // Lines that wait for their post go out first, so the new post keeps its place.
-    fn post_now(&mut self, channel: NonZeroU64, embed: Embed) -> Vec<Action> {
-        let mut actions: Vec<Action> = self
-            .batches
-            .extract_if(.., |batch| batch.channel == channel)
-            .map(Batch::post)
-            .collect();
-        actions.push(Action::PostEmbeds {
-            channel,
-            embeds: vec![embed],
-            relayed: Vec::new(),
-        });
-        actions
     }
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

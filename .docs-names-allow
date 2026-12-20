@@ -1,0 +1,3 @@
+# Names in backticks that are code but not in src/. Keep this list short.
+# A key of .file-size.json.
+max_bytes

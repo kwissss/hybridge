@@ -1,0 +1,128 @@
+use std::time::Instant;
+
+use super::cards::{RED, YELLOW, alert, login_prompt};
+use super::chat_line::ClassifiedLine;
+use super::line_kinds::line_kind;
+use super::panel::CONFIG;
+use super::{Action, AlertKind, Card, ChatText, Core, Event, Mark, OFFLINE, Response, commands};
+
+impl Core {
+    pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        match event {
+            Event::ChatLine(ChatText { text, colors }) => {
+                let line = ClassifiedLine::new(&text, &colors);
+                self.trace.received = Some(line_kind(line.as_ref()));
+                let Some(line) = line else {
+                    return vec![];
+                };
+                if self.motd.login_line(&line) {
+                    return vec![];
+                }
+                if let Some(actions) = self.in_flight_line(&line, now) {
+                    return actions;
+                }
+                if line.chat.is_none() {
+                    return self.unhandled.came(line, now).into_iter().collect();
+                }
+                self.chat_line(line, None, now)
+            }
+            Event::SlashCommand(command) if command.name == CONFIG => {
+                self.config_command(command, now)
+            }
+            Event::SlashCommand(command) => self
+                .refuse_other_server(command.server, &command.interaction)
+                .unwrap_or_else(|| self.slash_command(command, now)),
+            Event::Autocomplete(request) => {
+                if request
+                    .server
+                    .is_some_and(|server| self.is_other_server(server))
+                {
+                    return vec![Action::Respond {
+                        interaction: request.interaction,
+                        response: Response::Suggestions(Vec::new()),
+                    }];
+                }
+                self.suggest(request)
+            }
+            Event::Connected(side) => self.set_connection(side, true, now),
+            Event::Disconnected(side) => self.set_connection(side, false, now),
+            Event::BridgeAccount { name, uuid } => {
+                self.bridge_account.logged_in(name, uuid);
+                self.logged_in_replies(now)
+            }
+            Event::Tick => vec![],
+            Event::Press(press) => self.pressed(press, now),
+            Event::BotAccess { server, access } => self.bot_access(server, access, now),
+            Event::RemovedFromServer(server) => self.removed_from_server(server, now),
+            Event::Fetched(fetched) => self.fetched(fetched, now),
+            Event::CheckKey if self.settings.lookups() => {
+                let outcomes = self.lookups.check_key();
+                self.hypixel_outcomes(outcomes, now)
+            }
+            Event::CheckKey => vec![],
+            Event::Closed(reason) => self.closed(&reason),
+            Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
+            Event::LoginFailed(problem) => {
+                let mut actions = vec![Action::alert(AlertKind::Problem, alert(problem, RED))];
+                actions.extend(self.login_failed(now));
+                actions
+            }
+            Event::LoginExpired => self.login_expired(now),
+            Event::LoginPrompt(link) => {
+                let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_prompt(&link))];
+                self.bridge_account.prompted(link.clone());
+                if let Some(reply) = self.logout_reply.take() {
+                    let text = format!("Open {link} and log in with the bridge account.");
+                    let card = Card::titled(commands::guild::LOGOUT.title, &text, YELLOW);
+                    actions.extend(self.answer_officer(reply, card));
+                }
+                actions
+            }
+            Event::ShuttingDown(_) => {
+                // The posts wait for Discord, which can take the rest of the stop's time.
+                let mut actions = vec![self.stop_downtime(now)];
+                actions.push(Action::alert(
+                    AlertKind::Stopping,
+                    alert("Hybridge is stopping.".into(), YELLOW),
+                ));
+                actions.extend(self.close_all_panels());
+                actions.extend(self.stopping_login_replies(now));
+                let error = self.mark_reaction(Mark::Error);
+                actions.extend(self.send_queue.drop_all(error));
+                if self.connections.ready() {
+                    actions.extend(self.notice(OFFLINE, RED));
+                }
+                actions
+            }
+            Event::DiscordMessage(message) => self.discord_message(*message, now),
+            Event::MemberFound { username, search } => self.member_found(&username, search, now),
+            Event::DirectMessageFailed(link) => self.link_notice_failed(link),
+            Event::MemberRoles { member, roles } => self.member_roles_read(member, roles),
+            Event::NicknameRefused(member) => {
+                self.nickname_refused(member);
+                vec![]
+            }
+            Event::MemberSynced { member, outcome } => self.member_synced(member, outcome),
+            Event::Nicknames(read) => {
+                self.nicknames_read(read);
+                vec![]
+            }
+            Event::ServerMembers(read) => {
+                self.server_members_read(read);
+                vec![]
+            }
+            Event::Posted { tag, message } => self.posted(tag, message, now),
+            Event::WebhookRefused(tag) => self.post_refused(tag, now),
+            Event::Written(result) => self.written(result),
+            Event::HeadEmojis(emojis) => {
+                let mut actions = self.head_emojis_listed(emojis.as_deref());
+                actions.extend(self.marks_listed(emojis.as_deref()));
+                actions
+            }
+            Event::HeadEmojiUploaded { uuid, upload } => {
+                self.head_emoji_uploaded(uuid, upload, now)
+            }
+            Event::MarkUploaded { mark, emoji } => self.mark_uploaded(mark, emoji),
+        }
+    }
+}

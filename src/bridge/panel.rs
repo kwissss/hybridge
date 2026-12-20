@@ -1,52 +1,32 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::commands::{Level, failure_embed};
-use super::embeds::{Embed, YELLOW};
+use super::commands::{Level, failure_card};
 use super::lookups::KeyState;
-use super::panel_pages::{Answer, Area, Control};
-use super::setting::{self, Key, SettingValue};
-use super::{Action, Core, FormField, Interaction, LinkEncoder, PanelResponse, Response};
-use crate::config::Source;
+use super::page_view::{PageView, View};
+use super::panel_pages::{AREAS, Answer, Area, Control, PagePress};
+use super::panel_view::{Panel, REOPEN};
+use super::setting::{Key, SettingValue};
+use super::{
+    Action, CommandAnswer, Core, Interaction, PanelResponse, Press, Requester, Response,
+    SlashCommand,
+};
 
 // A panel without use for this long closes, before Discord's 15-minute interaction token
 // expires.
 const IDLE: Duration = Duration::from_secs(600);
 const HISTORY: usize = 5;
+// A page whose readout moves with each chat line, such as Members, would otherwise edit the
+// panel at the pace of the chat, and Discord rate-limits the edits.
+const EDIT_GAP: Duration = Duration::from_secs(2);
 const NOT_ALLOWED: &str = "Only admins can change settings.";
 const OFFICERS_ONLY: &str = "Only officers can use this page.";
 const OTHER_SERVER: &str =
-    "This bridge belongs to another Discord server, so its settings cannot change here.";
+    "This bridge belongs to another Discord server. Change its settings there.";
 
-// A /config command, or a click or form in a settings panel.
-#[derive(Debug, PartialEq)]
-pub struct PanelInput {
-    pub interaction: Interaction,
-    pub control: String,
-    // The picked channels, roles, or option, or the text of a form.
-    pub values: Vec<String>,
-    pub user: NonZeroU64,
-    // The member's name as the server shows it, for a guild notification notice.
-    pub name: String,
-    pub roles: Vec<NonZeroU64>,
-    // Discord's Manage Server permission, which opens /config before any role is set.
-    pub manager: bool,
-}
-
-// What the bot may do on the Discord server, for the panel's warnings.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct BotAccess {
-    pub manage_roles: bool,
-    pub manage_nicknames: bool,
-    pub top_role: i64,
-    pub role_positions: HashMap<NonZeroU64, i64>,
-    // Whether the bot can view and post in each channel.
-    pub channels: HashMap<NonZeroU64, bool>,
-    // The channels of the bot's other servers.
-    pub elsewhere: HashSet<NonZeroU64>,
-    pub avatar: Option<String>,
-}
+// The slash command that opens a panel.
+pub const CONFIG: &str = "config";
 
 // A setting changed on Discord. None is the default.
 #[derive(Debug, Clone, PartialEq)]
@@ -59,19 +39,37 @@ pub struct Change {
 }
 
 struct OpenPanel {
-    // The latest interaction's token, which can still edit the panel when it closes.
-    token: String,
+    // The latest interaction, whose token can still edit the panel when it closes.
+    interaction: Interaction,
     used: Instant,
     area: Area,
     // The level of the member who opened it, which decides the pages that it shows.
     level: Level,
+    // The roles of the member at the last press, for a page that a command permission opens.
+    roles: Vec<NonZeroU64>,
     changes: Vec<String>,
+    // Reset to defaults was pressed, and the page asks before it resets.
+    asks_reset: bool,
+    // Move to another server was pressed, and the page asks before it moves.
+    asks_move: bool,
+    // The view state of the page that the panel shows.
+    view: PageView,
+    // The view that the member sees, from the last answer or edit.
+    shown: Panel,
+    // The last edit, which an answer to a press does not count as.
+    edited: Option<Instant>,
+}
+
+impl OpenPanel {
+    fn show(&mut self, area: Area) {
+        self.area = area;
+        self.view = PageView::fresh(area);
+    }
 }
 
 #[derive(Default)]
 pub struct Panels {
     open: HashMap<NonZeroU64, OpenPanel>,
-    pub(super) access: Option<BotAccess>,
     // Newest first.
     pub(super) history: Vec<Change>,
 }
@@ -84,6 +82,43 @@ impl Panels {
             ..Self::default()
         }
     }
+
+    pub(super) fn asks_reset(&self, panel: NonZeroU64) -> bool {
+        self.open.get(&panel).is_some_and(|open| open.asks_reset)
+    }
+
+    pub(super) fn asks_move(&self, panel: NonZeroU64) -> bool {
+        self.open.get(&panel).is_some_and(|open| open.asks_move)
+    }
+
+    // The view state of the page, while the panel shows it.
+    pub(super) fn view<V: View>(&self, panel: NonZeroU64) -> Option<&V> {
+        V::of(&self.open.get(&panel)?.view)
+    }
+
+    pub(super) fn view_mut<V: View>(&mut self, panel: NonZeroU64) -> Option<&mut V> {
+        V::of_mut(&mut self.open.get_mut(&panel)?.view)
+    }
+
+    // The view state of the page in each panel that shows it.
+    pub(super) fn views<V: View>(&self) -> impl Iterator<Item = &V> {
+        self.open.values().filter_map(|open| V::of(&open.view))
+    }
+
+    pub(super) fn views_mut<V: View>(&mut self) -> impl Iterator<Item = &mut V> {
+        self.open
+            .values_mut()
+            .filter_map(|open| V::of_mut(&mut open.view))
+    }
+
+    // A change made on the panel, with its line for the closed panel's summary.
+    pub(super) fn record(&mut self, panel: NonZeroU64, summary: String, change: Change) {
+        if let Some(open) = self.open.get_mut(&panel) {
+            open.changes.push(summary);
+        }
+        self.history.insert(0, change);
+        self.history.truncate(HISTORY);
+    }
 }
 
 fn refusal(level: Level) -> &'static str {
@@ -94,117 +129,269 @@ fn refusal(level: Level) -> &'static str {
     }
 }
 
+fn page_refusal(area: Area) -> String {
+    let page = area.page();
+    match page.command {
+        Some(command) => format!(
+            "Only admins and roles with /{} can use this page.",
+            command.name
+        ),
+        None => refusal(page.level).into(),
+    }
+}
+
 fn private(interaction: Interaction, text: &str) -> Vec<Action> {
     vec![Action::Respond {
         interaction,
-        response: Response::Embed {
-            embed: failure_embed("Settings", text),
-            ephemeral: true,
-        },
+        response: Response::PrivateCard(failure_card("Settings", text)),
     }]
 }
 
+// Every control and form of a panel has an ID with this start.
+pub(super) fn is_panel_control(control: &str) -> bool {
+    control.starts_with("cfg:")
+}
+
 impl Core {
-    pub(super) fn panel_input(&mut self, input: PanelInput, now: Instant) -> Vec<Action> {
-        if self.other_server() {
-            return private(input.interaction, OTHER_SERVER);
-        }
-        let level = if input.manager {
-            Level::Admin
-        } else {
-            self.level_of(&input.roles)
-        };
-        let id = input.interaction.id;
-        if let Some(area) = input.control.strip_prefix("open:") {
-            let area = Area::from_name(area);
-            if level < area.level() {
-                return private(input.interaction, refusal(area.level()));
-            }
-            self.area_opened(id, area);
-            // A key that failed to answer before gets another check when someone looks.
-            let mut checks = Vec::new();
-            if self.settings.lookups && self.lookups.key == KeyState::Unknown {
-                let outcomes = self.lookups.check_key(now);
-                checks = self.lookup_outcomes(outcomes, now);
-            }
-            self.panels.open.insert(
-                id,
-                OpenPanel {
-                    token: input.interaction.token.clone(),
-                    used: now,
-                    area,
-                    level,
-                    changes: Vec::new(),
-                },
-            );
-            let panel = self.panel_view(id, area, level);
-            let mut actions = vec![Action::PanelRespond {
-                interaction: input.interaction,
-                response: PanelResponse::Open(panel),
-            }];
-            actions.extend(checks);
-            return actions;
-        }
-        let Some((id, control)) = Control::parse(&input.control) else {
+    pub(super) fn config_command(&mut self, command: SlashCommand, now: Instant) -> Vec<Action> {
+        // A panel belongs to a Discord server.
+        let Some(server) = command.server else {
             return vec![];
         };
-        if level < control.level() {
-            return private(input.interaction, refusal(control.level()));
+        if self.is_other_server(server) {
+            return private(command.interaction, OTHER_SERVER);
+        }
+        let level = self.panel_level(command.manager, &command.roles);
+        let area = command
+            .arguments
+            .first()
+            .map_or(Area::Overview, |area| Area::from_name(area));
+        let opener = (level, command.roles);
+        self.open_panel(command.interaction, server, opener, area, true, now)
+    }
+
+    fn panel_level(&self, manager: bool, roles: &[NonZeroU64]) -> Level {
+        if manager {
+            Level::Admin
+        } else {
+            self.level_of(roles)
+        }
+    }
+
+    pub(super) fn opens(&self, area: Area, level: Level, roles: &[NonZeroU64]) -> bool {
+        level >= area.page().level
+            || (area.page().command)
+                .is_some_and(|command| roles.iter().any(|&role| self.allows(role, command)))
+    }
+
+    pub(super) fn panel_roles(&self, panel: NonZeroU64) -> &[NonZeroU64] {
+        self.panels
+            .open
+            .get(&panel)
+            .map_or(&[], |open| open.roles.as_slice())
+    }
+
+    // /config posts a new panel, and Open again turns the closed panel into one.
+    fn open_panel(
+        &mut self,
+        interaction: Interaction,
+        server: NonZeroU64,
+        (level, roles): (Level, Vec<NonZeroU64>),
+        area: Area,
+        new_message: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        if !self.opens(area, level, &roles) {
+            return private(interaction, &page_refusal(area));
+        }
+        if let Some(why) = self.page_closed(area) {
+            return private(interaction, &format!("{why}."));
+        }
+        let id = interaction.id;
+        // The first draw reads the view state and the roles by the panel's ID, which an older
+        // panel can share.
+        self.panels.open.insert(
+            id,
+            OpenPanel {
+                interaction: interaction.clone(),
+                used: now,
+                area,
+                level,
+                roles,
+                changes: Vec::new(),
+                asks_reset: false,
+                asks_move: false,
+                view: PageView::fresh(area),
+                shown: Panel {
+                    color: 0,
+                    blocks: Vec::new(),
+                },
+                edited: None,
+            },
+        );
+        let pinned = self.pin_server(server, now);
+        let opened = self.area_opened(id, area, now);
+        // A key that failed to answer before gets another check when someone looks.
+        let mut checks = Vec::new();
+        if self.settings.lookups() && self.lookups.key == KeyState::Unknown {
+            let outcomes = self.lookups.check_key();
+            checks = self.hypixel_outcomes(outcomes, now);
+        }
+        let panel = self.panel_view(id, area, level);
+        if let Some(open) = self.panels.open.get_mut(&id) {
+            open.shown = panel.clone();
+        }
+        let response = if new_message {
+            PanelResponse::Open(panel)
+        } else {
+            PanelResponse::Update(panel)
+        };
+        let mut actions = vec![Action::PanelRespond {
+            interaction,
+            response,
+        }];
+        actions.extend(checks);
+        actions.extend(opened);
+        actions.extend(pinned);
+        actions
+    }
+
+    pub(super) fn panel_press(
+        &mut self,
+        press: Press,
+        server: NonZeroU64,
+        now: Instant,
+    ) -> Vec<Action> {
+        if self.is_other_server(server) {
+            return private(press.interaction, OTHER_SERVER);
+        }
+        let level = self.panel_level(press.manager, &press.roles);
+        if press.control == REOPEN {
+            let opener = (level, press.roles.clone());
+            return self.open_panel(
+                press.interaction,
+                server,
+                opener,
+                Area::Overview,
+                false,
+                now,
+            );
+        }
+        let lost = |interaction| {
+            vec![Action::PanelRespond {
+                interaction,
+                response: PanelResponse::Update(super::panel_view::closed(&[])),
+            }]
+        };
+        // A panel from an older build can hold a control whose setting or page has another
+        // name now.
+        let Some((id, control)) = Control::parse(&press.control) else {
+            return lost(press.interaction);
+        };
+        let refused = match &control {
+            Control::Area(area) | Control::Page(area, _) | Control::CheckAgain(area) => {
+                (!self.opens(*area, level, &press.roles)).then(|| page_refusal(*area))
+            }
+            _ => (level < control.level()).then(|| refusal(control.level()).into()),
+        };
+        if let Some(text) = refused {
+            return private(press.interaction, &text);
+        }
+        if let Control::Area(area) = control
+            && let Some(why) = self.page_closed(area)
+        {
+            return private(press.interaction, &format!("{why}."));
         }
         // After a restart, the old panel's controls lead nowhere.
         let Some(open) = self.panels.open.get_mut(&id) else {
-            return vec![Action::PanelRespond {
-                interaction: input.interaction,
-                response: PanelResponse::Update(super::panel_view::closed(&[])),
-            }];
+            return lost(press.interaction);
         };
+        open.roles = press.roles.clone();
         let mut actions = Vec::new();
         match &control {
             Control::Area(area) => {
-                open.area = *area;
-                self.area_opened(id, *area);
+                open.show(*area);
+                actions.extend(self.area_opened(id, *area, now));
+            }
+            Control::Recommended(item) => {
+                open.show(item.area());
+                actions.extend(self.recommended_pressed(*item));
+                actions.extend(self.area_opened(id, item.area(), now));
             }
             Control::Page(area, action) => {
-                match self.page_control(id, *area, action, &input, now) {
+                let pressed = PagePress {
+                    panel: id,
+                    action,
+                    press: &press,
+                    now,
+                };
+                match (area.page().control)(self, &pressed) {
                     Answer::Redraw(more) => actions.extend(more),
                     Answer::Form(form) => {
                         return vec![Action::PanelRespond {
-                            interaction: input.interaction,
+                            interaction: press.interaction,
                             response: form,
                         }];
                     }
-                    Answer::Refusal(text) => return private(input.interaction, &text),
+                    Answer::Refusal(text) => return private(press.interaction, &text),
                     Answer::Reply(actions) => return actions,
                 }
             }
             Control::Form(key) => {
                 if let Some(form) = self.form(id, *key) {
                     return vec![Action::PanelRespond {
-                        interaction: input.interaction,
+                        interaction: press.interaction,
                         response: form,
                     }];
                 }
             }
-            Control::Reset(area) => {
-                for &key in area.keys() {
-                    actions.extend(self.change(id, key, key.default_value(), input.user, now));
+            Control::Reset(_) | Control::CancelReset(_) | Control::Move | Control::CancelMove => {}
+            Control::ConfirmMove => {
+                if let Some(actions) = self.move_server(id, &press, now) {
+                    return actions;
                 }
+            }
+            Control::CheckAgain(area) => {
+                let lacked = match area {
+                    Area::Members => self.card_lacks(id),
+                    _ => self.lacked_in_game(*area),
+                };
+                actions.extend(self.check_again(lacked, now));
+            }
+            Control::Login => {
+                if let Some(card) = self.login_reply() {
+                    let requester = Requester::press(press.interaction);
+                    let answer = CommandAnswer::on_discord(card).private();
+                    let (actions, requester) = self.answer_kept(requester, answer, now);
+                    self.login_replies.push((requester, now));
+                    return actions;
+                }
+            }
+            Control::ConfirmReset(area) => {
+                let keys = area.keys();
+                for &key in &keys {
+                    actions.extend(self.change(id, key, key.default_value(), &press, now));
+                }
+                actions.extend(self.recommended_reset(&keys));
             }
             Control::Rank(rank) => {
-                let mut ranks = self.settings.roles.ranks.clone();
+                let mut ranks = self.settings.rank_roles().to_vec();
                 ranks.retain(|(name, _)| name != rank);
-                if let Some(role) = input.values.first().and_then(|id| id.parse().ok()) {
-                    ranks.push((rank.clone(), role));
+                if let Some(role) = press.values.first().and_then(|id| id.parse().ok()) {
+                    ranks.push((self.guild_ranks().spelling(rank), role));
                 }
                 let new = SettingValue::Ranks(ranks);
-                actions.extend(self.change(id, Key::RankRoles, new, input.user, now));
+                actions.extend(self.change(id, Key::RankRoles, new, &press, now));
+            }
+            Control::Toggle(Key::SyncNicknames) if self.nickname_preview_wanted() => {
+                actions.extend(self.preview_nicknames(id));
             }
             Control::Set(key) | Control::Toggle(key) | Control::Text(key) => {
-                let new = match self.new_value(&control, *key, &input.values) {
+                let new = match self.new_value(&control, *key, &press.values) {
                     Ok(new) => new,
-                    Err(problem) => return private(input.interaction, problem),
+                    Err(problem) => return private(press.interaction, &problem),
                 };
-                actions.extend(self.change(id, *key, new, input.user, now));
+                actions.extend(self.change(id, *key, new, &press, now));
             }
         }
         // Only a token whose answer updated the panel can edit it later. A form's modal and a
@@ -212,273 +399,105 @@ impl Core {
         let (area, level) = match self.panels.open.get_mut(&id) {
             // The idle time counts from the token that closes the panel.
             Some(open) => {
-                open.token = input.interaction.token.clone();
+                open.interaction = press.interaction.clone();
                 open.used = now;
+                open.asks_reset = matches!(control, Control::Reset(_));
+                open.asks_move = control == Control::Move;
                 (open.area, open.level)
             }
             None => (Area::Overview, level),
         };
         let panel = self.panel_view(id, area, level);
+        if let Some(open) = self.panels.open.get_mut(&id) {
+            open.shown = panel.clone();
+        }
         actions.insert(
             0,
             Action::PanelRespond {
-                interaction: input.interaction,
+                interaction: press.interaction,
                 response: PanelResponse::Update(panel),
             },
         );
         actions
     }
 
-    // A page that shows the game's state reads it each time it opens.
-    fn area_opened(&mut self, panel: NonZeroU64, area: Area) {
-        match area {
-            Area::Roles => self.want_roster(),
-            Area::Motd => self.motd_opened(panel),
-            Area::Members => self.members_opened(panel),
-            _ => {}
-        }
-    }
-
-    fn page_control(
-        &mut self,
-        panel: NonZeroU64,
-        area: Area,
-        action: &str,
-        input: &PanelInput,
-        now: Instant,
-    ) -> Answer {
-        match area {
-            Area::Motd => self.motd_control(panel, action, input),
-            Area::Members => Answer::Redraw(self.members_control(panel, action)),
-            Area::Bans => self.bans_control(panel, action, input, now),
-            Area::Joining => Answer::Redraw(self.joining_control(action, input, now)),
-            _ => Answer::Redraw(vec![]),
-        }
-    }
-
-    // The new value from a picker, a toggle, or a form.
-    fn new_value(
-        &self,
-        control: &Control,
-        key: Key,
-        values: &[String],
-    ) -> Result<SettingValue, &'static str> {
-        let first = values.first().map(String::as_str).unwrap_or_default();
-        let ids: Vec<NonZeroU64> = values.iter().filter_map(|id| id.parse().ok()).collect();
-        Ok(match (control, self.settings.get(key)) {
-            (Control::Toggle(_), SettingValue::Flag(on)) => SettingValue::Flag(!on),
-            (Control::Set(_), SettingValue::Channel(_)) => {
-                SettingValue::Channel(ids.first().copied())
-            }
-            (Control::Set(_), SettingValue::Role(_)) => SettingValue::Role(ids.first().copied()),
-            (Control::Set(_), SettingValue::Roles(_)) => SettingValue::Roles(ids),
-            (Control::Set(_), SettingValue::Links(_)) => SettingValue::Links(if first == "none" {
-                LinkEncoder::Placeholder
-            } else {
-                LinkEncoder::Pridge
-            }),
-            (Control::Text(_), SettingValue::Prefix(_)) => {
-                let prefix = first.trim();
-                if prefix.is_empty() || prefix.len() > 5 || prefix.contains(char::is_whitespace) {
-                    return Err("Write the prefix as 1 to 5 characters without spaces.");
-                }
-                SettingValue::Prefix(prefix.into())
-            }
-            (Control::Text(_), SettingValue::Words(_)) => {
-                SettingValue::Words(setting::words(first))
-            }
-            (Control::Text(_), SettingValue::Level(_)) => SettingValue::Level(
-                first
-                    .trim()
-                    .parse()
-                    .map_err(|_| "Write the level as a whole number, such as 100.")?,
-            ),
-            _ => return Err("This control does not change that setting."),
-        })
-    }
-
-    fn form(&self, panel: NonZeroU64, key: Key) -> Option<PanelResponse> {
-        let (title, field) = match self.settings.get(key) {
-            SettingValue::Prefix(prefix) => (
-                "Command prefix",
-                FormField {
-                    label: "Prefix for commands in the game".into(),
-                    value: prefix,
-                    long: false,
-                    max_length: 5,
-                    required: true,
-                },
-            ),
-            SettingValue::Words(words) => (
-                "Filtered words",
-                FormField {
-                    label: "One word or phrase per line".into(),
-                    value: words.join("\n"),
-                    long: true,
-                    max_length: 4000,
-                    required: false,
-                },
-            ),
-            SettingValue::Level(level) => (
-                "Minimum SkyBlock level",
-                FormField {
-                    label: "Level for auto-accept, 0 for none".into(),
-                    value: level.to_string(),
-                    long: false,
-                    max_length: 3,
-                    required: true,
-                },
-            ),
-            _ => return None,
-        };
-        Some(PanelResponse::Form {
-            id: Control::Text(key).id(panel),
-            title: title.into(),
-            fields: vec![field],
-        })
-    }
-
-    fn change(
-        &mut self,
-        panel: NonZeroU64,
-        key: Key,
-        new: SettingValue,
-        member: NonZeroU64,
-        now: Instant,
-    ) -> Vec<Action> {
-        if self.locked(key).is_some() {
-            return vec![];
-        }
-        let old = self.settings.get(key);
-        if old == new {
-            return vec![];
-        }
-        let managed_before: Vec<NonZeroU64> = self.settings.roles.managed().collect();
-        let (summary, audit) = change_texts(key, member, &old, &new);
-        let (old_text, new_text) = (key.stored(&old), key.stored(&new));
-        self.settings.set(key, new);
-        if let Some(open) = self.panels.open.get_mut(&panel) {
-            open.changes.push(summary);
-        }
-        let change = Change {
-            at: self.wall_time(now),
-            member,
-            setting: key.name().into(),
-            old: old_text,
-            new: new_text.clone(),
-        };
-        self.panels.history.insert(0, change.clone());
-        self.panels.history.truncate(HISTORY);
-        let source = if new_text.is_some() {
-            Source::Discord
-        } else {
-            Source::Default
-        };
-        self.set_source(key, source);
-        let mut actions = vec![Action::SaveSetting(change)];
-        actions.push(Action::audit(Embed {
-            author: Some("Settings".into()),
-            icon_url: None,
-            color: YELLOW,
-            description: audit,
-            fields: Vec::new(),
-        }));
-        if key == Key::WaitlistChannel {
-            actions.extend(self.waitlist_moved(now));
-            self.read_slots(now);
-        }
-        if key.role_sync() {
-            let dropped: Vec<NonZeroU64> = managed_before
-                .into_iter()
-                .filter(|role| !self.settings.roles.managed().any(|now| now == *role))
-                .collect();
-            actions.extend(self.resync_all(&dropped));
-        }
-        actions
+    fn area_opened(&mut self, panel: NonZeroU64, area: Area, now: Instant) -> Vec<Action> {
+        (area.page().opened)(self, panel, now)
     }
 
     pub(super) fn wall_time(&self, now: Instant) -> SystemTime {
         let since_start = self.started.map_or(Duration::ZERO, |start| now - start);
-        self.settings.wall_start + since_start
+        self.settings.wall_start() + since_start
     }
 
     pub(super) fn close_idle_panels(&mut self, now: Instant) -> Vec<Action> {
-        let idle: Vec<NonZeroU64> = self
+        self.close_panels(|open| now.duration_since(open.used) >= IDLE)
+    }
+
+    pub(super) fn close_all_panels(&mut self) -> Vec<Action> {
+        self.close_panels(|_| true)
+    }
+
+    // The panel closes with its answer to this interaction.
+    pub(super) fn close_panel(&mut self, panel: NonZeroU64, interaction: Interaction) -> Action {
+        for area in AREAS {
+            (area.page().closed)(self, panel);
+        }
+        let open = self.panels.open.remove(&panel);
+        let changes = open.map(|open| open.changes).unwrap_or_default();
+        Action::PanelRespond {
+            interaction,
+            response: PanelResponse::Update(super::panel_view::closed(&changes)),
+        }
+    }
+
+    fn close_panels(&mut self, closes: impl Fn(&OpenPanel) -> bool) -> Vec<Action> {
+        let closing: Vec<NonZeroU64> = self
             .panels
             .open
             .iter()
-            .filter(|(_, open)| now.duration_since(open.used) >= IDLE)
+            .filter(|(_, open)| closes(open))
             .map(|(&id, _)| id)
             .collect();
-        idle.into_iter()
+        closing
+            .into_iter()
             .filter_map(|id| {
-                self.motd_closed(id);
-                self.members_closed(id);
+                for area in AREAS {
+                    (area.page().closed)(self, id);
+                }
                 self.panels.open.remove(&id)
             })
             .map(|open| Action::EditPanel {
-                token: open.token,
+                interaction: open.interaction,
                 panel: super::panel_view::closed(&open.changes),
             })
             .collect()
     }
 
-    // An open Role sync page shows the ranks once the member list arrives.
-    pub(super) fn show_ranks(&self) -> Vec<Action> {
-        self.redraw_panels(|area| area == Area::Roles)
-    }
-
-    // Open panels show news, such as a checked API key, without a click.
-    pub(super) fn redraw_panels(&self, shows: impl Fn(Area) -> bool) -> Vec<Action> {
-        self.panels
+    // A page's view depends only on the core's state, so a panel whose view changed shows news,
+    // such as a checked API key, without a pressed.
+    pub(super) fn redraw_changed_panels(&mut self, now: Instant) -> Vec<Action> {
+        let due: Vec<(NonZeroU64, Panel)> = self
+            .panels
             .open
             .iter()
-            .filter(|(_, open)| shows(open.area))
-            .map(|(&id, open)| Action::EditPanel {
-                token: open.token.clone(),
-                panel: self.panel_view(id, open.area, open.level),
-            })
-            .collect()
-    }
-
-    // The bot can be in more servers than the bridge's, and Manage Server in any of them would
-    // open the panel. A deleted guild channel is in no server, so the bridge's own server can
-    // still pick a new one. Before the setup, any server can.
-    fn other_server(&self) -> bool {
-        match (self.settings.guild_channel, &self.panels.access) {
-            (Some(guild), Some(access)) => access.elsewhere.contains(&guild),
-            _ => false,
+            .filter(|(_, open)| open.edited.is_none_or(|at| now - at >= EDIT_GAP))
+            .map(|(&id, open)| (id, self.panel_view(id, open.area, open.level)))
+            .collect();
+        let mut actions = Vec::new();
+        for (id, panel) in due {
+            let Some(open) = self.panels.open.get_mut(&id) else {
+                continue;
+            };
+            if open.shown != panel {
+                open.shown = panel.clone();
+                open.edited = Some(now);
+                actions.push(Action::EditPanel {
+                    interaction: open.interaction.clone(),
+                    panel,
+                });
+            }
         }
+        actions
     }
-
-    pub(super) fn bot_access(&mut self, access: BotAccess) -> Vec<Action> {
-        self.panels.access = Some(access);
-        vec![]
-    }
-}
-
-// The line for the closed panel's summary, and the audit entry.
-fn change_texts(
-    key: Key,
-    member: NonZeroU64,
-    old: &SettingValue,
-    new: &SettingValue,
-) -> (String, String) {
-    if let (SettingValue::Words(before), SettingValue::Words(after)) = (old, new) {
-        let added = after.iter().filter(|word| !before.contains(word)).count();
-        let removed = before.iter().filter(|word| !after.contains(word)).count();
-        let counts = format!("{added} added, {removed} removed");
-        return (
-            format!("<@{member}> changed the filtered words: {counts}"),
-            format!("<@{member}> changed the filtered words: {counts}."),
-        );
-    }
-    let (old, new) = (old.describe(key), new.describe(key));
-    (
-        format!("<@{member}> changed the {}: {old} → {new}", key.label()),
-        format!(
-            "<@{member}> changed the {} from {old} to {new}.",
-            key.label()
-        ),
-    )
 }

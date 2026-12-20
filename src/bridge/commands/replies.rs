@@ -1,8 +1,9 @@
 use super::guild::Reply;
-use crate::bridge::chat_line::{self, ChatLine};
+use crate::bridge::chat_line;
+use crate::bridge::runner::ReplyLine;
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
-const COMMAND_REJECTIONS: [&str; 33] = [
+const COMMAND_REJECTIONS: [&str; 34] = [
     "You must be the Guild Master to use that command",
     "You do not have permission to use this command!",
     "Your guild rank does not have permission to use this!",
@@ -27,6 +28,7 @@ const COMMAND_REJECTIONS: [&str; 33] = [
     "You've already invited",
     "Your guild is full!",
     "Already in a guild!",
+    "You haven't been invited to a guild by ",
     "You're already in a guild!",
     "You cannot leave until you /guild disband or /guild transfer!",
     "Can't find a player by the name of",
@@ -38,32 +40,42 @@ const COMMAND_REJECTIONS: [&str; 33] = [
     "I couldn't find a rank by the name of",
 ];
 
+// Hypixel's refusals for a guild permission that the bridge account's rank lacks.
+const PERMISSION_REFUSALS: [&str; 4] = [
+    "You do not have permission to use this command!",
+    "Your guild rank does not have permission to use this!",
+    "You do not have permission to kick people from the guild!",
+    "You do not have permission to invite players!",
+];
+
+pub(in crate::bridge) fn lacks_permission(line: &str) -> bool {
+    PERMISSION_REFUSALS
+        .iter()
+        .any(|refusal| line.contains(refusal))
+}
+
 // A line that rejects any send, such as one sent too fast, also rejects a guild command.
 pub(in crate::bridge) fn rejects(line: &str) -> bool {
     COMMAND_REJECTIONS
         .iter()
         .any(|rejection| line.contains(rejection))
-        || matches!(chat_line::parse(line), Some(ChatLine::Rejected(_)))
+        || chat_line::rejection(line).is_some()
 }
 
 // The reply among the parts of a chat line, and whether the command succeeded.
 pub(in crate::bridge) fn answer(
     succeeded: fn(&Reply) -> bool,
     player: &str,
-    line: &str,
-    bridge_account: Option<&str>,
+    line: &ReplyLine,
 ) -> Option<(String, bool)> {
-    // Hypixel sometimes glues the closing dashed line to the reply.
-    let parts = line
-        .lines()
-        .map(|part| part.trim().trim_end_matches('-'))
-        .filter(|part| !part.is_empty() && !part.contains(':'));
-    for part in parts {
-        let by_bridge = bridge_account.is_some_and(|account| mentions_player(part, account));
+    for part in line.line.parts().filter(|part| !part.contains(':')) {
+        let by_bridge = (line.account).is_some_and(|account| mentions_player(part, account));
         let reply = Reply {
             line: part,
             player,
             by_bridge,
+            chat: line.line.chat.as_ref(),
+            own_join: line.own_join,
         };
         if succeeded(&reply) {
             // A reply in guild chat, such as slow chat's, keeps only its text.

@@ -1,20 +1,30 @@
+pub(super) mod approvals;
 pub(super) mod bans;
+pub(super) mod boop;
 pub(super) mod confirmations;
 pub(super) mod guild;
+mod guild_command;
+pub(super) mod inactivity;
 pub(super) mod level;
 pub(super) mod link;
+pub(super) mod list;
 pub(super) mod member;
 pub(super) mod moderation;
 pub(super) mod online;
 pub(super) mod queries;
 pub(super) mod replies;
 pub(super) mod run;
+pub(super) mod skyblock;
 
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::embeds::{Embed, RED, YELLOW, head};
-use super::{Action, Caller, Core, Requester};
+use super::cards::RED;
+pub use super::directory::valid_player_name;
+use super::limits::DailyLimit;
+use super::officer_actions::Asker;
+use super::officer_replies::Reply;
+use super::{Action, Caller, Card, Chat, Core, DiscordUser, Interaction, Requester, Settings};
 use guild::Guild;
 
 // How a command runs.
@@ -25,15 +35,28 @@ pub enum Run {
     // The core answers, but on Discord the command never shows in the game, such as a link or
     // a ban.
     Private(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
+    // The core answers on Discord only, because the answer does not fit in the game.
+    Discord(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
+    // An officer action that the core runs, such as a ban. Its first gate works out the level
+    // of the member who asks.
+    Officer(fn(&mut Core, ModerationCommand, Instant) -> Vec<Action>),
     // The bridge account runs a guild command, and the reply goes into an audit entry.
     Guild(Guild),
     // The bridge account runs a guild command that only shows something, and the member sees
-    // Hypixel's output. The text is the game line, which a player argument follows.
-    Query(&'static str),
+    // Hypixel's output.
+    Query(Query),
+}
+
+pub struct Query {
+    // The game line, which a player argument follows.
+    pub line: &'static str,
+    // What the output also teaches the bridge, such as the guild's level from the guild info.
+    pub learn: Option<fn(&mut Core, &[&str])>,
 }
 
 // A command as one member or player ran it.
 pub struct Invocation {
+    pub(in crate::bridge) definition: &'static Definition,
     pub(in crate::bridge) arguments: Vec<String>,
     pub(in crate::bridge) caller: Caller,
     pub(in crate::bridge) requester: Requester,
@@ -45,6 +68,44 @@ pub struct Invocation {
 }
 
 impl Invocation {
+    // A command that answers in the game, such as one with the prefix.
+    pub(in crate::bridge) fn in_game(
+        definition: &'static Definition,
+        arguments: Vec<String>,
+        caller: Caller,
+        chat: Chat,
+    ) -> Self {
+        Self {
+            definition,
+            arguments,
+            caller,
+            requester: Requester::game(chat),
+            level: Level::Everyone,
+            username: String::new(),
+            display_name: String::new(),
+        }
+    }
+
+    // A command that answers only the member on Discord.
+    pub(in crate::bridge) fn on_discord(
+        definition: &'static Definition,
+        arguments: Vec<String>,
+        user: NonZeroU64,
+        author: &DiscordUser,
+        interaction: Interaction,
+        level: Level,
+    ) -> Self {
+        Self {
+            definition,
+            arguments,
+            caller: Caller::Discord(user),
+            requester: Requester::slash(interaction, None),
+            level,
+            username: author.username.clone(),
+            display_name: author.display_name.clone(),
+        }
+    }
+
     // The first argument, where an optional one that is missing counts as none.
     pub(in crate::bridge) fn argument(&self) -> Option<String> {
         self.arguments
@@ -52,6 +113,14 @@ impl Invocation {
             .filter(|argument| !argument.is_empty())
             .cloned()
     }
+}
+
+// A moderation command as a member asked for it, before its first gate works out their level.
+pub struct ModerationCommand {
+    pub(in crate::bridge) definition: &'static Definition,
+    pub(in crate::bridge) arguments: Vec<String>,
+    pub(in crate::bridge) asker: Asker,
+    pub(in crate::bridge) reply: Reply,
 }
 
 // Higher levels can use everything that lower levels can.
@@ -74,6 +143,8 @@ impl Level {
 
 pub struct Definition {
     pub name: &'static str,
+    // Short names for the prefix only, because Discord lists each slash command by one name.
+    pub aliases: &'static [&'static str],
     pub title: &'static str,
     pub description: &'static str,
     pub level: Level,
@@ -81,6 +152,15 @@ pub struct Definition {
     // A slash command requires all its arguments.
     pub arguments: &'static [Argument],
     pub run: Run,
+    // The daily limit that an officer's use counts against.
+    pub limit: Option<DailyLimit>,
+    // The setting that makes an officer's use wait for an approval request.
+    pub approval: Option<fn(&Settings) -> bool>,
+    // With the prefix in a bridge channel, the member gets the link hint and the command does not
+    // run, because only a line from the game proves who owns the account.
+    pub link_hint: bool,
+    // An admin command that the Permissions page can turn on for any role.
+    pub grantable: bool,
 }
 
 pub struct Argument {
@@ -99,12 +179,20 @@ pub enum Kind {
     Flag,
     // A Discord member, which comes as their ID. Only slash commands take one.
     Member,
+    // A player's name as text, for which Discord suggests guild members.
+    GuildMember,
+    // A guild rank as text, for which Discord suggests the ranks below the bridge account's. It
+    // can hold spaces, so with the prefix it takes the rest of the message.
+    Rank,
+    // A duration as text, such as 2 weeks, before a text with spaces. With the prefix the two
+    // share the rest of the message: the longest start that reads as a duration is this one.
+    DurationAndRest,
 }
 
 // Minecraft names have at most 16 characters.
 const PLAYER: Argument = Argument {
     name: "player",
-    description: "The Minecraft name of the player",
+    description: "Minecraft name",
     max_length: 16,
     required: true,
     kind: Kind::Text,
@@ -113,10 +201,15 @@ const PLAYER: Argument = Argument {
 // Hypixel reads everyone as the whole guild chat.
 const PLAYER_OR_EVERYONE: Argument = Argument {
     name: "player",
-    description: "The Minecraft name of the player, or everyone for the whole guild chat",
+    description: "Minecraft name, or everyone for all of guild chat",
     max_length: 16,
     required: true,
-    kind: Kind::Text,
+    kind: Kind::GuildMember,
+};
+
+const GUILD_MEMBER: Argument = Argument {
+    kind: Kind::GuildMember,
+    ..PLAYER
 };
 
 const OPTIONAL_PLAYER: Argument = Argument {
@@ -128,11 +221,15 @@ const OPTIONAL_PLAYER: Argument = Argument {
 pub fn all() -> impl Iterator<Item = &'static Definition> {
     level::COMMANDS
         .iter()
+        .chain(skyblock::COMMANDS)
         .chain(online::COMMANDS)
+        .chain(list::COMMANDS)
+        .chain(boop::COMMANDS)
         .chain(member::COMMANDS)
         .chain(guild::COMMANDS)
         .chain(queries::COMMANDS)
         .chain(link::COMMANDS)
+        .chain(inactivity::COMMANDS)
         .chain(bans::COMMANDS)
 }
 
@@ -144,16 +241,12 @@ pub fn written(definition: &Definition, arguments: &[String]) -> String {
         .join(" ")
 }
 
-// Only such a name goes into a URL or a guild command.
-pub fn valid_player_name(name: &str) -> bool {
-    (1..=16).contains(&name.len())
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
-}
-
 pub fn find(name: &str) -> Option<&'static Definition> {
-    all().find(|definition| definition.name.eq_ignore_ascii_case(name))
+    all().find(|definition| {
+        std::iter::once(&definition.name)
+            .chain(definition.aliases)
+            .any(|known| known.eq_ignore_ascii_case(name))
+    })
 }
 
 // The core answers these itself, so they also work with the prefix in the game.
@@ -162,43 +255,26 @@ pub fn works_in_game(definition: &Definition) -> bool {
         && matches!(definition.run, Run::Answer(_) | Run::Private(_))
 }
 
-pub fn failure_embed(title: &str, text: &str) -> Embed {
-    result_embed(title, text, RED)
+pub fn starts_officer_action(definition: &Definition) -> bool {
+    matches!(definition.run, Run::Guild(_) | Run::Officer(_))
 }
 
-pub fn result_embed(title: &str, text: &str, color: u32) -> Embed {
-    Embed {
-        author: Some(title.into()),
-        icon_url: None,
-        color,
-        description: text.into(),
-        fields: Vec::new(),
-    }
+pub fn officer_prefix(definition: &Definition) -> bool {
+    matches!(&definition.run, Run::Guild(guild) if guild.prefix)
 }
 
-pub fn join_request_embed(player: &str) -> Embed {
-    Embed {
-        author: Some(format!("{player} wants to join the guild")),
-        icon_url: Some(head(player)),
-        color: YELLOW,
-        description: String::new(),
-        fields: Vec::new(),
-    }
+pub fn failure_card(title: &str, text: &str) -> Card {
+    Card::titled(title, text, RED)
 }
 
-pub fn audit_embed(
+// The audit entry of a command that names no player, or that stopped before it found one.
+pub fn audit_entry(
     title: &str,
     member: NonZeroU64,
     command: &str,
     reply: &str,
     color: u32,
-) -> Embed {
-    Embed {
-        fields: vec![
-            ("Member".into(), format!("<@{member}>")),
-            ("Command".into(), command.into()),
-            ("Reply".into(), reply.into()),
-        ],
-        ..result_embed(title, "", color)
-    }
+) -> Card {
+    let facts = [("By", format!("<@{member}>")), ("Command", command.into())];
+    Card::entry(color, None, title, reply, &facts, "")
 }

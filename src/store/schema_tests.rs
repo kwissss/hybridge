@@ -1,0 +1,233 @@
+use super::tests::{Folder, member, save};
+use super::*;
+use crate::bridge::{
+    DailyLimit, KEYS, LimitUse, Recommended, RolePermissions, SettingValue, all_commands,
+};
+
+// The schema of a fresh database. A database keeps the schema that it was made with, so after a
+// release a changed entry of MIGRATIONS would leave the older databases on another schema at the
+// same version. A change then comes as a new entry, and this snapshot changes with it.
+const SCHEMA: [&str; 33] = [
+    "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE bans ( uuid TEXT NOT NULL PRIMARY KEY, reason TEXT NOT NULL, officer INTEGER NOT NULL, at INTEGER NOT NULL, until INTEGER, left_to_officer INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT",
+    "CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT",
+    "CREATE TABLE departures ( uuid TEXT NOT NULL, at INTEGER NOT NULL, kicked INTEGER NOT NULL, officer INTEGER, kicker TEXT, reason TEXT, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE downtimes (since INTEGER NOT NULL PRIMARY KEY, until INTEGER) STRICT",
+    "CREATE TABLE given_join_roles ( uuid TEXT NOT NULL, role INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (uuid, role) ) STRICT",
+    "CREATE TABLE head_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL, checked INTEGER NOT NULL) STRICT",
+    "CREATE TABLE history ( id INTEGER PRIMARY KEY, at INTEGER NOT NULL, member INTEGER NOT NULL, setting TEXT NOT NULL, old TEXT, new TEXT ) STRICT",
+    "CREATE TABLE inactivity ( member INTEGER PRIMARY KEY, reason TEXT NOT NULL, until INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE invites ( uuid TEXT NOT NULL PRIMARY KEY, officer INTEGER NOT NULL, rank TEXT, until INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE join_dates (uuid TEXT NOT NULL PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER) STRICT",
+    "CREATE TABLE last_seen (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL) STRICT",
+    "CREATE TABLE limit_uses ( officer INTEGER NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE link_notices (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT",
+    "CREATE TABLE link_refusals ( uuid TEXT NOT NULL PRIMARY KEY, discord INTEGER NOT NULL, named TEXT, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE links (discord INTEGER PRIMARY KEY, uuid TEXT NOT NULL) STRICT",
+    "CREATE TABLE mark_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL) STRICT",
+    "CREATE TABLE microsoft_token (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL) STRICT",
+    "CREATE TABLE motd_schedule ( id INTEGER PRIMARY KEY CHECK (id = 1), lines TEXT NOT NULL, start_at INTEGER NOT NULL, end_at INTEGER, officer INTEGER NOT NULL, previous TEXT ) STRICT",
+    "CREATE TABLE mutes (uuid TEXT NOT NULL PRIMARY KEY, until INTEGER NOT NULL, place INTEGER NOT NULL) STRICT",
+    "CREATE TABLE offers ( member INTEGER PRIMARY KEY, uuid TEXT NOT NULL, until INTEGER NOT NULL, dm_channel INTEGER, dm_message INTEGER ) STRICT",
+    "CREATE TABLE player_names (uuid TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL) STRICT",
+    "CREATE TABLE rank_rules ( rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
+    "CREATE TABLE recommended_pressed (item TEXT NOT NULL PRIMARY KEY, place INTEGER NOT NULL) STRICT",
+    "CREATE TABLE role_commands ( role INTEGER NOT NULL, command TEXT NOT NULL, allowed INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (role, command) ) STRICT",
+    "CREATE TABLE role_permissions (role INTEGER PRIMARY KEY, rank_ceiling TEXT, place INTEGER NOT NULL) STRICT",
+    "CREATE TABLE settings (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL) STRICT",
+    "CREATE TABLE sign_up ( id INTEGER PRIMARY KEY CHECK (id = 1), channel INTEGER NOT NULL, message INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
+    "CREATE TABLE waiting_role_removals (member INTEGER, role INTEGER NOT NULL, place INTEGER NOT NULL) STRICT",
+    "CREATE TABLE waitlist (place INTEGER PRIMARY KEY, member INTEGER NOT NULL) STRICT",
+];
+
+#[test]
+fn the_starting_schema_stays_as_released() {
+    let folder = Folder::new("schema");
+    drop(Store::open(&folder.database()).unwrap());
+    let connection = Connection::open(folder.database()).unwrap();
+    let mut statement = connection
+        .prepare("SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY name")
+        .unwrap();
+    let schema: Vec<String> = statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap()
+        .map(|sql| {
+            sql.unwrap()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect();
+    assert_eq!(schema, SCHEMA);
+}
+
+fn texts(folder: &Folder, sql: &str) -> Vec<String> {
+    let connection = Connection::open(folder.database()).unwrap();
+    let mut statement = connection.prepare(sql).unwrap();
+    statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+// A stored word that the bridge no longer knows drops its row at the start, and the next save
+// deletes it. A new word joins these lists, and an old word stays as it is.
+#[test]
+fn the_stored_words_stay_as_released() {
+    let folder = Folder::new("words");
+    let store = Store::open(&folder.database()).unwrap();
+    let used = |limit| LimitUse {
+        officer: member(1),
+        limit,
+        at: UNIX_EPOCH,
+    };
+    let limits = [DailyLimit::Kick, DailyLimit::Mute, DailyLimit::Ban];
+    save(&store, Part::LimitUses(limits.map(used).to_vec()));
+    assert_eq!(
+        texts(&folder, "SELECT action FROM limit_uses ORDER BY action"),
+        ["ban", "kick", "mute"]
+    );
+    let officers = RolePermissions {
+        role: member(8),
+        commands: Vec::new(),
+        turned_off: Vec::new(),
+        rank_ceiling: Some("Senior Member".into()),
+    };
+    save(&store, Part::RolePermissions(vec![officers]));
+    assert_eq!(
+        texts(&folder, "SELECT rank_ceiling FROM role_permissions"),
+        ["Senior Member"]
+    );
+    let items = vec![
+        Recommended::LogChannel,
+        Recommended::OfficerChannel,
+        Recommended::OfficerRoles,
+        Recommended::AdminRoles,
+        Recommended::ApiKey,
+    ];
+    save(&store, Part::RecommendedPressed(items));
+    assert_eq!(
+        texts(
+            &folder,
+            "SELECT item FROM recommended_pressed ORDER BY place"
+        ),
+        [
+            "log_channel",
+            "officer_channel",
+            "officer_roles",
+            "admin_roles",
+            "api_key"
+        ]
+    );
+    let commands: Vec<&str> = all_commands().map(|command| command.name).collect();
+    assert_eq!(
+        commands,
+        [
+            "level",
+            "skills",
+            "catacombs",
+            "slayer",
+            "online",
+            "list",
+            "boop",
+            "status",
+            "help",
+            "reconnect",
+            "logout",
+            "mute",
+            "unmute",
+            "invite",
+            "kick",
+            "promote",
+            "demote",
+            "setrank",
+            "accept",
+            "leave",
+            "join",
+            "slow",
+            "guildinfo",
+            "quest",
+            "top",
+            "member",
+            "history",
+            "log",
+            "link",
+            "unlink",
+            "forcelink",
+            "inactivity",
+            "back",
+            "ban",
+            "unban",
+        ]
+    );
+    let keys: Vec<&str> = KEYS.iter().map(|key| key.name()).collect();
+    assert_eq!(
+        keys,
+        [
+            "discord.guild_channel",
+            "discord.officer_channel",
+            "discord.log_channel",
+            "guild_notifications.channel",
+            "discord.officer_roles",
+            "discord.admin_roles",
+            "discord.verified_role",
+            "discord.guild_member_roles",
+            "discord.join_roles",
+            "discord.rank_roles",
+            "discord.sync_nicknames",
+            "discord.nickname_exempt_roles",
+            "discord.auto_link",
+            "commands.prefix",
+            "relay.filtered_words",
+            "relay.chat_look",
+            "relay.card_head",
+            "relay.embed_head",
+            "relay.player_post",
+            "relay.chat_time",
+            "relay.hypixel_rank",
+            "relay.guild_rank",
+            "relay.chat_color",
+            "relay.link_encoder",
+            "guild_notifications.logins",
+            "joining.auto_accept",
+            "joining.min_level",
+            "joining.welcome",
+            "joining.welcome_template",
+            "joining.waitlist_channel",
+            "inactivity.max_duration",
+            "limits.kicks",
+            "limits.mutes",
+            "limits.bans",
+            "approval.kick",
+            "approval.ban",
+            "approval.demote",
+            "purge.last_seen_days",
+            "purge.min_experience",
+            "purge.new_member_days",
+            "purge.protected_ranks",
+            "auto_ranks.enabled",
+            "hypixel_news.status",
+            "hypixel_news.skyblock_updates",
+        ]
+    );
+    let choices: Vec<(&str, &str)> = KEYS
+        .iter()
+        .filter(|key| matches!(key.default_value(), SettingValue::Pick(..)))
+        .map(|key| (key.name(), key.kind().expected()))
+        .collect();
+    assert_eq!(
+        choices,
+        [
+            ("relay.chat_look", "card, embed, or player"),
+            ("relay.card_head", "off, small, or large"),
+            ("relay.player_post", "text or card"),
+            ("relay.chat_color", "rank, plus, guild_rank, or none"),
+            ("relay.link_encoder", "pridge or none"),
+            ("guild_notifications.logins", "on, latest, or off"),
+        ]
+    );
+}

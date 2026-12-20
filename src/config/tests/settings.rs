@@ -1,0 +1,306 @@
+use super::*;
+
+fn with_stored(env: &[(&str, &str)], stored: &[(&str, &str)]) -> Config {
+    let stored: Vec<(String, String)> = stored
+        .iter()
+        .map(|(key, text)| (key.to_string(), text.to_string()))
+        .collect();
+    resolve(
+        env.iter()
+            .map(|(k, v)| (OsString::from(k), OsString::from(v))),
+        &stored,
+        |_| unreachable!(),
+    )
+    .unwrap_or_else(|errors| panic!("{errors:?}"))
+}
+
+#[test]
+fn every_setting_reads_back_its_own_stored_text() {
+    let rows = [
+        ("discord.guild_channel", "42"),
+        ("discord.officer_channel", "43"),
+        ("discord.log_channel", "45"),
+        ("guild_notifications.channel", "46"),
+        ("discord.officer_roles", "21,22"),
+        ("discord.admin_roles", "23"),
+        ("discord.verified_role", "31"),
+        ("discord.guild_member_roles", "32,36"),
+        ("discord.join_roles", "35,37"),
+        ("discord.rank_roles", "Officer=11,Guild Master=13"),
+        ("discord.sync_nicknames", "true"),
+        ("discord.nickname_exempt_roles", "38,39"),
+        ("discord.auto_link", "false"),
+        ("commands.prefix", "?"),
+        ("relay.link_encoder", "none"),
+        ("relay.filtered_words", "bad,very bad"),
+        ("guild_notifications.logins", "off"),
+        ("joining.auto_accept", "true"),
+        ("joining.min_level", "100"),
+        ("joining.waitlist_channel", "47"),
+        ("joining.welcome", "true"),
+        ("joining.welcome_template", "Hi {player}"),
+        ("inactivity.max_duration", "14d"),
+        ("limits.kicks", "3"),
+        ("limits.mutes", "off"),
+        ("limits.bans", "7"),
+        ("approval.kick", "true"),
+        ("approval.ban", "true"),
+        ("approval.demote", "true"),
+        ("purge.last_seen_days", "30"),
+        ("purge.min_experience", "75000"),
+        ("purge.new_member_days", "14"),
+        ("purge.protected_ranks", "Guild Master,Veteran"),
+        ("auto_ranks.enabled", "true"),
+        ("relay.chat_look", "player"),
+        ("relay.card_head", "large"),
+        ("relay.embed_head", "false"),
+        ("relay.player_post", "card"),
+        ("relay.chat_time", "true"),
+        ("relay.hypixel_rank", "true"),
+        ("relay.guild_rank", "false"),
+        ("relay.chat_color", "plus"),
+        ("hypixel_news.status", "false"),
+        ("hypixel_news.skyblock_updates", "false"),
+    ];
+    let mut names: Vec<&str> = rows.iter().map(|(name, _)| *name).collect();
+    let mut keys: Vec<&str> = KEYS.iter().map(|key| key.name()).collect();
+    names.sort_unstable();
+    keys.sort_unstable();
+    assert_eq!(names, keys);
+    let config = with_stored(&[TOKEN], &rows);
+    for (name, text) in rows {
+        let key = Key::from_name(name).unwrap();
+        let (value, source) = config.setting(key);
+        assert_eq!(source, &Source::Discord, "{name}");
+        assert_eq!(key.stored(value).as_deref(), Some(text), "{name}");
+    }
+}
+
+#[test]
+fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
+    // The setting, its text in a variable and in the store, and the values that the start
+    // log shows from each, then the default.
+    let cases = [
+        ("discord.log_channel", "77", "78", "77", "78", "none"),
+        (
+            "guild_notifications.channel",
+            "88",
+            "89",
+            "88",
+            "89",
+            "none",
+        ),
+        ("discord.verified_role", "31", "32", "31", "32", "none"),
+        ("discord.admin_roles", "7, 8", "9", "7, 8", "9", "none"),
+        (
+            "discord.guild_member_roles",
+            "32, 35",
+            "33",
+            "32, 35",
+            "33",
+            "none",
+        ),
+        ("discord.join_roles", "36, 37", "38", "36, 37", "38", "none"),
+        (
+            "discord.nickname_exempt_roles",
+            "39, 40",
+            "41",
+            "39, 40",
+            "41",
+            "none",
+        ),
+        (
+            "discord.rank_roles",
+            "Officer=11, Member=12",
+            "Officer=13",
+            "Officer=11,Member=12",
+            "Officer=13",
+            "none",
+        ),
+        ("approval.ban", "true", "true", "true", "true", "false"),
+        (
+            "guild_notifications.logins",
+            "on",
+            "off",
+            "on",
+            "off",
+            "latest",
+        ),
+        ("commands.prefix", "+", "?", "+", "?", "!"),
+        (
+            "relay.link_encoder",
+            "none",
+            "none",
+            "none",
+            "none",
+            "pridge",
+        ),
+        (
+            "relay.chat_look",
+            "player",
+            "embed",
+            "player",
+            "embed",
+            "card",
+        ),
+        ("relay.card_head", "large", "off", "large", "off", "small"),
+        (
+            "relay.embed_head",
+            "false",
+            "false",
+            "false",
+            "false",
+            "true",
+        ),
+        ("relay.player_post", "card", "card", "card", "card", "text"),
+        ("relay.chat_time", "true", "true", "true", "true", "false"),
+        (
+            "relay.hypixel_rank",
+            "true",
+            "true",
+            "true",
+            "true",
+            "false",
+        ),
+        (
+            "relay.guild_rank",
+            "false",
+            "false",
+            "false",
+            "false",
+            "true",
+        ),
+        (
+            "relay.chat_color",
+            "guild_rank",
+            "none",
+            "guild_rank",
+            "none",
+            "rank",
+        ),
+        (
+            "relay.filtered_words",
+            "bad, worse",
+            "ugly",
+            "bad, worse",
+            "ugly",
+            "none",
+        ),
+        (
+            "purge.protected_ranks",
+            "Guild Master",
+            "Veteran,Elite",
+            "Guild Master",
+            "Veteran, Elite",
+            "none",
+        ),
+        ("joining.min_level", "100", "200", "100", "200", "0"),
+        (
+            "joining.welcome_template",
+            "Hi {player}",
+            "Hello {player}",
+            "Hi {player}",
+            "Hello {player}",
+            "Welcome to the guild, {player}!",
+        ),
+        (
+            "inactivity.max_duration",
+            "2 weeks",
+            "7d",
+            "14d",
+            "7d",
+            "30d",
+        ),
+        ("limits.bans", "off", "2", "off", "2", "5"),
+        ("purge.new_member_days", "14", "off", "14", "off", "off"),
+        (
+            "purge.min_experience",
+            "75000",
+            "1000",
+            "75000",
+            "1000",
+            "off",
+        ),
+    ];
+    for (name, variable, stored, from_variable, from_store, default) in cases {
+        let key = Key::from_name(name).unwrap();
+        let (section, field) = name.split_once('.').unwrap();
+        let var = format!(
+            "HYBRIDGE__{}__{}",
+            section.to_uppercase(),
+            field.to_uppercase()
+        );
+        let shown = |config: &Config| {
+            let (value, source) = config.setting(key);
+            (value.show(), source.clone())
+        };
+        let config = with_stored(&[TOKEN, (&var, variable)], &[(name, stored)]);
+        assert_eq!(
+            shown(&config),
+            (from_variable.into(), env_source(&var)),
+            "{name}"
+        );
+        let config = with_stored(&[TOKEN], &[(name, stored)]);
+        assert_eq!(
+            shown(&config),
+            (from_store.into(), Source::Discord),
+            "{name}"
+        );
+        let config = with_stored(&[TOKEN], &[]);
+        assert_eq!(shown(&config), (default.into(), Source::Default), "{name}");
+    }
+}
+
+#[test]
+fn off_in_any_case_turns_a_limit_or_a_condition_off() {
+    for (name, var) in [
+        ("limits.mutes", "HYBRIDGE__LIMITS__MUTES"),
+        ("purge.last_seen_days", "HYBRIDGE__PURGE__LAST_SEEN_DAYS"),
+    ] {
+        let key = Key::from_name(name).unwrap();
+        let config = with_stored(&[TOKEN, (var, "OFF")], &[]);
+        let (value, source) = config.setting(key);
+        assert_eq!(
+            (value.show(), source),
+            ("off".into(), &env_source(var)),
+            "{name}"
+        );
+        let config = with_stored(&[TOKEN], &[(name, " Off ")]);
+        assert_eq!(config.setting(key).0.show(), "off", "{name}");
+        assert_eq!(config.setting(key).1, &Source::Discord, "{name}");
+    }
+}
+
+#[test]
+fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
+    let rows = [
+        ("relay.chat_look", "card"),
+        ("relay.chat_look", "embed"),
+        ("relay.chat_look", "player"),
+        ("relay.card_head", "off"),
+        ("relay.card_head", "small"),
+        ("relay.card_head", "large"),
+        ("relay.player_post", "text"),
+        ("relay.player_post", "card"),
+        ("relay.chat_color", "rank"),
+        ("relay.chat_color", "plus"),
+        ("relay.chat_color", "guild_rank"),
+        ("relay.chat_color", "none"),
+        ("relay.link_encoder", "pridge"),
+        ("relay.link_encoder", "none"),
+        ("guild_notifications.logins", "on"),
+        ("guild_notifications.logins", "latest"),
+        ("guild_notifications.logins", "off"),
+    ];
+    for (name, word) in rows {
+        let key = Key::from_name(name).unwrap();
+        let var = format!("HYBRIDGE__{}", name.replace('.', "__").to_uppercase());
+        let config = with_stored(&[TOKEN, (&var, word)], &[]);
+        let (value, source) = config.setting(key);
+        assert_eq!(
+            (value.show(), source),
+            (word.into(), &env_source(&var)),
+            "{name}"
+        );
+    }
+}

@@ -1,4 +1,4 @@
-use super::moderation::officer_slash;
+use super::moderation::{officer_slash, slash_interaction};
 use super::*;
 
 #[test]
@@ -13,12 +13,12 @@ fn slow_chat_answers_and_names_the_officer_in_the_notice() {
     // Captured from Hypixel.
     let cases = [
         (
-            "Guild > [VIP+] KRISTIAAAAAAAAAN enabled the chat throttle! You can only send messages every 10 seconds",
+            "Guild > [VIP+] TIDEWATERRRRRRRR enabled the chat throttle! You can only send messages every 10 seconds",
             "Alice (Discord) enabled the chat throttle! You can only send messages every 10 seconds",
             RED,
         ),
         (
-            "Guild > [VIP+] KRISTIAAAAAAAAAN disabled the chat throttle!",
+            "Guild > [VIP+] TIDEWATERRRRRRRR disabled the chat throttle!",
             "Alice (Discord) disabled the chat throttle!",
             GREEN,
         ),
@@ -30,24 +30,18 @@ fn slow_chat_answers_and_names_the_officer_in_the_notice() {
         assert_eq!(
             actions[0],
             Action::EditResponse {
-                token: "t1".into(),
-                embed: answer(
+                interaction: slash_interaction("t1"),
+                card: answer(
                     "Slow Chat",
                     reply.strip_prefix("Guild > ").unwrap_or(reply),
                     GREEN
-                ),
+                )
             },
             "{reply}"
         );
         assert_eq!(
             actions.last(),
-            Some(&embeds_to(
-                GUILD_CHANNEL,
-                vec![Embed {
-                    icon_url: None,
-                    ..notification(notice, "", color)
-                }]
-            )),
+            Some(&card_to(GUILD_CHANNEL, notification(notice, color))),
             "{reply}"
         );
     }

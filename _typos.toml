@@ -1,0 +1,7 @@
+# Bad values that the config tests pass on purpose.
+[default.extend-words]
+tru = "tru"
+stuf = "stuf"
+
+[files]
+extend-exclude = [".private", "*.svg", "Cargo.lock"]

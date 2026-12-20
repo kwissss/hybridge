@@ -1,0 +1,363 @@
+use std::collections::VecDeque;
+use std::num::NonZeroU64;
+
+use super::answer_style::plural;
+use super::cards::{GREEN, YELLOW};
+use super::panel_pages::{Answer, Area};
+use super::panel_view::{Block, Style, page_button};
+use super::{Action, Card, Core, SyncOutcome};
+
+// A summary names at most this many members for each reason, so it fits in a card.
+const NAMED: usize = 10;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum RunKind {
+    Nicknames,
+    Roles,
+}
+
+// The role sync or the nickname sync of many linked members, one member at a time, so a Stop
+// leaves the rest as they are until the next sync. Members by Discord ID.
+pub(super) struct SyncRun {
+    kind: RunKind,
+    to_sync: VecDeque<NonZeroU64>,
+    // The member whose sync waits for Discord's answer.
+    current: Option<NonZeroU64>,
+    // The member in flight belongs to the run that this one replaced, so its answer counts for
+    // nothing.
+    stale: bool,
+    // The roles that the bridge no longer manages, which leave each member.
+    dropped: Vec<NonZeroU64>,
+    total: usize,
+    done: usize,
+    failed: Vec<(NonZeroU64, SyncOutcome)>,
+    not_reached: usize,
+    stopped: bool,
+}
+
+impl SyncRun {
+    pub(super) fn running(&self) -> bool {
+        self.current.is_some() || !self.to_sync.is_empty()
+    }
+}
+
+impl Core {
+    // A run that is still going starts over with these members, so each member gets the newest
+    // settings.
+    pub(super) fn start_sync_run(
+        &mut self,
+        kind: RunKind,
+        members: Vec<NonZeroU64>,
+        dropped: &[NonZeroU64],
+    ) -> Vec<Action> {
+        if members.is_empty() {
+            return vec![];
+        }
+        let mut actions = Vec::new();
+        let mut run = match self.role_sync.run.take().filter(SyncRun::running) {
+            // A nicknames run removes no role, so the roles that the replaced run would drop
+            // wait for the next role sync.
+            Some(run) if kind == RunKind::Nicknames && !run.dropped.is_empty() => {
+                self.keep_dropped(&run.dropped);
+                actions.push(self.save_waiting_removals());
+                SyncRun {
+                    stale: run.current.is_some(),
+                    current: run.current,
+                    ..SyncRun::new(kind)
+                }
+            }
+            Some(run) => SyncRun {
+                stale: run.current.is_some(),
+                current: run.current,
+                dropped: run.dropped,
+                ..SyncRun::new(kind)
+            },
+            None => SyncRun::new(kind),
+        };
+        for role in dropped {
+            if !run.dropped.contains(role) {
+                run.dropped.push(*role);
+            }
+        }
+        run.total = members.len();
+        run.to_sync = members.into();
+        self.role_sync.run = Some(run);
+        actions.extend(self.sync_next());
+        actions
+    }
+
+    fn sync_next(&mut self) -> Vec<Action> {
+        let mut actions = Vec::new();
+        loop {
+            let Some(run) = self.role_sync.run.as_mut() else {
+                return actions;
+            };
+            if run.current.is_some() {
+                return actions;
+            }
+            let Some(member) = run.to_sync.pop_front() else {
+                actions.extend(self.sync_run_ended());
+                return actions;
+            };
+            let (kind, dropped) = (run.kind, run.dropped.clone());
+            let mut sync = self.member_sync(kind, member, &dropped);
+            let found = sync.iter_mut().find_map(|action| match action {
+                Action::SyncRoles { in_run, .. } => Some(in_run),
+                _ => None,
+            });
+            let run = self.role_sync.run.as_mut().expect("the run is still there");
+            match found {
+                Some(in_run) => {
+                    *in_run = true;
+                    run.current = Some(member);
+                }
+                // Nothing to sync, such as for a member who unlinked since the start.
+                None => run.total -= 1,
+            }
+            actions.extend(sync);
+        }
+    }
+
+    fn member_sync(
+        &mut self,
+        kind: RunKind,
+        member: NonZeroU64,
+        dropped: &[NonZeroU64],
+    ) -> Vec<Action> {
+        let Some(link) = self.links.of_discord(member).cloned() else {
+            return vec![];
+        };
+        match kind {
+            RunKind::Roles => self.sync_links(&[link], dropped),
+            RunKind::Nicknames => vec![Action::SyncRoles {
+                channel: None,
+                member,
+                add: Vec::new(),
+                remove: Vec::new(),
+                nickname: Some(self.link_name(&link).plain().to_string()),
+                in_run: false,
+            }],
+        }
+    }
+
+    pub(super) fn member_synced(
+        &mut self,
+        member: NonZeroU64,
+        outcome: SyncOutcome,
+    ) -> Vec<Action> {
+        if outcome == SyncOutcome::NicknameRefused {
+            self.nickname_refused(member);
+        }
+        let Some(run) = self
+            .role_sync
+            .run
+            .as_mut()
+            .filter(|run| run.current == Some(member))
+        else {
+            return vec![];
+        };
+        run.current = None;
+        if !std::mem::take(&mut run.stale) {
+            match outcome {
+                SyncOutcome::Done => run.done += 1,
+                failed => run.failed.push((member, failed)),
+            }
+        }
+        self.sync_next()
+    }
+
+    // The roles that the run would drop wait for the next sync, as the members not reached do.
+    fn stop_sync_run(&mut self) -> Vec<Action> {
+        let Some(run) = self.role_sync.run.as_mut().filter(|run| run.running()) else {
+            return vec![];
+        };
+        run.stopped = true;
+        run.not_reached += run.to_sync.len();
+        let not_reached: Vec<NonZeroU64> = run.to_sync.drain(..).collect();
+        if !run.dropped.is_empty() {
+            let dropped = run.dropped.clone();
+            let waiting = &mut self.role_sync.waiting;
+            waiting.dropped.retain(|role| !dropped.contains(role));
+            waiting.members.extend(
+                not_reached
+                    .into_iter()
+                    .map(|member| (member, dropped.clone())),
+            );
+            return vec![self.save_waiting_removals()];
+        }
+        vec![]
+    }
+
+    fn sync_run_ended(&mut self) -> Vec<Action> {
+        let Some(run) = &self.role_sync.run else {
+            return vec![];
+        };
+        let mut actions = Vec::new();
+        let dropped = run.dropped.clone();
+        let waiting = &mut self.role_sync.waiting.dropped;
+        if waiting.iter().any(|role| dropped.contains(role)) {
+            waiting.retain(|role| !dropped.contains(role));
+            actions.push(self.save_waiting_removals());
+        }
+        let Some(run) = &self.role_sync.run else {
+            return actions;
+        };
+        if run.total == 0 {
+            self.role_sync.run = None;
+            return actions;
+        }
+        let color = if run.failed.is_empty() && !run.stopped {
+            GREEN
+        } else {
+            YELLOW
+        };
+        let title = match run.kind {
+            RunKind::Nicknames => "Nickname sync",
+            RunKind::Roles => "Role sync",
+        };
+        let summary = self.sync_summary(run);
+        actions.push(Action::audit(Card::entry(
+            color,
+            None,
+            title,
+            &summary,
+            &[],
+            "",
+        )));
+        actions
+    }
+
+    fn sync_summary(&self, run: &SyncRun) -> String {
+        let members = plural(run.done as u64, "member");
+        let mut first = match run.kind {
+            RunKind::Nicknames => format!("Renamed {members}."),
+            RunKind::Roles => format!("Synced the roles of {members}."),
+        };
+        if run.stopped {
+            first = format!("Stopped. {first}");
+        }
+        let mut lines = vec![first];
+        let failed = |outcome| {
+            self.synced_names(
+                run.failed
+                    .iter()
+                    .filter(|(_, failed)| *failed == outcome)
+                    .map(|(member, _)| *member),
+            )
+        };
+        if let Some(names) = failed(SyncOutcome::NicknameRefused) {
+            lines.push(format!(
+                "-# Discord refused to rename {names}. They own the server or have a role above the bot's."
+            ));
+        }
+        if let Some(names) = failed(SyncOutcome::NotOnServer) {
+            lines.push(format!("-# Not on the Discord server: {names}."));
+        }
+        if let Some(names) = failed(SyncOutcome::Failed) {
+            lines.push(format!(
+                "-# Discord didn't take the changes for {names}. The next sync tries again."
+            ));
+        }
+        if run.not_reached > 0 {
+            let old = match run.kind {
+                RunKind::Nicknames => "nickname",
+                RunKind::Roles => "roles",
+            };
+            let keep = if run.not_reached == 1 {
+                "keeps"
+            } else {
+                "keep"
+            };
+            lines.push(format!(
+                "-# {} not reached {keep} their old {old} until the next sync.",
+                plural(run.not_reached as u64, "member")
+            ));
+        }
+        lines.join("\n")
+    }
+
+    fn synced_names(&self, members: impl Iterator<Item = NonZeroU64>) -> Option<String> {
+        let names: Vec<String> = members
+            .map(|member| match self.links.of_discord(member) {
+                Some(link) => self.link_name(link).to_string(),
+                None => format!("<@{member}>"),
+            })
+            .collect();
+        if names.is_empty() {
+            return None;
+        }
+        let mut text = names[..names.len().min(NAMED)].join(", ");
+        if names.len() > NAMED {
+            text.push_str(&format!(", and {} more", names.len() - NAMED));
+        }
+        Some(text)
+    }
+
+    pub(super) fn sync_run_blocks(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
+        let Some(run) = &self.role_sync.run else {
+            return vec![];
+        };
+        if !run.running() {
+            return vec![Block::Text(self.sync_summary(run))];
+        }
+        if let (true, Some(member)) = (run.stopped, run.current) {
+            let name = self.synced_names([member].into_iter()).unwrap_or_default();
+            return vec![Block::Text(format!("Stopping after **{name}**…"))];
+        }
+        let done = run.done + run.failed.len();
+        let text = match run.kind {
+            RunKind::Nicknames => format!("Renaming members… {done} of {} done.", run.total),
+            RunKind::Roles => format!("Syncing roles… {done} of {} done.", run.total),
+        };
+        vec![
+            Block::Text(text),
+            Block::Buttons(vec![page_button(
+                panel,
+                area,
+                "stop",
+                "Stop",
+                Style::Danger,
+            )]),
+        ]
+    }
+
+    // The roles that the running role sync removes, which a new run carries over.
+    pub(super) fn run_dropped(&self) -> &[NonZeroU64] {
+        (self.role_sync.run.as_ref())
+            .filter(|run| run.running())
+            .map_or(&[], |run| run.dropped.as_slice())
+    }
+
+    pub(super) fn sync_running(&self) -> bool {
+        self.role_sync.run.as_ref().is_some_and(SyncRun::running)
+    }
+
+    pub(super) fn sync_run_control(&mut self, action: &str) -> Answer {
+        if action == "stop" {
+            return Answer::Redraw(self.stop_sync_run());
+        }
+        Answer::Redraw(vec![])
+    }
+
+    // The summary of the last run shows until a page of role sync opens again.
+    pub(super) fn forget_ended_sync_run(&mut self) {
+        self.role_sync.run.take_if(|run| !run.running());
+    }
+}
+
+impl SyncRun {
+    fn new(kind: RunKind) -> SyncRun {
+        SyncRun {
+            kind,
+            to_sync: VecDeque::new(),
+            current: None,
+            stale: false,
+            dropped: Vec::new(),
+            total: 0,
+            done: 0,
+            failed: Vec::new(),
+            not_reached: 0,
+            stopped: false,
+        }
+    }
+}

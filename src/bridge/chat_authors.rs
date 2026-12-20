@@ -1,0 +1,118 @@
+use std::time::Instant;
+
+use super::commands::link::LINK;
+use super::commands::{Definition, Invocation};
+use super::directory::{Player, Unknown, Waiting};
+use super::head_emojis::HeadWait;
+use super::{Action, Caller, Card, CardHead, Chat, Core, HeadSize, PlayerUuid};
+
+// The chat lines from the game that wait for the UUID of their author, one lookup for each line.
+#[derive(Default)]
+pub(super) struct ChatAuthors {
+    pub(super) finding: Waiting<Line>,
+    next: u64,
+}
+
+pub(super) struct Line {
+    number: u64,
+    chat: Chat,
+    command: Option<(&'static Definition, Vec<String>)>,
+}
+
+// The author of relayed lines, as far as the lookup of their chat line has come.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Author {
+    // The chat line with this number waits for its lookup.
+    Finding(u64),
+    Found(PlayerUuid),
+    // Mojang cannot name the author.
+    Unknown,
+}
+
+impl Author {
+    pub fn show_head(self, size: HeadSize, card: &mut Card) {
+        match (self, size) {
+            (_, HeadSize::Off) | (Author::Unknown, _) => {}
+            (Author::Finding(number), HeadSize::Small) => {
+                card.waits = Some(HeadWait::ChatLine(number));
+            }
+            (Author::Found(uuid), HeadSize::Small) => card.waits = Some(HeadWait::Emoji(uuid)),
+            (Author::Finding(number), HeadSize::Large) => {
+                card.waits = Some(HeadWait::ChatLineThumbnail(number));
+            }
+            (Author::Found(uuid), HeadSize::Large) => card.head = Some(CardHead::Thumbnail(uuid)),
+        }
+    }
+}
+
+impl Core {
+    // Before the relay of the line, so that its post gets the answer however soon it comes.
+    pub(super) fn next_chat_line(&mut self) -> u64 {
+        self.chat_authors.next += 1;
+        self.chat_authors.next
+    }
+
+    // After the relay of the line, which does not wait.
+    pub(super) fn find_author(
+        &mut self,
+        name: &str,
+        number: u64,
+        chat: Chat,
+        command: Option<(&'static Definition, Vec<String>)>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let line = Line {
+            number,
+            chat,
+            command,
+        };
+        self.chat_authors.finding.push(name, line);
+        self.find_uuid(name, now)
+    }
+
+    // Each feature keeps its own rule for an author whom the player directory found no UUID for.
+    pub(super) fn author_found(
+        &mut self,
+        line: Line,
+        found: Result<Player, Unknown>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let author = match &found {
+            Ok(player) => Author::Found(player.uuid),
+            Err(_) => Author::Unknown,
+        };
+        self.chat_post_author_found(line.number, author);
+        let uuid = found.as_ref().ok().map(|player| player.uuid);
+        self.held_card_found(HeadWait::ChatLine(line.number), uuid, Vec::new());
+        let waits = HeadWait::ChatLineThumbnail(line.number);
+        self.held_card_found(waits, uuid, Vec::new());
+        if let Some(uuid) = uuid {
+            self.seen_in_chat(uuid);
+        }
+        let mut actions = Vec::new();
+        // A muted account cannot answer, and Discord must not show a reply the game never saw.
+        let Some((definition, arguments)) = line.command else {
+            return actions;
+        };
+        if !self.bridge_account.can_speak() {
+            return actions;
+        }
+        match found {
+            Ok(author) => {
+                let caller = Caller::Game(author);
+                let invocation = Invocation::in_game(definition, arguments, caller, line.chat);
+                actions.extend(self.run_command(invocation, now));
+            }
+            Err(unknown) => {
+                let text = unknown.text();
+                if definition.name == LINK.name
+                    && let Some(code) = arguments.first()
+                {
+                    actions.extend(self.link_code_unknown(code, &text, now));
+                }
+                actions.extend(self.reply_in_game(line.chat, text.plain().into(), now));
+            }
+        }
+        actions
+    }
+}

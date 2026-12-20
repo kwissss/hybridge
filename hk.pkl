@@ -9,7 +9,21 @@ steps {
   ["actionlint"] = Builtins.actionlint
   ["zizmor"] = Builtins.zizmor
   ["shellcheck"] = Builtins.shellcheck
+  ["shfmt"] = Builtins.shfmt
+  // oxfmt skips the paths in .oxfmtrc.json also when hk names them: Helm templates are not
+  // plain YAML, and helm-docs writes the chart README.
+  ["oxfmt"] = Builtins.oxfmt
+  ["typos"] = Builtins.typos
+  ["ruff"] = Builtins.ruff
+  ["ruff-format"] = Builtins.ruff_format
+  ["hadolint"] = Builtins.hadolint
   ["file-size"] = new Step {
     check = "mise run file-size HEAD"
+  }
+  ["docs-names"] = new Step {
+    check = "mise run docs-names"
+  }
+  ["rank-text"] = new Step {
+    check = "scripts/rank-text.py"
   }
 }

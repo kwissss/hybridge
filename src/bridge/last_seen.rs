@@ -1,247 +1,274 @@
-use std::collections::{HashMap, HashSet};
-use std::time::{Instant, SystemTime};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::chat_line::Notification;
-use super::lookups::UuidUse;
-use super::panel_pages::Area;
-use super::{Action, Core};
+use super::directory::{Announcement, Player, Waiting};
+use super::member_list::Membership;
+use super::{Action, Core, Part, PlayerUuid};
 
 // When a guild member was last in the game. The UUID keeps it across name changes.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Seen {
-    pub uuid: String,
-    // The member's newest name that the bridge knows.
-    pub name: String,
+    pub uuid: PlayerUuid,
     pub at: SystemTime,
+}
+
+// A crash or a kill gives the bridge no stop, so it can lose at most this much of a downtime.
+const ALIVE: Duration = Duration::from_secs(5 * 60);
+
+// A time when the bridge was not running, so it saw nobody. The open one began with a stop, or
+// when the bridge was last alive before a crash, and ends at the next start.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Downtime {
+    pub since: SystemTime,
+    pub until: Option<SystemTime>,
+}
+
+// The rows of last seen times that changed since the last save.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SeenChanges {
+    pub written: Vec<Seen>,
+    pub removed: Vec<PlayerUuid>,
+}
+
+// A guild member in the game now, or the last time that the bridge saw them.
+pub(super) enum Presence {
+    Online,
+    Seen(SystemTime),
+    NotSeen,
 }
 
 #[derive(Default)]
 pub(super) struct LastSeen {
     // By UUID.
-    rows: HashMap<String, Seen>,
-    // By lowercase name, as the member list and the guild notifications since then show.
-    online: HashSet<String>,
-    check: Option<Check>,
-}
-
-// A full member list without the name of a row, while Mojang names the UUIDs of the listed
-// members who have no row. The row's member left, or is one of them under a new name.
-struct Check {
-    // Lowercase.
-    listed: HashSet<String>,
-    // Lowercase.
-    waiting: HashSet<String>,
-    // The name by UUID.
-    found: HashMap<String, String>,
-    failed: bool,
+    rows: HashMap<PlayerUuid, Seen>,
+    // Since the last save.
+    written: BTreeSet<PlayerUuid>,
+    removed: BTreeSet<PlayerUuid>,
+    // By UUID, as the member list, the guild notifications, and the chat lines since then show.
+    online: HashSet<PlayerUuid>,
+    // A full member list lacks a row's UUID, and the check waits for the pending names, any of
+    // which may be the row's member under a new name.
+    check: bool,
+    // The online members of the member list, with the time of the list.
+    finding: Waiting<SystemTime>,
+    // The closed ones. The open one is only in the store.
+    downtimes: Vec<Downtime>,
+    // When the store last got the time that the bridge was alive.
+    alive_saved: Option<Instant>,
 }
 
 impl LastSeen {
-    pub fn new(rows: Vec<Seen>) -> Self {
+    pub fn new(rows: Vec<Seen>, downtimes: Vec<Downtime>) -> Self {
         Self {
-            rows: rows
-                .into_iter()
-                .map(|row| (row.uuid.clone(), row))
-                .collect(),
-            online: HashSet::new(),
-            check: None,
+            rows: rows.into_iter().map(|row| (row.uuid, row)).collect(),
+            downtimes,
+            ..Self::default()
         }
     }
 
-    pub fn online(&self, player: &str) -> bool {
-        self.online.contains(&player.to_ascii_lowercase())
+    // The closed downtimes, and an open one since the time that the bridge was alive.
+    fn alive(&mut self, since: SystemTime, now: Instant) -> Action {
+        self.alive_saved = Some(now);
+        let mut downtimes = self.downtimes.clone();
+        downtimes.push(Downtime { since, until: None });
+        Action::Save(Part::Downtimes(downtimes))
     }
 
-    // A row takes a member's new name at a sighting and after a full member list.
-    pub fn of_player(&self, player: &str) -> Option<SystemTime> {
-        self.rows
-            .values()
-            .find(|row| row.name.eq_ignore_ascii_case(player))
-            .map(|row| row.at)
+    pub fn uuids(&self) -> impl Iterator<Item = PlayerUuid> {
+        self.rows.keys().copied()
+    }
+
+    pub fn has(&self, uuid: PlayerUuid) -> bool {
+        self.rows.contains_key(&uuid)
+    }
+
+    // A slow answer never moves a member's time back.
+    fn write(&mut self, uuid: PlayerUuid, at: SystemTime) {
+        if self.rows.get(&uuid).is_some_and(|row| row.at > at) {
+            return;
+        }
+        self.rows.insert(uuid, Seen { uuid, at });
+        self.removed.remove(&uuid);
+        self.written.insert(uuid);
+    }
+
+    fn remove(&mut self, uuid: PlayerUuid) {
+        if self.rows.remove(&uuid).is_some() {
+            self.written.remove(&uuid);
+            self.removed.insert(uuid);
+        }
+    }
+
+    fn saved(&mut self) -> Vec<Action> {
+        if self.written.is_empty() && self.removed.is_empty() {
+            return vec![];
+        }
+        let written = std::mem::take(&mut self.written)
+            .into_iter()
+            .filter_map(|uuid| self.rows.get(&uuid).cloned())
+            .collect();
+        let removed = std::mem::take(&mut self.removed).into_iter().collect();
+        vec![Action::Save(Part::LastSeen(SeenChanges {
+            written,
+            removed,
+        }))]
     }
 }
 
 impl Core {
-    // The bridge account is in the game whenever the bridge runs, and its echoes come often.
-    pub(super) fn seen(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        if self.bridge_account.is(player) {
-            return vec![];
+    // The bridge account is in the game whenever the bridge runs.
+    pub(super) fn presence(&self, uuid: PlayerUuid) -> Presence {
+        if self.bridge_account.is(uuid) && self.connections.minecraft() {
+            return Presence::Online;
         }
-        let at = self.wall_time(now);
-        let outcomes = self
-            .lookups
-            .find_uuid(player.to_string(), UuidUse::Seen(at), now);
-        self.lookup_outcomes(outcomes, now)
+        if self.last_seen.online.contains(&uuid) {
+            return Presence::Online;
+        }
+        self.last_seen
+            .rows
+            .get(&uuid)
+            .map_or(Presence::NotSeen, |row| Presence::Seen(row.at))
     }
 
-    pub(super) fn seen_in_chat(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        self.last_seen.online.insert(player.to_ascii_lowercase());
-        self.seen(player, now)
-    }
-
+    // At the time of the line. A player whom the player directory found no UUID for gets no
+    // time.
     pub(super) fn seen_notification(
         &mut self,
         kind: Notification,
-        player: &str,
-        now: Instant,
-    ) -> Vec<Action> {
-        let key = player.to_ascii_lowercase();
-        match kind {
-            Notification::LoggedIn => {
-                self.last_seen.online.insert(key);
-            }
-            Notification::LoggedOut => {
-                self.last_seen.online.remove(&key);
-            }
-            Notification::LeftGuild | Notification::Kicked => {
-                self.last_seen.online.remove(&key);
-                let outcomes = self
-                    .lookups
-                    .find_uuid(player.to_string(), UuidUse::Left, now);
-                return self.lookup_outcomes(outcomes, now);
-            }
-            _ => return vec![],
-        }
-        self.seen(player, now)
-    }
-
-    // The members with an online dot in a full member list.
-    pub(super) fn seen_in_list(&mut self, online: Vec<String>, now: Instant) -> Vec<Action> {
-        self.last_seen.online = online
-            .iter()
-            .map(|name| name.to_ascii_lowercase())
-            .collect();
-        online
-            .iter()
-            .flat_map(|player| self.seen(player, now))
-            .collect()
-    }
-
-    // A slow answer never moves a member's time back.
-    pub(super) fn seen_found(
-        &mut self,
-        player: String,
-        uuid: String,
+        player: Option<&Player>,
         at: SystemTime,
     ) -> Vec<Action> {
-        if self
-            .last_seen
-            .rows
-            .get(&uuid)
-            .is_some_and(|row| row.at > at)
-        {
-            return vec![];
-        }
-        let row = Seen {
-            uuid: uuid.clone(),
-            name: player,
-            at,
+        let online = match kind {
+            Notification::LoggedIn => true,
+            Notification::LoggedOut => false,
+            _ => return vec![],
         };
-        self.last_seen.rows.insert(uuid, row.clone());
-        vec![Action::SaveSeen(row)]
+        let Some(player) = player.filter(|player| !self.bridge_account.is(player.uuid)) else {
+            return vec![];
+        };
+        if online {
+            self.last_seen.online.insert(player.uuid);
+        } else {
+            self.last_seen.online.remove(&player.uuid);
+        }
+        self.last_seen.write(player.uuid, at);
+        self.seen_saved()
     }
 
-    // A member who left or changed their name while the bridge was offline keeps a row under
-    // a name that the list lacks. Only the UUID tells the two apart.
-    pub(super) fn last_seen_listed(&mut self, members: &[String], now: Instant) -> Vec<Action> {
-        let listed: HashSet<String> = members
-            .iter()
-            .map(|name| name.to_ascii_lowercase())
+    // Chat comes often, so it sets no time and the logout or the next member list does.
+    pub(super) fn seen_in_chat(&mut self, uuid: PlayerUuid) {
+        self.last_seen.online.insert(uuid);
+    }
+
+    // The members with an online dot in a full member list. The bridge account's echoes come
+    // often, and it has no row.
+    pub(super) fn seen_in_list(&mut self, online: Vec<String>, now: Instant) -> Vec<Action> {
+        self.last_seen.online.clear();
+        self.last_seen.check = true;
+        let at = self.wall_time(now);
+        let online: Vec<String> = online
+            .into_iter()
+            .filter(|player| !self.bridge_account_named(player))
             .collect();
-        let named: HashSet<String> = self
-            .last_seen
-            .rows
-            .values()
-            .map(|row| row.name.to_ascii_lowercase())
-            .collect();
-        if named.is_subset(&listed) {
-            self.last_seen.check = None;
-            return vec![];
+        // Every name waits before the first lookup, so a name that the directory knows saves
+        // nothing until the others are found.
+        for player in &online {
+            self.last_seen.finding.push(player, at);
         }
-        let unknown: Vec<String> = members
+        let mut actions: Vec<Action> = online
             .iter()
-            .filter(|name| {
-                !named.contains(&name.to_ascii_lowercase()) && !self.bridge_account.is(name)
-            })
-            .cloned()
+            .flat_map(|player| self.find_uuid_in_background(player, now))
             .collect();
-        self.last_seen.check = Some(Check {
-            listed,
-            waiting: unknown
-                .iter()
-                .map(|name| name.to_ascii_lowercase())
-                .collect(),
-            found: HashMap::new(),
-            failed: false,
-        });
-        let mut actions = Vec::new();
-        for name in unknown {
-            let outcomes = self.lookups.find_uuid(name, UuidUse::Listed, now);
-            actions.extend(self.lookup_outcomes(outcomes, now));
-        }
         actions.extend(self.settle_last_seen());
         actions
     }
 
-    // On success, the player is Mojang's spelling of the name.
-    pub(super) fn listed_found(
-        &mut self,
-        player: String,
-        uuid: Result<String, String>,
-    ) -> Vec<Action> {
-        let Some(check) = self.last_seen.check.as_mut() else {
-            return vec![];
-        };
-        if !check.waiting.remove(&player.to_ascii_lowercase()) {
-            return vec![];
+    // The open downtime ends at the start, and the first alive_tick saves the change. A
+    // downtime that ended before every last seen time can change no member's time away.
+    pub(super) fn start_downtime(&mut self, now: Instant) {
+        let wall = self.wall_time(now);
+        let seen = &mut self.last_seen;
+        if let Some(open) = seen
+            .downtimes
+            .iter_mut()
+            .find(|downtime| downtime.until.is_none())
+        {
+            open.until = Some(wall);
         }
-        match uuid {
-            Ok(uuid) => {
-                check.found.insert(uuid, player);
-            }
-            Err(_) => check.failed = true,
-        }
-        let mut actions = self.settle_last_seen();
-        if !actions.is_empty() {
-            actions.extend(self.redraw_panels(|area| area == Area::Members));
-        }
-        actions
+        let oldest = seen.rows.values().map(|row| row.at).min();
+        (seen.downtimes)
+            .retain(|downtime| oldest.is_some_and(|oldest| downtime.until >= Some(oldest)));
     }
 
-    // A failed lookup leaves every row, because its member may be any of the unnamed ones.
-    fn settle_last_seen(&mut self) -> Vec<Action> {
-        let Some(check) = self
-            .last_seen
-            .check
-            .take_if(|check| check.waiting.is_empty())
-        else {
+    pub(super) fn alive_tick(&mut self, now: Instant) -> Vec<Action> {
+        if (self.last_seen.alive_saved).is_some_and(|saved| now < saved + ALIVE) {
             return vec![];
-        };
-        let mut actions = Vec::new();
-        self.last_seen.rows.retain(|uuid, row| {
-            if check.listed.contains(&row.name.to_ascii_lowercase()) {
-                return true;
-            }
-            match check.found.get(uuid) {
-                Some(name) => {
-                    row.name.clone_from(name);
-                    actions.push(Action::SaveSeen(row.clone()));
-                    true
-                }
-                None if check.failed => true,
-                None => {
-                    actions.push(Action::ForgetSeen(uuid.clone()));
-                    false
-                }
-            }
-        });
-        actions
+        }
+        let wall = self.wall_time(now);
+        vec![self.last_seen.alive(wall, now)]
     }
 
-    pub(super) fn left_found(&mut self, uuid: String) -> Vec<Action> {
-        match self.last_seen.rows.remove(&uuid) {
-            Some(_) => vec![Action::ForgetSeen(uuid)],
-            None => vec![],
+    pub(super) fn stop_downtime(&mut self, now: Instant) -> Action {
+        let since = self.wall_time(now);
+        self.last_seen.alive(since, now)
+    }
+
+    // The time since `at` while the bridge ran, which is how long the bridge knows a member was
+    // away.
+    pub(super) fn away_since(&self, at: SystemTime, now: Instant) -> Duration {
+        let wall = self.wall_time(now);
+        let mut away = wall.duration_since(at).unwrap_or_default();
+        for downtime in &self.last_seen.downtimes {
+            let until = downtime.until.unwrap_or(wall).min(wall);
+            let offline = until.duration_since(downtime.since.max(at));
+            away = away.saturating_sub(offline.unwrap_or_default());
         }
+        away
+    }
+
+    // Mojang cannot always name a player, and last seen times do without them.
+    pub(super) fn seen_found(&mut self, announcement: &Announcement) -> Vec<Action> {
+        let found = self.last_seen.finding.collect(announcement);
+        if found.is_empty() {
+            return vec![];
+        }
+        for (at, found) in found {
+            if let Ok(player) = found {
+                self.last_seen.online.insert(player.uuid);
+                self.last_seen.write(player.uuid, at);
+            }
+        }
+        self.seen_saved()
+    }
+
+    // A row stays while its member's membership is not known yet.
+    pub(super) fn settle_last_seen(&mut self) -> Vec<Action> {
+        if !self.last_seen.check || self.member_list_finding() {
+            return vec![];
+        }
+        self.last_seen.check = false;
+        let gone: Vec<PlayerUuid> = (self.last_seen.uuids())
+            .filter(|uuid| self.membership(*uuid) == Membership::Outside)
+            .collect();
+        for uuid in gone {
+            self.last_seen.remove(uuid);
+        }
+        self.seen_saved()
+    }
+
+    // One save for each member list read, once its online names are found and the list
+    // settled. A change while the list is read waits for the read's save.
+    fn seen_saved(&mut self) -> Vec<Action> {
+        if self.last_seen.check || !self.last_seen.finding.is_empty() {
+            return vec![];
+        }
+        self.last_seen.saved()
+    }
+
+    pub(super) fn left_found(&mut self, uuid: PlayerUuid) -> Vec<Action> {
+        self.last_seen.online.remove(&uuid);
+        self.last_seen.remove(uuid);
+        self.seen_saved()
     }
 }

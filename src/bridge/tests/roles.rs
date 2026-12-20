@@ -1,50 +1,56 @@
 use super::*;
 
-const VERIFIED: u64 = 31;
-const MEMBER: u64 = 32;
-const OFFICER: u64 = 33;
-const PLAIN: u64 = 34;
+pub(super) const VERIFIED: u64 = 31;
+pub(super) const MEMBER: u64 = 32;
+pub(super) const OFFICER: u64 = 33;
+pub(super) const PLAIN: u64 = 34;
+pub(super) const EVENTS: u64 = 35;
+pub(super) const JOIN: u64 = 36;
 
-fn role(id: u64) -> NonZeroU64 {
+pub(super) fn role(id: u64) -> NonZeroU64 {
     NonZeroU64::new(id).unwrap()
 }
 
-fn synced_settings() -> Settings {
-    Settings {
-        links: vec![Link {
-            discord: role(7),
-            minecraft: "Steve".into(),
-        }],
-        roles: RoleSync {
-            verified: Some(role(VERIFIED)),
-            guild_member: Some(role(MEMBER)),
-            ranks: vec![
+pub(super) fn synced_settings() -> (Settings, Kept) {
+    (
+        settings()
+            .with_verified_role(Some(role(VERIFIED)))
+            .with_guild_member_roles(vec![role(MEMBER)])
+            .with_rank_roles(vec![
                 ("Officer".into(), role(OFFICER)),
                 ("Member".into(), role(PLAIN)),
-            ],
-            nicknames: true,
+            ])
+            .with_sync_nicknames(true),
+        Kept {
+            links: vec![super::auto_links::link(7, "Steve")],
+            player_names: super::auto_links::directory_knows(&["Steve"]),
+            ..Kept::default()
         },
-        ..settings()
-    }
+    )
 }
 
-fn sync(add: &[u64], remove: &[u64]) -> Action {
+pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
     Action::SyncRoles {
         channel: Some(GUILD_CHANNEL),
         member: role(7),
         add: add.iter().map(|&id| role(id)).collect(),
         remove: remove.iter().map(|&id| role(id)).collect(),
         nickname: Some("Steve".into()),
+        in_run: false,
     }
+}
+
+pub(super) fn account_lookup() -> Action {
+    Action::Fetch(Fetch::UuidOfName("tidewaterrrrrrrr".into()))
 }
 
 // The format of the captured /g members output, with Steve added as an officer.
 const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
     "                             -- Guild Master --",
-    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
     "                             -- Officer --",
     "[VIP] Steve ●  ",
@@ -53,43 +59,87 @@ const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
 ];
 
-// The member list goes out after login, and its answer syncs the linked members.
-fn core_with_roster() -> (Core, Instant) {
+// The member list went out with the login, and its answer syncs the linked members and shows
+// the account in a guild. No login named the bridge account, so the member list asks Mojang for
+// its UUID.
+fn core_with_member_list() -> (Core, Instant) {
     let (mut core, now) = connected_core_with(synced_settings());
-    let sent = sends(core.handle(Event::Tick, now));
-    assert_eq!(sent, [Action::SendInGame("g members".into())]);
     let actions: Vec<Action> = MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))
         .collect();
-    assert_eq!(actions, [sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])]);
+    assert_eq!(
+        without_sends(without_saves(actions)),
+        [
+            account_lookup(),
+            sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]),
+            Action::SetAccountState(AccountState::Speaking),
+        ]
+    );
     (core, now)
 }
 
 #[test]
 fn the_member_list_sets_member_and_rank_roles() {
-    core_with_roster();
+    core_with_member_list();
 }
 
 #[test]
 fn rank_changes_and_leaves_update_the_roles() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     assert_eq!(
         core.handle(line("[VIP] Steve was demoted from Officer to Member"), now),
         [
             sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]),
-            embeds_to(
+            card_to(
                 GUILD_CHANNEL,
-                vec![notification(
-                    "[VIP] Steve was demoted from Officer to Member",
-                    "Steve",
-                    RED
-                )]
+                notification("[VIP] Steve was demoted from Officer to Member", RED)
             ),
         ]
     );
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
     assert_eq!(actions[0], sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN]));
+}
+
+// The roles follow the link's UUID, so a promotion of a player whom the directory does not
+// know waits for Mojang.
+#[test]
+fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
+    let (mut core, now) = connected_core_with({
+        let (settings, kept) = synced_settings();
+        (
+            settings,
+            Kept {
+                links: vec![
+                    super::auto_links::link(7, "Steve"),
+                    super::auto_links::link(8, "Alex"),
+                ],
+                ..kept
+            },
+        )
+    });
+    core.handle(Event::Tick, now);
+    for text in MEMBERS {
+        core.handle(line(text), now);
+    }
+    let promoted = "[VIP] Alex was promoted from Member to Officer";
+    let actions = core.handle(line(promoted), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("alex".into()))),
+        "{actions:?}"
+    );
+    let actions = core.handle(super::auto_links::mojang("Alex"), now);
+    assert!(
+        actions.contains(&Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
+            member: role(8),
+            add: [VERIFIED, MEMBER, OFFICER].map(role).to_vec(),
+            remove: vec![role(PLAIN)],
+            nickname: Some("Alex".into()),
+            in_run: false,
+        }),
+        "{actions:?}"
+    );
 }
 
 #[test]
@@ -107,6 +157,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
+            in_run: false,
         }),
         "{actions:?}"
     );
@@ -118,19 +169,20 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     let reply = without_sends(core.handle(link, now));
     let [
         Action::Respond {
-            response: Response::Embed { embed, .. },
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
     ] = reply.as_slice()
     else {
         panic!("{reply:?}");
     };
-    let start = embed.description.find("!link ").unwrap() + 6;
-    let code = &embed.description[start..start + 6];
-    let actions = core.handle(
+    let start = card_text(card).find("!link ").unwrap() + 6;
+    let code = &card_text(card)[start..start + 6];
+    core.handle(
         line(&format!("Guild > [VIP] Alex [Member]: !link {code}")),
         now,
     );
+    let actions = core.handle(super::auto_links::mojang("Alex"), now);
     assert!(
         actions.contains(&Action::SyncRoles {
             channel: Some(GUILD_CHANNEL),
@@ -138,6 +190,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: vec![role(VERIFIED)],
             remove: Vec::new(),
             nickname: Some("Alex".into()),
+            in_run: false,
         }),
         "{actions:?}"
     );
@@ -145,11 +198,12 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
 
 #[test]
 fn the_member_list_comes_again_after_six_hours_and_only_with_a_sync() {
-    let (mut core, now) = core_with_roster();
-    // The first list went out at the login, two seconds before `now`.
-    let early = now + Duration::from_secs(6 * 3600 - 3);
+    let (mut core, now) = core_with_member_list();
+    guild_info_sent(&mut core, now);
+    // The first list went out at the login, three seconds before `now`.
+    let early = now + Duration::from_secs(6 * 3600 - 4);
     assert_eq!(sends(core.handle(Event::Tick, early)), []);
-    let due = now + Duration::from_secs(6 * 3600 - 2);
+    let due = now + Duration::from_secs(6 * 3600 - 3);
     let mut sent = sends(core.handle(Event::Tick, due));
     sent.extend(sends(
         core.handle(Event::Tick, due + Duration::from_secs(1)),
@@ -172,7 +226,8 @@ fn a_join_before_the_member_list_keeps_the_guild_member_roles_as_they_are() {
 
 #[test]
 fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
+    guild_info_sent(&mut core, now);
     let due = now + Duration::from_secs(6 * 3600 - 2);
     let mut sent = sends(core.handle(Event::Tick, due));
     sent.extend(sends(
@@ -209,7 +264,7 @@ fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
 
 #[test]
 fn a_replaced_link_takes_the_roles_of_the_old_member() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     let mut link = slash("link", 8, "t2");
     if let Event::SlashCommand(slash) = &mut link {
         slash.arguments = vec![String::new()];
@@ -217,15 +272,16 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
     let reply = without_sends(core.handle(link, now));
     let [
         Action::Respond {
-            response: Response::Embed { embed, .. },
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
     ] = reply.as_slice()
     else {
         panic!("{reply:?}");
     };
-    let start = embed.description.find("!link ").unwrap() + 6;
-    let code = embed.description[start..start + 6].to_string();
+    let start = card_text(card).find("!link ").unwrap() + 6;
+    let code = card_text(card)[start..start + 6].to_string();
+    // The player directory knows Steve, so the code links at once.
     let actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
         now,
@@ -237,6 +293,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
+            in_run: false,
         }),
         "{actions:?}"
     );
@@ -244,7 +301,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
 
 #[test]
 fn a_reconnect_reads_the_member_list_again() {
-    let (mut core, now) = core_with_roster();
+    let (mut core, now) = core_with_member_list();
     let later = now + Duration::from_secs(3600);
     core.handle(Event::Disconnected(Side::Minecraft), later);
     core.handle(Event::Connected(Side::Minecraft), later);
@@ -257,5 +314,102 @@ fn a_reconnect_reads_the_member_list_again() {
     assert!(
         sent.contains(&Action::SendInGame("g members".into())),
         "{sent:?}"
+    );
+}
+
+#[test]
+fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
+    let (settings, kept) = synced_settings();
+    let settings = settings.with_guild_member_roles(vec![role(MEMBER), role(EVENTS)]);
+    let (mut core, now) = connected_core_with((settings, kept));
+    core.handle(Event::Tick, now);
+    let actions: Vec<Action> = MEMBERS
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect();
+    assert_eq!(
+        without_sends(without_saves(actions)),
+        [
+            account_lookup(),
+            sync(&[VERIFIED, MEMBER, EVENTS, OFFICER], &[PLAIN]),
+            Action::SetAccountState(AccountState::Speaking),
+        ]
+    );
+    let actions = core.handle(line("[VIP] Steve left the guild!"), now);
+    assert_eq!(
+        actions[0],
+        sync(&[VERIFIED], &[MEMBER, EVENTS, OFFICER, PLAIN])
+    );
+}
+
+pub(super) fn read_members(core: &mut Core, now: Instant) -> Vec<Action> {
+    core.handle(Event::Tick, now);
+    MEMBERS
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect()
+}
+
+pub(super) fn manage_roles(granted: bool) -> Event {
+    bot_access(BotAccess {
+        manage_roles: granted,
+        manage_nicknames: true,
+        ..BotAccess::default()
+    })
+}
+
+#[test]
+fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(manage_roles(false), now);
+    let actions: Vec<Action> = MEMBERS
+        .iter()
+        .flat_map(|text| core.handle(line(text), now))
+        .collect();
+    assert_eq!(
+        without_sends(without_saves(actions)),
+        [
+            account_lookup(),
+            sync(&[], &[]),
+            Action::SetAccountState(AccountState::Speaking),
+        ]
+    );
+    let page = super::panel::text(super::panel::panel_of(&core.handle(
+        super::panel::member_press("open:roles", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    )));
+    assert!(
+        page.contains("> ⚠️ **Role sync is off** until the bot has Manage Roles."),
+        "{page}"
+    );
+    let granted: Vec<Action> = core
+        .handle(manage_roles(true), now)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(
+        granted,
+        [in_run(sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]))]
+    );
+}
+
+#[test]
+fn a_role_dropped_without_manage_roles_leaves_once_the_bot_gets_it() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    read_members(&mut core, now);
+    core.handle(manage_roles(false), now);
+    super::panel::open(&mut core, now);
+    core.handle(
+        super::panel::panel_press("set:discord.verified_role", &[], "b1"),
+        now,
+    );
+    let granted: Vec<Action> = core
+        .handle(manage_roles(true), now)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(
+        granted,
+        [in_run(sync(&[MEMBER, OFFICER], &[PLAIN, VERIFIED]))]
     );
 }

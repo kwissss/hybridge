@@ -1,40 +1,58 @@
+use super::setting_entries::audits;
 use super::*;
 
 pub(super) const PANEL: u64 = 900;
 const MEMBER: u64 = 7;
+pub(super) const AVATAR: &str = "https://cdn.discordapp.com/embed/avatars/1.png";
 
-pub(super) fn input(
+pub(super) fn member_press(
     control: &str,
     values: &[&str],
     roles: &[u64],
     manager: bool,
     token: &str,
 ) -> Event {
-    Event::PanelInput(PanelInput {
+    let roles = roles
+        .iter()
+        .map(|&role| NonZeroU64::new(role).unwrap())
+        .collect();
+    if let Some(area) = control.strip_prefix("open:") {
+        return Event::SlashCommand(SlashCommand {
+            interaction: Interaction {
+                id: NonZeroU64::new(PANEL).unwrap(),
+                token: token.into(),
+            },
+            name: CONFIG.into(),
+            arguments: vec![area.into()],
+            channel: OTHER_CHANNEL,
+            user: NonZeroU64::new(MEMBER).unwrap(),
+            author: user("Alice"),
+            roles,
+            manager,
+            server: Some(SERVER),
+        });
+    }
+    Event::Press(Press {
         interaction: Interaction {
-            id: NonZeroU64::new(if control.starts_with("open:") {
-                PANEL
-            } else {
-                901
-            })
-            .unwrap(),
+            id: NonZeroU64::new(901).unwrap(),
             token: token.into(),
         },
+        kind: PressKind::Control,
         control: control.into(),
         values: values.iter().map(|&value| value.into()).collect(),
+        bots: Vec::new(),
         user: NonZeroU64::new(MEMBER).unwrap(),
         name: "Alice".into(),
-        roles: roles
-            .iter()
-            .map(|&role| NonZeroU64::new(role).unwrap())
-            .collect(),
+        avatar: AVATAR.into(),
+        roles,
         manager,
+        server: Some(SERVER),
     })
 }
 
-// An admin's click on the open panel.
-pub(super) fn click(control: &str, values: &[&str], token: &str) -> Event {
-    input(
+// An admin's press on the open panel.
+pub(super) fn panel_press(control: &str, values: &[&str], token: &str) -> Event {
+    member_press(
         &format!("cfg:{PANEL}:{control}"),
         values,
         &[ADMIN_ROLE],
@@ -56,6 +74,63 @@ pub(super) fn text(panel: &Panel) -> String {
     lines.join("\n")
 }
 
+// The labels of the panel's buttons in rows and sections, which show the values of most
+// settings.
+pub(super) fn labels(panel: &Panel) -> Vec<&str> {
+    panel
+        .blocks
+        .iter()
+        .flat_map(|block| match block {
+            Block::Buttons(buttons) => buttons.iter().collect(),
+            Block::Section { button, .. } => vec![button],
+            _ => Vec::new(),
+        })
+        .map(|button| button.label.as_str())
+        .collect()
+}
+
+// The name and the button of each section, which show a setting's value or a page's action.
+pub(super) fn values(panel: &Panel) -> Vec<(&str, &str)> {
+    panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Section { text, button } => {
+                let name = text.lines().next()?;
+                Some((name.trim_matches('*'), button.label.as_str()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+// The labels of each row of buttons.
+pub(super) fn rows(panel: &Panel) -> Vec<Vec<&str>> {
+    panel
+        .blocks
+        .iter()
+        .filter_map(|block| match block {
+            Block::Buttons(buttons) => Some(buttons.iter().map(|b| b.label.as_str()).collect()),
+            _ => None,
+        })
+        .collect()
+}
+
+// The pages that the panel's buttons lead to, in their order.
+pub(super) fn linked_pages(panel: &Panel) -> Vec<String> {
+    let prefix = format!("cfg:{PANEL}:area:");
+    panel
+        .blocks
+        .iter()
+        .flat_map(|block| match block {
+            Block::Section { button, .. } => vec![button],
+            Block::Buttons(buttons) => buttons.iter().collect(),
+            _ => vec![],
+        })
+        .filter_map(|button| button.id.strip_prefix(&prefix).map(String::from))
+        .collect()
+}
+
 pub(super) fn panel_of(actions: &[Action]) -> &Panel {
     match actions.first() {
         Some(Action::PanelRespond {
@@ -67,43 +142,50 @@ pub(super) fn panel_of(actions: &[Action]) -> &Panel {
 }
 
 pub(super) fn open(core: &mut Core, now: Instant) -> Panel {
-    panel_of(&core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now)).clone()
-}
-
-fn audits(actions: &[Action]) -> Vec<String> {
-    actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::Audit { embed, .. } => Some(embed.description.clone()),
-            _ => None,
-        })
-        .collect()
+    panel_of(&core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    ))
+    .clone()
 }
 
 #[test]
 fn manage_server_or_an_admin_role_opens_the_panel() {
     let (mut core, now) = ready_core();
+    core.handle(
+        super::feature_permissions::channels(&[(GUILD_CHANNEL.get(), true)]),
+        now,
+    );
+    feed_online_list(&mut core, now);
     let by_manager = text(panel_of(
-        &core.handle(input("open:overview", &[], &[], true, "t1"), now),
+        &core.handle(member_press("open:overview", &[], &[], true, "t1"), now),
     ));
     assert!(
-        by_manager.contains("✅ Relaying guild chat"),
-        "{by_manager}"
-    );
-    assert!(
-        by_manager.contains("Guild <#42> · Officer <#43>"),
+        by_manager.contains("Guild chat goes to <#42>"),
         "{by_manager}"
     );
     let shown = text(&open(&mut core, now));
-    assert!(shown.contains("Guild <#42> · Officer <#43>"), "{shown}");
-    assert!(shown.contains("Log <#45> · Notifications <#42>"), "{shown}");
+    assert!(
+        shown.contains("Account: **TIDEWATERRRRRRRR** · API key: "),
+        "{shown}"
+    );
+    let chat = text(panel_of(
+        &core.handle(panel_press("area:chat_topic", &[], "b1"), now),
+    ));
+    assert!(
+        chat.contains("Guild <#42> · Officer <#43> · Log <#45> · Notifications <#42>"),
+        "{chat}"
+    );
 }
 
 #[test]
 fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let actions = core.handle(click("set:discord.officer_channel", &["99"], "b1"), now);
+    let actions = core.handle(
+        panel_press("set:discord.officer_channel", &["99"], "b1"),
+        now,
+    );
     assert!(
         actions.contains(&Action::SaveSetting(Change {
             at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002),
@@ -116,7 +198,7 @@ fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
     );
     assert_eq!(
         audits(&actions),
-        ["<@7> changed the officer chat channel from <#43> to <#99>."]
+        ["Officer channel · Chat › Channels\n**Before:** <#43>\n**After:** <#99>"]
     );
     let relayed = core.handle(line("Officer > [MVP+] Steve [Officer]: hi"), now);
     let later = core.handle(Event::Tick, now + Duration::from_secs(2));
@@ -124,7 +206,7 @@ fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
         .iter()
         .chain(&later)
         .filter_map(|action| match action {
-            Action::PostEmbeds { channel, .. } => Some(*channel),
+            Action::PostChat(post) => Some(post.channel),
             _ => None,
         })
         .collect();
@@ -135,21 +217,18 @@ fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
 fn a_cleared_guild_channel_stops_the_relay() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    core.handle(click("set:discord.guild_channel", &[], "b1"), now);
+    core.handle(panel_press("set:discord.guild_channel", &[], "b1"), now);
     let shown = text(panel_of(
-        &core.handle(click("area:overview", &[], "b2"), now),
+        &core.handle(panel_press("area:overview", &[], "b2"), now),
     ));
-    assert!(
-        shown.contains("⏸️ Not relaying: no guild chat channel is set"),
-        "{shown}"
-    );
+    assert!(shown.contains("⬜ Pick the guild channel"), "{shown}");
 }
 
 #[test]
 fn a_new_log_channel_gets_the_audit_entry_of_its_own_change() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let actions = core.handle(click("set:discord.log_channel", &["555"], "b1"), now);
+    let actions = core.handle(panel_press("set:discord.log_channel", &["555"], "b1"), now);
     let channels: Vec<Option<NonZeroU64>> = actions
         .iter()
         .filter_map(|action| match action {
@@ -162,22 +241,22 @@ fn a_new_log_channel_gets_the_audit_entry_of_its_own_change() {
 
 #[test]
 fn a_setting_from_the_environment_is_locked() {
-    let (mut core, now) = connected_core_with(Settings {
-        sources: vec![(
-            Key::OfficerChannel,
-            Source::Env {
-                var: "HYBRIDGE__DISCORD__OFFICER_CHANNEL".into(),
-            },
-        )],
-        ..settings()
-    });
+    let (mut core, now) = connected_core_with(settings().with_sources(vec![(
+        Key::OfficerChannel,
+        Source::Env {
+            var: "HYBRIDGE__DISCORD__OFFICER_CHANNEL".into(),
+        },
+    )]));
     open(&mut core, now);
-    let actions = core.handle(click("set:discord.officer_channel", &["99"], "b1"), now);
+    let actions = core.handle(
+        panel_press("set:discord.officer_channel", &["99"], "b1"),
+        now,
+    );
     assert!(audits(&actions).is_empty(), "{actions:?}");
-    let page = core.handle(click("area:channels", &[], "b2"), now);
+    let page = core.handle(panel_press("area:channels", &[], "b2"), now);
     let shown = text(panel_of(&page));
     assert!(
-        shown.contains("Set by `HYBRIDGE__DISCORD__OFFICER_CHANNEL`, so it cannot change here."),
+        shown.contains("**Officer channel: <#43>** 🔒\nOfficer chat shows here, and messages here go to the game.\n-# Set by `HYBRIDGE__DISCORD__OFFICER_CHANNEL` on the host."),
         "{shown}"
     );
     let pickers = panel_of(&page)
@@ -193,10 +272,10 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
     core.handle(
-        click("text:relay.filtered_words", &["secret\nhidden word"], "b1"),
+        panel_press("text:relay.filtered_words", &["secret\nhidden word"], "b1"),
         now,
     );
-    let form = core.handle(click("form:relay.filtered_words", &[], "b2"), now);
+    let form = core.handle(panel_press("form:relay.filtered_words", &[], "b2"), now);
     let [
         Action::PanelRespond {
             response: PanelResponse::Form { fields, .. },
@@ -208,17 +287,18 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
     };
     assert_eq!(fields[0].value, "secret\nhidden word");
     let actions = core.handle(
-        click("text:relay.filtered_words", &["secret\nnew"], "b3"),
+        panel_press("text:relay.filtered_words", &["secret\nnew"], "b3"),
         now,
     );
     assert_eq!(
         audits(&actions),
-        ["<@7> changed the filtered words: 1 added, 1 removed."]
+        ["Filtered words · Chat › Messages\n**Added:** 1\n**Removed:** 1"]
     );
-    let shown = text(panel_of(&core.handle(click("area:relay", &[], "b4"), now)));
-    assert!(shown.contains("Filtered words · 2 words"), "{shown}");
+    let messages = core.handle(panel_press("area:messages", &[], "b4"), now);
+    let shown = text(panel_of(&messages));
+    assert!(labels(panel_of(&messages)).contains(&"2 words"), "{shown}");
     let overview = text(panel_of(
-        &core.handle(click("area:overview", &[], "b5"), now),
+        &core.handle(panel_press("area:overview", &[], "b5"), now),
     ));
     assert!(
         !overview.contains("secret") && !shown.contains("secret"),
@@ -230,14 +310,10 @@ fn filtered_words_stay_out_of_the_panel_and_the_audit_entry() {
 fn a_prefix_with_spaces_is_refused_privately() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let actions = core.handle(click("text:commands.prefix", &["a b"], "b1"), now);
+    let actions = core.handle(panel_press("text:commands.prefix", &["a b"], "b1"), now);
     let [
         Action::Respond {
-            response:
-                Response::Embed {
-                    embed,
-                    ephemeral: true,
-                },
+            response: Response::PrivateCard(embed),
             ..
         },
     ] = actions.as_slice()
@@ -245,14 +321,24 @@ fn a_prefix_with_spaces_is_refused_privately() {
         panic!("{actions:?}");
     };
     assert_eq!(
-        embed.description,
+        card_text(embed),
         "Write the prefix as 1 to 5 characters without spaces."
     );
-    let actions = core.handle(click("text:commands.prefix", &["?"], "b2"), now);
+    let actions = core.handle(panel_press("text:commands.prefix", &["?"], "b2"), now);
     assert_eq!(
         audits(&actions),
-        ["<@7> changed the command prefix from `!` to `?`."]
+        ["Command prefix · Chat › Messages\n**Before:** `!`\n**After:** `?`"]
     );
+}
+
+#[test]
+fn the_prefix_button_shows_the_prefix_as_typed() {
+    let (mut core, now) = ready_core();
+    open(&mut core, now);
+    core.handle(panel_press("text:commands.prefix", &["hb!"], "b1"), now);
+    let messages = core.handle(panel_press("area:messages", &[], "b2"), now);
+    let shown = labels(panel_of(&messages));
+    assert!(shown.contains(&"hb!"), "{shown:?}");
 }
 
 #[test]
@@ -260,7 +346,7 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
     let later = now + Duration::from_secs(60);
-    core.handle(click("toggle:discord.sync_nicknames", &[], "b1"), later);
+    core.handle(panel_press("toggle:discord.auto_link", &[], "b1"), later);
     let edits = |actions: Vec<Action>| -> Vec<Action> {
         actions
             .into_iter()
@@ -272,36 +358,46 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
         []
     );
     let closed = edits(core.handle(Event::Tick, later + Duration::from_secs(600)));
-    let [Action::EditPanel { token, panel }] = closed.as_slice() else {
+    let [
+        Action::EditPanel {
+            interaction: Interaction { token, .. },
+            panel,
+        },
+    ] = closed.as_slice()
+    else {
         panic!("{closed:?}");
     };
     assert_eq!(token, "b1");
     assert_eq!(
         text(panel),
-        "### ⚙️ Settings panel closed\n1 setting changed in it:\n- <@7> changed the nickname sync: off → on\n-# Run `/config` to open it again."
+        "### Settings panel closed\n1 setting changed:\n- <@7> changed the auto-link: off → on"
     );
+    assert_eq!(labels(panel), ["Open again"]);
     // The closed panel's controls lead nowhere, also after a restart.
     let gone = core.handle(
-        click("area:overview", &[], "b2"),
+        panel_press("area:overview", &[], "b2"),
         later + Duration::from_secs(601),
     );
-    assert!(text(panel_of(&gone)).starts_with("### ⚙️ Settings panel closed"));
+    assert!(text(panel_of(&gone)).starts_with("### Settings panel closed"));
 }
 
 #[test]
 fn an_idle_panel_closes_with_the_token_of_its_last_panel_answer() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    core.handle(click("toggle:discord.sync_nicknames", &[], "b1"), now);
+    core.handle(panel_press("toggle:discord.auto_link", &[], "b1"), now);
     // A form opens as a modal and a refused value gets a private reply, so neither token can edit
     // the panel.
-    core.handle(click("form:commands.prefix", &[], "b2"), now);
-    core.handle(click("text:commands.prefix", &["a b"], "b3"), now);
+    core.handle(panel_press("form:commands.prefix", &[], "b2"), now);
+    core.handle(panel_press("text:commands.prefix", &["a b"], "b3"), now);
     let closed = core.handle(Event::Tick, now + Duration::from_secs(600));
     let tokens: Vec<&str> = closed
         .iter()
         .filter_map(|action| match action {
-            Action::EditPanel { token, .. } => Some(token.as_str()),
+            Action::EditPanel {
+                interaction: Interaction { token, .. },
+                ..
+            } => Some(token.as_str()),
             _ => None,
         })
         .collect();
@@ -311,19 +407,15 @@ fn an_idle_panel_closes_with_the_token_of_its_last_panel_answer() {
 #[test]
 fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
     let old = NonZeroU64::new(31).unwrap();
-    let (mut core, now) = connected_core_with(Settings {
-        links: vec![Link {
-            discord: NonZeroU64::new(8).unwrap(),
-            minecraft: "Steve".into(),
-        }],
-        roles: RoleSync {
-            verified: Some(old),
-            ..RoleSync::default()
+    let (mut core, now) = connected_core_with((
+        settings().with_verified_role(Some(old)),
+        Kept {
+            links: vec![super::auto_links::link(8, "Steve")],
+            ..Kept::default()
         },
-        ..settings()
-    });
+    ));
     open(&mut core, now);
-    let actions = core.handle(click("set:discord.verified_role", &["32"], "b1"), now);
+    let actions = core.handle(panel_press("set:discord.verified_role", &["32"], "b1"), now);
     assert!(
         actions.contains(&Action::SyncRoles {
             channel: Some(GUILD_CHANNEL),
@@ -331,202 +423,8 @@ fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
             add: vec![NonZeroU64::new(32).unwrap()],
             remove: vec![old],
             nickname: None,
+            in_run: true,
         }),
         "{actions:?}"
-    );
-}
-
-#[test]
-fn the_overview_shows_the_last_five_changes() {
-    let (mut core, now) = ready_core();
-    open(&mut core, now);
-    for prefix in ["a", "b", "c", "d", "e", "f"] {
-        core.handle(click("text:commands.prefix", &[prefix], "b1"), now);
-    }
-    let shown = text(panel_of(
-        &core.handle(click("area:overview", &[], "b2"), now),
-    ));
-    let recent: Vec<&str> = shown
-        .lines()
-        .filter(|line| line.starts_with("-# <@7>"))
-        .collect();
-    assert_eq!(recent.len(), 5, "{shown}");
-    assert_eq!(
-        recent[0],
-        "-# <@7> set the command prefix to `f` · <t:1700000002:R>"
-    );
-}
-
-#[test]
-fn the_overview_warns_about_missing_bot_permissions() {
-    let (mut core, now) = connected_core_with(Settings {
-        roles: RoleSync {
-            verified: Some(NonZeroU64::new(31).unwrap()),
-            nicknames: true,
-            ..RoleSync::default()
-        },
-        ..settings()
-    });
-    core.handle(
-        Event::BotAccess(BotAccess {
-            manage_roles: false,
-            manage_nicknames: false,
-            top_role: 5,
-            role_positions: [(NonZeroU64::new(31).unwrap(), 9)].into(),
-            channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
-            avatar: None,
-            elsewhere: Default::default(),
-        }),
-        now,
-    );
-    let shown = text(&open(&mut core, now));
-    for warning in [
-        "⚠️ The bot cannot view or post in <#43>",
-        "⚠️ Role sync needs the **Manage Roles** permission",
-        "⚠️ Move the bot's role above <@&31>",
-        "⚠️ Nickname sync needs the **Manage Nicknames** permission",
-    ] {
-        assert!(shown.contains(warning), "{warning}\n{shown}");
-    }
-}
-
-#[test]
-fn a_rejected_hypixel_key_alerts_once_and_shows_in_the_panel() {
-    let (mut core, now) = ready_core();
-    let response = |status: u16| {
-        Event::Fetched(Fetched {
-            fetch: Fetch::Profiles("abc".into()),
-            result: Ok(ApiResponse {
-                status,
-                body: r#"{"success":false,"cause":"Invalid API key"}"#.into(),
-                rate_limit: None,
-            }),
-        })
-    };
-    let alerts = |actions: Vec<Action>| {
-        actions
-            .into_iter()
-            .filter(|action| matches!(action, Action::Alert { .. }))
-            .count()
-    };
-    assert_eq!(alerts(core.handle(response(403), now)), 1);
-    assert_eq!(alerts(core.handle(response(403), now)), 0);
-    let shown = text(&open(&mut core, now));
-    assert!(shown.contains("API key rejected by Hypixel"), "{shown}");
-    core.handle(response(200), now);
-    assert_eq!(alerts(core.handle(response(403), now)), 1);
-}
-
-#[test]
-fn the_role_sync_page_reads_the_ranks_and_shows_them_when_they_arrive() {
-    let (mut core, now) = ready_core();
-    open(&mut core, now);
-    let page = core.handle(click("area:roles", &[], "b1"), now);
-    assert!(text(panel_of(&page)).contains("Reading the guild's ranks from its member list…"));
-    let sent = sends_over_time(&mut core, page, now);
-    assert!(
-        sent.contains(&Action::SendInGame("g members".into())),
-        "{sent:?}"
-    );
-    let list = [
-        "-----------------------------------------------------",
-        "Guild Name: TEST Guild Pls Ignore",
-        "",
-        "                             -- Guild Master --",
-        "[VIP+] KRISTIAAAAAAAAAN ●  ",
-        "",
-        "                             -- Officer --",
-        "[VIP] Steve ●  ",
-        "Total Members: 2",
-        "Online Members: 1",
-        "-----------------------------------------------------",
-    ];
-    let later = now + Duration::from_secs(6);
-    let edits: Vec<Action> = list
-        .iter()
-        .flat_map(|line_text| core.handle(line(line_text), later))
-        .filter(|action| matches!(action, Action::EditPanel { .. }))
-        .collect();
-    let [Action::EditPanel { token, panel }] = edits.as_slice() else {
-        panic!("{edits:?}");
-    };
-    assert_eq!(token, "b1");
-    let ranks: Vec<&str> = panel
-        .blocks
-        .iter()
-        .filter_map(|block| match block {
-            Block::Select(Select::Roles { placeholder, .. })
-                if placeholder.starts_with("Role for") =>
-            {
-                Some(placeholder.as_str())
-            }
-            _ => None,
-        })
-        .collect();
-    assert_eq!(ranks, ["Role for Guild Master", "Role for Officer"]);
-}
-
-#[test]
-fn the_notifications_page_names_its_channel() {
-    let (mut core, now) = ready_core();
-    open(&mut core, now);
-    let shown = text(panel_of(
-        &core.handle(click("area:notifications", &[], "b1"), now),
-    ));
-    assert!(
-        shown.contains("**Posting** · in <#42>, set under Channels"),
-        "{shown}"
-    );
-    core.handle(click("set:guild_notifications.channel", &[], "b2"), now);
-    core.handle(click("set:discord.guild_channel", &[], "b3"), now);
-    let shown = text(panel_of(
-        &core.handle(click("area:notifications", &[], "b4"), now),
-    ));
-    assert!(
-        shown.contains("but no guild channel is set, so nothing is posted"),
-        "{shown}"
-    );
-}
-
-#[test]
-fn the_api_key_is_checked_at_start_and_open_panels_show_the_result() {
-    let (mut core, now) = ready_core();
-    assert!(text(&open(&mut core, now)).contains("API key set, checking it with Hypixel"));
-    let checks: Vec<Action> = core
-        .handle(Event::CheckKey, now)
-        .into_iter()
-        .filter(|action| matches!(action, Action::Fetch(_)))
-        .collect();
-    // The panel's own check is still waiting, so the start check adds nothing.
-    assert_eq!(checks, []);
-    let edits = core.handle(
-        Event::Fetched(Fetched {
-            fetch: Fetch::KeyCheck,
-            result: Ok(ApiResponse {
-                status: 200,
-                body: r#"{"success":true}"#.into(),
-                rate_limit: None,
-            }),
-        }),
-        now,
-    );
-    let [Action::EditPanel { panel, .. }] = edits.as_slice() else {
-        panic!("{edits:?}");
-    };
-    assert!(text(panel).contains("API key working"), "{}", text(panel));
-}
-
-#[test]
-fn opening_the_panel_checks_an_unchecked_key_once() {
-    let (mut core, now) = ready_core();
-    let opened = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
-    assert!(
-        opened.contains(&Action::Fetch(Fetch::KeyCheck)),
-        "{opened:?}"
-    );
-    let again = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t2"), now);
-    assert!(
-        !again.contains(&Action::Fetch(Fetch::KeyCheck)),
-        "{again:?}"
     );
 }

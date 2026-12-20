@@ -1,13 +1,12 @@
+use super::auto_links::link;
 use super::*;
 
 // The Discord author of `message`, linked to Steve.
-fn linked_settings() -> Settings {
-    Settings {
-        links: vec![Link {
-            discord: NonZeroU64::new(9).unwrap(),
-            minecraft: "Steve".into(),
-        }],
-        ..settings()
+fn linked_settings() -> Kept {
+    Kept {
+        links: vec![link(9, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve"]),
+        ..Kept::default()
     }
 }
 
@@ -25,23 +24,19 @@ fn a_game_mute_keeps_the_linked_members_messages_out_of_the_game() {
     let actions = core.handle(discord("Alice", "hi"), now);
     assert!(blocked(&actions), "{actions:?}");
     assert!(
-        actions.contains(&Action::Reply {
-            channel: GUILD_CHANNEL,
-            message: MESSAGE_ID,
-            embed: Embed {
-                author: None,
-                icon_url: None,
-                color: RED,
-                description: "Alice, Steve is muted in guild chat for 1h 0m more, so this message did not reach the game.".into(),
-                fields: Vec::new(),
-            },
-            buttons: Vec::new(),
-        }),
+        actions.contains(&Action::Reply { channel: GUILD_CHANNEL, message: MESSAGE_ID, card: Card { footnote: None,
+spaced: false,
+                color: Some(RED),
+                head: None,
+                waits: None,
+                sections: vec!["Alice, Steve is muted in guild chat for 1h 0m more, so this message didn't reach the game.".into()],
+                buttons: Vec::new(),
+            } }),
         "{actions:?}"
     );
     let later = now + Duration::from_secs(3600);
     assert_eq!(
-        core.handle(discord("Alice", "back"), later),
+        without_saves(core.handle(discord("Alice", "back"), later)),
         [gc("Alice: back")]
     );
 }
@@ -52,12 +47,12 @@ fn an_unmute_ends_the_block_at_once() {
     core.handle(line("[MVP++] Boss has muted [VIP] Steve for 2h 30m"), now);
     let actions = core.handle(discord("Alice", "hi"), now);
     assert!(
-        actions.iter().any(|action| matches!(action, Action::Reply { embed, .. } if embed.description.contains("for 2h 30m more"))),
+        actions.iter().any(|action| matches!(action, Action::Reply { card: embed, .. } if embed.sections[0].contains("for 2h 30m more"))),
         "{actions:?}"
     );
     assert_eq!(
         core.handle(line("[MVP++] Boss has unmuted [VIP] Steve"), now)[0],
-        Action::SaveMutes(Vec::new())
+        Action::Save(Part::Mutes(Vec::new()))
     );
     assert_eq!(core.handle(discord("Alice", "hi"), now), [gc("Alice: hi")]);
 }
@@ -67,18 +62,16 @@ fn only_a_linked_player_mute_blocks() {
     let cases = [
         (
             "unlinked author",
-            settings(),
+            Kept::default(),
             "[MVP++] Boss has muted [VIP] Steve for 1h",
         ),
         // Hypixel names the officer who muted the guild chat, and the officer is not muted.
         (
             "guild chat mute",
-            Settings {
-                links: vec![Link {
-                    discord: NonZeroU64::new(9).unwrap(),
-                    minecraft: "Boss".into(),
-                }],
-                ..settings()
+            Kept {
+                links: vec![link(9, "Boss")],
+                player_names: super::auto_links::directory_knows(&["Boss"]),
+                ..Kept::default()
             },
             "[MVP++] Boss has muted the guild chat for 1h",
         ),
@@ -88,8 +81,8 @@ fn only_a_linked_player_mute_blocks() {
             "[MVP++] Boss has muted [VIP] Alex for 1h",
         ),
     ];
-    for (label, settings, mute) in cases {
-        let (mut core, now) = connected_core_with(settings);
+    for (label, kept, mute) in cases {
+        let (mut core, now) = connected_core_with(kept);
         core.handle(line(mute), now);
         assert_eq!(
             core.handle(discord("Alice", "hi"), now),
@@ -104,15 +97,71 @@ fn only_a_linked_player_mute_blocks() {
 
 #[test]
 fn mutes_from_the_store_hold_after_a_restart() {
-    let (mut core, now) = connected_core_with(Settings {
-        mutes: vec![("Steve".into(), Duration::from_secs(600))],
+    let (mut core, now) = connected_core_with(Kept {
+        mutes: vec![(STEVE, Duration::from_secs(600))],
         ..linked_settings()
     });
     assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
     // The time left counts from the first event, two seconds before `now`.
     let later = now + Duration::from_secs(598);
     assert_eq!(
-        core.handle(discord("Alice", "back"), later),
+        without_saves(core.handle(discord("Alice", "back"), later)),
         [gc("Alice: back")]
     );
+}
+
+#[test]
+fn a_mute_is_stored_by_uuid() {
+    let (mut core, now) = connected_core_with(Kept {
+        player_names: vec![PlayerName {
+            uuid: STEVE,
+            name: "Steve".into(),
+            at: wall(0),
+        }],
+        ..linked_settings()
+    });
+    let actions = core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
+    let saved = Action::Save(Part::Mutes(vec![(STEVE, Duration::from_secs(3600))]));
+    assert_eq!(actions[0], saved, "{actions:?}");
+    assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
+}
+
+// A mute goes by UUID, so a player whom the directory does not know waits for Mojang.
+#[test]
+fn a_mute_of_a_player_whom_the_directory_does_not_know_waits_for_it() {
+    let (mut core, now) = connected_core_with(Kept {
+        links: vec![link(9, "Steve")],
+        ..Kept::default()
+    });
+    let actions = core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
+        "{actions:?}"
+    );
+    let actions = core.handle(super::auto_links::mojang("Steve"), now);
+    assert!(
+        actions.contains(&Action::Save(Part::Mutes(vec![(
+            STEVE,
+            Duration::from_secs(3600)
+        )]))),
+        "{actions:?}"
+    );
+    assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
+}
+
+#[test]
+fn a_mute_of_a_player_whom_mojang_cannot_name_blocks_nothing() {
+    let (mut core, now) = connected_core_with(Kept {
+        links: vec![link(9, "Steve")],
+        ..Kept::default()
+    });
+    core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
+    let actions = core.handle(no_player("steve"), now);
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::Mutes(_)))),
+        "{actions:?}"
+    );
+    assert!(!blocked(&core.handle(discord("Alice", "hi"), now)));
 }

@@ -8,23 +8,66 @@ publish = false
 [dependencies]
 axum = "0.8.9"
 azalea = { version = "0.17.0", default-features = false, features = ["online-mode"] }
+base64 = "0.23.1"
 emojis = "0.9.1"
 flate2 = "1.1.11"
-opentelemetry = { version = "0.33.1", default-features = false, features = ["trace", "metrics", "logs"] }
+opentelemetry = { version = "0.33.1", default-features = false, features = [
+  "trace",
+  "metrics",
+  "logs",
+] }
 opentelemetry-appender-tracing = "0.33.1"
-opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["http-proto", "gzip-http", "zstd-http", "reqwest-blocking-client", "trace", "metrics", "logs", "internal-logs"] }
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = [
+  "http-proto",
+  "gzip-http",
+  "zstd-http",
+  "reqwest-blocking-client",
+  "trace",
+  "metrics",
+  "logs",
+  "internal-logs",
+] }
 opentelemetry-prometheus = { version = "0.33.1", default-features = false }
-opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace", "metrics", "logs", "internal-logs"] }
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = [
+  "trace",
+  "metrics",
+  "logs",
+  "internal-logs",
+] }
 prometheus = { version = "0.14.0", default-features = false }
 reqwest = { version = "0.13.5", default-features = false }
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std"] }
 serde_json = "1.0.154"
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
+sha2 = "0.11.3"
+tokio = { version = "1.54.1", features = [
+  "rt-multi-thread",
+  "macros",
+  "net",
+  "signal",
+  "time",
+  "fs",
+] }
 tracing = "0.1.44"
 tracing-opentelemetry = { version = "0.34.0", default-features = false }
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
 twilight-cache-inmemory = { version = "0.18.0", features = ["permission-calculator"] }
-twilight-gateway = { version = "0.18.0", default-features = false, features = ["rustls-webpki-roots"] }
+twilight-gateway = { version = "0.18.0", default-features = false, features = [
+  "rustls-webpki-roots",
+] }
 twilight-http = { version = "0.18.0", default-features = false, features = ["rustls-webpki-roots"] }
 twilight-model = "0.18.0"
+
+[lints.clippy]
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+
+[dev-dependencies]
+insta = { version = "1.49.0", features = ["json"] }
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["testing"] }
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+regex = "1.13.2"
+
+[build-dependencies]
+resvg = { version = "0.51.0", default-features = false }
+sha2 = "0.11.3"

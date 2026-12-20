@@ -1,46 +1,66 @@
+pub mod application;
+mod card;
 mod http;
 pub mod members;
 pub mod panel;
+mod panel_components;
 pub mod post;
+mod responses;
+mod retries;
 pub mod role_sync;
 mod slash_commands;
+mod webhook;
 
 use std::num::NonZeroU64;
+use std::sync::Arc;
 
 use tokio::sync::mpsc;
-use tracing::{error, info, warn};
+use tokio::sync::mpsc::error::TrySendError;
+use tracing::{Instrument, debug, error, info, info_span, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_gateway::{
     Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
 };
 use twilight_http::Client;
 use twilight_model::application::interaction::modal::ModalInteractionComponent;
-use twilight_model::application::interaction::{InteractionData, InteractionType};
+use twilight_model::application::interaction::{
+    Interaction as DiscordInteraction, InteractionData, InteractionType,
+};
 use twilight_model::channel::Message;
-use twilight_model::channel::message::MessageType;
+use twilight_model::channel::message::component::Component;
+use twilight_model::channel::message::{MessageFlags, MessageType};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::Id;
-use twilight_model::id::marker::UserMarker;
+use twilight_model::id::marker::{GuildMarker, UserMarker};
 use twilight_model::user::User;
 
 use crate::bridge::{
-    Attachment, ButtonPress, DiscordMessage, DiscordUser, Event, Interaction, MentionNames,
-    ModalSubmit, PostedEmbed, Reply, Side, SlashCommand,
+    Attachment, Autocomplete, BridgePost, DiscordMessage, DiscordUser, Event, Interaction,
+    MentionNames, PostedEmbed, Press, PressKind, Reply, Side, SlashCommand,
 };
-use slash_commands::{arguments, register_commands};
+use crate::telemetry::Linked;
+use slash_commands::{arguments, focused, register_commands};
 
-pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
+pub async fn run_gateway(
+    token: String,
+    client: Arc<Client>,
+    events: mpsc::Sender<Event>,
+    priority: Linked<Event>,
+) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
-    let client = Client::new(token.clone());
     let mut shard = Shard::new(ShardId::ONE, token, intents);
     let cache = DefaultInMemoryCache::builder()
         .resource_types(panel::CACHED)
         .build();
+    // Discord sends MEMBER_UPDATE for the bot's own member without the GUILD_MEMBERS intent.
+    // It and GUILD_UPDATE keep the cache behind the bot's access current.
     let wanted = EventTypeFlags::READY
         | EventTypeFlags::RESUMED
         | EventTypeFlags::MESSAGE_CREATE
         | EventTypeFlags::GUILD_CREATE
+        | EventTypeFlags::GUILD_UPDATE
         | EventTypeFlags::GUILD_DELETE
+        | EventTypeFlags::MEMBER_UPDATE
         | EventTypeFlags::CHANNEL_CREATE
         | EventTypeFlags::CHANNEL_UPDATE
         | EventTypeFlags::CHANNEL_DELETE
@@ -51,96 +71,100 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
     let mut own_id = None;
     let mut application_id = None;
     while let Some(item) = shard.next_event(wanted).await {
+        if let Ok(GatewayEvent::InteractionCreate(interaction)) = &item {
+            log_interaction(interaction);
+        }
         if let Ok(event) = &item {
             cache.update(event);
+            // A disabled feature starts once the bot gets its permission, without a panel.
+            if let Some(bot) = own_id
+                && let Some(guild) = access_changed(event, bot)
+                && let Some(access) = panel::server_access(guild, &cache, bot)
+            {
+                let server = guild.into_nonzero();
+                let _ = priority.send(Event::BotAccess { server, access });
+            }
         }
         let event = match item {
             Ok(GatewayEvent::Ready(ready)) => {
                 own_id = Some(ready.user.id);
                 application_id = Some(ready.application.id);
-                Event::Connected(Side::Discord)
+                let _ = priority.send(Event::Connected(Side::Discord));
+                continue;
             }
-            // Commands for one server appear at once, unlike global commands.
-            Ok(GatewayEvent::GuildCreate(guild)) => {
+            // Commands for one server appear at once, unlike global commands. The shard must
+            // keep polling to hold its connection, so the call runs in its own task.
+            Ok(GatewayEvent::GuildCreate(server)) => {
                 if let Some(application_id) = application_id {
-                    register_commands(&client, application_id, guild.id()).await;
+                    let (client, server) = (client.clone(), server.id());
+                    let registering = info_span!("register_commands");
+                    tokio::spawn(
+                        async move {
+                            register_commands(&client, application_id, server).await;
+                        }
+                        .instrument(registering),
+                    );
                 }
                 continue;
             }
-            Ok(GatewayEvent::InteractionCreate(interaction)) if panel::is_panel(&interaction) => {
-                panel::forward(&interaction, &cache, own_id, &events);
+            // A server that an outage makes unavailable is still the bot's.
+            Ok(GatewayEvent::GuildDelete(server)) => {
+                if server.unavailable != Some(true) {
+                    info!(server = server.id.get(), "the bot left a Discord server");
+                    let _ = priority.send(Event::RemovedFromServer(server.id.into_nonzero()));
+                }
                 continue;
             }
             Ok(GatewayEvent::InteractionCreate(interaction))
                 if interaction.kind == InteractionType::ApplicationCommand =>
             {
-                let interaction = interaction.0;
-                let (Some(InteractionData::ApplicationCommand(data)), Some(user), Some(channel)) = (
-                    &interaction.data,
-                    interaction.author(),
-                    interaction.channel.as_ref(),
-                ) else {
+                let Some(command) = slash_command(&interaction) else {
                     continue;
                 };
-                let arguments = arguments(&data.name, &data.options);
-                Event::SlashCommand(SlashCommand {
-                    interaction: Interaction {
-                        id: interaction.id.into_nonzero(),
-                        token: interaction.token.clone(),
-                    },
-                    name: data.name.clone(),
-                    arguments,
-                    channel: channel.id.into_nonzero(),
-                    user: user.id.into_nonzero(),
-                    author: discord_user(user, interaction.member.as_ref(), false),
-                    roles: guild_member_roles(interaction.member.as_ref()),
-                })
+                if let Some(access) = panel::access_event(&interaction, &cache, own_id) {
+                    forward(&events, access);
+                }
+                Event::SlashCommand(command)
             }
             Ok(GatewayEvent::InteractionCreate(interaction))
-                if interaction.kind == InteractionType::MessageComponent =>
+                if interaction.kind == InteractionType::ApplicationCommandAutocomplete =>
             {
                 let interaction = interaction.0;
-                let (Some(InteractionData::MessageComponent(data)), Some(user)) =
-                    (&interaction.data, interaction.author())
-                else {
+                let Some(InteractionData::ApplicationCommand(data)) = &interaction.data else {
                     continue;
                 };
-                Event::ButtonPress(ButtonPress {
+                let Some((option, typed)) = focused(&data.options) else {
+                    continue;
+                };
+                Event::Autocomplete(Autocomplete {
                     interaction: Interaction {
                         id: interaction.id.into_nonzero(),
                         token: interaction.token.clone(),
                     },
-                    button: data.custom_id.clone(),
-                    user: user.id.into_nonzero(),
-                    author: discord_user(user, interaction.member.as_ref(), false),
-                    roles: guild_member_roles(interaction.member.as_ref()),
+                    command: data.name.clone(),
+                    option,
+                    typed,
+                    server: interaction.guild_id.map(Id::into_nonzero),
                 })
             }
-            Ok(GatewayEvent::InteractionCreate(interaction))
-                if interaction.kind == InteractionType::ModalSubmit =>
-            {
-                let interaction = interaction.0;
-                let Some(InteractionData::ModalSubmit(data)) = &interaction.data else {
+            Ok(GatewayEvent::InteractionCreate(interaction)) => {
+                let Some(press) = press(&interaction) else {
                     continue;
                 };
-                Event::ModalSubmit(ModalSubmit {
-                    interaction: Interaction {
-                        id: interaction.id.into_nonzero(),
-                        token: interaction.token.clone(),
-                    },
-                    modal: data.custom_id.clone(),
-                    value: data
-                        .components
-                        .iter()
-                        .find_map(typed_text)
-                        .unwrap_or_default(),
-                })
+                if let Some(access) = panel::access_event(&interaction, &cache, own_id) {
+                    forward(&events, access);
+                }
+                Event::Press(press)
             }
-            Ok(GatewayEvent::Resumed) => Event::Connected(Side::Discord),
+            Ok(GatewayEvent::Resumed) => {
+                let _ = priority.send(Event::Connected(Side::Discord));
+                continue;
+            }
             Ok(GatewayEvent::GatewayClose(frame)) => {
                 let (code, reason) = frame.map_or((None, None), |f| (Some(f.code), Some(f.reason)));
                 info!(?code, ?reason, "Discord closed the gateway connection");
-                Event::Disconnected(Side::Discord)
+                let _ = priority.send(Event::Disconnected(Side::Discord));
+                continue;
             }
             Ok(GatewayEvent::MessageCreate(message))
                 if matches!(message.kind, MessageType::Regular | MessageType::Reply) =>
@@ -153,12 +177,58 @@ pub async fn run_gateway(token: String, events: mpsc::UnboundedSender<Event>) {
                 continue;
             }
         };
-        if events.send(event).is_err() {
-            return;
-        }
+        forward(&events, event);
     }
     error!("the Discord gateway closed for good, check the Discord token");
-    let _ = events.send(Event::Disconnected(Side::Discord));
+    let _ = priority.send(Event::Disconnected(Side::Discord));
+    // A restart would meet the same refusal, such as a wrong token, so the process stays up
+    // and keeps the rest of the bridge running.
+    std::future::pending::<()>().await;
+}
+
+// A line for each interaction that arrives, so that one without an answer shows in the log. The
+// token stays out, because it can answer the interaction.
+fn log_interaction(interaction: &DiscordInteraction) {
+    let control = match &interaction.data {
+        Some(InteractionData::ApplicationCommand(data)) => data.name.as_str(),
+        Some(InteractionData::MessageComponent(data)) => data.custom_id.as_str(),
+        Some(InteractionData::ModalSubmit(data)) => data.custom_id.as_str(),
+        _ => "",
+    };
+    debug!(
+        kind = interaction.kind.kind(),
+        id = interaction.id.get(),
+        control,
+        "Discord interaction"
+    );
+}
+
+// The server whose change can change what the bot may do there.
+fn access_changed(event: &GatewayEvent, bot: Id<UserMarker>) -> Option<Id<GuildMarker>> {
+    match event {
+        GatewayEvent::GuildCreate(guild) => Some(guild.id()),
+        GatewayEvent::GuildUpdate(guild) => Some(guild.id),
+        GatewayEvent::MemberUpdate(member) if member.user.id == bot => Some(member.guild_id),
+        GatewayEvent::ChannelCreate(channel) => channel.guild_id,
+        GatewayEvent::ChannelUpdate(channel) => channel.guild_id,
+        GatewayEvent::ChannelDelete(channel) => channel.guild_id,
+        GatewayEvent::RoleCreate(role) => Some(role.guild_id),
+        GatewayEvent::RoleUpdate(role) => Some(role.guild_id),
+        GatewayEvent::RoleDelete(role) => Some(role.guild_id),
+        _ => None,
+    }
+}
+
+// twilight's shard sends its heartbeats only while it is polled, so the shard loop never
+// waits for room. A member can send a lost message or interaction again.
+fn forward(events: &mpsc::Sender<Event>, event: Event) {
+    if let Err(TrySendError::Full(event)) = events.try_send(event) {
+        let event = crate::instruments::event_name(&event);
+        warn!(
+            event,
+            "the core's queue is full, so a Discord event is lost"
+        );
+    }
 }
 
 fn discord_message(
@@ -202,16 +272,24 @@ fn discord_message(
             target.webhook_id.is_some(),
         ),
         bridge_post: (Some(target.author.id) == own_id).then(|| {
-            target
-                .embeds
-                .iter()
-                .filter_map(|embed| embed.author.as_ref())
-                .map(|author| PostedEmbed {
-                    author: author.name.clone(),
-                    icon_url: author.icon_url.clone(),
-                })
-                .collect()
+            let card = target
+                .flags
+                .is_some_and(|flags| flags.contains(MessageFlags::IS_COMPONENTS_V2));
+            if card {
+                return BridgePost::Card(first_text(&target.components).unwrap_or_default());
+            }
+            let embeds = target.embeds.iter();
+            let authors = embeds.filter_map(|embed| embed.author.as_ref());
+            BridgePost::Embeds(
+                authors
+                    .map(|author| PostedEmbed {
+                        author: author.name.clone(),
+                        icon_url: author.icon_url.clone(),
+                    })
+                    .collect(),
+            )
         }),
+        message: target.id.into_nonzero(),
     });
     DiscordMessage {
         id: message.id.into_nonzero(),
@@ -222,6 +300,7 @@ fn discord_message(
             message.member.as_ref(),
             message.webhook_id.is_some(),
         ),
+        roles: guild_member_roles(message.member.as_ref()),
         content: message.content,
         reply_to,
         sticker: !message.sticker_items.is_empty(),
@@ -238,12 +317,102 @@ fn discord_message(
     }
 }
 
+fn first_text(components: &[Component]) -> Option<String> {
+    components.iter().find_map(|component| match component {
+        Component::Container(container) => first_text(&container.components),
+        Component::Section(section) => first_text(&section.components),
+        Component::TextDisplay(text) => Some(text.content.clone()),
+        _ => None,
+    })
+}
+
 fn typed_text(component: &ModalInteractionComponent) -> Option<String> {
     match component {
         ModalInteractionComponent::TextInput(input) => Some(input.value.clone()),
         ModalInteractionComponent::Label(label) => typed_text(&label.component),
         ModalInteractionComponent::ActionRow(row) => row.components.iter().find_map(typed_text),
         _ => None,
+    }
+}
+
+pub(crate) fn slash_command(interaction: &DiscordInteraction) -> Option<SlashCommand> {
+    let (Some(InteractionData::ApplicationCommand(data)), Some(user), Some(channel)) = (
+        &interaction.data,
+        interaction.author(),
+        interaction.channel.as_ref(),
+    ) else {
+        return None;
+    };
+    Some(SlashCommand {
+        interaction: Interaction {
+            id: interaction.id.into_nonzero(),
+            token: interaction.token.clone(),
+        },
+        name: data.name.clone(),
+        arguments: arguments(&data.name, &data.options),
+        channel: channel.id.into_nonzero(),
+        user: user.id.into_nonzero(),
+        author: discord_user(user, interaction.member.as_ref(), false),
+        roles: guild_member_roles(interaction.member.as_ref()),
+        manager: panel::manages_server(interaction.member.as_ref()),
+        server: interaction.guild_id.map(Id::into_nonzero),
+    })
+}
+
+pub(crate) fn press(interaction: &DiscordInteraction) -> Option<Press> {
+    let user = interaction.author()?;
+    let (kind, control, values, bots) = match &interaction.data {
+        Some(InteractionData::MessageComponent(data)) => (
+            PressKind::Control,
+            data.custom_id.clone(),
+            data.values.clone(),
+            (data.resolved.iter())
+                .flat_map(|resolved| resolved.users.values())
+                .filter(|user| user.bot)
+                .map(|user| user.id.into_nonzero())
+                .collect(),
+        ),
+        Some(InteractionData::ModalSubmit(data)) => (
+            PressKind::Form,
+            data.custom_id.clone(),
+            data.components.iter().filter_map(typed_text).collect(),
+            Vec::new(),
+        ),
+        _ => return None,
+    };
+    let member = interaction.member.as_ref();
+    Some(Press {
+        interaction: Interaction {
+            id: interaction.id.into_nonzero(),
+            token: interaction.token.clone(),
+        },
+        kind,
+        control,
+        values,
+        bots,
+        user: user.id.into_nonzero(),
+        name: discord_user(user, member, false).display_name,
+        avatar: avatar(user),
+        roles: guild_member_roles(member),
+        manager: panel::manages_server(member),
+        server: interaction.guild_id.map(Id::into_nonzero),
+    })
+}
+
+// Discord's own picture for a member without an avatar comes from the ID, or from the
+// discriminator of an account that still has one.
+pub(super) fn avatar(user: &User) -> String {
+    let id = user.id;
+    match (user.avatar, user.discriminator) {
+        (Some(hash), _) => format!("https://cdn.discordapp.com/avatars/{id}/{hash}.png?size=128"),
+        (None, 0) => format!(
+            "https://cdn.discordapp.com/embed/avatars/{}.png",
+            (id.get() >> 22) % 6
+        ),
+        (None, discriminator) => format!(
+            "https://cdn.discordapp.com/embed/avatars/{}.png",
+            discriminator % 5
+        ),
     }
 }
 
@@ -270,3 +439,8 @@ fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> D
         bot: user.bot || webhook,
     }
 }
+
+#[cfg(test)]
+mod interaction_tests;
+#[cfg(test)]
+mod render_tests;

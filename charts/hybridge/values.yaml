@@ -130,6 +130,18 @@ monitoring:
     scrapeTimeout: 10s
     # -- Additional ServiceMonitor labels.
     labels: {}
+  prometheusRule:
+    # -- Create a Prometheus Operator PrometheusRule with alerts for a lost connection, failed database writes, and a muted bridge account or one outside a guild. Its rules match the metrics that the ServiceMonitor scrapes.
+    enabled: false
+    # -- Additional PrometheusRule labels, such as the label that the Prometheus rule selector matches.
+    labels: {}
+
+networkPolicy:
+  # -- Create a NetworkPolicy for incoming traffic. The pod's own node, and so the kubelet probes, can always reach it.
+  # Outgoing traffic stays open, because Hypixel, Discord, the player heads at nmsr.nickac.dev, and the Microsoft login change their IP addresses and a NetworkPolicy matches no host names.
+  enabled: false
+  # -- Sources that may reach the health and metrics ports, as NetworkPolicy `from` peers, such as a `namespaceSelector` for Prometheus. Empty admits no one.
+  from: []
 
 # -- Additional volumes, for example a private CA bundle.
 extraVolumes: []
@@ -142,4 +154,4 @@ tolerations: []
 # -- Scheduling affinity.
 affinity: {}
 # -- Grace period for the offline notice and the last database writes.
-terminationGracePeriodSeconds: 30
+terminationGracePeriodSeconds: 40

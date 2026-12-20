@@ -1,10 +1,14 @@
 use std::time::{Duration, Instant};
 
+use super::bridge_account::Probe;
+use super::discord_text::OutsideText;
+
 use super::{
-    Action, Core, Embed, GREEN, OFFLINE, ONLINE, ONLINE_LINE, RED, Side, YELLOW, alert, notice,
+    Action, AlertKind, Card, Core, GREEN, Mark, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice,
 };
 
 const RECONNECTING: &str = "The bridge is reconnecting.";
+pub(super) const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
 const RECONNECT_GRACE: Duration = Duration::from_secs(60);
 // Discord closes gateway sessions now and then and the session resumes within a second, so
 // only a longer outage reaches the admins.
@@ -13,7 +17,7 @@ const DISCORD_ALERT_DELAY: Duration = Duration::from_secs(30);
 // What admins and members learn about a change in the connections.
 #[derive(Default)]
 pub(super) struct Transition {
-    alert: Option<Embed>,
+    alert: Option<Action>,
     readiness: Option<bool>,
     notice: Option<(&'static str, u32)>,
 }
@@ -31,6 +35,9 @@ pub(super) struct Connections {
     discord_down_alerted: bool,
     // The last notice that members saw in the guild channel said the bridge is online.
     announced_online: bool,
+    // The sides that were up since the start. The first connect of each waits for the other,
+    // and both get one alert.
+    came_up: Vec<Side>,
 }
 
 impl Connections {
@@ -60,6 +67,8 @@ impl Connections {
         side: Side,
         up: bool,
         logout: bool,
+        account: Option<&OutsideText>,
+        online: &str,
         now: Instant,
     ) -> Option<Transition> {
         let was_ready = self.ready();
@@ -90,23 +99,40 @@ impl Connections {
             }
             (Side::Minecraft, _) => false,
         };
+        let first = up && !self.came_up.contains(&side);
+        if first {
+            self.came_up.push(side);
+        }
         let mut transition = Transition::default();
-        if !quiet {
-            transition.alert = Some(if up {
-                alert(format!("Connected to {name}."), GREEN)
+        if first {
+            if self.came_up.len() == 2 {
+                transition.alert = Some(Action::alert(
+                    AlertKind::BackOnline,
+                    back_online(account, online),
+                ));
+            }
+        } else if !quiet {
+            let (kind, card) = if up {
+                let text = match (side, account) {
+                    (Side::Minecraft, Some(account)) => {
+                        format!("Connected to {name} as {account}.")
+                    }
+                    _ => format!("Connected to {name}."),
+                };
+                (AlertKind::Connected, alert(text, GREEN))
             } else if planned && logout {
-                alert(
-                    "Logging out of Hypixel, as requested with /logout.".into(),
-                    YELLOW,
-                )
+                let text = "Logging out of Hypixel after /logout.";
+                (AlertKind::LoggingOut, alert(text.into(), YELLOW))
             } else if planned {
-                alert(
-                    "Reconnecting to Hypixel, as requested with /reconnect.".into(),
-                    YELLOW,
-                )
+                let text = "Reconnecting to Hypixel after /reconnect.";
+                (AlertKind::Reconnecting, alert(text.into(), YELLOW))
             } else {
-                alert(format!("Disconnected from {name}."), RED)
-            });
+                (
+                    AlertKind::Disconnected,
+                    alert(format!("Disconnected from {name}."), RED),
+                )
+            };
+            transition.alert = Some(Action::alert(kind, card));
         }
         let ready = self.ready();
         if ready == was_ready {
@@ -146,7 +172,8 @@ impl Connections {
                 .is_some_and(|since| now.duration_since(since) >= DISCORD_ALERT_DELAY)
         {
             self.discord_down_alerted = true;
-            transition.alert = Some(alert("Disconnected from Discord.".into(), RED));
+            let card = alert("Disconnected from Discord.".into(), RED);
+            transition.alert = Some(Action::alert(AlertKind::Disconnected, card));
         }
         transition
     }
@@ -156,23 +183,48 @@ impl Connections {
     }
 }
 
+fn back_online(account: Option<&OutsideText>, online: &str) -> Card {
+    let hypixel = match account {
+        Some(account) => format!("{online} Hypixel: {account}"),
+        None => format!("{online} Hypixel"),
+    };
+    Card::titled(
+        "Back online",
+        &format!("{online} Discord\n{hypixel}"),
+        GREEN,
+    )
+}
+
 impl Core {
     pub(super) fn set_connection(&mut self, side: Side, up: bool, now: Instant) -> Vec<Action> {
         let logout = self.logout_reply.is_some();
-        let Some(transition) = self.connections.set(side, up, logout, now) else {
+        let account = self.bridge_account.name();
+        let online = self.mark(Mark::Online);
+        let first_discord =
+            side == Side::Discord && up && !self.connections.came_up.contains(&side);
+        let Some(transition) = self
+            .connections
+            .set(side, up, logout, account, &online, now)
+        else {
             return vec![];
         };
         if side == Side::Minecraft && up {
             // Ranks and members can change while the bridge is away.
-            self.roster_on_login();
-            // Limbo has no lobby chat, so the chat lines are mostly guild chat.
-            self.send_queue.push_first(&["limbo", ONLINE_LINE]);
+            self.member_list_on_login();
+            self.shown_guild.read_once_in_guild();
+            self.probe(Probe::First);
+            // Limbo has no lobby chat, so the chat lines are mostly guild chat. It goes ahead
+            // of the online line.
+            self.send_queue.push_fixed_first("limbo");
             self.check_slots(now);
         }
-        let mut actions: Vec<Action> = transition.alert.into_iter().map(Action::alert).collect();
+        let mut actions: Vec<Action> = transition.alert.into_iter().collect();
         actions.extend(transition.readiness.map(Action::SetReadiness));
         if let Some((text, color)) = transition.notice {
             actions.extend(self.notice(text, color));
+        }
+        if first_discord {
+            actions.extend(self.prepare_webhooks());
         }
         actions
     }
@@ -183,14 +235,19 @@ impl Core {
         if let Some((text, color)) = transition.notice {
             actions.extend(self.notice(text, color));
         }
-        actions.extend(transition.alert.map(Action::alert));
+        actions.extend(transition.alert);
         actions
     }
 
     pub(super) fn notice(&mut self, text: &str, color: u32) -> Vec<Action> {
         self.connections.noticed(text);
-        match self.settings.guild_channel {
-            Some(channel) => self.post_now(channel, notice(text, color)),
+        let text = match text {
+            ONLINE => format!("{} {text}", self.mark(Mark::Online)),
+            OFFLINE => format!("{} {text}", self.mark(Mark::Disconnected)),
+            _ => text.into(),
+        };
+        match self.settings.guild_channel() {
+            Some(channel) => self.post_card(channel, notice(text, color)),
             None => vec![],
         }
     }

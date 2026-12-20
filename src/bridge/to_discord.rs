@@ -1,138 +1,125 @@
 use std::time::Instant;
 
-use super::commands::Level;
+use super::chat_authors::Author;
+use super::chat_line::ClassifiedLine;
+use super::chat_look::{LineAuthor, NameColors};
+use super::commands::{officer_prefix, works_in_game};
 use super::{
-    Action, Caller, Chat, ChatLine, Core, GREEN, ONLINE_LINE, RED, Rejection, Requester, YELLOW,
-    alert, chat_embed, chat_line, commands::moderation, notification_embed,
+    Action, Chat, ChatLine, Core, Mark, NO_RANK_COLOR, Rejection, RelayLine,
+    commands::moderation::Credit,
 };
 
 impl Core {
     pub(super) fn chat_line(
         &mut self,
-        line: String,
-        colors: &[(usize, u32)],
-        officer: Option<String>,
+        line: ClassifiedLine,
+        officer: Option<Credit>,
         now: Instant,
     ) -> Vec<Action> {
-        match chat_line::parse(&line) {
-            Some(ChatLine::Message { name, .. }) if self.bridge_account.is(&name) => {
+        let ClassifiedLine {
+            text: line,
+            colors,
+            chat,
+            ..
+        } = line;
+        match chat {
+            Some(ChatLine::Message { name, .. }) if self.bridge_account_named(&name) => {
                 let relayed = self.send_queue.delivered().map(Action::RelayedToGame);
                 let mut actions: Vec<Action> = relayed.into_iter().collect();
-                actions.extend(self.bridge_account.spoke(now));
+                actions.extend(self.account_spoke(now));
                 actions
             }
             // Hypixel answers a send at once, so a rejection belongs to the last send.
             Some(ChatLine::Rejected(rejection)) => {
-                let rejected = self.send_queue.rejected(rejection == Rejection::Repeat);
+                let error = self.mark_reaction(Mark::Error);
+                let rejected = (self.send_queue).rejected(rejection == Rejection::Repeat, error);
                 let mut actions = rejected.reactions;
-                actions.extend(self.bridge_account.rejected(
-                    rejection,
-                    rejected.online_line,
-                    &line,
-                    now,
-                ));
-                // The bridge reads and writes guild chat, so it turns guild chat on again, and
-                // the online line after it shows whether it can speak.
-                if rejection == Rejection::GuildChatOff {
-                    for text in ["g toggle", ONLINE_LINE] {
-                        self.send_queue.push(text);
-                    }
-                    actions.push(Action::alert(alert(
-                        "Guild chat was turned off for the bridge account, so Hybridge turned it on again.".into(),
-                        YELLOW,
-                    )));
-                }
+                actions.extend(self.account_rejected(rejection, &line, now));
                 actions
             }
             Some(ChatLine::JoinRequest { player }) => self.join_requested(&player, now),
-            Some(ChatLine::Invitation { inviter, guild }) => self.invited(&inviter, &guild),
+            Some(ChatLine::Invitation(invitation)) => self.account_invited(&[invitation]),
+            Some(ChatLine::OfflineInvitations(invitations)) => self.account_invited(&invitations),
             Some(ChatLine::GuildNotification {
                 kind,
                 text,
                 player,
-                good,
-            }) => {
-                // The member list follows guild notifications, also without notification notices.
-                let mut actions = Vec::new();
-                if let Some(player) = player.as_deref() {
-                    actions.extend(self.roster_notification(kind, &text, player, now));
-                    actions.extend(self.mute_notification(kind, &text, player, now));
-                    actions.extend(self.seen_notification(kind, player, now));
-                    actions.extend(self.guild_joined(kind, player, now));
-                    self.slot_freed(kind, now);
-                }
-                let channel = self
-                    .settings
-                    .notification_channel
-                    .or(self.settings.guild_channel);
-                let Some(channel) = channel.filter(|_| self.settings.notifications) else {
-                    return actions;
-                };
-                let (text, player) = match officer {
-                    Some(officer) => {
-                        let text = moderation::credit(&text, self.bridge_account.name(), &officer);
-                        // The notice names the officer, so the bridge account's head would mislead.
-                        let player = player.filter(|player| !self.bridge_account.is(player));
-                        (text, player)
-                    }
-                    None => (text, player),
-                };
-                actions.extend(self.post_now(
-                    channel,
-                    notification_embed(&text, player.as_deref(), if good { GREEN } else { RED }),
-                ));
-                actions
+                tone,
+            }) => self.guild_notification(kind, text, player, tone, officer, now),
+            Some(ChatLine::AccountJoined { guild }) => {
+                self.account_joined(Some(guild));
+                vec![]
             }
-            Some(ChatLine::List(list_line)) => self.collect_online(list_line, now),
+            Some(ChatLine::AccountLeft { text }) => self.account_left(text.into(), now),
+            // A list line that no read took, such as one after its wait ran out.
+            Some(ChatLine::List(_)) => vec![],
             Some(ChatLine::Message {
                 chat,
                 rank,
                 name,
+                tag,
                 message,
             }) => {
-                let seen = self.seen_in_chat(&name, now);
-                let command = self.prefix_command(&message);
-                let mut actions = self.relay_line(chat, rank, &name, message, colors, now);
-                // A muted account cannot answer, and Discord must not show a reply the game never saw.
-                if let Some((definition, argument)) = command
-                    && self.bridge_account.can_speak()
-                {
-                    actions.extend(self.run_command(
-                        definition,
-                        argument.into_iter().collect(),
-                        Caller::Game(name),
-                        Requester::Game(chat),
-                        Level::Everyone,
-                        now,
-                    ));
+                // Discord takes no post without text.
+                if message.is_empty() {
+                    return vec![];
                 }
-                actions.extend(seen);
+                let command =
+                    self.prefix_command(&message, |d| works_in_game(d) || officer_prefix(d));
+                let number = self.next_chat_line();
+                let line = RelayLine {
+                    author: Box::new(LineAuthor {
+                        name: name.clone(),
+                        colors: name_colors(&rank, &tag, &colors),
+                        rank: rank.map(|(rank, _)| rank),
+                        tag: tag.map(|(tag, _)| tag),
+                        // The post goes out before the lookup, so a known name's head
+                        // must not wait for it.
+                        lookup: self
+                            .uuid_of(&name)
+                            .map_or(Author::Finding(number), Author::Found),
+                    }),
+                    text: message,
+                };
+                let mut actions = self.relay_line(chat, line, now);
+                actions.extend(self.find_author(&name, number, chat, command, now));
                 actions
             }
             None => vec![],
         }
     }
 
-    pub(super) fn relay_line(
-        &mut self,
-        chat: Chat,
-        rank: Option<(String, usize)>,
-        name: &str,
-        message: String,
-        colors: &[(usize, u32)],
-        now: Instant,
-    ) -> Vec<Action> {
+    pub(super) fn relay_line(&mut self, chat: Chat, line: RelayLine, now: Instant) -> Vec<Action> {
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
-        let rank = rank.as_ref().map(|(rank, offset)| {
-            let color = colors
-                .iter()
-                .rev()
-                .find(|&&(start, _)| start <= *offset)
-                .map(|&(_, color)| color);
-            (rank.as_str(), color)
-        });
-        self.add_to_batch(channel, chat_embed(rank, name, message), Some(chat), now)
+        self.post_line(channel, line, Some(chat), now)
+    }
+}
+
+// The colors start at byte offsets of the line, and the rank and the tag at their brackets. The +
+// of MVP+ and MVP++ has a color of its own.
+fn name_colors(
+    rank: &Option<(String, usize)>,
+    tag: &Option<(String, usize)>,
+    colors: &[(usize, u32)],
+) -> NameColors {
+    let at = |offset: usize| {
+        colors
+            .iter()
+            .rev()
+            .find(|&&(start, _)| start <= offset)
+            .map(|&(_, color)| color)
+    };
+    let plus = rank
+        .as_ref()
+        .filter(|(rank, _)| rank.starts_with("MVP+"))
+        .and_then(|(rank, offset)| at(offset + 1 + rank.find('+')?));
+    NameColors {
+        rank: (rank.as_ref())
+            .and_then(|(_, offset)| at(*offset))
+            .unwrap_or(NO_RANK_COLOR),
+        plus,
+        tag: tag.as_ref().and_then(|(_, offset)| at(*offset)),
     }
 }

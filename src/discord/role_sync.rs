@@ -1,28 +1,33 @@
 use std::num::NonZeroU64;
+use std::sync::Arc;
 
 use super::http::send;
+use crate::bridge::{Event, MemberRoles, NamedMember, NicknameRead, SyncOutcome};
+use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
-use tracing::warn;
+use tracing::{Instrument, info};
 use twilight_http::Client;
+use twilight_http::api_error::{ApiError, GeneralApiError};
+use twilight_http::error::{Error, ErrorType};
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 
 // Gives and takes the Discord roles and nicknames that follow the links.
 pub struct RoleSyncer {
-    client: Client,
+    client: Arc<Client>,
     servers: ServerCache,
 }
 
 impl RoleSyncer {
-    pub fn new(token: String) -> Self {
+    pub fn new(client: Arc<Client>) -> Self {
         Self {
-            client: Client::new(token),
+            client,
             servers: ServerCache::default(),
         }
     }
 
-    // A role the bot may not give, or a member who left, only fails that one call.
+    // A role the bot may not give only fails that one call. A member who left fails them all.
     pub async fn sync(
         &self,
         channel: Option<NonZeroU64>,
@@ -30,15 +35,16 @@ impl RoleSyncer {
         add: &[NonZeroU64],
         remove: &[NonZeroU64],
         nickname: Option<&str>,
-    ) {
+    ) -> SyncOutcome {
         let server = match self.servers.of(&self.client, channel).await {
             Ok(server) => server,
             Err(err) => {
-                warn!(error = %err, "cannot find the Discord server for the role sync");
-                return;
+                telemetry::warn_failed!(err, "cannot find the Discord server for the role sync");
+                return SyncOutcome::Failed;
             }
         };
         let user = Id::from(member);
+        let mut outcome = SyncOutcome::Done;
         for &role in add {
             let result = send(
                 &self.client,
@@ -47,7 +53,11 @@ impl RoleSyncer {
             )
             .await;
             if let Err(err) = result {
-                warn!(error = %err, %role, "cannot give a synced role");
+                if not_on_server(&err) {
+                    return SyncOutcome::NotOnServer;
+                }
+                telemetry::warn_failed!(err, %role, "cannot give a synced role");
+                outcome = SyncOutcome::Failed;
             }
         }
         for &role in remove {
@@ -58,7 +68,11 @@ impl RoleSyncer {
             )
             .await;
             if let Err(err) = result {
-                warn!(error = %err, %role, "cannot take a synced role");
+                if not_on_server(&err) {
+                    return SyncOutcome::NotOnServer;
+                }
+                telemetry::warn_failed!(err, %role, "cannot take a synced role");
+                outcome = SyncOutcome::Failed;
             }
         }
         if let Some(nickname) = nickname {
@@ -69,11 +83,116 @@ impl RoleSyncer {
                     .nick(Some(nickname)),
             )
             .await;
-            if let Err(err) = result {
-                warn!(error = %err, "cannot set a synced nickname");
+            match result {
+                Err(err) if refused(&err) => {
+                    info!(error = %err, "Discord refuses to rename a member, so nickname sync skips them");
+                    return SyncOutcome::NicknameRefused;
+                }
+                Err(err) if not_on_server(&err) => return SyncOutcome::NotOnServer,
+                Err(err) => {
+                    telemetry::warn_failed!(err, "cannot set a synced nickname");
+                    outcome = SyncOutcome::Failed;
+                }
+                Ok(_) => {}
+            }
+        }
+        outcome
+    }
+
+    pub async fn read_roles(&self, channel: Option<NonZeroU64>, member: NonZeroU64) -> MemberRoles {
+        let read = async {
+            let server = self.servers.of(&self.client, channel).await?;
+            send(
+                &self.client,
+                self.client.guild_member(server, Id::from(member)),
+            )
+            .await?
+            .model()
+            .await
+            .map_err(CallError::from)
+        }
+        .await;
+        match read {
+            Ok(found) => {
+                MemberRoles::Roles(found.roles.into_iter().map(Id::into_nonzero).collect())
+            }
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot read the roles of a linked member");
+                MemberRoles::Failed
             }
         }
     }
+}
+
+impl RoleSyncer {
+    // A member who is not on the server is left out.
+    pub async fn read_nicknames(
+        &self,
+        channel: Option<NonZeroU64>,
+        members: &[NonZeroU64],
+    ) -> NicknameRead {
+        let read = async {
+            let server = self.servers.of(&self.client, channel).await?;
+            let owner = send(&self.client, self.client.guild(server))
+                .await?
+                .model()
+                .await?
+                .owner_id;
+            let mut found = Vec::new();
+            for &member in members {
+                let response = match send(
+                    &self.client,
+                    self.client.guild_member(server, Id::from(member)),
+                )
+                .await
+                {
+                    Err(err) if not_on_server(&err) => continue,
+                    response => response?,
+                };
+                let read = response.model().await?;
+                found.push(NamedMember {
+                    member,
+                    owner: read.user.id == owner,
+                    name: read
+                        .nick
+                        .or(read.user.global_name)
+                        .unwrap_or(read.user.name),
+                    roles: read.roles.into_iter().map(Id::into_nonzero).collect(),
+                });
+            }
+            Ok::<_, CallError>(found)
+        }
+        .await;
+        match read {
+            Ok(found) => NicknameRead::Members(found),
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot read the nicknames of the linked members");
+                NicknameRead::Failed
+            }
+        }
+    }
+}
+
+// Discord answers 403 for the server owner and for a member whose highest role is above the
+// bot's.
+fn refused(err: &Error) -> bool {
+    matches!(err.kind(), ErrorType::Response { status, .. } if status.get() == 403)
+}
+
+// Discord's code for a member who is not on the server.
+const UNKNOWN_MEMBER: u64 = 10007;
+
+fn not_on_server(err: &Error) -> bool {
+    matches!(
+        err.kind(),
+        ErrorType::Response {
+            error: ApiError::General(GeneralApiError {
+                code: UNKNOWN_MEMBER,
+                ..
+            }),
+            ..
+        }
+    )
 }
 
 pub type CallError = Box<dyn std::error::Error + Send + Sync>;
@@ -106,31 +225,72 @@ impl ServerCache {
     }
 }
 
-pub struct RoleJob {
-    pub channel: Option<NonZeroU64>,
-    pub member: NonZeroU64,
-    pub add: Vec<NonZeroU64>,
-    pub remove: Vec<NonZeroU64>,
-    pub nickname: Option<String>,
+pub enum RoleJob {
+    Sync {
+        channel: Option<NonZeroU64>,
+        member: NonZeroU64,
+        add: Vec<NonZeroU64>,
+        remove: Vec<NonZeroU64>,
+        nickname: Option<String>,
+        in_run: bool,
+    },
+    ReadRoles {
+        channel: Option<NonZeroU64>,
+        member: NonZeroU64,
+    },
+    ReadNicknames {
+        channel: Option<NonZeroU64>,
+        members: Vec<NonZeroU64>,
+    },
 }
 
 // Role calls run in their own task, one after another, so a full sync of a big guild never
-// holds up chat and commands.
+// holds up chat and commands. A guild has at most 125 members, so the queue holds a full sync,
+// and the core waits for room only when syncs pile up.
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
-pub fn spawn(token: String) -> (mpsc::UnboundedSender<RoleJob>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::unbounded_channel::<RoleJob>();
-    let syncer = RoleSyncer::new(token);
+pub fn spawn(
+    client: Arc<Client>,
+    priority: Linked<Event>,
+) -> (mpsc::Sender<Traced<RoleJob>>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<Traced<RoleJob>>(256);
+    let syncer = RoleSyncer::new(client);
     let worker = tokio::spawn(async move {
-        while let Some(job) = queue.recv().await {
-            syncer
-                .sync(
-                    job.channel,
-                    job.member,
-                    &job.add,
-                    &job.remove,
-                    job.nickname.as_deref(),
-                )
-                .await;
+        while let Some(Traced { job, span }) = queue.recv().await {
+            async {
+                let event = match job {
+                    RoleJob::Sync {
+                        channel,
+                        member,
+                        add,
+                        remove,
+                        nickname,
+                        in_run,
+                    } => {
+                        let outcome = syncer
+                            .sync(channel, member, &add, &remove, nickname.as_deref())
+                            .await;
+                        match (in_run, outcome) {
+                            (true, outcome) => Some(Event::MemberSynced { member, outcome }),
+                            (false, SyncOutcome::NicknameRefused) => {
+                                Some(Event::NicknameRefused(member))
+                            }
+                            (false, _) => None,
+                        }
+                    }
+                    RoleJob::ReadRoles { channel, member } => {
+                        let roles = syncer.read_roles(channel, member).await;
+                        Some(Event::MemberRoles { member, roles })
+                    }
+                    RoleJob::ReadNicknames { channel, members } => Some(Event::Nicknames(
+                        syncer.read_nicknames(channel, &members).await,
+                    )),
+                };
+                if let Some(event) = event {
+                    let _ = priority.send(event);
+                }
+            }
+            .instrument(span)
+            .await;
         }
     });
     (jobs, worker)

@@ -1,13 +1,18 @@
 use std::collections::{HashSet, VecDeque};
 use std::time::Instant;
 
+use super::chat_authors::Author;
+use super::chat_look::{LineAuthor, NameColors};
 use super::{
-    Action, Chat, Core, MessageRef, ONLINE_LINE, REJECTED, SEND_INTERVAL, chat_embed, in_game,
+    Action, Chat, Core, MessageRef, NO_RANK_COLOR, ReactionEmoji, RelayLine, SEND_INTERVAL,
+    SentLine, in_game,
 };
 
 const WAITING: &str = "⏳";
 
 struct Line {
+    // What the line is, for the trace of its send, such as `gc` or `g kick`.
+    kind: &'static str,
     text: String,
     origin: Option<MessageRef>,
     last_part: bool,
@@ -16,25 +21,28 @@ struct Line {
     reply: bool,
     // The chat of a relayed message, on its last part only, so the message counts once.
     relayed: Option<Chat>,
+    // The time of the event that queued the line.
+    queued: Option<Instant>,
 }
 
 // The last send. Hypixel answers a send at once, so a rejection belongs to it.
 struct InFlight {
     origin: Option<MessageRef>,
-    reply: Option<String>,
-    online_line: bool,
+    reply: Option<(&'static str, String)>,
     relayed: Option<Chat>,
 }
 
 pub(super) struct Sent {
+    pub(super) kind: &'static str,
     pub(super) line: String,
+    // Only when an earlier event queued the line.
+    pub(super) queued: Option<Instant>,
     // The ⏳ goes away with the last part of a message.
     pub(super) reactions: Vec<Action>,
 }
 
 pub(super) struct Rejected {
     pub(super) reactions: Vec<Action>,
-    pub(super) online_line: bool,
 }
 
 // Lines for the game, one per SEND_INTERVAL, with the Discord messages that wait for them.
@@ -47,31 +55,45 @@ pub(super) struct SendQueue {
     just_queued: Option<MessageRef>,
     // Each repeated reply gets a new mark, so the next one is no repeat either.
     repeat_marks: u32,
+    // The time of the event that the core handles, which names that event.
+    event: Option<Instant>,
 }
 
 impl SendQueue {
+    pub(super) fn event(&mut self, now: Instant) {
+        self.event = Some(now);
+    }
+
     fn push_line(
         &mut self,
+        kind: &'static str,
         text: String,
         origin: Option<MessageRef>,
         last_part: bool,
         reply: bool,
     ) {
         self.lines.push_back(Line {
+            kind,
             text,
             origin,
             last_part,
             reply,
             relayed: None,
+            queued: self.event,
         });
     }
 
-    pub(super) fn push(&mut self, line: impl Into<String>) {
-        self.push_line(line.into(), None, true, false);
+    pub(super) fn push(&mut self, kind: &'static str, line: impl Into<String>) {
+        self.push_line(kind, line.into(), None, true, false);
     }
 
-    pub(super) fn push_reply(&mut self, line: String) {
-        self.push_line(line, None, true, true);
+    // A fixed line, such as `limbo`, is its own kind.
+    pub(super) fn push_fixed(&mut self, line: &'static str) {
+        self.push(line, line);
+    }
+
+    pub(super) fn push_reply(&mut self, kind: &'static str, line: String) {
+        self.push_line(kind, line, None, true, true);
     }
 
     pub(super) fn push_message(&mut self, origin: MessageRef, chat: Chat, parts: Vec<String>) {
@@ -79,31 +101,41 @@ impl SendQueue {
         for (index, text) in parts.into_iter().enumerate() {
             let last_part = index + 1 == count;
             self.lines.push_back(Line {
+                kind: chat.chat_prefix(),
                 text,
                 origin: Some(origin),
                 last_part,
                 reply: false,
                 relayed: last_part.then_some(chat),
+                queued: self.event,
             });
         }
         self.just_queued = Some(origin);
     }
 
-    // Ahead of everything that waits, in this order.
-    pub(super) fn push_first(&mut self, lines: &[&str]) {
-        for text in lines.iter().rev() {
-            self.lines.push_front(Line {
-                text: (*text).into(),
-                origin: None,
-                last_part: true,
-                reply: false,
-                relayed: None,
-            });
-        }
+    // Ahead of everything that waits.
+    pub(super) fn push_first(&mut self, kind: &'static str, text: &str) {
+        self.lines.push_front(Line {
+            kind,
+            text: text.into(),
+            origin: None,
+            last_part: true,
+            reply: false,
+            relayed: None,
+            queued: self.event,
+        });
     }
 
-    pub(super) fn contains(&self, line: &str) -> bool {
-        self.lines.iter().any(|queued| queued.text == line)
+    pub(super) fn push_fixed_first(&mut self, line: &'static str) {
+        self.push_first(line, line);
+    }
+
+    pub(super) fn first(&self) -> Option<&str> {
+        self.lines.front().map(|line| line.text.as_str())
+    }
+
+    pub(super) fn last(&self) -> Option<&str> {
+        self.lines.back().map(|line| line.text.as_str())
     }
 
     // A message in parts counts once.
@@ -125,8 +157,7 @@ impl SendQueue {
         self.last_send = Some(now);
         self.in_flight = Some(InFlight {
             origin: line.origin,
-            reply: line.reply.then(|| line.text.clone()),
-            online_line: line.text == ONLINE_LINE,
+            reply: line.reply.then(|| (line.kind, line.text.clone())),
             relayed: line.relayed,
         });
         let mut reactions = Vec::new();
@@ -137,7 +168,9 @@ impl SendQueue {
             reactions.push(origin.unreact(WAITING));
         }
         Some(Sent {
+            kind: line.kind,
             line: line.text,
+            queued: line.queued.filter(|&queued| queued != now),
             reactions,
         })
     }
@@ -149,7 +182,7 @@ impl SendQueue {
             return None;
         }
         self.waiting.insert(origin);
-        Some(origin.react(WAITING))
+        Some(origin.react(ReactionEmoji::Unicode(WAITING)))
     }
 
     // The bridge account's own line came back from the game. The chat of a relayed message
@@ -159,35 +192,29 @@ impl SendQueue {
     }
 
     // The rest of a rejected message is dropped, and a repeated reply goes again once.
-    pub(super) fn rejected(&mut self, repeat: bool) -> Rejected {
+    pub(super) fn rejected(&mut self, repeat: bool, error: ReactionEmoji) -> Rejected {
         let Some(sent) = self.in_flight.take() else {
             return Rejected {
                 reactions: Vec::new(),
-                online_line: false,
             };
         };
-        if let Some(reply) = sent.reply
+        if let Some((kind, reply)) = sent.reply
             && repeat
         {
             self.repeat_marks += 1;
-            self.push_first(&[&in_game::with_mark(
-                &reply,
-                &format!(" - {}", self.repeat_marks),
-            )]);
+            let marked = in_game::with_mark(&reply, &format!(" - {}", self.repeat_marks));
+            self.push_first(kind, &marked);
         }
         let mut reactions = Vec::new();
         if let Some(origin) = sent.origin {
             self.lines.retain(|line| line.origin != Some(origin));
-            reactions.extend(self.reject(origin));
+            reactions.extend(self.reject(origin, error));
         }
-        Rejected {
-            reactions,
-            online_line: sent.online_line,
-        }
+        Rejected { reactions }
     }
 
     // Queued messages never reach the game, so their senders learn it.
-    pub(super) fn drop_all(&mut self) -> Vec<Action> {
+    pub(super) fn drop_all(&mut self, error: ReactionEmoji) -> Vec<Action> {
         let mut unsent: Vec<MessageRef> = Vec::new();
         for origin in self.lines.drain(..).filter_map(|line| line.origin) {
             if !unsent.contains(&origin) {
@@ -196,12 +223,12 @@ impl SendQueue {
         }
         unsent
             .into_iter()
-            .flat_map(|origin| self.reject(origin))
+            .flat_map(|origin| self.reject(origin, error))
             .collect()
     }
 
-    fn reject(&mut self, origin: MessageRef) -> Vec<Action> {
-        let mut reactions = vec![origin.react(REJECTED)];
+    fn reject(&mut self, origin: MessageRef, error: ReactionEmoji) -> Vec<Action> {
+        let mut reactions = vec![origin.react(error)];
         if self.waiting.remove(&origin) {
             reactions.push(origin.unreact(WAITING));
         }
@@ -213,26 +240,50 @@ impl Core {
     // The slash reply already shows the answer on Discord, so it goes to the game only.
     pub(super) fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
         if let Some(chat) = chat {
-            let (text, _) = in_game::censor(&text, &self.settings.filtered_words);
+            let (text, _) = in_game::censor(&text, self.settings.filtered_words());
             let text = in_game::hypixel_safe(&text);
-            self.send_queue
-                .push_reply(in_game::fit_line(chat.chat_prefix(), &text));
+            self.send_queue.push_reply(
+                chat.chat_prefix(),
+                in_game::fit_line(chat.chat_prefix(), &text),
+            );
         }
     }
 
     // The echo of the reply never reaches Discord, so the core posts it there itself.
     // A reply can repeat a member's words, so it passes the filtered words too.
     pub(super) fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
-        let (text, _) = in_game::censor(&text, &self.settings.filtered_words);
+        let (text, _) = in_game::censor(&text, self.settings.filtered_words());
         let line = in_game::fit_line(chat.chat_prefix(), &in_game::hypixel_safe(&text));
         // The bridge channel shows the answer as the game got it.
         let text = line[chat.chat_prefix().len() + 1..].to_string();
-        self.send_queue.push_reply(line);
+        self.send_queue.push_reply(chat.chat_prefix(), line);
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
-        let account = self.bridge_account.name().unwrap_or_default().to_string();
-        self.add_to_batch(channel, chat_embed(None, &account, text), None, now)
+        let account = self
+            .bridge_account
+            .name()
+            .map(|name| name.plain().to_string())
+            .unwrap_or_default();
+        let lookup = self
+            .bridge_account
+            .uuid()
+            .map_or(Author::Unknown, Author::Found);
+        let line = RelayLine {
+            author: Box::new(LineAuthor {
+                name: account,
+                rank: None,
+                tag: None,
+                colors: NameColors {
+                    rank: NO_RANK_COLOR,
+                    plus: None,
+                    tag: None,
+                },
+                lookup,
+            }),
+            text,
+        };
+        self.post_line(channel, line, None, now)
     }
 
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {
@@ -242,8 +293,12 @@ impl Core {
         let Some(sent) = self.send_queue.next(now) else {
             return vec![];
         };
-        self.awaiting.sent(&sent.line, now);
-        let mut actions = vec![Action::SendInGame(sent.line)];
+        self.runner.sent(&sent.line, now);
+        self.trace.sent = Some(SentLine {
+            kind: sent.kind,
+            queued: sent.queued,
+        });
+        let mut actions = vec![Action::SendInGame(in_game::game_safe(&sent.line))];
         actions.extend(sent.reactions);
         actions
     }
