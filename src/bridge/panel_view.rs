@@ -222,13 +222,14 @@ impl Core {
 
     // The Hypixel connection and the relay, one line each.
     pub(super) fn status_lines(&self) -> String {
+        let online = self.mark(Mark::Online);
         let hypixel = match (self.connections.minecraft(), self.bridge_account.name()) {
-            (true, Some(name)) => format!("Connected to Hypixel as {name}"),
-            (true, None) => "Connected to Hypixel".into(),
+            (true, Some(name)) => format!("-# {online} Connected to Hypixel as {name}"),
+            (true, None) => format!("-# {online} Connected to Hypixel"),
             (false, _) => format!("{} Not connected to Hypixel", self.mark(Mark::Disconnected)),
         };
         let relay = match (self.not_relaying(), self.settings.guild_channel()) {
-            (None, Some(channel)) => format!("Guild chat goes to <#{channel}>"),
+            (None, Some(channel)) => format!("-# {online} Guild chat goes to <#{channel}>"),
             (reason, _) => {
                 let disconnected = self.mark(Mark::Disconnected);
                 format!("{disconnected} {}", reason.unwrap_or_default())

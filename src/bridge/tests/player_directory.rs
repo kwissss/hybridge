@@ -162,7 +162,7 @@ fn bob_listed() -> Vec<Event> {
 }
 
 #[test]
-fn mojang_requests_go_out_five_at_a_time_and_a_waiting_member_goes_first() {
+fn background_lookups_leave_the_fifth_request_of_a_window_to_a_waiting_member() {
     let (mut core, later) = opened_with_key();
     let uuids: Vec<PlayerUuid> = (1..=7).map(|n| player_uuid(&format!("{n:032x}"))).collect();
     let mut members: Vec<(PlayerUuid, u64)> = uuids.iter().map(|uuid| (*uuid, 1)).collect();
@@ -177,18 +177,84 @@ fn mojang_requests_go_out_five_at_a_time_and_a_waiting_member_goes_first() {
     };
     let owned =
         |actions: &[Action]| -> Vec<Fetch> { fetches(actions).into_iter().cloned().collect() };
-    // Bob's lookup from the member list took the first of the 5.
+    // Bob's lookup from the member list took the first of the 4 that nobody waits for.
     let first = owned(&answer);
-    assert_eq!(first.len(), 4, "{first:?}");
+    assert_eq!(first.len(), 3, "{first:?}");
     let ban = officer_slash("ban", &["alex", "griefing"], "t1");
-    assert_eq!(fetches(&core.handle(ban, later)), Vec::<&Fetch>::new());
+    assert_eq!(
+        fetches(&core.handle(ban, later)),
+        [&Fetch::UuidOfName("alex".into())]
+    );
     let soon = core.handle(Event::Tick, later + Duration::from_secs(4));
     assert_eq!(fetches(&soon), Vec::<&Fetch>::new());
     let next = owned(&core.handle(Event::Tick, later + Duration::from_secs(5)));
-    assert_eq!(next[0], Fetch::UuidOfName("alex".into()));
-    let mut all: Vec<Fetch> = first.into_iter().chain(next.into_iter().skip(1)).collect();
+    assert_eq!(next.len(), 4, "{next:?}");
+    let mut all: Vec<Fetch> = first.into_iter().chain(next).collect();
     all.sort_by_key(|fetch| format!("{fetch:?}"));
     assert_eq!(all, names(0..7));
+}
+
+fn chat_from(player: &str) -> Event {
+    line(&format!("Guild > [VIP] {player} [Member]: hi"))
+}
+
+// A member list of 125 names that the directory does not know, Member000 to Member124.
+fn unknown_members_listed() -> (Core, Instant, Vec<Fetch>) {
+    use super::member_list::full_guild;
+    let (_, list) = full_guild(|index| format!("Member{index:03}"));
+    let (mut core, now) = ready_core_with(settings().with_lookups(false));
+    core.handle(super::discord_inputs::slash("list", 9, "t0"), now);
+    sends_over_time(&mut core, Vec::new(), now);
+    let listed = now + Duration::from_secs(6);
+    let actions = super::members_page::feed(&mut core, list, listed);
+    let found = fetches(&actions).into_iter().cloned().collect();
+    (core, listed, found)
+}
+
+fn uuid_of_name(name: &str) -> Fetch {
+    Fetch::UuidOfName(name.into())
+}
+
+#[test]
+fn chat_authors_go_before_the_member_list_s_lookups_in_the_order_they_wrote() {
+    let (mut core, listed, found) = unknown_members_listed();
+    let first: Vec<Fetch> = ["member000", "member001", "member002", "member003"]
+        .map(uuid_of_name)
+        .into();
+    assert_eq!(found, first);
+    let steve = core.handle(chat_from("Steve"), listed);
+    assert_eq!(fetches(&steve), [&uuid_of_name("steve")]);
+    for player in ["Alex", "Bob"] {
+        let waits = core.handle(chat_from(player), listed);
+        assert_eq!(fetches(&waits), Vec::<&Fetch>::new(), "{player}");
+    }
+    let next = core.handle(Event::Tick, listed + Duration::from_secs(5));
+    assert_eq!(
+        fetches(&next),
+        [
+            &uuid_of_name("alex"),
+            &uuid_of_name("bob"),
+            &uuid_of_name("member004"),
+            &uuid_of_name("member005"),
+        ]
+    );
+}
+
+#[test]
+fn a_chat_author_whose_name_waits_in_the_member_list_s_lookups_goes_first_once() {
+    let (mut core, listed, _) = unknown_members_listed();
+    let author = core.handle(chat_from("Member100"), listed);
+    assert_eq!(fetches(&author), [&uuid_of_name("member100")]);
+    let mut sent = Vec::new();
+    for window in 1..=40 {
+        let at = listed + Duration::from_secs(5 * window);
+        let actions = core.handle(Event::Tick, at);
+        let found = fetches(&actions);
+        assert!(found.len() <= 4, "{found:?}");
+        sent.extend(found.into_iter().cloned());
+    }
+    assert_eq!(sent.len(), 120, "{sent:?}");
+    assert!(!sent.contains(&uuid_of_name("member100")), "{sent:?}");
 }
 
 #[test]
