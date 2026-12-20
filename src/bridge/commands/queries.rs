@@ -35,7 +35,7 @@ const fn query(
 pub const GUILD_INFO: Definition = Definition {
     run: Run::Query(Query {
         line: INFO_LINE,
-        learn: Some(Core::guild_info_shown),
+        learn: Some(|core, lines| core.shown_guild.informed(lines)),
     }),
     ..query(
         "guildinfo",

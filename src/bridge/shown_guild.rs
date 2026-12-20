@@ -31,8 +31,8 @@ impl ShownGuild {
         self.name.as_ref()
     }
 
-    // The online list.
-    pub(super) fn named(&mut self, name: String) {
+    // A read that shows the name and none of the other facts.
+    pub(super) fn name_shown(&mut self, name: String) {
         self.name = Some(name.into());
     }
 
