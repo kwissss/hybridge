@@ -254,9 +254,12 @@ impl Core {
     }
 
     // After a role sync setting changes, roles that the bridge no longer manages leave too.
+    // Without Manage Roles, a run would change no roles, so only the nicknames sync.
     fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
         if !self.can_run(Feature::RoleSync) {
             self.role_sync.dropped.extend(dropped);
+            let links = self.links.all().to_vec();
+            return self.sync_links(&links, &[]);
         }
         let members = self.links.all().iter().map(|link| link.discord).collect();
         self.start_sync_run(RunKind::Roles, members, dropped)
