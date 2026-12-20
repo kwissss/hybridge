@@ -13,16 +13,10 @@ use super::sync_runs::RunKind;
 use super::{Action, Core, NamedMember, NicknameRead};
 
 pub(super) static PAGE: Page = Page {
-    opened: |core, panel, now| {
-        core.role_sync.previews.remove(&panel);
-        sync_page_opened(core, panel, now)
-    },
+    opened: sync_page_opened,
     control: |core, pressed| core.nicknames_control(pressed),
-    closed: |core, panel| {
-        core.role_sync.previews.remove(&panel);
-    },
     back: |core, panel| {
-        (core.role_sync.previews.get(&panel))
+        core.nickname_preview(panel)
             .map(|_| Control::Page(Area::Nicknames, "cancel".into()))
     },
     ..Page::new(
@@ -35,9 +29,14 @@ pub(super) static PAGE: Page = Page {
 // The preview of nickname sync before it turns on, which waits for the read of the linked
 // members' names on the Discord server.
 #[derive(Default)]
-pub(super) struct NicknamePreview {
+struct NicknamePreview {
     read: Option<NicknameRead>,
     page: usize,
+}
+
+#[derive(Default)]
+pub(super) struct NicknamesView {
+    preview: Option<NicknamePreview>,
 }
 
 // Who the preview would rename, by Discord ID with the row, and how many it leaves out.
@@ -58,7 +57,10 @@ impl Core {
     }
 
     pub(super) fn preview_nicknames(&mut self, panel: NonZeroU64) -> Vec<Action> {
-        (self.role_sync.previews).insert(panel, NicknamePreview::default());
+        let Some(view) = self.panels.view_mut::<NicknamesView>(panel) else {
+            return vec![];
+        };
+        view.preview = Some(NicknamePreview::default());
         vec![Action::ReadNicknames {
             channel: None,
             members: self.links.all().iter().map(|link| link.discord).collect(),
@@ -66,8 +68,19 @@ impl Core {
     }
 
     pub(super) fn nicknames_read(&mut self, read: NicknameRead) {
-        for preview in self.role_sync.previews.values_mut() {
+        let views = self.panels.views_mut::<NicknamesView>();
+        for preview in views.filter_map(|view| view.preview.as_mut()) {
             preview.read.get_or_insert_with(|| read.clone());
+        }
+    }
+
+    fn nickname_preview(&self, panel: NonZeroU64) -> Option<&NicknamePreview> {
+        self.panels.view::<NicknamesView>(panel)?.preview.as_ref()
+    }
+
+    fn drop_nickname_preview(&mut self, panel: NonZeroU64) {
+        if let Some(view) = self.panels.view_mut::<NicknamesView>(panel) {
+            view.preview = None;
         }
     }
 
@@ -105,7 +118,7 @@ impl Core {
     }
 
     fn nicknames_page(&self, panel: NonZeroU64) -> Parts<'_> {
-        let Some(preview) = self.role_sync.previews.get(&panel) else {
+        let Some(preview) = self.nickname_preview(panel) else {
             return sync_page(self, panel, Area::Nicknames, HEADING);
         };
         let mut parts = Parts::from(vec![Block::Text(HEADING.into())]);
@@ -157,32 +170,33 @@ impl Core {
 
     fn nicknames_control(&mut self, pressed: &PagePress) -> Answer {
         let panel = pressed.panel;
-        let Some(preview) = self.role_sync.previews.get(&panel) else {
+        let Some(preview) = self.nickname_preview(panel) else {
             return self.sync_run_control(pressed.action);
         };
         let Some(NicknameRead::Members(members)) = &preview.read else {
             if pressed.action == "cancel" {
-                self.role_sync.previews.remove(&panel);
+                self.drop_nickname_preview(panel);
             }
             return Answer::Redraw(vec![]);
         };
         let renames = self.renames(members);
         if let Some(page) = preview_paging(&renames, preview.page).turned(pressed.action) {
-            if let Some(preview) = self.role_sync.previews.get_mut(&panel) {
+            let view = self.panels.view_mut::<NicknamesView>(panel);
+            if let Some(preview) = view.and_then(|view| view.preview.as_mut()) {
                 preview.page = page;
             }
             return Answer::Redraw(vec![]);
         }
         match pressed.action {
             "cancel" => {
-                self.role_sync.previews.remove(&panel);
+                self.drop_nickname_preview(panel);
                 Answer::Redraw(vec![])
             }
             "rename" if self.sync_running() => Answer::Refusal(
                 "A sync run is going. Stop it or wait until it ends, then try again.".into(),
             ),
             "rename" => {
-                self.role_sync.previews.remove(&panel);
+                self.drop_nickname_preview(panel);
                 Answer::Redraw(self.turn_nicknames_on(renames, pressed))
             }
             _ => Answer::Redraw(vec![]),

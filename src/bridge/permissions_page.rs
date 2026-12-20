@@ -23,9 +23,6 @@ pub(super) static PAGE: Page = Page {
         button: "Edit",
     }),
     control: |core, pressed| core.permissions_control(pressed),
-    closed: |core, panel| {
-        core.permissions.picked.remove(&panel);
-    },
     ..Page::new(
         "permissions",
         Level::Admin,
@@ -34,6 +31,12 @@ pub(super) static PAGE: Page = Page {
 };
 
 const NO_CEILING: &str = "none";
+
+#[derive(Default)]
+pub(super) struct PermissionsView {
+    // The role that the panel changes.
+    role: Option<NonZeroU64>,
+}
 
 fn moderation_commands() -> impl Iterator<Item = &'static Definition> {
     commands::all().filter(|definition| definition.level == Level::Officer)
@@ -92,7 +95,7 @@ impl Core {
             let lines: Vec<String> = rows.iter().map(|row| self.role_line(row)).collect();
             lines.join("\n")
         }));
-        let picked = self.permissions.picked.get(&panel).copied();
+        let picked = (self.panels.view::<PermissionsView>(panel)).and_then(|view| view.role);
         blocks.push(Block::Select(Select::Roles {
             id: Control::Page(Area::Permissions, "role".into()).id(panel),
             placeholder: "Pick a role to change".into(),
@@ -172,13 +175,13 @@ impl Core {
     fn permissions_control(&mut self, pressed: &PagePress) -> Answer {
         let picked = pressed.press.values.first();
         if pressed.action == "role" {
-            match picked.and_then(|value| value.parse().ok()) {
-                Some(role) => self.permissions.picked.insert(pressed.panel, role),
-                None => self.permissions.picked.remove(&pressed.panel),
-            };
+            if let Some(view) = self.panels.view_mut::<PermissionsView>(pressed.panel) {
+                view.role = picked.and_then(|value| value.parse().ok());
+            }
             return Answer::Redraw(Vec::new());
         }
-        let Some(&role) = self.permissions.picked.get(&pressed.panel) else {
+        let view = self.panels.view::<PermissionsView>(pressed.panel);
+        let Some(role) = view.and_then(|view| view.role) else {
             return Answer::Redraw(Vec::new());
         };
         if let Some(name) = pressed.action.strip_prefix("command:") {

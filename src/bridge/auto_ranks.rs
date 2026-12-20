@@ -94,7 +94,6 @@ pub(super) struct AutoRanks {
     last_run: Option<SystemTime>,
     // The page's rules, which take effect only after the preview and an admin's Confirm.
     pub(super) draft: Vec<RankRule>,
-    pub(super) preview: Option<Preview>,
     // Each member's SkyBlock level by UUID, with the time of Hypixel's answer.
     pub(super) levels: HashMap<PlayerUuid, (u64, SystemTime)>,
     pub(super) fetching: HashSet<PlayerUuid>,
@@ -339,7 +338,6 @@ impl Core {
 
     // The confirmed rules take effect. None when they are the rules already.
     pub(super) fn confirm_rules(&mut self) -> Option<Part> {
-        self.auto_ranks.preview = None;
         if self.auto_ranks.draft == self.auto_ranks.rules {
             return None;
         }

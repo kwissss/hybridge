@@ -9,6 +9,7 @@ use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Officer, OfficerAction};
 use super::officer_replies::Reply;
+use super::purge_page::PurgeView;
 use super::rank_reach::RANK_UNKNOWN;
 use super::runner::Outcome;
 use super::{Action, Core, PlayerUuid};
@@ -17,7 +18,6 @@ const REASON: &str = "Did not meet the stay conditions";
 
 #[derive(Default)]
 pub(super) struct Purge {
-    pub(super) review: Option<Review>,
     pub(super) run: Option<PurgeRun>,
 }
 
@@ -168,7 +168,8 @@ impl Core {
             Ok((admin, _)) => admin,
             Err(refused) => return refused,
         };
-        let Some(review) = self.purge.review.take() else {
+        let view = self.panels.view_mut::<PurgeView>(panel);
+        let Some(review) = view.and_then(|view| view.review.take()) else {
             return vec![];
         };
         let left: VecDeque<PlayerUuid> = review.members.into_iter().map(|(uuid, _)| uuid).collect();

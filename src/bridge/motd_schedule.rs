@@ -7,6 +7,7 @@ use super::cards::{YELLOW, unix};
 use super::disabled::Feature;
 use super::game_permissions::GamePermission;
 use super::motd::{Purpose, numbered};
+use super::motd_page::MotdView;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::{Action, Card, Core, FormField, PanelButton, PanelResponse, Part};
@@ -79,7 +80,11 @@ fn form_field(label: &str, value: String, long: bool, required: bool) -> FormFie
 impl Core {
     pub(super) fn schedule_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
         let control = |action: &str| Control::Page(Area::Motd, action.into());
-        let (text, schedule, buttons) = if let Some(draft) = self.motd.drafts.get(&panel) {
+        let draft = self
+            .panels
+            .view::<MotdView>(panel)
+            .and_then(|view| view.draft.as_ref());
+        let (text, schedule, buttons) = if let Some(draft) = draft {
             let text = "Check the times. Discord shows them in your time zone.";
             let buttons = vec![
                 button(
@@ -145,15 +150,18 @@ impl Core {
             }
             "preview" => match self.schedule_draft(press, now) {
                 Ok(draft) => {
-                    self.motd.notes.remove(&panel);
-                    self.motd.drafts.insert(panel, draft);
+                    self.motd_note(panel, None);
+                    if let Some(view) = self.panels.view_mut::<MotdView>(panel) {
+                        view.draft = Some(draft);
+                    }
                     Answer::Redraw(vec![])
                 }
                 Err(text) => Answer::Refusal(text),
             },
             "confirm" if self.motd.schedule.is_some() => Answer::Refusal(ONE.into()),
             "confirm" => {
-                let Some(draft) = self.motd.drafts.remove(&panel) else {
+                let view = self.panels.view_mut::<MotdView>(panel);
+                let Some(draft) = view.and_then(|view| view.draft.take()) else {
                     return Answer::Redraw(vec![]);
                 };
                 self.motd.schedule = Some(draft.clone());
@@ -161,12 +169,14 @@ impl Core {
                 Answer::Redraw(vec![Action::Save(Part::MotdSchedule(Some(draft)))])
             }
             "discard" => {
-                self.motd.drafts.remove(&panel);
+                if let Some(view) = self.panels.view_mut::<MotdView>(panel) {
+                    view.draft = None;
+                }
                 Answer::Redraw(vec![])
             }
             "cancel" if self.motd.schedule.take().is_some() => {
                 let note = "-# Cancelled the schedule. The MOTD in the game stays as it is.";
-                self.motd.notes.insert(panel, note.into());
+                self.motd_note(panel, Some(note.into()));
                 Answer::Redraw(vec![Action::Save(Part::MotdSchedule(None))])
             }
             _ => Answer::Redraw(vec![]),
