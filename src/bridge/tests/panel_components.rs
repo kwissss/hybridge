@@ -164,9 +164,11 @@ fn configured() -> (Settings, Kept) {
         .with_min_experience(Some(50_000))
         .with_new_member_days(Some(7));
     let players: Vec<String> = (1..=12).map(|n| format!("Player{n}")).collect();
-    let names: Vec<&str> = players.iter().map(String::as_str).collect();
+    // Outside the guild, so that no member list kicks them.
+    let banned: Vec<String> = (1..=12).map(|n| format!("Banned{n}")).collect();
+    let names: Vec<&str> = players.iter().chain(&banned).map(String::as_str).collect();
     let kept = Kept {
-        bans: names
+        bans: banned
             .iter()
             .map(|name| Ban {
                 uuid: uuid_for(name),

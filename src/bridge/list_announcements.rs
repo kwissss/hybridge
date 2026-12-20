@@ -41,7 +41,8 @@ impl Core {
             }
             ListAnnouncement::Joined(uuid) => self.auto_link_queue(vec![uuid], now),
             ListAnnouncement::Named(uuid) => {
-                let mut actions = self.sync_link_of(uuid);
+                let mut actions = self.banned_listed(&[uuid]);
+                actions.extend(self.sync_link_of(uuid));
                 actions.extend(self.auto_link_queue(vec![uuid], now));
                 actions
             }

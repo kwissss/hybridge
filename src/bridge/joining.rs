@@ -1,6 +1,7 @@
 use std::time::{Instant, SystemTime};
 
 use super::audit_entries::OwnAudited;
+use super::bans::Ban;
 use super::cards::{RED, YELLOW, alert};
 use super::commands::guild::{ACCEPT, KICK};
 use super::directory::{Player, Unknown, Waiting};
@@ -169,18 +170,40 @@ impl Core {
             self.welcome(player);
             return actions;
         };
+        actions.extend(self.kick_banned(player, &ban));
+        actions
+    }
+
+    // A member list can show a banned player who joined while the bridge was offline.
+    pub(super) fn banned_listed(&mut self, uuids: &[PlayerUuid]) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for uuid in uuids {
+            if let Some(ban) = self.bans.of(*uuid).cloned()
+                && !self.bans.asked.contains(uuid)
+            {
+                let player = self.shown_name(uuid).plain().to_string();
+                actions.extend(self.kick_banned(&player, &ban));
+            }
+        }
+        actions
+    }
+
+    // A join line and a member list can both find the same banned player, who gets one kick.
+    fn kick_banned(&mut self, player: &str, ban: &Ban) -> Option<Action> {
         if !self.can_run(Feature::BanKicks) {
             let text = format!(
                 "{} joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. {WHO_GRANTS_IT}",
                 OutsideText::from(player)
             );
-            actions.push(Action::alert(
+            return Some(Action::alert(
                 AlertKind::BannedJoinNotKicked,
                 alert(text, RED),
             ));
-            return actions;
         }
         let line = self.guild_line(&KICK, player, &ban.reason);
+        if self.in_flight(&line) {
+            return None;
+        }
         let kick = OwnAudited {
             definition: &KICK,
             titles: (KICK.title, "Member kicked"),
@@ -194,8 +217,7 @@ impl Core {
             OutsideText::from(player),
             OutsideText::from(&ban.reason)
         );
-        actions.push(Action::alert(AlertKind::BannedJoinKicked, alert(text, RED)));
-        actions
+        Some(Action::alert(AlertKind::BannedJoinKicked, alert(text, RED)))
     }
 
     // The ban check came first, so the player is not banned.

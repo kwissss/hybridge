@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
@@ -30,13 +31,16 @@ pub struct Bans {
     list: Vec<Ban>,
     // Unbans, by the officer, and who asked.
     pub(super) finding: Waiting<(NonZeroU64, Requester)>,
+    // The players whose ban in this run asked the officer whether to kick them, so a member
+    // list leaves the kick to the officer.
+    pub(super) asked: HashSet<PlayerUuid>,
 }
 
 impl Bans {
     pub fn new(list: Vec<Ban>) -> Self {
         Self {
             list,
-            finding: Waiting::default(),
+            ..Self::default()
         }
     }
 
@@ -167,8 +171,10 @@ impl Core {
         let mut actions: Vec<Action> = running.into_iter().collect();
         // Without a member list, the player may still be in the guild.
         if self.listed(ban.uuid) == Some(false) {
+            self.bans.asked.remove(&ban.uuid);
             actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
         } else {
+            self.bans.asked.insert(ban.uuid);
             let line = self.kick_line(&player, &ban.reason);
             let level = action.officer.level;
             let officer = action.officer;

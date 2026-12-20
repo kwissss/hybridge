@@ -1,5 +1,6 @@
-use super::bans::{ban, banned_kick_audit, core_with_ban, steve};
+use super::bans::{ban, banned_kick_audit, core_with_ban, steve, steve_a_member};
 use super::join_requests::{JOINED, NOT_BANNED, NOT_LINKED, REQUEST, request_post};
+use super::members_page::{feed, officer_opens};
 use super::moderation::KICKED;
 use super::*;
 
@@ -113,5 +114,66 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
             "> ⚠️ **Kicking banned players is off** until the bridge account's rank has Kick Members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it."
         ),
         "{page}"
+    );
+}
+
+// Officers can invite a banned player while the bridge is offline, so the first member list
+// after a start checks each listed member as a join would.
+#[test]
+fn a_banned_player_in_the_first_member_list_is_kicked_with_an_alert() {
+    let (mut core, now) = core_with_ban(ban("griefing", None));
+    let actions = feed(&mut core, steve_a_member(), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
+        "{actions:?}"
+    );
+    let kicked = [
+        alert(
+            AlertKind::BannedJoinKicked,
+            "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
+            RED,
+        ),
+        Action::SendInGame("g kick Steve griefing".into()),
+    ];
+    let mut actions = core.handle(steve(), now);
+    actions.extend(sends_over_time(&mut core, Vec::new(), now));
+    assert!(
+        kicked.iter().all(|action| actions.contains(action)),
+        "{actions:?}"
+    );
+    // The next list shows Steve again before the kick's notification, and kicks nobody twice.
+    let later = now + Duration::from_secs(120);
+    let opened = officer_opens(&mut core, later);
+    let sent = sends_over_time(&mut core, opened, later);
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    let actions = feed(&mut core, steve_a_member(), later + Duration::from_secs(6));
+    assert!(
+        !actions.iter().any(|action| kicked.contains(action)),
+        "{actions:?}"
+    );
+}
+
+#[test]
+fn a_banned_player_whom_the_directory_knows_is_kicked_at_the_first_member_list() {
+    let (mut core, now) = ready_core_with((
+        settings().with_lookups(false),
+        Kept {
+            bans: vec![ban("griefing", None)],
+            player_names: super::auto_links::directory_knows(&["Steve"]),
+            ..Kept::default()
+        },
+    ));
+    let mut actions = feed(&mut core, steve_a_member(), now);
+    actions.extend(sends_over_time(&mut core, Vec::new(), now));
+    assert!(
+        actions.contains(&alert(
+            AlertKind::BannedJoinKicked,
+            "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
+            RED,
+        )) && actions.contains(&Action::SendInGame("g kick Steve griefing".into())),
+        "{actions:?}"
     );
 }

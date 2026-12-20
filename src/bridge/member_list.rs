@@ -200,6 +200,11 @@ impl Core {
         let account_rank_changed =
             self.member_list.known && rank_of(&self.member_list.members) != rank_of(&members);
         let list = &mut self.member_list;
+        // The bridge did not see these members join. After a start, every listed member.
+        let unseen: Vec<PlayerUuid> = (members.keys())
+            .filter(|uuid| !list.members.contains_key(uuid))
+            .copied()
+            .collect();
         list.members = members;
         list.ranks.listed(ranks);
         list.known = true;
@@ -220,6 +225,8 @@ impl Core {
         actions.extend(self.list_announced(listed, now));
         // After the list's guild name, which the join alert shows.
         actions.extend(self.account_listed(true, &OutsideText::default(), now));
+        // After the reads that the account's standing sends, which a kick would delay.
+        actions.extend(self.banned_listed(&unseen));
         actions
     }
 
