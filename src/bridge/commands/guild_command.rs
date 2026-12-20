@@ -54,6 +54,17 @@ pub enum RankChange {
     Kept,
 }
 
+// Whom the guild notification of a success names in place of the bridge account.
+#[derive(PartialEq)]
+pub enum Credited {
+    // No one who acted, as Hypixel's notice of an invite shows.
+    Nobody,
+    // The officer who ran it.
+    Officer,
+    // The officer who ran it, also in the departure that the kick leaves, with the reason.
+    Kicker,
+}
+
 // What the second argument of a guild command is.
 #[derive(PartialEq)]
 pub enum Second {
@@ -90,8 +101,9 @@ pub struct Guild {
     pub(in crate::bridge) name_check: Option<NameCheck>,
     // Hypixel's reply in Hybridge's own words, where Hypixel's misleads an officer on Discord.
     pub(in crate::bridge) explain: fn(&str, String) -> String,
-    // The guild notification of a success names the officer who ran it.
-    pub(in crate::bridge) credit: bool,
+    pub(in crate::bridge) credit: Credited,
+    // A success sends an invite, which the bridge keeps until the player joins.
+    pub(in crate::bridge) invites: bool,
     // Runs without a connection to Hypixel, because it is the way out of a broken session.
     pub(in crate::bridge) offline: bool,
     // Also runs with the command prefix from a bridge channel on Discord, never in the game.
@@ -133,7 +145,8 @@ pub(super) const fn plain(
         question: None,
         name_check: None,
         explain: as_hypixel_says,
-        credit: true,
+        credit: Credited::Officer,
+        invites: false,
         offline: false,
         prefix: false,
         rank: None,

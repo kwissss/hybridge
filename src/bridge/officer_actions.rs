@@ -203,9 +203,10 @@ impl EntryCommand for OfficerAction {
 
     fn credit(&self, outcome: &Outcome) -> Option<Credit> {
         let guild = guild::of(self.definition);
-        (guild.credit && matches!(outcome, Outcome::Answered(_))).then(|| Credit {
+        let credited = guild.credit != guild::Credited::Nobody;
+        (credited && matches!(outcome, Outcome::Answered(_))).then(|| Credit {
             label: format!("{} (Discord)", self.officer.asker.name),
-            kick: (guild.second == guild::Second::Reason).then(|| Kick::Discord {
+            kick: (guild.credit == guild::Credited::Kicker).then(|| Kick::Discord {
                 officer: self.officer.asker.id,
                 reason: self.reason.clone(),
             }),

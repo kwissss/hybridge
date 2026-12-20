@@ -2,7 +2,7 @@ use std::fmt;
 use std::time::Duration;
 
 pub(in crate::bridge) use super::guild_command::of;
-pub use super::guild_command::{Guild, GuildInput, RankChange, Reply, Second};
+pub use super::guild_command::{Credited, Guild, GuildInput, RankChange, Reply, Second};
 use super::guild_command::{NameCheck, officer, plain};
 use super::replies::{lacks_permission, mentions_player};
 use super::{
@@ -98,7 +98,8 @@ pub const INVITE: Definition = officer(
     ],
     Guild {
         explain: invite_explained,
-        credit: false,
+        credit: Credited::Nobody,
+        invites: true,
         prefix: true,
         rank: Some(RankChange::OnJoining),
         player_check: Some(invitable),
@@ -140,6 +141,7 @@ pub const KICK: Definition = Definition {
             done: Some("Member kicked"),
             permission: Some(GamePermission::Kick),
             second: Second::Reason,
+            credit: Credited::Kicker,
             ..plain("g kick", kick_line, kicked)
         },
     )
@@ -208,7 +210,7 @@ pub const ACCEPT: Definition = officer(
     &[PLAYER],
     Guild {
         explain: accept_explained,
-        credit: false,
+        credit: Credited::Nobody,
         done: Some("Join request accepted"),
         permission: Some(GamePermission::Invite),
         accepts_join_request: true,
