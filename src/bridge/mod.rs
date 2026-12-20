@@ -91,6 +91,7 @@ mod rank_limits;
 mod rank_picker;
 mod rank_reach;
 mod requester;
+mod role_sync_pages;
 mod roles;
 mod routes;
 mod runner;

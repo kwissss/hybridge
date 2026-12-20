@@ -7,8 +7,8 @@ use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress};
 use super::panel_view::{Block, Style, page_button};
+use super::role_sync_pages::{sync_page, sync_page_opened};
 use super::setting::{Key, SettingValue};
-use super::settings_pages::{sync_page, sync_page_opened};
 use super::sync_runs::RunKind;
 use super::{Action, Core, NamedMember, NicknameRead};
 
