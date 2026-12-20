@@ -1,7 +1,7 @@
 use super::auto_links::{id, link, uuid_for};
 use super::joining_page::private_text;
 use super::link_members::{
-    Guild, LINKER_ROLE, each_source, guild_core, page_core, press, server_member,
+    Guild, LINKER_ROLE, admin_opens, each_source, guild_core, page_core, press, server_member,
 };
 use super::panel::{PANEL, linked_pages, member_press, panel_of, rows, text};
 use super::*;
@@ -284,4 +284,38 @@ fn an_admin_without_a_forcelink_role_opens_the_page() {
     let (mut core, now) = guild_core(&each_source());
     let opened = officer_opens(&mut core, "link_members", &[ADMIN_ROLE], now);
     assert!(card(&opened).contains("**5 members aren't linked**"));
+}
+
+// Mossy's profile names a second member after the card showed the first, and before the card
+// can show the change. Link links the member on the card.
+#[test]
+fn link_links_the_member_that_the_card_shows() {
+    let guild = each_source();
+    let (mut core, now) = guild_core(&guild);
+    admin_opens(&mut core, now);
+    core.handle(
+        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        now,
+    );
+    let none = super::auto_links::named(None);
+    for player in ["Fern_Glade", "Lanternmoth"] {
+        core.handle(fetched(Fetch::Player(uuid_for(player)), &none), now);
+    }
+    let mossy = uuid_for("Mossy");
+    let shown = press(&mut core, "pick", &[mossy.as_str()], now);
+    assert!(
+        card(&shown).contains("Suggested: **Sir Mossy (EU)** · @harbor\\_light"),
+        "{}",
+        card(&shown)
+    );
+    let named = super::auto_links::named(Some("rockgarden"));
+    core.handle(fetched(Fetch::Player(mossy), &named), now);
+    let linked = press(&mut core, "link", &[], now);
+    assert!(
+        linked.contains(&Action::Save(Part::Links(vec![
+            link(109, "OldFern"),
+            link(104, "Mossy")
+        ]))),
+        "{linked:?}"
+    );
 }

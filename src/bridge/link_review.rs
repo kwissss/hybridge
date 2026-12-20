@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::num::NonZeroU64;
 
 use super::cards::{GREEN, unix};
@@ -17,6 +18,9 @@ pub(super) struct LinkReview {
     at: usize,
     // The member picked in the menu for the shown player, in place of the suggestion.
     pick: Option<NonZeroU64>,
+    // The member whom the card offered at its last draw, which Link links. The suggestion can
+    // change before the card is drawn again.
+    shown: Cell<Option<NonZeroU64>>,
     linked: usize,
     skipped: usize,
     // Why the last press of Link made no link.
@@ -83,6 +87,7 @@ impl Core {
         view: &LinkMembersView,
         review: &LinkReview,
     ) -> Vec<Block> {
+        review.shown.set(self.review_target(view, review));
         let Some(&uuid) = review.players.get(review.at) else {
             return Vec::new();
         };
@@ -208,10 +213,8 @@ impl Core {
         let Shows::Review(review) = &view.shows else {
             return Vec::new();
         };
-        let (Some(&uuid), Some(discord)) = (
-            review.players.get(review.at),
-            self.review_target(view, review),
-        ) else {
+        let (Some(&uuid), Some(discord)) = (review.players.get(review.at), review.shown.get())
+        else {
             return Vec::new();
         };
         match self.link_from_page(Link { discord, uuid }, pressed_by) {
