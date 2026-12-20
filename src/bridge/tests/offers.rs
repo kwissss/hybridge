@@ -228,19 +228,13 @@ fn an_invite_without_an_answer_alerts_the_officers() {
 // the offer holds the UUID, so the DM shows his head and asks Mojang nothing.
 #[test]
 fn the_offer_dm_shows_the_head_of_the_offers_uuid_however_old_the_name() {
-    let (settings, kept) = queued(&[8, 9]);
+    let (settings, mut kept) = queued(&[8, 9]);
     let old = unix_time(1_700_000_000 - 30 * 86_400);
-    let kept = Kept {
-        player_names: ["Steve", "Alex"]
-            .into_iter()
-            .map(|name| PlayerName {
-                uuid: uuid_for(name),
-                name: name.into(),
-                at: old,
-            })
-            .collect(),
-        ..kept
-    };
+    for name in &mut kept.player_names {
+        if [STEVE, ALEX].contains(&name.uuid) {
+            name.at = old;
+        }
+    }
     let (mut core, now) = connected_core_with((settings, kept));
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(listed(&[(STEVE.as_str(), 77)]), now);
@@ -337,6 +331,46 @@ fn a_banned_player_gets_no_offer() {
             &format!("Offered <@9> (Alex) a slot until {OFFER_END}."),
             GREEN
         )),
+        "{actions:?}"
+    );
+}
+
+// After a long stop, the first member list holds Steve's name as pending until Mojang answers,
+// and Hypixel answers the guild info first. Steve joined while the bridge was offline.
+#[test]
+fn a_queued_player_whose_listed_name_waits_for_mojang_gets_no_offer() {
+    let (settings, kept) = queued(&[8, 9]);
+    let kept = Kept {
+        player_names: vec![PlayerName {
+            uuid: STEVE,
+            name: "Steve".into(),
+            at: unix_time(1_700_000_000 - 15 * 86_400),
+        }],
+        ..kept
+    };
+    let (mut core, now) = ready_core_with((settings, kept));
+    let actions = feed(&mut core, super::bans::steve_a_member(), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
+        "{actions:?}"
+    );
+    let actions = feed(&mut core, info("Members: 124/125"), now);
+    assert_eq!(
+        without_saves(actions),
+        [],
+        "no offer while Steve's name waits"
+    );
+    let mojang = fetched(
+        Fetch::UuidOfName("steve".into()),
+        super::auto_links::MOJANG_STEVE,
+    );
+    let mut actions = core.handle(mojang, now);
+    actions.extend(sends_over_time(&mut core, Vec::new(), now));
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::Post { .. }))
+            && !actions.contains(&Action::SendInGame("g invite Steve".into())),
         "{actions:?}"
     );
 }

@@ -87,13 +87,21 @@ fn saved(queue: &[u64], sign_up: Option<MessageRef>) -> Action {
     Action::Save(Part::Waitlist(state(queue, sign_up)))
 }
 
-// The sign-up message is posted, and Steve (8) and Alex (9) are linked.
+// The sign-up message is posted, and Steve (8) and Alex (9) are linked. The player directory
+// knows the bridge account too, so the member list holds no pending name, which would hold the
+// offers.
 pub(super) fn open_waitlist() -> (Settings, Kept) {
+    let mut player_names = super::auto_links::directory_knows(&["Steve", "Alex"]);
+    player_names.push(PlayerName {
+        uuid: super::members_page::BRIDGE_ACCOUNT,
+        name: "TIDEWATERRRRRRRR".into(),
+        at: wall(0),
+    });
     (
         settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))),
         Kept {
             links: vec![link(8, "Steve"), link(9, "Alex")],
-            player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
+            player_names,
             waitlist: state(&[], Some(sign_up_ref())),
             ..Kept::default()
         },

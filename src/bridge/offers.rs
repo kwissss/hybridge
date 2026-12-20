@@ -164,6 +164,12 @@ impl Core {
             if self.listed(uuid) == Some(true) || self.bans.of(uuid).is_some() {
                 continue;
             }
+            // The player can be in the guild under a pending name, so the queue waits for the
+            // member list to settle, which reads the slots again.
+            if !self.member_list.outside(uuid) {
+                self.waitlist.queue.insert(0, member);
+                break;
+            }
             actions.extend(self.offer(member, uuid, now));
             open -= 1;
         }
