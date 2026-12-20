@@ -1,9 +1,9 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::Core;
 use super::Press;
 use super::answer_style::plural;
+use super::{Core, Mark};
 
 use super::commands::Level;
 use super::components::{Paging, Parts};
@@ -17,7 +17,12 @@ use super::setting_fields::SettingRows;
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |_, _| "### 🧹 Purge\nKicks members who fail a stay condition".into(),
+        text: |core, _| {
+            format!(
+                "### {} Purge\nKicks members who fail a stay condition",
+                core.mark(Mark::PagePurge)
+            )
+        },
         button: "Open",
     }),
     opened: |core, _, now| core.read_guild_data(now),

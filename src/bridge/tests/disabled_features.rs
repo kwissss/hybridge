@@ -107,7 +107,7 @@ const GATED: [Gated; 12] = [
         },
     },
     Gated {
-        page: "bridge_topic",
+        page: "channels",
         line: "> ⚠️ **The log channel is off** until the bot can view and post in <#45>.",
         under: Some("Log"),
         withheld: || withheld_channel((settings(), ranked_kept()), 45),

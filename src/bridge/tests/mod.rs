@@ -90,6 +90,7 @@ mod officer_actions;
 mod officer_replies;
 mod online;
 mod own_permissions;
+mod page_marks;
 mod panel;
 mod panel_access;
 mod panel_components;

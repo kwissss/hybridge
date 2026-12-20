@@ -138,7 +138,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
         waits: None,
         sections: vec![
             "**Setting changed**\n\
-            Commands for <@&30> · Members › Staff › Permissions\n\
+            Commands for <@&30> · Staff › Permissions\n\
             **Before:** none\n\
             **After:** /invite\n\
             -# By <@7> · <t:1700000002:f>"
@@ -163,7 +163,7 @@ fn each_change_on_the_page_is_saved_and_audited() {
     assert_eq!(
         audits(&ceiling),
         [
-            "Highest rank that <@&30> may give · Members › Staff › Permissions\n**Before:** none\n**After:** Member"
+            "Highest rank that <@&30> may give · Staff › Permissions\n**Before:** none\n**After:** Member"
         ]
     );
     let taken = core.handle(panel_press("permissions:command:invite", &[], "t6"), now);
@@ -173,16 +173,14 @@ fn each_change_on_the_page_is_saved_and_audited() {
     );
     assert_eq!(
         audits(&taken),
-        [
-            "Commands for <@&30> · Members › Staff › Permissions\n**Before:** /invite\n**After:** none"
-        ]
+        ["Commands for <@&30> · Staff › Permissions\n**Before:** /invite\n**After:** none"]
     );
     let cleared = core.handle(panel_press("permissions:rank", &["none"], "t7"), now);
     assert_eq!(saved(&cleared), [&Part::RolePermissions(vec![])]);
     assert_eq!(
         audits(&cleared),
         [
-            "Highest rank that <@&30> may give · Members › Staff › Permissions\n**Before:** Member\n**After:** none"
+            "Highest rank that <@&30> may give · Staff › Permissions\n**Before:** Member\n**After:** none"
         ]
     );
     let shown = text(panel_of(&cleared));
@@ -246,7 +244,7 @@ fn the_access_page_leads_to_the_permissions_page() {
         .collect();
     assert!(
         buttons.contains(&(
-            "**Command permissions**\nGives a role single moderation commands.".into(),
+            "🎚️ **Command permissions**\nGives a role single moderation commands.".into(),
             "cfg:900:area:permissions".into()
         )),
         "{buttons:?}"

@@ -12,13 +12,16 @@ use super::officer_actions::Asker;
 use super::officer_replies::Reply;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
-use super::{Action, Core, FormField, PanelResponse, PlayerUuid};
+use super::{Action, Core, FormField, Mark, PanelResponse, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core, _| match core.bans.all().len() {
-            0 => "### 🚫 Bans\nNo player is banned".into(),
-            count => format!("### 🚫 Bans\n{}", plural(count as u64, "banned player")),
+        text: |core, _| {
+            let banned = match core.bans.all().len() {
+                0 => "No player is banned".into(),
+                count => plural(count as u64, "banned player"),
+            };
+            format!("### {} Bans\n{banned}", core.mark(Mark::PageBans))
         },
         button: "Edit",
     }),

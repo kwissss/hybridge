@@ -100,7 +100,7 @@ fn each_page_shows_each_of_its_settings() {
     let pages = [
         (Key::GuildChannel, "channels"),
         (Key::OfficerChannel, "channels"),
-        (Key::LogChannel, "bridge_topic"),
+        (Key::LogChannel, "channels"),
         (Key::NotificationChannel, "channels"),
         (Key::OfficerRoles, "access"),
         (Key::AdminRoles, "access"),

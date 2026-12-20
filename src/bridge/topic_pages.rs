@@ -1,6 +1,6 @@
 use std::num::NonZeroU64;
 
-use super::Core;
+use super::{Core, Mark};
 
 use super::commands::Level;
 use super::components::Parts;
@@ -12,11 +12,15 @@ const OPEN: &str = "Open";
 
 pub(super) static MEMBERS: Page = Page {
     summary: Some(Summary {
-        text: |_, level| match level {
-            Level::Admin => {
-                "### 👥\u{2002}Members\nJoining, bans, purge, ranks, roles, staff".into()
-            }
-            _ => "### 👥\u{2002}Members\nMember list, joining, bans".into(),
+        text: |core, level| {
+            let pages = match level {
+                Level::Admin => "Joining, bans, purge, ranks, roles",
+                _ => "Member list, joining, bans",
+            };
+            format!(
+                "### {}\u{2002}Members\n{pages}",
+                core.mark(Mark::PageMembers)
+            )
         },
         button: OPEN,
     }),
@@ -28,34 +32,45 @@ pub(super) static MEMBERS: Page = Page {
     ..Page::new(
         "members_topic",
         Level::Officer,
-        Blocks::Topic("## 👥\u{2002}Members\nThe guild's members, and what they get on Discord."),
+        Blocks::Topic(|core| {
+            format!(
+                "## {}\u{2002}Members\nThe guild's members, and what they get on Discord.",
+                core.mark(Mark::PageMembers)
+            )
+        }),
     )
 };
 
 pub(super) static CHAT: Page = Page {
     summary: Some(Summary {
-        text: |_, level| match level {
-            Level::Admin => "### 🗨️\u{2002}Chat\nChannels, messages, chat look, MOTD, news".into(),
-            _ => "### 🗨️\u{2002}Chat\nThe guild's MOTD".into(),
+        text: |core, level| {
+            let pages = match level {
+                Level::Admin => "Channels, messages, chat look, MOTD, news",
+                _ => "The guild's MOTD",
+            };
+            format!("### {}\u{2002}Chat\n{pages}", core.mark(Mark::PageChat))
         },
         button: OPEN,
     }),
     ..Page::new(
         "chat_topic",
         Level::Officer,
-        Blocks::Topic("## 🗨️\u{2002}Chat\nWhat goes between the game and Discord, and where."),
+        Blocks::Topic(|core| {
+            format!(
+                "## {}\u{2002}Chat\nWhat goes between the game and Discord, and where.",
+                core.mark(Mark::PageChat)
+            )
+        }),
     )
 };
 
 pub(super) static BRIDGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
-            let log = match core.settings.log_channel() {
-                Some(channel) => format!("<#{channel}>"),
-                None => "not set".into(),
-            };
             format!(
-                "### 🌉\u{2002}Bridge\nAPI key: {} · Log channel: {log}",
+                "### {}\u{2002}Bridge\nAccount: {} · API key: {}",
+                core.mark(Mark::PageBridge),
+                core.account_name(),
                 core.key_status(),
             )
         },
@@ -64,21 +79,29 @@ pub(super) static BRIDGE: Page = Page {
     ..Page::new(
         "bridge_topic",
         Level::Admin,
-        Blocks::Own(|core, panel, level| core.bridge_page(panel, level)),
+        Blocks::Own(|core, panel, _| core.bridge_page(panel)),
     )
 };
 
 pub(super) static STAFF: Page = Page {
     summary: Some(Summary {
-        text: |_, _| {
-            "### 👮 Staff\nOfficer and admin roles, command permissions, and limits".into()
+        text: |core, _| {
+            format!(
+                "### {}\u{2002}Staff\nOfficer and admin roles, command permissions, and limits",
+                core.mark(Mark::PageStaff)
+            )
         },
         button: OPEN,
     }),
     ..Page::new(
         "staff",
         Level::Admin,
-        Blocks::Topic("## Staff\nWho can moderate, and how much."),
+        Blocks::Topic(|core| {
+            format!(
+                "## {}\u{2002}Staff\nWho can moderate, and how much.",
+                core.mark(Mark::PageStaff)
+            )
+        }),
     )
 };
 
@@ -108,7 +131,7 @@ impl Core {
         }
     }
 
-    fn bridge_page(&self, panel: NonZeroU64, level: Level) -> Parts<'_> {
+    fn bridge_page(&self, panel: NonZeroU64) -> Parts<'_> {
         let account = match self.bridge_account.name() {
             None => "The bridge account isn't logged in.".to_string(),
             Some(_) => {
@@ -125,13 +148,22 @@ impl Core {
             }
         };
         let mut parts = Parts::from(vec![
-            Block::Text(format!("## 🌉\u{2002}Bridge\n{account}")),
+            Block::Text(format!(
+                "## {}\u{2002}Bridge\n{account}",
+                self.mark(Mark::PageBridge)
+            )),
             Block::Divider { big: false },
+            Block::Text(format!(
+                "{} API key: **{}**\n-# Set it with `HYBRIDGE__HYPIXEL__API_KEY` on the host, then restart. It never goes through Discord.",
+                self.mark(Mark::PageHypixel),
+                self.key_status()
+            )),
         ]);
-        parts.extend(self.sub_page_sections(panel, Area::BridgeTopic, level));
-        parts.push(Block::Divider { big: false });
-        parts.settings(self.setting_fields(panel, Area::BridgeTopic));
-        parts.extend(self.move_blocks(panel));
+        let moves = self.move_blocks(panel);
+        if !moves.is_empty() {
+            parts.push(Block::Divider { big: false });
+            parts.extend(moves);
+        }
         parts.extend([
             Block::Divider { big: false },
             Block::Text(self.history_text()),

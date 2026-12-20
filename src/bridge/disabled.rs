@@ -163,7 +163,7 @@ impl Core {
                 starts: &[Start::StatusCard],
                 ..channel(
                     LogChannel,
-                    Area::BridgeTopic,
+                    Area::Channels,
                     settings.log_channel(),
                     "The log channel is",
                 )

@@ -6,16 +6,22 @@ use super::components::BUTTONS_IN_A_ROW;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::permissions::RolePermissions;
-use super::{Core, Rank};
+use super::{Core, Mark, Rank};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core, _| match core.permissions.all().len() {
-            0 => "### Command permissions\nNo role has extra moderation commands".into(),
-            count => format!(
-                "### Command permissions\nExtra moderation commands for {}",
-                plural(count as u64, "role")
-            ),
+        text: |core, _| {
+            let roles = match core.permissions.all().len() {
+                0 => "No role has extra moderation commands".into(),
+                count => format!(
+                    "Extra moderation commands for {}",
+                    plural(count as u64, "role")
+                ),
+            };
+            format!(
+                "### {} Command permissions\n{roles}",
+                core.mark(Mark::PagePermissions)
+            )
         },
         button: "Edit",
     }),

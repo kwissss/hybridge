@@ -1,3 +1,4 @@
+use super::Mark;
 use super::commands::Level;
 use super::components::Parts;
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
@@ -8,7 +9,8 @@ pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### Access\nOfficers {} · Admins {}",
+                "### {} Access\nOfficers {} · Admins {}",
+                core.mark(Mark::PageAccess),
                 core.shown(Key::OfficerRoles),
                 core.shown(Key::AdminRoles),
             )
@@ -25,7 +27,10 @@ pub(super) static PAGE: Page = Page {
             ]);
             parts.settings(core.setting_fields(panel, Area::Access));
             parts.push(Block::Section {
-                text: "**Command permissions**\nGives a role single moderation commands.".into(),
+                text: format!(
+                    "{} **Command permissions**\nGives a role single moderation commands.",
+                    core.mark(Mark::PagePermissions)
+                ),
                 button: button(
                     panel,
                     Control::Area(Area::Permissions),

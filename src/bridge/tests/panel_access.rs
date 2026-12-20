@@ -132,7 +132,7 @@ fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
     );
     assert_eq!(
         linked_pages(panel_of(&by_admin)),
-        ["members_topic", "chat_topic", "bridge_topic"]
+        ["members_topic", "chat_topic", "staff", "bridge_topic"]
     );
 }
 

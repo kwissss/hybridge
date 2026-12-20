@@ -285,12 +285,12 @@ fn admins_change_and_turn_off_a_limit_on_the_limits_page() {
     let actions = core.handle(panel_press("text:limits.kicks", &[" 3 "], "b3"), now);
     assert_eq!(
         super::setting_entries::audits(&actions),
-        ["Kick limit · Members › Staff › Limits\n**Before:** 10 a day\n**After:** 3 a day"]
+        ["Kick limit · Staff › Limits\n**Before:** 10 a day\n**After:** 3 a day"]
     );
     let actions = core.handle(panel_press("text:limits.kicks", &["Off"], "b4"), now);
     assert_eq!(
         super::setting_entries::audits(&actions),
-        ["Kick limit · Members › Staff › Limits\n**Before:** 3 a day\n**After:** off"]
+        ["Kick limit · Staff › Limits\n**Before:** 3 a day\n**After:** off"]
     );
     assert_eq!(labels(panel_of(&actions))[0], "Kicks: off");
 }

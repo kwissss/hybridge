@@ -63,7 +63,7 @@ fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
         (
             "set:discord.admin_roles",
             &["22", "23"],
-            "Admin roles · Members › Staff › Access\n**Before:** <@&22>\n**After:** <@&22>, <@&23>",
+            "Admin roles · Staff › Access\n**Before:** <@&22>\n**After:** <@&22>, <@&23>",
         ),
         (
             "rank:Officer",
@@ -73,7 +73,7 @@ fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
         (
             "toggle:approval.kick",
             &[],
-            "Approval of kicks · Members › Staff › Limits\n**Before:** off\n**After:** on",
+            "Approval of kicks · Staff › Limits\n**Before:** off\n**After:** on",
         ),
         (
             "set:relay.link_encoder",
@@ -113,12 +113,12 @@ fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
         (
             "text:limits.mutes",
             &["OFF"],
-            "Mute limit · Members › Staff › Limits\n**Before:** 20 a day\n**After:** off",
+            "Mute limit · Staff › Limits\n**Before:** 20 a day\n**After:** off",
         ),
         (
             "text:limits.kicks",
             &["3"],
-            "Kick limit · Members › Staff › Limits\n**Before:** 10 a day\n**After:** 3 a day",
+            "Kick limit · Staff › Limits\n**Before:** 10 a day\n**After:** 3 a day",
         ),
         (
             "text:purge.last_seen_days",

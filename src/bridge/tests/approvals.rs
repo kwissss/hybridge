@@ -360,7 +360,7 @@ fn admins_turn_approval_on_for_each_action_on_the_limits_page() {
     let actions = core.handle(panel_press("toggle:approval.kick", &[], "b1"), now);
     assert_eq!(
         super::setting_entries::audits(&actions),
-        ["Approval of kicks · Members › Staff › Limits\n**Before:** off\n**After:** on"]
+        ["Approval of kicks · Staff › Limits\n**Before:** off\n**After:** on"]
     );
     let submitted = kick_with_name_check(&mut core, "Steve", 600, now);
     assert_eq!(

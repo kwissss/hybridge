@@ -38,7 +38,7 @@ settings! {
             "Officer channel",
         );
     LogChannel log_channel with_log_channel: Channel(Option<NonZeroU64>) = None,
-        "discord.log_channel", "log channel", BridgeTopic, None,
+        "discord.log_channel", "log channel", Channels, None,
         field("Log", "Alerts and audit entries show here.", "Log channel");
     NotificationChannel notification_channel with_notification_channel: ChannelOrGuild(Option<NonZeroU64>) = None,
         "guild_notifications.channel", "guild notifications channel", Channels, None,
