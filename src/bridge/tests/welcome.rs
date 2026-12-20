@@ -191,6 +191,7 @@ fn a_join_whose_ban_check_failed_gets_the_welcome_and_an_alert() {
     assert_eq!(sends(core.handle(line(JOINED), now)), []);
     let actions = core.handle(no_player("steve"), now);
     let alert = super::expected_cards::alert(
+        "ban_check_failed",
         "Hybridge could not check whether Steve is banned. No player is named Steve.",
         YELLOW,
     );

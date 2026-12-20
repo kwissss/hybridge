@@ -3,6 +3,7 @@ use super::*;
 fn back_online(text: &str) -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
+        kind: "back_online",
         card: titled("Back online", text, GREEN, &[]),
     }
 }
@@ -48,18 +49,19 @@ fn connection_changes_raise_alerts() {
         (
             Event::Problem("Hypixel closed the connection: You were kicked for spam.".into()),
             vec![alert(
+                "problem",
                 "Hypixel closed the connection: You were kicked for spam.",
                 RED,
             )],
         ),
         (
             Event::Disconnected(Side::Minecraft),
-            vec![alert("Disconnected from Hypixel.", RED)],
+            vec![alert("disconnected", "Disconnected from Hypixel.", RED)],
         ),
         (Event::Disconnected(Side::Minecraft), vec![]),
         (
             Event::Connected(Side::Minecraft),
-            vec![alert("Connected to Hypixel.", GREEN)],
+            vec![alert("connected", "Connected to Hypixel.", GREEN)],
         ),
         // Discord resumes most closed sessions within a second, so its alert waits.
         (Event::Disconnected(Side::Discord), vec![]),
@@ -91,13 +93,13 @@ fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
         (
             Event::Tick,
             130,
-            vec![alert("Disconnected from Discord.", RED)],
+            vec![alert("disconnected", "Disconnected from Discord.", RED)],
         ),
         (Event::Tick, 131, vec![]),
         (
             Event::Connected(Side::Discord),
             200,
-            vec![alert("Connected to Discord.", GREEN)],
+            vec![alert("connected", "Connected to Discord.", GREEN)],
         ),
     ];
     for (step, (event, seconds, expected)) in steps.into_iter().enumerate() {
@@ -119,6 +121,7 @@ fn the_login_prompt_goes_only_to_the_log_channel() {
         ),
         [Action::Alert {
             channel: Some(LOG_CHANNEL),
+            kind: "login_prompt",
             card: titled(
                 "Microsoft login",
                 "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234",
@@ -149,14 +152,43 @@ fn a_closed_connection_alerts_and_a_final_reason_says_that_hybridge_stops() {
     for (reason, stop) in cases {
         let (mut core, now) = ready_core();
         let mut expected = vec![alert(
+            "connection_closed",
             &format!("Hypixel closed the connection: {reason}"),
             RED,
         )];
-        expected.extend(stop.map(|text| alert(text, RED)));
+        expected.extend(stop.map(|text| alert("reconnects_stopped", text, RED)));
         assert_eq!(
             core.handle(Event::Closed(reason.into()), now),
             expected,
             "{reason}"
         );
     }
+}
+
+// The span of an alert names its kind, never its text.
+#[test]
+fn an_alert_names_its_kind() {
+    let kinds = |actions: Vec<Action>| -> Vec<&'static str> {
+        actions
+            .into_iter()
+            .filter_map(|action| match action {
+                Action::Alert { kind, .. } => Some(kind),
+                _ => None,
+            })
+            .collect()
+    };
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(Event::Connected(Side::Minecraft), now);
+    assert_eq!(
+        kinds(core.handle(Event::Connected(Side::Discord), now)),
+        ["back_online"]
+    );
+    let (mut core, now) = settled_core();
+    core.handle(discord("Alice", "hi"), now);
+    let reply = "You must be in a guild to use this command!";
+    core.handle(line(reply), now);
+    let later = now + Duration::from_secs(1);
+    sends_over_time(&mut core, Vec::new(), later);
+    assert_eq!(kinds(core.handle(line(reply), later)), ["outside_guild"]);
 }

@@ -185,7 +185,7 @@ impl Core {
                 let text = format!(
                     "Hybridge could not post the waitlist sign-up message in <#{channel}>. Check that the bot can view and post in that channel."
                 );
-                vec![Action::alert(alert(text, RED))]
+                vec![Action::alert("sign_up_not_posted", alert(text, RED))]
             }
             None => vec![],
         }

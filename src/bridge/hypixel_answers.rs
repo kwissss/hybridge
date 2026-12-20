@@ -18,7 +18,9 @@ impl Core {
         for outcome in outcomes {
             match outcome {
                 Outcome::Fetch(fetch) => actions.extend(self.fetch(fetch, now)),
-                Outcome::Alert(text) => actions.push(Action::alert(alert(text, RED))),
+                Outcome::Alert(text) => {
+                    actions.push(Action::alert("api_key_refused", alert(text, RED)));
+                }
                 Outcome::Answer(answer) => actions.extend(self.hypixel_answered(answer, now)),
             }
         }

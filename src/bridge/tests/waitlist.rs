@@ -161,6 +161,7 @@ fn a_refused_sign_up_message_alerts_the_admins() {
     assert_eq!(
         core.handle(posted(&post, None), now),
         [alert(
+            "sign_up_not_posted",
             "Hybridge could not post the waitlist sign-up message in <#50>. Check that the bot can view and post in that channel.",
             RED
         )]

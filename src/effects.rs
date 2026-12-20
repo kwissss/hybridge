@@ -227,7 +227,7 @@ impl Effects {
                 )
                 .await;
             }
-            Action::Alert { channel, card } => {
+            Action::Alert { channel, card, .. } => {
                 warn!(alert = card.sections.join("\n"), "alert");
                 if let Some(channel) = channel {
                     self.post(|poster| async move {

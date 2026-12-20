@@ -58,9 +58,9 @@ impl Core {
             }
             Event::CheckKey => vec![],
             Event::Closed(reason) => self.closed(&reason),
-            Event::Problem(problem) => vec![Action::alert(alert(problem, RED))],
+            Event::Problem(problem) => vec![Action::alert("problem", alert(problem, RED))],
             Event::LoginPrompt(link) => {
-                let mut actions = vec![Action::alert(login_prompt(&link))];
+                let mut actions = vec![Action::alert("login_prompt", login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());
                 if let Some(reply) = self.logout_reply.take() {
                     let text = format!("Open {link} and log in with the bridge account.");
@@ -70,8 +70,10 @@ impl Core {
                 actions
             }
             Event::ShuttingDown => {
-                let mut actions =
-                    vec![Action::alert(alert("Hybridge is stopping.".into(), YELLOW))];
+                let mut actions = vec![Action::alert(
+                    "stopping",
+                    alert("Hybridge is stopping.".into(), YELLOW),
+                )];
                 actions.extend(self.close_all_panels());
                 actions.extend(self.send_queue.drop_all());
                 if self.connections.ready() {

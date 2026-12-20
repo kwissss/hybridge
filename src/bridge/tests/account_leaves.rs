@@ -28,6 +28,7 @@ fn in_guild_core() -> (Core, Instant) {
 
 fn outside_alert(reply: &str) -> Action {
     alert(
+        "outside_guild",
         &format!(
             "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite KRISTIAAAAAAAAAN to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
         ),

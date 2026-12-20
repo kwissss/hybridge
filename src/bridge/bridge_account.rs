@@ -241,39 +241,46 @@ impl BridgeAccount {
             actions.push(Action::SetAccountState(state));
             return actions;
         }
-        let alert = match state {
+        let (kind, alert) = match state {
             AccountState::Speaking if joining || before == Some(AccountState::OutsideGuild) => {
                 // Without its own join line, the account's guild may be the one it left.
                 let guild = match guild.filter(|_| joining) {
                     Some(guild) => guild.to_string(),
                     None => "a guild".into(),
                 };
+                let text = format!(
+                    "The bridge account joined {guild}. Discord messages reach the game now."
+                );
+                ("account_joined", alert(text, GREEN))
+            }
+            AccountState::Speaking => (
+                "speaking",
+                alert("The bridge account can speak again.".into(), GREEN),
+            ),
+            AccountState::Muted => (
+                "muted",
                 alert(
                     format!(
-                        "The bridge account joined {guild}. Discord messages reach the game now."
+                        "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {}",
+                        self.mute.clone().unwrap_or_default()
                     ),
-                    GREEN,
-                )
-            }
-            AccountState::Speaking => alert("The bridge account can speak again.".into(), GREEN),
-            AccountState::Muted => alert(
-                format!(
-                    "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {}",
-                    self.mute.clone().unwrap_or_default()
+                    RED,
                 ),
-                RED,
             ),
-            AccountState::OutsideGuild => alert(
-                format!(
-                    "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite {} to your guild in the game, or run /join <guild>. Hypixel says: {reply}",
-                    self.name
-                        .as_ref()
-                        .map_or("the bridge account".into(), OutsideText::to_string)
+            AccountState::OutsideGuild => (
+                "outside_guild",
+                alert(
+                    format!(
+                        "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite {} to your guild in the game, or run /join <guild>. Hypixel says: {reply}",
+                        self.name
+                            .as_ref()
+                            .map_or("the bridge account".into(), OutsideText::to_string)
+                    ),
+                    RED,
                 ),
-                RED,
             ),
         };
-        actions.extend([Action::alert(alert), Action::SetAccountState(state)]);
+        actions.extend([Action::alert(kind, alert), Action::SetAccountState(state)]);
         actions
     }
 }
@@ -307,10 +314,13 @@ impl Core {
             Rejection::GuildChatOff => {
                 self.send_queue.push("g toggle");
                 self.probe(Probe::Last);
-                vec![Action::alert(alert(
-                    "Guild chat was turned off for the bridge account, so Hybridge turned it on again.".into(),
-                    YELLOW,
-                ))]
+                vec![Action::alert(
+                    "guild_chat_turned_on",
+                    alert(
+                        "Guild chat was turned off for the bridge account, so Hybridge turned it on again.".into(),
+                        YELLOW,
+                    ),
+                )]
             }
             Rejection::Repeat | Rejection::Message => vec![],
         }
@@ -365,13 +375,11 @@ impl Core {
                     self.bridge_account.accepting = true;
                     let line = self.guild_line(&guild::ACCEPT, &invitation.accept_as, "");
                     self.send_queue.push(line);
-                    actions.push(Action::alert(alert(
-                        format!(
-                            "The bridge account accepts {}'s invitation to join {}.",
-                            inviter, guild
-                        ),
-                        YELLOW,
-                    )));
+                    let text = format!(
+                        "The bridge account accepts {}'s invitation to join {}.",
+                        inviter, guild
+                    );
+                    actions.push(Action::alert("invitation_accepted", alert(text, YELLOW)));
                 }
             }
         }

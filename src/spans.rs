@@ -116,6 +116,7 @@ pub fn action(action: &Action) -> Option<Span> {
         hybridge.fetch = Empty,
         hybridge.player.uuid = Empty,
         hybridge.minecraft.line.kind = Empty,
+        hybridge.alert = Empty,
     );
     match action {
         Action::PostChat(post)
@@ -139,6 +140,9 @@ pub fn action(action: &Action) -> Option<Span> {
         Action::Fetch(fetch) => record(&span, &fetch_fields(fetch)),
         Action::SendInGame(line) => {
             span.record("hybridge.minecraft.line.kind", kind_and_player(line).0);
+        }
+        Action::Alert { kind, .. } => {
+            span.record("hybridge.alert", *kind);
         }
         _ => {}
     }

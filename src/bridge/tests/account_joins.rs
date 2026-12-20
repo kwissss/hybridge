@@ -102,7 +102,7 @@ fn joined_and_listed(core: &mut Core, now: Instant) -> Vec<Action> {
 }
 
 fn joined_alert(text: &str) -> Action {
-    alert(text, GREEN)
+    alert("account_joined", text, GREEN)
 }
 
 #[test]

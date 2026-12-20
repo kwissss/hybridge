@@ -414,6 +414,7 @@ fn a_kick_from_the_card_over_the_daily_limit_is_refused() {
         [
             audit_at("Kick", "/kick Steve spam", text, RED, 10),
             alert(
+                "daily_limit",
                 "<@7> reached the daily limit of 1 kick, so /kick Steve spam did not run.",
                 RED
             ),

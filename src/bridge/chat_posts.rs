@@ -332,7 +332,7 @@ impl Core {
                  as the player, so it posts them as embeds for now. Give the bot Manage Webhooks \
                  in that channel, or pick another chat look on the Chat look page of /config."
             );
-            actions.push(Action::alert(alert(text, RED)));
+            actions.push(Action::alert("webhook_refused", alert(text, RED)));
         }
         actions
     }

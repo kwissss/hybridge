@@ -216,6 +216,7 @@ fn an_invite_without_an_answer_alerts_the_officers() {
     assert_eq!(
         without_ends(core.handle(Event::Tick, now + Duration::from_secs(13))),
         [alert(
+            "offer_invite_failed",
             &format!(
                 "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. Hypixel did not answer."
             ),
@@ -261,6 +262,7 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
     assert_eq!(
         without_ends(core.handle(line("Your guild is full!"), later)),
         [alert(
+            "offer_invite_failed",
             &format!(
                 "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. The guild is full. Make room before the next invite."
             ),
@@ -270,6 +272,7 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
     assert_eq!(
         core.handle(posted(&dm, None), later),
         [alert(
+            "offer_dm_failed",
             &format!(
                 "Hybridge couldn't DM <@8> about their waitlist offer. Tell them Steve has a slot until {OFFER_END}."
             ),

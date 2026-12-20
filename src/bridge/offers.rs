@@ -222,7 +222,7 @@ impl Core {
             OutsideText::from(player),
             self.offer_end(offer)
         );
-        vec![Action::alert(alert(text, color))]
+        vec![Action::alert("offer_invite_failed", alert(text, color))]
     }
 
     pub(super) fn offer_dm_sent(
@@ -244,7 +244,7 @@ impl Core {
             self.shown_name(&offer.uuid),
             self.offer_end(offer)
         );
-        vec![Action::alert(alert(text, RED))]
+        vec![Action::alert("offer_dm_failed", alert(text, RED))]
     }
 
     pub(super) fn offer_pressed(

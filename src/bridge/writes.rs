@@ -23,6 +23,11 @@ impl Core {
                 GREEN,
             ),
         };
-        vec![Action::alert(card)]
+        let kind = if failing {
+            "database_failing"
+        } else {
+            "database_works"
+        };
+        vec![Action::alert(kind, card)]
     }
 }

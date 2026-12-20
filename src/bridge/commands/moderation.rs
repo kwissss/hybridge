@@ -67,7 +67,7 @@ pub(in crate::bridge) fn invitation_alert(invitation: &Invitation) -> Action {
         buttons: vec![button],
         ..Card::titled("Invitation", &text, YELLOW)
     };
-    Action::alert(card)
+    Action::alert("invitation", card)
 }
 
 // The officer that the guild notification of a guild command names instead of the bridge

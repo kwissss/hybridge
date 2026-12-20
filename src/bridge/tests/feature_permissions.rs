@@ -109,13 +109,15 @@ fn a_log_channel_without_access_gets_nothing_and_gets_the_status_card_once_the_b
         Event::Problem("Hypixel kicked the bridge account.".into()),
         now,
     );
-    let Action::Alert { card, .. } = alert("Hypixel kicked the bridge account.", RED) else {
+    let Action::Alert { card, .. } = alert("problem", "Hypixel kicked the bridge account.", RED)
+    else {
         unreachable!("an alert");
     };
     assert_eq!(
         problem,
         [Action::Alert {
             channel: None,
+            kind: "problem",
             card
         }]
     );
@@ -123,7 +125,7 @@ fn a_log_channel_without_access_gets_nothing_and_gets_the_status_card_once_the_b
     assert!(
         granted.iter().any(|action| matches!(
             action,
-            Action::Alert { channel: Some(LOG_CHANNEL), card } if card.sections[0].starts_with("**Bridge status**\n")
+            Action::Alert { channel: Some(LOG_CHANNEL), card, .. } if card.sections[0].starts_with("**Bridge status**\n")
         )),
         "{granted:?}"
     );

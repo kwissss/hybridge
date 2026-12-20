@@ -108,7 +108,7 @@ impl Core {
         let reached = format!("daily limit of {}", plural(u64::from(most), limit.name()));
         let answer = format!("You reached your {reached}.{next}");
         let text = format!("<@{officer}> reached the {reached}, so {command} did not run.");
-        Some((answer, Action::alert(alert(text, RED))))
+        Some((answer, Action::alert("daily_limit", alert(text, RED))))
     }
 
     pub(super) fn count_use(
