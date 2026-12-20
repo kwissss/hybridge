@@ -1,13 +1,13 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, player_uuid, sql_id, time, unix};
+use super::{ReadError, Store, discord_id, player_uuid, sql_id, time, unix};
 use crate::bridge::{Departure, Kick};
 
 impl Store {
-    pub(super) fn departures(&self) -> Vec<Departure> {
+    pub(super) fn departures(&self) -> Result<Vec<Departure>, ReadError> {
         self.rows(
             "the departures",
-            "SELECT uuid, at, kicked, officer, kicker, reason FROM departures ORDER BY rowid",
+            "SELECT uuid, at, kicked, officer, kicker, reason FROM departures ORDER BY place",
             [],
             |row| {
                 let officer = row.get::<_, Option<i64>>(3)?.and_then(discord_id);
@@ -31,10 +31,10 @@ impl Store {
         self.write("the departures", |transaction| {
             transaction.execute("DELETE FROM departures", [])?;
             let mut insert = transaction.prepare(
-                "INSERT INTO departures (uuid, at, kicked, officer, kicker, reason) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO departures (uuid, at, kicked, officer, kicker, reason, place) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             )?;
-            for departure in departures {
+            for (place, departure) in (0_i64..).zip(departures) {
                 let (officer, kicker, reason) = match &departure.kick {
                     Some(Kick::Discord { officer, reason }) => {
                         (Some(sql_id(*officer)), None, Some(reason))
@@ -48,7 +48,8 @@ impl Store {
                     departure.kick.is_some(),
                     officer,
                     kicker,
-                    reason
+                    reason,
+                    place
                 ])?;
             }
             Ok(())

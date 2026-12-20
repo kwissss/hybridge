@@ -1,10 +1,10 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id, time, unix};
+use super::{ReadError, Store, discord_id, sql_id, time, unix};
 use crate::bridge::InactivityNotice;
 
 impl Store {
-    pub(super) fn inactivity_notices(&self) -> Vec<InactivityNotice> {
+    pub(super) fn inactivity_notices(&self) -> Result<Vec<InactivityNotice>, ReadError> {
         self.rows(
             "inactivity notices",
             "SELECT member, reason, until FROM inactivity ORDER BY until",

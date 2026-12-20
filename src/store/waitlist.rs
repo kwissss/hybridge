@@ -1,9 +1,8 @@
 use std::time::{Duration, SystemTime};
 
-use rusqlite::{OptionalExtension, params};
-use tracing::warn;
+use rusqlite::params;
 
-use super::{Store, discord_id, player_uuid, sql_id, unix};
+use super::{ReadError, Store, discord_id, player_uuid, sql_id, unix};
 use crate::bridge::{MessageRef, Offer, WaitlistState};
 
 fn message(channel: Option<i64>, message: Option<i64>) -> Option<MessageRef> {
@@ -16,27 +15,24 @@ fn message(channel: Option<i64>, message: Option<i64>) -> Option<MessageRef> {
 impl Store {
     // The core has no clock of its own, so the store keeps each offer's end as Unix time and
     // the core gets the time left. An offer that ended while the bridge was off ends at start.
-    pub(super) fn waitlist(&self, now: SystemTime) -> WaitlistState {
+    pub(super) fn waitlist(&self, now: SystemTime) -> Result<WaitlistState, ReadError> {
         let now = unix(now);
         let queue = self.rows(
             "the waitlist",
             "SELECT member FROM waitlist ORDER BY place",
             [],
             |row| Ok(discord_id(row.get(0)?)),
-        );
+        )?;
         let sign_up = self
-            .connection()
-            .query_row("SELECT channel, message FROM sign_up", [], |row| {
-                Ok(message(row.get(0)?, row.get(1)?))
-            })
-            .optional()
-            .inspect_err(|err| warn!(error = %err, "cannot read the sign-up message"))
-            .ok()
-            .flatten()
+            .single(
+                "the sign-up message",
+                "SELECT channel, message FROM sign_up",
+                |row| Ok(message(row.get(0)?, row.get(1)?)),
+            )?
             .flatten();
         let offers = self.rows(
             "the waitlist offers",
-            "SELECT member, uuid, until, dm_channel, dm_message FROM offers ORDER BY rowid",
+            "SELECT member, uuid, until, dm_channel, dm_message FROM offers ORDER BY member",
             [],
             |row| {
                 let until: i64 = row.get(2)?;
@@ -52,12 +48,12 @@ impl Store {
                         dm,
                     }))
             },
-        );
-        WaitlistState {
+        )?;
+        Ok(WaitlistState {
             queue,
             sign_up,
             offers,
-        }
+        })
     }
 
     pub(super) fn save_waitlist(

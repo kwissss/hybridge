@@ -1,19 +1,19 @@
 use rusqlite::params;
 
-use super::{Store, discord_id, sql_id};
+use super::{ReadError, Store, discord_id, sql_id};
 use crate::bridge::{Rank, RolePermissions};
 
 impl Store {
-    pub(super) fn role_permissions(&self) -> Vec<RolePermissions> {
+    pub(super) fn role_permissions(&self) -> Result<Vec<RolePermissions>, ReadError> {
         let commands: Vec<(i64, String)> = self.rows(
             "role commands",
-            "SELECT role, command FROM role_commands ORDER BY rowid",
+            "SELECT role, command FROM role_commands ORDER BY place",
             [],
             |row| Ok(Some((row.get(0)?, row.get(1)?))),
-        );
+        )?;
         self.rows(
             "role permissions",
-            "SELECT role, rank_ceiling FROM role_permissions ORDER BY rowid",
+            "SELECT role, rank_ceiling FROM role_permissions ORDER BY place",
             [],
             |row| {
                 let role: i64 = row.get(0)?;
@@ -35,17 +35,21 @@ impl Store {
         self.write("role permissions", |transaction| {
             transaction.execute("DELETE FROM role_permissions", [])?;
             transaction.execute("DELETE FROM role_commands", [])?;
-            let mut role = transaction
-                .prepare("INSERT INTO role_permissions (role, rank_ceiling) VALUES (?1, ?2)")?;
-            let mut command = transaction
-                .prepare("INSERT OR REPLACE INTO role_commands (role, command) VALUES (?1, ?2)")?;
-            for row in rows {
+            let mut role = transaction.prepare(
+                "INSERT INTO role_permissions (role, rank_ceiling, place) VALUES (?1, ?2, ?3)",
+            )?;
+            let mut command = transaction.prepare(
+                "INSERT OR REPLACE INTO role_commands (role, command, place) VALUES (?1, ?2, ?3)",
+            )?;
+            let mut places = 0_i64..;
+            for (place, row) in (0_i64..).zip(rows) {
                 role.execute(params![
                     sql_id(row.role),
-                    row.rank_ceiling.as_ref().map(Rank::as_str)
+                    row.rank_ceiling.as_ref().map(Rank::as_str),
+                    place
                 ])?;
-                for name in &row.commands {
-                    command.execute(params![sql_id(row.role), name])?;
+                for (place, name) in places.by_ref().zip(&row.commands) {
+                    command.execute(params![sql_id(row.role), name, place])?;
                 }
             }
             Ok(())

@@ -68,7 +68,18 @@ async fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let resolved = config::resolve(std::env::vars_os(), &store.settings(), |path| {
+    let wall_start = SystemTime::now();
+    let loaded = store
+        .settings()
+        .and_then(|settings| Ok((settings, store.kept(wall_start)?)));
+    let (stored_settings, kept) = match loaded {
+        Ok(loaded) => loaded,
+        Err(err) => {
+            error!(error = %err, "cannot read the database");
+            return ExitCode::FAILURE;
+        }
+    };
+    let resolved = config::resolve(std::env::vars_os(), &stored_settings, |path| {
         std::fs::read_to_string(path)
     });
     let config = match resolved {
@@ -128,14 +139,13 @@ async fn main() -> ExitCode {
     let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone(), priority.clone());
     let panel_poster = Arc::new(PanelPoster::new(discord.clone(), application));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
-    let wall_start = SystemTime::now();
     let settings = Settings::new(
         api_key.is_some(),
         wall_start,
         config.discord.server.value,
         &config.settings,
     );
-    let core = Core::new(settings, store.kept(wall_start));
+    let core = Core::new(settings, kept);
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     let shutdown = events.clone();
     let gateway = tokio::spawn(discord::run_gateway(

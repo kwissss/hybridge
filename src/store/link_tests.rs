@@ -101,7 +101,7 @@ fn mutes_keep_their_end_across_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     let later = start + Duration::from_secs(600);
     assert_eq!(
-        store.kept(later).mutes,
+        store.kept(later).unwrap().mutes,
         [(STEVE, Duration::from_secs(3000))]
     );
 }
@@ -129,7 +129,7 @@ fn invites_keep_their_officer_rank_and_end_across_a_restart() {
     let folder = Folder::new("invites");
     let start = UNIX_EPOCH + Duration::from_secs(1_000_000);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.kept(start).invites, []);
+    assert_eq!(store.kept(start).unwrap().invites, []);
     let invite = |uuid: PlayerUuid, rank: Option<&str>, left: u64| Invite {
         uuid,
         officer: member(1_234_567_890_123_456_789),
@@ -149,7 +149,7 @@ fn invites_keep_their_officer_rank_and_end_across_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     let later = start + Duration::from_secs(600);
     assert_eq!(
-        store.kept(later).invites,
+        store.kept(later).unwrap().invites,
         [invite(STEVE, Some("Senior Member"), 85_800)]
     );
 }

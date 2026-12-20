@@ -1,16 +1,12 @@
-use rusqlite::OptionalExtension;
-use tracing::warn;
-
-use super::Store;
+use super::{ReadError, Store};
 
 impl Store {
-    pub(super) fn skyblock_version(&self) -> Option<String> {
-        self.connection()
-            .query_row("SELECT version FROM skyblock_version", [], |row| row.get(0))
-            .optional()
-            .inspect_err(|err| warn!(error = %err, "cannot read the SkyBlock version"))
-            .ok()
-            .flatten()
+    pub(super) fn skyblock_version(&self) -> Result<Option<String>, ReadError> {
+        self.single(
+            "the SkyBlock version",
+            "SELECT version FROM skyblock_version",
+            |row| row.get(0),
+        )
     }
 
     pub(super) fn save_skyblock_version(&self, version: Option<&str>) -> rusqlite::Result<()> {

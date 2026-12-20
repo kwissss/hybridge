@@ -36,7 +36,7 @@ fn last_seen_survives_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(
         kept(&store).last_seen,
-        [seen(STEVE, 1_700_000_200), seen(POLARBLUNK, 1_700_000_100)]
+        [seen(POLARBLUNK, 1_700_000_100), seen(STEVE, 1_700_000_200)]
     );
 }
 
@@ -102,8 +102,8 @@ fn join_dates_survive_a_restart_by_uuid() {
     assert_eq!(
         kept(&store).join_dates,
         [
-            date(STEVE, 1_700_000_000, Some(1_731_546_000)),
-            date(POLARBLUNK, 1_600_000_000, None)
+            date(POLARBLUNK, 1_600_000_000, None),
+            date(STEVE, 1_700_000_000, Some(1_731_546_000))
         ]
     );
 }

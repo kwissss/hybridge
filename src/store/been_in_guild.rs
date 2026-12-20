@@ -1,19 +1,13 @@
-use rusqlite::OptionalExtension;
-use tracing::warn;
-
-use super::Store;
+use super::{ReadError, Store};
 
 impl Store {
-    pub(super) fn been_in_guild(&self) -> bool {
-        self.connection()
-            .query_row("SELECT 1 FROM been_in_guild", [], |_| Ok(()))
-            .optional()
-            .inspect_err(
-                |err| warn!(error = %err, "cannot read whether the bridge account was in a guild"),
-            )
-            .ok()
-            .flatten()
-            .is_some()
+    pub(super) fn been_in_guild(&self) -> Result<bool, ReadError> {
+        let row = self.single(
+            "whether the bridge account was in a guild",
+            "SELECT 1 FROM been_in_guild",
+            |_| Ok(()),
+        )?;
+        Ok(row.is_some())
     }
 
     pub(super) fn save_been_in_guild(&self, been: bool) -> rusqlite::Result<()> {
