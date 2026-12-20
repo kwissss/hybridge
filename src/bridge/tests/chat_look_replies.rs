@@ -188,7 +188,7 @@ fn without_manage_webhooks_a_post_as_the_player_goes_as_an_embed_with_one_alert(
             core.handle(refused, now + Duration::from_secs(2)),
             [
                 embed_instead("hi all"),
-                alert("webhook_refused", NO_WEBHOOK, RED)
+                alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
             ],
             "{player_post:?}"
         );

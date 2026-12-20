@@ -68,7 +68,7 @@ fn core_with_member_list() -> (Core, Instant) {
         .flat_map(|text| core.handle(line(text), now))
         .collect();
     assert_eq!(
-        without_ends(without_sends(without_saves(actions))),
+        without_sends(without_saves(actions)),
         [
             account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]),
@@ -323,7 +323,7 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
         .flat_map(|text| core.handle(line(text), now))
         .collect();
     assert_eq!(
-        without_ends(without_sends(without_saves(actions))),
+        without_sends(without_saves(actions)),
         [
             account_lookup(),
             sync(&[VERIFIED, MEMBER, EVENTS, OFFICER], &[PLAIN]),
@@ -362,7 +362,7 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
         .flat_map(|text| core.handle(line(text), now))
         .collect();
     assert_eq!(
-        without_ends(without_sends(without_saves(actions))),
+        without_sends(without_saves(actions)),
         [
             account_lookup(),
             sync(&[], &[]),

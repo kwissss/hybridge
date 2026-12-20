@@ -13,7 +13,7 @@ fn responses_are_cached_until_they_expire() {
     core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now);
     let later = now + Duration::from_secs(3599);
     assert_eq!(
-        without_ends(core.handle(level_slash("PolarBlunk", "t2"), later)),
+        core.handle(level_slash("PolarBlunk", "t2"), later),
         [deferred("t2"), edited("t2", polarblunk_level())]
     );
     // The profiles expire after an hour. The player directory keeps the name.

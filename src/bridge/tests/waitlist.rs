@@ -161,7 +161,7 @@ fn a_refused_sign_up_message_alerts_the_admins() {
     assert_eq!(
         core.handle(posted(&post, None), now),
         [alert(
-            "sign_up_not_posted",
+            AlertKind::SignUpNotPosted,
             "Hybridge could not post the waitlist sign-up message in <#50>. Check that the bot can view and post in that channel.",
             RED
         )]
@@ -345,10 +345,7 @@ fn join_requests_show_the_place_on_the_waitlist() {
         let (mut core, now) = connected_core_with(settings);
         // The login read of the guild info goes out with the first event.
         let mut actions = core.handle(line(REQUEST), now);
-        actions.retain(|action| {
-            *action != Action::SendInGame("g info".into())
-                && !matches!(action, Action::SentFromQueue { .. })
-        });
+        actions.retain(|action| *action != Action::SendInGame("g info".into()));
         assert_eq!(untagged(actions), [expected], "{label}");
     }
 }

@@ -4,17 +4,17 @@ use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::ClassifiedLine;
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
-use super::{Action, Card, ChatText, Core, Event, OFFLINE, Response, commands};
+use super::{Action, AlertKind, Card, ChatText, Core, Event, OFFLINE, Response, commands};
 
 impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
             Event::ChatLine(ChatText { text, colors }) => {
                 let Some(line) = ClassifiedLine::new(&text, &colors) else {
-                    self.line_kind = Some("empty");
+                    self.trace.received = Some("empty");
                     return vec![];
                 };
-                self.line_kind = Some(line_kind(&line));
+                self.trace.received = Some(line_kind(&line));
                 if self.motd.login_line(&line) {
                     return vec![];
                 }
@@ -61,9 +61,9 @@ impl Core {
             }
             Event::CheckKey => vec![],
             Event::Closed(reason) => self.closed(&reason),
-            Event::Problem(problem) => vec![Action::alert("problem", alert(problem, RED))],
+            Event::Problem(problem) => vec![Action::alert(AlertKind::Problem, alert(problem, RED))],
             Event::LoginPrompt(link) => {
-                let mut actions = vec![Action::alert("login_prompt", login_prompt(&link))];
+                let mut actions = vec![Action::alert(AlertKind::LoginPrompt, login_prompt(&link))];
                 self.bridge_account.prompted(link.clone());
                 if let Some(reply) = self.logout_reply.take() {
                     let text = format!("Open {link} and log in with the bridge account.");
@@ -74,7 +74,7 @@ impl Core {
             }
             Event::ShuttingDown => {
                 let mut actions = vec![Action::alert(
-                    "stopping",
+                    AlertKind::Stopping,
                     alert("Hybridge is stopping.".into(), YELLOW),
                 )];
                 actions.extend(self.close_all_panels());

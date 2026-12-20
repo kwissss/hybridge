@@ -23,11 +23,6 @@ const MAX_DELAY: Duration = Duration::from_secs(300);
 const STABLE_SESSION: Duration = Duration::from_secs(60);
 const FORCED_DELAY: Duration = Duration::from_secs(1);
 
-// Guild subcommands whose next word is a player.
-const PLAYER_SUBCOMMANDS: [&str; 9] = [
-    "accept", "demote", "invite", "kick", "member", "mute", "promote", "setrank", "unmute",
-];
-
 pub enum ToMinecraft {
     // The span of the action stays open until the line goes out.
     Send(Traced<String>),
@@ -209,8 +204,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                         }
                         // A command packet carries no signature, so the bridge sends unsigned chat.
                         ToMinecraft::Send(Traced { job: command, span }) => span.in_scope(|| {
-                            let (kind, player) = kind_and_player(&command);
-                            info!(kind, player, "sending a command");
+                            info!("sending a command");
                             debug!(command, "sending a command");
                             session.last_command = Some(Instant::now());
                             client.write_command_packet(&command);
@@ -317,17 +311,4 @@ fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut
     for sibling in &text.base.siblings {
         flatten_chat(sibling, color, line);
     }
-}
-
-// Info logs keep members' words out: chat, officer chat, a kick reason, or an MOTD line.
-pub fn kind_and_player(line: &str) -> (String, Option<&str>) {
-    let mut words = line.split(' ');
-    let first = words.next().unwrap_or_default();
-    let Some(subcommand) = words.next().filter(|_| first == "g") else {
-        return (first.to_string(), None);
-    };
-    let player = words
-        .next()
-        .filter(|_| PLAYER_SUBCOMMANDS.contains(&subcommand));
-    (format!("g {subcommand}"), player)
 }

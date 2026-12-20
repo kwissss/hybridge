@@ -4,12 +4,15 @@ use std::time::Instant;
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
 use super::{
-    Action, Chat, Core, MessageRef, NO_RANK_COLOR, REJECTED, RelayLine, SEND_INTERVAL, in_game,
+    Action, Chat, Core, MessageRef, NO_RANK_COLOR, REJECTED, RelayLine, SEND_INTERVAL, SentLine,
+    in_game,
 };
 
 const WAITING: &str = "⏳";
 
 struct Line {
+    // What the line is, for the trace of its send, such as `gc` or `g kick`.
+    kind: &'static str,
     text: String,
     origin: Option<MessageRef>,
     last_part: bool,
@@ -25,11 +28,12 @@ struct Line {
 // The last send. Hypixel answers a send at once, so a rejection belongs to it.
 struct InFlight {
     origin: Option<MessageRef>,
-    reply: Option<String>,
+    reply: Option<(&'static str, String)>,
     relayed: Option<Chat>,
 }
 
 pub(super) struct Sent {
+    pub(super) kind: &'static str,
     pub(super) line: String,
     // Only when an earlier event queued the line.
     pub(super) queued: Option<Instant>,
@@ -62,12 +66,14 @@ impl SendQueue {
 
     fn push_line(
         &mut self,
+        kind: &'static str,
         text: String,
         origin: Option<MessageRef>,
         last_part: bool,
         reply: bool,
     ) {
         self.lines.push_back(Line {
+            kind,
             text,
             origin,
             last_part,
@@ -77,12 +83,12 @@ impl SendQueue {
         });
     }
 
-    pub(super) fn push(&mut self, line: impl Into<String>) {
-        self.push_line(line.into(), None, true, false);
+    pub(super) fn push(&mut self, kind: &'static str, line: impl Into<String>) {
+        self.push_line(kind, line.into(), None, true, false);
     }
 
-    pub(super) fn push_reply(&mut self, line: String) {
-        self.push_line(line, None, true, true);
+    pub(super) fn push_reply(&mut self, kind: &'static str, line: String) {
+        self.push_line(kind, line, None, true, true);
     }
 
     pub(super) fn push_message(&mut self, origin: MessageRef, chat: Chat, parts: Vec<String>) {
@@ -90,6 +96,7 @@ impl SendQueue {
         for (index, text) in parts.into_iter().enumerate() {
             let last_part = index + 1 == count;
             self.lines.push_back(Line {
+                kind: chat.chat_prefix(),
                 text,
                 origin: Some(origin),
                 last_part,
@@ -101,18 +108,17 @@ impl SendQueue {
         self.just_queued = Some(origin);
     }
 
-    // Ahead of everything that waits, in this order.
-    pub(super) fn push_first(&mut self, lines: &[&str]) {
-        for text in lines.iter().rev() {
-            self.lines.push_front(Line {
-                text: (*text).into(),
-                origin: None,
-                last_part: true,
-                reply: false,
-                relayed: None,
-                queued: self.event,
-            });
-        }
+    // Ahead of everything that waits.
+    pub(super) fn push_first(&mut self, kind: &'static str, text: &str) {
+        self.lines.push_front(Line {
+            kind,
+            text: text.into(),
+            origin: None,
+            last_part: true,
+            reply: false,
+            relayed: None,
+            queued: self.event,
+        });
     }
 
     pub(super) fn first(&self) -> Option<&str> {
@@ -142,7 +148,7 @@ impl SendQueue {
         self.last_send = Some(now);
         self.in_flight = Some(InFlight {
             origin: line.origin,
-            reply: line.reply.then(|| line.text.clone()),
+            reply: line.reply.then(|| (line.kind, line.text.clone())),
             relayed: line.relayed,
         });
         let mut reactions = Vec::new();
@@ -153,6 +159,7 @@ impl SendQueue {
             reactions.push(origin.unreact(WAITING));
         }
         Some(Sent {
+            kind: line.kind,
             line: line.text,
             queued: line.queued.filter(|&queued| queued != now),
             reactions,
@@ -182,14 +189,12 @@ impl SendQueue {
                 reactions: Vec::new(),
             };
         };
-        if let Some(reply) = sent.reply
+        if let Some((kind, reply)) = sent.reply
             && repeat
         {
             self.repeat_marks += 1;
-            self.push_first(&[&in_game::with_mark(
-                &reply,
-                &format!(" - {}", self.repeat_marks),
-            )]);
+            let marked = in_game::with_mark(&reply, &format!(" - {}", self.repeat_marks));
+            self.push_first(kind, &marked);
         }
         let mut reactions = Vec::new();
         if let Some(origin) = sent.origin {
@@ -228,8 +233,10 @@ impl Core {
         if let Some(chat) = chat {
             let (text, _) = in_game::censor(&text, self.settings.filtered_words());
             let text = in_game::hypixel_safe(&text);
-            self.send_queue
-                .push_reply(in_game::fit_line(chat.chat_prefix(), &text));
+            self.send_queue.push_reply(
+                chat.chat_prefix(),
+                in_game::fit_line(chat.chat_prefix(), &text),
+            );
         }
     }
 
@@ -240,7 +247,7 @@ impl Core {
         let line = in_game::fit_line(chat.chat_prefix(), &in_game::hypixel_safe(&text));
         // The bridge channel shows the answer as the game got it.
         let text = line[chat.chat_prefix().len() + 1..].to_string();
-        self.send_queue.push_reply(line);
+        self.send_queue.push_reply(chat.chat_prefix(), line);
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
@@ -278,8 +285,11 @@ impl Core {
             return vec![];
         };
         self.runner.sent(&sent.line, now);
+        self.trace.sent = Some(SentLine {
+            kind: sent.kind,
+            queued: sent.queued,
+        });
         let mut actions = vec![Action::SendInGame(in_game::game_safe(&sent.line))];
-        actions.extend(sent.queued.map(|queued| Action::SentFromQueue { queued }));
         actions.extend(sent.reactions);
         actions
     }

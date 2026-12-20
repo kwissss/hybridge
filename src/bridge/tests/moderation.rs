@@ -132,7 +132,7 @@ fn mute_runs_in_game_and_answers_with_hypixels_reply() {
         ]
     );
     assert_eq!(
-        without_ends(without_saves(after_the_wait(&mut core, line(MUTED), now))),
+        without_saves(after_the_wait(&mut core, line(MUTED), now)),
         [
             result(slash_interaction("t1"), "Mute", MUTED, GREEN),
             entry_at(
@@ -276,7 +276,7 @@ fn setrank_runs_and_names_the_officer() {
         [Action::SendInGame("g setrank Steve Officer".into())]
     );
     assert_eq!(
-        without_ends(core.handle(line(PROMOTED), now)),
+        core.handle(line(PROMOTED), now),
         [
             result(slash_interaction("t1"), "Set Rank", PROMOTED, GREEN),
             entry_at(

@@ -125,7 +125,7 @@ fn the_kick_of_a_banned_player_who_joins_escapes_the_alert_and_the_audit_entry()
         "\\_Steve\\_K\\_ joined the guild but is banned, so Hybridge kicks them. Reason: griefing";
     let actions = core.handle(steve_k_found(), now);
     assert!(
-        actions.contains(&alert("banned_join_kicked", alert_text, RED)),
+        actions.contains(&alert(AlertKind::BannedJoinKicked, alert_text, RED)),
         "{actions:?}"
     );
     let kicked = "[VIP] _Steve_K_ was kicked from the guild by [MVP+] KRISTIAAAAAAAAAN!";
@@ -155,7 +155,7 @@ fn a_banned_player_who_joins_while_kicks_are_off_escapes_the_alert() {
     let actions = core.handle(line("[VIP] _Steve_K_ joined the guild!"), kicked);
     let text = "\\_Steve\\_K\\_ joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.";
     assert!(
-        actions.contains(&alert("banned_join_not_kicked", text, RED)),
+        actions.contains(&alert(AlertKind::BannedJoinNotKicked, text, RED)),
         "{actions:?}"
     );
 }
@@ -167,7 +167,7 @@ fn a_join_that_the_ban_check_cannot_check_escapes_the_alert() {
     let actions = core.handle(no_player("_steve_k_"), now);
     let text = "Hybridge could not check whether \\_Steve\\_K\\_ is banned. No player is named \\_Steve\\_K\\_.";
     assert!(
-        actions.contains(&alert("ban_check_failed", text, YELLOW)),
+        actions.contains(&alert(AlertKind::BanCheckFailed, text, YELLOW)),
         "{actions:?}"
     );
 }
@@ -183,7 +183,7 @@ fn the_alert_of_a_reconnect_escapes_the_bridge_accounts_name() {
     let actions = core.handle(Event::Connected(Side::Minecraft), now);
     let text = "Connected to Hypixel as \\_Bridgy\\_.";
     assert!(
-        actions.contains(&alert("connected", text, GREEN)),
+        actions.contains(&alert(AlertKind::Connected, text, GREEN)),
         "{actions:?}"
     );
 }
@@ -198,7 +198,7 @@ fn the_alert_of_an_account_outside_a_guild_escapes_the_bridge_accounts_name() {
     let actions = core.handle(line(account_leaves::LEFT), now);
     let text = "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite some\\_name\\_here to your guild in the game, or run /join <guild>. Hypixel says: You left the guild!";
     assert!(
-        actions.contains(&alert("outside_guild", text, RED)),
+        actions.contains(&alert(AlertKind::OutsideGuild, text, RED)),
         "{actions:?}"
     );
 }
@@ -257,15 +257,15 @@ fn a_waitlist_offers_alerts_escape_the_name() {
         "Hybridge couldn't invite \\_Steve\\_K\\_, who keeps their waitlist slot until {OFFER_END}. \\_Steve\\_K\\_ is in another guild. They must leave it first."
     );
     assert_eq!(
-        without_ends(core.handle(line("[VIP] _Steve_K_ is already in another guild!"), later)),
-        [alert("offer_invite_failed", &text, RED)]
+        core.handle(line("[VIP] _Steve_K_ is already in another guild!"), later),
+        [alert(AlertKind::OfferInviteFailed, &text, RED)]
     );
     let text = format!(
         "Hybridge couldn't DM <@8> about their waitlist offer. Tell them \\_Steve\\_K\\_ has a slot until {OFFER_END}."
     );
     assert_eq!(
         core.handle(posted(&dm, None), later),
-        [alert("offer_dm_failed", &text, RED)]
+        [alert(AlertKind::OfferDmFailed, &text, RED)]
     );
 }
 
@@ -325,7 +325,7 @@ fn a_boops_answer_escapes_the_name_on_discord_only() {
     let (mut core, now) = ready_core();
     core.handle(slash_boop("_alex_"), now);
     assert_eq!(
-        without_ends(core.handle(line(booped), now + Duration::from_secs(1))),
+        core.handle(line(booped), now + Duration::from_secs(1)),
         [Action::EditResponse {
             interaction: interaction("t1"),
             card: answer("Boop", "Booped \\_Alex\\_.", GREEN),

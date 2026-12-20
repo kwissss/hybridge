@@ -62,7 +62,7 @@ pub(super) fn without_alerts(actions: Vec<Action>) -> Vec<Action> {
 pub(super) fn without_sends(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
-        .filter(|action| !matches!(action, Action::SendInGame(_) | Action::SentFromQueue { .. }))
+        .filter(|action| !matches!(action, Action::SendInGame(_)))
         .collect()
 }
 
@@ -82,13 +82,4 @@ pub(super) fn sends_over_time(core: &mut Core, actions: Vec<Action>, now: Instan
         ));
     }
     sent
-}
-
-// The end of a guild command in flight only links traces, so a test of what members see drops
-// it.
-pub(super) fn without_ends(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| !matches!(action, Action::InFlightEnded { .. }))
-        .collect()
 }

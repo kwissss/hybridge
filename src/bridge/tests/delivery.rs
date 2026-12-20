@@ -22,20 +22,12 @@ fn send_queue_keeps_a_second_between_commands() {
         (discord_with_id(1, "one"), 10, vec![waiting(one)]),
         (discord_with_id(2, "two"), 20, vec![waiting(two)]),
         (Event::Tick, 999, vec![]),
-        (Event::Tick, 1000, vec![online_line(), from_queue(at(0))]),
+        (Event::Tick, 1000, vec![online_line()]),
         (Event::Tick, 1999, vec![]),
-        (Event::Tick, 2000, vec![members(), from_queue(at(0))]),
+        (Event::Tick, 2000, vec![members()]),
         (Event::Tick, 2500, vec![]),
-        (
-            Event::Tick,
-            3100,
-            vec![gc("Alice: one"), from_queue(at(10)), not_waiting(one)],
-        ),
-        (
-            Event::Tick,
-            4100,
-            vec![gc("Alice: two"), from_queue(at(20)), not_waiting(two)],
-        ),
+        (Event::Tick, 3100, vec![gc("Alice: one"), not_waiting(one)]),
+        (Event::Tick, 4100, vec![gc("Alice: two"), not_waiting(two)]),
         (Event::Tick, 6000, vec![]),
         (discord_with_id(3, "three"), 6000, vec![gc("Alice: three")]),
     ];
@@ -58,13 +50,9 @@ fn send_queue_waits_for_minecraft() {
         (discord_with_id(1, "one"), 0, vec![waiting(one)]),
         (Event::Tick, 2000, vec![]),
         (Event::Connected(Side::Minecraft), 3000, vec![limbo()]),
-        (Event::Tick, 4000, vec![online_line(), from_queue(at(3000))]),
-        (Event::Tick, 5000, vec![members(), from_queue(at(3000))]),
-        (
-            Event::Tick,
-            6000,
-            vec![gc("Alice: one"), from_queue(at(0)), not_waiting(one)],
-        ),
+        (Event::Tick, 4000, vec![online_line()]),
+        (Event::Tick, 5000, vec![members()]),
+        (Event::Tick, 6000, vec![gc("Alice: one"), not_waiting(one)]),
         (Event::Disconnected(Side::Minecraft), 6100, vec![]),
         (discord_with_id(2, "two"), 7000, vec![waiting(two)]),
         (Event::Tick, 8000, vec![]),
@@ -86,11 +74,7 @@ fn waiting_messages_get_an_hourglass() {
     let steps = [
         (discord_with_id(1, "one"), 0, vec![gc("Alice: one")]),
         (discord_with_id(2, "two"), 10, vec![waiting(two)]),
-        (
-            Event::Tick,
-            1000,
-            vec![gc("Alice: two"), from_queue(at(10)), not_waiting(two)],
-        ),
+        (Event::Tick, 1000, vec![gc("Alice: two"), not_waiting(two)]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
@@ -108,11 +92,7 @@ fn hourglass_stays_until_the_last_part_is_sent() {
     );
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(1)),
-        [
-            gc(&format!("➩{b}")),
-            from_queue(now),
-            not_waiting(MESSAGE_ID)
-        ]
+        [gc(&format!("➩{b}")), not_waiting(MESSAGE_ID)]
     );
 }
 
@@ -175,7 +155,7 @@ fn the_alert_quotes_a_rejection_without_its_boundaries_and_empty_lines() {
     core.handle(discord("Alice", "hi"), now);
     let actions = core.handle(line(&packet), now);
     assert!(
-        actions.contains(&alert("muted", 
+        actions.contains(&alert(AlertKind::Muted,
             "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: You are currently muted for Inappropriate Content.\nYour mute will expire in 6d 23h 59m\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678",
             RED
         )),
@@ -206,16 +186,16 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
         (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (line(repeat), 0, vec![]),
-        (Event::Tick, 1, vec![online_line(), from_queue(at(0))]),
-        (Event::Tick, 2, vec![members(), from_queue(at(0))]),
+        (Event::Tick, 1, vec![online_line()]),
+        (Event::Tick, 2, vec![members()]),
         (
             member_list_packet(),
             2,
             vec![Action::SetAccountState(AccountState::Speaking)],
         ),
-        (Event::Tick, 3, vec![read_sent(), from_queue(at(2))]),
+        (Event::Tick, 3, vec![read_sent()]),
         (all_permissions_packet(), 3, vec![]),
-        (Event::Tick, 4, vec![guild_info_read(), from_queue(at(2))]),
+        (Event::Tick, 4, vec![guild_info_read()]),
         (guild_info_packet(), 4, vec![]),
         (discord_with_id(1, "one"), 5, vec![gc("Alice: one")]),
         (
@@ -231,7 +211,7 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_ends(without_saves(without_alerts(core.handle(event, at(s))))),
+            without_saves(without_alerts(core.handle(event, at(s)))),
             expected,
             "step {step}"
         );
@@ -339,16 +319,16 @@ fn a_muted_bridge_account_raises_one_alert() {
     let steps = [
         (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-        (Event::Tick, 1, vec![online_line(), from_queue(at(0))]),
-        (Event::Tick, 2, vec![members(), from_queue(at(0))]),
+        (Event::Tick, 1, vec![online_line()]),
+        (Event::Tick, 2, vec![members()]),
         (
             member_list_packet(),
             2,
             vec![Action::SetAccountState(AccountState::Speaking)],
         ),
-        (Event::Tick, 3, vec![read_sent(), from_queue(at(2))]),
+        (Event::Tick, 3, vec![read_sent()]),
         (all_permissions_packet(), 3, vec![]),
-        (Event::Tick, 4, vec![guild_info_read(), from_queue(at(2))]),
+        (Event::Tick, 4, vec![guild_info_read()]),
         (guild_info_packet(), 4, vec![]),
         (discord_with_id(1, "one"), 5, vec![gc("Alice: one")]),
         (
@@ -357,7 +337,7 @@ fn a_muted_bridge_account_raises_one_alert() {
             vec![
                 rejected(one),
                 alert(
-                    "muted",
+                    AlertKind::Muted,
                     &format!(
                         "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: {mute}"
                     ),
@@ -384,14 +364,18 @@ fn a_muted_bridge_account_raises_one_alert() {
             7,
             vec![
                 Action::RelayedToGame(Chat::Guild),
-                alert("speaking", "The bridge account can speak again.", GREEN),
+                alert(
+                    AlertKind::Speaking,
+                    "The bridge account can speak again.",
+                    GREEN,
+                ),
                 Action::SetAccountState(AccountState::Speaking),
             ],
         ),
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_ends(without_last_seen(core.handle(event, at(s)))),
+            without_last_seen(core.handle(event, at(s))),
             expected,
             "step {step}"
         );
@@ -425,7 +409,11 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
             at(601)
         ),
         [
-            alert("speaking", "The bridge account can speak again.", GREEN),
+            alert(
+                AlertKind::Speaking,
+                "The bridge account can speak again.",
+                GREEN
+            ),
             Action::SetAccountState(AccountState::Speaking),
         ]
     );
@@ -473,10 +461,10 @@ fn a_bridge_account_outside_the_guild_raises_an_alert() {
     let later = now + Duration::from_secs(1);
     assert_eq!(sends_over_time(&mut core, sent, later), [members()]);
     assert_eq!(
-        without_ends(core.handle(line(reply), later)),
+        core.handle(line(reply), later),
         [
             alert(
-                "outside_guild",
+                AlertKind::OutsideGuild,
                 &format!(
                     "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite KRISTIAAAAAAAAAN to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
                 ),

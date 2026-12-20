@@ -1,5 +1,5 @@
 use super::discord_text::OutsideText;
-use super::{Action, Core, RED, alert};
+use super::{Action, AlertKind, Core, RED, alert};
 
 // Hypixel's reasons for a disconnect after which a new login cannot work, with the alert.
 const STOPS: [(&str, &str); 6] = [
@@ -42,7 +42,7 @@ pub fn stop_reason(reason: &str) -> Option<&'static str> {
 impl Core {
     pub(super) fn closed(&self, reason: &str) -> Vec<Action> {
         let mut actions = vec![Action::alert(
-            "connection_closed",
+            AlertKind::ConnectionClosed,
             alert(
                 format!(
                     "Hypixel closed the connection: {}",
@@ -52,7 +52,10 @@ impl Core {
             ),
         )];
         if let Some(stop) = stop_reason(reason) {
-            actions.push(Action::alert("reconnects_stopped", alert(stop.into(), RED)));
+            actions.push(Action::alert(
+                AlertKind::ReconnectsStopped,
+                alert(stop.into(), RED),
+            ));
         }
         actions
     }

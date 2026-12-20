@@ -109,15 +109,18 @@ fn a_log_channel_without_access_gets_nothing_and_gets_the_status_card_once_the_b
         Event::Problem("Hypixel kicked the bridge account.".into()),
         now,
     );
-    let Action::Alert { card, .. } = alert("problem", "Hypixel kicked the bridge account.", RED)
-    else {
+    let Action::Alert { card, .. } = alert(
+        AlertKind::Problem,
+        "Hypixel kicked the bridge account.",
+        RED,
+    ) else {
         unreachable!("an alert");
     };
     assert_eq!(
         problem,
         [Action::Alert {
             channel: None,
-            kind: "problem",
+            kind: AlertKind::Problem,
             card
         }]
     );

@@ -84,12 +84,12 @@ fn a_boop_from_discord_goes_out_once_and_edits_the_answer() {
         card: answer("Boop", description, color),
     };
     assert_eq!(
-        without_ends(core.handle(line(BOOPED), now + Duration::from_secs(1))),
+        core.handle(line(BOOPED), now + Duration::from_secs(1)),
         [edited("Booped Alex.", GREEN)]
     );
     core.handle(slash_boop("alex"), now + Duration::from_secs(20));
     assert_eq!(
-        without_ends(core.handle(Event::Tick, now + Duration::from_secs(30))),
+        core.handle(Event::Tick, now + Duration::from_secs(30)),
         [edited("Hypixel did not answer.", YELLOW)]
     );
 }

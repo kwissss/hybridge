@@ -96,6 +96,8 @@ struct MemberQuery {
     definition: &'static Definition,
     learn: Option<fn(&mut Core, &[&str])>,
     line: String,
+    // The line without the player, such as `g member`.
+    kind: &'static str,
     requester: Requester,
 }
 
@@ -107,6 +109,10 @@ fn private(definition: &Definition) -> bool {
 impl GuildRead for MemberQuery {
     fn line(&self) -> String {
         self.line.clone()
+    }
+
+    fn kind(&self) -> &'static str {
+        self.kind
     }
 
     fn answered(
@@ -184,6 +190,7 @@ impl Core {
             definition,
             learn,
             line,
+            kind: base,
             requester,
         });
         wait.into_iter().collect()

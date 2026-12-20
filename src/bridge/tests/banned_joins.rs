@@ -45,7 +45,7 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
         [
             steve_joined(),
             alert(
-                "banned_join_kicked",
+                AlertKind::BannedJoinKicked,
                 "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
                 RED
             ),
@@ -88,7 +88,7 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
     // From Hypixel's rejections of a guild command, not captured.
     let refusal = "You do not have permission to kick people from the guild!";
     assert_eq!(
-        without_ends(core.handle(line(refusal), kicked)),
+        core.handle(line(refusal), kicked),
         [banned_kick_audit(refusal, RED, 4)]
     );
     let later = now + Duration::from_secs(60);
@@ -96,7 +96,7 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
         without_saves(core.handle(line(JOINED), later)),
         [
             alert(
-                "banned_join_not_kicked",
+                AlertKind::BannedJoinNotKicked,
                 "Steve joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.",
                 RED
             ),

@@ -102,7 +102,7 @@ fn joined_and_listed(core: &mut Core, now: Instant) -> Vec<Action> {
 }
 
 fn joined_alert(text: &str) -> Action {
-    alert("account_joined", text, GREEN)
+    alert(AlertKind::AccountJoined, text, GREEN)
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
     let (mut core, now) = ready_core();
     let listed = feed_online_list(&mut core, now);
     assert_eq!(
-        without_ends(without_sends(without_saves(listed))),
+        without_sends(without_saves(listed)),
         [Action::SetAccountState(AccountState::Speaking)]
     );
 }

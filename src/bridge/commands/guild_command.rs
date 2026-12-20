@@ -79,6 +79,8 @@ impl Second {
 }
 
 pub struct Guild {
+    // What the game line is, for the trace of its send, such as `g kick`.
+    pub(in crate::bridge) kind: &'static str,
     // The game line, or why the arguments do not fit.
     pub(in crate::bridge) line: fn(&mut GuildInput) -> Result<String, &'static str>,
     // Whether a reply of Hypixel's shows that the command worked.
@@ -120,10 +122,12 @@ pub struct Guild {
 type PlayerCheck = fn(&Core, &Player) -> Result<(), String>;
 
 pub(super) const fn plain(
+    kind: &'static str,
     line: fn(&mut GuildInput) -> Result<String, &'static str>,
     succeeded: fn(&Reply) -> bool,
 ) -> Guild {
     Guild {
+        kind,
         line,
         succeeded,
         question: None,

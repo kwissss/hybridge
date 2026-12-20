@@ -5,7 +5,7 @@ use super::answer_style::plural;
 use super::cards::{RED, alert, unix};
 use super::commands::Definition;
 use super::discord_text::OutsideText;
-use super::{Action, Core, Part};
+use super::{Action, AlertKind, Core, Part};
 
 const WINDOW: Duration = Duration::from_secs(24 * 3600);
 
@@ -108,7 +108,10 @@ impl Core {
         let reached = format!("daily limit of {}", plural(u64::from(most), limit.name()));
         let answer = format!("You reached your {reached}.{next}");
         let text = format!("<@{officer}> reached the {reached}, so {command} did not run.");
-        Some((answer, Action::alert("daily_limit", alert(text, RED))))
+        Some((
+            answer,
+            Action::alert(AlertKind::DailyLimit, alert(text, RED)),
+        ))
     }
 
     pub(super) fn count_use(

@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
-use std::time::Instant;
 
 use super::{
     BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, MessageRef, Panel,
@@ -297,16 +296,6 @@ pub enum Action {
     SendInGame(String),
     // Finds or makes the webhook of a bridge channel ahead of its first post as the player.
     PrepareWebhook(NonZeroU64),
-    // The line sent in this event waited in the send queue since the event at this time, which
-    // the adapter links to.
-    SentFromQueue {
-        queued: Instant,
-    },
-    // A guild command in flight got its answer, failed, or ran out of time in this event. Its
-    // line went out in the event at this time, whose send the adapter links to.
-    InFlightEnded {
-        sent: Instant,
-    },
     // A card that answers one Discord message, as a Discord reply to it.
     Reply {
         channel: NonZeroU64,
@@ -326,8 +315,7 @@ pub enum Action {
     // Posted in the log channel, and logged. Without a log channel, only logged.
     Alert {
         channel: Option<NonZeroU64>,
-        // A fixed name of what the alert is about, such as `back_online`, for its span.
-        kind: &'static str,
+        kind: AlertKind,
         card: Card,
     },
     Audit {
@@ -444,9 +432,81 @@ pub enum AccountState {
     OutsideGuild,
 }
 
+// What an alert is about, which names it on its span.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AlertKind {
+    AccountJoined,
+    ApiKeyRefused,
+    AutoRanksSkipped,
+    BackOnline,
+    BanCheckFailed,
+    BannedJoinKicked,
+    BannedJoinNotKicked,
+    BridgeStatus,
+    Connected,
+    ConnectionClosed,
+    DailyLimit,
+    DatabaseFailing,
+    DatabaseWorks,
+    Disconnected,
+    GuildChatTurnedOn,
+    Invitation,
+    InvitationAccepted,
+    LoggingOut,
+    LoginPrompt,
+    Muted,
+    OfferDmFailed,
+    OfferInviteFailed,
+    OutsideGuild,
+    Problem,
+    Reconnecting,
+    ReconnectsStopped,
+    SignUpNotPosted,
+    Speaking,
+    Stopping,
+    WebhookRefused,
+}
+
+impl AlertKind {
+    pub fn name(self) -> &'static str {
+        match self {
+            AlertKind::AccountJoined => "account_joined",
+            AlertKind::ApiKeyRefused => "api_key_refused",
+            AlertKind::AutoRanksSkipped => "auto_ranks_skipped",
+            AlertKind::BackOnline => "back_online",
+            AlertKind::BanCheckFailed => "ban_check_failed",
+            AlertKind::BannedJoinKicked => "banned_join_kicked",
+            AlertKind::BannedJoinNotKicked => "banned_join_not_kicked",
+            AlertKind::BridgeStatus => "bridge_status",
+            AlertKind::Connected => "connected",
+            AlertKind::ConnectionClosed => "connection_closed",
+            AlertKind::DailyLimit => "daily_limit",
+            AlertKind::DatabaseFailing => "database_failing",
+            AlertKind::DatabaseWorks => "database_works",
+            AlertKind::Disconnected => "disconnected",
+            AlertKind::GuildChatTurnedOn => "guild_chat_turned_on",
+            AlertKind::Invitation => "invitation",
+            AlertKind::InvitationAccepted => "invitation_accepted",
+            AlertKind::LoggingOut => "logging_out",
+            AlertKind::LoginPrompt => "login_prompt",
+            AlertKind::Muted => "muted",
+            AlertKind::OfferDmFailed => "offer_dm_failed",
+            AlertKind::OfferInviteFailed => "offer_invite_failed",
+            AlertKind::OutsideGuild => "outside_guild",
+            AlertKind::Problem => "problem",
+            AlertKind::Reconnecting => "reconnecting",
+            AlertKind::ReconnectsStopped => "reconnects_stopped",
+            AlertKind::SignUpNotPosted => "sign_up_not_posted",
+            AlertKind::Speaking => "speaking",
+            AlertKind::Stopping => "stopping",
+            AlertKind::WebhookRefused => "webhook_refused",
+        }
+    }
+}
+
 impl Action {
     // Core::handle addresses it to the log channel.
-    pub(super) fn alert(kind: &'static str, card: Card) -> Action {
+    pub(super) fn alert(kind: AlertKind, card: Card) -> Action {
         Action::Alert {
             channel: None,
             kind,

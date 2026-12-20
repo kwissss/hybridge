@@ -264,6 +264,10 @@ _Avoid_: Log message, guild notification
 A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. A packet of boundaries only does not count, and neither does the MOTD that Hypixel shows the bridge account when it logs in. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
 _Avoid_: Unknown message, unparsed line
 
+**Trace note**:
+What the bridge notes about one event for the event's trace, beside the event's actions: the kind of the line from the game that the event handled, such as `guild_chat`, the kind of the line that it sent to the game, such as `/g kick`, which earlier event queued that line, and the sends of the guild commands in flight that ended in the event. The bridge names the kind of a sent line where it queues the line, from the command or the relay, and never reads it back from the line's text. A trace note holds fixed names and the times of events, never a line's text or a name, and it changes nothing that members see. In the code, a trace note is a `TraceNote`, which `Core::handle_traced` gives back beside the actions.
+_Avoid_: Trace action, span action
+
 ## Commands
 
 **Command**:

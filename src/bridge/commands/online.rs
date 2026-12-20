@@ -73,6 +73,10 @@ impl GuildRead for OnlineRead {
         "g online".into()
     }
 
+    fn kind(&self) -> &'static str {
+        "g online"
+    }
+
     // A refusal is no list, so it takes its usual way as a chat line.
     fn one_line(&self, _: &str) -> bool {
         false
