@@ -8,3 +8,5 @@
 # The release build skips the tests, so test edits keep the build cache.
 src/bridge/tests
 src/config/tests.rs
+src/discord/snapshots
+src/**/*.proptest-regressions
