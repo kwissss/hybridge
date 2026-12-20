@@ -66,6 +66,8 @@ pub(super) struct MemberList {
     pending: HashMap<String, (String, Option<Rank>)>,
     // The pending names whose lookup has not answered yet.
     finding: Waiting<()>,
+    // The members whom a guild notification showed leaving since the last full list.
+    left: Vec<PlayerUuid>,
     // Until the first full list, member and rank roles stay as they are.
     known: bool,
     ranks: GuildRanks,
@@ -83,6 +85,12 @@ impl MemberList {
     // Names whose UUID the player directory did not give, or has not given yet.
     pub(super) fn has_pending(&self) -> bool {
         !self.pending.is_empty()
+    }
+
+    // A pending name can be the member's, such as after a rename, so only a list without
+    // pending names or a guild notification shows that a member is outside the guild.
+    pub(super) fn outside(&self, uuid: PlayerUuid) -> bool {
+        self.known && !self.has(uuid) && (self.pending.is_empty() || self.left.contains(&uuid))
     }
 }
 
@@ -206,6 +214,7 @@ impl Core {
             .copied()
             .collect();
         list.members = members;
+        list.left.clear();
         list.ranks.listed(ranks);
         list.known = true;
         list.reading = false;
@@ -271,6 +280,7 @@ impl Core {
             return vec![];
         };
         self.member_list.members.remove(&player.uuid);
+        self.member_list.left.push(player.uuid);
         self.list_announced(ListAnnouncement::Changed(player.uuid), now)
     }
 

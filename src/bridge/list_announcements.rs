@@ -47,7 +47,11 @@ impl Core {
                 actions
             }
             ListAnnouncement::Changed(uuid) => self.sync_link_of(uuid),
-            ListAnnouncement::Settled => self.settle_last_seen(),
+            ListAnnouncement::Settled => {
+                let mut actions = self.sync_unlisted_links();
+                actions.extend(self.settle_last_seen());
+                actions
+            }
         }
     }
 }
