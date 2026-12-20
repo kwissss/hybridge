@@ -84,6 +84,7 @@ impl Core {
                     alert("Hybridge is stopping.".into(), YELLOW),
                 )];
                 actions.extend(self.close_all_panels());
+                actions.extend(self.stopping_login_replies(now));
                 actions.extend(self.send_queue.drop_all());
                 if self.connections.ready() {
                     actions.extend(self.notice(OFFLINE, RED));

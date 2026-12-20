@@ -145,3 +145,26 @@ fn a_reply_older_than_15_minutes_stays_as_it_is() {
         .collect();
     assert_eq!(tokens, ["b2"], "{logged_in:?}");
 }
+
+// The core keeps the replies only in memory, so after a restart nothing could edit them.
+#[test]
+fn a_stop_tells_each_admin_with_an_open_reply_that_the_code_no_longer_works() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(Event::LoginPrompt(LINK.into()), now);
+    open(&mut core, now);
+    pressed_log_in(
+        &mut core,
+        &[("b1", now), ("b2", now + Duration::from_secs(300))],
+    );
+    let (stopped, _) = core.handle_traced(
+        Event::ShuttingDown(StopReason::Sigterm),
+        now + Duration::from_secs(901),
+    );
+    let card = answer(
+        "Microsoft login",
+        "The bridge restarted, so this code no longer works. Press Log in again for a new code.",
+        RED,
+    );
+    assert_eq!(edited(&stopped), [("b2", &card)], "{stopped:?}");
+}

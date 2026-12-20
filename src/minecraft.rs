@@ -9,7 +9,7 @@ use tracing::{debug, error, info, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::bridge::{ChatText, Event, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
-use crate::microsoft_login::{LoginError, blocking, login, login_client};
+use crate::microsoft_login::{LoginError, LoginStop, blocking, login, login_client};
 use crate::store::Store;
 use crate::telemetry::Traced;
 
@@ -63,6 +63,7 @@ pub async fn run(
     to_minecraft: mpsc::Receiver<ToMinecraft>,
     mut logout: mpsc::Receiver<()>,
     store: Store,
+    stop: LoginStop,
 ) {
     let http = login_client();
     let to_minecraft = Arc::new(Mutex::new(to_minecraft));
@@ -71,7 +72,7 @@ pub async fn run(
     loop {
         let mut failures = 0;
         let account = loop {
-            match login(&http, &events, &store).await {
+            match login(&http, &events, &store, &stop).await {
                 Ok(account) => break account,
                 // Nobody logged in in time, which is no failure, so a new code comes at once.
                 Err(LoginError::Expired) => {
@@ -84,6 +85,7 @@ pub async fn run(
                     tokio::time::sleep(backoff(failures)).await;
                     failures += 1;
                 }
+                Err(LoginError::Stopped) => return,
             }
         };
         info!(username = account.username(), "logged in to Minecraft");

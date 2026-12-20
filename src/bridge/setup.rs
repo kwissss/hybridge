@@ -137,6 +137,12 @@ impl Core {
         actions
     }
 
+    // The core keeps the replies only in memory, so after a restart nothing could edit them.
+    pub(super) fn stopping_login_replies(&mut self, now: Instant) -> Vec<Action> {
+        let text = "The bridge restarted, so this code no longer works. Press Log in again for a new code.";
+        self.edit_login_replies(|| failure_card(LOGIN, text), now)
+    }
+
     fn edit_login_replies(&mut self, card: impl Fn() -> Card, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for (requester, pressed) in std::mem::take(&mut self.login_replies) {
