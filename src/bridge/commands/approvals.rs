@@ -180,8 +180,15 @@ impl Core {
                 response: Response::UpdateCard(failure_card("Approval", "This request ended.")),
             }];
         };
-        if self.moderation.approvals[&id].0.officer.asker.id == user {
+        let request = &self.moderation.approvals[&id].0;
+        if request.officer.asker.id == user {
             return refuse("Another officer or an admin must answer your request.");
+        }
+        if self.level_for(&roles, request.definition) < request.definition.level {
+            let name = request.definition.name;
+            return refuse(&format!(
+                "Your roles can't use /{name}, so another officer or an admin must answer this request."
+            ));
         }
         let (mut request, expires, post) = self
             .moderation

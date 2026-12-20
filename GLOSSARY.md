@@ -330,7 +330,7 @@ The most kicks, mutes, or bans that one officer can run through the bridge in th
 _Avoid_: Quota, rate limit, cooldown
 
 **Approval request**:
-An officer's kick, ban, or demotion, with /demote or with /setrank to a lower rank, that waits in the officer channel until another officer or an admin approves or denies it. The officer who asked cannot answer it, and it ends unanswered after 24 hours or when the bridge restarts. Admins choose on the Limits page which actions need approval. An admin's action needs none.
+An officer's kick, ban, or demotion, with /demote or with /setrank to a lower rank, that waits in the officer channel until another officer or an admin approves or denies it. The officer who asked cannot answer it, and neither can an officer whose roles have that command turned off, and it ends unanswered after 24 hours or when the bridge restarts. Admins choose on the Limits page which actions need approval. An admin's action needs none.
 _Avoid_: Vote, sign-off, second approval
 
 **Command permission**:

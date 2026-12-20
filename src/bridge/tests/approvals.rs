@@ -217,6 +217,38 @@ fn steve_entry(title: &str, reply: &str, color: u32, at: u64) -> Action {
 }
 
 #[test]
+fn an_officer_whose_roles_cannot_use_the_command_cannot_answer_its_request() {
+    let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
+    read_ranks(&mut core, now);
+    core.handle(officer_slash("demote", &["Steve"], "t1"), now);
+    core.permissions
+        .change(NonZeroU64::new(OFFICER_ROLE).unwrap(), |row| {
+            row.turned_off.push("demote".into());
+        });
+    for button in ["approve:600", "deny:600"] {
+        assert_eq!(
+            core.handle(press_by(button, SECOND_OFFICER, OFFICER_ROLE, "b1"), now),
+            [pressed(
+                "b1",
+                Response::PrivateCard(answer(
+                    "Approval",
+                    "Your roles can't use /demote, so another officer or an admin must answer this request.",
+                    RED
+                ))
+            )]
+        );
+    }
+    let later = guild_info_sent(&mut core, now);
+    assert_eq!(
+        sends(core.handle(
+            press_by("approve:600", SECOND_OFFICER, ADMIN_ROLE, "b2"),
+            later
+        )),
+        [Action::SendInGame("g demote Steve".into())]
+    );
+}
+
+#[test]
 fn a_denied_request_tells_the_officer_who_asked() {
     let (mut core, now) = ready_core_with((with_approval(), ranked_kept()));
     read_ranks(&mut core, now);
