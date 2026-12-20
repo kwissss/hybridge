@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::disabled::Feature;
+use super::member_list::Membership;
 use super::nicknames_page::NicknamePreview;
 use super::setting::{KEYS, Key};
 use super::sync_runs::{RunKind, SyncRun};
@@ -77,13 +78,11 @@ impl Core {
             .collect()
     }
 
-    // The members whom a list did not show lose their roles once no listed name is unknown.
+    // The members whom a list did not show lose their roles once the bridge knows that they are
+    // outside the guild.
     pub(super) fn sync_unlisted_links(&mut self) -> Vec<Action> {
-        if self.member_list.has_unknown() {
-            return Vec::new();
-        }
         let links: Vec<Link> = (self.links.all().iter())
-            .filter(|link| !self.member_list.has(link.uuid))
+            .filter(|link| self.membership(link.uuid) == Membership::Outside)
             .cloned()
             .collect();
         self.sync_links(&links, &[])
@@ -130,8 +129,9 @@ impl Core {
                 .into_iter()
                 .collect();
         }
-        let listed = self.listed(link.uuid) == Some(true);
-        let known = listed || self.member_list.outside(link.uuid);
+        let membership = self.membership(link.uuid);
+        let listed = membership == Membership::In;
+        let known = membership != Membership::Unknown;
         let rank = self.listed_rank(link.uuid).cloned();
         let sync = &self.settings;
         let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();

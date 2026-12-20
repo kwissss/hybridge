@@ -25,6 +25,19 @@ pub(super) enum ListWanted {
     Fresh,
     // A list read in the last minute.
     Recent,
+    // A list that tells of each player whether they are in the guild. A failed lookup of a
+    // listed name goes again only with a new list, and a lookup still on its way answers first.
+    Known,
+}
+
+// Whether a player is in the guild, as the member list shows it.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Membership {
+    In,
+    Outside,
+    // No list since the start, or a listed name whose lookup has not answered or failed, which
+    // can be this player's.
+    Unknown,
 }
 
 // What the member list tells the features that read it.
@@ -91,14 +104,22 @@ impl MemberList {
 
     // Pending names whose lookup has not answered or failed, which can be any player's. A name
     // that Mojang gives no player is an old name of a member who renamed, so it is nobody's now.
-    pub(super) fn has_unknown(&self) -> bool {
+    fn has_unknown(&self) -> bool {
         !self.finding.is_empty() || !self.failed.is_empty()
     }
 
     // Only a list without unknown names or a guild notification shows that a member is outside
     // the guild.
-    pub(super) fn outside(&self, uuid: PlayerUuid) -> bool {
-        self.known && !self.has(uuid) && (!self.has_unknown() || self.left.contains(&uuid))
+    fn membership(&self, uuid: PlayerUuid) -> Membership {
+        if !self.known {
+            Membership::Unknown
+        } else if self.has(uuid) {
+            Membership::In
+        } else if !self.has_unknown() || self.left.contains(&uuid) {
+            Membership::Outside
+        } else {
+            Membership::Unknown
+        }
     }
 }
 
@@ -153,6 +174,9 @@ impl Core {
         let read = match wanted {
             ListWanted::Fresh => true,
             ListWanted::Recent => list.read_at.is_none_or(|at| now - at >= RECENT),
+            ListWanted::Known => {
+                !list.known || (list.finding.is_empty() && !list.failed.is_empty())
+            }
         };
         if read && !list.reading {
             self.read_member_list();
@@ -371,9 +395,19 @@ impl Core {
         self.member_list.ranks.api(ranks);
     }
 
-    // None until the first full member list.
-    pub(super) fn listed(&self, uuid: PlayerUuid) -> Option<bool> {
-        self.member_list.known.then(|| self.member_list.has(uuid))
+    // A pending name is not the name that Mojang gave a player after the list was read, or that
+    // answer would have named it. Whatever Mojang answers for the pending name then, it is not
+    // this player's.
+    pub(super) fn membership(&self, uuid: PlayerUuid) -> Membership {
+        let list = &self.member_list;
+        match (list.membership(uuid), list.read_at) {
+            (Membership::Unknown, Some(read_at))
+                if self.directory.named_since(uuid, self.wall_time(read_at)) =>
+            {
+                Membership::Outside
+            }
+            (membership, _) => membership,
+        }
     }
 
     // The guild rank of a listed member, if known.

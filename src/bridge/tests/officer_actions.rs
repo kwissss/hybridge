@@ -207,7 +207,8 @@ fn the_kick_after_a_ban_leaves_the_kick_limit_to_the_next_kick() {
     );
 }
 
-// Steve is banned and outside the guild, and the bridge account is a member. Each row is a
+// Steve is banned and outside the guild, which the member list shows once Mojang has answered
+// for each listed name, and the bridge account is a member. Each row is a
 // command, Mojang's answer for a name that the directory does not know, the refusal, or none
 // for the invite that goes out without its checks, and the command in the audit entry, which
 // spells a found player as the directory does.
@@ -297,6 +298,9 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
             bans: vec![ban("griefing", None)],
             ..linked_officer()
         });
+        for listed in ["notch", "bob", "dave", "carl"] {
+            core.handle(super::no_player(listed), now);
+        }
         let title = match name {
             "ban" => "Ban",
             "invite" => "Invite",

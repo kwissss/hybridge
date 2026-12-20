@@ -5,6 +5,7 @@ use super::answer_style::plural;
 use super::calendar::{date, is_leap};
 use super::cards::GREEN;
 use super::discord_text::OutsideText;
+use super::member_list::Membership;
 use super::{Action, Card, Chat, Core, Part, PlayerUuid};
 
 // When a guild member joined the guild. The UUID keeps it across name changes.
@@ -70,7 +71,7 @@ impl Core {
     // dates that the bridge stored. A missed day stays missed. A member can leave while the
     // bridge is offline, so the check waits for the first member list.
     pub(super) fn anniversaries_tick(&mut self, now: Instant) -> Vec<Action> {
-        if !self.connections.ready() || !self.member_list_known() {
+        if !self.connections.ready() {
             return vec![];
         }
         let wall = self.wall_time(now);
@@ -83,7 +84,7 @@ impl Core {
             let (Some(years), Some(name), true) = (
                 years_today(joined.joined, today),
                 self.name_of(joined.uuid),
-                self.member_list.has(joined.uuid),
+                self.membership(joined.uuid) == Membership::In,
             ) else {
                 continue;
             };

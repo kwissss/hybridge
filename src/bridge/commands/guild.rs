@@ -14,6 +14,7 @@ use crate::bridge::directory::{Missing, Player};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::limits::DailyLimit;
+use crate::bridge::member_list::Membership;
 use crate::bridge::{Core, Settings, answer_style, durations, in_game};
 
 // Like a moderation command, a logout asks for a typed name first and leaves an audit entry.
@@ -272,10 +273,13 @@ pub(super) const COMMANDS: &[Definition] = &[
 // A member or a banned player would only waste the invite.
 fn invitable(core: &Core, player: &Player) -> Result<(), String> {
     let Player { uuid, name } = player;
-    // Without a member list, a member's last seen time shows that they are in the guild.
-    let member = core
-        .listed(*uuid)
-        .unwrap_or_else(|| core.last_seen.has(*uuid));
+    let member = match core.membership(*uuid) {
+        Membership::In => true,
+        Membership::Outside => false,
+        // Without the member list's answer, a member's last seen time shows that they are in
+        // the guild.
+        Membership::Unknown => core.last_seen.has(*uuid),
+    };
     if member {
         return Err(already_member(name));
     }
@@ -294,9 +298,9 @@ fn invitable(core: &Core, player: &Player) -> Result<(), String> {
 
 // Before the first member list, the rank limit waits for it, and this check runs again then.
 fn in_guild(core: &Core, player: &Player) -> Result<(), String> {
-    match core.listed(player.uuid) {
-        Some(false) => Err(format!("{} is not in the guild.", player.name)),
-        _ => Ok(()),
+    match core.membership(player.uuid) {
+        Membership::Outside => Err(format!("{} is not in the guild.", player.name)),
+        Membership::In | Membership::Unknown => Ok(()),
     }
 }
 
