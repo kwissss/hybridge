@@ -1,6 +1,7 @@
 use super::auto_links::{directory_knows, uuid_for};
+use super::head_emojis::listed as listed_emojis;
 use super::members_page::{feed, list_of, listed};
-use super::panel::{PANEL, member_press};
+use super::panel::{PANEL, member_press, text};
 use super::*;
 use crate::bridge::auto_ranks::RankRule;
 use crate::bridge::components::{COMPONENTS, component_count};
@@ -99,21 +100,37 @@ fn questions(actions: &[Action]) -> Vec<(String, String)> {
         .collect()
 }
 
-// The pages over Discord's limit, with their components.
+// Discord's limit for the text of a message with layout components.
+const TEXT: usize = 4000;
+
+// Every mark uploaded under a 19-digit ID, as long as Discord's IDs get, so each page shows its
+// marks at their longest.
+fn long_marks(core: &mut Core, now: Instant) {
+    let marks: Vec<(&str, u64)> = Mark::ALL
+        .iter()
+        .zip(1_200_000_000_000_000_000..)
+        .map(|(mark, id)| (mark.name(), id))
+        .collect();
+    core.handle(listed_emojis(&marks), now);
+}
+
+// The pages over Discord's limits, with their components and the characters of their text.
 fn over_the_limit(core: &mut Core, now: Instant, roles: &[u64], manager: bool) -> Vec<String> {
     drawn(core, now, roles, manager)
         .into_iter()
         .filter_map(|(name, panel)| {
             let count = component_count(&panel);
-            (count > COMPONENTS).then(|| format!("{name}: {count}"))
+            let length = text(&panel).chars().count();
+            (count > COMPONENTS || length > TEXT).then(|| format!("{name}: {count}, {length}"))
         })
         .collect()
 }
 
 #[test]
-fn a_fresh_install_draws_every_page_within_discords_component_limit() {
+fn a_fresh_install_draws_every_page_within_discords_limits() {
     let mut core = core_from(Settings::default());
     let now = Instant::now();
+    long_marks(&mut core, now);
     with_icon(&mut core, now);
     assert_eq!(
         over_the_limit(&mut core, now, &[], true),
@@ -209,8 +226,9 @@ fn read_many_ranks(core: &mut Core, now: Instant) {
 }
 
 #[test]
-fn a_configured_bridge_draws_every_page_within_discords_component_limit() {
+fn a_configured_bridge_draws_every_page_within_discords_limits() {
     let (mut core, now) = settled_core_with(configured());
+    long_marks(&mut core, now);
     read_many_ranks(&mut core, now);
     with_icon(&mut core, now);
     assert_eq!(
@@ -340,7 +358,7 @@ fn every_page_fits_in_the_area_choices_of_config() {
 // Each Discord feature lacks its permission, and Hypixel refused the bridge account Invite
 // members, while the waitlist works and has a queue longer than the page.
 #[test]
-fn a_bridge_with_disabled_features_draws_every_page_within_discords_component_limit() {
+fn a_bridge_with_disabled_features_draws_every_page_within_discords_limits() {
     let (settings, mut kept) = configured();
     let settings = settings
         .with_chat_look(ChatLook::AsPlayer)
@@ -348,6 +366,7 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_component_li
         .with_waitlist_channel(None);
     kept.links = vec![super::auto_links::link(8, "Steve")];
     let (mut core, now) = settled_core_with((settings, kept));
+    long_marks(&mut core, now);
     read_many_ranks(&mut core, now);
     // A closed waitlist lets auto-accept take the request.
     let asked = super::auto_accept::steve_requests(&mut core, now);
