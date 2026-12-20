@@ -138,6 +138,7 @@ pub(super) fn ranked_kept() -> Kept {
         role_permissions: vec![RolePermissions {
             role: NonZeroU64::new(OFFICER_ROLE).unwrap(),
             commands: Vec::new(),
+            turned_off: Vec::new(),
             rank_ceiling: Some("Officer".into()),
         }],
         ..Kept::default()

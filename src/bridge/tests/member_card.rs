@@ -333,6 +333,7 @@ fn a_role_with_a_command_permission_turns_on_that_button() {
         vec![RolePermissions {
             role: NonZeroU64::new(KICKER_ROLE).unwrap(),
             commands: vec!["kick".into()],
+            turned_off: Vec::new(),
             rank_ceiling: None,
         }],
     );
@@ -508,6 +509,7 @@ fn the_line_under_the_buttons_gives_each_reason_once() {
         vec![RolePermissions {
             role: NonZeroU64::new(KICKER_ROLE).unwrap(),
             commands: vec!["kick".into()],
+            turned_off: Vec::new(),
             rank_ceiling: None,
         }],
     );
@@ -520,6 +522,27 @@ fn the_line_under_the_buttons_gives_each_reason_once() {
             Some(
                 "-# You need an officer role for the grey buttons. Their rank is too high for the bridge account."
             )
+        )
+    );
+}
+
+#[test]
+fn an_officer_role_with_a_command_turned_off_greys_out_that_button() {
+    let (mut core, later) = page_open_with(
+        Vec::new(),
+        vec![RolePermissions {
+            role: NonZeroU64::new(OFFICER_ROLE).unwrap(),
+            commands: Vec::new(),
+            turned_off: vec!["kick".into()],
+            rank_ceiling: None,
+        }],
+    );
+    let card = card_picked(&mut core, ALEX.as_str(), &[OFFICER_ROLE], later);
+    assert_eq!(
+        grey(&card),
+        (
+            vec!["Kick"],
+            Some("-# Your roles can't use the grey buttons.")
         )
     );
 }
