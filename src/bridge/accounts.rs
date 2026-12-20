@@ -9,9 +9,7 @@ use super::link_codes::LinkCode;
 use super::lookups::Asking;
 use super::profile_links::ProfileLink;
 use super::shown_name::ShownName;
-use super::{
-    Action, Button, Card, CommandAnswer, Core, Interaction, Part, PlayerUuid, Requester, Response,
-};
+use super::{Action, Button, Card, CommandAnswer, Core, Part, PlayerUuid, Requester};
 
 // A Discord member paired with a Minecraft account.
 #[derive(Debug, Clone, PartialEq)]
@@ -31,11 +29,11 @@ pub struct Links {
 }
 
 pub(super) enum LinkFinding {
-    // A /forcelink, whose reply was deferred.
+    // A /forcelink.
     Force {
         admin: NonZeroU64,
         member: NonZeroU64,
-        interaction: Interaction,
+        requester: Requester,
     },
     // An unlink by player name.
     Unlink(Requester),
@@ -154,27 +152,20 @@ impl Core {
         admin: NonZeroU64,
         member: NonZeroU64,
         player: String,
-        interaction: Interaction,
+        requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
         let title = commands::link::FORCELINK.title;
         if !commands::valid_player_name(&player) {
-            return vec![Action::Respond {
-                interaction,
-                response: Response::PrivateCard(commands::failure_card(
-                    title,
-                    "That is not a valid player name.",
-                )),
-            }];
+            let card = commands::failure_card(title, "That is not a valid player name.");
+            return self.answer(requester, CommandAnswer::on_discord(card).private(), now);
         }
-        let mut actions = vec![Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::Deferred { ephemeral: true },
-        }];
+        let (wait, requester) = requester.waits(true);
+        let mut actions: Vec<Action> = wait.into_iter().collect();
         let finding = LinkFinding::Force {
             admin,
             member,
-            interaction,
+            requester,
         };
         self.links.finding.push(&player, finding);
         actions.extend(self.find_uuid(&player, now));
@@ -186,17 +177,16 @@ impl Core {
         &mut self,
         admin: NonZeroU64,
         member: NonZeroU64,
-        interaction: Interaction,
+        requester: Requester,
         found: Result<Player, Unknown>,
+        now: Instant,
     ) -> Vec<Action> {
         let title = commands::link::FORCELINK.title;
         let Player { uuid, name: player } = match found {
             Ok(player) => player,
             Err(unknown) => {
-                return vec![Action::EditResponse {
-                    interaction,
-                    card: commands::failure_card(title, &unknown.text().to_string()),
-                }];
+                let card = commands::failure_card(title, &unknown.text().to_string());
+                return self.answer(requester, CommandAnswer::on_discord(card).private(), now);
             }
         };
         let before = self.links.of_discord(member).cloned();
@@ -219,11 +209,9 @@ impl Core {
                 self.link_name(old)
             ));
         }
-        let mut actions = vec![
-            Action::EditResponse {
-                interaction,
-                card: Card::titled(title, &text, GREEN),
-            },
+        let answer = CommandAnswer::on_discord(Card::titled(title, &text, GREEN)).private();
+        let mut actions = self.answer(requester, answer, now);
+        actions.extend([
             self.save_links(),
             Action::audit(commands::audit_entry(
                 title,
@@ -232,7 +220,7 @@ impl Core {
                 &text,
                 GREEN,
             )),
-        ];
+        ]);
         actions.extend(self.relinked(&replaced, &link));
         actions
     }
@@ -243,26 +231,20 @@ impl Core {
         member: NonZeroU64,
         level: Level,
         player: Option<String>,
-        interaction: Interaction,
+        requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
-        let respond = |text: &str, color| Action::Respond {
-            interaction: interaction.clone(),
-            response: Response::PrivateCard(Card::titled(
-                commands::link::UNLINK.title,
-                text,
-                color,
-            )),
+        let answer = |text: &str, color| {
+            let card = Card::titled(commands::link::UNLINK.title, text, color);
+            CommandAnswer::on_discord(card).private()
         };
         let link = match player {
             Some(_) if level < Level::Admin => {
-                return vec![respond(
-                    "Only admins can unlink another member.",
-                    super::cards::RED,
-                )];
+                let refused = answer("Only admins can unlink another member.", super::cards::RED);
+                return self.answer(requester, refused, now);
             }
             Some(player) => {
-                let (wait, requester) = Requester::slash(interaction, None).waits(true);
+                let (wait, requester) = requester.waits(true);
                 self.links
                     .finding
                     .push(&player, LinkFinding::Unlink(requester));
@@ -273,12 +255,14 @@ impl Core {
             None => self.links.of_discord(member).cloned(),
         };
         let Some(link) = link else {
-            return vec![respond("There is no such link.", super::cards::RED)];
+            let refused = answer("There is no such link.", super::cards::RED);
+            return self.answer(requester, refused, now);
         };
-        let mut actions = vec![respond(
+        let removed = answer(
             &format!("The link to {} is removed.", self.link_name(&link)),
             GREEN,
-        )];
+        );
+        let mut actions = self.answer(requester, removed, now);
         actions.extend(self.remove_link(&link));
         actions
     }

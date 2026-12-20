@@ -275,7 +275,7 @@ An action that a member invokes by name, either in guild chat or in the Discord 
 _Avoid_: Bot command
 
 **Command answer**:
-What a command shows whoever ran it, in two forms with the same facts: one line in the game, and a card on Discord. A player in guild chat or officer chat gets the line in that chat, and the bridge channel shows it as the game does. A member with the prefix in a bridge channel gets the line in the paired chat. A slash command gets the card, and from a bridge channel the paired chat gets the line too. A list that the game never gets, such as the /online list, reaches a player in the game as a card in the guild channel, and a member with the prefix as a reply to the message. A private answer shows the card only to the member, and puts no line in the paired chat. In the code, the `Requester` sends a `CommandAnswer`.
+What a command shows whoever ran it, in two forms with the same facts: one line in the game, and a card on Discord. A player in guild chat or officer chat gets the line in that chat, and the bridge channel shows it as the game does. A member with the prefix in a bridge channel gets the line in the paired chat. A slash command gets the card, and from a bridge channel the paired chat gets the line too. A list that the game never gets, such as the /online list, reaches a player in the game as a card in the guild channel, and a member with the prefix as a reply to the message. A button that does what a command does, such as Unlink under the link hint, gets the card as a slash command does. A private answer shows the card only to the member, and puts no line in the paired chat. In the code, the `Requester` sends a `CommandAnswer`.
 _Avoid_: Command result
 
 **Alias**:

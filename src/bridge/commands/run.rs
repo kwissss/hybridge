@@ -40,13 +40,10 @@ impl Core {
         match &definition.run {
             Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(self, invocation, now),
             // Queries are slash commands only, because their output spans many lines.
-            Run::Query(_) => match invocation.requester.into_interaction() {
-                Some(interaction) => {
-                    let argument = invocation.arguments.into_iter().next();
-                    self.start_query(definition, argument, interaction)
-                }
-                None => vec![],
-            },
+            Run::Query(_) => {
+                let argument = invocation.arguments.into_iter().next();
+                self.start_query(definition, argument, invocation.requester, now)
+            }
             // Officer actions start on Discord, which names the officer.
             Run::Guild(_) | Run::Officer(_) => {
                 let prefix = self.settings.command_prefix();

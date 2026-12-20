@@ -8,7 +8,7 @@ use super::cards::{GREEN, YELLOW};
 use super::commands;
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::{Action, Card, CommandAnswer, Core, Interaction, Requester, Response};
+use super::{Action, Card, CommandAnswer, Core, Requester};
 
 // A link code works once, and only for this long.
 const CODE_LIFETIME: Duration = Duration::from_secs(600);
@@ -17,8 +17,8 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 pub(super) struct LinkCode {
     member: NonZeroU64,
-    // The member's /link reply.
-    interaction: Interaction,
+    // Whose answer the use of the code replaces.
+    requester: Requester,
     expires: Instant,
 }
 
@@ -48,17 +48,13 @@ impl Core {
     pub(super) fn start_link(
         &mut self,
         member: NonZeroU64,
-        interaction: Interaction,
+        requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
         self.links.codes.retain(|_, code| now < code.expires);
-        let code = code_from(&interaction.token);
-        let waiting = LinkCode {
-            member,
-            interaction: interaction.clone(),
-            expires: now + CODE_LIFETIME,
+        let Some(code) = requester.token().map(code_from) else {
+            return vec![];
         };
-        self.links.codes.insert(code.clone(), waiting);
         let prefix = self.settings.command_prefix();
         // A code from a linked member switches their link to another account.
         let text = match self.links.of_discord(member) {
@@ -71,14 +67,16 @@ impl Core {
                 self.outside_guild_way()
             ),
         };
-        vec![Action::Respond {
-            interaction,
-            response: Response::PrivateCard(Card::titled(
-                commands::link::LINK.title,
-                &text,
-                YELLOW,
-            )),
-        }]
+        let card = Card::titled(commands::link::LINK.title, &text, YELLOW);
+        let answer = CommandAnswer::on_discord(card).private();
+        let (actions, requester) = self.answer_kept(requester, answer, now);
+        let waiting = LinkCode {
+            member,
+            requester,
+            expires: now + CODE_LIFETIME,
+        };
+        self.links.codes.insert(code, waiting);
+        actions
     }
 
     // The sender of the guild chat line owns the Minecraft account, so the code links it.
@@ -91,7 +89,7 @@ impl Core {
     ) -> Vec<Action> {
         let Some(LinkCode {
             member,
-            interaction,
+            requester: waiting,
             ..
         }) = self.links.take_code(code, now)
         else {
@@ -115,14 +113,12 @@ impl Core {
         let line = format!("{} is now linked to Discord.", player.plain());
         let mut actions = self.answer(requester, CommandAnswer::in_game(line), now);
         actions.extend(self.relinked(&replaced, &link));
-        actions.push(Action::EditResponse {
-            interaction,
-            card: Card::titled(
-                commands::link::LINK.title,
-                &format!("You are linked to {player}."),
-                GREEN,
-            ),
-        });
+        let card = Card::titled(
+            commands::link::LINK.title,
+            &format!("You are linked to {player}."),
+            GREEN,
+        );
+        actions.extend(self.answer(waiting, CommandAnswer::on_discord(card).private(), now));
         actions.push(self.save_links());
         actions
     }
@@ -133,11 +129,15 @@ impl Core {
         code: &str,
         text: &OutsideText,
         now: Instant,
-    ) -> Option<Action> {
-        let interaction = self.links.take_code(code, now)?.interaction;
-        Some(Action::EditResponse {
-            interaction,
-            card: commands::failure_card(commands::link::LINK.title, &text.to_string()),
-        })
+    ) -> Vec<Action> {
+        let Some(waiting) = self.links.take_code(code, now) else {
+            return vec![];
+        };
+        let card = commands::failure_card(commands::link::LINK.title, &text.to_string());
+        self.answer(
+            waiting.requester,
+            CommandAnswer::on_discord(card).private(),
+            now,
+        )
     }
 }

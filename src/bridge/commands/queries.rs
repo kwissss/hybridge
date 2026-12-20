@@ -8,7 +8,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_info::INFO_LINE;
 use crate::bridge::guild_reads::{Answer, GuildRead};
 use crate::bridge::runner::NO_ANSWER;
-use crate::bridge::{Action, Card, Core, Interaction, Response};
+use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 const fn query(
     name: &'static str,
@@ -98,7 +98,12 @@ struct MemberQuery {
     line: String,
     // The line without the player, such as `g member`.
     kind: &'static str,
-    interaction: Interaction,
+    requester: Requester,
+}
+
+// Officers' queries can show the guild's internals, so only they see them.
+fn private(definition: &Definition) -> bool {
+    definition.level != Level::Everyone
 }
 
 impl GuildRead for MemberQuery {
@@ -114,7 +119,7 @@ impl GuildRead for MemberQuery {
         self: Box<Self>,
         core: &mut Core,
         answer: Option<Answer>,
-        _: Instant,
+        now: Instant,
     ) -> Vec<Action> {
         let card = match answer {
             Some(answer) => {
@@ -126,10 +131,11 @@ impl GuildRead for MemberQuery {
             }
             None => Card::titled(self.definition.title, NO_ANSWER, YELLOW),
         };
-        vec![Action::EditResponse {
-            interaction: self.interaction,
-            card,
-        }]
+        let mut answer = CommandAnswer::on_discord(card);
+        if private(self.definition) {
+            answer = answer.private();
+        }
+        core.answer(self.requester, answer, now)
     }
 }
 
@@ -157,16 +163,14 @@ impl Core {
         &mut self,
         definition: &'static Definition,
         argument: Option<String>,
-        interaction: Interaction,
+        requester: Requester,
+        now: Instant,
     ) -> Vec<Action> {
-        let refuse = |text: &str| {
-            vec![Action::Respond {
-                interaction: interaction.clone(),
-                response: Response::PrivateCard(commands::failure_card(definition.title, text)),
-            }]
+        let refused = |text: &str| {
+            CommandAnswer::on_discord(commands::failure_card(definition.title, text)).private()
         };
         if !self.connections.minecraft() {
-            return refuse(NOT_CONNECTED);
+            return self.answer(requester, refused(NOT_CONNECTED), now);
         }
         let Run::Query(Query { line: base, learn }) = definition.run else {
             return vec![];
@@ -177,23 +181,18 @@ impl Core {
             let player = argument.unwrap_or_default();
             // The name goes into a guild command, so a space would add arguments.
             if !commands::valid_player_name(&player) {
-                return refuse("That is not a valid player name.");
+                return self.answer(requester, refused("That is not a valid player name."), now);
             }
             format!("{base} {player}")
         };
+        let (wait, requester) = requester.waits(private(definition));
         self.read_in_game(MemberQuery {
             definition,
             learn,
             line,
             kind: base,
-            interaction: interaction.clone(),
+            requester,
         });
-        // Officers' queries can show the guild's internals, so only they see them.
-        vec![Action::Respond {
-            interaction,
-            response: Response::Deferred {
-                ephemeral: definition.level != Level::Everyone,
-            },
-        }]
+        wait.into_iter().collect()
     }
 }

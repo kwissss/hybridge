@@ -10,7 +10,7 @@ use super::join_cards::accept_button;
 use super::offers::offer_button;
 use super::panel::is_panel_control;
 use super::waitlist::sign_up_button;
-use super::{Action, Core, Event, Interaction, Press, Response};
+use super::{Action, Core, Event, Interaction, Press, Requester, Response};
 
 // The panel and each feature read the IDs of their own controls and forms, so the router asks
 // the panel first and then each feature in turn.
@@ -30,10 +30,11 @@ impl Core {
             return refusal;
         }
         if id == LINK_CODE_BUTTON {
-            return self.start_link(press.user, press.interaction, now);
+            return self.start_link(press.user, Requester::press(press.interaction), now);
         }
         if id == UNLINK_BUTTON {
-            return self.unlink(press.user, Level::Everyone, None, press.interaction, now);
+            let requester = Requester::press(press.interaction);
+            return self.unlink(press.user, Level::Everyone, None, requester, now);
         }
         if let Some(member) = notice_button(&id) {
             return self.notice_unlink_pressed(press, member, now);
