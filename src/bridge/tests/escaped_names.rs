@@ -176,6 +176,18 @@ fn the_alert_of_a_reconnect_escapes_the_bridge_accounts_name() {
     assert!(actions.contains(&alert(text, GREEN)), "{actions:?}");
 }
 
+#[test]
+fn the_alert_of_an_account_outside_a_guild_escapes_the_bridge_accounts_name() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(account_login("some_name_here"), now);
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(Event::Connected(Side::Minecraft), now);
+    let actions = core.handle(line(account_leaves::LEFT), now);
+    let text = "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite some\\_name\\_here to your guild in the game, or run /join <guild>. Hypixel says: You left the guild!";
+    assert!(actions.contains(&alert(text, RED)), "{actions:?}");
+}
+
 // Steve (8), whose name is _Steve_K_, and Alex (9) wait, and the guild has one free slot.
 fn steve_k_offered() -> (Core, Instant, Vec<Action>) {
     let (settings, mut kept) = queued(&[8, 9]);

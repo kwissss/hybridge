@@ -8,6 +8,7 @@ use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
 use super::commands::{Definition, ModerationCommand, Run, bans, guild};
 use super::components::BUTTONS_IN_A_ROW;
 use super::disabled::{WHO_GRANTS_IT, WHO_GRANTS_THEM};
+use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_ranks::GUILD_MASTER;
 use super::last_seen::Presence;
@@ -165,7 +166,8 @@ fn ban_text(ban: &Ban) -> String {
     };
     format!(
         "🚫 **Banned**, {ends}\n-# {} · by <@{}>",
-        ban.reason, ban.officer
+        OutsideText::from(&ban.reason),
+        ban.officer
     )
 }
 
@@ -210,7 +212,7 @@ impl Core {
         if let Some(notice) = facts.away {
             lines.push(format!("Away until <t:{}:f>", unix(notice.until)));
             if !notice.reason.is_empty() {
-                lines.push(format!("-# {}", notice.reason));
+                lines.push(format!("-# {}", OutsideText::from(&notice.reason)));
             }
         }
         let ban_line = self.bans.of(uuid).map_or("Not banned".into(), ban_text);

@@ -4,6 +4,7 @@ use super::{Definition, GUILD_MEMBER, Level, Query, Run};
 use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_info::INFO_LINE;
 use crate::bridge::guild_reads::{Answer, GuildRead};
 use crate::bridge::runner::NO_ANSWER;
@@ -129,7 +130,7 @@ impl GuildRead for MemberQuery {
 fn shown(lines: &[&str]) -> String {
     match lines {
         [] => "Hypixel showed nothing.".to_string(),
-        [line] => (*line).to_string(),
+        [line] => OutsideText::from(*line).to_string(),
         _ => {
             let mut text = lines.join("\n");
             if text.len() > MAX_OUTPUT {

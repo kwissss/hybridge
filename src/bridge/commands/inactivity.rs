@@ -1,7 +1,8 @@
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run, failure_card};
-use crate::bridge::cards::{GREEN, escaped};
+use crate::bridge::cards::GREEN;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::inactivity::{LONGEST_REASON, NoticeChange};
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Link, Requester, durations};
 
@@ -98,7 +99,7 @@ fn answer(
             changed.actions,
         ),
         Err(text) => {
-            let card = failure_card(title, &escaped(&text));
+            let card = failure_card(title, &OutsideText::from(&text).to_string());
             (CommandAnswer::new(text, card), Vec::new())
         }
     };

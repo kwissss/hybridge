@@ -262,7 +262,7 @@ impl Core {
                 .collect();
             blocks.push(Block::Select(Select::Roles {
                 id: Control::Rank(rank.name.clone()).id(panel),
-                placeholder: format!("Role for {}", rank.name),
+                placeholder: format!("Role for {}", rank.name.as_str()),
                 selected,
                 max: 1,
             }));

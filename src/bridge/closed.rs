@@ -1,3 +1,4 @@
+use super::discord_text::OutsideText;
 use super::{Action, Core, RED, alert};
 
 // Hypixel's reasons for a disconnect after which a new login cannot work, with the alert.
@@ -41,7 +42,10 @@ pub fn stop_reason(reason: &str) -> Option<&'static str> {
 impl Core {
     pub(super) fn closed(&self, reason: &str) -> Vec<Action> {
         let mut actions = vec![Action::alert(alert(
-            format!("Hypixel closed the connection: {reason}"),
+            format!(
+                "Hypixel closed the connection: {}",
+                OutsideText::from(reason)
+            ),
             RED,
         ))];
         if let Some(stop) = stop_reason(reason) {

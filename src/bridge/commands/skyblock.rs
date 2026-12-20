@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 use super::{Argument, Definition, Invocation, Kind, Level, PLAYER, Run};
 use crate::bridge::Card;
 use crate::bridge::answer_style::thousands;
-use crate::bridge::cards::{GREEN, escaped};
+use crate::bridge::cards::GREEN;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::Lookup;
 use crate::bridge::lookup_answers::MemberProfile;
 use crate::bridge::{Action, Core};
@@ -235,7 +236,7 @@ fn level_list(levels: &[(&str, usize)]) -> (String, Vec<(String, String)>) {
 
 fn profile_card(profile: &MemberProfile, mut facts: Vec<(String, String)>) -> Card {
     facts.push(("Profile".into(), profile.profile.clone()));
-    let title = format!("**{}**", escaped(&profile.player));
+    let title = format!("**{}**", OutsideText::from(&profile.player));
     Card::in_depth(GREEN, Some(profile.uuid), vec![title], Vec::new()).with_facts(facts)
 }
 

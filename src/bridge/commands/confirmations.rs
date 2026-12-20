@@ -2,9 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::guild;
-use crate::bridge::cards::{GREEN, RED, YELLOW, escaped};
+use crate::bridge::cards::{GREEN, RED, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::officer_actions::OfficerAction;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::{Action, Button, Card, Core, Press, Response};
@@ -179,7 +180,7 @@ impl Core {
             let text = format!(
                 "That is not the {}. Type **{}** to {}.",
                 check.wrong,
-                escaped(&request.player),
+                OutsideText::from(&request.player),
                 check.action
             );
             let refused = refuse(self, &text);
@@ -205,7 +206,7 @@ impl Core {
         self.bridge_account.logged_out();
         let text = format!(
             "Logging out **{}**. The login link follows here and in the log channel.",
-            escaped(&request.player)
+            OutsideText::from(&request.player)
         );
         let card = Card::titled(request.definition.title, &text, YELLOW);
         let (answer, reply) = self.answer_in_place(reply, card);

@@ -3,7 +3,8 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde_json::Value;
 
-use super::cards::{GREEN, RED, YELLOW, alert, escaped};
+use super::cards::{GREEN, RED, YELLOW, alert};
+use super::discord_text::OutsideText;
 use super::fetch_queue::{ApiResponse, Fetch, Fetched};
 use super::{Action, Card, Chat, Core, Part};
 
@@ -172,9 +173,9 @@ impl Core {
         for update in new {
             let section = format!(
                 "### {}\n**{}** · {}\n-# Hypixel status · [View the incident]({STATUS_PAGE}/incidents/{})",
-                escaped(update.name),
+                OutsideText::from(update.name),
                 update.status.shown(),
-                escaped(update.body),
+                OutsideText::from(update.body),
                 update.incident,
             );
             actions.extend(self.post_news(alert(section, update.status.color())));
@@ -206,7 +207,7 @@ impl Core {
         }
         let section = format!(
             "### SkyBlock was updated to {}\nServers may restart.",
-            escaped(version)
+            OutsideText::from(version)
         );
         actions.extend(self.post_news(alert(section, GREEN)));
         let line = format!("SkyBlock was updated to {version}. Servers may restart.");

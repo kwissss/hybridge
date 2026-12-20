@@ -2,11 +2,12 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::cards::{RED, alert, chat_line_head, escaped, unix};
+use super::cards::{RED, alert, chat_line_head, unix};
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, Look, Shape};
 use super::directory::valid_player_name;
 use super::disabled::Feature;
+use super::discord_text::OutsideText;
 use super::head_emojis::HEAD_GAP;
 use super::posts::Owner;
 use super::{Action, Card, Chat, ChatLook, Core, MessageRef, PlayerUuid, Post, Relayed};
@@ -156,7 +157,7 @@ impl LinePost {
     }
 
     fn title(&self) -> String {
-        format!("**{}**", escaped(&self.look.name(&self.author)))
+        format!("**{}**", OutsideText::from(self.look.name(&self.author)))
     }
 
     // The small line under a card's lines, such as "-# SWEAT · <t:1700000000:t>".
@@ -164,8 +165,12 @@ impl LinePost {
         let Shape::Card { time: timed, .. } = self.look.shape else {
             return None;
         };
-        let tag = self.look.tag(&self.author).map(escaped);
-        let parts: Vec<String> = tag.into_iter().chain(timed.then(|| time.into())).collect();
+        let tag = self.look.tag(&self.author).map(OutsideText::from);
+        let parts: Vec<String> = tag
+            .map(|tag| tag.to_string())
+            .into_iter()
+            .chain(timed.then(|| time.into()))
+            .collect();
         (!parts.is_empty()).then(|| format!("-# {}", parts.join(" · ")))
     }
 

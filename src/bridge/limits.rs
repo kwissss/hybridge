@@ -4,6 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::answer_style::plural;
 use super::cards::{RED, alert, unix};
 use super::commands::Definition;
+use super::discord_text::OutsideText;
 use super::{Action, Core, Part};
 
 const WINDOW: Duration = Duration::from_secs(24 * 3600);
@@ -74,7 +75,7 @@ impl Core {
         &self,
         officer: NonZeroU64,
         limit: Option<DailyLimit>,
-        command: &str,
+        command: &OutsideText,
         now: Instant,
     ) -> Option<(String, Action)> {
         let limit = limit?;

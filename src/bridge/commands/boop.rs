@@ -1,7 +1,6 @@
 use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, PLAYER, Run, valid_player_name};
-use crate::bridge::cards::escaped;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::runner::{Outcome, Owner, Reader};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
@@ -91,7 +90,11 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let (text, color) = outcome.reply();
-        let card = Card::titled(BOOP.title, &escaped(&text), color);
-        self.answer(requester, CommandAnswer::new(text, card), now)
+        let card = Card::titled(BOOP.title, &text.to_string(), color);
+        self.answer(
+            requester,
+            CommandAnswer::new(text.plain().into(), card),
+            now,
+        )
     }
 }

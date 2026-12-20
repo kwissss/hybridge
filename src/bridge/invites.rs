@@ -3,7 +3,8 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::audit_entries::moderation_entry;
-use super::cards::escaped;
+use super::discord_text::OutsideText;
+
 use super::commands::guild;
 use super::directory::Player;
 use super::officer_actions::{Lookup, OfficerAction, Work};
@@ -113,7 +114,7 @@ impl Core {
         now: Instant,
     ) -> Option<(Option<SentInvite>, Action)> {
         let invite = self.invites.sent.remove(&player.uuid)?;
-        let (uuid, player) = (player.uuid, player.name.as_str());
+        let (uuid, player) = (player.uuid, player.name.plain());
         if now >= invite.until {
             return Some((None, self.save_invites(now)));
         }
@@ -145,15 +146,18 @@ pub(super) fn invite_rank_audit(
         true => "Rank changed",
         false => {
             reply = format!(
-                "{reply} {player} keeps the guild's default rank. Give {rank} with /setrank."
-            );
+                "{} {player} keeps the guild's default rank. Give {} with /setrank.",
+                reply.plain(),
+                rank.as_str()
+            )
+            .into();
             guild::SETRANK.title
         }
     };
     let facts = [
-        ("Player", escaped(&player)),
+        ("Player", OutsideText::from(&player).to_string()),
         ("Invited by", format!("<@{officer}>")),
         ("Rank", rank.to_string()),
     ];
-    moderation_entry(title, &escaped(&reply), color, Some(uuid), &facts)
+    moderation_entry(title, &reply.to_string(), color, Some(uuid), &facts)
 }

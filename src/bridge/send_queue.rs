@@ -244,7 +244,11 @@ impl Core {
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
-        let account = self.bridge_account.name().unwrap_or_default().to_string();
+        let account = self
+            .bridge_account
+            .name()
+            .map(|name| name.plain().to_string())
+            .unwrap_or_default();
         let lookup = self
             .bridge_account
             .uuid()

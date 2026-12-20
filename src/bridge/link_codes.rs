@@ -4,9 +4,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::accounts::{Link, Links};
-use super::cards::{GREEN, YELLOW, escaped};
+use super::cards::{GREEN, YELLOW};
 use super::commands;
 use super::directory::Player;
+use super::discord_text::OutsideText;
 use super::{Action, Card, CommandAnswer, Core, Interaction, Requester, Response};
 
 // A link code works once, and only for this long.
@@ -111,14 +112,14 @@ impl Core {
             uuid,
         };
         let replaced = self.links.set(link.clone());
-        let line = format!("{player} is now linked to Discord.");
+        let line = format!("{} is now linked to Discord.", player.plain());
         let mut actions = self.answer(requester, CommandAnswer::in_game(line), now);
         actions.extend(self.relinked(&replaced, &link));
         actions.push(Action::EditResponse {
             interaction,
             card: Card::titled(
                 commands::link::LINK.title,
-                &format!("You are linked to {}.", escaped(&player)),
+                &format!("You are linked to {player}."),
                 GREEN,
             ),
         });
@@ -130,13 +131,13 @@ impl Core {
     pub(super) fn link_code_unknown(
         &mut self,
         code: &str,
-        text: &str,
+        text: &OutsideText,
         now: Instant,
     ) -> Option<Action> {
         let interaction = self.links.take_code(code, now)?.interaction;
         Some(Action::EditResponse {
             interaction,
-            card: commands::failure_card(commands::link::LINK.title, &escaped(text)),
+            card: commands::failure_card(commands::link::LINK.title, &text.to_string()),
         })
     }
 }

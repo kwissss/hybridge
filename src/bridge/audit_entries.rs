@@ -1,8 +1,9 @@
 use std::time::SystemTime;
 
-use super::cards::{GREEN, escaped, unix};
+use super::cards::{GREEN, unix};
 use super::commands::approvals::Approval;
 use super::commands::{audit_entry, guild};
+use super::discord_text::OutsideText;
 use super::officer_actions::{OfficerAction, Work};
 use super::runner::Outcome;
 use super::{Action, Card, CardHead, PlayerUuid};
@@ -31,8 +32,11 @@ pub(super) fn own_entry(
 ) -> Action {
     let (reply, color) = outcome.reply();
     let title = if color == GREEN { titles.1 } else { titles.0 };
-    let facts = [("Player", escaped(player)), ("Reason", reason)];
-    moderation_entry(title, &escaped(&reply), color, uuid, &facts)
+    let facts = [
+        ("Player", OutsideText::from(player).to_string()),
+        ("Reason", reason),
+    ];
+    moderation_entry(title, &reply.to_string(), color, uuid, &facts)
 }
 
 impl OfficerAction {
@@ -50,7 +54,7 @@ impl OfficerAction {
             let card = audit_entry(
                 self.definition.title,
                 self.officer.asker.id,
-                &self.command,
+                &self.command.to_string(),
                 reply,
                 color,
             );
@@ -63,14 +67,14 @@ impl OfficerAction {
         };
         let mut facts = match &self.invitation {
             Some(invitation) => vec![
-                ("Inviter", escaped(&invitation.inviter)),
-                ("Guild", escaped(&invitation.guild)),
+                ("Inviter", invitation.inviter.to_string()),
+                ("Guild", invitation.guild.to_string()),
             ],
-            None => vec![("Player", escaped(&self.player))],
+            None => vec![("Player", OutsideText::from(&self.player).to_string())],
         };
         facts.push(("By", format!("<@{}>", self.officer.asker.id)));
         if !self.reason.is_empty() {
-            facts.push(("Reason", self.reason.clone()));
+            facts.push(("Reason", OutsideText::from(&self.reason).to_string()));
         }
         if let (Some(at), Some(length)) = (at.filter(|_| color == GREEN), self.length) {
             facts.push(("Until", format!("<t:{}:f>", unix(at + length))));

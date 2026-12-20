@@ -1,3 +1,4 @@
+use super::discord_text::OutsideText;
 use super::game_text::{self, Boundary, GameText};
 use super::guild_ranks::Rank;
 
@@ -63,10 +64,10 @@ const REJECTIONS: [(&str, Rejection); 9] = [
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Invitation {
-    pub inviter: String,
+    pub inviter: OutsideText,
     // The name in Hypixel's "/guild accept" hint, such as the Guild Master's, which can differ from the inviter's.
     pub accept_as: String,
-    pub guild: String,
+    pub guild: OutsideText,
 }
 
 #[derive(Debug, Clone, PartialEq)]

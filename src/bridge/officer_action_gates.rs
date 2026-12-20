@@ -5,10 +5,12 @@ use super::commands::approvals::Approval;
 use super::commands::run::level_text;
 use super::commands::{self, Definition, Level, audit_entry, failure_card, guild};
 use super::directory::{Missing, Player, Unknown};
+use super::discord_text::OutsideText;
 use super::limits::DailyLimit;
 use super::officer_actions::{Asker, Lookup, Officer, OfficerAction, Via, Work};
 use super::officer_replies::Reply;
 use super::runner::Owner;
+use super::shown_name::ShownName;
 use super::{Action, Core};
 
 impl Core {
@@ -35,6 +37,7 @@ impl Core {
             };
             let answer = self.answer_officer(reply, failure_card(title, &text));
             let command = commands::written(definition, arguments);
+            let command = OutsideText::from(command).to_string();
             let audit = audit_entry(definition.title, asker.id, &command, &text, RED);
             return Err(answer.into_iter().chain([Action::audit(audit)]).collect());
         }
@@ -113,7 +116,7 @@ impl Core {
             Lookup::NotNeeded(_) | Lookup::Unavailable => return Ok((action, reply)),
             Lookup::Found(uuid) => Player {
                 uuid: *uuid,
-                name: action.player.clone(),
+                name: ShownName::new(&action.player),
             },
             Lookup::NotLookedUp => {
                 let name = action.player.clone();
@@ -155,9 +158,9 @@ impl Core {
             Ok(Player { uuid, name }) => {
                 if let Work::InGame(line) | Work::Invite { line, .. } = &mut action.work {
                     let second = action.rank.as_ref().map_or("", |asked| &asked.named);
-                    *line = self.guild_line(action.definition, &name, second);
+                    *line = self.guild_line(action.definition, name.plain(), second);
                 }
-                action.spell_player(name);
+                action.spell_player(name.plain().into());
                 action.lookup = Lookup::Found(uuid);
             }
             Err(Unknown {
@@ -166,7 +169,7 @@ impl Core {
             }) if matches!(action.work, Work::Invite { .. }) => {
                 action.lookup = Lookup::Unavailable;
             }
-            Err(unknown) => return self.refused(&action, reply, &unknown.text()),
+            Err(unknown) => return self.refused(&action, reply, &unknown.text().to_string()),
         }
         self.pass_gates(action, reply, now)
     }
@@ -204,7 +207,8 @@ impl Core {
         };
         let answer = self.answer_officer(reply, failure_card(title, &answered));
         // The action did not run, so the audit entry names no second officer.
-        let audit = audit_entry(title, action.officer.asker.id, &action.command, text, RED);
+        let command = action.command.to_string();
+        let audit = audit_entry(title, action.officer.asker.id, &command, text, RED);
         answer.into_iter().chain([Action::audit(audit)]).collect()
     }
 }

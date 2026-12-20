@@ -5,6 +5,7 @@ use super::answer_style::plural;
 use super::cards::unix;
 use super::chat_line::Notification;
 use super::directory::{Player, Waiting};
+use super::discord_text::OutsideText;
 use super::{Action, Core, Part, PlayerUuid};
 
 // A leave or a kick of a guild member. The UUID keeps it across name changes.
@@ -155,7 +156,10 @@ impl Core {
                         format!("👢 Kicked {when} in the game.")
                     }
                     Some(Kick::Discord { officer, reason }) => {
-                        format!("👢 Kicked {when} by <@{officer}>. Reason: {reason}")
+                        format!(
+                            "👢 Kicked {when} by <@{officer}>. Reason: {}",
+                            OutsideText::from(reason)
+                        )
                     }
                 }
             })

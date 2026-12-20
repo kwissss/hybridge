@@ -6,6 +6,7 @@ use super::chat_line::Invitation;
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
+use super::discord_text::OutsideText;
 use super::limits::DailyLimit;
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
@@ -22,7 +23,7 @@ pub(super) struct OfficerAction {
     pub(super) officer: Officer,
     // As the officer wrote it, for the audit entry, with the player as the player directory
     // spells them once found.
-    pub(super) command: String,
+    pub(super) command: OutsideText,
     // As the officer wrote it, until the player directory gives its spelling.
     pub(super) player: String,
     pub(super) lookup: Lookup,
@@ -131,7 +132,7 @@ impl OfficerAction {
         Self {
             definition,
             officer,
-            command: commands::written(definition, arguments),
+            command: commands::written(definition, arguments).into(),
             player: arguments.first().cloned().unwrap_or_default(),
             lookup: Lookup::NotNeeded(None),
             reason: String::new(),
@@ -165,8 +166,8 @@ impl OfficerAction {
     // The command starts with the player as the first argument.
     pub(super) fn spell_player(&mut self, name: String) {
         let typed = format!("/{} {}", self.definition.name, self.player);
-        if let Some(rest) = self.command.strip_prefix(&typed) {
-            self.command = format!("/{} {name}{rest}", self.definition.name);
+        if let Some(rest) = self.command.plain().strip_prefix(&typed) {
+            self.command = format!("/{} {name}{rest}", self.definition.name).into();
         }
         self.player = name;
     }
@@ -193,7 +194,7 @@ impl OfficerAction {
         at: SystemTime,
     ) -> (Option<Reply>, Card, Action) {
         let (reply, color) = outcome.reply();
-        let reply = super::cards::escaped(&reply);
+        let reply = reply.to_string();
         let audit = self.entry(&reply, color, Some(at));
         let card = Card::titled(self.definition.title, &reply, color);
         (self.reply, card, audit)
@@ -205,9 +206,6 @@ impl OfficerAction {
             Approval::By(approver) => format!("<@{approver}>"),
             _ => String::new(),
         };
-        format!(
-            "{approver} approved it. Running {}…",
-            super::cards::escaped(&self.command)
-        )
+        format!("{approver} approved it. Running {}…", self.command)
     }
 }
