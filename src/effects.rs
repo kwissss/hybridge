@@ -9,7 +9,8 @@ use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, ChatPost, Event, Interaction, MessageRef, PanelResponse, Post, Relayed, Response, Side,
+    Action, AlertKind, ChatPost, Event, Interaction, MessageRef, PanelResponse, Post, Relayed,
+    Response, Side,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
@@ -18,7 +19,7 @@ use crate::discord::role_sync::RoleJob;
 use crate::instruments::Instruments;
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
-use crate::telemetry::{self, Linked, Traced};
+use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
 
 pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
 
@@ -240,8 +241,17 @@ impl Effects {
                 )
                 .await;
             }
-            Action::Alert { channel, card, .. } => {
-                warn!(alert = card.sections.join("\n"), "alert");
+            Action::Alert {
+                channel,
+                card,
+                kind,
+            } => {
+                let alert = card.sections.join("\n");
+                if kind == AlertKind::LoginPrompt {
+                    warn!(target: LOGIN_CODE, alert, "alert");
+                } else {
+                    warn!(alert, "alert");
+                }
                 if let Some(channel) = channel {
                     self.post(|poster| async move {
                         poster.post_card(channel, &card).await;

@@ -11,6 +11,7 @@ use tracing::{Instrument, Span, info, info_span, warn};
 
 use crate::bridge::Event;
 use crate::store::Store;
+use crate::telemetry::LOGIN_CODE;
 
 // azalea refreshes the Microsoft token only in memory, so the cache needs its own refresh.
 const TOKEN_REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
@@ -164,6 +165,7 @@ async fn microsoft_token(
         .map_err(|err| microsoft_failed(step, err))?;
     let link = format!("{}?otc={}", code.verification_uri, code.user_code);
     info!(
+        target: LOGIN_CODE,
         link,
         verification_uri = code.verification_uri,
         user_code = code.user_code,
