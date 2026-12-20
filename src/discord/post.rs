@@ -298,9 +298,9 @@ impl Poster {
     pub async fn upload_setup_mark(&self, mark: SetupMark) -> Option<NonZeroU64> {
         let application = self.application.id().await?;
         let image: &[u8] = match mark {
-            SetupMark::Done => include_bytes!("setup_done.png"),
-            SetupMark::ToDo => include_bytes!("setup_todo.png"),
-            SetupMark::Next => include_bytes!("setup_next.png"),
+            SetupMark::Done => include_bytes!(concat!(env!("OUT_DIR"), "/setup_done.png")),
+            SetupMark::ToDo => include_bytes!(concat!(env!("OUT_DIR"), "/setup_todo.png")),
+            SetupMark::Next => include_bytes!(concat!(env!("OUT_DIR"), "/setup_next.png")),
         };
         self.upload_emoji(application, mark.name(), image).await
     }
