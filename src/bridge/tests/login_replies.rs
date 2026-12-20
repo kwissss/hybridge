@@ -1,3 +1,4 @@
+use super::marks::marks_listed;
 use super::panel::{open, panel_press};
 use super::*;
 
@@ -157,14 +158,31 @@ fn a_stop_tells_each_admin_with_an_open_reply_that_the_code_no_longer_works() {
         &mut core,
         &[("b1", now), ("b2", now + Duration::from_secs(300))],
     );
-    let (stopped, _) = core.handle_traced(
+    let stopped = core.handle(
         Event::ShuttingDown(StopReason::Sigterm),
         now + Duration::from_secs(901),
     );
     let card = answer(
         "Microsoft login",
-        "The bridge restarted, so this code no longer works. Press Log in again to get a new code.",
+        "The bridge stopped, so this code no longer works. Press Log in again to get a new code.",
         RED,
     );
     assert_eq!(edited(&stopped), [("b2", &card)], "{stopped:?}");
+}
+
+#[test]
+fn the_login_reply_shows_the_success_mark_once_the_app_has_it() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    core.handle(marks_listed(), now);
+    core.handle(Event::LoginPrompt(LINK.into()), now);
+    open(&mut core, now);
+    pressed_log_in(&mut core, &[("b1", now)]);
+    let logged_in = core.handle(account_login("Steve"), now + Duration::from_secs(60));
+    let card = answer(
+        "Microsoft login",
+        "<:success:7000007> Logged in as **Steve**",
+        GREEN,
+    );
+    assert_eq!(edited(&logged_in), [("b1", &card)], "{logged_in:?}");
 }

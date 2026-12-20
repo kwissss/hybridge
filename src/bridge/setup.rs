@@ -227,7 +227,7 @@ impl Core {
         let Some(name) = self.bridge_account.name() else {
             return Vec::new();
         };
-        let text = format!("✅ Logged in as **{name}**");
+        let text = format!("{} Logged in as **{name}**", self.mark(Mark::Success));
         self.edit_login_replies(|| Card::titled(LOGIN, &text, GREEN), now)
     }
 
@@ -254,7 +254,7 @@ impl Core {
 
     // The core keeps the replies only in memory, so after a restart nothing could edit them.
     pub(super) fn stopping_login_replies(&mut self, now: Instant) -> Vec<Action> {
-        let text = "The bridge restarted, so this code no longer works. Press Log in again to get a new code.";
+        let text = "The bridge stopped, so this code no longer works. Press Log in again to get a new code.";
         self.edit_login_replies(|| failure_card(LOGIN, text), now)
     }
 
