@@ -55,6 +55,7 @@ impl fmt::Display for OutsideText {
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
+    use proptest::test_runner::FileFailurePersistence;
 
     use super::OutsideText;
 
@@ -92,7 +93,12 @@ mod tests {
     }
 
     proptest! {
-        #![proptest_config(ProptestConfig::with_cases(256))]
+        #![proptest_config(ProptestConfig {
+            cases: 256,
+            ..ProptestConfig::with_failure_persistence(
+                FileFailurePersistence::WithSource("proptest-regressions"),
+            )
+        })]
 
         #[test]
         fn escaped_text_shows_as_typed(text in outside_text()) {

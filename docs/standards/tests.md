@@ -10,7 +10,7 @@
 - An adapter has a test seam where a public function (`pub`, `pub(crate)`, or `pub(super)`) turns plain data into plain data with no I/O: a card or a panel page into Discord's components, an incoming interaction into an `Event`, or azalea's login error into a `LoginError`. A test never calls a private function of an adapter, and never mocks Discord, Hypixel, Mojang, or Microsoft. A function that an adapter test needs can become public for it.
 - The network, the retries, the gateway, and the HTTP server have no test seam. A live run against real Hypixel and Discord checks them.
 - A snapshot test with `insta` checks a large output, such as the components of a card or a page. The test builds its input through `Core::handle` where it can, so the snapshot shows what members see. A reviewer reads each new or changed `.snap` file before it is committed.
-- A property test with `proptest` checks code that takes outside input, such as a game line or outside text, for any input. It keeps its case count low, so the tests stay fast.
+- A property test with `proptest` checks code that takes outside input, such as a game line or outside text, for any input. It keeps its case count low, so the tests stay fast. Its configuration takes `FileFailurePersistence::WithSource("proptest-regressions")`, so a failure is saved beside the test's source file, for example `src/bridge/discord_text.proptest-regressions`. Such a file is committed when it appears, so every run replays the saved case.
 
 ## Expected values
 

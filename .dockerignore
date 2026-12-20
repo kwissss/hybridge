@@ -9,3 +9,4 @@
 src/bridge/tests
 src/config/tests.rs
 src/discord/snapshots
+src/**/*.proptest-regressions

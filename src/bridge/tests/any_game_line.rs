@@ -1,6 +1,7 @@
 // Hypixel and other players write the game lines, so the core takes any line without a panic.
 use proptest::prelude::*;
 use proptest::sample::Index;
+use proptest::test_runner::FileFailurePersistence;
 
 use super::join_requests::REQUEST;
 use super::queries::INFO;
@@ -71,7 +72,12 @@ fn line_event() -> impl Strategy<Value = Event> {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(256))]
+    #![proptest_config(ProptestConfig {
+        cases: 256,
+        ..ProptestConfig::with_failure_persistence(
+            FileFailurePersistence::WithSource("proptest-regressions"),
+        )
+    })]
 
     #[test]
     fn any_game_line_leaves_the_core_running(lines in prop::collection::vec(line_event(), 1..8)) {
