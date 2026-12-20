@@ -201,7 +201,7 @@ fn a_fresh_install_shows_every_step_as_not_done() {
         ### Setup · 0 of 3 done\n\
         ⬜ Log in the bridge account\n\
         ⬜ Invite the bridge account to your guild\n\
-        ⬜ Set the guild channel under 🗨️ Chat\n\
+        ⬜ Pick the guild channel\n\
         <Guild channel>\n\
         -# Optional\n\
         ⬜ Log channel\n\
@@ -223,7 +223,7 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
         ### Setup · 2 of 3 done\n\
         ✅ Logged in as **KRISTIAAAAAAAAAN**\n\
         ✅ In the guild **TEST Guild Pls Ignore** (Guild Master)\n\
-        ⬜ Set the guild channel under 🗨️ Chat\n\
+        ⬜ Pick the guild channel\n\
         <Guild channel>\n\
         -# Optional\n\
         ✅ Log channel\n\
@@ -231,6 +231,17 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
         ✅ Admin roles\n\
         ✅ Hypixel API key\n\
         ---"
+    );
+}
+
+// Only an admin gets the channel menu, so the others learn where the setting is.
+#[test]
+fn an_officer_sees_where_to_set_the_guild_channel_and_no_menu() {
+    let (mut core, now) = ranked_core_with((settings().with_guild_channel(None), ranked_kept()));
+    let shown = top(&officer_opens(&mut core, now));
+    assert!(
+        shown.contains("⬜ Set the guild channel under 🗨️ Chat\n-# Optional"),
+        "{shown}"
     );
 }
 
