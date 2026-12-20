@@ -101,7 +101,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let mut list = vec![line("                             -- Member --")];
-    list.extend((1..=27).map(|n| listed(&format!("[VIP] Player_{n:02} ●  "), &[false])));
+    list.extend((1..=22).map(|n| listed(&format!("[VIP] Player_{n:02} ●  "), &[false])));
     let later = now + Duration::from_secs(6);
     feed(&mut core, list_of(list), later);
     let page = officer_presses(&mut core, "members:next", later);
@@ -111,8 +111,8 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
             id: "cfg:900:members:card".into(),
             placeholder: "Pick a member on this page".into(),
             options: vec![
-                ("Player_26".into(), "Player_26".into()),
-                ("Player_27".into(), "Player_27".into()),
+                ("Player_21".into(), "Player_21".into()),
+                ("Player_22".into(), "Player_22".into()),
             ],
             selected: String::new(),
         }]

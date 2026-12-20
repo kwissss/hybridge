@@ -145,8 +145,12 @@ impl<'a> Parts<'a> {
 // them in Discord's TEXT.
 const LIST_TEXT: usize = 3000;
 
-// A list over pages as long as a select menu, so a page can offer its rows in one menu, and no
-// longer than LIST_TEXT.
+// Short enough to read on a phone, and within a select menu, so a page can offer its rows in one
+// menu.
+const PAGE_ROWS: usize = 20;
+const _: () = assert!(PAGE_ROWS <= MENU_OPTIONS);
+
+// A list over pages of at most PAGE_ROWS rows and LIST_TEXT of text.
 pub(super) struct Paging {
     page: usize,
     // Where each page starts in the rows, and the end of the last page.
@@ -160,7 +164,7 @@ impl Paging {
         let mut bounds = vec![0];
         let (mut rows, mut text, mut end) = (0, 0, 0);
         for length in lengths {
-            if rows == MENU_OPTIONS || (rows > 0 && text + length > LIST_TEXT) {
+            if rows == PAGE_ROWS || (rows > 0 && text + length > LIST_TEXT) {
                 bounds.push(end);
                 (rows, text) = (0, 0);
             }

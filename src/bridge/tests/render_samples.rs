@@ -34,7 +34,7 @@ pub(crate) fn member_card_with_grey_buttons() -> Panel {
     card_picked(&mut core, BOB.as_str(), &[KICKER_ROLE], later)
 }
 
-// The first page of a member list of 30, which shows 25 rows and the paging buttons.
+// The first page of a member list of 30, which shows 20 rows and the paging buttons.
 pub(crate) fn paged_member_list() -> Panel {
     members_list(30).2
 }

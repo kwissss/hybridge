@@ -151,18 +151,18 @@ const LISTS: [(&str, List); 3] = [
 ];
 
 #[test]
-fn a_long_list_shows_25_rows_on_each_page() {
+fn a_long_list_shows_20_rows_on_each_page() {
     for (page, list) in LISTS {
         let (mut core, now, first) = list(30);
         let shown = text(&first);
-        assert!(shown.contains("Player\\_25"), "{page}: {shown}");
-        assert!(!shown.contains("Player\\_26"), "{page}: {shown}");
+        assert!(shown.contains("Player\\_20"), "{page}: {shown}");
+        assert!(!shown.contains("Player\\_21"), "{page}: {shown}");
         assert!(!shown.contains("**Player"), "{page}: {shown}");
         assert!(shown.ends_with("-# Page 1 of 2"), "{page}: {shown}");
         let second = press(&mut core, id_of(&first, "Next"), now, "b2");
         let shown = text(&second);
-        assert!(shown.contains("Player\\_26"), "{page}: {shown}");
-        assert!(!shown.contains("Player\\_25"), "{page}: {shown}");
+        assert!(shown.contains("Player\\_21"), "{page}: {shown}");
+        assert!(!shown.contains("Player\\_20"), "{page}: {shown}");
         assert!(shown.ends_with("-# Page 2 of 2"), "{page}: {shown}");
     }
 }
@@ -229,12 +229,12 @@ fn next_on_the_last_page_and_previous_on_the_first_stay() {
 // the last page that is left.
 #[test]
 fn a_page_past_the_end_of_a_shorter_list_turns_from_its_last_page() {
-    let (mut core, now, _) = members_list(51);
+    let (mut core, now, _) = members_list(41);
     let next = "cfg:900:members:next";
     press(&mut core, next, now, "b2");
     let shown = text(&press(&mut core, next, now, "b3"));
     assert!(shown.ends_with("-# Page 3 of 3"), "{shown}");
-    core.handle(line("[VIP] Player_51 left the guild!"), now);
+    core.handle(line("[VIP] Player_41 left the guild!"), now);
     let shown = text(&press(&mut core, "cfg:900:members:prev", now, "b4"));
     assert!(shown.ends_with("-# Page 1 of 2"), "{shown}");
 }

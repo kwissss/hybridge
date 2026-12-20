@@ -18,7 +18,7 @@ expression: components
       },
       {
         "type": 10,
-        "content": "30 members · 0 online now\n**Member**\n⚫ Player\\_01 · seen <t:1690000000:R>\n⚫ Player\\_02 · seen <t:1690000000:R>\n⚫ Player\\_03 · seen <t:1690000000:R>\n⚫ Player\\_04 · seen <t:1690000000:R>\n⚫ Player\\_05 · seen <t:1690000000:R>\n⚫ Player\\_06 · seen <t:1690000000:R>\n⚫ Player\\_07 · seen <t:1690000000:R>\n⚫ Player\\_08 · seen <t:1690000000:R>\n⚫ Player\\_09 · seen <t:1690000000:R>\n⚫ Player\\_10 · seen <t:1690000000:R>\n⚫ Player\\_11 · seen <t:1690000000:R>\n⚫ Player\\_12 · seen <t:1690000000:R>\n⚫ Player\\_13 · seen <t:1690000000:R>\n⚫ Player\\_14 · seen <t:1690000000:R>\n⚫ Player\\_15 · seen <t:1690000000:R>\n⚫ Player\\_16 · seen <t:1690000000:R>\n⚫ Player\\_17 · seen <t:1690000000:R>\n⚫ Player\\_18 · seen <t:1690000000:R>\n⚫ Player\\_19 · seen <t:1690000000:R>\n⚫ Player\\_20 · seen <t:1690000000:R>\n⚫ Player\\_21 · seen <t:1690000000:R>\n⚫ Player\\_22 · seen <t:1690000000:R>\n⚫ Player\\_23 · seen <t:1690000000:R>\n⚫ Player\\_24 · seen <t:1690000000:R>\n⚫ Player\\_25 · seen <t:1690000000:R>\n-# Still reading the guild data from the Hypixel API.\n-# Page 1 of 2"
+        "content": "30 members · 0 online now\n**Member**\n⚫ Player\\_01 · seen <t:1690000000:R>\n⚫ Player\\_02 · seen <t:1690000000:R>\n⚫ Player\\_03 · seen <t:1690000000:R>\n⚫ Player\\_04 · seen <t:1690000000:R>\n⚫ Player\\_05 · seen <t:1690000000:R>\n⚫ Player\\_06 · seen <t:1690000000:R>\n⚫ Player\\_07 · seen <t:1690000000:R>\n⚫ Player\\_08 · seen <t:1690000000:R>\n⚫ Player\\_09 · seen <t:1690000000:R>\n⚫ Player\\_10 · seen <t:1690000000:R>\n⚫ Player\\_11 · seen <t:1690000000:R>\n⚫ Player\\_12 · seen <t:1690000000:R>\n⚫ Player\\_13 · seen <t:1690000000:R>\n⚫ Player\\_14 · seen <t:1690000000:R>\n⚫ Player\\_15 · seen <t:1690000000:R>\n⚫ Player\\_16 · seen <t:1690000000:R>\n⚫ Player\\_17 · seen <t:1690000000:R>\n⚫ Player\\_18 · seen <t:1690000000:R>\n⚫ Player\\_19 · seen <t:1690000000:R>\n⚫ Player\\_20 · seen <t:1690000000:R>\n-# Still reading the guild data from the Hypixel API.\n-# Page 1 of 2"
       },
       {
         "type": 1,
@@ -125,31 +125,6 @@ expression: components
                 "default": false,
                 "label": "Player_20",
                 "value": "00000000000000000000000000000014"
-              },
-              {
-                "default": false,
-                "label": "Player_21",
-                "value": "00000000000000000000000000000015"
-              },
-              {
-                "default": false,
-                "label": "Player_22",
-                "value": "00000000000000000000000000000016"
-              },
-              {
-                "default": false,
-                "label": "Player_23",
-                "value": "00000000000000000000000000000017"
-              },
-              {
-                "default": false,
-                "label": "Player_24",
-                "value": "00000000000000000000000000000018"
-              },
-              {
-                "default": false,
-                "label": "Player_25",
-                "value": "00000000000000000000000000000019"
               }
             ],
             "custom_id": "cfg:900:members:card",
