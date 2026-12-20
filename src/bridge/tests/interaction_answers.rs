@@ -66,3 +66,186 @@ fn a_press_or_form_that_nothing_answers_leaves_its_message_as_it_is() {
         );
     }
 }
+
+fn slash_with(channel: NonZeroU64, name: &str, arguments: &[&str]) -> Event {
+    let mut event = slash_in(channel, name, None);
+    if let Event::SlashCommand(slash) = &mut event {
+        slash.arguments = arguments.iter().map(|&argument| argument.into()).collect();
+    }
+    event
+}
+
+// A link code differs with each interaction token, so the row names it CODE.
+fn without_code(mut action: Action) -> Action {
+    if let Action::Respond {
+        response: Response::PrivateCard(card),
+        ..
+    } = &mut action
+        && let Some(start) = card.sections[0].find("!link ").map(|at| at + 6)
+        && let Some(code) = card.sections[0].get(start..start + 6)
+        && code
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+    {
+        card.sections[0].replace_range(start..start + 6, "CODE");
+    }
+    action
+}
+
+// Each row is where a command on Discord only was asked, the lines that go into the game, and
+// the answers on Discord. An answer that comes later defers a slash command or a press, and
+// then edits it. Officers' queries and the link commands answer only the member.
+#[test]
+fn a_command_on_discord_only_answers_whoever_asked() {
+    let kept = || Kept {
+        links: vec![super::auto_links::link(7, "Steve")],
+        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
+        ..Kept::default()
+    };
+    let deferred = |token: &str, ephemeral| Action::Respond {
+        interaction: interaction(token),
+        response: Response::Deferred { ephemeral },
+    };
+    let edited = |token: &str, card| Action::EditResponse {
+        interaction: interaction(token),
+        card,
+    };
+    let private = |token: &str, card| reply(token, card, true);
+    let code_text = "You're linked to Steve. To link another account instead, type `!link CODE` in guild chat within 10 minutes.";
+    let no_answer = |title| answer(title, "Hypixel did not answer.", YELLOW);
+    let refused = |title| answer(title, "That is not a valid player name.", RED);
+    let removed = || answer("Unlink", "The link to Steve is removed.", GREEN);
+    let cases = [
+        (
+            "/guildinfo in the guild channel",
+            vec![slash_in(GUILD_CHANNEL, "guildinfo", None)],
+            vec!["g info"],
+            vec![deferred("t1", false), edited("t1", no_answer("Guild Info"))],
+        ),
+        (
+            "/guildinfo elsewhere",
+            vec![slash_in(OTHER_CHANNEL, "guildinfo", None)],
+            vec!["g info"],
+            vec![deferred("t1", false), edited("t1", no_answer("Guild Info"))],
+        ),
+        (
+            "/log, an officers' query",
+            vec![slash_in(OTHER_CHANNEL, "log", None)],
+            vec!["g log"],
+            vec![deferred("t1", true), edited("t1", no_answer("Guild Log"))],
+        ),
+        (
+            "/member with no player name",
+            vec![slash_in(OTHER_CHANNEL, "member", Some("no such"))],
+            vec![],
+            vec![private("t1", refused("Guild Member"))],
+        ),
+        (
+            "/link without a name",
+            vec![slash_in(GUILD_CHANNEL, "link", None)],
+            vec![],
+            vec![private("t1", answer("Link", code_text, YELLOW))],
+        ),
+        (
+            "the link code button",
+            vec![super::auto_links::press("link-code", 7)],
+            vec![],
+            vec![private("b1", answer("Link", code_text, YELLOW))],
+        ),
+        (
+            "/link with a name that Mojang does not know",
+            vec![
+                slash_in(OTHER_CHANNEL, "link", Some("Nobody")),
+                no_player("nobody"),
+            ],
+            vec![],
+            vec![
+                deferred("t1", true),
+                edited("t1", answer("Link", "No player is named Nobody.", RED)),
+            ],
+        ),
+        (
+            "/link from guild chat without a code",
+            vec![line("Guild > [VIP] Steve [Member]: !link")],
+            vec!["gc Run /link on Discord to get a code, then type !link <code> here."],
+            vec![],
+        ),
+        (
+            "/unlink without a name",
+            vec![slash_in(GUILD_CHANNEL, "unlink", None)],
+            vec![],
+            vec![private("t1", removed())],
+        ),
+        (
+            "the unlink button",
+            vec![super::auto_links::press("unlink", 7)],
+            vec![],
+            vec![private("b1", removed())],
+        ),
+        (
+            "/unlink with a name",
+            vec![slash_in(OTHER_CHANNEL, "unlink", Some("Steve"))],
+            vec![],
+            vec![deferred("t1", true), edited("t1", removed())],
+        ),
+        (
+            "!unlink from guild chat",
+            vec![line("Guild > [VIP] Steve [Member]: !unlink")],
+            vec!["gc Steve is no longer linked to Discord."],
+            vec![],
+        ),
+        (
+            "/forcelink",
+            vec![slash_with(OTHER_CHANNEL, "forcelink", &["8", "Alex"])],
+            vec![],
+            vec![
+                deferred("t1", true),
+                edited("t1", answer("Force link", "<@8> is linked to Alex.", GREEN)),
+            ],
+        ),
+        (
+            "/forcelink with no player name",
+            vec![slash_with(OTHER_CHANNEL, "forcelink", &["8", "no such"])],
+            vec![],
+            vec![private("t1", refused("Force link"))],
+        ),
+        (
+            "/unban",
+            vec![slash_in(GUILD_CHANNEL, "unban", Some("Steve"))],
+            vec![],
+            vec![
+                deferred("t1", true),
+                edited("t1", answer("Unban", "Steve is not banned.", RED)),
+            ],
+        ),
+    ];
+    for (label, events, lines, expected) in cases {
+        let (mut core, now) = settled_core_with(kept());
+        let mut actions = Vec::new();
+        for event in events {
+            actions.extend(core.handle(event, now));
+        }
+        for second in 1..=11 {
+            actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
+        }
+        let (sent, others): (Vec<Action>, Vec<Action>) = actions
+            .into_iter()
+            .partition(|action| matches!(action, Action::SendInGame(_)));
+        let lines: Vec<Action> = lines
+            .into_iter()
+            .map(|text| Action::SendInGame(text.into()))
+            .collect();
+        assert_eq!(sent, lines, "{label}");
+        let answers: Vec<Action> = others
+            .into_iter()
+            .filter(|action| {
+                matches!(
+                    action,
+                    Action::Respond { .. } | Action::EditResponse { .. } | Action::Reply { .. }
+                )
+            })
+            .map(without_code)
+            .collect();
+        assert_eq!(answers, expected, "{label}");
+    }
+}
