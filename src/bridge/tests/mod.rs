@@ -147,6 +147,8 @@ use starting_cores::{
     ready_core_with, settled_core, settled_core_with,
 };
 
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 const GUILD_CHANNEL: NonZeroU64 = NonZeroU64::new(42).unwrap();
 
 const OFFICER_CHANNEL: NonZeroU64 = NonZeroU64::new(43).unwrap();

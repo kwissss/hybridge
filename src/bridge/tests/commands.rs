@@ -1,7 +1,5 @@
 use super::*;
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-
 #[test]
 fn admin_commands_need_the_admin_role() {
     let cases = [
@@ -184,7 +182,7 @@ fn slash_cooldown_answers_only_the_user() {
             "t4",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 15s",
+                &format!("Hypixel: connected\nDiscord: connected\nUptime: 15s\nVersion: {VERSION}"),
                 GREEN
             ),
             false
@@ -239,7 +237,9 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
                 "t1",
                 answer(
                     "Status",
-                    "Hypixel: connected\nDiscord: connected\nUptime: 5s",
+                    &format!(
+                        "Hypixel: connected\nDiscord: connected\nUptime: 5s\nVersion: {VERSION}"
+                    ),
                     GREEN
                 ),
                 false
@@ -250,7 +250,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
             [
                 Action::SendInGame(format!("{prefix} Alice: /status")),
                 Action::SendInGame(format!(
-                    "{prefix} Hypixel connected, Discord connected, up 5s."
+                    "{prefix} Hypixel connected, Discord connected, up 5s, version {VERSION}."
                 )),
             ]
         );
@@ -281,7 +281,9 @@ fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
             "status",
             vec![
                 gc("Alice: /status"),
-                gc("Hypixel connected, Discord connected, up 5s."),
+                gc(&format!(
+                    "Hypixel connected, Discord connected, up 5s, version {VERSION}."
+                )),
             ],
         ),
         (OTHER_CHANNEL, "status", vec![]),
