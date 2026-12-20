@@ -126,6 +126,7 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE role_commands (
         role INTEGER NOT NULL,
         command TEXT NOT NULL,
+        allowed INTEGER NOT NULL,
         place INTEGER NOT NULL,
         PRIMARY KEY (role, command)
     ) STRICT;

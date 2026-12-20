@@ -135,6 +135,7 @@ fn a_rank_ceiling_in_another_case_is_the_chosen_guild_rank() {
         role_permissions: vec![RolePermissions {
             role: role(30),
             commands: Vec::new(),
+            turned_off: Vec::new(),
             rank_ceiling: Some("officer".into()),
         }],
         ..Kept::default()
@@ -255,6 +256,7 @@ fn a_stored_rank_that_is_no_longer_offered_still_shows_as_chosen() {
         role_permissions: vec![RolePermissions {
             role: role(30),
             commands: Vec::new(),
+            turned_off: Vec::new(),
             rank_ceiling: Some("Guild Master".into()),
         }],
         ..Kept::default()

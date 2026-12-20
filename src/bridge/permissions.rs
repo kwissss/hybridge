@@ -8,8 +8,10 @@ use super::{Core, Part, Rank};
 #[derive(Debug, Clone, PartialEq)]
 pub struct RolePermissions {
     pub role: NonZeroU64,
-    // The names of the moderation commands that the role may use.
+    // The names of the commands that the page turned on for the role.
     pub commands: Vec<String>,
+    // The names of the moderation commands that the page turned off for an officer role.
+    pub turned_off: Vec<String>,
     pub rank_ceiling: Option<Rank>,
 }
 
@@ -43,8 +45,8 @@ impl Permissions {
         self.roles.iter().find(|row| row.role == role)
     }
 
-    // The changed row of the role, and the save of all rows. A role with neither commands nor
-    // a rank ceiling has no row.
+    // The changed row of the role, and the save of all rows. A role with no commands, none
+    // turned off, and no rank ceiling has no row.
     pub(super) fn change(
         &mut self,
         role: NonZeroU64,
@@ -56,34 +58,62 @@ impl Permissions {
                 self.roles.push(RolePermissions {
                     role,
                     commands: Vec::new(),
+                    turned_off: Vec::new(),
                     rank_ceiling: None,
                 });
                 self.roles.len() - 1
             }
         };
         change(&mut self.roles[index]);
-        self.roles
-            .retain(|row| !row.commands.is_empty() || row.rank_ceiling.is_some());
+        self.roles.retain(|row| {
+            !row.commands.is_empty() || !row.turned_off.is_empty() || row.rank_ceiling.is_some()
+        });
         Part::RolePermissions(self.roles.clone())
     }
 }
 
 impl Core {
-    // The level that the member's roles give for this command. A role with the command's
-    // permission makes its members officers for the command, with an officer's daily limit and
-    // approval request.
+    // The level that the member's roles give for this command. A role that allows a command
+    // above the member's level makes them an officer or admin for it, with that level's daily
+    // limit and approval request. Admins always have every command.
     pub(super) fn level_for(&self, roles: &[NonZeroU64], definition: &Definition) -> Level {
         let level = self.level_of(roles);
-        let permitted = roles.iter().any(|&role| {
-            self.permissions
-                .of(role)
-                .is_some_and(|row| row.commands.iter().any(|name| name == definition.name))
-        });
-        if definition.level == Level::Officer && permitted {
-            level.max(Level::Officer)
-        } else {
+        if level == Level::Admin || definition.level == Level::Everyone {
             level
+        } else if roles.iter().any(|&role| self.allows(role, definition)) {
+            level.max(definition.level)
+        } else {
+            Level::Everyone
         }
+    }
+
+    // An officer role has each moderation command until the page turns it off. Another role,
+    // or an admin command such as /forcelink, needs the page to turn the command on.
+    pub(super) fn allows(&self, role: NonZeroU64, definition: &Definition) -> bool {
+        let row = self.permissions.of(role);
+        let listed = |names: &[String]| names.iter().any(|name| name == definition.name);
+        if self.is_officer_role(role) && definition.level == Level::Officer {
+            !row.is_some_and(|row| listed(&row.turned_off))
+        } else {
+            row.is_some_and(|row| listed(&row.commands))
+        }
+    }
+
+    // The refusal of a command that the member's roles don't allow.
+    pub(super) fn level_text(&self, roles: &[NonZeroU64], definition: &Definition) -> String {
+        if self.level_of(roles) >= definition.level {
+            format!("Your roles can't use /{}.", definition.name)
+        } else {
+            format!(
+                "Only {} can use /{}.",
+                definition.level.members(),
+                definition.name
+            )
+        }
+    }
+
+    pub(super) fn is_officer_role(&self, role: NonZeroU64) -> bool {
+        self.settings.officer_roles().contains(&role)
     }
 
     // The highest of the rank ceilings of the member's roles, by the order of the guild's

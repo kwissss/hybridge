@@ -408,3 +408,31 @@ fn a_timed_ban_ends_with_one_audit_entry() {
     });
     assert_eq!(core.handle(Event::Tick, Instant::now()), ended(0));
 }
+
+#[test]
+fn an_officer_role_without_ban_and_unban_cannot_use_them_on_the_page() {
+    let (mut core, now) = connected_core_with((
+        settings(),
+        Kept {
+            bans: vec![ban("spam", None)],
+            role_permissions: vec![RolePermissions {
+                role: NonZeroU64::new(OFFICER_ROLE).unwrap(),
+                commands: Vec::new(),
+                turned_off: vec!["ban".into(), "unban".into()],
+                rank_ceiling: None,
+            }],
+            ..Kept::default()
+        },
+    ));
+    open_page(&mut core, now);
+    let refusal = |token: &str, text: &str| {
+        vec![Action::Respond {
+            interaction: press_interaction(token),
+            response: Response::PrivateCard(answer("Not allowed", text, RED)),
+        }]
+    };
+    let lifted = core.handle(officer(&format!("bans:remove:{STEVE}"), &[], "b1"), now);
+    assert_eq!(lifted, refusal("b1", "Your roles can't use /unban."));
+    let banned = core.handle(officer("bans:save", &["Alex", "spam", ""], "f1"), now);
+    assert_eq!(banned[..1], refusal("f1", "Your roles can't use /ban.")[..]);
+}

@@ -117,16 +117,19 @@ fn role_permissions_survive_a_restart() {
     let helpers = RolePermissions {
         role: member(1_234_567_890_123_456_789),
         commands: vec!["invite".into(), "kick".into()],
+        turned_off: Vec::new(),
         rank_ceiling: Some("Senior Member".into()),
     };
     let sister_officers = RolePermissions {
         role: member(8),
-        commands: Vec::new(),
+        commands: vec!["forcelink".into()],
+        turned_off: vec!["invite".into(), "kick".into()],
         rank_ceiling: Some("Officer".into()),
     };
     let trial = RolePermissions {
         role: member(9),
         commands: vec!["mute".into()],
+        turned_off: Vec::new(),
         rank_ceiling: None,
     };
     save(&store, Part::RolePermissions(vec![helpers.clone()]));

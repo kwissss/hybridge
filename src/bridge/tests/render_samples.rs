@@ -28,6 +28,7 @@ pub(crate) fn member_card_with_grey_buttons() -> Panel {
     let kicker = RolePermissions {
         role: NonZeroU64::new(KICKER_ROLE).unwrap(),
         commands: vec!["kick".into()],
+        turned_off: Vec::new(),
         rank_ceiling: None,
     };
     let (mut core, later) = page_open_with(Vec::new(), vec![kicker]);
