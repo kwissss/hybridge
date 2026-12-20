@@ -6,7 +6,7 @@ use super::commands::{self, Level};
 use super::components::{Paging, Parts};
 use super::disabled::notice;
 use super::link_review::LinkReview;
-use super::link_suggestions::{ServerMember, ServerMemberRead, Source, Suggestion};
+use super::link_suggestions::{ServerMember, ServerMemberRead, Source, Suggested, Suggestion};
 use super::member_list::ListWanted;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
@@ -44,6 +44,7 @@ pub(super) struct LinkMembersView {
     page: usize,
     // None until Discord answers the read.
     server: Option<ServerMemberRead>,
+    pub(super) suggested: Suggested,
     pub(super) shows: Shows,
 }
 
@@ -95,7 +96,10 @@ impl Core {
 
     pub(super) fn server_members_read(&mut self, read: ServerMemberRead) {
         for view in self.panels.views_mut::<LinkMembersView>() {
-            view.server.get_or_insert_with(|| read.clone());
+            if view.server.is_none() {
+                view.server = Some(read.clone());
+                view.suggested.clear();
+            }
         }
     }
 
@@ -179,7 +183,7 @@ impl Core {
             )),
             Some(ServerMemberRead::Members(_)) => {}
         }
-        let suggestions = self.link_suggestions(view.server());
+        let suggestions = self.link_suggestions(view);
         let reading_list = self.reading_member_list();
         if suggestions.is_empty() {
             blocks.push(Block::Text(match reading_list {
@@ -270,7 +274,7 @@ impl Core {
     }
 
     fn list_rows(&self, view: &LinkMembersView) -> Vec<String> {
-        self.suggestion_rows(&self.link_suggestions(view.server()))
+        self.suggestion_rows(&self.link_suggestions(view))
     }
 
     fn link_members_buttons(&self, panel: NonZeroU64) -> Vec<PanelButton> {
@@ -305,7 +309,7 @@ impl Core {
             "pick" => self.start_review(panel, PlayerUuid::parse(value)),
             "suggested" => {
                 let links = match self.link_view(panel) {
-                    Some(view) => self.link_suggestions(view.server()),
+                    Some(view) => self.link_suggestions(view),
                     None => return Answer::Redraw(actions),
                 }
                 .iter()

@@ -68,7 +68,7 @@ impl Core {
     fn review_target(&self, view: &LinkMembersView, review: &LinkReview) -> Option<NonZeroU64> {
         let uuid = *review.players.get(review.at)?;
         review.pick.or_else(|| {
-            let suggestions = self.link_suggestions(view.server());
+            let suggestions = self.link_suggestions(view);
             let suggestion = suggestions.iter().find(|s| s.uuid == uuid)?;
             match suggestion.candidates.as_slice() {
                 [only] => Some(only.member.discord),
@@ -108,7 +108,7 @@ impl Core {
             },
         ];
         let server = view.server();
-        let suggestions = self.link_suggestions(server);
+        let suggestions = self.link_suggestions(view);
         let suggestion = suggestions.iter().find(|s| s.uuid == uuid);
         let candidates: &[Candidate] = suggestion.map_or(&[], |s| s.candidates.as_slice());
         let picked = review.pick.is_some() || !candidates.is_empty();
@@ -126,7 +126,7 @@ impl Core {
             (None, [only]) => {
                 let mut text = format!(
                     "Suggested: {}\n-# {}",
-                    member_line(only.member),
+                    member_line(&only.member),
                     reason(only.source)
                 );
                 let shared = suggestion.map_or(&[][..], |s| s.shared.as_slice());
@@ -148,7 +148,7 @@ impl Core {
                 )];
                 lines.extend(
                     (many.iter().take(MENU_OPTIONS))
-                        .map(|c| format!("{} · {}", member_line(c.member), reason(c.source))),
+                        .map(|c| format!("{} · {}", member_line(&c.member), reason(c.source))),
                 );
                 blocks.push(Block::Text(lines.join("\n")));
             }
