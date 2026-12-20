@@ -35,6 +35,7 @@ pub const BAN: Definition = Definition {
     limit: Some(DailyLimit::Ban),
     approval: Some(Settings::ban_approval),
     link_hint: false,
+    grantable: false,
 };
 
 pub const UNBAN: Definition = Definition {
@@ -49,6 +50,7 @@ pub const UNBAN: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[BAN, UNBAN];

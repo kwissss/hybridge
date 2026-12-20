@@ -180,6 +180,7 @@ pub(super) const fn officer(
         limit: None,
         approval: None,
         link_hint: false,
+        grantable: false,
     }
 }
 

@@ -340,7 +340,7 @@ An officer's kick, ban, or demotion, with /demote or with /setrank to a lower ra
 _Avoid_: Vote, sign-off, second approval
 
 **Command permission**:
-An admin's choice on the Permissions page that turns one command on or off for a Discord role. An officer role starts with every moderation command, and any other role with none. A member whose role has a moderation command turned on runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. /forcelink is the one admin command that an admin can turn on for a role, and it is off for every role until then. A member can use each command that any of their roles allows, and admins can use every command. Permissions go to roles only, never to single members: a role with one member covers one member.
+An admin's choice on the Permissions page that turns one command on or off for a Discord role. An officer role starts with every moderation command, and any other role with none. A member whose role has a moderation command turned on runs it as an officer does, with the slash command or the prefix, and with the same daily limit and approval request. /forcelink is the one admin command that an admin can turn on for a role, in a section of its own, and it is off for every role until then. Its `Definition` marks it as `grantable`. A member can use each command that any of their roles allows, and admins can use every command. Permissions go to roles only, never to single members: a role with one member covers one member.
 _Avoid_: Grant, override, whitelist
 
 **Guild rank**:

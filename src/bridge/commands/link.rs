@@ -15,6 +15,7 @@ pub const LINK: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: true,
+    grantable: false,
 };
 
 pub const UNLINK: Definition = Definition {
@@ -29,6 +30,7 @@ pub const UNLINK: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: true,
+    grantable: false,
 };
 
 pub const FORCELINK: Definition = Definition {
@@ -52,6 +54,7 @@ pub const FORCELINK: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: true,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[LINK, UNLINK, FORCELINK];

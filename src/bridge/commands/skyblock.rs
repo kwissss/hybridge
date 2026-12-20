@@ -21,6 +21,7 @@ pub const SKILLS: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 pub const CATACOMBS: Definition = Definition {
@@ -35,6 +36,7 @@ pub const CATACOMBS: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 pub const SLAYER: Definition = Definition {
@@ -49,6 +51,7 @@ pub const SLAYER: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[SKILLS, CATACOMBS, SLAYER];

@@ -33,6 +33,7 @@ pub const INACTIVITY: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 pub const BACK: Definition = Definition {
@@ -47,6 +48,7 @@ pub const BACK: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[INACTIVITY, BACK];

@@ -18,6 +18,7 @@ pub const LIST: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[LIST];
