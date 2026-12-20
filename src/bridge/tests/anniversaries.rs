@@ -1,5 +1,9 @@
 use super::auto_links::MOJANG_STEVE;
-use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, officer_opens, opened_with_key};
+use super::members_page::{
+    BRIDGE_ACCOUNT, HYPIXEL_GUILD, feed, list_of, listed, officer_opens, opened_with_key,
+    steve_offline,
+};
+use super::own_permissions::read_sent;
 use super::player_directory::guild_with;
 use super::*;
 
@@ -17,7 +21,8 @@ fn joined(joined: u64, celebrated: Option<u64>) -> JoinDate {
     }
 }
 
-// The bridge starts at the wall time, and Discord connects 2 seconds later.
+// The bridge starts at the wall time, Discord connects 2 seconds later, and the login's member
+// list shows Steve.
 fn start_on(wall: u64, join_dates: Vec<JoinDate>, filtered_words: Vec<String>) -> Started {
     let (mut core, now) = connected_core_with((
         settings()
@@ -28,7 +33,8 @@ fn start_on(wall: u64, join_dates: Vec<JoinDate>, filtered_words: Vec<String>) -
             ..seen_members(&[(STEVE, "Steve", STEVE_JOINED)])
         },
     ));
-    let actions = core.handle(Event::Connected(Side::Discord), now);
+    let mut actions = core.handle(Event::Connected(Side::Discord), now);
+    actions.extend(feed(&mut core, steve_offline(), now));
     Started { core, now, actions }
 }
 
@@ -131,14 +137,14 @@ fn a_restart_on_the_same_day_posts_nothing_again() {
         vec![],
     );
     assert_eq!(cards(&actions), Vec::<&Card>::new());
-    assert_eq!(sends(actions), []);
+    assert_eq!(sends(actions), [read_sent()]);
 }
 
 #[test]
 fn a_member_with_an_unknown_join_date_gets_nothing() {
     let Started { actions, .. } = start_on(FIRST_ANNIVERSARY, vec![], vec![]);
     assert_eq!(cards(&actions), Vec::<&Card>::new());
-    assert_eq!(sends(actions), []);
+    assert_eq!(sends(actions), [read_sent()]);
 }
 
 #[test]
@@ -173,6 +179,23 @@ fn a_member_who_joined_on_29_february_celebrates_on_28_february_in_other_years()
             .collect();
         assert_eq!(posted, Vec::from_iter(expected), "{label}");
     }
+}
+
+// Steve left while the bridge was offline, so the first member list after the start does not
+// show him, though his last seen row is still there.
+#[test]
+fn the_check_waits_for_the_first_member_list_and_counts_only_its_members() {
+    let (mut core, now) = connected_core_with((
+        settings().with_wall_start(unix_time(FIRST_ANNIVERSARY)),
+        Kept {
+            join_dates: vec![joined(STEVE_JOINED, None)],
+            ..seen_members(&[(STEVE, "Steve", STEVE_JOINED)])
+        },
+    ));
+    let mut actions = core.handle(Event::Connected(Side::Discord), now);
+    actions.extend(feed_online_list(&mut core, now));
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    assert_eq!(cards(&actions), Vec::<&Card>::new());
 }
 
 #[test]
@@ -213,6 +236,16 @@ fn the_guild_data_stores_each_join_date_by_uuid() {
 // 2024-03-28 12:00 UTC, a year after 2023-03-28 10:40 UTC, when the guild data shows Bob joined.
 const BOB_ANNIVERSARY: u64 = 1_711_627_200;
 
+// The login's member list, with the bridge account and Bob.
+fn bob_listed() -> Vec<Event> {
+    list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+        line("                             -- Member --"),
+        listed("[VIP] Bob ●  ", &[false]),
+    ])
+}
+
 #[test]
 fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them() {
     let (mut core, now) = ready_core_with((
@@ -228,6 +261,7 @@ fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them
     ));
     let opened = officer_opens(&mut core, now);
     assert_eq!(cards(&opened), Vec::<&Card>::new());
+    feed(&mut core, bob_listed(), now);
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (BOB, 500)]);
     let actions = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), now);
@@ -285,6 +319,7 @@ fn a_member_who_left_after_the_guild_data_was_read_gets_no_post() {
             },
         ));
         officer_opens(&mut core, now);
+        feed(&mut core, bob_listed(), now);
         core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
         let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (BOB, 500)]);
         core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), now);

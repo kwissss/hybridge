@@ -188,7 +188,7 @@ A linked member's note to the officers that they are away from the game until an
 _Avoid_: Absence, leave, away status
 
 **Anniversary**:
-The day, in UTC, each full year after a guild member joined the guild. The bridge posts a card in the guild channel and a line in guild chat, such as "Steve joined the guild 1 year ago today." It keeps each member's join date by UUID, from the join line and from the guild data. A member who left or was kicked gets no anniversary, also when the guild data was read before the leave. A member who joined on 29 February has the anniversary on 28 February in other years.
+The day, in UTC, each full year after a guild member joined the guild. The bridge posts a card in the guild channel and a line in guild chat, such as "Steve joined the guild 1 year ago today." It keeps each member's join date by UUID, from the join line and from the guild data. Only a member whom the member list shows gets one, so after a start the bridge waits for the first list. A member who left or was kicked gets no anniversary, also when the guild data was read before the leave. A member who joined on 29 February has the anniversary on 28 February in other years.
 _Avoid_: Birthday, milestone, jubilee
 
 **Departure**:

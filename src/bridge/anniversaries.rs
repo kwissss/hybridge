@@ -67,9 +67,10 @@ fn years_today(joined: SystemTime, today: (u64, u64, u64)) -> Option<u64> {
 
 impl Core {
     // Hypixel's API policy allows no timer to read the guild, so the check reads only the join
-    // dates that the bridge stored. A missed day stays missed.
+    // dates that the bridge stored. A missed day stays missed. A member can leave while the
+    // bridge is offline, so the check waits for the first member list.
     pub(super) fn anniversaries_tick(&mut self, now: Instant) -> Vec<Action> {
-        if !self.connections.ready() {
+        if !self.connections.ready() || !self.member_list_known() {
             return vec![];
         }
         let wall = self.wall_time(now);
@@ -79,13 +80,10 @@ impl Core {
             if joined.celebrated.map(date) == Some(today) {
                 continue;
             }
-            // A member with a last seen row or in the last guild data is still in the guild.
-            let in_guild =
-                self.last_seen.has(joined.uuid) || self.guild_data.member(joined.uuid).is_some();
             let (Some(years), Some(name), true) = (
                 years_today(joined.joined, today),
                 self.name_of(joined.uuid),
-                in_guild,
+                self.member_list.has(joined.uuid),
             ) else {
                 continue;
             };
