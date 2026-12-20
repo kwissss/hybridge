@@ -1,17 +1,18 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::Press;
-use super::chat_line::Invitation;
+use super::chat_line::{ClassifiedLine, Invitation};
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
 use super::discord_text::OutsideText;
+use super::game_permissions::GamePermission;
 use super::limits::DailyLimit;
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
-use super::runner::{Outcome, Reader};
-use super::{Action, Card, Kick, PlayerUuid, Rank};
+use super::runner::{GuildCommand, Outcome, entry_reply};
+use super::{Action, Card, Core, Kick, PlayerUuid, Rank};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
 // level, the daily limit, the player's UUID for an invite, a ban, a rank change, or an officer's
@@ -172,27 +173,8 @@ impl OfficerAction {
         self.player = name;
     }
 
-    pub(super) fn reader(&self) -> Reader {
-        Reader::reply(self.definition, &self.player)
-    }
-
-    pub(super) fn credit(&self) -> Option<Credit> {
-        let guild = guild::of(self.definition);
-        guild.credit.then(|| Credit {
-            label: format!("{} (Discord)", self.officer.asker.name),
-            kick: (guild.second == guild::Second::Reason).then(|| Kick::Discord {
-                officer: self.officer.asker.id,
-                reason: self.reason.clone(),
-            }),
-        })
-    }
-
     // The answer to the officer, where it goes, and the audit entry.
-    pub(super) fn answered(
-        self,
-        outcome: Outcome,
-        at: SystemTime,
-    ) -> (Option<Reply>, Card, Action) {
+    pub(super) fn answer(self, outcome: Outcome, at: SystemTime) -> (Option<Reply>, Card, Action) {
         let (reply, color) = outcome.reply();
         let reply = reply.to_string();
         let audit = self.entry(&reply, color, Some(at));
@@ -207,5 +189,54 @@ impl OfficerAction {
             _ => String::new(),
         };
         format!("{approver} approved it. Running {}…", self.command)
+    }
+}
+
+// A guild command that the action runs, whose outcome answers the officer.
+impl GuildCommand for OfficerAction {
+    fn line(&self) -> String {
+        match &self.work {
+            Work::InGame(line) | Work::Invite { line, .. } => line.clone(),
+            Work::Ban { .. } => unreachable!("only a guild command runs in the game"),
+        }
+    }
+
+    fn kind(&self) -> &'static str {
+        guild::of(self.definition).kind
+    }
+
+    fn read(
+        &self,
+        line: &ClassifiedLine,
+        account: Option<&str>,
+        own_join: bool,
+    ) -> Option<Outcome> {
+        entry_reply(self.definition, &self.player, line, account, own_join)
+    }
+
+    fn permission(&self) -> Option<GamePermission> {
+        guild::of(self.definition).permission
+    }
+
+    fn credit(&self, outcome: &Outcome) -> Option<Credit> {
+        let guild = guild::of(self.definition);
+        (guild.credit && matches!(outcome, Outcome::Answered(_))).then(|| Credit {
+            label: format!("{} (Discord)", self.officer.asker.name),
+            kick: (guild.second == guild::Second::Reason).then(|| Kick::Discord {
+                officer: self.officer.asker.id,
+                reason: self.reason.clone(),
+            }),
+        })
+    }
+
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
+        // The purge hears each outcome itself.
+        if matches!(self.reply, Some(Reply::Purge)) {
+            return core.purge_answered(*self, outcome, now);
+        }
+        let saved = core.keep_invite(&self, &outcome, now);
+        let (reply, card, audit) = self.answer(outcome, core.wall_time(now));
+        let answer = reply.and_then(|reply| core.answer_officer(reply, card));
+        answer.into_iter().chain([audit]).chain(saved).collect()
     }
 }

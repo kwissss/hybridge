@@ -2,12 +2,12 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::thousands;
+use super::audit_entries::OwnAudited;
 use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
 use super::disabled::{Feature, notice};
 use super::guild_ranks::{Place, Rank};
 use super::panel_pages::Area;
-use super::runner::Owner;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Part, PlayerUuid};
 
@@ -315,18 +315,15 @@ impl Core {
                 promotion.to,
                 promotion.rule.conditions().join(" and ")
             );
-            let owner = Owner::Audit {
+            let player = promotion.name.plain();
+            self.run_in_game(OwnAudited {
+                definition: &SETRANK,
+                line: self.guild_line(&SETRANK, player, promotion.to.as_str()),
                 titles: ("Automatic rank", "Member promoted"),
-                player: promotion.name.plain().to_string(),
+                player: player.to_string(),
                 uuid: Some(promotion.uuid),
                 reason,
-            };
-            self.run_on_own(
-                &SETRANK,
-                promotion.name.plain(),
-                promotion.to.as_str(),
-                owner,
-            );
+            });
         }
         actions
     }

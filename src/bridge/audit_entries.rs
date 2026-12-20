@@ -1,12 +1,14 @@
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
 use super::cards::{GREEN, unix};
+use super::chat_line::ClassifiedLine;
 use super::commands::approvals::Approval;
-use super::commands::{audit_entry, guild};
+use super::commands::{Definition, audit_entry, guild};
 use super::discord_text::OutsideText;
+use super::game_permissions::GamePermission;
 use super::officer_actions::{OfficerAction, Work};
-use super::runner::Outcome;
-use super::{Action, Card, CardHead, PlayerUuid};
+use super::runner::{GuildCommand, Outcome, entry_reply};
+use super::{Action, Card, CardHead, Core, PlayerUuid};
 
 // A moderation entry beside the player's head, with the player's UUID in the footer.
 pub(super) fn moderation_entry(
@@ -21,22 +23,56 @@ pub(super) fn moderation_entry(
     Action::audit(Card::entry(color, head, title, text, facts, &footer))
 }
 
-// The entry of a guild command that the bridge runs on its own, such as an auto-accept, which
-// names no officer.
-pub(super) fn own_entry(
-    titles: (&str, &str),
-    player: &str,
-    uuid: Option<PlayerUuid>,
-    reason: String,
-    outcome: Outcome,
-) -> Action {
-    let (reply, color) = outcome.reply();
-    let title = if color == GREEN { titles.1 } else { titles.0 };
-    let facts = [
-        ("Player", OutsideText::from(player).to_string()),
-        ("Reason", reason),
-    ];
-    moderation_entry(title, &reply.to_string(), color, uuid, &facts)
+// A guild command that the bridge runs on its own and only audits, such as an auto-accept, for
+// a valid player. Its entry names no officer.
+pub(super) struct OwnAudited {
+    pub(super) definition: &'static Definition,
+    pub(super) line: String,
+    // The titles of the entry, and of a success.
+    pub(super) titles: (&'static str, &'static str),
+    pub(super) player: String,
+    pub(super) uuid: Option<PlayerUuid>,
+    pub(super) reason: String,
+}
+
+impl GuildCommand for OwnAudited {
+    fn line(&self) -> String {
+        self.line.clone()
+    }
+
+    fn kind(&self) -> &'static str {
+        guild::of(self.definition).kind
+    }
+
+    fn read(
+        &self,
+        line: &ClassifiedLine,
+        account: Option<&str>,
+        own_join: bool,
+    ) -> Option<Outcome> {
+        entry_reply(self.definition, &self.player, line, account, own_join)
+    }
+
+    fn permission(&self) -> Option<GamePermission> {
+        guild::of(self.definition).permission
+    }
+
+    fn answered(self: Box<Self>, _: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
+        let (reply, color) = outcome.reply();
+        let (failed, done) = self.titles;
+        let title = if color == GREEN { done } else { failed };
+        let facts = [
+            ("Player", OutsideText::from(&self.player).to_string()),
+            ("Reason", self.reason),
+        ];
+        vec![moderation_entry(
+            title,
+            &reply.to_string(),
+            color,
+            self.uuid,
+            &facts,
+        )]
+    }
 }
 
 impl OfficerAction {

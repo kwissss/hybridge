@@ -2,12 +2,14 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW, alert, unix};
-use super::chat_line::{self, Notification};
+use super::chat_line::{self, ClassifiedLine, Notification};
+use super::commands::guild::{self, INVITE};
 use super::disabled::Feature;
 use super::discord_text::OutsideText;
+use super::game_permissions::GamePermission;
 use super::guild_info::GuildInfoRead;
 use super::posts::Owner;
-use super::runner::Outcome;
+use super::runner::{GuildCommand, Outcome, entry_reply};
 use super::{Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
@@ -201,13 +203,16 @@ impl Core {
         vec![dm, Action::audit(Card::titled("Waitlist", &audit, GREEN))]
     }
 
+    pub(super) fn invite_on_own(&mut self, player: &str, member: NonZeroU64) {
+        self.run_in_game(OfferInvite {
+            line: self.guild_line(&INVITE, player, ""),
+            player: player.into(),
+            member,
+        });
+    }
+
     // The offer holds the slot either way, so the officers can reach the player another way.
-    pub(super) fn invite_answered(
-        &self,
-        member: NonZeroU64,
-        player: &str,
-        outcome: Outcome,
-    ) -> Vec<Action> {
+    fn invite_answered(&self, member: NonZeroU64, player: &str, outcome: Outcome) -> Vec<Action> {
         let (why, color) = match outcome {
             Outcome::Answered(_) => return vec![],
             Outcome::Failed(reply) => (reply.into(), RED),
@@ -372,5 +377,39 @@ impl Core {
                 )
             })
             .collect()
+    }
+}
+
+// The invite of a waitlist offer.
+struct OfferInvite {
+    line: String,
+    player: String,
+    member: NonZeroU64,
+}
+
+impl GuildCommand for OfferInvite {
+    fn line(&self) -> String {
+        self.line.clone()
+    }
+
+    fn kind(&self) -> &'static str {
+        guild::of(&INVITE).kind
+    }
+
+    fn read(
+        &self,
+        line: &ClassifiedLine,
+        account: Option<&str>,
+        own_join: bool,
+    ) -> Option<Outcome> {
+        entry_reply(&INVITE, &self.player, line, account, own_join)
+    }
+
+    fn permission(&self) -> Option<GamePermission> {
+        guild::of(&INVITE).permission
+    }
+
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
+        core.invite_answered(self.member, &self.player, outcome)
     }
 }
