@@ -173,7 +173,7 @@ fn a_rank_rule_in_another_case_shows_once_as_chosen_and_its_button_removes_it() 
 }
 
 #[test]
-fn while_offline_the_rank_pages_wait_for_the_connection() {
+fn while_offline_without_a_list_the_rank_pages_say_what_they_need() {
     let (mut core, now) = ready_core();
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let purge = text(panel_of(&admin_opens(&mut core, now)));
@@ -186,7 +186,7 @@ fn while_offline_the_rank_pages_wait_for_the_connection() {
     ));
     for shown in [purge, auto_ranks, permissions] {
         assert!(
-            shown.contains("The guild's ranks show once the bridge connects to Hypixel."),
+            shown.contains("-# Needs the bridge account connected to Hypixel"),
             "{shown}"
         );
         assert!(!shown.contains("Reading the guild's ranks"), "{shown}");

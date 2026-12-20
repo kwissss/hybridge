@@ -32,6 +32,7 @@ pub(super) static PAGE: Page = Page {
     },
     closed: |core, panel| core.members_closed(panel),
     back: |core, panel| core.card_back(panel),
+    needs_member_list: true,
     ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
 };
 
@@ -147,12 +148,14 @@ impl Core {
             Block::Divider { big: false },
         ];
         if !self.member_list_known() {
-            let text = if self.member_list_reading() {
-                "-# Reading the member list from Hypixel…"
-            } else {
-                "Hypixel didn't send the member list. Open the page again."
+            let text = match self.member_list_missing() {
+                Some(why) => format!("-# {why}"),
+                None if self.member_list_reading() => {
+                    "-# Reading the member list from Hypixel…".into()
+                }
+                None => "Hypixel didn't send the member list. Open the page again.".into(),
             };
-            blocks.push(Block::Text(text.into()));
+            blocks.push(Block::Text(text));
             return blocks;
         }
         let members = self.members_by_rank();

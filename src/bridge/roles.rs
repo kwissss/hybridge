@@ -1,6 +1,9 @@
 use std::num::NonZeroU64;
 
 use super::disabled::Feature;
+use super::nicknames_page::NicknamePreview;
+use super::setting::{KEYS, Key};
+use super::sync_runs::{RunKind, SyncRun};
 use super::{Action, Core, Link, MemberRoles, Part, PlayerUuid, Settings};
 
 // Each role and the nicknames of role sync are off without their setting.
@@ -29,8 +32,10 @@ impl Settings {
 pub struct RoleSync {
     given: Vec<(PlayerUuid, NonZeroU64)>,
     refused: Vec<NonZeroU64>,
-    unlinked: Vec<(NonZeroU64, Vec<NonZeroU64>)>,
+    pub(super) unlinked: Vec<(NonZeroU64, Vec<NonZeroU64>)>,
     dropped: Vec<NonZeroU64>,
+    pub(super) run: Option<SyncRun>,
+    pub(super) preview: Option<NicknamePreview>,
 }
 
 impl RoleSync {
@@ -43,9 +48,30 @@ impl RoleSync {
 }
 
 impl Core {
+    // The roles that wait to leave, such as those of the members that a stopped sync run did
+    // not reach, leave with it.
     pub(super) fn sync_all_links(&mut self) -> Vec<Action> {
+        let mut actions = Vec::new();
+        if self.can_run(Feature::RoleSync) {
+            actions.extend(self.unlinked_removals());
+        }
         let links: Vec<Link> = self.links.all().to_vec();
-        self.sync_links(&links, &[])
+        actions.extend(self.sync_links(&links, &[]));
+        actions
+    }
+
+    fn unlinked_removals(&mut self) -> Vec<Action> {
+        std::mem::take(&mut self.role_sync.unlinked)
+            .into_iter()
+            .map(|(member, remove)| Action::SyncRoles {
+                channel: None,
+                member,
+                add: Vec::new(),
+                remove,
+                nickname: None,
+                in_run: false,
+            })
+            .collect()
     }
 
     pub(super) fn sync_link_of(&mut self, uuid: PlayerUuid) -> Vec<Action> {
@@ -59,7 +85,7 @@ impl Core {
 
     // The role syncs of the links, with roles that the bridge no longer manages taken too, and
     // one save of the given join roles if they changed.
-    fn sync_links(&mut self, links: &[Link], dropped: &[NonZeroU64]) -> Vec<Action> {
+    pub(super) fn sync_links(&mut self, links: &[Link], dropped: &[NonZeroU64]) -> Vec<Action> {
         let before = self.role_sync.given.clone();
         let mut actions: Vec<Action> = links
             .iter()
@@ -84,6 +110,7 @@ impl Core {
                     add: Vec::new(),
                     remove: dropped.to_vec(),
                     nickname: None,
+                    in_run: false,
                 })
                 .into_iter()
                 .collect();
@@ -125,6 +152,7 @@ impl Core {
             add,
             remove,
             nickname,
+            in_run: false,
         }];
         if read_roles {
             actions.push(Action::ReadMemberRoles {
@@ -157,6 +185,7 @@ impl Core {
             add: Vec::new(),
             remove: Vec::new(),
             nickname: Some(self.link_name(link).plain().to_string()),
+            in_run: false,
         }]
     }
 
@@ -164,6 +193,10 @@ impl Core {
         if !self.role_sync.refused.contains(&member) {
             self.role_sync.refused.push(member);
         }
+    }
+
+    pub(super) fn nickname_refused_before(&self, member: NonZeroU64) -> bool {
+        self.role_sync.refused.contains(&member)
     }
 
     pub(super) fn forget_nickname_refusals(&mut self) {
@@ -212,8 +245,8 @@ impl Core {
         if !self.can_run(Feature::RoleSync) {
             self.role_sync.dropped.extend(dropped);
         }
-        let links: Vec<Link> = self.links.all().to_vec();
-        self.sync_links(&links, dropped)
+        let members = self.links.all().iter().map(|link| link.discord).collect();
+        self.start_sync_run(RunKind::Roles, members, dropped)
     }
 
     // Role sync starts again with the settings that it runs with now. With Manage Roles, the
@@ -225,20 +258,19 @@ impl Core {
             .collect();
         let mut actions = Vec::new();
         if self.can_run(Feature::RoleSync) {
-            actions.extend(
-                std::mem::take(&mut self.role_sync.unlinked)
-                    .into_iter()
-                    .map(|(member, remove)| Action::SyncRoles {
-                        channel: None,
-                        member,
-                        add: Vec::new(),
-                        remove,
-                        nickname: None,
-                    }),
-            );
+            actions.extend(self.unlinked_removals());
             dropped.append(&mut self.role_sync.dropped);
         }
-        actions.extend(self.resync_all(&dropped));
+        // Nickname sync turns on with its own run over the members that its preview renames, and
+        // turning it off renames nobody.
+        let nicknames_only = KEYS
+            .into_iter()
+            .filter(|&key| key.role_sync())
+            .all(|key| key == Key::SyncNicknames || before.get(key) == self.settings.get(key))
+            && before.sync_nicknames() != self.settings.sync_nicknames();
+        if !nicknames_only || !dropped.is_empty() {
+            actions.extend(self.resync_all(&dropped));
+        }
         actions
     }
 
@@ -261,6 +293,7 @@ impl Core {
                 add: Vec::new(),
                 remove,
                 nickname: None,
+                in_run: false,
             });
         } else {
             self.role_sync.unlinked.push((link.discord, remove));

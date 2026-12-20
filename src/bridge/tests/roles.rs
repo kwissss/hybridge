@@ -36,6 +36,7 @@ pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
         add: add.iter().map(|&id| role(id)).collect(),
         remove: remove.iter().map(|&id| role(id)).collect(),
         nickname: Some("Steve".into()),
+        in_run: false,
     }
 }
 
@@ -135,6 +136,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
             add: [VERIFIED, MEMBER, OFFICER].map(role).to_vec(),
             remove: vec![role(PLAIN)],
             nickname: Some("Alex".into()),
+            in_run: false,
         }),
         "{actions:?}"
     );
@@ -155,6 +157,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
+            in_run: false,
         }),
         "{actions:?}"
     );
@@ -187,6 +190,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: vec![role(VERIFIED)],
             remove: Vec::new(),
             nickname: Some("Alex".into()),
+            in_run: false,
         }),
         "{actions:?}"
     );
@@ -289,6 +293,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
+            in_run: false,
         }),
         "{actions:?}"
     );
@@ -382,7 +387,10 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
         .into_iter()
         .filter(|action| matches!(action, Action::SyncRoles { .. }))
         .collect();
-    assert_eq!(granted, [sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])]);
+    assert_eq!(
+        granted,
+        [in_run(sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]))]
+    );
 }
 
 #[test]
@@ -395,10 +403,19 @@ fn a_role_dropped_without_manage_roles_leaves_once_the_bot_gets_it() {
         super::panel::panel_press("set:discord.verified_role", &[], "b1"),
         now,
     );
+    core.handle(manage_roles(true), now);
+    // The sync run of the new setting has Steve in flight, so the run starts over after him.
+    let synced = Event::MemberSynced {
+        member: NonZeroU64::new(7).unwrap(),
+        outcome: SyncOutcome::Done,
+    };
     let granted: Vec<Action> = core
-        .handle(manage_roles(true), now)
+        .handle(synced, now)
         .into_iter()
         .filter(|action| matches!(action, Action::SyncRoles { .. }))
         .collect();
-    assert_eq!(granted, [sync(&[MEMBER, OFFICER], &[PLAIN, VERIFIED])]);
+    assert_eq!(
+        granted,
+        [in_run(sync(&[MEMBER, OFFICER], &[PLAIN, VERIFIED]))]
+    );
 }

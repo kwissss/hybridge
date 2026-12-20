@@ -60,6 +60,7 @@ fn nickname(member: u64, nickname: Option<&str>) -> Action {
         add: Vec::new(),
         remove: Vec::new(),
         nickname: nickname.map(String::from),
+        in_run: false,
     }
 }
 
@@ -204,16 +205,22 @@ fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
         page.contains("> ⚠️ **Nickname sync is off** until the bot has Manage Nicknames."),
         "{page}"
     );
-    let granted: Vec<Action> = core
-        .handle(manage_nicknames(true), later)
-        .into_iter()
-        .filter(|action| matches!(action, Action::SyncRoles { .. }))
-        .collect();
+    let syncs = |actions: Vec<Action>| -> Vec<Action> {
+        actions
+            .into_iter()
+            .filter(|action| matches!(action, Action::SyncRoles { .. }))
+            .collect()
+    };
     assert_eq!(
-        granted,
-        [
-            nickname(STEVE_MEMBER, Some("Steve")),
-            nickname(ALEX_MEMBER, Some("Alex")),
-        ]
+        syncs(core.handle(manage_nicknames(true), later)),
+        [in_run(nickname(STEVE_MEMBER, Some("Steve")))]
+    );
+    let steve = Event::MemberSynced {
+        member: id(STEVE_MEMBER),
+        outcome: SyncOutcome::Done,
+    };
+    assert_eq!(
+        syncs(core.handle(steve, later)),
+        [in_run(nickname(ALEX_MEMBER, Some("Alex")))]
     );
 }

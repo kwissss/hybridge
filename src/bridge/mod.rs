@@ -70,6 +70,7 @@ mod motd_page;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
+mod nicknames_page;
 mod offers;
 mod officer_action_gates;
 mod officer_actions;
@@ -105,6 +106,7 @@ mod setup;
 mod shown_guild;
 mod shown_name;
 mod suggestions;
+mod sync_runs;
 mod to_discord;
 mod to_game;
 mod topic_pages;
@@ -154,8 +156,8 @@ use discord_access::DiscordAccess;
 pub use events::{
     AccountState, Action, AlertKind, Attachment, Autocomplete, BridgePost, Button, ChatText,
     DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
-    MemberSearch, MentionNames, PanelResponse, PostedEmbed, Press, PressKind, Relayed, Reply,
-    Response, Side, SlashCommand, StopReason,
+    MemberSearch, MentionNames, NamedMember, NicknameRead, PanelResponse, PostedEmbed, Press,
+    PressKind, Relayed, Reply, Response, Side, SlashCommand, StopReason, SyncOutcome,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
@@ -457,6 +459,7 @@ impl Core {
                 }
                 Action::SyncRoles { channel, .. }
                 | Action::ReadMemberRoles { channel, .. }
+                | Action::ReadNicknames { channel, .. }
                 | Action::FindMember { channel, .. } => {
                     *channel = self.settings.guild_channel();
                 }

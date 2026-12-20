@@ -7,8 +7,8 @@ use super::components::Parts;
 use super::setting::{KEYS, Key};
 use super::{
     Action, Core, PanelResponse, Rank, Recommended, access_page, auto_ranks_page, bans_page,
-    joining_page, members_page, motd_page, panel_view, permissions_page, purge_page,
-    settings_pages, topic_pages,
+    joining_page, members_page, motd_page, nicknames_page, panel_view, permissions_page,
+    purge_page, settings_pages, topic_pages,
 };
 
 // A page of the panel: its name in control IDs, who can open it, its section on the page above
@@ -25,6 +25,9 @@ pub(super) struct Page {
     // Where the Back button leads while the page shows something inside it, such as a member
     // card. None leads to the page above it.
     pub(super) back: fn(&Core, NonZeroU64) -> Option<Control>,
+    // The page shows the member list or the guild's ranks, so its section greys out its button
+    // while the bridge has no list and can't read one.
+    pub(super) needs_member_list: bool,
 }
 
 impl Page {
@@ -39,6 +42,7 @@ impl Page {
             control: |_, _| Answer::Redraw(Vec::new()),
             closed: |_, _| {},
             back: |_, _| None,
+            needs_member_list: false,
         }
     }
 }
@@ -113,7 +117,7 @@ pages! {
     AutoRanks in MembersTopic, "Automatic ranks" => auto_ranks_page::PAGE,
     Roles in MembersTopic, "Role sync" => settings_pages::ROLES,
     RankRoles in Roles, "Rank roles" => settings_pages::RANK_ROLES,
-    Nicknames in Roles, "Nicknames" => settings_pages::NICKNAMES,
+    Nicknames in Roles, "Nicknames" => nicknames_page::PAGE,
     Access in Staff, "Access" => access_page::PAGE,
     Permissions in Staff, "Permissions" => permissions_page::PAGE,
     Limits in Staff, "Limits" => settings_pages::LIMITS,

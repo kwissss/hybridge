@@ -84,6 +84,7 @@ mod motd_saves;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
+mod nickname_previews;
 mod nicknames;
 mod offer_endings;
 mod offers;
@@ -92,6 +93,7 @@ mod officer_replies;
 mod online;
 mod own_permissions;
 mod page_marks;
+mod pages_without_guild;
 mod panel;
 mod panel_access;
 mod panel_components;
@@ -124,6 +126,7 @@ mod setup;
 mod skyblock_lookups;
 mod starting_cores;
 mod suggestions;
+mod sync_runs;
 mod to_discord;
 mod to_game;
 mod unhandled_lines;
@@ -432,6 +435,14 @@ fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
 
 fn answer(title: &str, text: &str, color: u32) -> Card {
     titled(title, text, color, &[])
+}
+
+// The same role sync as a member's sync in a sync run, which Event::MemberSynced answers.
+fn in_run(mut action: Action) -> Action {
+    if let Action::SyncRoles { in_run, .. } = &mut action {
+        *in_run = true;
+    }
+    action
 }
 
 fn feed_online_list(core: &mut Core, now: Instant) -> Vec<Action> {

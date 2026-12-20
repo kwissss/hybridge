@@ -122,7 +122,7 @@ impl Core {
         let mut text = format!("**Highest rank that <@&{role}> may give**");
         if let Some(note) = picker.note {
             text.push('\n');
-            text.push_str(note);
+            text.push_str(&note);
         }
         blocks.push(Block::Text(text));
         let mut options = vec![("No rank ceiling".to_string(), NO_CEILING.to_string())];
