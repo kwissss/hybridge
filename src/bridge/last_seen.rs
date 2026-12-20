@@ -178,7 +178,7 @@ impl Core {
         }
         let mut actions: Vec<Action> = online
             .iter()
-            .flat_map(|player| self.find_uuid(player, now))
+            .flat_map(|player| self.find_uuid_in_background(player, now))
             .collect();
         actions.extend(self.settle_last_seen());
         actions
