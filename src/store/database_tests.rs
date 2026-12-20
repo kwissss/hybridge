@@ -3,7 +3,7 @@ use std::os::unix::fs::PermissionsExt;
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::Ban;
-use crate::bridge::tests::STEVE;
+use crate::bridge::tests::{STEVE, player_uuid};
 
 #[test]
 fn the_microsoft_token_is_replaced_and_kept() {
@@ -234,5 +234,33 @@ fn a_failed_read_stops_the_start() {
         err.to_string(),
         "cannot read the settings from /config/hybridge.db: no such table: settings. Start \
          again, or restore the file from a backup if the error stays"
+    );
+}
+
+#[test]
+fn a_damaged_database_stops_the_start() {
+    let folder = Folder::new("damaged");
+    let store = Store::open(&folder.database()).unwrap();
+    let ban = |n: u64| Ban {
+        uuid: player_uuid(&format!("{n:032x}")),
+        reason: "griefing ".repeat(20),
+        officer: member(1),
+        at: UNIX_EPOCH,
+        until: None,
+    };
+    save(&store, Part::Bans((1..200).map(ban).collect()));
+    drop(store);
+    // The header and the schema on the first page stay whole, and a page of bans breaks.
+    let mut bytes = std::fs::read(folder.database()).unwrap();
+    bytes[4096 * 4..4096 * 4 + 300].fill(0xff);
+    std::fs::write(folder.database(), bytes).unwrap();
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a damaged database opened");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert_eq!(
+        err.to_string(),
+        "/config/hybridge.db is damaged: database disk image is malformed. Restore it from a \
+         backup"
     );
 }

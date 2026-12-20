@@ -16,6 +16,7 @@ pub enum OpenError {
         version: usize,
         err: Box<dyn std::error::Error + Send + Sync>,
     },
+    Damaged(String),
     Sqlite(rusqlite::Error),
     File(std::io::Error),
 }
@@ -32,6 +33,10 @@ impl std::fmt::Display for OpenError {
                 f,
                 "cannot copy {DATABASE} to {DATABASE}.v{version}.bak before its schema changes, \
                  so Hybridge did not change it: {err}"
+            ),
+            OpenError::Damaged(found) => write!(
+                f,
+                "{DATABASE} is damaged: {found}. Restore it from a backup"
             ),
             OpenError::Sqlite(err) => write!(f, "cannot open {DATABASE}: {err}"),
             OpenError::File(err) => write!(f, "cannot create {DATABASE}: {err}"),
@@ -91,4 +96,21 @@ fn back_up(connection: &Connection, path: &Path, version: usize) -> Result<(), O
         .execute("VACUUM INTO ?1", [backup.to_string_lossy()])
         .map_err(|err| failed(Box::new(err)))?;
     Ok(())
+}
+
+// quick_check reads every page, which takes milliseconds at the size of this database. It lists
+// the damage it finds, or fails when the damage stops it.
+pub(super) fn check(connection: &Connection) -> Result<(), OpenError> {
+    let found = connection
+        .prepare("PRAGMA quick_check")
+        .and_then(|mut statement| {
+            statement
+                .query_map([], |row| row.get(0))?
+                .collect::<rusqlite::Result<Vec<String>>>()
+        })
+        .map_err(|err| OpenError::Damaged(err.to_string()))?;
+    if found == ["ok"] {
+        return Ok(());
+    }
+    Err(OpenError::Damaged(found.join("; ")))
 }

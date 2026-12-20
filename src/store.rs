@@ -33,7 +33,7 @@ mod skyblock_version;
 mod waitlist;
 
 pub use migration::OpenError;
-use migration::migrate;
+use migration::{check, migrate};
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
@@ -147,6 +147,8 @@ impl Store {
             .map_err(OpenError::File)?;
         let mut connection = Connection::open(path)?;
         migrate(&mut connection, path)?;
+        check(&connection)?;
+
         Ok(Self {
             connection: Arc::new(Mutex::new(connection)),
         })
