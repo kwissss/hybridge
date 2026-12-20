@@ -68,6 +68,7 @@ impl Connections {
         up: bool,
         logout: bool,
         account: Option<&OutsideText>,
+        online: &str,
         now: Instant,
     ) -> Option<Transition> {
         let was_ready = self.ready();
@@ -105,7 +106,10 @@ impl Connections {
         let mut transition = Transition::default();
         if first {
             if self.came_up.len() == 2 {
-                transition.alert = Some(Action::alert(AlertKind::BackOnline, back_online(account)));
+                transition.alert = Some(Action::alert(
+                    AlertKind::BackOnline,
+                    back_online(account, online),
+                ));
             }
         } else if !quiet {
             let (kind, card) = if up {
@@ -179,14 +183,14 @@ impl Connections {
     }
 }
 
-fn back_online(account: Option<&OutsideText>) -> Card {
+fn back_online(account: Option<&OutsideText>, online: &str) -> Card {
     let hypixel = match account {
-        Some(account) => format!("Connected to Hypixel as {account}."),
-        None => "Connected to Hypixel.".into(),
+        Some(account) => format!("{online} Hypixel: {account}"),
+        None => format!("{online} Hypixel"),
     };
     Card::titled(
         "Back online",
-        &format!("Connected to Discord.\n{hypixel}"),
+        &format!("{online} Discord\n{hypixel}"),
         GREEN,
     )
 }
@@ -195,9 +199,13 @@ impl Core {
     pub(super) fn set_connection(&mut self, side: Side, up: bool, now: Instant) -> Vec<Action> {
         let logout = self.logout_reply.is_some();
         let account = self.bridge_account.name();
+        let online = self.mark(Mark::Online);
         let first_discord =
             side == Side::Discord && up && !self.connections.came_up.contains(&side);
-        let Some(transition) = self.connections.set(side, up, logout, account, now) else {
+        let Some(transition) = self
+            .connections
+            .set(side, up, logout, account, &online, now)
+        else {
             return vec![];
         };
         if side == Side::Minecraft && up {

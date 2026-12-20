@@ -361,7 +361,7 @@ fn the_connection_cards_show_the_online_and_disconnected_marks() {
                 kind: AlertKind::BackOnline,
                 card: titled(
                     "Back online",
-                    "Connected to Discord.\nConnected to Hypixel.",
+                    &format!("{ONLINE} Discord\n{ONLINE} Hypixel"),
                     GREEN,
                     &[]
                 ),
