@@ -29,7 +29,7 @@ use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, error, info, info_span, warn};
 
 use crate::api::Api;
-use crate::bridge::{Action, Core, Event, Key, SettingValue, Settings};
+use crate::bridge::{Core, Event, Key, SettingValue, Settings};
 use crate::config::{Config, HEALTH_PORT};
 use crate::discord::application::Application;
 use crate::discord::members::MemberFinder;
@@ -38,7 +38,6 @@ use crate::discord::post::Poster;
 use crate::effects::Effects;
 use crate::heads::Heads;
 use crate::instruments::Instruments;
-use crate::spans::EventSpans;
 use crate::store::Store;
 use crate::telemetry::Telemetry;
 
@@ -171,8 +170,6 @@ async fn main() -> ExitCode {
         store_jobs,
         logout,
         instruments: Instruments::new(),
-        event_spans: EventSpans::default(),
-        send_spans: EventSpans::default(),
         stopping: false,
     };
     let _ = shutdown.send(Event::CheckKey).await;
@@ -305,6 +302,7 @@ async fn run_core(
     mut priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
     mut effects: Effects,
 ) {
+    let mut traces = spans::Traces::default();
     let mut ticks = tokio::time::interval(Duration::from_millis(100));
     // The core reads the time from each event, so a missed tick needs no catch-up burst.
     ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
@@ -326,25 +324,14 @@ async fn run_core(
             _ => {}
         }
         let name = instruments::event_name(&event);
-        let mut fields = spans::event_fields(&event);
+        let fields = spans::event_fields(&event);
         let now = Instant::now();
-        let actions = core.handle(event, now);
-        if let Some(kind) = core.line_kind() {
-            fields.push(("hybridge.minecraft.line.kind", kind.into()));
-        }
-        // The core does not log, so an event without actions would be an empty span.
-        if !actions.is_empty() {
-            let span = spans::event(name, &fields, actions.len(), cause);
-            effects.event_spans.record(now, &span);
+        let (actions, note) = core.handle_traced(event, now);
+        if let Some(span) = traces.event(name, fields, actions.len(), cause, &note, now) {
             async {
                 for action in actions {
-                    match spans::action(&action) {
-                        Some(span) => {
-                            if matches!(action, Action::SendInGame(_)) {
-                                effects.send_spans.record(now, &span);
-                            }
-                            effects.apply(action).instrument(span).await
-                        }
+                    match traces.action(&action, &note, now) {
+                        Some(span) => effects.apply(action).instrument(span).await,
                         None => effects.apply(action).await,
                     }
                 }

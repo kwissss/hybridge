@@ -1,4 +1,4 @@
-use super::{Action, Core, GREEN, RED, alert};
+use super::{Action, AlertKind, Core, GREEN, RED, alert};
 
 impl Core {
     // Each failed write reports itself, so only the first of a run alerts.
@@ -24,9 +24,9 @@ impl Core {
             ),
         };
         let kind = if failing {
-            "database_failing"
+            AlertKind::DatabaseFailing
         } else {
-            "database_works"
+            AlertKind::DatabaseWorks
         };
         vec![Action::alert(kind, card)]
     }

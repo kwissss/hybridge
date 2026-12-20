@@ -3,7 +3,7 @@ use super::*;
 fn back_online(text: &str) -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
-        kind: "back_online",
+        kind: AlertKind::BackOnline,
         card: titled("Back online", text, GREEN, &[]),
     }
 }
@@ -49,19 +49,23 @@ fn connection_changes_raise_alerts() {
         (
             Event::Problem("Hypixel closed the connection: You were kicked for spam.".into()),
             vec![alert(
-                "problem",
+                AlertKind::Problem,
                 "Hypixel closed the connection: You were kicked for spam.",
                 RED,
             )],
         ),
         (
             Event::Disconnected(Side::Minecraft),
-            vec![alert("disconnected", "Disconnected from Hypixel.", RED)],
+            vec![alert(
+                AlertKind::Disconnected,
+                "Disconnected from Hypixel.",
+                RED,
+            )],
         ),
         (Event::Disconnected(Side::Minecraft), vec![]),
         (
             Event::Connected(Side::Minecraft),
-            vec![alert("connected", "Connected to Hypixel.", GREEN)],
+            vec![alert(AlertKind::Connected, "Connected to Hypixel.", GREEN)],
         ),
         // Discord resumes most closed sessions within a second, so its alert waits.
         (Event::Disconnected(Side::Discord), vec![]),
@@ -93,13 +97,17 @@ fn a_discord_session_that_resumes_quickly_posts_no_alerts() {
         (
             Event::Tick,
             130,
-            vec![alert("disconnected", "Disconnected from Discord.", RED)],
+            vec![alert(
+                AlertKind::Disconnected,
+                "Disconnected from Discord.",
+                RED,
+            )],
         ),
         (Event::Tick, 131, vec![]),
         (
             Event::Connected(Side::Discord),
             200,
-            vec![alert("connected", "Connected to Discord.", GREEN)],
+            vec![alert(AlertKind::Connected, "Connected to Discord.", GREEN)],
         ),
     ];
     for (step, (event, seconds, expected)) in steps.into_iter().enumerate() {
@@ -121,7 +129,7 @@ fn the_login_prompt_goes_only_to_the_log_channel() {
         ),
         [Action::Alert {
             channel: Some(LOG_CHANNEL),
-            kind: "login_prompt",
+            kind: AlertKind::LoginPrompt,
             card: titled(
                 "Microsoft login",
                 "Log in the bridge account here: https://www.microsoft.com/link?otc=ABCD1234",
@@ -152,11 +160,11 @@ fn a_closed_connection_alerts_and_a_final_reason_says_that_hybridge_stops() {
     for (reason, stop) in cases {
         let (mut core, now) = ready_core();
         let mut expected = vec![alert(
-            "connection_closed",
+            AlertKind::ConnectionClosed,
             &format!("Hypixel closed the connection: {reason}"),
             RED,
         )];
-        expected.extend(stop.map(|text| alert("reconnects_stopped", text, RED)));
+        expected.extend(stop.map(|text| alert(AlertKind::ReconnectsStopped, text, RED)));
         assert_eq!(
             core.handle(Event::Closed(reason.into()), now),
             expected,
@@ -172,7 +180,7 @@ fn an_alert_names_its_kind() {
         actions
             .into_iter()
             .filter_map(|action| match action {
-                Action::Alert { kind, .. } => Some(kind),
+                Action::Alert { kind, .. } => Some(kind.name()),
                 _ => None,
             })
             .collect()

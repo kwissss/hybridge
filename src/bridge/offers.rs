@@ -8,7 +8,7 @@ use super::discord_text::OutsideText;
 use super::guild_info::GuildInfoRead;
 use super::posts::Owner;
 use super::runner::Outcome;
-use super::{Action, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
+use super::{Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
 const OFFER_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -222,7 +222,10 @@ impl Core {
             OutsideText::from(player),
             self.offer_end(offer)
         );
-        vec![Action::alert("offer_invite_failed", alert(text, color))]
+        vec![Action::alert(
+            AlertKind::OfferInviteFailed,
+            alert(text, color),
+        )]
     }
 
     pub(super) fn offer_dm_sent(
@@ -244,7 +247,7 @@ impl Core {
             self.shown_name(&offer.uuid),
             self.offer_end(offer)
         );
-        vec![Action::alert("offer_dm_failed", alert(text, RED))]
+        vec![Action::alert(AlertKind::OfferDmFailed, alert(text, RED))]
     }
 
     pub(super) fn offer_pressed(

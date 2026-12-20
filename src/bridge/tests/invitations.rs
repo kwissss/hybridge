@@ -16,7 +16,7 @@ fn an_account_never_in_a_guild_accepts_an_invitation_at_once() {
     assert_eq!(
         rest,
         [alert(
-            "invitation_accepted",
+            AlertKind::InvitationAccepted,
             "The bridge account accepts Steve's invitation to join MyGuild.",
             YELLOW
         )]
@@ -47,7 +47,7 @@ pub(super) fn was_in_a_guild() -> Kept {
 fn invitation_alert() -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
-        kind: "invitation",
+        kind: AlertKind::Invitation,
         card: Card {
             buttons: vec![Button {
                 id: "invitation-accept:Steve:Steve:MyGuild".into(),
@@ -316,7 +316,7 @@ fn the_auto_accept_alert_shows_underscores_in_names_as_typed() {
     assert_eq!(
         actions,
         [alert(
-            "invitation_accepted",
+            AlertKind::InvitationAccepted,
             "The bridge account accepts Big\\_Steve's invitation to join My\\_Guild.",
             YELLOW
         )]
@@ -333,7 +333,7 @@ fn an_invitation_during_a_query_is_still_an_invitation() {
     assert_eq!(
         actions,
         [alert(
-            "invitation_accepted",
+            AlertKind::InvitationAccepted,
             "The bridge account accepts Steve's invitation to join MyGuild.",
             YELLOW
         )]
@@ -354,7 +354,7 @@ fn invitations_from_while_offline_ask_admins_one_by_one() {
 fn other_invitation_alert() -> Action {
     Action::Alert {
         channel: Some(LOG_CHANNEL),
-        kind: "invitation",
+        kind: AlertKind::Invitation,
         card: Card {
             buttons: vec![Button {
                 id: "invitation-accept:Alex_2:Alex_2:Other Guild".into(),
@@ -384,7 +384,7 @@ fn an_account_never_in_a_guild_accepts_only_the_first_invitation_from_while_offl
         rest,
         [
             alert(
-                "invitation_accepted",
+                AlertKind::InvitationAccepted,
                 "The bridge account accepts Steve's invitation to join MyGuild.",
                 YELLOW
             ),
@@ -420,7 +420,7 @@ fn an_account_never_in_a_guild_accepts_an_invitation_from_while_offline() {
     assert_eq!(
         rest,
         [alert(
-            "invitation_accepted",
+            AlertKind::InvitationAccepted,
             "The bridge account accepts Steve's invitation to join MyGuild.",
             YELLOW
         )]
@@ -443,7 +443,7 @@ fn an_invitation_reads_the_same_with_a_glued_divider_or_empty_lines() {
         let actions = core.handle(line(shape), now);
         assert!(
             actions.contains(&alert(
-                "invitation_accepted",
+                AlertKind::InvitationAccepted,
                 "The bridge account accepts Steve's invitation to join MyGuild.",
                 YELLOW
             )),

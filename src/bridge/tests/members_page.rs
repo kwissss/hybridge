@@ -51,11 +51,10 @@ pub(super) fn officer_clicks(core: &mut Core, control: &str, now: Instant) -> Ve
 }
 
 pub(super) fn feed(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Action> {
-    let answered = events
+    events
         .into_iter()
         .flat_map(|event| core.handle(event, now))
-        .collect();
-    without_ends(answered)
+        .collect()
 }
 
 pub(super) fn list_of(rows: Vec<Event>) -> Vec<Event> {

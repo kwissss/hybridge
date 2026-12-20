@@ -32,7 +32,7 @@ pub(super) fn accept_audit(player: &str, reason: &str, reply: &str, color: u32, 
 // The bans and the links go by UUID, so Steve's request waits for Mojang.
 pub(super) fn steve_requests(core: &mut Core, now: Instant) -> Vec<Action> {
     assert_eq!(
-        without_ends(core.handle(line(REQUEST), now)),
+        core.handle(line(REQUEST), now),
         [Action::Fetch(Fetch::UuidOfName("steve".into()))]
     );
     let mojang = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
@@ -48,7 +48,7 @@ fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
         [Action::SendInGame("g accept Steve".into())]
     );
     assert_eq!(
-        without_ends(core.handle(line(JOINED), now)),
+        core.handle(line(JOINED), now),
         [
             accept_audit("Steve", "Linked to <@8>, and not banned.", JOINED, GREEN, 2),
             Action::Save(Part::JoinDates(vec![JoinDate {
@@ -279,7 +279,7 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
     steve_requests(&mut core, now);
     let full = "Your guild is full!";
     assert_eq!(
-        without_ends(core.handle(line(full), now)),
+        core.handle(line(full), now),
         [accept_audit(
             "Steve",
             "Linked to <@8>, and not banned.",
@@ -291,7 +291,7 @@ fn hypixels_refusal_of_an_auto_accept_goes_into_the_audit_entry() {
     core.handle(line(REQUEST), now);
     core.handle(Event::Tick, now + Duration::from_secs(1));
     assert_eq!(
-        without_ends(core.handle(Event::Tick, now + Duration::from_secs(11))),
+        core.handle(Event::Tick, now + Duration::from_secs(11)),
         [accept_audit(
             "Steve",
             "Linked to <@8>, and not banned.",
@@ -333,7 +333,7 @@ fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
     let (mut core, now) = settled_core_with((settings.with_lookups(false), kept));
     assert!(accepts(&steve_requests(&mut core, now)));
     assert_eq!(
-        without_ends(core.handle(line(NO_INVITES), now)),
+        core.handle(line(NO_INVITES), now),
         [accept_audit(
             "Steve",
             "Linked to <@8>, and not banned.",

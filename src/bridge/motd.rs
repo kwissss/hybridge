@@ -73,6 +73,10 @@ impl GuildRead for MotdRead {
         "g motd list".into()
     }
 
+    fn kind(&self) -> &'static str {
+        "g motd"
+    }
+
     fn answered(
         self: Box<Self>,
         core: &mut Core,

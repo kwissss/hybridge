@@ -96,12 +96,18 @@ struct MemberQuery {
     definition: &'static Definition,
     learn: Option<fn(&mut Core, &[&str])>,
     line: String,
+    // The line without the player, such as `g member`.
+    kind: &'static str,
     interaction: Interaction,
 }
 
 impl GuildRead for MemberQuery {
     fn line(&self) -> String {
         self.line.clone()
+    }
+
+    fn kind(&self) -> &'static str {
+        self.kind
     }
 
     fn answered(
@@ -179,6 +185,7 @@ impl Core {
             definition,
             learn,
             line,
+            kind: base,
             interaction: interaction.clone(),
         });
         // Officers' queries can show the guild's internals, so only they see them.

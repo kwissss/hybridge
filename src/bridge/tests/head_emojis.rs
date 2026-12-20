@@ -293,7 +293,7 @@ fn a_head_emoji_is_uploaded_again_once_it_is_a_day_old() {
     let (mut core, now) = heads_core(&[(STEVE.as_str(), 77)]);
     let young = now + Duration::from_secs(86_397);
     assert_eq!(
-        without_ends(handle(&mut core, joined("Steve"), young)),
+        handle(&mut core, joined("Steve"), young),
         [joined_card(&head(STEVE, 77), "Steve")]
     );
     let day_old = now + Duration::from_secs(86_398);

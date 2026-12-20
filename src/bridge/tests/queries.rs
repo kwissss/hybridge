@@ -60,7 +60,7 @@ fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
         actions.extend(core.handle(line(text), now));
     }
     assert_eq!(
-        without_ends(actions),
+        actions,
         [info_shown()],
         "the lines of the output reach nothing else"
     );
@@ -81,7 +81,7 @@ fn officer_queries_are_private_and_read_one_packet() {
     let actions = core.handle(slash_with_roles("log", 7, "t1", &[OFFICER_ROLE]), now);
     assert_eq!(actions[0], deferred(true));
     assert_eq!(
-        without_ends(core.handle(line(LOG), now)),
+        core.handle(line(LOG), now),
         [shown(
             "Guild Log",
             "```\nGuild Log (Page 1 of 1)\nNov 29 2026 20:02 GMT: KRISTIAAAAAAAAAN unmuted the guild chat\nNov 28 2026 20:37 GMT: KRISTIAAAAAAAAAN created the guild\n```"
@@ -121,7 +121,7 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
         }
         core.handle(event, now);
         assert_eq!(
-            without_ends(core.handle(line(answer_line), now)),
+            core.handle(line(answer_line), now),
             [shown(title, answer_line)],
             "{label}"
         );
@@ -136,7 +136,7 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
         }]
     );
     assert_eq!(
-        without_ends(core.handle(Event::Tick, now + Duration::from_secs(10))),
+        core.handle(Event::Tick, now + Duration::from_secs(10)),
         [Action::EditResponse {
             interaction: interaction("t1"),
             card: answer("Guild Quest", "Hypixel did not answer.", YELLOW)
@@ -151,12 +151,12 @@ fn a_one_line_answer_shows_without_the_frame_glued_to_it() {
     let (mut core, now) = settled_core();
     core.handle(slash_with_roles("history", 7, "t1", &[OFFICER_ROLE]), now);
     assert_eq!(
-        without_ends(core.handle(
+        core.handle(
             line(
                 "There is no recent history to display.----------------------------------------------------"
             ),
             now
-        )),
+        ),
         [shown(
             "Guild History",
             "There is no recent history to display."
@@ -281,7 +281,6 @@ fn heard(core: &mut Core, event: Event, now: Instant) -> (Vec<Action>, Vec<Actio
     }
     actions
         .into_iter()
-        .filter(|action| !matches!(action, Action::SentFromQueue { .. }))
         .partition(|action| !matches!(action, Action::SendInGame(_)))
 }
 
@@ -336,11 +335,7 @@ fn news_during_a_query_takes_its_usual_way_and_the_query_still_answers() {
                 .iter()
                 .flat_map(|text| core.handle(line(text), later))
                 .collect();
-            assert_eq!(
-                without_ends(answered),
-                [info_shown()],
-                "{label}, opened: {opened}"
-            );
+            assert_eq!(answered, [info_shown()], "{label}, opened: {opened}");
         }
     }
 }

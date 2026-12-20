@@ -24,7 +24,7 @@ fn a_forced_reconnect_tells_members() {
         core.handle(Event::Disconnected(Side::Minecraft), now),
         [
             alert(
-                "reconnecting",
+                AlertKind::Reconnecting,
                 "Reconnecting to Hypixel after /reconnect.",
                 YELLOW
             ),
@@ -123,7 +123,7 @@ fn a_shutdown_has_no_lines_left_to_post() {
     assert_eq!(
         core.handle(Event::ShuttingDown, now),
         [
-            alert("stopping", "Hybridge is stopping.", YELLOW),
+            alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
             notice("The bridge is offline.", RED),
         ]
     );
@@ -136,11 +136,7 @@ fn bridge_account_goes_to_limbo_on_connect() {
     let at = |ms| start + Duration::from_millis(ms);
     let steps = [
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-        (
-            Event::Connected(Side::Minecraft),
-            2000,
-            vec![online_line(), from_queue(at(0))],
-        ),
+        (Event::Connected(Side::Minecraft), 2000, vec![online_line()]),
         (Event::Disconnected(Side::Minecraft), 3000, vec![]),
         (Event::Connected(Side::Minecraft), 4000, vec![limbo()]),
     ];
@@ -219,14 +215,14 @@ fn shutdown_announces_offline_while_ready() {
     assert_eq!(
         core.handle(Event::ShuttingDown, now),
         [
-            alert("stopping", "Hybridge is stopping.", YELLOW),
+            alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
             notice("The bridge is offline.", RED)
         ]
     );
     let (mut core, now) = connected_core();
     assert_eq!(
         core.handle(Event::ShuttingDown, now),
-        [alert("stopping", "Hybridge is stopping.", YELLOW)]
+        [alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW)]
     );
 }
 
@@ -239,7 +235,7 @@ fn shutdown_marks_queued_messages_as_not_sent() {
     assert_eq!(
         core.handle(Event::ShuttingDown, now),
         [
-            alert("stopping", "Hybridge is stopping.", YELLOW),
+            alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
             rejected(two),
             not_waiting(two)
         ]

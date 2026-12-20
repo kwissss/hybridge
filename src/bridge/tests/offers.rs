@@ -118,11 +118,10 @@ pub(super) fn info(members: &str) -> Vec<Event> {
 }
 
 pub(super) fn feed(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Action> {
-    let answered = events
+    events
         .into_iter()
         .flat_map(|event| core.handle(event, now))
-        .collect();
-    without_ends(answered)
+        .collect()
 }
 
 pub(super) fn queued(queue: &[u64]) -> (Settings, Kept) {
@@ -171,7 +170,7 @@ fn a_free_slot_gives_the_first_player_an_offer() {
     let dm = feed(&mut core, info("Members: 124/125"), now);
     let sent = posted(&dm, Some(dm_ref()));
     assert_eq!(
-        without_ends(untagged(dm)),
+        untagged(dm),
         [
             offer_dm(),
             audit(
@@ -214,9 +213,9 @@ fn a_free_slot_gives_the_first_player_an_offer() {
 fn an_invite_without_an_answer_alerts_the_officers() {
     let (mut core, now) = core_with_offer();
     assert_eq!(
-        without_ends(core.handle(Event::Tick, now + Duration::from_secs(13))),
+        core.handle(Event::Tick, now + Duration::from_secs(13)),
         [alert(
-            "offer_invite_failed",
+            AlertKind::OfferInviteFailed,
             &format!(
                 "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. Hypixel did not answer."
             ),
@@ -260,9 +259,9 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
     let (mut core, now, dm) = core_with_offer_dm();
     let later = now + Duration::from_secs(1);
     assert_eq!(
-        without_ends(core.handle(line("Your guild is full!"), later)),
+        core.handle(line("Your guild is full!"), later),
         [alert(
-            "offer_invite_failed",
+            AlertKind::OfferInviteFailed,
             &format!(
                 "Hybridge couldn't invite Steve, who keeps their waitlist slot until {OFFER_END}. The guild is full. Make room before the next invite."
             ),
@@ -272,7 +271,7 @@ fn a_refused_invite_and_a_failed_dm_alert_the_officers() {
     assert_eq!(
         core.handle(posted(&dm, None), later),
         [alert(
-            "offer_dm_failed",
+            AlertKind::OfferDmFailed,
             &format!(
                 "Hybridge couldn't DM <@8> about their waitlist offer. Tell them Steve has a slot until {OFFER_END}."
             ),

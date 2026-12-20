@@ -32,7 +32,7 @@ fn a_mute_over_the_limit_is_refused_with_an_alert() {
             refused("Mute", text),
             audit_at("Mute", "/mute Bob 1h", text, RED, 3),
             alert(
-                "daily_limit",
+                AlertKind::DailyLimit,
                 "<@7> reached the daily limit of 2 mutes, so /mute Bob 1h did not run.",
                 RED
             ),
@@ -91,7 +91,7 @@ fn a_kick_over_the_limit_is_refused_before_the_question_and_at_the_name_check() 
     let text = "You reached your daily limit of 1 kick. You can kick again <t:1700086403:R>.";
     let reached = |command: &str| {
         alert(
-            "daily_limit",
+            AlertKind::DailyLimit,
             &format!("<@7> reached the daily limit of 1 kick, so {command} did not run."),
             RED,
         )
@@ -130,7 +130,7 @@ fn a_ban_over_the_limit_is_refused_before_the_lookup() {
             refused("Ban", text),
             audit_at("Ban", "/ban alex griefing", text, RED, 3),
             alert(
-                "daily_limit",
+                AlertKind::DailyLimit,
                 "<@7> reached the daily limit of 1 ban, so /ban alex griefing did not run.",
                 RED
             ),
@@ -203,7 +203,7 @@ fn admins_have_no_limit() {
                 RED
             ),
             alert(
-                "daily_limit",
+                AlertKind::DailyLimit,
                 "<@7> reached the daily limit of 0 mutes, so /mute Steve 1h did not run.",
                 RED
             ),

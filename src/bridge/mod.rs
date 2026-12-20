@@ -107,6 +107,7 @@ mod suggestions;
 mod to_discord;
 mod to_game;
 mod topic_pages;
+mod trace_note;
 mod unhandled;
 mod waitlist;
 mod writes;
@@ -149,10 +150,10 @@ use directory::{Directory, Player};
 pub use discord_access::BotAccess;
 use discord_access::DiscordAccess;
 pub use events::{
-    AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ChatText, DiscordMessage,
-    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles, MemberSearch,
-    MentionNames, PanelResponse, PostedEmbed, Press, PressKind, Relayed, Reply, Response, Side,
-    SlashCommand,
+    AccountState, Action, AlertKind, Attachment, Autocomplete, BridgePost, Button, ChatText,
+    DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
+    MemberSearch, MentionNames, PanelResponse, PostedEmbed, Press, PressKind, Relayed, Reply,
+    Response, Side, SlashCommand,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
@@ -201,6 +202,7 @@ use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 use shown_guild::ShownGuild;
+pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
@@ -281,8 +283,8 @@ pub struct Core {
     // The last write to the database failed.
     writes_failing: bool,
     game_refusals: GameRefusals,
-    // The kind of the chat line of the last event, for the span of that event.
-    line_kind: Option<&'static str>,
+    // The trace facts of the event that the core handles.
+    trace: TraceNote,
 }
 
 impl Core {
@@ -364,15 +366,21 @@ impl Core {
             head_emojis: HeadEmojis::default(),
             writes_failing: false,
             game_refusals: GameRefusals::default(),
-            line_kind: None,
+            trace: TraceNote::default(),
         }
     }
 
+    #[cfg(test)]
     pub fn handle(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        self.handle_traced(event, now).0
+    }
+
+    // The actions, and beside them the trace facts of the event, which change nothing that
+    // members see.
+    pub fn handle_traced(&mut self, event: Event, now: Instant) -> (Vec<Action>, TraceNote) {
         let stopping = event == Event::ShuttingDown;
         let pressed = routes::pressed(&event);
         let first = self.started.is_none();
-        self.line_kind = None;
         self.send_queue.event(now);
         if first {
             self.start_mutes(now);
@@ -415,12 +423,7 @@ impl Core {
         self.address(&mut actions, now);
         let mut actions = self.place_head_emojis(actions, stopping, now);
         routes::answer_unanswered(&mut actions, pressed);
-        actions
-    }
-
-    // A fixed name, such as `guild_chat`, that holds no text or name of the line.
-    pub fn line_kind(&self) -> Option<&'static str> {
-        self.line_kind
+        (actions, std::mem::take(&mut self.trace))
     }
 
     // The core knows the channels, so it addresses what the adapter posts for it, and it

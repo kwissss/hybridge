@@ -341,7 +341,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
         alerts(&actions),
         [&Action::Alert {
             channel: NonZeroU64::new(555),
-            kind: "bridge_status",
+            kind: AlertKind::BridgeStatus,
             card: Card {
                 footnote: None,
                 spaced: false,
@@ -398,7 +398,7 @@ fn the_status_card_names_the_current_problems() {
         alerts(&actions),
         [&Action::Alert {
             channel: NonZeroU64::new(555),
-            kind: "bridge_status",
+            kind: AlertKind::BridgeStatus,
             card: Card {
                 footnote: None,
                 spaced: false,

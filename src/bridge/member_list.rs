@@ -94,6 +94,10 @@ impl GuildRead for MemberListRead {
         "g members".into()
     }
 
+    fn kind(&self) -> &'static str {
+        "g members"
+    }
+
     fn answered(
         self: Box<Self>,
         core: &mut Core,
