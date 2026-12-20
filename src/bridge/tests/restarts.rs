@@ -2,7 +2,11 @@ use std::path::PathBuf;
 
 use super::accounts::{forcelink, unlink_slash};
 use super::auto_links::mojang;
+use super::auto_links::{directory_knows, link};
 use super::moderation::{deferred_privately, officer_slash, result, slash_interaction};
+use super::roles::{
+    MEMBER, OFFICER, PLAIN, VERIFIED, manage_roles, read_members, role, synced_settings,
+};
 use super::*;
 use crate::store::Store;
 
@@ -10,8 +14,9 @@ use crate::store::Store;
 struct Folder(PathBuf);
 
 impl Folder {
-    fn new() -> Self {
-        let path = std::env::temp_dir().join(format!("hybridge-restart-{}", std::process::id()));
+    fn new(name: &str) -> Self {
+        let path =
+            std::env::temp_dir().join(format!("hybridge-restart-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
         Folder(path)
@@ -30,7 +35,7 @@ fn demote_approval() -> Settings {
 
 #[test]
 fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
-    let folder = Folder::new();
+    let folder = Folder::new("ban");
     let database = folder.0.join("hybridge.db");
     let (mut core, now) = ready_core_with((demote_approval(), ranked_kept()));
     read_ranks(&mut core, now);
@@ -84,6 +89,98 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
             answer("Unlink", "The link to Steve is removed.", GREEN),
             true
         )
+    );
+}
+
+// Steve stays linked and loses the verified role that the bridge no longer manages, and Alex
+// unlinked, so he loses the roles of his link.
+fn removals_before_a_restart(folder: &Folder) -> (Settings, Kept) {
+    let (settings, kept) = synced_settings();
+    let kept = Kept {
+        links: vec![link(7, "Steve"), link(8, "Alex")],
+        player_names: directory_knows(&["Steve", "Alex"]),
+        ..kept
+    };
+    let (mut core, now) = connected_core_with((settings.clone(), kept));
+    read_members(&mut core, now);
+    core.handle(manage_roles(false), now);
+    let mut actions = core.handle(unlink_slash(8, "", &[]), now);
+    super::panel::open(&mut core, now);
+    actions.extend(core.handle(
+        super::panel::panel_press("set:discord.verified_role", &[], "b1"),
+        now,
+    ));
+    actions.push(Action::Save(Part::PlayerNames(directory_knows(&[
+        "Steve", "Alex",
+    ]))));
+    let database = folder.0.join("hybridge.db");
+    let store = Store::open(&database).unwrap();
+    for action in actions {
+        if let Action::Save(part) = action {
+            store.save(&part, wall(2)).unwrap();
+        }
+    }
+    (
+        settings.with_verified_role(None),
+        store.kept(wall(3)).unwrap(),
+    )
+}
+
+fn alex_unsynced() -> Action {
+    Action::SyncRoles {
+        channel: Some(GUILD_CHANNEL),
+        member: NonZeroU64::new(8).unwrap(),
+        add: Vec::new(),
+        remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
+        nickname: None,
+        in_run: false,
+    }
+}
+
+fn steve_without_verified() -> Action {
+    Action::SyncRoles {
+        channel: Some(GUILD_CHANNEL),
+        member: NonZeroU64::new(7).unwrap(),
+        add: Vec::new(),
+        remove: vec![role(VERIFIED)],
+        nickname: Some("Steve".into()),
+        in_run: true,
+    }
+}
+
+fn role_syncs(actions: Vec<Action>) -> Vec<Action> {
+    actions
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect()
+}
+
+#[test]
+fn role_removals_that_wait_for_manage_roles_go_after_a_restart_once_the_bot_gets_it() {
+    let folder = Folder::new("removals");
+    let (mut core, now) = connected_core_with(removals_before_a_restart(&folder));
+    assert_eq!(role_syncs(core.handle(manage_roles(false), now)), []);
+    let granted = core.handle(manage_roles(true), now);
+    assert!(
+        granted.contains(&Action::Save(Part::WaitingRoleRemovals(
+            WaitingRemovals::default()
+        ))),
+        "{granted:?}"
+    );
+    assert_eq!(
+        role_syncs(granted),
+        [alex_unsynced(), steve_without_verified()]
+    );
+}
+
+// Manage Roles came while the bridge was stopped, so Discord's first access already has it.
+#[test]
+fn role_removals_from_before_a_restart_go_with_the_first_access_that_has_manage_roles() {
+    let folder = Folder::new("granted");
+    let (mut core, now) = connected_core_with(removals_before_a_restart(&folder));
+    assert_eq!(
+        role_syncs(core.handle(manage_roles(true), now)),
+        [alex_unsynced(), steve_without_verified()]
     );
 }
 

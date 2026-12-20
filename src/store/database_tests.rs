@@ -204,6 +204,7 @@ fn a_failed_read_stops_the_start() {
         "role_permissions",
         "role_commands",
         "given_join_roles",
+        "waiting_role_removals",
         "rank_rules",
         "rank_run",
         "invites",

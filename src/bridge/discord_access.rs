@@ -204,6 +204,7 @@ impl Core {
         let able = self.able();
         self.discord_access.servers.insert(server, access);
         let mut actions = self.start_able(able, now);
+        actions.extend(self.send_kept_removals());
         if self.waitlist.sign_up_waits && self.access().known() {
             actions.extend(self.waitlist_moved(now));
         }

@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 use super::{
     Ban, Change, Departure, Downtime, HeadArt, InactivityNotice, Invite, JoinDate, LimitUse, Link,
     MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal,
-    RolePermissions, Seen, SeenChanges, WaitlistState,
+    RolePermissions, Seen, SeenChanges, WaitingRemovals, WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -66,6 +66,7 @@ kept_state! {
     RolePermissions role_permissions: Vec<RolePermissions>,
     // Each join role that the bridge gave a linked member, by the member's UUID.
     GivenJoinRoles given_join_roles: Vec<(PlayerUuid, NonZeroU64)>,
+    WaitingRoleRemovals waiting_role_removals: WaitingRemovals,
     // The confirmed rules of automatic ranks.
     RankRules rank_rules: Vec<RankRule>,
     // The start of the last daily run of automatic ranks.

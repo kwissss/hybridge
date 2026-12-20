@@ -1,7 +1,7 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
-use crate::bridge::{Invite, Link, Rank, Refusal};
+use crate::bridge::{Invite, Link, Rank, Refusal, WaitingRemovals};
 
 fn link(discord: u64) -> Link {
     Link {
@@ -122,6 +122,35 @@ fn given_join_roles_survive_a_restart_by_uuid() {
     assert_eq!(kept(&store).given_join_roles, given);
     save(&store, Part::GivenJoinRoles(vec![given[2]]));
     assert_eq!(kept(&store).given_join_roles, [given[2]]);
+}
+
+#[test]
+fn role_removals_that_wait_for_manage_roles_survive_a_restart() {
+    let folder = Folder::new("waiting-removals");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        kept(&store).waiting_role_removals,
+        WaitingRemovals::default()
+    );
+    let waiting = WaitingRemovals {
+        dropped: vec![member(41), member(1_402_345_678_901_234_567)],
+        members: vec![
+            (member(9), vec![member(43), member(41)]),
+            (member(1_234_567_890_123_456_789), vec![member(42)]),
+        ],
+    };
+    save(&store, Part::WaitingRoleRemovals(waiting.clone()));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).waiting_role_removals, waiting);
+    save(
+        &store,
+        Part::WaitingRoleRemovals(WaitingRemovals::default()),
+    );
+    assert_eq!(
+        kept(&store).waiting_role_removals,
+        WaitingRemovals::default()
+    );
 }
 
 #[test]
