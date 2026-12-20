@@ -38,6 +38,13 @@ Every queue between the parts has a size and a defined behavior when it is full.
 - A stored row and the kept state hold the player's UUID and no name. Code shows the name that the player directory gives for the UUID, so a new name shows everywhere without a rewrite. The directory keeps the latest name of each UUID for display however old it is, and `shown_name` gives the UUID itself until a lookup names it.
 - The name that the player directory gives for a UUID is a `ShownName`, which `shown_name`, `link_name`, and the members of `listed_members` give. Its `Display` escapes the name's Markdown, so a card, a page, or an audit entry takes it in `format!` as it is. Plain text takes `plain()`: a webhook's username, a menu option, a form's title, a nickname, a line in the game, a command to Hypixel, a sort, and a match. Its `to_string()` is the escaped text too, so text that escapes itself, such as `notification`, also takes `plain()`, or the name shows escaped twice. A shown name is one kind of outside text, which "Discord text" below covers.
 
+## Database
+
+- The schema is the list of entries in `MIGRATIONS` in `src/store.rs`. `migrate` in `src/store/migration.rs` applies the entries that a database does not have yet, in order, and SQLite's `user_version` holds the number of entries that the database has.
+- Before the first release, no guild has a database that must keep working. A schema change then edits an entry in place, and no entry converts old data.
+- After the first release, a guild's database exists, and the entries are frozen. An entry that a release shipped never changes, because a database that already ran it would stay on the old schema at the same version. Every schema change is a new entry at the end of the list, which brings an existing database forward, for example with a new table, a new column, or a copy of a table's rows into a new shape.
+- Each new entry comes with a test that makes a database with the entries before it, opens it with `Store::open`, and checks that the stored values come through the change. The first new entry also comes with the tests of the copy that `Store::open` makes before a migration, from the rule in `CODING_STANDARDS.md`.
+
 ## Discord text
 
 - Outside text is text that the bridge did not write: a name, a guild's name, a guild rank, a reply from Hypixel, a typed command, reason, or MOTD line, and a line for the game that Discord shows too. It is an `OutsideText` from `src/bridge/discord_text.rs`, or a `ShownName` or a `Rank`, which escape by the same rule. Their `Display` escapes Markdown, a mention, and a masked link, so a card, a page, an alert, or an audit entry takes them in `format!` as they are, and a forgotten escape is safe.
