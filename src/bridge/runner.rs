@@ -1,4 +1,3 @@
-use std::any::Any;
 use std::collections::VecDeque;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
@@ -329,17 +328,6 @@ impl Core {
         let line = read.line();
         self.send_queue.push_first(read.kind(), &line);
         self.runner.push_first(line, guild_read(read));
-    }
-
-    // A read of this kind that has not answered yet, which a new request can join.
-    pub(super) fn read_in_flight<R: GuildRead>(&mut self) -> Option<&mut R> {
-        self.runner
-            .entries
-            .iter_mut()
-            .find_map(|entry| match &mut entry.work {
-                Work::Read { read, .. } => (read.as_mut() as &mut dyn Any).downcast_mut(),
-                Work::Command { .. } => None,
-            })
     }
 
     // A guild command that the bridge runs on its own, for a valid player.

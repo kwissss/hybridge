@@ -140,6 +140,7 @@ pub use closed::stop_reason;
 use commands::Level;
 pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
+use commands::online::Asked;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
@@ -241,6 +242,8 @@ pub struct Core {
     // By the command's name.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     runner: Runner,
+    // The members who wait for the `/g online` read in flight, which answers them all.
+    online_asked: Vec<Asked>,
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
     logout_reply: Option<officer_replies::Reply>,
@@ -347,6 +350,7 @@ impl Core {
             chat_authors: ChatAuthors::default(),
             cooldowns: HashMap::new(),
             runner: Runner::default(),
+            online_asked: Vec::new(),
             started: None,
             logout_reply: None,
             fetches: FetchQueue::default(),
