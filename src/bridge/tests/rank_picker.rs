@@ -176,16 +176,19 @@ fn a_rank_rule_in_another_case_shows_once_as_chosen_and_its_button_removes_it() 
 #[test]
 fn while_offline_without_a_list_the_rank_pages_say_what_they_need() {
     let (mut core, now) = ready_core();
-    core.handle(Event::Disconnected(Side::Minecraft), now);
-    let purge = text(panel_of(&admin_opens(&mut core, now)));
-    let auto_ranks = text(panel_of(
-        &core.handle(panel_press("area:auto_ranks", &[], "b1"), now),
-    ));
+    admin_opens(&mut core, now);
+    let mut actions = core.handle(Event::Disconnected(Side::Minecraft), now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(3)));
+    let redrawn = actions.iter().rev().find_map(|action| match action {
+        Action::EditPanel { panel, .. } => Some(panel),
+        _ => None,
+    });
+    let purge = text(redrawn.expect("the purge page redraws"));
     core.handle(panel_press("area:permissions", &[], "b2"), now);
     let permissions = text(panel_of(
         &core.handle(panel_press("permissions:role", &["30"], "b3"), now),
     ));
-    for shown in [purge, auto_ranks, permissions] {
+    for shown in [purge, permissions] {
         assert!(
             shown.contains("-# Needs the bridge account connected to Hypixel"),
             "{shown}"

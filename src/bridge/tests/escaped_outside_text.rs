@@ -177,3 +177,15 @@ fn a_one_line_query_answer_shows_escaped() {
         "{actions:?}"
     );
 }
+
+#[test]
+fn the_member_list_escapes_the_rank_in_its_heading() {
+    let (mut core, now) = ready_core();
+    feed_list(&mut core, "Quiet Harbor Lanterns", "Top_Dog", now);
+    let opened = core.handle(
+        super::panel::member_press("open:members", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    );
+    let shown = super::panel::text(super::panel::panel_of(&opened));
+    assert!(shown.contains("**Top\\_Dog**\n"), "{shown}");
+}

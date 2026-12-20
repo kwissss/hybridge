@@ -24,6 +24,9 @@ pub struct Ban {
     pub at: SystemTime,
     // None for a ban without an end.
     pub until: Option<SystemTime>,
+    // The ban found the player in the guild and asked the officer whether to kick them, so a
+    // member list kicks nobody until the bridge sees the player outside the guild.
+    pub left_to_officer: bool,
 }
 
 #[derive(Default)]
@@ -31,9 +34,8 @@ pub struct Bans {
     list: Vec<Ban>,
     // Unbans, by the officer, and who asked.
     pub(super) finding: Waiting<(NonZeroU64, Requester)>,
-    // The players whose ban in this run asked the officer whether to kick them, so a member
-    // list leaves the kick to the officer.
-    pub(super) asked: HashSet<PlayerUuid>,
+    // A join line and a member list can both find the same banned player, who gets one kick.
+    pub(super) kicking: HashSet<PlayerUuid>,
 }
 
 impl Bans {
@@ -152,12 +154,15 @@ impl Core {
         };
         let at = self.wall_time(now);
         let player = action.player;
+        // Without a member list, the player may still be in the guild.
+        let in_guild = self.listed(uuid) != Some(false);
         let ban = Ban {
             uuid,
             reason: action.reason,
             officer: action.officer.asker.id,
             at,
             until: length.map(|length| at + length),
+            left_to_officer: in_guild,
         };
         let until = ban
             .until
@@ -169,12 +174,9 @@ impl Core {
             OutsideText::from(&ban.reason)
         );
         let mut actions: Vec<Action> = running.into_iter().collect();
-        // Without a member list, the player may still be in the guild.
-        if self.listed(ban.uuid) == Some(false) {
-            self.bans.asked.remove(&ban.uuid);
+        if !in_guild {
             actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
         } else {
-            self.bans.asked.insert(ban.uuid);
             let line = self.kick_line(&player, &ban.reason);
             let level = action.officer.level;
             let officer = action.officer;
@@ -237,6 +239,21 @@ impl Core {
             Action::Save(Part::Bans(self.bans.list.clone())),
             moderation_entry("Ban lifted", "", GREEN, Some(ban.uuid), &facts),
         ]
+    }
+
+    // A player whom the bridge sees outside the guild gets a kick when a list shows them again.
+    pub(super) fn bans_outside(&mut self) -> Vec<Action> {
+        let mut changed = false;
+        for ban in &mut self.bans.list {
+            if ban.left_to_officer && self.member_list.outside(ban.uuid) {
+                ban.left_to_officer = false;
+                changed = true;
+            }
+        }
+        if !changed {
+            return vec![];
+        }
+        vec![Action::Save(Part::Bans(self.bans.list.clone()))]
     }
 
     pub(super) fn expire_bans(&mut self, now: Instant) -> Vec<Action> {

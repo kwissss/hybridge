@@ -42,6 +42,7 @@ fn banned(uuid: PlayerUuid) -> Ban {
         officer: NonZeroU64::new(5).unwrap(),
         at: std::time::UNIX_EPOCH,
         until: None,
+        left_to_officer: false,
     }
 }
 

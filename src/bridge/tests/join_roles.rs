@@ -255,6 +255,41 @@ fn a_linked_member_whose_name_waits_for_mojang_keeps_their_roles() {
 // Steve left while the bridge was offline, and the list shows Bob, whose name waits for Mojang.
 #[test]
 fn a_linked_member_outside_the_list_loses_their_roles_once_no_name_is_pending() {
+    let (mut core, now) = core_with_bob_listed();
+    let mojang = fetched(
+        Fetch::UuidOfName("bob".into()),
+        r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#,
+    );
+    let actions = core.handle(mojang, now);
+    assert!(
+        actions.contains(&sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN]))
+            && actions.contains(&given(&[])),
+        "{actions:?}"
+    );
+}
+
+// A failed lookup of Bob holds Steve's roles until a lookup answers. No player has the name
+// Bob, so Bob is a member who renamed, and Steve is outside the guild.
+#[test]
+fn a_name_that_no_player_has_holds_no_roles() {
+    let (mut core, now) = core_with_bob_listed();
+    let failed = fetched_with_limit(Fetch::UuidOfName("bob".into()), 500, "", None);
+    let actions = core.handle(failed, now);
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::SyncRoles { .. })),
+        "{actions:?}"
+    );
+    let (mut core, now) = core_with_bob_listed();
+    let actions = core.handle(no_player("bob"), now);
+    assert!(
+        actions.contains(&sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN])),
+        "{actions:?}"
+    );
+}
+
+fn core_with_bob_listed() -> (Core, Instant) {
     let (mut core, now) = ready_core_with(join_role_settings(vec![
         (STEVE, role(EVENTS)),
         (STEVE, role(JOIN)),
@@ -281,14 +316,5 @@ fn a_linked_member_outside_the_list_loses_their_roles_once_no_name_is_pending() 
             && actions.contains(&sync(&[VERIFIED], &[])),
         "{actions:?}"
     );
-    let mojang = fetched(
-        Fetch::UuidOfName("bob".into()),
-        r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#,
-    );
-    let actions = core.handle(mojang, now);
-    assert!(
-        actions.contains(&sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN]))
-            && actions.contains(&given(&[])),
-        "{actions:?}"
-    );
+    (core, now)
 }

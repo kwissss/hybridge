@@ -17,6 +17,7 @@ pub const STATUS: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 pub const HELP: Definition = Definition {
@@ -31,6 +32,7 @@ pub const HELP: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 pub const RECONNECT: Definition = Definition {
@@ -45,6 +47,7 @@ pub const RECONNECT: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    grantable: false,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");

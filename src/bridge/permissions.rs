@@ -99,7 +99,6 @@ impl Core {
         }
     }
 
-    // The refusal of a command that the member's roles don't allow.
     pub(super) fn level_text(&self, roles: &[NonZeroU64], definition: &Definition) -> String {
         if self.level_of(roles) >= definition.level {
             format!("Your roles can't use /{}.", definition.name)

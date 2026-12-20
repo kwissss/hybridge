@@ -1,9 +1,9 @@
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use super::chat_line::{self, Notification, Rejection};
-use super::directory::{Announcement, Player, Waiting};
+use super::directory::{Announcement, Missing, Player, Waiting};
 use super::discord_text::OutsideText;
 use super::guild_ranks::{GuildRanks, Place, Rank};
 use super::guild_reads::{Answer, GuildRead};
@@ -66,6 +66,8 @@ pub(super) struct MemberList {
     pending: HashMap<String, (String, Option<Rank>)>,
     // The pending names whose lookup has not answered yet.
     finding: Waiting<()>,
+    // By lowercase name, the pending names whose lookup failed. The next list asks again.
+    failed: HashSet<String>,
     // The members whom a guild notification showed leaving since the last full list.
     left: Vec<PlayerUuid>,
     // Until the first full list, member and rank roles stay as they are.
@@ -87,10 +89,16 @@ impl MemberList {
         !self.pending.is_empty()
     }
 
-    // A pending name can be the member's, such as after a rename, so only a list without
-    // pending names or a guild notification shows that a member is outside the guild.
+    // Pending names whose lookup has not answered or failed, which can be any player's. A name
+    // that Mojang gives no player is an old name of a member who renamed, so it is nobody's now.
+    pub(super) fn has_unknown(&self) -> bool {
+        !self.finding.is_empty() || !self.failed.is_empty()
+    }
+
+    // Only a list without unknown names or a guild notification shows that a member is outside
+    // the guild.
     pub(super) fn outside(&self, uuid: PlayerUuid) -> bool {
-        self.known && !self.has(uuid) && (self.pending.is_empty() || self.left.contains(&uuid))
+        self.known && !self.has(uuid) && (!self.has_unknown() || self.left.contains(&uuid))
     }
 }
 
@@ -222,6 +230,7 @@ impl Core {
         let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
         names.sort_by_key(|name| name.to_ascii_lowercase());
         list.pending = pending;
+        list.failed.clear();
         let mut actions = Vec::new();
         for name in names {
             self.member_list.finding.push(&name, ());
@@ -246,9 +255,10 @@ impl Core {
         kind: Notification,
         text: &str,
         asked: &str,
-        player: Option<&Player>,
+        found: Result<&Player, Missing>,
         now: Instant,
     ) -> Vec<Action> {
+        let player = found.ok();
         let rank = match kind {
             Notification::JoinedGuild => None,
             Notification::Promoted | Notification::Demoted => Some(Rank::from(
@@ -261,6 +271,9 @@ impl Core {
         };
         let Some(player) = player else {
             let key = asked.to_ascii_lowercase();
+            if found.err() == Some(Missing::Unavailable) {
+                self.member_list.failed.insert(key.clone());
+            }
             self.member_list.pending.insert(key, (asked.into(), rank));
             return vec![];
         };
@@ -275,7 +288,9 @@ impl Core {
     }
 
     fn member_left(&mut self, asked: &str, player: Option<&Player>, now: Instant) -> Vec<Action> {
-        self.member_list.pending.remove(&asked.to_ascii_lowercase());
+        let key = asked.to_ascii_lowercase();
+        self.member_list.pending.remove(&key);
+        self.member_list.failed.remove(&key);
         let Some(player) = player else {
             return vec![];
         };
@@ -292,8 +307,12 @@ impl Core {
     ) -> Vec<Action> {
         let answered = !self.member_list.finding.collect(announcement).is_empty();
         let mut actions = Vec::new();
-        if let Ok(player) = &announcement.answer {
-            actions.extend(self.member_list_named(player, now));
+        match &announcement.answer {
+            Ok(player) => actions.extend(self.member_list_named(player, now)),
+            Err(Missing::Unavailable) if answered => {
+                self.member_list.failed.insert(announcement.name.clone());
+            }
+            Err(_) => {}
         }
         if answered && self.member_list.finding.is_empty() {
             actions.extend(self.list_announced(ListAnnouncement::Settled, now));
@@ -304,6 +323,7 @@ impl Core {
     // The player directory now gives a pending name its UUID.
     pub(super) fn member_list_named(&mut self, player: &Player, now: Instant) -> Vec<Action> {
         let key = player.name.plain().to_ascii_lowercase();
+        self.member_list.failed.remove(&key);
         let Some((_, rank)) = self.member_list.pending.remove(&key) else {
             return vec![];
         };

@@ -264,11 +264,6 @@ impl Core {
         self.runner.push(line, work);
     }
 
-    // Whether the line waits to go out or for its reply.
-    pub(super) fn in_flight(&self, line: &str) -> bool {
-        self.runner.entries.iter().any(|entry| entry.line == line)
-    }
-
     pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
         let line = read.line();
         self.send_queue.push(read.kind(), line.clone());

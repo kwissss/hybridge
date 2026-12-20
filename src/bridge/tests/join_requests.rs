@@ -114,7 +114,7 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
             )
         });
         assert_eq!(
-            untagged(core.handle(line(REQUEST), Instant::now())),
+            without_saves(untagged(core.handle(line(REQUEST), Instant::now()))),
             expected,
             "{label}"
         );

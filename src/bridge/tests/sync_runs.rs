@@ -187,3 +187,33 @@ fn a_new_resync_during_a_run_starts_it_over_with_every_member() {
     };
     assert_eq!((member.get(), remove.as_slice()), (7, &[id(OLD_ROLE)][..]));
 }
+
+// Without Manage Roles, a new role can't change any member's roles, so no sync run starts and
+// no summary says that it synced them.
+#[test]
+fn without_manage_roles_a_role_change_starts_no_sync_run() {
+    let (mut core, now) = connected_core_with(three_links());
+    core.handle(super::roles::manage_roles(false), now);
+    open(&mut core, now);
+    core.handle(panel_press("area:roles", &[], "b0"), now);
+    let mut actions = core.handle(
+        panel_press("set:discord.verified_role", &[&NEW_ROLE.to_string()], "b1"),
+        now,
+    );
+    for member in [7, 8, 9] {
+        actions.extend(core.handle(answer(member, SyncOutcome::Done), now));
+    }
+    assert!(
+        !actions
+            .iter()
+            .any(|action| matches!(action, Action::SyncRoles { in_run: true, .. })),
+        "{actions:?}"
+    );
+    let entries = entries(&actions);
+    assert!(
+        !entries
+            .iter()
+            .any(|entry| entry.contains("Synced the roles")),
+        "{entries:?}"
+    );
+}

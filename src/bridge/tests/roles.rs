@@ -403,14 +403,8 @@ fn a_role_dropped_without_manage_roles_leaves_once_the_bot_gets_it() {
         super::panel::panel_press("set:discord.verified_role", &[], "b1"),
         now,
     );
-    core.handle(manage_roles(true), now);
-    // The sync run of the new setting has Steve in flight, so the run starts over after him.
-    let synced = Event::MemberSynced {
-        member: NonZeroU64::new(7).unwrap(),
-        outcome: SyncOutcome::Done,
-    };
     let granted: Vec<Action> = core
-        .handle(synced, now)
+        .handle(manage_roles(true), now)
         .into_iter()
         .filter(|action| matches!(action, Action::SyncRoles { .. }))
         .collect();

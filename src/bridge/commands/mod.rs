@@ -159,6 +159,8 @@ pub struct Definition {
     // With the prefix in a bridge channel, the member gets the link hint and the command does not
     // run, because only a line from the game proves who owns the account.
     pub link_hint: bool,
+    // An admin command that the Permissions page can turn on for any role.
+    pub grantable: bool,
 }
 
 pub struct Argument {

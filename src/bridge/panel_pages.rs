@@ -8,7 +8,7 @@ use super::setting::{KEYS, Key};
 use super::{
     Action, Core, PanelResponse, Rank, Recommended, access_page, auto_ranks_page, bans_page,
     joining_page, members_page, motd_page, nicknames_page, panel_view, permissions_page,
-    purge_page, settings_pages, topic_pages,
+    purge_page, role_sync_pages, settings_pages, topic_pages,
 };
 
 // A page of the panel: its name in control IDs, who can open it, its section on the page above
@@ -115,8 +115,8 @@ pages! {
     Bans in MembersTopic, "Bans" => bans_page::PAGE,
     Purge in MembersTopic, "Purge" => purge_page::PAGE,
     AutoRanks in MembersTopic, "Automatic ranks" => auto_ranks_page::PAGE,
-    Roles in MembersTopic, "Role sync" => settings_pages::ROLES,
-    RankRoles in Roles, "Rank roles" => settings_pages::RANK_ROLES,
+    Roles in MembersTopic, "Role sync" => role_sync_pages::ROLES,
+    RankRoles in Roles, "Rank roles" => role_sync_pages::RANK_ROLES,
     Nicknames in Roles, "Nicknames" => nicknames_page::PAGE,
     Access in Staff, "Access" => access_page::PAGE,
     Permissions in Staff, "Permissions" => permissions_page::PAGE,

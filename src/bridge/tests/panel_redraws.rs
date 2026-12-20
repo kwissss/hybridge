@@ -4,7 +4,7 @@ use super::*;
 const OTHER_PANEL: u64 = 910;
 
 // An admin's press on a second panel, which another admin opened.
-fn other(control: &str, token: &str) -> Event {
+pub(super) fn other(control: &str, token: &str) -> Event {
     match member_press(control, &[], &[ADMIN_ROLE], false, token) {
         Event::SlashCommand(mut command) => {
             command.interaction.id = NonZeroU64::new(OTHER_PANEL).unwrap();

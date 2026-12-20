@@ -36,7 +36,7 @@ spaced: false,
     );
     let later = now + Duration::from_secs(3600);
     assert_eq!(
-        core.handle(discord("Alice", "back"), later),
+        without_saves(core.handle(discord("Alice", "back"), later)),
         [gc("Alice: back")]
     );
 }
@@ -105,7 +105,7 @@ fn mutes_from_the_store_hold_after_a_restart() {
     // The time left counts from the first event, two seconds before `now`.
     let later = now + Duration::from_secs(598);
     assert_eq!(
-        core.handle(discord("Alice", "back"), later),
+        without_saves(core.handle(discord("Alice", "back"), later)),
         [gc("Alice: back")]
     );
 }

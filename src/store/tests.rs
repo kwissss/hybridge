@@ -54,8 +54,12 @@ fn bans_survive_a_restart() {
         officer: member(1_234_567_890_123_456_789),
         at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
         until: until.map(|seconds| UNIX_EPOCH + Duration::from_secs(seconds)),
+        left_to_officer: false,
     };
-    let steve = ban(STEVE, None);
+    let steve = Ban {
+        left_to_officer: true,
+        ..ban(STEVE, None)
+    };
     let alex = ban(ALEX, Some(1_702_592_000));
     save(&store, Part::Bans(vec![steve.clone()]));
     save(&store, Part::Bans(vec![steve.clone(), alex.clone()]));

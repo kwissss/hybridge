@@ -137,7 +137,7 @@ fn an_offer_survives_a_restart() {
     });
     let start = now - Duration::from_secs(3);
     assert_eq!(
-        core.handle(Event::Tick, start + Duration::from_secs(3599)),
+        without_saves(core.handle(Event::Tick, start + Duration::from_secs(3599))),
         []
     );
     assert_eq!(

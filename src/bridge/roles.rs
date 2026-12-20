@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::num::NonZeroU64;
 
 use super::disabled::Feature;
@@ -27,15 +28,17 @@ impl Settings {
 // The join roles that the bridge gave, by UUID, so that it never gives one twice, and the
 // Discord members whom Discord refused to rename, until a restart. Without Manage Roles, the
 // roles of unlinked members and the roles that the bridge no longer manages wait, until a
-// restart, to leave once the bot gets it.
+// restart, to leave once the bot gets it, and so do the roles that a stopped sync run did not
+// take from the members that it did not reach.
 #[derive(Default)]
 pub struct RoleSync {
     given: Vec<(PlayerUuid, NonZeroU64)>,
     refused: Vec<NonZeroU64>,
-    pub(super) unlinked: Vec<(NonZeroU64, Vec<NonZeroU64>)>,
+    pub(super) waiting_removals: Vec<(NonZeroU64, Vec<NonZeroU64>)>,
     dropped: Vec<NonZeroU64>,
     pub(super) run: Option<SyncRun>,
-    pub(super) preview: Option<NicknamePreview>,
+    // By panel.
+    pub(super) previews: HashMap<NonZeroU64, NicknamePreview>,
 }
 
 impl RoleSync {
@@ -53,15 +56,15 @@ impl Core {
     pub(super) fn sync_all_links(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
         if self.can_run(Feature::RoleSync) {
-            actions.extend(self.unlinked_removals());
+            actions.extend(self.send_waiting_removals());
         }
         let links: Vec<Link> = self.links.all().to_vec();
         actions.extend(self.sync_links(&links, &[]));
         actions
     }
 
-    fn unlinked_removals(&mut self) -> Vec<Action> {
-        std::mem::take(&mut self.role_sync.unlinked)
+    fn send_waiting_removals(&mut self) -> Vec<Action> {
+        std::mem::take(&mut self.role_sync.waiting_removals)
             .into_iter()
             .map(|(member, remove)| Action::SyncRoles {
                 channel: None,
@@ -74,9 +77,9 @@ impl Core {
             .collect()
     }
 
-    // The members whom a list did not show lose their roles once no listed name is pending.
+    // The members whom a list did not show lose their roles once no listed name is unknown.
     pub(super) fn sync_unlisted_links(&mut self) -> Vec<Action> {
-        if self.member_list.has_pending() {
+        if self.member_list.has_unknown() {
             return Vec::new();
         }
         let links: Vec<Link> = (self.links.all().iter())
@@ -254,9 +257,12 @@ impl Core {
     }
 
     // After a role sync setting changes, roles that the bridge no longer manages leave too.
+    // Without Manage Roles, a run would change no roles, so only the nicknames sync.
     fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
         if !self.can_run(Feature::RoleSync) {
             self.role_sync.dropped.extend(dropped);
+            let links = self.links.all().to_vec();
+            return self.sync_links(&links, &[]);
         }
         let members = self.links.all().iter().map(|link| link.discord).collect();
         self.start_sync_run(RunKind::Roles, members, dropped)
@@ -271,7 +277,7 @@ impl Core {
             .collect();
         let mut actions = Vec::new();
         if self.can_run(Feature::RoleSync) {
-            actions.extend(self.unlinked_removals());
+            actions.extend(self.send_waiting_removals());
             dropped.append(&mut self.role_sync.dropped);
         }
         // Nickname sync turns on with its own run over the members that its preview renames, and
@@ -309,7 +315,7 @@ impl Core {
                 in_run: false,
             });
         } else {
-            self.role_sync.unlinked.push((link.discord, remove));
+            self.role_sync.waiting_removals.push((link.discord, remove));
         }
         if forgot {
             actions.push(self.save_given_join_roles());

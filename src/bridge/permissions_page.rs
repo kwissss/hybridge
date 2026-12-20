@@ -1,7 +1,6 @@
 use std::num::NonZeroU64;
 
 use super::answer_style::plural;
-use super::commands::link::FORCELINK;
 use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
@@ -40,6 +39,10 @@ fn moderation_commands() -> impl Iterator<Item = &'static Definition> {
     commands::all().filter(|definition| definition.level == Level::Officer)
 }
 
+fn grantable_commands() -> impl Iterator<Item = &'static Definition> {
+    commands::all().filter(|definition| definition.grantable)
+}
+
 fn names(commands: &[String]) -> String {
     let names: Vec<String> = commands.iter().map(|name| format!("/{name}")).collect();
     names.join(", ")
@@ -58,8 +61,8 @@ impl Core {
         if !turned_off.is_empty() {
             text.push_str(&format!(" but {}", names(turned_off)));
         }
-        if self.allows(role, &FORCELINK) {
-            text.push_str(" and /forcelink");
+        for definition in grantable_commands().filter(|&definition| self.allows(role, definition)) {
+            text.push_str(&format!(" and /{}", definition.name));
         }
         Some(text)
     }
@@ -126,19 +129,19 @@ impl Core {
         for row in toggles.chunks(BUTTONS_IN_A_ROW) {
             blocks.push(Block::Buttons(row.to_vec()));
         }
-        let (label, style) = if self.allows(role, &FORCELINK) {
-            ("On", Style::Success)
-        } else {
-            ("Off", Style::Secondary)
-        };
-        let action = format!("command:{}", FORCELINK.name);
         blocks.push(Block::Divider { big: false });
-        blocks.push(Block::Section {
-            text:
-                "**Admin command**\n/forcelink links a member to a Minecraft account without proof."
-                    .into(),
-            button: page_button(panel, Area::Permissions, &action, label, style),
-        });
+        for definition in grantable_commands() {
+            let (label, style) = if self.allows(role, definition) {
+                ("On", Style::Success)
+            } else {
+                ("Off", Style::Secondary)
+            };
+            let action = format!("command:{}", definition.name);
+            blocks.push(Block::Section {
+                text: format!("**/{}**\n{}.", definition.name, definition.description),
+                button: page_button(panel, Area::Permissions, &action, label, style),
+            });
+        }
         let row = self.permissions.of(role);
         let ceiling = row.and_then(|row| row.rank_ceiling.as_ref());
         let picker = self.rank_picker(ceiling);
@@ -180,7 +183,7 @@ impl Core {
         };
         if let Some(name) = pressed.action.strip_prefix("command:") {
             let Some(definition) = moderation_commands()
-                .chain([&FORCELINK])
+                .chain(grantable_commands())
                 .find(|d| d.name == name)
             else {
                 return Answer::Redraw(Vec::new());

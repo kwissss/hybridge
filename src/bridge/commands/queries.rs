@@ -29,6 +29,7 @@ const fn query(
         limit: None,
         approval: None,
         link_hint: false,
+        grantable: false,
     }
 }
 

@@ -173,6 +173,7 @@ fn an_approved_ban_asks_to_kick_on_the_request_and_names_both_officers() {
         officer: OFFICER,
         at: std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_002),
         until: None,
+        left_to_officer: true,
     };
     assert_eq!(
         core.handle(

@@ -316,19 +316,19 @@ impl Poster {
         uuid: PlayerUuid,
         name: &str,
         replaces: Option<NonZeroU64>,
-        unless: Option<&str>,
+        current_art: Option<&str>,
     ) -> HeadUpload {
         let Some(application) = self.application.id().await else {
             return HeadUpload::Failed;
         };
-        self.delete_emoji(application, replaces).await;
         let Some(image) = self.heads.emoji_image(uuid).await else {
             return HeadUpload::Failed;
         };
         let art = art(&image);
-        if unless == Some(art.as_str()) {
+        if current_art == Some(art.as_str()) {
             return HeadUpload::Same;
         }
+        self.delete_emoji(application, replaces).await;
         match self.upload_emoji(application, name, &image).await {
             Some(emoji) => HeadUpload::Uploaded { emoji, art },
             None => HeadUpload::Failed,

@@ -18,6 +18,7 @@ pub(super) fn ban(reason: &str, until: Option<SystemTime>) -> Ban {
         officer: OFFICER,
         at: wall(2),
         until,
+        left_to_officer: false,
     }
 }
 
@@ -88,7 +89,10 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
                     )
                 }
             },
-            Action::Save(Part::Bans(vec![ban("griefing", None)])),
+            Action::Save(Part::Bans(vec![Ban {
+                left_to_officer: true,
+                ..ban("griefing", None)
+            }])),
             ban_audit("griefing", "No end"),
             Action::Save(Part::LimitUses(vec![counted(DailyLimit::Ban, 2)])),
             Action::Save(Part::BeenInGuild(true)),
@@ -389,6 +393,8 @@ fn a_timed_ban_ends_with_one_audit_entry() {
             ),
         ]
     };
+    // Saves the time that the bridge was alive, which the next 5 minutes don't save again.
+    core.handle(Event::Tick, now + Duration::from_secs(3598));
     let mut actions = Vec::new();
     for second in [3599, 3600, 3601] {
         actions.extend(without_sends(
@@ -406,7 +412,12 @@ fn a_timed_ban_ends_with_one_audit_entry() {
         }],
         ..Kept::default()
     });
-    assert_eq!(core.handle(Event::Tick, Instant::now()), ended(0));
+    let mut ended = ended(0);
+    ended.push(Action::Save(Part::Downtimes(vec![Downtime {
+        since: wall(0),
+        until: None,
+    }])));
+    assert_eq!(core.handle(Event::Tick, Instant::now()), ended);
 }
 
 #[test]

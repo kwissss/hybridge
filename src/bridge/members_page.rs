@@ -14,7 +14,7 @@ use super::member_card::ShownCard;
 use super::member_list::{ListWanted, Member};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
-use super::{Action, Core, FormField, Mark, PanelResponse, PlayerUuid, Rank};
+use super::{Action, Core, FormField, Mark, PanelResponse, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -269,10 +269,10 @@ impl Core {
 }
 
 fn rank_heading(member: &Member) -> String {
-    format!(
-        "**{}**",
-        member.rank.map_or("Rank not known yet", Rank::as_str)
-    )
+    match member.rank {
+        Some(rank) => format!("**{rank}**"),
+        None => "**Rank not known yet**".into(),
+    }
 }
 
 // Each row with its line break, and with the heading of its rank where the rank starts.

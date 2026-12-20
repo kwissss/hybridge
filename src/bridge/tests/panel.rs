@@ -151,6 +151,10 @@ pub(super) fn open(core: &mut Core, now: Instant) -> Panel {
 #[test]
 fn manage_server_or_an_admin_role_opens_the_panel() {
     let (mut core, now) = ready_core();
+    core.handle(
+        super::feature_permissions::channels(&[(GUILD_CHANNEL.get(), true)]),
+        now,
+    );
     feed_online_list(&mut core, now);
     let by_manager = text(panel_of(
         &core.handle(member_press("open:overview", &[], &[], true, "t1"), now),

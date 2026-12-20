@@ -12,6 +12,10 @@ fn without_channels() -> (Settings, Kept) {
 #[test]
 fn the_recommended_list_stays_after_the_setup_with_a_button_for_each_open_item() {
     let (mut core, now) = ranked_core_with(without_channels());
+    core.handle(
+        super::feature_permissions::channels(&[(GUILD_CHANNEL.get(), true)]),
+        now,
+    );
     assert_eq!(
         top(&open(&mut core, now)),
         "## Quiet Harbor Lanterns\n\

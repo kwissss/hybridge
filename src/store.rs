@@ -71,6 +71,7 @@ const MIGRATIONS: &[&str] = &["
         officer INTEGER NOT NULL,
         at INTEGER NOT NULL,
         until INTEGER,
+        left_to_officer INTEGER NOT NULL,
         place INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE waitlist (place INTEGER PRIMARY KEY, member INTEGER NOT NULL) STRICT;

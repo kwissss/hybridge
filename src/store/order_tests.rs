@@ -66,6 +66,7 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
             officer: member(1),
             at: at(n),
             until: None,
+            left_to_officer: false,
         })
         .into();
     let uses: Vec<LimitUse> = [DailyLimit::Mute, DailyLimit::Kick]

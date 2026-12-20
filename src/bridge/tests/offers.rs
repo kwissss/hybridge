@@ -392,3 +392,87 @@ fn a_queued_player_whose_listed_name_waits_for_mojang_gets_no_offer() {
         "{actions:?}"
     );
 }
+
+// Steve's listed name waits for Mojang, which fails. The hourly check of the free slots asks
+// for a new member list, which looks the name up again.
+#[test]
+fn a_failed_lookup_of_a_listed_name_is_asked_again_with_a_new_member_list() {
+    let (settings, mut kept) = queued(&[8, 9]);
+    for name in &mut kept.player_names {
+        if name.uuid == STEVE {
+            name.at = unix_time(1_700_000_000 - 15 * 86_400);
+        }
+    }
+    let (mut core, now) = ready_core_with((settings, kept));
+    feed(&mut core, super::bans::steve_a_member(), now);
+    feed(&mut core, info("Members: 124/125"), now);
+    let failed = fetched_with_limit(Fetch::UuidOfName("steve".into()), 500, "", None);
+    let actions = core.handle(failed, now);
+    let actions = sends_over_time(&mut core, actions, now);
+    assert!(
+        !actions.contains(&Action::SendInGame("g invite Steve".into())),
+        "{actions:?}"
+    );
+    all_permissions(&mut core, now + Duration::from_secs(6));
+    core.handle(guild_info_packet(), now + Duration::from_secs(6));
+    let later = now + Duration::from_secs(3601);
+    let actions = core.handle(Event::Tick, later);
+    let actions = sends_over_time(&mut core, actions, later);
+    assert!(actions.contains(&guild_info_read()), "{actions:?}");
+    let actions = feed(&mut core, info("Members: 124/125"), later);
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [Action::SendInGame("g members".into())],
+        "the held queue asks for a new member list"
+    );
+    let actions = feed(&mut core, super::bans::steve_a_member(), later);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
+        "{actions:?}"
+    );
+    let mojang = fetched(
+        Fetch::UuidOfName("steve".into()),
+        super::auto_links::MOJANG_STEVE,
+    );
+    let actions = core.handle(mojang, later);
+    let actions = sends_over_time(&mut core, actions, later);
+    assert!(actions.contains(&guild_info_read()), "{actions:?}");
+    let last = later + Duration::from_secs(6);
+    let actions = feed(&mut core, info("Members: 124/125"), last);
+    assert!(
+        actions.contains(&audit(
+            "Offered <@9> (Alex) a slot until <t:1700090009:f>.",
+            GREEN
+        )),
+        "{actions:?}"
+    );
+}
+
+// No player has the listed name now, so the name is an old one of a member who renamed, and
+// it can't be the name of a player who waits.
+#[test]
+fn a_listed_name_that_no_player_has_holds_no_offer() {
+    let (settings, mut kept) = queued(&[8, 9]);
+    for name in &mut kept.player_names {
+        if name.uuid == STEVE {
+            name.at = unix_time(1_700_000_000 - 15 * 86_400);
+        }
+    }
+    let (mut core, now) = ready_core_with((settings, kept));
+    feed(&mut core, super::bans::steve_a_member(), now);
+    feed(&mut core, info("Members: 124/125"), now);
+    let actions = core.handle(no_player("steve"), now);
+    let actions = sends_over_time(&mut core, actions, now);
+    assert!(actions.contains(&guild_info_read()), "{actions:?}");
+    let later = now + Duration::from_secs(6);
+    all_permissions(&mut core, later);
+    core.handle(guild_info_packet(), later);
+    let actions = feed(&mut core, info("Members: 124/125"), later);
+    assert!(
+        actions.contains(&audit(
+            "Offered <@8> (Steve) a slot until <t:1700086408:f>.",
+            GREEN
+        )),
+        "{actions:?}"
+    );
+}

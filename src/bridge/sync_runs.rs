@@ -20,7 +20,7 @@ pub(super) enum RunKind {
 // leaves the rest as they are until the next sync. Members by Discord ID.
 pub(super) struct SyncRun {
     kind: RunKind,
-    left: VecDeque<NonZeroU64>,
+    to_sync: VecDeque<NonZeroU64>,
     // The member whose sync waits for Discord's answer.
     current: Option<NonZeroU64>,
     // The member in flight belongs to the run that this one replaced, so its answer counts for
@@ -37,7 +37,7 @@ pub(super) struct SyncRun {
 
 impl SyncRun {
     pub(super) fn running(&self) -> bool {
-        self.current.is_some() || !self.left.is_empty()
+        self.current.is_some() || !self.to_sync.is_empty()
     }
 }
 
@@ -68,7 +68,7 @@ impl Core {
             }
         }
         run.total = members.len();
-        run.left = members.into();
+        run.to_sync = members.into();
         self.role_sync.run = Some(run);
         self.sync_next()
     }
@@ -82,7 +82,7 @@ impl Core {
             if run.current.is_some() {
                 return actions;
             }
-            let Some(member) = run.left.pop_front() else {
+            let Some(member) = run.to_sync.pop_front() else {
                 actions.extend(self.sync_run_ended());
                 return actions;
             };
@@ -159,13 +159,15 @@ impl Core {
             return;
         };
         run.stopped = true;
-        run.not_reached += run.left.len();
-        let left: Vec<NonZeroU64> = run.left.drain(..).collect();
+        run.not_reached += run.to_sync.len();
+        let not_reached: Vec<NonZeroU64> = run.to_sync.drain(..).collect();
         if !run.dropped.is_empty() {
             let dropped = run.dropped.clone();
-            self.role_sync
-                .unlinked
-                .extend(left.into_iter().map(|member| (member, dropped.clone())));
+            self.role_sync.waiting_removals.extend(
+                not_reached
+                    .into_iter()
+                    .map(|member| (member, dropped.clone())),
+            );
         }
     }
 
@@ -263,7 +265,6 @@ impl Core {
         Some(text)
     }
 
-    // The progress of the run with its Stop button, or the summary of the last run.
     pub(super) fn sync_run_blocks(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
         let Some(run) = &self.role_sync.run else {
             return vec![];
@@ -313,7 +314,7 @@ impl SyncRun {
     fn new(kind: RunKind) -> SyncRun {
         SyncRun {
             kind,
-            left: VecDeque::new(),
+            to_sync: VecDeque::new(),
             current: None,
             stale: false,
             dropped: Vec::new(),

@@ -359,7 +359,7 @@ fn an_officer_role_shows_every_moderation_command_on_and_forcelink_off() {
     );
     assert!(
         shown.contains(
-            "**Admin command**\n/forcelink links a member to a Minecraft account without proof."
+            "**/forcelink**\nLink a Discord member to a Minecraft account, without proof."
         ),
         "{shown}"
     );

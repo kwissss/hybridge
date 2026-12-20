@@ -121,7 +121,7 @@ fn off_posts_no_login_notices_and_other_guild_notifications_still_post() {
 fn latest_keeps_every_notice_of_a_player_whom_mojang_cannot_name() {
     let mut core = core_from(settings());
     let now = Instant::now();
-    let login = core.handle(line("Guild > Steve joined."), now);
+    let login = without_saves(core.handle(line("Guild > Steve joined."), now));
     assert_eq!(login, [Action::Fetch(Fetch::UuidOfName("steve".into()))]);
     let login = core.handle(no_player("steve"), now);
     core.handle(posted(&login, Some(FIRST)), now);
