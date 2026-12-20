@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
-use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
+use super::auto_ranks::{Judgement, Preview, Promotion, RankRule, has_conditions};
 
 use super::commands::Level;
 use super::components::{Paging, Parts};
@@ -208,11 +208,8 @@ impl Core {
         now: Instant,
     ) -> Answer {
         let turned = self.auto_ranks.preview.as_ref().and_then(|preview| {
-            let count = self
-                .judge(&self.auto_ranks.draft, preview.at)
-                .promotions
-                .len();
-            Paging::new(count, preview.page).turned(action)
+            let judgement = self.judge(&self.auto_ranks.draft, preview.at);
+            promotion_paging(&promotion_rows(&judgement.promotions), preview.page).turned(action)
         });
         if let (Some(page), Some(preview)) = (turned, self.auto_ranks.preview.as_mut()) {
             preview.page = page;
@@ -342,6 +339,17 @@ impl Core {
     }
 }
 
+fn promotion_rows(promotions: &[Promotion]) -> Vec<String> {
+    promotions
+        .iter()
+        .map(|promotion| format!("{} · {} → {}", promotion.name, promotion.from, promotion.to))
+        .collect()
+}
+
+fn promotion_paging(rows: &[String], page: usize) -> Paging {
+    Paging::new(rows.iter().map(|row| row.len() + 1), page)
+}
+
 fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -> Vec<Block> {
     let promotions = &judgement.promotions;
     let count = promotions.len();
@@ -356,13 +364,9 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -
         1 => "**1 member would move up now.** Check the list, then confirm.".into(),
         _ => format!("**{count} members would move up now.** Check the list, then confirm."),
     });
-    let paging = Paging::new(count, preview.page);
-    lines.extend(
-        paging
-            .shown(promotions)
-            .iter()
-            .map(|promotion| format!("{} · {} → {}", promotion.name, promotion.from, promotion.to)),
-    );
+    let rows = promotion_rows(promotions);
+    let paging = promotion_paging(&rows, preview.page);
+    lines.extend(paging.shown(&rows).iter().cloned());
     lines.extend(paging.line());
     if let Some(waiting) = judgement.waiting {
         lines.push(format!("-# {waiting}"));

@@ -140,29 +140,52 @@ impl<'a> Parts<'a> {
     }
 }
 
-// A list over pages as long as a select menu, so a page can offer its rows in one menu.
+// The text that a page's list rows can take, so the rest of the page, such as its settings, the
+// question of a pressed Reset to defaults, and a rank heading that a page repeats, fits beside
+// them in Discord's TEXT.
+const LIST_TEXT: usize = 3000;
+
+// A list over pages as long as a select menu, so a page can offer its rows in one menu, and no
+// longer than LIST_TEXT.
 pub(super) struct Paging {
     page: usize,
-    pages: usize,
+    // Where each page starts in the rows, and the end of the last page.
+    bounds: Vec<usize>,
 }
 
 impl Paging {
-    // The asked page, or the last one when the list became shorter.
-    pub(super) fn new(rows: usize, page: usize) -> Paging {
-        let pages = rows.div_ceil(MENU_OPTIONS).max(1);
+    // The pages of rows of these lengths in bytes, and the asked page, or the last one when the
+    // list became shorter.
+    pub(super) fn new(lengths: impl IntoIterator<Item = usize>, page: usize) -> Paging {
+        let mut bounds = vec![0];
+        let (mut rows, mut text, mut end) = (0, 0, 0);
+        for length in lengths {
+            if rows == MENU_OPTIONS || (rows > 0 && text + length > LIST_TEXT) {
+                bounds.push(end);
+                (rows, text) = (0, 0);
+            }
+            (rows, text, end) = (rows + 1, text + length, end + 1);
+        }
+        bounds.push(end);
+        let pages = bounds.len() - 1;
         Paging {
             page: page.min(pages - 1),
-            pages,
+            bounds,
         }
     }
 
+    fn pages(&self) -> usize {
+        self.bounds.len() - 1
+    }
+
     pub(super) fn shown<'a, T>(&self, rows: &'a [T]) -> &'a [T] {
-        let start = (self.page * MENU_OPTIONS).min(rows.len());
-        &rows[start..(start + MENU_OPTIONS).min(rows.len())]
+        let end = self.bounds[self.page + 1].min(rows.len());
+        &rows[self.bounds[self.page].min(end)..end]
     }
 
     pub(super) fn line(&self) -> Option<String> {
-        (self.pages > 1).then(|| format!("-# Page {} of {}", self.page + 1, self.pages))
+        let pages = self.pages();
+        (pages > 1).then(|| format!("-# Page {} of {pages}", self.page + 1))
     }
 
     // Previous and Next, which the area's control reads back with turned. Both show on every
@@ -179,10 +202,11 @@ impl Paging {
                 Style::Secondary,
             )
         };
-        (self.pages > 1).then(|| {
+        let pages = self.pages();
+        (pages > 1).then(|| {
             Block::Buttons(vec![
                 turn("prev", "Previous", self.page == 0),
-                turn("next", "Next", self.page == self.pages - 1),
+                turn("next", "Next", self.page == pages - 1),
             ])
         })
     }
@@ -191,7 +215,7 @@ impl Paging {
     pub(super) fn turned(&self, action: &str) -> Option<usize> {
         match action {
             "prev" => Some(self.page.saturating_sub(1)),
-            "next" => Some((self.page + 1).min(self.pages - 1)),
+            "next" => Some((self.page + 1).min(self.pages() - 1)),
             _ => None,
         }
     }
