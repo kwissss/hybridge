@@ -9,7 +9,7 @@ use super::lookups::KeyState;
 use super::panel::Change;
 use super::panel_pages::{Area, Blocks, Control, Page};
 use super::setting::{Key, SettingValue, describe};
-use super::{Chat, Core};
+use super::{Chat, Core, Mark};
 
 pub(super) const BLURPLE: u32 = 0x5865F2;
 const GREY: u32 = 0x4F545C;
@@ -219,11 +219,14 @@ impl Core {
         let hypixel = match (self.connections.minecraft(), self.bridge_account.name()) {
             (true, Some(name)) => format!("Connected to Hypixel as {name}"),
             (true, None) => "Connected to Hypixel".into(),
-            (false, _) => "🔴 Not connected to Hypixel".into(),
+            (false, _) => format!("{} Not connected to Hypixel", self.mark(Mark::Disconnected)),
         };
         let relay = match (self.not_relaying(), self.settings.guild_channel()) {
             (None, Some(channel)) => format!("Guild chat goes to <#{channel}>"),
-            (reason, _) => format!("🔴 {}", reason.unwrap_or_default()),
+            (reason, _) => {
+                let disconnected = self.mark(Mark::Disconnected);
+                format!("{disconnected} {}", reason.unwrap_or_default())
+            }
         };
         format!("{hypixel}\n{relay}")
     }
@@ -232,7 +235,9 @@ impl Core {
     pub(super) fn needs_attention(&self) -> Option<String> {
         let problems = self.problems();
         let lines: Vec<String> = problems.iter().map(|line| format!("↳ {line}")).collect();
-        (!problems.is_empty()).then(|| format!("**⚠️ NEEDS ATTENTION**\n{}", lines.join("\n")))
+        let warning = self.mark(Mark::Warning);
+        (!problems.is_empty())
+            .then(|| format!("**{warning} NEEDS ATTENTION**\n{}", lines.join("\n")))
     }
 
     pub(super) fn not_relaying(&self) -> Option<&'static str> {
@@ -254,7 +259,12 @@ impl Core {
             lines.extend(self.out_of_reach(&self.auto_ranks.rules));
         }
         for role in self.access().roles_above_bot() {
-            lines.push(notice("Move the bot's role", &format!("above <@&{role}>.")));
+            let warning = self.mark(Mark::Warning);
+            lines.push(notice(
+                &warning,
+                "Move the bot's role",
+                &format!("above <@&{role}>."),
+            ));
         }
         lines
     }

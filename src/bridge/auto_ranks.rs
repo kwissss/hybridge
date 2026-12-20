@@ -9,7 +9,7 @@ use super::disabled::{Feature, notice};
 use super::guild_ranks::{Place, Rank};
 use super::panel_pages::Area;
 use super::shown_name::ShownName;
-use super::{Action, AlertKind, Core, Part, PlayerUuid};
+use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid};
 
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
 // As long as the lookups keep the guild data, so a fresh read would ask Hypixel nothing new.
@@ -154,12 +154,14 @@ impl Core {
         if reach.account().is_none() {
             return Vec::new();
         }
+        let warning = self.mark(Mark::Warning);
         self.ladder(rules)
             .into_iter()
             .skip(1)
             .filter(|rule| !reach.reaches_rank(&rule.rank))
             .map(|rule| {
                 notice(
+                    &warning,
                     &format!("Nobody can move up to {}", rule.rank),
                     "because it is not below the bridge account's rank.",
                 )

@@ -119,7 +119,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
     );
 }
 
-fn picks(core: &mut Core, value: &str, now: Instant) -> Vec<Action> {
+pub(super) fn picks(core: &mut Core, value: &str, now: Instant) -> Vec<Action> {
     core.handle(
         super::panel::member_press(
             &format!("cfg:{}:members:card", super::panel::PANEL),

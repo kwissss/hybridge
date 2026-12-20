@@ -1,11 +1,11 @@
 // Cards and panel pages as the core makes them, for the render tests of the Discord adapter in
 // src/discord/render_tests.rs.
 use super::logout::admin_slash;
+use super::marks::marks_listed;
 use super::member_card::{KICKER_ROLE, account_an_officer, card_picked, page_open_with};
 use super::member_list::{full_guild, full_guild_core};
 use super::panel::open;
 use super::panel_lists::members_list;
-use super::setup_marks::marks_listed;
 use super::*;
 
 // A fresh install with the setup marks uploaded, a login link, and no guild channel, which an

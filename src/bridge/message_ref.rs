@@ -1,6 +1,6 @@
 use std::num::NonZeroU64;
 
-use super::{Action, Card};
+use super::{Action, Card, ReactionEmoji};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct MessageRef {
@@ -17,7 +17,7 @@ impl MessageRef {
         }
     }
 
-    pub(super) fn react(self, emoji: &'static str) -> Action {
+    pub(super) fn react(self, emoji: ReactionEmoji) -> Action {
         Action::AddReaction {
             channel: self.channel,
             message: self.message,

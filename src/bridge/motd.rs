@@ -9,7 +9,7 @@ use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Answer, GuildRead};
 use super::runner::{GuildCommand, NO_ANSWER, Outcome, ReplyLine};
-use super::{Action, Card, Core, MotdSchedule, in_game};
+use super::{Action, Card, Core, Mark, MotdSchedule, in_game};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".
 pub(super) const MAX_LINES: usize = 9;
@@ -384,7 +384,7 @@ impl Core {
         };
         self.motd.lines = Some(Ok(save.after.clone()));
         let note = match &refusal {
-            None => "✅ Saved the MOTD.".into(),
+            None => format!("{} Saved the MOTD.", self.mark(Mark::Success)),
             Some(reply) => {
                 let lost: Vec<String> = save
                     .steps
@@ -397,7 +397,8 @@ impl Core {
                     })
                     .collect();
                 format!(
-                    "⚠️ These lines didn't save. Hypixel said: {reply}\n{}",
+                    "{} These lines didn't save. Hypixel said: {reply}\n{}",
+                    self.mark(Mark::Warning),
                     lost.join("\n")
                 )
             }

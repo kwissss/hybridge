@@ -306,12 +306,12 @@ impl Effects {
                     .in_current_span(),
                 );
             }
-            Action::UploadSetupMark(mark) => {
+            Action::UploadMark(mark) => {
                 let (poster, priority) = (self.poster.clone(), self.priority.clone());
                 tokio::spawn(
                     async move {
-                        let emoji = poster.upload_setup_mark(mark).await;
-                        let _ = priority.send(Event::SetupMarkUploaded { mark, emoji });
+                        let emoji = poster.upload_mark(mark).await;
+                        let _ = priority.send(Event::MarkUploaded { mark, emoji });
                     }
                     .in_current_span(),
                 );

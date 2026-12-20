@@ -6,7 +6,7 @@ use super::discord_text::OutsideText;
 use super::lookups::{Asking, Question};
 use super::posts::Owner;
 use super::waitlist::waiting;
-use super::{Action, Button, Card, Core, MessageRef, PlayerUuid, Post, PostTag};
+use super::{Action, Button, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag};
 
 // Hypixel tells the player that the guild has 5 minutes to accept, and tells the guild nothing
 // when the request expires.
@@ -63,11 +63,11 @@ pub struct JoinCards {
     pub(super) asking: Asking<(String, JoinCheck)>,
 }
 
-fn ended_card(posted: &Posted, end: End) -> Card {
+fn ended_card(posted: &Posted, end: End, joined: &str) -> Card {
     let player = OutsideText::from(&posted.player);
     let (header, color) = match end {
         End::Joined => (
-            format!("## ✅ Join request\n**{player}** joined the guild."),
+            format!("## {joined} Join request\n**{player}** joined the guild."),
             GREEN,
         ),
         End::Expired => (
@@ -80,10 +80,10 @@ fn ended_card(posted: &Posted, end: End) -> Card {
     Card::in_depth(color, posted.uuid, sections, Vec::new())
 }
 
-fn edit(posted: &Posted, message: MessageRef, end: End) -> Action {
+fn edit(posted: &Posted, message: MessageRef, end: End, joined: &str) -> Action {
     Action::EditMessage {
         message,
-        card: ended_card(posted, end),
+        card: ended_card(posted, end, joined),
         enabled: false,
     }
 }
@@ -115,7 +115,8 @@ impl Core {
             facts.push(check.note);
         }
         let mut sections = vec![format!(
-            "## 📨 Join request\n**{}** wants to join the guild.",
+            "## {} Join request\n**{}** wants to join the guild.",
+            self.mark(Mark::Request),
             OutsideText::from(player)
         )];
         sections.extend(facts.iter().cloned());
@@ -150,22 +151,31 @@ impl Core {
         ban: &Result<Option<String>, String>,
         level: Option<Result<u64, String>>,
     ) -> String {
+        let link = self.mark(Mark::Link);
         let mut lines = vec![match uuid.and_then(|uuid| self.link_of_uuid(uuid)) {
-            Some(link) => format!("🔗 Linked to <@{}>.", link.discord),
-            None => "🔗 Not linked to a Discord account.".into(),
+            Some(linked) => format!("{link} Linked to <@{}>.", linked.discord),
+            None => format!("{link} Not linked to a Discord account."),
         }];
         lines.push(match ban {
-            Ok(None) => "✅ Not banned.".into(),
+            Ok(None) => format!("{} Not banned.", self.mark(Mark::Success)),
             Ok(Some(reason)) => {
-                format!("⛔ Banned: {}", OutsideText::from(reason))
+                let banned = self.mark(Mark::Banned);
+                format!("{banned} Banned: {}", OutsideText::from(reason))
             }
-            Err(text) => format!("⚠️ Couldn't check the bans. {}", OutsideText::from(text)),
+            Err(text) => {
+                let warning = self.mark(Mark::Warning);
+                format!(
+                    "{warning} Couldn't check the bans. {}",
+                    OutsideText::from(text)
+                )
+            }
         });
+        let level_mark = self.mark(Mark::Level);
         match level {
-            Some(Ok(level)) => lines.push(format!("📈 SkyBlock level {level}.")),
+            Some(Ok(level)) => lines.push(format!("{level_mark} SkyBlock level {level}.")),
             Some(Err(text)) => {
                 lines.push(format!(
-                    "📈 Couldn't check the SkyBlock level. {}",
+                    "{level_mark} Couldn't check the SkyBlock level. {}",
                     OutsideText::from(&text)
                 ));
             }
@@ -211,10 +221,11 @@ impl Core {
             .partition(ends);
         self.join_cards.posted = open;
         let mut actions = Vec::new();
+        let joined = self.mark(Mark::Joined);
         for card in ended {
             match card.message {
-                Some(message) => actions.push(edit(&card, message, end)),
-                None => self.posts.ended(card.tag, ended_card(&card, end)),
+                Some(message) => actions.push(edit(&card, message, end, &joined)),
+                None => self.posts.ended(card.tag, ended_card(&card, end, &joined)),
             }
         }
         actions

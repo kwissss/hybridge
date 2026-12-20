@@ -69,6 +69,7 @@ mod login_replies;
 mod logout;
 mod lookup_fetches;
 mod lookups;
+mod marks;
 mod member_card;
 mod member_card_buttons;
 mod member_list;
@@ -118,7 +119,6 @@ mod setting_entries;
 mod setting_forms;
 mod settings;
 mod setup;
-mod setup_marks;
 mod skyblock_lookups;
 mod starting_cores;
 mod suggestions;
@@ -472,7 +472,7 @@ fn waiting(id: NonZeroU64) -> Action {
     Action::AddReaction {
         channel: GUILD_CHANNEL,
         message: id,
-        emoji: "⏳",
+        emoji: ReactionEmoji::Unicode("⏳"),
     }
 }
 
@@ -488,7 +488,7 @@ fn rejected(id: NonZeroU64) -> Action {
     Action::AddReaction {
         channel: GUILD_CHANNEL,
         message: id,
-        emoji: "❌",
+        emoji: ReactionEmoji::Unicode("❌"),
     }
 }
 
@@ -507,7 +507,7 @@ fn censored(id: u64, emoji: &'static str) -> Action {
     Action::AddReaction {
         channel: GUILD_CHANNEL,
         message: NonZeroU64::new(id).unwrap(),
-        emoji,
+        emoji: ReactionEmoji::Unicode(emoji),
     }
 }
 

@@ -2,7 +2,10 @@
 use super::*;
 
 pub(super) fn notice(text: &str, color: u32) -> Action {
-    card_to(GUILD_CHANNEL, titled(text, "", color, &[]))
+    card_to(
+        GUILD_CHANNEL,
+        Card::new(color, None, vec![text.into()], Vec::new()),
+    )
 }
 
 pub(super) fn alert(kind: AlertKind, text: &str, color: u32) -> Action {

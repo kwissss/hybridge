@@ -4,8 +4,8 @@ use std::time::Instant;
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
 use super::{
-    Action, Chat, Core, MessageRef, NO_RANK_COLOR, REJECTED, RelayLine, SEND_INTERVAL, SentLine,
-    in_game,
+    Action, Chat, Core, MessageRef, NO_RANK_COLOR, ReactionEmoji, RelayLine, SEND_INTERVAL,
+    SentLine, in_game,
 };
 
 const WAITING: &str = "⏳";
@@ -182,7 +182,7 @@ impl SendQueue {
             return None;
         }
         self.waiting.insert(origin);
-        Some(origin.react(WAITING))
+        Some(origin.react(ReactionEmoji::Unicode(WAITING)))
     }
 
     // The bridge account's own line came back from the game. The chat of a relayed message
@@ -192,7 +192,7 @@ impl SendQueue {
     }
 
     // The rest of a rejected message is dropped, and a repeated reply goes again once.
-    pub(super) fn rejected(&mut self, repeat: bool) -> Rejected {
+    pub(super) fn rejected(&mut self, repeat: bool, error: ReactionEmoji) -> Rejected {
         let Some(sent) = self.in_flight.take() else {
             return Rejected {
                 reactions: Vec::new(),
@@ -208,13 +208,13 @@ impl SendQueue {
         let mut reactions = Vec::new();
         if let Some(origin) = sent.origin {
             self.lines.retain(|line| line.origin != Some(origin));
-            reactions.extend(self.reject(origin));
+            reactions.extend(self.reject(origin, error));
         }
         Rejected { reactions }
     }
 
     // Queued messages never reach the game, so their senders learn it.
-    pub(super) fn drop_all(&mut self) -> Vec<Action> {
+    pub(super) fn drop_all(&mut self, error: ReactionEmoji) -> Vec<Action> {
         let mut unsent: Vec<MessageRef> = Vec::new();
         for origin in self.lines.drain(..).filter_map(|line| line.origin) {
             if !unsent.contains(&origin) {
@@ -223,12 +223,12 @@ impl SendQueue {
         }
         unsent
             .into_iter()
-            .flat_map(|origin| self.reject(origin))
+            .flat_map(|origin| self.reject(origin, error))
             .collect()
     }
 
-    fn reject(&mut self, origin: MessageRef) -> Vec<Action> {
-        let mut reactions = vec![origin.react(REJECTED)];
+    fn reject(&mut self, origin: MessageRef, error: ReactionEmoji) -> Vec<Action> {
+        let mut reactions = vec![origin.react(error)];
         if self.waiting.remove(&origin) {
             reactions.push(origin.unreact(WAITING));
         }

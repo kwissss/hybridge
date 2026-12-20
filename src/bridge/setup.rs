@@ -5,7 +5,7 @@ use super::commands::{Level, failure_card};
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Select, Style, button};
 use super::setting::Key;
-use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, Part, SetupMark, YELLOW};
+use super::{Action, AlertKind, Card, CommandAnswer, Core, GREEN, Mark, Part, YELLOW};
 
 const LOGIN: &str = "Microsoft login";
 // Discord refuses an edit with an older interaction token.
@@ -82,10 +82,10 @@ impl Core {
         let required = [account.is_some(), guild.is_some(), channel.is_some()];
         let next = required.iter().position(|done| !done);
         let mark = |step: usize| {
-            self.setup_mark(match (required[step], next == Some(step)) {
-                (true, _) => SetupMark::Done,
-                (false, true) => SetupMark::Next,
-                (false, false) => SetupMark::ToDo,
+            self.mark(match (required[step], next == Some(step)) {
+                (true, _) => Mark::SetupDone,
+                (false, true) => Mark::SetupNext,
+                (false, false) => Mark::SetupToDo,
             })
         };
         let admin = level == Level::Admin;
@@ -166,10 +166,10 @@ impl Core {
             Recommended::ALL.len()
         )];
         for item in Recommended::ALL {
-            let mark = self.setup_mark(if self.recommended_done(item) {
-                SetupMark::Done
+            let mark = self.mark(if self.recommended_done(item) {
+                Mark::SetupDone
             } else {
-                SetupMark::ToDo
+                Mark::SetupToDo
             });
             lines.push(format!("{mark} {}", item.label()));
         }

@@ -151,8 +151,8 @@ impl Card {
     }
 }
 
-pub fn notice(text: &str, color: u32) -> Card {
-    Card::titled(text, "", color)
+pub fn notice(text: String, color: u32) -> Card {
+    Card::new(color, None, vec![text], Vec::new())
 }
 
 pub fn notification(text: &str, player: Option<PlayerUuid>, color: u32) -> Card {

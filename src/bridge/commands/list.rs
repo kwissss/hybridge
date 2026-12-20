@@ -4,7 +4,7 @@ use super::{Definition, Invocation, Level, Run, failure_card};
 use crate::bridge::cards::GREEN;
 use crate::bridge::components::grouped;
 use crate::bridge::last_seen::Presence;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Rank};
+use crate::bridge::{Action, Card, CommandAnswer, Core, Mark, Rank};
 
 pub const LIST: Definition = Definition {
     name: "list",
@@ -51,7 +51,7 @@ fn list(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         let shown = match presence {
             Some(Presence::Online) => {
                 online += 1;
-                format!("🟢 {}", member.name)
+                format!("{} {}", core.mark(Mark::Online), member.name)
             }
             _ => member.name.to_string(),
         };

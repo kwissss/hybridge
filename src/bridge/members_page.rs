@@ -14,7 +14,7 @@ use super::member_card::ShownCard;
 use super::member_list::{ListWanted, Member};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
-use super::{Action, Core, FormField, PanelResponse, PlayerUuid, Rank};
+use super::{Action, Core, FormField, Mark, PanelResponse, PlayerUuid, Rank};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -230,14 +230,15 @@ impl Core {
     // A pending member has no UUID yet, so nothing shows their last seen time or link.
     fn member_row(&self, member: &Member) -> String {
         let shown = &member.name;
+        let offline = self.mark(Mark::Offline);
         let Some(uuid) = member.uuid else {
-            return format!("⚫ {shown}");
+            return format!("{offline} {shown}");
         };
         let facts = self.member_facts(uuid);
         let mut row = match facts.presence {
-            Presence::Online => format!("🟢 {shown}"),
-            Presence::Seen(at) => format!("⚫ {shown} · seen <t:{}:R>", unix(at)),
-            Presence::NotSeen => format!("⚫ {shown}"),
+            Presence::Online => format!("{} {shown}", self.mark(Mark::Online)),
+            Presence::Seen(at) => format!("{offline} {shown} · seen <t:{}:R>", unix(at)),
+            Presence::NotSeen => format!("{offline} {shown}"),
         };
         if let Some(link) = facts.link {
             row.push_str(&format!(" · <@{}>", link.discord));

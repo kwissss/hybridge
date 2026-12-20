@@ -121,7 +121,7 @@ The code from Microsoft that logs in the bridge account, with its link. The log 
 _Avoid_: Device code, OTC
 
 **Setup mark**:
-The emoji before each step of the setup checklist and each item of the Recommended list: done, to do, or next, which only the first required step that is not done gets. The marks are emojis of the bot's Discord application, named `setup_done`, `setup_todo`, and `setup_next`. The bridge uploads each mark that the list of emojis at the start lacks. Until a mark exists, or when the list or the upload failed, the checklist shows ✅ for done and ⬜ for to do and next. A mark counts against Discord's limit of 2000 emojis, but no head emoji takes its place. In the code, a setup mark is a `SetupMark`.
+The mark before each step of the setup checklist and each item of the Recommended list: done, to do, or next, which only the first required step that is not done gets. The three setup marks are named `setup_done`, `setup_todo`, and `setup_next`. Until a setup mark exists, the checklist shows ✅ for done and ⬜ for to do and next.
 _Avoid_: Icon, checkbox
 
 **Disabled feature**:
@@ -240,7 +240,7 @@ A word or phrase on the filter. The bridge censors it in Discord messages and na
 _Avoid_: Blocked word, bad word
 
 **Notice**:
-A post in a bridge channel about the bridge itself, such as that it is online, offline, or reconnecting.
+A post in a bridge channel about the bridge itself, such as that it is online, offline, or reconnecting. The text is the card's plain body, and the online notice starts with the online mark, the offline notice with the disconnected mark.
 _Avoid_: Announcement, status message
 
 **Card**:
@@ -254,6 +254,10 @@ _Avoid_: Click, panel input, button press (a press can be a menu pick or a form)
 **Head emoji**:
 A player's head as an emoji of the bot's Discord application, named by the player's UUID without dashes, which any server can show. The bridge lists the emojis at the start and uploads a head the first time a card needs it. The card waits a few hundred milliseconds for the upload, and goes without the head after 5 seconds or when the upload failed, which the bridge does not try again until the next start. Players change skins, so a head emoji older than a day, as its ID tells, is uploaded again the next time a card needs it. It takes the place of the old emoji, and the card that asks for it still shows the old head. Near Discord's limit of 2000 emojis, the least recently used head makes room. The heads come from nmsr.nickac.dev.
 _Avoid_: Avatar, skin icon, face
+
+**Mark**:
+An emoji of the bot's Discord application before a line, which says at a glance what the line is about: online, offline, disconnected, success, warning, banned, link, join request, SkyBlock level, joined, kicked, or left, and the three setup marks. A rejected Discord message gets the error mark as its reaction. Each mark is named after its image in `assets/emojis`, such as `online`. The bridge uploads each mark that the list of emojis at the start lacks. Until a mark exists, or when the list or the upload failed, the bridge shows the Unicode emoji that the mark replaced, such as 🟢 for online and 🔴 for disconnected. A mark counts against Discord's limit of 2000 emojis, but no head emoji takes its place. In the code, a mark is a `Mark`.
+_Avoid_: Icon, icon set, status emoji
 
 **Chat look**:
 How the bridge shows lines from the game in a bridge channel, one post for each line as soon as it comes: a card, an embed, or a post as the player. A card puts the name in bold over the line, with the author's head emoji before the name, the head large beside it, or no head. An embed puts the name, with or without the head, over the line as its author. A post as the player goes through a webhook of the bot with the player's name and head, as plain text or as a card. The settings of the look add the Hypixel rank before the name, as "[MVP+] Steve", and the guild rank's tag, which guild chat shows after the name. A card shows the tag in small text under the line, an embed in its footer, and a post as the player in its name, as "Steve [SWEAT]". A card and an embed can also show the time, and take their side color from the Hypixel rank, the + of MVP+ and MVP++, the tag, or no color. Every look keeps the bold, italics, underline, strikethrough, and spoilers that players type, and shows headings, subtext, block quotes, masked links, and mentions as typed. A reply to a post in any look names its player in the game: a card and an embed name the player in the post, and a post as the player is found by its message ID, or by its name after a restart. In the code, the look of a post is a `Look`.

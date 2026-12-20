@@ -4,7 +4,7 @@ use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::ClassifiedLine;
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
-use super::{Action, AlertKind, Card, ChatText, Core, Event, OFFLINE, Response, commands};
+use super::{Action, AlertKind, Card, ChatText, Core, Event, Mark, OFFLINE, Response, commands};
 
 impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
@@ -85,7 +85,8 @@ impl Core {
                 )];
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
-                actions.extend(self.send_queue.drop_all());
+                let error = self.mark_reaction(Mark::Error);
+                actions.extend(self.send_queue.drop_all(error));
                 if self.connections.ready() {
                     actions.extend(self.notice(OFFLINE, RED));
                 }
@@ -103,7 +104,7 @@ impl Core {
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::Written(result) => self.written(result),
             Event::HeadEmojis(emojis) => {
-                let actions = self.setup_marks_listed(emojis.as_deref());
+                let actions = self.marks_listed(emojis.as_deref());
                 self.head_emojis_listed(emojis);
                 actions
             }
@@ -111,8 +112,8 @@ impl Core {
                 self.head_emoji_uploaded(uuid, emoji);
                 vec![]
             }
-            Event::SetupMarkUploaded { mark, emoji } => {
-                self.setup_mark_uploaded(mark, emoji);
+            Event::MarkUploaded { mark, emoji } => {
+                self.mark_uploaded(mark, emoji);
                 vec![]
             }
         }

@@ -371,7 +371,7 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::SyncRoles { .. }
         | Action::ReadMemberRoles { .. }
         | Action::UploadHeadEmoji { .. }
-        | Action::UploadSetupMark(_)
+        | Action::UploadMark(_)
         | Action::DeleteMessage { .. }
         | Action::SetAccountState(_)
         | Action::RelayedToGame(_)

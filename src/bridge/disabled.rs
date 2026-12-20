@@ -7,7 +7,7 @@ use super::game_permissions::GamePermission;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::setting::{KEYS, Key, Settings};
-use super::{Action, AlertKind, Core, RankRule};
+use super::{Action, AlertKind, Core, Mark, RankRule};
 
 // A feature that the bridge runs only while it has what the feature needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -300,13 +300,14 @@ impl Core {
 
     // The sentences as the overview and the status card list them.
     pub(super) fn disabled_lines(&self) -> Vec<String> {
+        let warning = self.mark(Mark::Warning);
         self.disabled()
             .into_iter()
             // MOTD changes only wait for an officer, unless a scheduled MOTD waits too.
             .filter(|disabled| {
                 disabled.feature != Feature::MotdChanges || self.motd.schedule.is_some()
             })
-            .map(|disabled| notice(&format!("{} off", disabled.what), &disabled.until))
+            .map(|disabled| notice(&warning, &format!("{} off", disabled.what), &disabled.until))
             .collect()
     }
 
@@ -418,19 +419,29 @@ impl Core {
         if disabled.is_empty() {
             return None;
         }
-        Some(disabled_block(panel, area, &disabled))
+        Some(disabled_block(
+            panel,
+            area,
+            &disabled,
+            &self.mark(Mark::Warning),
+        ))
     }
 }
 
 // The lines of the setting's disabled features, under its row.
-pub(super) fn disabled_under(panel: NonZeroU64, key: Key, disabled: &[Disabled]) -> Block {
-    disabled_block(panel, key.page(), disabled)
+pub(super) fn disabled_under(
+    panel: NonZeroU64,
+    key: Key,
+    disabled: &[Disabled],
+    warning: &str,
+) -> Block {
+    disabled_block(panel, key.page(), disabled, warning)
 }
 
-// A problem that starts with ⚠️ and puts its first words in bold. A page shows it as a quote,
-// and the overview with ↳ under its heading.
-pub(super) fn notice(bold: &str, rest: &str) -> String {
-    format!("⚠️ **{bold}** {rest}")
+// A problem that starts with the warning mark and puts its first words in bold. A page shows it
+// as a quote, and the overview with ↳ under its heading.
+pub(super) fn notice(warning: &str, bold: &str, rest: &str) -> String {
+    format!("{warning} **{bold}** {rest}")
 }
 
 // The page, the member card, and the alert about a banned player's join say who can grant a
@@ -440,11 +451,11 @@ pub(super) const WHO_GRANTS_THEM: &str = "The Guild Master can add them to that 
 
 // The lines on the page, each a quote with what is off in bold, beside a "Check again" button
 // while one of them needs a permission in the game.
-fn disabled_block(panel: NonZeroU64, area: Area, disabled: &[Disabled]) -> Block {
+fn disabled_block(panel: NonZeroU64, area: Area, disabled: &[Disabled], warning: &str) -> Block {
     let text = disabled
         .iter()
         .map(|disabled| {
-            let line = notice(&format!("{} off", disabled.what), &disabled.until);
+            let line = notice(warning, &format!("{} off", disabled.what), &disabled.until);
             match disabled.permission {
                 Some(_) => format!("> {line} {WHO_GRANTS_IT}"),
                 None => format!("> {line}"),

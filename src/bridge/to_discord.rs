@@ -5,7 +5,8 @@ use super::chat_line::ClassifiedLine;
 use super::chat_look::{LineAuthor, NameColors};
 use super::commands::{officer_prefix, works_in_game};
 use super::{
-    Action, Chat, ChatLine, Core, NO_RANK_COLOR, Rejection, RelayLine, commands::moderation::Credit,
+    Action, Chat, ChatLine, Core, Mark, NO_RANK_COLOR, Rejection, RelayLine,
+    commands::moderation::Credit,
 };
 
 impl Core {
@@ -30,7 +31,8 @@ impl Core {
             }
             // Hypixel answers a send at once, so a rejection belongs to the last send.
             Some(ChatLine::Rejected(rejection)) => {
-                let rejected = self.send_queue.rejected(rejection == Rejection::Repeat);
+                let error = self.mark_reaction(Mark::Error);
+                let rejected = (self.send_queue).rejected(rejection == Rejection::Repeat, error);
                 let mut actions = rejected.reactions;
                 actions.extend(self.account_rejected(rejection, &line, now));
                 actions
