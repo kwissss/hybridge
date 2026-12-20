@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::Press;
-use super::chat_line::{ClassifiedLine, Invitation};
+use super::chat_line::Invitation;
 use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
@@ -11,7 +11,7 @@ use super::game_permissions::GamePermission;
 use super::limits::DailyLimit;
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
-use super::runner::{GuildCommand, Outcome, entry_reply};
+use super::runner::{GuildCommand, Outcome, ReplyLine, entry_reply};
 use super::{Action, Card, Core, Kick, PlayerUuid, Rank};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
@@ -198,13 +198,8 @@ impl GuildCommand for OfficerAction {
         guild::of(self.definition).kind
     }
 
-    fn read(
-        &self,
-        line: &ClassifiedLine,
-        account: Option<&str>,
-        own_join: bool,
-    ) -> Option<Outcome> {
-        entry_reply(self.definition, &self.player, line, account, own_join)
+    fn read(&self, line: &ReplyLine) -> Option<Outcome> {
+        entry_reply(self.definition, &self.player, line)
     }
 
     fn permission(&self) -> Option<GamePermission> {

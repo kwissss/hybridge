@@ -2,14 +2,14 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW, alert, unix};
-use super::chat_line::{self, ClassifiedLine, Notification};
+use super::chat_line::{self, Notification};
 use super::commands::guild::{self, INVITE};
 use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_info::GuildInfoRead;
 use super::posts::Owner;
-use super::runner::{GuildCommand, Outcome, entry_reply};
+use super::runner::{GuildCommand, Outcome, ReplyLine, entry_reply};
 use super::{Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
@@ -392,13 +392,8 @@ impl GuildCommand for OfferInvite {
         guild::of(&INVITE).kind
     }
 
-    fn read(
-        &self,
-        line: &ClassifiedLine,
-        account: Option<&str>,
-        own_join: bool,
-    ) -> Option<Outcome> {
-        entry_reply(&INVITE, &self.player, line, account, own_join)
+    fn read(&self, line: &ReplyLine) -> Option<Outcome> {
+        entry_reply(&INVITE, &self.player, line)
     }
 
     fn permission(&self) -> Option<GamePermission> {

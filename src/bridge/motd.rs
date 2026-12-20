@@ -8,7 +8,7 @@ use super::commands::replies;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Answer, GuildRead};
-use super::runner::{GuildCommand, NO_ANSWER, Outcome};
+use super::runner::{GuildCommand, NO_ANSWER, Outcome, ReplyLine};
 use super::{Action, Card, Core, MotdSchedule, in_game};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".
@@ -157,8 +157,8 @@ impl GuildCommand for MotdStep {
     }
 
     // A MOTD line can hold a colon, so the reply is read without the colon rule for chat.
-    fn read(&self, line: &ClassifiedLine, _: Option<&str>, _: bool) -> Option<Outcome> {
-        chat_line::motd_replies(line).find_map(|(part, reply)| {
+    fn read(&self, line: &ReplyLine) -> Option<Outcome> {
+        chat_line::motd_replies(line.line).find_map(|(part, reply)| {
             if reply == Some(self.reply) {
                 return Some(Outcome::Answered(part.into()));
             }

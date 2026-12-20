@@ -1,9 +1,8 @@
 use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, PLAYER, Run, valid_player_name};
-use crate::bridge::chat_line::ClassifiedLine;
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::runner::{GuildCommand, Outcome};
+use crate::bridge::runner::{GuildCommand, Outcome, ReplyLine};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 pub const BOOP: Definition = Definition {
@@ -55,8 +54,8 @@ impl GuildCommand for Boop {
         "boop"
     }
 
-    fn read(&self, line: &ClassifiedLine, _: Option<&str>, _: bool) -> Option<Outcome> {
-        read(&self.player, &line.text)
+    fn read(&self, line: &ReplyLine) -> Option<Outcome> {
+        read(&self.player, &line.line.text)
     }
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {

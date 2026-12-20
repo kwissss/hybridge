@@ -23,8 +23,7 @@ pub(super) trait GuildCommand: Send + 'static {
     fn kind(&self) -> &'static str;
 
     // None when the line is not the reply.
-    fn read(&self, line: &ClassifiedLine, account: Option<&str>, own_join: bool)
-    -> Option<Outcome>;
+    fn read(&self, line: &ReplyLine) -> Option<Outcome>;
 
     // The guild permission that the game line needs, which Hypixel's refusal shows the bridge
     // account's rank lacks.
@@ -40,16 +39,23 @@ pub(super) trait GuildCommand: Send + 'static {
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action>;
 }
 
+// A chat line as a guild command in flight reads it for its reply.
+pub(super) struct ReplyLine<'a> {
+    pub(super) line: &'a ClassifiedLine,
+    // The bridge account's name, which a reply names when the account did it.
+    pub(super) account: Option<&'a str>,
+    // The line is the guild's join line of the bridge account, by the player's UUID.
+    pub(super) own_join: bool,
+}
+
 // Hypixel's one reply to a guild command of guild.rs, as its entry there reads it.
 pub(super) fn entry_reply(
     definition: &'static Definition,
     player: &str,
-    line: &ClassifiedLine,
-    account: Option<&str>,
-    own_join: bool,
+    line: &ReplyLine,
 ) -> Option<Outcome> {
     let guild = guild::of(definition);
-    let (reply, success) = replies::answer(guild.succeeded, player, line, account, own_join)?;
+    let (reply, success) = replies::answer(guild.succeeded, player, line)?;
     let forbidden = !success && replies::lacks_permission(&reply);
     let reply = (guild.explain)(player, reply);
     Some(match (success, forbidden) {
@@ -104,18 +110,13 @@ enum Work {
 
 impl Work {
     // Some(true) once the line ended the wait.
-    fn read(
-        &mut self,
-        line: &ClassifiedLine,
-        account: Option<&str>,
-        own_join: bool,
-    ) -> Option<bool> {
+    fn read(&mut self, line: &ReplyLine) -> Option<bool> {
         match self {
             Work::Command { command, outcome } => {
-                *outcome = Some(command.read(line, account, own_join)?);
+                *outcome = Some(command.read(line)?);
                 Some(true)
             }
-            Work::Read { read, framed } => framed.read(read.as_ref(), line),
+            Work::Read { read, framed } => framed.read(read.as_ref(), line.line),
         }
     }
 
@@ -163,20 +164,15 @@ impl Runner {
         }
     }
 
-    fn read(
-        &mut self,
-        line: &ClassifiedLine,
-        account: Option<&str>,
-        own_join: bool,
-    ) -> Option<Taken> {
+    fn read(&mut self, line: &ReplyLine) -> Option<Taken> {
         let (index, sent, done) = self
             .entries
             .iter_mut()
             .enumerate()
-            .filter(|(_, entry)| line.may_answer() || !entry.work.swallows())
+            .filter(|(_, entry)| line.line.may_answer() || !entry.work.swallows())
             .find_map(|(index, entry)| {
                 let sent = entry.sent?;
-                Some((index, sent, entry.work.read(line, account, own_join)?))
+                Some((index, sent, entry.work.read(line)?))
             })?;
         let used_up = self.entries[index].work.swallows();
         let settled = done.then(|| {
@@ -264,11 +260,11 @@ impl Core {
                 ..
             }) if self.bridge_account_named(player)
         );
-        let taken = self.runner.read(
+        let taken = self.runner.read(&ReplyLine {
             line,
-            self.bridge_account.name().map(OutsideText::plain),
+            account: self.bridge_account.name().map(OutsideText::plain),
             own_join,
-        )?;
+        })?;
         let (sent, settled) = taken.settled.unzip();
         let (mut actions, credit) = match settled {
             Some(Settled::Command(command, outcome)) => {

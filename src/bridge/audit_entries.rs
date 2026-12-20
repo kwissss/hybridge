@@ -1,13 +1,12 @@
 use std::time::{Instant, SystemTime};
 
 use super::cards::{GREEN, unix};
-use super::chat_line::ClassifiedLine;
 use super::commands::approvals::Approval;
 use super::commands::{Definition, audit_entry, guild};
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::officer_actions::{OfficerAction, Work};
-use super::runner::{GuildCommand, Outcome, entry_reply};
+use super::runner::{GuildCommand, Outcome, ReplyLine, entry_reply};
 use super::{Action, Card, CardHead, Core, PlayerUuid};
 
 // A moderation entry beside the player's head, with the player's UUID in the footer.
@@ -39,13 +38,8 @@ impl GuildCommand for OwnAudited {
         guild::of(self.definition).kind
     }
 
-    fn read(
-        &self,
-        line: &ClassifiedLine,
-        account: Option<&str>,
-        own_join: bool,
-    ) -> Option<Outcome> {
-        entry_reply(self.definition, &self.player, line, account, own_join)
+    fn read(&self, line: &ReplyLine) -> Option<Outcome> {
+        entry_reply(self.definition, &self.player, line)
     }
 
     fn permission(&self) -> Option<GamePermission> {
