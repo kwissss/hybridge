@@ -159,6 +159,8 @@ async fn main() -> ExitCode {
         store.clone(),
     ));
     let (minecraft_alive, minecraft_stopped) = oneshot::channel::<()>();
+    let login_stop = microsoft_login::LoginStop::new();
+    let minecraft_login = login_stop.clone();
     // azalea's client future is not Send, so it gets its own thread and runtime.
     std::thread::spawn(move || {
         // The sender drops when the thread ends, also by a panic, and so wakes main.
@@ -167,7 +169,13 @@ async fn main() -> ExitCode {
             .enable_all()
             .build()
             .expect("building the Minecraft runtime")
-            .block_on(minecraft::run(events, to_minecraft_rx, logout_rx, store));
+            .block_on(minecraft::run(
+                events,
+                to_minecraft_rx,
+                logout_rx,
+                store,
+                minecraft_login,
+            ));
     });
     let effects = Effects {
         to_minecraft,
@@ -261,6 +269,7 @@ async fn main() -> ExitCode {
             store_worker,
         )
         .await;
+        login_stop.stop().await;
     }
     .instrument(stopping)
     .await;

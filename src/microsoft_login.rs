@@ -1,10 +1,11 @@
 use std::future::IntoFuture;
+use std::sync::Arc;
 use std::time::Duration;
 
 use azalea::auth::cache::ExpiringValue;
 use azalea::auth::{self, AccessTokenResponse, GetMicrosoftAuthTokenError};
 use azalea::prelude::Account;
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, mpsc, watch};
 use tracing::field::Empty;
 use tracing::instrument::Instrumented;
 use tracing::{Instrument, Span, info, info_span, warn};
@@ -30,19 +31,52 @@ pub(crate) enum LoginError {
     Expired,
     // The step names the failure on the trace.
     Failed { step: &'static str, problem: String },
+    // The bridge stops.
+    Stopped,
+}
+
+// A span exports only when it ends, so the stop ends a login that waits, for up to 15 minutes,
+// before the telemetry flushes. Otherwise the trace loses the login's span.
+#[derive(Clone)]
+pub struct LoginStop {
+    stopping: watch::Sender<bool>,
+    running: Arc<Mutex<()>>,
+}
+
+impl LoginStop {
+    pub fn new() -> Self {
+        Self {
+            stopping: watch::Sender::new(false),
+            running: Arc::default(),
+        }
+    }
+
+    // Returns once no login runs.
+    pub async fn stop(&self) {
+        self.stopping.send_replace(true);
+        let _ = self.running.lock().await;
+    }
 }
 
 pub(crate) async fn login(
     http: &reqwest::Client,
     events: &mpsc::Sender<Event>,
     store: &Store,
+    stop: &LoginStop,
 ) -> Result<Account, LoginError> {
+    // The span ends before the stop can go on.
+    let _running = stop.running.lock().await;
+    let mut stopping = stop.stopping.subscribe();
     async {
-        let result = log_in(http, events, store).await;
+        let result = tokio::select! {
+            result = log_in(http, events, store) => result,
+            _ = stopping.wait_for(|stopping| *stopping) => Err(LoginError::Stopped),
+        };
         match &result {
             Ok(_) => ended(Ended::LoggedIn),
             Err(LoginError::Expired) => ended(Ended::Expired),
             Err(LoginError::Failed { step, .. }) => ended(Ended::Failed(step)),
+            Err(LoginError::Stopped) => ended(Ended::Stopped),
         }
         result
     }
@@ -94,6 +128,7 @@ enum Ended {
     LoggedIn,
     Expired,
     Refreshed,
+    Stopped,
     // The step that failed.
     Failed(&'static str),
 }
@@ -104,6 +139,7 @@ fn ended(outcome: Ended) {
         Ended::LoggedIn => "logged_in",
         Ended::Expired => "expired",
         Ended::Refreshed => "refreshed",
+        Ended::Stopped => "stopped",
         Ended::Failed(step) => {
             span.record("error.type", step);
             span.record("otel.status_code", "error");
