@@ -206,7 +206,6 @@ impl Core {
         }
     }
 
-    // The first press of an item's button handles it, so its button goes away.
     pub(super) fn recommended_pressed(&mut self, item: Recommended) -> Vec<Action> {
         if self.recommended_pressed.contains(&item) {
             return Vec::new();

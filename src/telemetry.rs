@@ -123,9 +123,10 @@ fn own_span_or_event(metadata: &Metadata) -> bool {
 
 // azalea's login crate logs the raw answers of Microsoft, Xbox Live, and Minecraft at trace,
 // with the access and refresh tokens. Its events attach to the microsoft_login span, so the trace
-// and log exports drop them whatever RUST_LOG says.
-fn not_the_login_tokens(metadata: &Metadata) -> bool {
-    !metadata.target().starts_with("azalea_auth")
+// and log exports drop them whatever RUST_LOG says. They also drop the login code, which only
+// the logs on stdout keep for the admin.
+fn not_a_login_secret(metadata: &Metadata) -> bool {
+    !metadata.target().starts_with("azalea_auth") && metadata.target() != LOGIN_CODE
 }
 
 fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Layer<S> {
@@ -134,16 +135,13 @@ fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Lay
         .with_filter(filter_fn(|metadata| {
             not_the_exporter(metadata)
                 && own_span_or_event(metadata)
-                && not_the_login_tokens(metadata)
-                && metadata.target() != LOGIN_CODE
+                && not_a_login_secret(metadata)
         }))
 }
 
 fn logs<S: Subscriber + for<'a> LookupSpan<'a>>(provider: &SdkLoggerProvider) -> impl Layer<S> {
     OpenTelemetryTracingBridge::new(provider).with_filter(filter_fn(|metadata| {
-        not_the_exporter(metadata)
-            && not_the_login_tokens(metadata)
-            && metadata.target() != LOGIN_CODE
+        not_the_exporter(metadata) && not_a_login_secret(metadata)
     }))
 }
 

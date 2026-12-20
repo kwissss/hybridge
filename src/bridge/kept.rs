@@ -77,6 +77,6 @@ kept_state! {
     BeenInGuild been_in_guild: bool,
     // The bridge's Discord server, where /config was first used.
     BridgeServer bridge_server: Option<NonZeroU64>,
-    // The recommended items whose button an admin pressed, which then show no button.
+    // The recommended items whose button an admin pressed.
     RecommendedPressed recommended_pressed: Vec<Recommended>,
 }
