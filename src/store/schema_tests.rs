@@ -1,5 +1,6 @@
-use super::tests::Folder;
+use super::tests::{Folder, member, save};
 use super::*;
+use crate::bridge::{DailyLimit, KEYS, LimitUse, RolePermissions, SettingValue, all_commands};
 
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
@@ -54,4 +55,150 @@ fn the_starting_schema_stays_as_released() {
         })
         .collect();
     assert_eq!(schema, SCHEMA);
+}
+
+fn texts(folder: &Folder, sql: &str) -> Vec<String> {
+    let connection = Connection::open(folder.database()).unwrap();
+    let mut statement = connection.prepare(sql).unwrap();
+    statement
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+// A stored word that the bridge no longer knows drops its row at the start, and the next save
+// deletes it. A new word joins these lists, and an old word stays as it is.
+#[test]
+fn the_stored_words_stay_as_released() {
+    let folder = Folder::new("words");
+    let store = Store::open(&folder.database()).unwrap();
+    let used = |limit| LimitUse {
+        officer: member(1),
+        limit,
+        at: UNIX_EPOCH,
+    };
+    let limits = [DailyLimit::Kick, DailyLimit::Mute, DailyLimit::Ban];
+    save(&store, Part::LimitUses(limits.map(used).to_vec()));
+    assert_eq!(
+        texts(&folder, "SELECT action FROM limit_uses ORDER BY action"),
+        ["ban", "kick", "mute"]
+    );
+    let officers = RolePermissions {
+        role: member(8),
+        commands: Vec::new(),
+        rank_ceiling: Some("Senior Member".into()),
+    };
+    save(&store, Part::RolePermissions(vec![officers]));
+    assert_eq!(
+        texts(&folder, "SELECT rank_ceiling FROM role_permissions"),
+        ["Senior Member"]
+    );
+    let commands: Vec<&str> = all_commands().map(|command| command.name).collect();
+    assert_eq!(
+        commands,
+        [
+            "level",
+            "skills",
+            "catacombs",
+            "slayer",
+            "online",
+            "list",
+            "boop",
+            "status",
+            "help",
+            "reconnect",
+            "logout",
+            "mute",
+            "unmute",
+            "invite",
+            "kick",
+            "promote",
+            "demote",
+            "setrank",
+            "accept",
+            "leave",
+            "join",
+            "slow",
+            "guildinfo",
+            "quest",
+            "top",
+            "member",
+            "history",
+            "log",
+            "link",
+            "unlink",
+            "forcelink",
+            "inactivity",
+            "back",
+            "ban",
+            "unban",
+        ]
+    );
+    let keys: Vec<&str> = KEYS.iter().map(|key| key.name()).collect();
+    assert_eq!(
+        keys,
+        [
+            "discord.guild_channel",
+            "discord.officer_channel",
+            "discord.log_channel",
+            "guild_notifications.channel",
+            "discord.officer_roles",
+            "discord.admin_roles",
+            "discord.verified_role",
+            "discord.guild_member_roles",
+            "discord.join_roles",
+            "discord.rank_roles",
+            "discord.sync_nicknames",
+            "discord.nickname_exempt_roles",
+            "discord.auto_link",
+            "commands.prefix",
+            "relay.filtered_words",
+            "relay.chat_look",
+            "relay.card_head",
+            "relay.embed_head",
+            "relay.player_post",
+            "relay.chat_time",
+            "relay.hypixel_rank",
+            "relay.guild_rank",
+            "relay.chat_color",
+            "relay.link_encoder",
+            "guild_notifications.logins",
+            "joining.auto_accept",
+            "joining.min_level",
+            "joining.welcome",
+            "joining.welcome_template",
+            "joining.waitlist_channel",
+            "inactivity.max_duration",
+            "limits.kicks",
+            "limits.mutes",
+            "limits.bans",
+            "approval.kick",
+            "approval.ban",
+            "approval.demote",
+            "purge.last_seen_days",
+            "purge.min_experience",
+            "purge.new_member_days",
+            "purge.protected_ranks",
+            "auto_ranks.enabled",
+            "hypixel_news.status",
+            "hypixel_news.skyblock_updates",
+        ]
+    );
+    let choices: Vec<(&str, &str)> = KEYS
+        .iter()
+        .filter(|key| matches!(key.default_value(), SettingValue::Pick(..)))
+        .map(|key| (key.name(), key.kind().expected()))
+        .collect();
+    assert_eq!(
+        choices,
+        [
+            ("relay.chat_look", "card, embed, or player"),
+            ("relay.card_head", "off, small, or large"),
+            ("relay.player_post", "text or card"),
+            ("relay.chat_color", "rank, plus, guild_rank, or none"),
+            ("relay.link_encoder", "pridge or none"),
+            ("guild_notifications.logins", "on, latest, or off"),
+        ]
+    );
 }
