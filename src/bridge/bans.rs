@@ -10,6 +10,7 @@ use super::commands::guild::{self, RankChange};
 use super::commands::{self, Level, failure_card};
 use super::directory::{Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
+use super::member_list::Membership;
 use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
@@ -154,8 +155,8 @@ impl Core {
         };
         let at = self.wall_time(now);
         let player = action.player;
-        // Without a member list, the player may still be in the guild.
-        let in_guild = self.listed(uuid) != Some(false);
+        // A player whom the member list does not show outside the guild may still be in it.
+        let in_guild = self.membership(uuid) != Membership::Outside;
         let ban = Ban {
             uuid,
             reason: action.reason,
@@ -243,15 +244,17 @@ impl Core {
 
     // A player whom the bridge sees outside the guild gets a kick when a list shows them again.
     pub(super) fn bans_outside(&mut self) -> Vec<Action> {
-        let mut changed = false;
-        for ban in &mut self.bans.list {
-            if ban.left_to_officer && self.member_list.outside(ban.uuid) {
-                ban.left_to_officer = false;
-                changed = true;
-            }
-        }
-        if !changed {
+        let outside: Vec<PlayerUuid> = (self.bans.list.iter())
+            .filter(|ban| ban.left_to_officer && self.membership(ban.uuid) == Membership::Outside)
+            .map(|ban| ban.uuid)
+            .collect();
+        if outside.is_empty() {
             return vec![];
+        }
+        for ban in &mut self.bans.list {
+            if outside.contains(&ban.uuid) {
+                ban.left_to_officer = false;
+            }
         }
         vec![Action::Save(Part::Bans(self.bans.list.clone()))]
     }

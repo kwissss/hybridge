@@ -1,5 +1,5 @@
 use super::auto_links::MOJANG_STEVE;
-use super::members_page::{core_with_rows, feed, list_of, listed};
+use super::members_page::{core_with_rows, feed, list_of, listed, steve_offline};
 use super::moderation::KICKED;
 use super::*;
 
@@ -133,6 +133,22 @@ fn a_login_during_a_member_list_read_joins_the_read_s_one_save() {
     assert_eq!(
         stored(core.handle(mojang_steve(), later)),
         [written(vec![at(STEVE), at(ALEX)])]
+    );
+}
+
+// A listed name that Mojang gives no player is an old name of a member who renamed, so it
+// keeps no row as roles and offers keep nothing for it.
+#[test]
+fn a_listed_name_that_no_player_has_keeps_no_row_of_a_member_who_left() {
+    let gone = player_uuid("0123456789abcdef0123456789abcdef");
+    let (mut core, later) = core_with_rows(&[(gone, "Gone", 1_690_000_000)]);
+    assert_eq!(stored(feed(&mut core, steve_offline(), later)), []);
+    assert_eq!(
+        stored(core.handle(no_player("steve"), later)),
+        [Action::Save(Part::LastSeen(SeenChanges {
+            written: Vec::new(),
+            removed: vec![gone],
+        }))]
     );
 }
 

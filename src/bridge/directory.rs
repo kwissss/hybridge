@@ -137,6 +137,12 @@ impl Directory {
         self.names.get(&uuid).map(|answer| answer.name.as_str())
     }
 
+    pub(super) fn named_since(&self, uuid: PlayerUuid, since: SystemTime) -> bool {
+        self.names
+            .get(&uuid)
+            .is_some_and(|answer| answer.at >= since)
+    }
+
     fn fresh(&self, answer: &PlayerName) -> bool {
         self.fresh_since.is_none_or(|since| answer.at >= since)
     }
