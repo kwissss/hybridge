@@ -33,7 +33,7 @@ Commands work as slash commands, and with the prefix in the game and the bridge 
 | `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels |
 | `online [rank] [count]` | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `boop <player>` | boops a player on Hypixel |
-| `status` | shows the connections and the uptime |
+| `status` | shows the connections, the uptime, and the version |
 | `help` | lists the commands |
 | `/config [area]` | opens the settings panel |
 | `/reconnect`, `/logout` | starts a new Minecraft session, or logs the bridge account out, for admins |
@@ -192,7 +192,7 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 
 ## Operations
 
-- Logs are JSON lines on stdout.
+- Logs are JSON lines on stdout. At the start, they name the version of Hybridge.
 - For each line that Hybridge sends to the game, the logs show its kind, such as `gc` or `g kick`, and its player if it has one. The text of the line is logged only at debug level (`RUST_LOG=info,opentelemetry_sdk=warn,hybridge::minecraft=debug`), because it can hold guild chat and officer chat.
 - At debug level (`RUST_LOG=info,opentelemetry_sdk=warn,hybridge::discord::http=debug`), the logs show each request to Discord with its method, route, status, and duration, so a slow request shows.
 - Logs include each game line that Hybridge does not understand (`hybridge::unhandled`, which `RUST_LOG=info,opentelemetry_sdk=warn,hybridge::unhandled=off` turns off). To help Hybridge learn those lines, [open an issue](https://github.com/kwissss/hybridge/issues/new) with them.

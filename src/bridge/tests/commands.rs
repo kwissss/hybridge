@@ -1,5 +1,7 @@
 use super::*;
 
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 #[test]
 fn admin_commands_need_the_admin_role() {
     let cases = [
@@ -35,14 +37,18 @@ fn status_counts_the_discord_messages_that_wait_on_the_card_and_in_the_game() {
             "t1",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m\n1 line waiting to send",
+                &format!(
+                    "Hypixel: connected\nDiscord: connected\nUptime: 1h 2m\nVersion: {VERSION}\n1 line waiting to send"
+                ),
                 GREEN
             ),
             false
         )
     );
     let sent = sends_over_time(&mut core, actions, at);
-    let expected = gc("Hypixel connected, Discord connected, up 1h 2m, 1 line waiting to send.");
+    let expected = gc(&format!(
+        "Hypixel connected, Discord connected, up 1h 2m, version {VERSION}, 1 line waiting to send."
+    ));
     assert!(sent.contains(&expected), "{sent:?}");
 }
 
@@ -55,7 +61,7 @@ fn slash_status_answers_at_once() {
             "t1",
             answer(
                 "Status",
-                "Hypixel: connected\nDiscord: connected\nUptime: 5s",
+                &format!("Hypixel: connected\nDiscord: connected\nUptime: 5s\nVersion: {VERSION}"),
                 GREEN
             ),
             false
@@ -81,7 +87,7 @@ fn status_shows_the_two_largest_parts_of_the_uptime() {
         let actions = core.handle(slash_in(GUILD_CHANNEL, "status", None), at);
         let sent = sends_over_time(&mut core, actions, at);
         let expected = gc(&format!(
-            "Hypixel connected, Discord connected, up {uptime}."
+            "Hypixel connected, Discord connected, up {uptime}, version {VERSION}."
         ));
         assert!(sent.contains(&expected), "{seconds}: {sent:?}");
     }

@@ -85,6 +85,7 @@ async fn main() -> ExitCode {
         }
     };
     drop(stdout);
+    info!(version = env!("CARGO_PKG_VERSION"), "starting Hybridge");
     log_config(&config);
     if config.setting(Key::GuildChannel).0 == &SettingValue::Channel(None) {
         warn!(
