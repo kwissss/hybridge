@@ -54,6 +54,7 @@ impl Core {
         }
         steps.push(match channel {
             Some(channel) => format!("{} Guild channel <#{channel}>", mark(2)),
+            None if admin => format!("{} Pick the guild channel", mark(2)),
             None => format!("{} Set the guild channel under 🗨️ Chat", mark(2)),
         });
         let done = required.iter().filter(|done| **done).count();
