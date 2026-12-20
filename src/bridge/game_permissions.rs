@@ -1,8 +1,31 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+use super::guild_reads::{Answer, GuildRead};
 use super::member_list::ListAnnouncement;
 use super::{Action, Core};
+
+// The read of the guild permissions of the bridge account's rank.
+struct PermissionsRead;
+
+impl GuildRead for PermissionsRead {
+    fn line(&self) -> String {
+        "g mypermissions".into()
+    }
+
+    // A missing line would look like a missing permission.
+    fn answered(
+        self: Box<Self>,
+        core: &mut Core,
+        answer: Option<Answer>,
+        now: Instant,
+    ) -> Vec<Action> {
+        match answer {
+            Some(answer) if answer.whole() => core.permissions_listed(&answer.lines(), now),
+            _ => vec![],
+        }
+    }
+}
 
 // A guild permission that a feature which runs on its own, or a button of the member card,
 // needs, as Hypixel names it.
@@ -102,7 +125,7 @@ impl Core {
 
     pub(super) fn read_permissions_if_due(&mut self) {
         if self.bridge_account.in_guild() && std::mem::take(&mut self.permissions_read_due) {
-            self.read_permissions();
+            self.read_in_game(PermissionsRead);
         }
     }
 
@@ -159,7 +182,7 @@ impl Core {
             self.game_refusals.forget(permission);
         }
         if self.connections.minecraft() {
-            self.read_permissions();
+            self.read_in_game(PermissionsRead);
         }
         self.start_able(before, now)
     }

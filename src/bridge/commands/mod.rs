@@ -42,8 +42,15 @@ pub enum Run {
     // The bridge account runs a guild command, and the reply goes into an audit entry.
     Guild(Guild),
     // The bridge account runs a guild command that only shows something, and the member sees
-    // Hypixel's output. The text is the game line, which a player argument follows.
-    Query(&'static str),
+    // Hypixel's output.
+    Query(Query),
+}
+
+pub struct Query {
+    // The game line, which a player argument follows.
+    pub line: &'static str,
+    // What the output also teaches the bridge, such as the guild's level from the guild info.
+    pub learn: Option<fn(&mut Core, &[&str])>,
 }
 
 // A command as one member or player ran it.

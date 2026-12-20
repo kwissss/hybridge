@@ -8,13 +8,27 @@ use super::commands::confirmations::{check_form, confirmation_button};
 use super::commands::moderation::invitation_button;
 use super::join_cards::accept_button;
 use super::offers::offer_button;
+use super::panel::is_panel_control;
 use super::waitlist::sign_up_button;
-use super::{Action, ButtonPress, Core, Event, Interaction, ModalSubmit, Response};
+use super::{Action, Core, Event, Interaction, Press, Response};
 
-// Each feature reads the IDs of its own buttons and forms, so the router asks each in turn.
+// The panel and each feature read the IDs of their own controls and forms, so the router asks
+// the panel first and then each feature in turn.
 impl Core {
-    pub(super) fn button_pressed(&mut self, press: ButtonPress, now: Instant) -> Vec<Action> {
-        let id = press.button.clone();
+    pub(super) fn pressed(&mut self, press: Press, now: Instant) -> Vec<Action> {
+        let id = press.control.clone();
+        if let Some(server) = press.server
+            && is_panel_control(&id)
+        {
+            return self.panel_input(press, server, now);
+        }
+        // The form opens from a confirmation button, which passed the server check.
+        if let Some(confirmation) = check_form(&id) {
+            return self.name_check_submitted(press, confirmation, now);
+        }
+        if let Some(refusal) = self.refuse_other_server(press.server, &press.interaction) {
+            return refusal;
+        }
         if id == LINK_CODE_BUTTON {
             return self.start_link(press.user, press.interaction, now);
         }
@@ -44,24 +58,12 @@ impl Core {
         }
         vec![]
     }
-
-    pub(super) fn modal_submitted(&mut self, submit: ModalSubmit, now: Instant) -> Vec<Action> {
-        let id = submit.modal.clone();
-        if let Some(confirmation) = check_form(&id) {
-            return self.name_check_submitted(submit, confirmation, now);
-        }
-        vec![]
-    }
 }
 
 // A press, a menu pick, or a form. /config opens a panel, which is no press.
 pub(super) fn pressed(event: &Event) -> Option<Interaction> {
     match event {
-        Event::ButtonPress(ButtonPress { interaction, .. })
-        | Event::ModalSubmit(ModalSubmit { interaction, .. }) => Some(interaction.clone()),
-        Event::PanelInput(input) if !input.control.starts_with("open:") => {
-            Some(input.interaction.clone())
-        }
+        Event::Press(press) => Some(press.interaction.clone()),
         _ => None,
     }
 }

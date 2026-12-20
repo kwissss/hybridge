@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::Press;
 use super::answer_style::thousands;
 use super::cards::unix;
 use super::commands::{Level, valid_player_name};
@@ -11,7 +12,6 @@ use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::member_card::ShownCard;
 use super::member_list::{ListWanted, Member};
-use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
 use super::{Action, Core, FormField, PanelResponse, PlayerUuid, Rank};
@@ -59,7 +59,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &PanelInput,
+        input: &Press,
         now: Instant,
     ) -> Answer {
         if let Some(answer) = self.card_control(panel, action, input, now) {
@@ -108,7 +108,7 @@ impl Core {
         panel: NonZeroU64,
         uuid: Option<PlayerUuid>,
         name: &str,
-        input: &PanelInput,
+        input: &Press,
     ) -> Answer {
         match uuid {
             Some(uuid) => {

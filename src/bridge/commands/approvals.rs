@@ -13,7 +13,7 @@ use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::posts::Owner;
 use crate::bridge::{
-    Action, Button, ButtonPress, Card, Core, MessageRef, Part, PlayerUuid, Post, Response,
+    Action, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
 };
 
 const APPROVAL_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -154,12 +154,12 @@ impl Core {
     // The request is on a message that the officers share, so the press checks who pressed.
     pub(in crate::bridge) fn approval_pressed(
         &mut self,
-        press: ButtonPress,
+        press: Press,
         approved: bool,
         id: &str,
         now: Instant,
     ) -> Vec<Action> {
-        let ButtonPress {
+        let Press {
             interaction,
             user,
             roles,

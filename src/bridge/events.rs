@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::{
     BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, Link, MessageRef, Panel,
-    PanelInput, Part, PlayerUuid, Post, PostTag,
+    Part, PlayerUuid, Post, PostTag,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -33,11 +33,9 @@ pub enum Event {
     DiscordMessage(Box<DiscordMessage>),
     SlashCommand(SlashCommand),
     Autocomplete(Autocomplete),
-    ButtonPress(ButtonPress),
-    ModalSubmit(ModalSubmit),
-    PanelInput(PanelInput),
+    Press(Press),
     // What the bot may do on the Discord server, sent after each change there that can change
-    // it, and before each panel input.
+    // it, and before each slash command and press there.
     BotAccess {
         server: NonZeroU64,
         access: BotAccess,
@@ -111,6 +109,8 @@ pub struct SlashCommand {
     pub user: NonZeroU64,
     pub author: DiscordUser,
     pub roles: Vec<NonZeroU64>,
+    // Discord's Manage Server permission, which opens /config before any role is set.
+    pub manager: bool,
     // None in a DM.
     pub server: Option<NonZeroU64>,
 }
@@ -125,12 +125,22 @@ pub struct Autocomplete {
     pub server: Option<NonZeroU64>,
 }
 
+// A press of a button, a pick in a menu, or a sent form, on any message of the bridge. The core
+// reads what it means from the control's ID.
 #[derive(Debug, PartialEq)]
-pub struct ButtonPress {
+pub struct Press {
     pub interaction: Interaction,
-    pub button: String,
+    pub kind: PressKind,
+    // The ID of the button, the menu, or the form, as the core wrote it.
+    pub control: String,
+    // The picked channels, roles, or options, or what the member typed into a form's text
+    // fields, in order.
+    pub values: Vec<String>,
     pub user: NonZeroU64,
-    pub author: DiscordUser,
+    // The member's name as the server shows it.
+    pub name: String,
+    // The URL of the member's avatar, for the picture of an audit entry.
+    pub avatar: String,
     pub roles: Vec<NonZeroU64>,
     // Discord's Manage Server permission, which makes the member an admin as on /config.
     pub manager: bool,
@@ -138,15 +148,12 @@ pub struct ButtonPress {
     pub server: Option<NonZeroU64>,
 }
 
-#[derive(Debug, PartialEq)]
-pub struct ModalSubmit {
-    pub interaction: Interaction,
-    pub modal: String,
-    // What the member typed into the modal's text fields, in order.
-    pub values: Vec<String>,
-    pub user: NonZeroU64,
-    pub author: DiscordUser,
-    pub roles: Vec<NonZeroU64>,
+// The kind of Discord interaction that brought a press, which its trace shows.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PressKind {
+    // A button or a menu.
+    Control,
+    Form,
 }
 
 #[derive(Debug, PartialEq)]

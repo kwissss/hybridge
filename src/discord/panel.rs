@@ -4,24 +4,17 @@ use std::sync::Arc;
 use tracing::{debug, warn};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_http::Client;
-use twilight_model::application::interaction::application_command::CommandOptionValue;
-use twilight_model::application::interaction::modal::ModalInteractionComponent;
-use twilight_model::application::interaction::{
-    Interaction as DiscordInteraction, InteractionData,
-};
+use twilight_model::application::interaction::Interaction as DiscordInteraction;
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::guild::{PartialMember, Permissions};
 use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
-use twilight_model::user::User;
 
 use super::application::Application;
 use super::http::{send, send_counted};
 use super::panel_components::{components, form_data, panel_data, text};
-use crate::bridge::{
-    BotAccess, Event, InputKind, Interaction, Panel, PanelInput, PanelResponse, component_count,
-};
+use crate::bridge::{BotAccess, Event, Interaction, Panel, PanelResponse, component_count};
 use crate::telemetry;
 
 // The bot's access needs its own member and roles, and the panel needs the server's icon.
@@ -29,25 +22,6 @@ pub const CACHED: ResourceType = ResourceType::CHANNEL
     .union(ResourceType::ROLE)
     .union(ResourceType::MEMBER)
     .union(ResourceType::GUILD);
-
-// /config, its subcommands, and every control and form of a panel.
-pub fn is_panel(interaction: &DiscordInteraction) -> bool {
-    match &interaction.data {
-        Some(InteractionData::ApplicationCommand(data)) => data.name == "config",
-        Some(InteractionData::MessageComponent(data)) => data.custom_id.starts_with("cfg:"),
-        Some(InteractionData::ModalSubmit(data)) => data.custom_id.starts_with("cfg:"),
-        _ => false,
-    }
-}
-
-fn typed(component: &ModalInteractionComponent) -> Option<String> {
-    match component {
-        ModalInteractionComponent::TextInput(input) => Some(input.value.clone()),
-        ModalInteractionComponent::Label(label) => typed(&label.component),
-        ModalInteractionComponent::ActionRow(row) => row.components.iter().find_map(typed),
-        _ => None,
-    }
-}
 
 // Discord's Manage Server permission makes a member an admin of the bridge.
 pub fn manages_server(member: Option<&PartialMember>) -> bool {
@@ -58,69 +32,18 @@ pub fn manages_server(member: Option<&PartialMember>) -> bool {
         })
 }
 
-// The bot's access goes first, so the panel's warnings are current.
-pub fn events(
+// The bot's access in the server of a slash command or a press goes first, so the core's answer,
+// such as a panel's warnings, is current.
+pub fn access_event(
     interaction: &DiscordInteraction,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
-) -> Vec<Event> {
-    // A panel belongs to a Discord server.
-    let (Some(user), Some(server)) = (interaction.author(), interaction.guild_id) else {
-        return Vec::new();
-    };
-    let (kind, control, values) = match &interaction.data {
-        Some(InteractionData::ApplicationCommand(data)) => {
-            let area = data.options.iter().find_map(|option| match &option.value {
-                CommandOptionValue::String(area) => Some(area.as_str()),
-                _ => None,
-            });
-            let control = format!("open:{}", area.unwrap_or("overview"));
-            (InputKind::Command, control, Vec::new())
-        }
-        Some(InteractionData::MessageComponent(data)) => (
-            InputKind::Control,
-            data.custom_id.clone(),
-            data.values.clone(),
-        ),
-        Some(InteractionData::ModalSubmit(modal)) => (
-            InputKind::Form,
-            modal.custom_id.clone(),
-            modal.components.iter().filter_map(typed).collect(),
-        ),
-        _ => return Vec::new(),
-    };
-    let member = interaction.member.as_ref();
-    let manager = manages_server(member);
-    let input = PanelInput {
-        interaction: Interaction {
-            id: interaction.id.into_nonzero(),
-            token: interaction.token.clone(),
-        },
-        kind,
-        control,
-        values,
-        user: user.id.into_nonzero(),
-        name: super::discord_user(user, member, false).display_name,
-        avatar: avatar(user),
-        roles: member
-            .map(|member| {
-                member
-                    .roles
-                    .iter()
-                    .map(|role| role.into_nonzero())
-                    .collect()
-            })
-            .unwrap_or_default(),
-        manager,
+) -> Option<Event> {
+    let server = interaction.guild_id?;
+    Some(Event::BotAccess {
         server: server.into_nonzero(),
-    };
-    vec![
-        Event::BotAccess {
-            server: server.into_nonzero(),
-            access: bot_access(server, interaction, cache, own_id),
-        },
-        Event::PanelInput(input),
-    ]
+        access: bot_access(server, interaction, cache, own_id),
+    })
 }
 
 fn bot_access(
@@ -152,23 +75,6 @@ pub fn server_access(
 
 fn granted(permissions: Permissions, wanted: Permissions) -> bool {
     permissions.intersects(Permissions::ADMINISTRATOR | wanted)
-}
-
-// Discord's own picture for a member without an avatar comes from the ID, or from the
-// discriminator of an account that still has one.
-fn avatar(user: &User) -> String {
-    let id = user.id;
-    match (user.avatar, user.discriminator) {
-        (Some(hash), _) => format!("https://cdn.discordapp.com/avatars/{id}/{hash}.png?size=128"),
-        (None, 0) => format!(
-            "https://cdn.discordapp.com/embed/avatars/{}.png",
-            (id.get() >> 22) % 6
-        ),
-        (None, discriminator) => format!(
-            "https://cdn.discordapp.com/embed/avatars/{}.png",
-            discriminator % 5
-        ),
-    }
 }
 
 fn access(

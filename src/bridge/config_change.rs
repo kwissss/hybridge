@@ -3,10 +3,10 @@ use std::time::Instant;
 
 use super::cards::YELLOW;
 use super::disabled::Able;
-use super::panel::{Change, PanelInput};
+use super::panel::Change;
 use super::panel_pages::Area;
 use super::setting::{Key, SettingValue};
-use super::{Action, Card, CardHead, Core, Part};
+use super::{Action, Card, CardHead, Core, Part, Press};
 use crate::config::Source;
 
 // A change on /config, ready to record: what changed, as it reads after "changed the", the
@@ -30,7 +30,7 @@ impl Core {
         panel: NonZeroU64,
         key: Key,
         new: SettingValue,
-        by: &PanelInput,
+        by: &Press,
         now: Instant,
     ) -> Vec<Action> {
         if self.settings.locked(key).is_some() {
@@ -72,7 +72,7 @@ impl Core {
     pub(super) fn change_kept(
         &mut self,
         panel: NonZeroU64,
-        by: &PanelInput,
+        by: &Press,
         now: Instant,
         what: String,
         page: Area,
@@ -103,7 +103,7 @@ impl Core {
     fn record(
         &mut self,
         panel: NonZeroU64,
-        by: &PanelInput,
+        by: &Press,
         able: Able,
         recorded: Recorded,
         now: Instant,
@@ -145,7 +145,7 @@ fn change_texts(old: &SettingValue, new: &SettingValue) -> (String, Vec<(&'stati
 }
 
 // The audit entry of an admin's change on the panel, beside the admin's avatar.
-fn setting_entry(by: &PanelInput, setting: &str, page: Area, facts: Vec<(&str, String)>) -> Action {
+fn setting_entry(by: &Press, setting: &str, page: Area, facts: Vec<(&str, String)>) -> Action {
     Action::audit(Card::entry(
         YELLOW,
         Some(CardHead::Picture(by.avatar.clone())),

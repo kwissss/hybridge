@@ -1,16 +1,16 @@
+use std::any::Any;
 use std::collections::VecDeque;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::audit_entries::own_entry;
 use super::cards::{GREEN, RED, YELLOW};
-use super::chat_line::{ChatLine, ClassifiedLine, ListLine, MotdReply, Notification};
+use super::chat_line::{ChatLine, ClassifiedLine, MotdReply, Notification};
 use super::commands::moderation::Credit;
-use super::commands::online::is_output;
-use super::commands::queries::{Output, QueryRequest};
 use super::commands::{Definition, boop, guild, replies};
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
+use super::guild_reads::{Answer, Framed, GuildRead};
 use super::officer_actions::OfficerAction;
 use super::{Action, Core, PlayerUuid, Rank, Requester, motd};
 
@@ -27,10 +27,6 @@ pub(super) enum Reader {
     },
     // A MOTD line can hold a colon, so the reply is read without the colon rule for chat.
     Motd(MotdReply),
-    // A query's output, which goes nowhere else.
-    Output(Output),
-    // The online list, whose lines reach the online list as chat lines too.
-    Online,
     // A boop, with the player as the member wrote the name.
     Boop(String),
 }
@@ -48,7 +44,7 @@ impl Reader {
         line: &ClassifiedLine,
         account: Option<&str>,
         own_join: bool,
-    ) -> Option<Read> {
+    ) -> Option<Outcome> {
         match self {
             Reader::Reply { definition, player } => {
                 let guild = guild::of(definition);
@@ -56,22 +52,14 @@ impl Reader {
                     replies::answer(guild.succeeded, player, line, account, own_join)?;
                 let forbidden = !success && replies::lacks_permission(&reply);
                 let reply = (guild.explain)(player, reply);
-                Some(Read::Done(match (success, forbidden) {
+                Some(match (success, forbidden) {
                     (true, _) => Outcome::Answered(reply),
                     (false, true) => Outcome::Forbidden(reply),
                     (false, false) => Outcome::Failed(reply),
-                }))
+                })
             }
-            Reader::Motd(wanted) => motd::read_reply(*wanted, line).map(Read::Done),
-            Reader::Output(output) => output.read(line),
-            Reader::Online if !is_output(line) => None,
-            Reader::Online => Some(match line.chat {
-                Some(ChatLine::List(ListLine::End)) => {
-                    Read::Done(Outcome::Answered(line.text.clone()))
-                }
-                _ => Read::More,
-            }),
-            Reader::Boop(player) => boop::read(player, &line.text).map(Read::Done),
+            Reader::Motd(wanted) => motd::read_reply(*wanted, line),
+            Reader::Boop(player) => boop::read(player, &line.text),
         }
     }
 
@@ -81,36 +69,15 @@ impl Reader {
         match self {
             Reader::Reply { definition, .. } => guild::of(definition).permission,
             Reader::Motd(_) => Some(GamePermission::ModifyMotd),
-            Reader::Output(_) | Reader::Online | Reader::Boop(_) => None,
+            Reader::Boop(_) => None,
         }
     }
-
-    // Query output goes nowhere else, and other lines also take their usual way.
-    fn swallows(&self) -> bool {
-        matches!(self, Reader::Output(_))
-    }
-
-    // Output that came keeps its place.
-    fn timed_out(self) -> Outcome {
-        match self {
-            Reader::Output(output) if output.came() => Outcome::Output(output),
-            _ => Outcome::NoAnswer,
-        }
-    }
-}
-
-pub(super) enum Read {
-    // The line is part of the answer, and more is to come.
-    More,
-    Done(Outcome),
 }
 
 // What the owner of a guild command in flight gets once.
 pub(super) enum Outcome {
     // Hypixel's reply, in Hybridge's words where the guild.rs entry has its own.
     Answered(String),
-    // A query's output, or its one-line answer.
-    Output(Output),
     // Hypixel's rejection.
     Failed(String),
     // Hypixel's refusal for a guild permission that the bridge account's rank lacks.
@@ -125,7 +92,6 @@ impl Outcome {
             Outcome::Answered(reply) => (reply.into(), GREEN),
             Outcome::Failed(reply) | Outcome::Forbidden(reply) => (reply.into(), RED),
             Outcome::NoAnswer => (NO_ANSWER.into(), YELLOW),
-            Outcome::Output(_) => unreachable!("only a query reads output"),
         }
     }
 }
@@ -157,9 +123,6 @@ pub(super) enum Owner {
     },
     // The oldest step of the MOTD save, which keeps the steps.
     MotdStep,
-    Query(QueryRequest),
-    // The online request of the core, which keeps who asked.
-    Online,
     Boop(Requester),
 }
 
@@ -177,10 +140,74 @@ impl Owner {
 
 struct Entry {
     line: String,
-    reader: Reader,
-    owner: Owner,
+    work: Work,
     // Set once the line goes out, so time in the send queue does not count.
     deadline: Option<Instant>,
+}
+
+// What a guild command in flight waits for.
+enum Work {
+    // One reply for the owner, which other lines and the reply itself also take their usual way.
+    Command {
+        reader: Reader,
+        owner: Box<Owner>,
+        outcome: Option<Outcome>,
+    },
+    // A guild read's answer, which goes nowhere else.
+    Read {
+        read: Box<dyn GuildRead>,
+        framed: Framed,
+    },
+}
+
+impl Work {
+    // Some(true) once the line ended the wait.
+    fn read(
+        &mut self,
+        line: &ClassifiedLine,
+        account: Option<&str>,
+        own_join: bool,
+    ) -> Option<bool> {
+        match self {
+            Work::Command {
+                reader, outcome, ..
+            } => {
+                *outcome = Some(reader.read(line, account, own_join)?);
+                Some(true)
+            }
+            Work::Read { read, framed } => framed.read(read.as_ref(), line),
+        }
+    }
+
+    fn swallows(&self) -> bool {
+        matches!(self, Work::Read { .. })
+    }
+
+    // A wait that ran out leaves no outcome.
+    fn settled(self) -> Settled {
+        match self {
+            Work::Command {
+                reader,
+                owner,
+                outcome,
+            } => Settled::Command {
+                permission: reader.permission(),
+                owner,
+                outcome: outcome.unwrap_or(Outcome::NoAnswer),
+            },
+            Work::Read { read, framed } => Settled::Read(read, framed.answer()),
+        }
+    }
+}
+
+enum Settled {
+    Command {
+        owner: Box<Owner>,
+        // The guild permission that a refusal shows the bridge account's rank lacks.
+        permission: Option<GamePermission>,
+        outcome: Outcome,
+    },
+    Read(Box<dyn GuildRead>, Option<Answer>),
 }
 
 // Hypixel answers guild commands in order, so a line goes to the first command that went out
@@ -191,7 +218,7 @@ pub(super) struct Runner {
 }
 
 struct Taken {
-    settled: Option<(Owner, Option<GamePermission>, Outcome)>,
+    settled: Option<Settled>,
     used_up: bool,
 }
 
@@ -212,34 +239,57 @@ impl Runner {
         account: Option<&str>,
         own_join: bool,
     ) -> Option<Taken> {
-        let (index, read) = self
+        let (index, done) = self
             .entries
             .iter_mut()
             .enumerate()
             .filter(|(_, entry)| entry.deadline.is_some())
-            .filter(|(_, entry)| line.may_answer() || !entry.reader.swallows())
-            .find_map(|(index, entry)| {
-                Some((index, entry.reader.read(line, account, own_join)?))
-            })?;
-        let used_up = self.entries[index].reader.swallows();
-        let settled = match read {
-            Read::More => None,
-            Read::Done(outcome) => {
-                let entry = self.entries.remove(index).expect("the entry read the line");
-                Some((entry.owner, entry.reader.permission(), outcome))
-            }
-        };
+            .filter(|(_, entry)| line.may_answer() || !entry.work.swallows())
+            .find_map(|(index, entry)| Some((index, entry.work.read(line, account, own_join)?)))?;
+        let used_up = self.entries[index].work.swallows();
+        let settled = done.then(|| {
+            let entry = self.entries.remove(index).expect("the entry read the line");
+            entry.work.settled()
+        });
         Some(Taken { settled, used_up })
     }
 
-    fn expired(&mut self, now: Instant) -> Vec<(Owner, Outcome)> {
+    fn expired(&mut self, now: Instant) -> Vec<Settled> {
         let (late, waiting) = std::mem::take(&mut self.entries)
             .into_iter()
             .partition(|entry| entry.deadline.is_some_and(|deadline| now >= deadline));
         self.entries = waiting;
         late.into_iter()
-            .map(|entry: Entry| (entry.owner, entry.reader.timed_out()))
+            .map(|entry: Entry| entry.work.settled())
             .collect()
+    }
+
+    fn push(&mut self, line: String, work: Work) {
+        self.entries.push_back(Entry {
+            line,
+            work,
+            deadline: None,
+        });
+    }
+
+    // Ahead of the lines that wait, so its reply comes before theirs.
+    fn push_first(&mut self, line: String, work: Work) {
+        let unsent = (self.entries.iter())
+            .position(|entry| entry.deadline.is_none())
+            .unwrap_or(self.entries.len());
+        let entry = Entry {
+            line,
+            work,
+            deadline: None,
+        };
+        self.entries.insert(unsent, entry);
+    }
+}
+
+fn guild_read(read: impl GuildRead) -> Work {
+    Work::Read {
+        read: Box::new(read),
+        framed: Framed::default(),
     }
 }
 
@@ -247,29 +297,36 @@ impl Core {
     // The line goes out through the send queue, and its owner gets one outcome.
     pub(super) fn run_in_game(&mut self, line: String, reader: Reader, owner: Owner) {
         self.send_queue.push(line.clone());
-        self.runner.entries.push_back(Entry {
-            line,
+        let work = Work::Command {
             reader,
-            owner,
-            deadline: None,
-        });
+            owner: Box::new(owner),
+            outcome: None,
+        };
+        self.runner.push(line, work);
     }
 
-    // Ahead of the lines that wait, so its reply comes before theirs.
-    pub(super) fn run_first(&mut self, line: String, reader: Reader, owner: Owner) {
+    pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
+        let line = read.line();
+        self.send_queue.push(line.clone());
+        self.runner.push(line, guild_read(read));
+    }
+
+    // Ahead of the lines that wait, so its answer comes before theirs.
+    pub(super) fn read_first(&mut self, read: impl GuildRead) {
+        let line = read.line();
         self.send_queue.push_first(&[&line]);
-        let entries = &mut self.runner.entries;
-        let unsent = entries
-            .iter()
-            .position(|entry| entry.deadline.is_none())
-            .unwrap_or(entries.len());
-        let entry = Entry {
-            line,
-            reader,
-            owner,
-            deadline: None,
-        };
-        entries.insert(unsent, entry);
+        self.runner.push_first(line, guild_read(read));
+    }
+
+    // A read of this kind that has not answered yet, which a new request can join.
+    pub(super) fn read_in_flight<R: GuildRead>(&mut self) -> Option<&mut R> {
+        self.runner
+            .entries
+            .iter_mut()
+            .find_map(|entry| match &mut entry.work {
+                Work::Read { read, .. } => (read.as_mut() as &mut dyn Any).downcast_mut(),
+                Work::Command { .. } => None,
+            })
     }
 
     // A guild command that the bridge runs on its own, for a valid player.
@@ -304,13 +361,18 @@ impl Core {
             own_join,
         )?;
         let (mut actions, credit) = match taken.settled {
-            Some((owner, permission, outcome)) => {
+            Some(Settled::Command {
+                owner,
+                permission,
+                outcome,
+            }) => {
                 let credit = owner.credit(&outcome);
                 if let (Some(permission), Outcome::Forbidden(_)) = (permission, &outcome) {
                     self.forbidden_in_game(permission, now);
                 }
-                (self.answer_owner(owner, outcome, now), credit)
+                (self.answer_owner(*owner, outcome, now), credit)
             }
+            Some(settled) => (self.settle(settled, now), None),
             None => (vec![], None),
         };
         if !taken.used_up {
@@ -321,10 +383,17 @@ impl Core {
 
     pub(super) fn in_flight_expired(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        for (owner, outcome) in self.runner.expired(now) {
-            actions.extend(self.answer_owner(owner, outcome, now));
+        for settled in self.runner.expired(now) {
+            actions.extend(self.settle(settled, now));
         }
         actions
+    }
+
+    fn settle(&mut self, settled: Settled, now: Instant) -> Vec<Action> {
+        match settled {
+            Settled::Command { owner, outcome, .. } => self.answer_owner(*owner, outcome, now),
+            Settled::Read(read, answer) => read.answered(self, answer, now),
+        }
     }
 
     fn answer_owner(&mut self, owner: Owner, outcome: Outcome, now: Instant) -> Vec<Action> {
@@ -352,8 +421,6 @@ impl Core {
             )],
             Owner::Offer { player, member } => self.invite_answered(member, &player, outcome),
             Owner::MotdStep => self.motd_step_answered(outcome),
-            Owner::Query(request) => self.query_answered(request, outcome, now),
-            Owner::Online => self.online_answered(outcome, now),
             Owner::Boop(requester) => self.boop_answered(requester, outcome, now),
         }
     }

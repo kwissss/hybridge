@@ -5,9 +5,7 @@ use super::cards::{GREEN, RED, YELLOW, alert};
 use super::disabled::Feature;
 use super::offers::{Held, Offer};
 use super::posts::Owner;
-use super::{
-    Action, Button, ButtonPress, Card, Core, MessageRef, Part, PlayerUuid, Post, Response,
-};
+use super::{Action, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response};
 
 // Each player in line fills one cell, so a longer queue shows a full bar.
 const BAR_CELLS: usize = 10;
@@ -195,7 +193,7 @@ impl Core {
 
     pub(super) fn waitlist_pressed(
         &mut self,
-        press: ButtonPress,
+        press: Press,
         action: &str,
         now: Instant,
     ) -> Vec<Action> {

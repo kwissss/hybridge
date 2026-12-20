@@ -207,8 +207,11 @@ The place where an answer of Hypixel starts or ends, which Hypixel shows with a 
 _Avoid_: Frame line, separator
 
 **Guild command in flight**:
-A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. Each one has an owner, such as an officer's reply, an audit entry, the purge, an offer, a query, or a boop, which gets one outcome: answered, failed, or no answer after 10 seconds. In the code, the `Runner` keeps them.
+A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. Each one has an owner, such as an officer's reply, an audit entry, the purge, an offer, or a boop, which gets one outcome: answered, failed, or no answer after 10 seconds. A guild read has no owner, and its kind takes the answer. In the code, the `Runner` keeps them.
 _Avoid_: Waiter, pending command
+
+**Guild read**:
+A guild command in flight that only reads what Hypixel shows: `/g members`, `/g online`, `/g info`, `/g motd list`, `/g mypermissions`, or a member's query, such as /top. Each kind of read knows its game line, how Hypixel's answer to it ends, and what the answer feeds, such as the member list, the online list, or the overview. Hypixel frames the answer with boundaries, and its lines go nowhere else. A refusal outside a frame is the whole answer, except for `/g online`, whose refusal takes its usual way. The member list and the online list read Hypixel's list of members by rank in the same way. In the code, a guild read is a `GuildRead`.
 
 **Filter**:
 The list of filtered words that the game never sees.
@@ -225,6 +228,10 @@ _Avoid_: Announcement, status message
 **Card**:
 A message of the bot in Discord's layout components: a box in a color, with sections, buttons, and at times a line under the buttons. A card that names a player shows the player's head emoji before the bold name, and a card about one player in depth, such as a lookup answer or a join request, shows the head large beside its first section instead, as does a post in the card chat look with the large head. A card names its player by UUID for the head, and a card whose player has no UUID goes without a head. Every post, answer, alert, and audit entry of the bridge is a card, such as the join request, the answer to a slash command, and the post about a player who joined the guild. A card holds at most 4,000 characters of text.
 _Avoid_: Embed (only the embed chat look uses one), panel (the `/config` screen)
+
+**Press**:
+A member's use of a control on a message of the bot: a press of a button, a pick in a menu, or a sent form, on a card or on the `/config` panel. The bridge reads what a press means from the ID of its control, which the bridge wrote, and answers every press, also one whose control it no longer knows. `/config` itself is a slash command, not a press. In the code, a press is a `Press`.
+_Avoid_: Click, panel input, button press (a press can be a menu pick or a form)
 
 **Head emoji**:
 A player's head as an emoji of the bot's Discord application, named by the player's UUID without dashes, which any server can show. The bridge lists the emojis at the start and uploads a head the first time a card needs it. The card waits a few hundred milliseconds for the upload, and goes without the head after 5 seconds or when the upload failed, which the bridge does not try again until the next start. Players change skins, so a head emoji older than a day, as its ID tells, is uploaded again the next time a card needs it. It takes the place of the old emoji, and the card that asks for it still shows the old head. Near Discord's limit of 2000 emojis, the least recently used head makes room. The heads come from nmsr.nickac.dev.

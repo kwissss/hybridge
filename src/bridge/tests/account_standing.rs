@@ -33,11 +33,14 @@ fn and_later_sends(core: &mut Core, mut actions: Vec<Action>, now: Instant) -> V
 }
 
 fn admin_press(button: &str) -> Event {
-    Event::ButtonPress(ButtonPress {
+    Event::Press(Press {
         interaction: press_interaction(),
-        button: button.into(),
+        kind: PressKind::Control,
+        control: button.into(),
+        values: Vec::new(),
         user: NonZeroU64::new(7).unwrap(),
-        author: user("Alice"),
+        name: "Alice".into(),
+        avatar: String::new(),
         roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
         manager: false,
         server: Some(SERVER),

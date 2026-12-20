@@ -380,7 +380,7 @@ fn an_officer_accepts_a_join_request_with_the_button() {
 fn only_officers_can_accept() {
     let (mut core, now) = ready_core();
     let mut attempt = press("join-accept:Steve", "b1");
-    if let Event::ButtonPress(press) = &mut attempt {
+    if let Event::Press(press) = &mut attempt {
         press.roles.clear();
     }
     let text = "Only officers can accept join requests.";

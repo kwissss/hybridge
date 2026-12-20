@@ -1,10 +1,12 @@
 use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
+use std::time::Instant;
 
 use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{self, ClassifiedLine, MotdReply};
 use super::commands::replies;
 use super::discord_text::OutsideText;
+use super::guild_reads::{Answer, GuildRead};
 use super::runner::{NO_ANSWER, Outcome, Owner, Reader};
 use super::{Action, Card, Core, MotdSchedule, in_game};
 
@@ -60,6 +62,27 @@ impl Motd {
         let ends = line.boundaries.len() > usize::from(opens) || came > MAX_LINES;
         self.at_login = (!ends).then_some(came);
         true
+    }
+}
+
+// The read of the MOTD as Hypixel lists it.
+struct MotdRead;
+
+impl GuildRead for MotdRead {
+    fn line(&self) -> String {
+        "g motd list".into()
+    }
+
+    fn answered(
+        self: Box<Self>,
+        core: &mut Core,
+        answer: Option<Answer>,
+        _: Instant,
+    ) -> Vec<Action> {
+        match answer {
+            Some(answer) => core.motd_listed(Ok(&answer.lines())),
+            None => core.motd_listed(Err(NO_ANSWER)),
+        }
     }
 }
 
@@ -183,7 +206,7 @@ impl Core {
     pub(super) fn read_motd(&mut self) {
         if !self.motd.reading && self.connections.minecraft() {
             self.motd.reading = true;
-            self.query_motd();
+            self.read_in_game(MotdRead);
         }
     }
 

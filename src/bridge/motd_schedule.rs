@@ -1,12 +1,12 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::Press;
 use super::calendar::{days_in_month, midnight};
 use super::cards::{YELLOW, unix};
 use super::disabled::Feature;
 use super::game_permissions::GamePermission;
 use super::motd::{Purpose, numbered};
-use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::{Action, Card, Core, FormField, PanelButton, PanelResponse, Part};
@@ -117,7 +117,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &PanelInput,
+        input: &Press,
         now: Instant,
     ) -> Answer {
         const ONE: &str = "One schedule at a time. Cancel the scheduled MOTD first.";
@@ -173,7 +173,7 @@ impl Core {
         }
     }
 
-    fn schedule_draft(&self, input: &PanelInput, now: Instant) -> Result<MotdSchedule, String> {
+    fn schedule_draft(&self, input: &Press, now: Instant) -> Result<MotdSchedule, String> {
         let value = |index: usize| input.values.get(index).map_or("", |text| text.trim());
         let lines = self.form_lines(value(0))?;
         let time = |which: &str, text: &str| {

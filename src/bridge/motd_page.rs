@@ -1,12 +1,12 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::Press;
 use super::commands::Level;
 use super::connection::NOT_CONNECTED;
 use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::motd::{MAX_LINES, Purpose, numbered};
-use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::{Core, FormField, PanelButton, PanelResponse};
@@ -92,7 +92,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &PanelInput,
+        input: &Press,
         now: Instant,
     ) -> Answer {
         let refuse = |text: &str| Answer::Refusal(text.into());

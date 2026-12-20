@@ -2,13 +2,13 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Core;
+use super::Press;
 use super::answer_style::plural;
 
 use super::commands::Level;
 use super::components::{Paging, Parts};
 use super::connection::NOT_CONNECTED;
 use super::officer_actions::Asker;
-use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, page_button};
 use super::purge::{PurgeRun, Review};
@@ -102,7 +102,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &PanelInput,
+        input: &Press,
         now: Instant,
     ) -> Answer {
         if let Some(rank) = action.strip_prefix("protect:") {

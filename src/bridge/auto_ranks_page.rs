@@ -1,12 +1,12 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::Press;
 use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
 
 use super::commands::Level;
 use super::components::{Paging, Parts};
 use super::guild_ranks::Rank;
-use super::panel::PanelInput;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
 use super::rank_picker::{RANKS_OFFLINE, READING_RANKS};
@@ -203,7 +203,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &PanelInput,
+        input: &Press,
         now: Instant,
     ) -> Answer {
         let turned = self.auto_ranks.preview.as_ref().and_then(|preview| {

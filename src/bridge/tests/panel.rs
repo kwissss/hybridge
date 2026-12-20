@@ -12,32 +12,40 @@ pub(super) fn input(
     manager: bool,
     token: &str,
 ) -> Event {
-    Event::PanelInput(PanelInput {
+    let roles = roles
+        .iter()
+        .map(|&role| NonZeroU64::new(role).unwrap())
+        .collect();
+    if let Some(area) = control.strip_prefix("open:") {
+        return Event::SlashCommand(SlashCommand {
+            interaction: Interaction {
+                id: NonZeroU64::new(PANEL).unwrap(),
+                token: token.into(),
+            },
+            name: CONFIG.into(),
+            arguments: vec![area.into()],
+            channel: OTHER_CHANNEL,
+            user: NonZeroU64::new(MEMBER).unwrap(),
+            author: user("Alice"),
+            roles,
+            manager,
+            server: Some(SERVER),
+        });
+    }
+    Event::Press(Press {
         interaction: Interaction {
-            id: NonZeroU64::new(if control.starts_with("open:") {
-                PANEL
-            } else {
-                901
-            })
-            .unwrap(),
+            id: NonZeroU64::new(901).unwrap(),
             token: token.into(),
         },
-        kind: if control.starts_with("open:") {
-            InputKind::Command
-        } else {
-            InputKind::Control
-        },
+        kind: PressKind::Control,
         control: control.into(),
         values: values.iter().map(|&value| value.into()).collect(),
         user: NonZeroU64::new(MEMBER).unwrap(),
         name: "Alice".into(),
         avatar: AVATAR.into(),
-        roles: roles
-            .iter()
-            .map(|&role| NonZeroU64::new(role).unwrap())
-            .collect(),
+        roles,
         manager,
-        server: SERVER,
+        server: Some(SERVER),
     })
 }
 

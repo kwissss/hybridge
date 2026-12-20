@@ -37,7 +37,10 @@ fn before_a_guild_channel_is_set_another_server_changes_nothing() {
 
 fn manager_on(server: NonZeroU64, token: &str) -> Event {
     match input("open:overview", &[], &[], true, token) {
-        Event::PanelInput(input) => Event::PanelInput(PanelInput { server, ..input }),
+        Event::SlashCommand(command) => Event::SlashCommand(SlashCommand {
+            server: Some(server),
+            ..command
+        }),
         event => event,
     }
 }
@@ -69,9 +72,9 @@ fn the_server_of_the_first_config_becomes_the_bridge_server() {
     let now = Instant::now();
     // A member without a staff role cannot open the panel, so their server stays out.
     let by_member = match manager_on(OTHER_SERVER, "t0") {
-        Event::PanelInput(input) => Event::PanelInput(PanelInput {
+        Event::SlashCommand(command) => Event::SlashCommand(SlashCommand {
             manager: false,
-            ..input
+            ..command
         }),
         event => event,
     };
@@ -144,11 +147,14 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
         core.handle(on(slash("status", 9, "t1"), Some(OTHER_SERVER)), now),
         refusal("t1")
     );
-    let press = Event::ButtonPress(ButtonPress {
+    let press = Event::Press(Press {
         interaction: discord_inputs::interaction("b1"),
-        button: "link-code".into(),
+        kind: PressKind::Control,
+        control: "link-code".into(),
+        values: Vec::new(),
         user: NonZeroU64::new(9).unwrap(),
-        author: user("Alice"),
+        name: "Alice".into(),
+        avatar: String::new(),
         roles: Vec::new(),
         manager: false,
         server: Some(OTHER_SERVER),

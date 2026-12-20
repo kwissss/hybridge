@@ -9,7 +9,7 @@ use super::{Action, Core, Interaction, Part, Response};
 const OTHER_SERVER: &str = "This bridge belongs to another Discord server.";
 
 // What the bot may do on one Discord server. The adapter sends it after each change that can
-// change it, and before each panel input.
+// change it, and before each slash command and press there.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BotAccess {
     pub manage_roles: bool,
