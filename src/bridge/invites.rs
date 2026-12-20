@@ -5,11 +5,10 @@ use std::time::{Duration, Instant};
 use super::audit_entries::moderation_entry;
 use super::discord_text::OutsideText;
 
-use super::commands::guild;
+use super::commands::{Definition, guild};
 use super::directory::Player;
-use super::game_permissions::GamePermission;
 use super::officer_actions::{Lookup, OfficerAction, Work};
-use super::runner::{GuildCommand, Outcome, ReplyLine, entry_reply};
+use super::runner::{EntryCommand, Outcome};
 use super::{Action, Core, Part, PlayerUuid, Rank};
 
 // Hypixel keeps an offline invite until the player comes online, which the bridge cannot see,
@@ -141,17 +140,13 @@ struct InviteRank {
     rank: Rank,
 }
 
-impl GuildCommand for InviteRank {
-    fn kind(&self) -> &'static str {
-        guild::of(&guild::SETRANK).kind
+impl EntryCommand for InviteRank {
+    fn definition(&self) -> &'static Definition {
+        &guild::SETRANK
     }
 
-    fn read(&self, line: &ReplyLine) -> Option<Outcome> {
-        entry_reply(&guild::SETRANK, &self.player, line)
-    }
-
-    fn permission(&self) -> Option<GamePermission> {
-        guild::of(&guild::SETRANK).permission
+    fn player(&self) -> &str {
+        &self.player
     }
 
     // A failed rank leaves the player at the guild's default rank, which an officer fixes by

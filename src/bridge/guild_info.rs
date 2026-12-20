@@ -19,10 +19,6 @@ pub(super) enum GuildInfoRead {
 }
 
 impl GuildRead for GuildInfoRead {
-    fn line(&self) -> String {
-        INFO_LINE.into()
-    }
-
     fn kind(&self) -> &'static str {
         INFO_LINE
     }

@@ -319,7 +319,7 @@ impl Core {
             // The bridge reads and writes guild chat, so it turns guild chat on again, and the
             // online line after it shows whether it can speak.
             Rejection::GuildChatOff => {
-                self.send_queue.push("g toggle", "g toggle");
+                self.send_queue.push_fixed("g toggle");
                 self.probe(Probe::Last);
                 vec![Action::alert(
                     AlertKind::GuildChatTurnedOn,

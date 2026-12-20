@@ -15,10 +15,12 @@ const NOTHING_TO_SHOW: [&str; 3] = [
 // A guild command that only reads, such as `/g members`. It knows its game line, how its framed
 // answer ends, and what the answer feeds. Its lines go nowhere else.
 pub(super) trait GuildRead: Send + 'static {
-    fn line(&self) -> String;
-
     // What the game line is, for the trace of its send, such as `g members`.
     fn kind(&self) -> &'static str;
+
+    fn line(&self) -> String {
+        self.kind().into()
+    }
 
     // Whether a line outside a frame is the whole answer, such as a refusal.
     fn one_line(&self, text: &str) -> bool {

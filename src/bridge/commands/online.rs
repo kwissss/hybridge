@@ -68,10 +68,6 @@ pub(in crate::bridge) type Asked = (Requester, OnlineOptions);
 struct OnlineRead;
 
 impl GuildRead for OnlineRead {
-    fn line(&self) -> String {
-        "g online".into()
-    }
-
     fn kind(&self) -> &'static str {
         "g online"
     }

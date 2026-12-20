@@ -48,21 +48,50 @@ pub(super) struct ReplyLine<'a> {
     pub(super) own_join: bool,
 }
 
-// Hypixel's one reply to a guild command of guild.rs, as its entry there reads it.
-pub(super) fn entry_reply(
-    definition: &'static Definition,
-    player: &str,
-    line: &ReplyLine,
-) -> Option<Outcome> {
-    let guild = guild::of(definition);
-    let (reply, success) = replies::answer(guild.succeeded, player, line)?;
-    let forbidden = !success && replies::lacks_permission(&reply);
-    let reply = (guild.explain)(player, reply);
-    Some(match (success, forbidden) {
-        (true, _) => Outcome::Answered(reply),
-        (false, true) => Outcome::Forbidden(reply),
-        (false, false) => Outcome::Failed(reply),
-    })
+// A guild command of an entry in guild.rs, which gives its kind, how it reads Hypixel's one
+// reply, and the guild permission that its game line needs.
+pub(super) trait EntryCommand: Send + 'static {
+    fn definition(&self) -> &'static Definition;
+
+    // The player as the game line names them.
+    fn player(&self) -> &str;
+
+    fn credit(&self, _outcome: &Outcome) -> Option<Credit> {
+        None
+    }
+
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action>;
+}
+
+impl<T: EntryCommand> GuildCommand for T {
+    fn kind(&self) -> &'static str {
+        guild::of(self.definition()).kind
+    }
+
+    fn read(&self, line: &ReplyLine) -> Option<Outcome> {
+        let guild = guild::of(self.definition());
+        let player = self.player();
+        let (reply, success) = replies::answer(guild.succeeded, player, line)?;
+        let forbidden = !success && replies::lacks_permission(&reply);
+        let reply = (guild.explain)(player, reply);
+        Some(match (success, forbidden) {
+            (true, _) => Outcome::Answered(reply),
+            (false, true) => Outcome::Forbidden(reply),
+            (false, false) => Outcome::Failed(reply),
+        })
+    }
+
+    fn permission(&self) -> Option<GamePermission> {
+        guild::of(self.definition()).permission
+    }
+
+    fn credit(&self, outcome: &Outcome) -> Option<Credit> {
+        EntryCommand::credit(self, outcome)
+    }
+
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
+        EntryCommand::answered(self, core, outcome, now)
+    }
 }
 
 // What a guild command in flight gets once.

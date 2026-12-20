@@ -4,9 +4,8 @@ use super::cards::{GREEN, unix};
 use super::commands::approvals::Approval;
 use super::commands::{Definition, audit_entry, guild};
 use super::discord_text::OutsideText;
-use super::game_permissions::GamePermission;
 use super::officer_actions::{OfficerAction, Work};
-use super::runner::{GuildCommand, Outcome, ReplyLine, entry_reply};
+use super::runner::{EntryCommand, Outcome};
 use super::{Action, Card, CardHead, Core, PlayerUuid};
 
 // A moderation entry beside the player's head, with the player's UUID in the footer.
@@ -33,17 +32,13 @@ pub(super) struct OwnAudited {
     pub(super) reason: String,
 }
 
-impl GuildCommand for OwnAudited {
-    fn kind(&self) -> &'static str {
-        guild::of(self.definition).kind
+impl EntryCommand for OwnAudited {
+    fn definition(&self) -> &'static Definition {
+        self.definition
     }
 
-    fn read(&self, line: &ReplyLine) -> Option<Outcome> {
-        entry_reply(self.definition, &self.player, line)
-    }
-
-    fn permission(&self) -> Option<GamePermission> {
-        guild::of(self.definition).permission
+    fn player(&self) -> &str {
+        &self.player
     }
 
     fn answered(self: Box<Self>, _: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {

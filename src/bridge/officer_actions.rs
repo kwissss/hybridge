@@ -7,11 +7,10 @@ use super::commands::approvals::Approval;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
 use super::discord_text::OutsideText;
-use super::game_permissions::GamePermission;
 use super::limits::DailyLimit;
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
-use super::runner::{GuildCommand, Outcome, ReplyLine, entry_reply};
+use super::runner::{EntryCommand, Outcome};
 use super::{Action, Card, Core, Kick, PlayerUuid, Rank};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
@@ -193,17 +192,13 @@ impl OfficerAction {
 }
 
 // A guild command that the action runs, whose outcome answers the officer.
-impl GuildCommand for OfficerAction {
-    fn kind(&self) -> &'static str {
-        guild::of(self.definition).kind
+impl EntryCommand for OfficerAction {
+    fn definition(&self) -> &'static Definition {
+        self.definition
     }
 
-    fn read(&self, line: &ReplyLine) -> Option<Outcome> {
-        entry_reply(self.definition, &self.player, line)
-    }
-
-    fn permission(&self) -> Option<GamePermission> {
-        guild::of(self.definition).permission
+    fn player(&self) -> &str {
+        &self.player
     }
 
     fn credit(&self, outcome: &Outcome) -> Option<Credit> {
