@@ -188,8 +188,8 @@ fn an_admin_sees_how_to_invite_the_logged_in_account() {
     let shown = top(&open(&mut core, now));
     assert!(
         shown.contains(
-            "\n⬜ Invite **KRISTIAAAAAAAAAN** to your guild\n\
-            -# Run `/g invite KRISTIAAAAAAAAAN` in game\n"
+            "\n⬜ Invite **TIDEWATERRRRRRRR** to your guild\n\
+            -# Run `/g invite TIDEWATERRRRRRRR` in game\n"
         ),
         "{shown}"
     );
@@ -211,8 +211,8 @@ fn the_invite_line_keeps_the_hint_about_the_invitation_in_the_log_channel() {
     let shown = top(&open(&mut core, now));
     assert!(
         shown.contains(
-            "⬜ Invite **KRISTIAAAAAAAAAN** to your guild, then press Accept on the invitation in the log channel\n\
-            -# Run `/g invite KRISTIAAAAAAAAAN` in game\n"
+            "⬜ Invite **TIDEWATERRRRRRRR** to your guild, then press Accept on the invitation in the log channel\n\
+            -# Run `/g invite TIDEWATERRRRRRRR` in game\n"
         ),
         "{shown}"
     );

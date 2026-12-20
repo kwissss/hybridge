@@ -10,7 +10,7 @@ use super::*;
 pub(super) fn ranked_list() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Officer --"),
         listed("[VIP] Steve ●  ", &[false]),
         line("                             -- Elite --"),
@@ -335,7 +335,7 @@ pub(super) const MOJANG_DAVE: &str = r#"{"id":"da7eda7eda7eda7eda7eda7eda7eda7e"
 pub(super) fn list_with_dave() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Officer --"),
         listed("[VIP] Steve ●  ", &[false]),
         line("                             -- Elite --"),

@@ -75,7 +75,7 @@ fn a_known_uuid_keeps_its_row_under_a_new_name() {
 #[test]
 fn the_bridge_account_needs_no_last_seen_time() {
     let (mut core, now) = ready_core();
-    let actions = core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now);
+    let actions = core.handle(line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Alice: hi"), now);
     assert!(
         !actions
             .iter()

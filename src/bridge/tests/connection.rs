@@ -167,7 +167,7 @@ fn each_login_sends_the_online_line_after_limbo() {
 // online line only a mute sets a state.
 #[test]
 fn of_the_answers_to_the_online_line_only_a_mute_sets_the_account_state() {
-    let echo = "Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online.";
+    let echo = "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: The bridge is online.";
     let cases = [
         ("echo", echo, None),
         (
@@ -189,7 +189,7 @@ fn of_the_answers_to_the_online_line_only_a_mute_sets_the_account_state() {
     for (name, reply, state) in cases {
         let mut core = core_from(settings());
         let start = Instant::now();
-        core.handle(account_login("KRISTIAAAAAAAAAN"), start);
+        core.handle(account_login("TIDEWATERRRRRRRR"), start);
         core.handle(Event::Connected(Side::Minecraft), start);
         core.handle(Event::Tick, start + Duration::from_secs(1));
         let actions = core.handle(line(reply), start + Duration::from_secs(1));

@@ -79,7 +79,7 @@ fn without_a_key_the_guild_experience_condition_does_not_apply() {
 fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list() {
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Officer --"),
         listed("[VIP] Steve ●  ", &[false]),
         line("                             -- Member --"),
@@ -139,7 +139,7 @@ fn listed_with_guild(stay: Settings, guild: &str) -> (Core, Instant) {
     let later = now + Duration::from_secs(6);
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
         listed("[VIP] Steve ●  Bob ●  ", &[false, false]),
     ]);
@@ -277,7 +277,7 @@ fn members_at_or_above_the_bridge_accounts_rank_are_never_on_the_list() {
         line("                             -- Guild Master --"),
         listed("[MVP++] Carl ●  ", &[false]),
         line("                             -- Staff --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  [VIP] Steve ●  ", &[true, false]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  [VIP] Steve ●  ", &[true, false]),
         line("                             -- Member --"),
         listed("[MVP+] Alex ●  ", &[false]),
     ]);

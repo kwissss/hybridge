@@ -8,7 +8,7 @@ use super::*;
 // Captured from Hypixel's /g info in the test guild, one chat line each.
 pub(super) const INFO: [&str; 15] = [
     "-----------------------------------------------------",
-    "                           TEST Guild Pls Ignore",
+    "                           Quiet Harbor Lanterns",
     "Created: 2026-11-28 20:37 GMT",
     "Members: 1/125",
     "Description: not set",
@@ -25,7 +25,7 @@ pub(super) const INFO: [&str; 15] = [
 ];
 
 // Captured from Hypixel's /g log, which comes as one chat packet.
-const LOG: &str = "-----------------------------------------------------\n                            Guild Log (Page 1 of 1) \n\nNov 29 2026 20:02 GMT: KRISTIAAAAAAAAAN unmuted the guild chat\nNov 28 2026 20:37 GMT: KRISTIAAAAAAAAAN created the guild\n-----------------------------------------------------\n";
+const LOG: &str = "-----------------------------------------------------\n                            Guild Log (Page 1 of 1) \n\nNov 29 2026 20:02 GMT: TIDEWATERRRRRRRR unmuted the guild chat\nNov 28 2026 20:37 GMT: TIDEWATERRRRRRRR created the guild\n-----------------------------------------------------\n";
 
 fn deferred(ephemeral: bool) -> Action {
     Action::Respond {
@@ -44,7 +44,7 @@ fn shown(title: &str, text: &str) -> Action {
 fn info_shown() -> Action {
     shown(
         "Guild Info",
-        "```\nTEST Guild Pls Ignore\nCreated: 2026-11-28 20:37 GMT\nMembers: 1/125\nDescription: not set\nMOTD last edited: unknown\nGuild Exp: 0\nGuild Level: 0 (0% to Level 1)\nToday:           0 Guild Experience\nNov 28 2026:   0 Guild Experience\nNov 27 2026:   0 Guild Experience\nNov 26 2026:   0 Guild Experience\nNov 25 2026:   0 Guild Experience\nNov 24 2026:   0 Guild Experience\n```",
+        "```\nQuiet Harbor Lanterns\nCreated: 2026-11-28 20:37 GMT\nMembers: 1/125\nDescription: not set\nMOTD last edited: unknown\nGuild Exp: 0\nGuild Level: 0 (0% to Level 1)\nToday:           0 Guild Experience\nNov 28 2026:   0 Guild Experience\nNov 27 2026:   0 Guild Experience\nNov 26 2026:   0 Guild Experience\nNov 25 2026:   0 Guild Experience\nNov 24 2026:   0 Guild Experience\n```",
     )
 }
 
@@ -70,7 +70,7 @@ fn guild_info_shows_hypixels_output_and_learns_the_guild_name() {
     }
     let asked = core.handle(leave, now + Duration::from_secs(1));
     assert!(
-        matches!(asked.as_slice(), [Action::Respond { response: Response::PrivateCard(card), .. }] if card_text(card).contains("TEST Guild Pls Ignore")),
+        matches!(asked.as_slice(), [Action::Respond { response: Response::PrivateCard(card), .. }] if card_text(card).contains("Quiet Harbor Lanterns")),
         "{asked:?}"
     );
 }
@@ -84,7 +84,7 @@ fn officer_queries_are_private_and_read_one_packet() {
         core.handle(line(LOG), now),
         [shown(
             "Guild Log",
-            "```\nGuild Log (Page 1 of 1)\nNov 29 2026 20:02 GMT: KRISTIAAAAAAAAAN unmuted the guild chat\nNov 28 2026 20:37 GMT: KRISTIAAAAAAAAAN created the guild\n```"
+            "```\nGuild Log (Page 1 of 1)\nNov 29 2026 20:02 GMT: TIDEWATERRRRRRRR unmuted the guild chat\nNov 28 2026 20:37 GMT: TIDEWATERRRRRRRR created the guild\n```"
         )]
     );
 }
@@ -262,7 +262,7 @@ fn private_messages_and_party_chat_never_count_as_query_output() {
             _ => None,
         })
         .expect("the query answers");
-    assert!(answer.contains("TEST Guild Pls Ignore"), "{answer}");
+    assert!(answer.contains("Quiet Harbor Lanterns"), "{answer}");
     assert!(!answer.contains("Mallory"), "{answer}");
 }
 

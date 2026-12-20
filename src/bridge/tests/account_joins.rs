@@ -116,7 +116,7 @@ fn the_first_join_tells_admins_that_discord_messages_reach_the_game() {
     assert_eq!(
         alerts,
         [joined_alert(
-            "The bridge account joined TEST Guild Pls Ignore. Discord messages reach the game now."
+            "The bridge account joined Quiet Harbor Lanterns. Discord messages reach the game now."
         )]
     );
 }
@@ -129,7 +129,7 @@ fn a_join_right_after_a_restart_tells_admins_too() {
     let listed = joined_and_listed(&mut core, now);
     assert!(
         listed.contains(&joined_alert(
-            "The bridge account joined TEST Guild Pls Ignore. Discord messages reach the game now."
+            "The bridge account joined Quiet Harbor Lanterns. Discord messages reach the game now."
         )),
         "{listed:?}"
     );
@@ -144,7 +144,7 @@ fn the_join_alert_waits_for_the_member_list() {
     let later = now + Duration::from_secs(5);
     assert_eq!(core.handle(line(ONLINE_LINE_BACK), later), []);
     assert!(feed_online_list(&mut core, later).contains(&joined_alert(
-        "The bridge account joined TEST Guild Pls Ignore. Discord messages reach the game now."
+        "The bridge account joined Quiet Harbor Lanterns. Discord messages reach the game now."
     )));
 }
 
@@ -206,7 +206,7 @@ fn both_join_lines_give_one_join_alert_with_the_member_list() {
         }
         let listed: Vec<Action> = ONLINE_LIST
             .iter()
-            .map(|text| text.replace("TEST Guild Pls Ignore", "MyGuild"))
+            .map(|text| text.replace("Quiet Harbor Lanterns", "MyGuild"))
             .flat_map(|text| core.handle(line(&text), now))
             .filter(|action| matches!(action, Action::Alert { .. }))
             .collect();

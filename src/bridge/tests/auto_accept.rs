@@ -42,7 +42,7 @@ pub(super) fn steve_requests(core: &mut Core, now: Instant) -> Vec<Action> {
 #[test]
 fn auto_accept_takes_a_linked_player_and_writes_an_audit_entry() {
     let (mut core, now) = connected_core_with(auto_accept(0));
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     assert_eq!(
         steve_requests(&mut core, now),
         [Action::SendInGame("g accept Steve".into())]
@@ -148,7 +148,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
         assert_eq!(untagged(core.handle(profiles, now)), expected, "{label}");
     }
     let (mut core, now) = connected_core_with(auto_accept(500));
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     core.handle(polarblunk_request(), now);
     core.handle(
         fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
@@ -385,7 +385,7 @@ fn auto_accept_tries_again_a_day_after_the_refusal_and_after_a_rank_change() {
     assert!(accepts(&core.handle(line(REQUEST), day)));
     core.handle(line(NO_INVITES), day);
     assert!(joining_page(&mut core, day).contains(DISABLED));
-    let promoted = "[VIP+] KRISTIAAAAAAAAAN was promoted from Officer to Admin";
+    let promoted = "[VIP+] TIDEWATERRRRRRRR was promoted from Officer to Admin";
     core.handle(line(promoted), day);
     assert!(!joining_page(&mut core, day).contains(DISABLED));
 }
@@ -406,7 +406,7 @@ fn auto_accept_tries_again_when_a_member_list_read_shows_a_new_rank() {
     let (settings, kept) = auto_accept(0);
     let synced = settings.with_verified_role(NonZeroU64::new(31));
     let (mut core, now) = connected_core_with((synced, kept));
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     feed(&mut core, ranked_guild(), now);
     all_permissions(&mut core, now);
     guild_info_sent(&mut core, now);
@@ -421,7 +421,7 @@ fn auto_accept_tries_again_when_a_member_list_read_shows_a_new_rank() {
         listed("[MVP++] Notch ●  ", &[false]),
         line(""),
         line("                             -- Admin --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
     ]);
     let later = same + Duration::from_secs(6 * 3600);
     read_list_at(&mut core, Event::Tick, promoted, later);

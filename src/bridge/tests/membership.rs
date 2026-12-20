@@ -31,7 +31,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
     };
     assert_eq!(
         card_text(embed),
-        "Leave **TEST Guild Pls Ignore**? Guild chat stops until the bridge account joins a guild again."
+        "Leave **Quiet Harbor Lanterns**? Guild chat stops until the bridge account joins a guild again."
     );
     assert_eq!(
         core.handle(press("confirm:600", "b1"), now),
@@ -44,7 +44,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
                 id: "check:600".into(),
                 title: "Leave the guild".into(),
                 label: "Guild name".into(),
-                description: "Type TEST Guild Pls Ignore to leave it.".into(),
+                description: "Type Quiet Harbor Lanterns to leave it.".into(),
             },
         }]
     );
@@ -54,19 +54,19 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
             interaction: modal_interaction(),
             response: Response::PrivateCard(answer(
                 "Leave",
-                "That is not the guild's name. Type **TEST Guild Pls Ignore** to leave it.",
+                "That is not the guild's name. Type **Quiet Harbor Lanterns** to leave it.",
                 RED
             )),
         }]
     );
     assert_eq!(
-        core.handle(submit(" test guild pls ignore "), now),
+        core.handle(submit(" quiet harbor lanterns "), now),
         [
             Action::Respond {
                 interaction: modal_interaction(),
                 response: Response::UpdateCard(answer(
                     "Leave",
-                    "Leaving **TEST Guild Pls Ignore**…",
+                    "Leaving **Quiet Harbor Lanterns**…",
                     YELLOW
                 )),
             },
@@ -83,7 +83,7 @@ fn leave_answers_with_the_accounts_own_leave() {
     let (mut core, now) = core_in_guild();
     core.handle(admin_slash("leave", &[]), now);
     core.handle(press("confirm:600", "b1"), now);
-    core.handle(submit("TEST Guild Pls Ignore"), now);
+    core.handle(submit("Quiet Harbor Lanterns"), now);
     let left = core.handle(line(LEFT), now);
     assert!(
         left.contains(&super::moderation::result(
@@ -127,7 +127,7 @@ fn leave_looks_up_an_unknown_guild_name_first() {
         panic!("{actions:?}");
     };
     assert_eq!(interaction.token, "t1");
-    assert!(card_text(card).starts_with("Leave **TEST Guild Pls Ignore**?"));
+    assert!(card_text(card).starts_with("Leave **Quiet Harbor Lanterns**?"));
     assert_eq!(card.buttons[0].id, "confirm:600");
     // The confirmation then asks for the name, as with a known name.
     let modal = core.handle(press("confirm:600", "b1"), now);
@@ -315,7 +315,7 @@ fn hypixels_refusals_of_join_and_leave_come_back() {
     let (mut core, now) = core_in_guild();
     core.handle(admin_slash("leave", &[]), now);
     core.handle(press("confirm:600", "b1"), now);
-    core.handle(submit("TEST Guild Pls Ignore"), now);
+    core.handle(submit("Quiet Harbor Lanterns"), now);
     assert_eq!(
         core.handle(line(master), now),
         [

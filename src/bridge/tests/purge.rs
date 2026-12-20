@@ -198,7 +198,7 @@ fn protection_is_set_for_every_rank_before_the_bridge_account_can_kick() {
         listed("Alex ●  ", &[true]),
         line(""),
         line("                             -- New_Sprout --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
     ]);
     feed(&mut core, list, later);
     let page = core.handle(panel_press("area:purge", &[], "b1"), later);

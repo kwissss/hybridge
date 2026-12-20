@@ -32,7 +32,7 @@ fn rows(above: Vec<Event>, count: usize) -> Vec<Event> {
 fn guild_master() -> Vec<Event> {
     vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
     ]
 }
 

@@ -110,7 +110,7 @@ fn slash_online_waits_for_the_guild_list() {
             interaction: interaction("t1"),
             card: answer(
                 "Online Members: 1 of 1",
-                "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`",
+                "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`",
                 GREEN
             )
         }]

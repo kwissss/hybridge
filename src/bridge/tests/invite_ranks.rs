@@ -15,7 +15,7 @@ pub(super) fn ranked_guild() -> Vec<Event> {
         listed("[MVP++] Notch ●  ", &[false]),
         line(""),
         line("                             -- Staff --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         listed("Alex ●  ", &[true]),

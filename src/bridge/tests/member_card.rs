@@ -85,7 +85,7 @@ fn each_members_page_has_a_select_menu_of_its_members() {
             id: "cfg:900:members:card".into(),
             placeholder: "Pick a member on this page".into(),
             options: options(&[
-                ("KRISTIAAAAAAAAAN", BRIDGE_ACCOUNT),
+                ("TIDEWATERRRRRRRR", BRIDGE_ACCOUNT),
                 ("Steve", STEVE),
                 ("Alex", ALEX),
                 ("Bob", BOB),

@@ -40,16 +40,16 @@ pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
 }
 
 pub(super) fn account_lookup() -> Action {
-    Action::Fetch(Fetch::UuidOfName("kristiaaaaaaaaan".into()))
+    Action::Fetch(Fetch::UuidOfName("tidewaterrrrrrrr".into()))
 }
 
 // The format of the captured /g members output, with Steve added as an officer.
 const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
     "                             -- Guild Master --",
-    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
     "                             -- Officer --",
     "[VIP] Steve ●  ",

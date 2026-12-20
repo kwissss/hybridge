@@ -22,7 +22,7 @@ fn guild_list(rank_known: bool) -> Vec<Event> {
     if rank_known {
         rows.extend([
             line("                             -- Staff --"),
-            listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+            listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         ]);
     }
     rows.extend([

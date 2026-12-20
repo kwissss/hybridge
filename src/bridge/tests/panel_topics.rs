@@ -141,9 +141,9 @@ fn the_bridge_page_shows_the_account_the_connection_and_the_guild_on_their_own_l
     assert!(
         text.starts_with(
             "## 🌉\u{2002}Bridge\n\
-            Bridge account **KRISTIAAAAAAAAAN**\n\
+            Bridge account **TIDEWATERRRRRRRR**\n\
             Connected to Hypixel\n\
-            Guild **TEST Guild Pls Ignore**\n"
+            Guild **Quiet Harbor Lanterns**\n"
         ),
         "{text}"
     );
@@ -159,7 +159,7 @@ fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
     assert!(
         text.starts_with(
             "## 🌉\u{2002}Bridge\n\
-            Bridge account **KRISTIAAAAAAAAAN**\n\
+            Bridge account **TIDEWATERRRRRRRR**\n\
             Connected to Hypixel\n\
             ### 🔑 Hypixel\n"
         ),

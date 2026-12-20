@@ -56,7 +56,7 @@ fn after_list(core: &mut Core, listed: Vec<Action>, now: Instant) -> Vec<Action>
 fn a_guild_with_only_the_guild_master_has_no_ranks_to_climb() {
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
     ]);
     let (mut core, now, listed) = opened_with((settings(), Kept::default()), list);
     let actions = after_list(&mut core, listed, now);
@@ -71,7 +71,7 @@ fn a_guild_with_only_the_guild_master_has_no_ranks_to_climb() {
 fn without_a_key_the_ladder_does_not_claim_that_the_guild_has_no_ranks() {
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
     ]);
     let start = (settings().with_lookups(false), Kept::default());
     let (mut core, now, listed) = opened_with(start, list);
@@ -88,7 +88,7 @@ fn a_bridge_account_on_the_lowest_rank_can_move_nobody_up() {
         line("                             -- Guild Master --"),
         listed("[VIP] Steve ●  ", &[true]),
         line("                             -- Member --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
     ]);
     let (mut core, now, listed) = opened_with((settings(), Kept::default()), list);
     let actions = after_list(&mut core, listed, now);
@@ -166,7 +166,7 @@ fn the_ladder_offers_the_ranks_that_nobody_holds_from_the_guild_data() {
         &mut core,
         list_of(vec![
             line("                             -- Guild Master --"),
-            listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+            listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         ]),
         later,
     );
@@ -198,7 +198,7 @@ fn a_rank_that_only_the_member_list_names_stays_on_the_ladder() {
         &mut core,
         list_of(vec![
             line("                             -- Guild Master --"),
-            listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+            listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
             line("                             -- officer --"),
             listed("[VIP] Steve ●  ", &[false]),
             line("                             -- Elite --"),

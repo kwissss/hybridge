@@ -90,7 +90,7 @@ fn a_name_that_several_members_have_shows_a_menu_of_them() {
         (
             "2 members match \"a\".".into(),
             vec![
-                ("KRISTIAAAAAAAAAN".into(), BRIDGE_ACCOUNT.to_string()),
+                ("TIDEWATERRRRRRRR".into(), BRIDGE_ACCOUNT.to_string()),
                 ("Alex".into(), ALEX.to_string()),
             ]
         )

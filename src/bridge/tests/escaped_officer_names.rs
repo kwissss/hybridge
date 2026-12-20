@@ -126,7 +126,7 @@ fn ranked_steve_k(settings: Settings) -> (Core, Instant) {
     core.handle(slash("list", 9, "t0"), now);
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Officer --"),
         line("                             -- Member --"),
         listed("[VIP] _Steve_K_ ●  ", &[true]),

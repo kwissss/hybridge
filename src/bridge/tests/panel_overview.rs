@@ -109,7 +109,7 @@ pub(super) const FOXES_LIST: [&str; 10] = [
     "Guild Name: Lunar Foxes",
     "",
     "                             -- Guild Master --",
-    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
     "Total Members: 75",
     "Online Members: 16",

@@ -70,7 +70,7 @@ fn only_a_reply_about_the_player_answers() {
     let (mut core, now) = ready_core();
     core.handle(slash_as("mute", &["Steve", "1h"], ADMIN), now);
     let cases = [
-        "[MVP+] KRISTIAAAAAAAAAN has muted [VIP] Alex for 1h",
+        "[MVP+] TIDEWATERRRRRRRR has muted [VIP] Alex for 1h",
         "[MVP++] Boss has muted [VIP] Steve for 1h",
         "Guild > [VIP] Alex [Member]: You cannot kick this player!",
     ];
@@ -146,7 +146,7 @@ fn hypixels_refusals_come_back_to_the_officer() {
         (
             "captured: mute yourself",
             "mute",
-            vec!["KRISTIAAAAAAAAAN", "1h"],
+            vec!["TIDEWATERRRRRRRR", "1h"],
             "You cannot mute yourself from the guild!",
         ),
         (

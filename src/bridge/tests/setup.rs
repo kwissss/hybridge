@@ -175,7 +175,7 @@ fn an_open_panel_redraws_on_the_first_link_and_on_the_login() {
     assert!(format!("{panel:?}").contains(":login:account"), "{panel:?}");
     // The new link edited the panel, and the next edit can come 2 seconds later.
     let logged_in = core.handle(
-        account_login("KRISTIAAAAAAAAAN"),
+        account_login("TIDEWATERRRRRRRR"),
         now + Duration::from_secs(2),
     );
     let [(token, panel)] = redrawn(&logged_in)[..] else {
@@ -183,7 +183,7 @@ fn an_open_panel_redraws_on_the_first_link_and_on_the_login() {
     };
     assert_eq!(token, "t1");
     assert!(
-        top(panel).contains("✅ Logged in as **KRISTIAAAAAAAAAN**\n"),
+        top(panel).contains("✅ Logged in as **TIDEWATERRRRRRRR**\n"),
         "{panel:?}"
     );
     assert!(!format!("{panel:?}").contains(":login:"), "{panel:?}");
@@ -220,12 +220,12 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
     let (mut core, now) = ranked_core_with((settings().with_guild_channel(None), ranked_kept()));
     assert_eq!(
         top(&open(&mut core, now)),
-        "## TEST Guild Pls Ignore\n\
+        "## Quiet Harbor Lanterns\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         ### Setup · 2 of 3 done\n\
-        ✅ Logged in as **KRISTIAAAAAAAAAN**\n\
-        ✅ In the guild **TEST Guild Pls Ignore** (Guild Master)\n\
+        ✅ Logged in as **TIDEWATERRRRRRRR**\n\
+        ✅ In the guild **Quiet Harbor Lanterns** (Guild Master)\n\
         ⬜ Pick the guild channel\n\
         <Guild channel>\n\
         -# Optional\n\
@@ -253,10 +253,10 @@ fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
     assert_eq!(
         top(&open(&mut core, now)),
-        "## TEST Guild Pls Ignore\n\
+        "## Quiet Harbor Lanterns\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
-        Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+        Connected to Hypixel as TIDEWATERRRRRRRR\n\
         Guild chat goes to <#42>\n\
         ---"
     );
@@ -275,7 +275,7 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
     let shown = open(&mut core, now);
     assert_eq!(
         top(&shown),
-        "## TEST Guild Pls Ignore\n\
+        "## Quiet Harbor Lanterns\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         🔴 Not connected to Hypixel\n\
@@ -299,10 +299,10 @@ fn the_overview_names_why_it_does_not_relay() {
     );
     assert_eq!(
         top(&open(&mut core, now)),
-        "## TEST Guild Pls Ignore\n\
+        "## Quiet Harbor Lanterns\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
-        Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+        Connected to Hypixel as TIDEWATERRRRRRRR\n\
         🔴 Guild chat is off\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
@@ -330,10 +330,10 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
     let shown = open(&mut core, now);
     assert_eq!(
         top(&shown),
-        "## TEST Guild Pls Ignore\n\
+        "## Quiet Harbor Lanterns\n\
         -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
-        Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+        Connected to Hypixel as TIDEWATERRRRRRRR\n\
         Guild chat goes to <#42>\n\
         ---\n\
         **⚠️ NEEDS ATTENTION**\n\
@@ -349,13 +349,13 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
     let (mut core, now) = ready_core_with((settings(), ranked_kept()));
     let shown = top(&open(&mut core, now));
     assert!(
-        shown.contains("⬜ Invite **KRISTIAAAAAAAAAN** to your guild\n"),
+        shown.contains("⬜ Invite **TIDEWATERRRRRRRR** to your guild\n"),
         "{shown}"
     );
     core.handle(slash("list", 9, "t0"), now);
     let list = members_page::list_of(vec![
         line("                             -- Guild Master --"),
-        members_page::listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
     ]);
     let listed = members_page::feed(&mut core, list, now);
     let [(_, panel)] = redrawn(&listed)[..] else {
@@ -385,7 +385,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
                 waits: None,
                 sections: vec![
                     "**Bridge status**\n\
-                    Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+                    Connected to Hypixel as TIDEWATERRRRRRRR\n\
                     Guild chat goes to <#42>"
                         .into()
                 ],
@@ -411,7 +411,7 @@ fn the_status_card_says_guild_chat_is_off_without_a_guild_channel() {
     assert_eq!(
         card.sections[0],
         "**Bridge status**\n\
-        Connected to Hypixel as KRISTIAAAAAAAAAN\n\
+        Connected to Hypixel as TIDEWATERRRRRRRR\n\
         🔴 Guild chat is off: no guild channel is set"
     );
 }
@@ -465,7 +465,7 @@ fn after_a_guild_the_checklist_points_to_the_invitation_in_the_log_channel() {
     let shown = top(&open(&mut core, now));
     assert!(
         shown.contains(
-            "⬜ Invite **KRISTIAAAAAAAAAN** to your guild, then press Accept on the invitation in the log channel\n"
+            "⬜ Invite **TIDEWATERRRRRRRR** to your guild, then press Accept on the invitation in the log channel\n"
         ),
         "{shown}"
     );

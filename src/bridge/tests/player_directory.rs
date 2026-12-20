@@ -155,7 +155,7 @@ fn bob_listed() -> Vec<Event> {
     use super::members_page::{list_of, listed};
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
         listed("Bob ●  ", &[false]),
     ])

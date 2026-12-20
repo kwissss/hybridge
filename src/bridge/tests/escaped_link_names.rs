@@ -187,7 +187,7 @@ fn the_audit_entry_of_an_auto_link_escapes_the_name() {
     core.handle(Event::Tick, now);
     let members = [
         "-----------------------------------------------------",
-        "Guild Name: TEST Guild Pls Ignore",
+        "Guild Name: Quiet Harbor Lanterns",
         "",
         "                             -- Guild Master --",
         "[MVP+] _Polar_ ●  ",

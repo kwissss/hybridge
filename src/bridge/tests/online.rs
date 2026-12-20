@@ -42,7 +42,7 @@ fn online_filters_by_rank_and_counts() {
         (
             "",
             "",
-            "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`\n**Officer**\n`[MVP] Steve`",
+            "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`\n**Officer**\n`[MVP] Steve`",
         ),
         ("officer", "", "**Officer**\n`[MVP] Steve`"),
         ("Member", "", "Nobody with the rank Member is online."),
@@ -82,7 +82,7 @@ fn a_private_message_with_dots_adds_nobody_to_the_online_answer() {
             interaction: interaction("t1"),
             card: answer(
                 "Online Members: 1 of 1",
-                "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`",
+                "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`",
                 GREEN
             ),
         }]
@@ -245,7 +245,7 @@ fn the_prefix_from_a_bridge_channel_gets_the_list_card_as_a_reply() {
         (
             "!online",
             "2 of 2 online. List sent to Discord.",
-            Some("**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`\n**Officer**\n`[MVP] Steve`"),
+            Some("**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`\n**Officer**\n`[MVP] Steve`"),
         ),
         (
             "!online Officer",
@@ -298,7 +298,7 @@ fn online_in_the_game_posts_the_list_to_the_guild_channel() {
     actions.extend(feed(&mut core, later));
     let card = answer(
         "Online Members: 2 of 2",
-        "**Guild Master**\n`[VIP+] KRISTIAAAAAAAAAN`\n**Officer**\n`[MVP] Steve`",
+        "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`\n**Officer**\n`[MVP] Steve`",
         GREEN,
     );
     assert!(

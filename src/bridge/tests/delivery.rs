@@ -183,7 +183,7 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     let two = NonZeroU64::new(2).unwrap();
     let repeat = "You cannot say the same message twice!";
     let steps = [
-        (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
+        (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (line(repeat), 0, vec![]),
         (Event::Tick, 1, vec![online_line()]),
@@ -199,7 +199,7 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
         (guild_info_packet(), 4, vec![]),
         (discord_with_id(1, "one"), 5, vec![gc("Alice: one")]),
         (
-            line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: one"),
+            line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Alice: one"),
             5,
             vec![Action::RelayedToGame(Chat::Guild)],
         ),
@@ -317,7 +317,7 @@ fn a_muted_bridge_account_raises_one_alert() {
     let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
     let mute = "Your mute will expire in 6d 23h 59m";
     let steps = [
-        (account_login("KRISTIAAAAAAAAAN"), 0, vec![]),
+        (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (Event::Tick, 1, vec![online_line()]),
         (Event::Tick, 2, vec![members()]),
@@ -360,7 +360,7 @@ fn a_muted_bridge_account_raises_one_alert() {
         (line(mute), 6, vec![rejected(two)]),
         (discord_with_id(3, "three"), 7, vec![gc("Alice: three")]),
         (
-            line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: three"),
+            line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Alice: three"),
             7,
             vec![
                 Action::RelayedToGame(Chat::Guild),
@@ -388,7 +388,7 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let mute = "Your mute will expire in 6d 23h 59m";
-    core.handle(account_login("KRISTIAAAAAAAAAN"), at(0));
+    core.handle(account_login("TIDEWATERRRRRRRR"), at(0));
     core.handle(Event::Connected(Side::Minecraft), at(0));
     core.handle(Event::Tick, at(1));
     core.handle(line(mute), at(1));
@@ -405,7 +405,7 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
     assert_eq!(sends(core.handle(Event::Tick, at(601))), [online_line()]);
     assert_eq!(
         core.handle(
-            line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: The bridge is online."),
+            line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: The bridge is online."),
             at(601)
         ),
         [
@@ -438,11 +438,11 @@ fn a_delivered_message_counts_once_and_sets_no_state() {
     let (mut core, now) = ready_core();
     core.handle(discord("Alice", "hi"), now);
     assert_eq!(
-        without_saves(core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now)),
+        without_saves(core.handle(line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Alice: hi"), now)),
         [Action::RelayedToGame(Chat::Guild)]
     );
     assert_eq!(
-        core.handle(line("Guild > [VIP+] KRISTIAAAAAAAAAN [GM]: Alice: hi"), now),
+        core.handle(line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Alice: hi"), now),
         []
     );
 }
@@ -466,7 +466,7 @@ fn a_bridge_account_outside_the_guild_raises_an_alert() {
             alert(
                 AlertKind::OutsideGuild,
                 &format!(
-                    "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite KRISTIAAAAAAAAAN to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
+                    "The bridge account isn't in a guild, so Discord messages don't reach the game. Invite TIDEWATERRRRRRRR to your guild in the game, or run /join <guild>. Hypixel says: {reply}"
                 ),
                 RED,
             ),

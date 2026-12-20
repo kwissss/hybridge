@@ -219,7 +219,7 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
     let down = || fetched_with_limit(fetch(), 429, "", None);
     let no_player = "No player is named NoSuchPlayer123.";
     let mojang_down = "The Mojang API is not available. Try again later.";
-    let member = "KRISTIAAAAAAAAAN is already in the guild.";
+    let member = "TIDEWATERRRRRRRR is already in the guild.";
     type Row<'a> = (
         &'a str,
         &'a [&'a str],
@@ -279,10 +279,10 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
         ),
         (
             "invite",
-            &["kristiaaaaaaaaan"],
+            &["tidewaterrrrrrrr"],
             None,
             Some(member),
-            "/invite KRISTIAAAAAAAAAN",
+            "/invite TIDEWATERRRRRRRR",
         ),
         (
             "promote",

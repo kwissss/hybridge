@@ -117,7 +117,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
 pub(super) fn steve_a_member() -> Vec<Event> {
     members_page::list_of(vec![
         line("                             -- Guild Master --"),
-        members_page::listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         line(""),
@@ -356,7 +356,7 @@ pub(super) fn core_with_ban(ban: Ban) -> (Core, Instant) {
         },
     ));
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     (core, now)
 }
 

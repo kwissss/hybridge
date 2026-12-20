@@ -123,10 +123,10 @@ fn the_rank_roles_page_reads_the_ranks_and_shows_them_when_they_arrive() {
     assert!(text(panel_of(&page)).contains("Reading the guild's ranks from its member list…"));
     let list = [
         "-----------------------------------------------------",
-        "Guild Name: TEST Guild Pls Ignore",
+        "Guild Name: Quiet Harbor Lanterns",
         "",
         "                             -- Guild Master --",
-        "[VIP+] KRISTIAAAAAAAAAN ●  ",
+        "[VIP+] TIDEWATERRRRRRRR ●  ",
         "",
         "                             -- Officer --",
         "[VIP] Steve ●  ",

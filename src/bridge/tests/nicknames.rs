@@ -13,10 +13,10 @@ fn id(id: u64) -> NonZeroU64 {
 // The format of the captured /g members output, with Steve and Alex added as members.
 const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
     "                             -- Guild Master --",
-    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
     "                             -- Member --",
     "[VIP] Steve ●  [VIP] Alex ●  ",

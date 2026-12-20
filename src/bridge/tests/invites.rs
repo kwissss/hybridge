@@ -15,7 +15,7 @@ const INVITED_OFFLINE: &str = "You sent an offline invite to [VIP] Steve! They w
 // The player directory knows Steve and the bridge account, but neither has a last seen time.
 pub(super) fn named() -> Kept {
     Kept {
-        player_names: [(STEVE, "Steve"), (BRIDGE_ACCOUNT, "KRISTIAAAAAAAAAN")]
+        player_names: [(STEVE, "Steve"), (BRIDGE_ACCOUNT, "TIDEWATERRRRRRRR")]
             .into_iter()
             .map(|(uuid, name)| PlayerName {
                 uuid,
@@ -91,9 +91,9 @@ fn each_answer_to_an_invite_gets_a_clear_reply() {
         ),
         (
             "captured: already in this guild",
-            "KRISTIAAAAAAAAAN",
-            "[VIP+] KRISTIAAAAAAAAAN is already in your guild!",
-            "KRISTIAAAAAAAAAN is already in the guild.",
+            "TIDEWATERRRRRRRR",
+            "[VIP+] TIDEWATERRRRRRRR is already in your guild!",
+            "TIDEWATERRRRRRRR is already in the guild.",
             RED,
         ),
         (

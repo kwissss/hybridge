@@ -4,7 +4,7 @@ use super::member_card_buttons::{card_line, officer_presses, officer_submits, st
 use super::moderation::{KICKED, officer_slash, press, submit};
 use super::*;
 
-const UNMUTED: &str = "[MVP+] KRISTIAAAAAAAAAN has unmuted [VIP] Steve";
+const UNMUTED: &str = "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve";
 const DEMOTED: &str = "[VIP] Steve was demoted from Officer to Member";
 
 // Where an answer to the officer goes.

@@ -15,7 +15,7 @@ pub(super) fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
 pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let actions = feed(&mut core, ranked_list(), now);
     all_permissions(&mut core, now);
     let later = guild_info_answered(&mut core, now);
@@ -109,7 +109,7 @@ fn the_run_waits_while_the_account_is_outside_a_guild() {
     ];
     let (mut core, now) = connected_core_with(on(rules));
     core.handle(Event::Connected(Side::Discord), now);
-    let mut actions = core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    let mut actions = core.handle(account_login("TIDEWATERRRRRRRR"), now);
     actions.extend(core.handle(line("You must be in a guild to use this command!"), now));
     actions.extend(core.handle(Event::Tick, now + DAY));
     let ran = |actions: &[Action]| {

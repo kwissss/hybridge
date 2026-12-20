@@ -6,7 +6,7 @@ use super::*;
 
 const LIST_START: [&str; 3] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
 ];
 const LIST_END: [&str; 3] = [
@@ -69,7 +69,7 @@ pub(super) fn list_of(rows: Vec<Event>) -> Vec<Event> {
 pub(super) fn four_members() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         listed("[VIP] Steve ●  ", &[true]),
@@ -142,7 +142,7 @@ fn lists_the_members_by_rank(label: &str, list: Vec<Event>) {
         }
     }));
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let opened = officer_opens(&mut core, now);
     let shown = text(panel_of(&opened));
     assert!(
@@ -155,7 +155,7 @@ fn lists_the_members_by_rank(label: &str, list: Vec<Event>) {
         shown,
         "## Member list\n4 members · 2 online now\n\
          **Guild Master**\n\
-         🟢 KRISTIAAAAAAAAAN\n\
+         🟢 TIDEWATERRRRRRRR\n\
          **Officer**\n\
          🟢 Steve · <@7>\n\
          **Member**\n\
@@ -177,7 +177,7 @@ fn online_dots_in_the_member_list_set_the_last_seen_times_in_one_save() {
     let (mut core, later) = core_with_rows(&[(ALEX, "Alex", 1_690_000_000)]);
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
         listed("[VIP] Steve ●  [MVP+] Alex ●  Bob ●  ", &[true, true, true]),
     ]);
@@ -239,7 +239,7 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
 fn core_with_rows(rows: &[(PlayerUuid, &str, u64)]) -> (Core, Instant) {
     let (mut core, now) = connected_core_with(seen_members(rows));
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     (core, now + Duration::from_secs(6))
@@ -249,7 +249,7 @@ fn core_with_rows(rows: &[(PlayerUuid, &str, u64)]) -> (Core, Instant) {
 pub(super) fn steve_offline() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
         listed("[VIP] Steve ●  ", &[false]),
     ])
@@ -317,7 +317,7 @@ pub(super) fn fetches(actions: &[Action]) -> Vec<&Fetch> {
 pub(super) fn steve_and_bob_offline() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
         listed("[VIP] Steve ●  Bob ●  ", &[false, false]),
     ])
@@ -354,7 +354,7 @@ fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
         ..Kept::default()
     });
     core.handle(Event::Connected(Side::Discord), now);
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let opened = officer_opens(&mut core, now);
     sends_over_time(&mut core, opened, now);
     let shown = edited(&feed(
@@ -462,7 +462,7 @@ fn the_page_shows_the_last_read_list_at_once() {
         shown.starts_with(
             "## Member list\n4 members · 2 online now\n\
              **Guild Master**\n\
-             🟢 KRISTIAAAAAAAAAN\n\
+             🟢 TIDEWATERRRRRRRR\n\
              **Officer**\n\
              🟢 Steve\n"
         ),
@@ -483,7 +483,7 @@ fn a_list_read_in_the_last_minute_is_not_read_again() {
 fn alex_online() -> Vec<Event> {
     list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         listed("[VIP] Steve ●  ", &[false]),

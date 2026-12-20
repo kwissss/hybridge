@@ -399,7 +399,7 @@ fn a_setrank_to_a_lower_rank_waits_for_approval_like_a_demote() {
     core.handle(slash("list", 9, "t0"), now);
     let list = members_page::list_of(vec![
         line("                             -- Guild Master --"),
-        members_page::listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         members_page::listed("[VIP] Steve ●  ", &[true]),

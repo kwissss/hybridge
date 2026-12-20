@@ -8,10 +8,10 @@ const MEMBER: u64 = 7;
 // The format of the captured /g members output, with Steve added as a member.
 const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
-    "Guild Name: TEST Guild Pls Ignore",
+    "Guild Name: Quiet Harbor Lanterns",
     "",
     "                             -- Guild Master --",
-    "[VIP+] KRISTIAAAAAAAAAN ●  ",
+    "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
     "                             -- Member --",
     "[VIP] Steve ●  ",
@@ -67,7 +67,7 @@ fn saves_links(actions: &[Action]) -> bool {
 
 // The login's member list lacks OldSteve, so Mojang names the UUID of the unknown Steve.
 fn list_then_mojang(core: &mut Core, now: Instant) -> Vec<Action> {
-    core.handle(account_login("KRISTIAAAAAAAAAN"), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
     let listed: Vec<Action> = MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))

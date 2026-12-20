@@ -5,8 +5,8 @@ use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, stay};
 use super::*;
 
 pub(super) const ALEX_KICKED: &str =
-    "[MVP+] Alex was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
-const BOB_KICKED: &str = "Bob was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
+    "[MVP+] Alex was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
+const BOB_KICKED: &str = "Bob was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
 
 // Alex and Bob were last seen long ago, so both are on the list.
 fn reviewed() -> (Core, Instant) {
@@ -184,7 +184,7 @@ fn a_purge_needs_the_connection_to_hypixel() {
 fn the_kicks_stop_when_their_panel_closes() {
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line("                             -- Member --"),
         listed("[MVP+] Alex ●  Bob ●  Carl ●  ", &[false, false, false]),
     ]);

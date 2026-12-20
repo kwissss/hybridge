@@ -14,7 +14,7 @@ pub(super) fn steve_picked(core: &mut Core, now: Instant) -> Instant {
     let later = now + Duration::from_secs(6);
     let list = list_of(vec![
         line("                             -- Guild Master --"),
-        listed("[VIP+] KRISTIAAAAAAAAAN ●  ", &[true]),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
         line(""),
         line("                             -- Officer --"),
         line(""),
@@ -130,7 +130,7 @@ fn a_button_without_more_arguments_runs_its_command_and_its_answer_shows_on_the_
             "g unmute Steve",
             "Unmute",
             "Member unmuted",
-            "[MVP+] KRISTIAAAAAAAAAN has unmuted [VIP] Steve",
+            "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve",
         ),
     ];
     for (button, game_line, title, done, reply) in rows {

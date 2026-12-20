@@ -37,7 +37,7 @@ fn the_waitlist_reads_the_guild_info_when_a_slot_can_open() {
         ),
         (
             "a kick",
-            line("[VIP] Alex was kicked from the guild by [MVP+] KRISTIAAAAAAAAAN!"),
+            line("[VIP] Alex was kicked from the guild by [MVP+] TIDEWATERRRRRRRR!"),
             Duration::ZERO,
             true,
         ),
