@@ -20,7 +20,7 @@ pub enum ServerMemberRead {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServerMember {
-    pub member: NonZeroU64,
+    pub discord: NonZeroU64,
     pub username: String,
     // The account's display name and the nickname on the server, where they are set.
     pub display_name: Option<String>,
@@ -66,7 +66,7 @@ impl Suggestion<'_> {
     pub(super) fn proof(&self) -> Option<NonZeroU64> {
         match self.candidates.as_slice() {
             [only] if self.shared.is_empty() && only.source == Source::Profile => {
-                Some(only.member.member)
+                Some(only.member.discord)
             }
             _ => None,
         }
@@ -117,7 +117,7 @@ fn whole_word(name: &str, text: &str) -> bool {
 }
 
 // A server member's names in the forms that the rules compare, made once for all players.
-struct Compared<'a> {
+struct MemberNames<'a> {
     member: &'a ServerMember,
     username: String,
     // The display name and the nickname.
@@ -126,11 +126,11 @@ struct Compared<'a> {
     squashed: Vec<String>,
 }
 
-impl<'a> Compared<'a> {
+impl<'a> MemberNames<'a> {
     fn new(member: &'a ServerMember) -> Self {
         let names = [&member.nickname, &member.display_name];
         let other_names = names.iter().filter_map(|name| name.as_deref());
-        Compared {
+        MemberNames {
             member,
             username: member.username.to_lowercase(),
             other_names: other_names.clone().map(str::to_lowercase).collect(),
@@ -175,10 +175,10 @@ impl Core {
     pub(super) fn link_suggestions<'a>(&self, server: &'a [ServerMember]) -> Vec<Suggestion<'a>> {
         let linked: HashSet<NonZeroU64> =
             self.links.all().iter().map(|link| link.discord).collect();
-        let free: Vec<Compared> = server
+        let free: Vec<MemberNames> = server
             .iter()
-            .filter(|member| !linked.contains(&member.member))
-            .map(Compared::new)
+            .filter(|member| !linked.contains(&member.discord))
+            .map(MemberNames::new)
             .collect();
         let mut suggestions: Vec<Suggestion> = self
             .unlinked_members()
@@ -210,14 +210,14 @@ impl Core {
         for suggestion in &suggestions {
             for candidate in &suggestion.candidates {
                 by_member
-                    .entry(candidate.member.member)
+                    .entry(candidate.member.discord)
                     .or_default()
                     .push(suggestion.uuid);
             }
         }
         for suggestion in &mut suggestions {
             for candidate in &suggestion.candidates {
-                let others = &by_member[&candidate.member.member];
+                let others = &by_member[&candidate.member.discord];
                 for &other in others {
                     if other != suggestion.uuid && !suggestion.shared.contains(&other) {
                         suggestion.shared.push(other);

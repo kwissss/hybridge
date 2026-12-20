@@ -5,7 +5,7 @@ use super::answer_style::plural;
 use super::commands::{self, Level};
 use super::components::{Paging, Parts};
 use super::disabled::notice;
-use super::link_review::Review;
+use super::link_review::LinkReview;
 use super::link_suggestions::{ServerMember, ServerMemberRead, Source, Suggestion};
 use super::member_list::ListWanted;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
@@ -53,7 +53,7 @@ pub(super) enum Shows {
     List,
     // The links that Link N suggested makes once confirmed.
     Preview(Vec<Link>),
-    Review(Review),
+    Review(LinkReview),
     // How many links the review or the preview made, and how many members the review skipped.
     Summary {
         linked: usize,
@@ -76,7 +76,7 @@ fn button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelBu
     page_button(panel, Area::LinkMembers, action, label, style)
 }
 
-fn turns(paging: &Paging, panel: NonZeroU64) -> Vec<PanelButton> {
+fn paging_buttons(paging: &Paging, panel: NonZeroU64) -> Vec<PanelButton> {
     match paging.buttons(panel, Area::LinkMembers) {
         Some(Block::Buttons(buttons)) => buttons,
         _ => Vec::new(),
@@ -236,7 +236,7 @@ impl Core {
                     [] => format!("{player} · no suggestion"),
                     [only] => format!(
                         "{player} → <@{}> · {}",
-                        only.member.member,
+                        only.member.discord,
                         match only.source {
                             Source::Profile => "Hypixel profile",
                             Source::ProfileName => "display name on Hypixel profile",
@@ -264,13 +264,13 @@ impl Core {
         match &view.shows {
             Shows::List => {
                 let rows = self.suggestion_rows(&self.link_suggestions(view.server()));
-                turns(
+                paging_buttons(
                     &Paging::new(rows.iter().map(|row| row.len() + 1), view.page),
                     panel,
                 )
             }
             Shows::Preview(links) => {
-                let mut buttons = turns(&preview_rows(self, links, view.page).1, panel);
+                let mut buttons = paging_buttons(&preview_rows(self, links, view.page).1, panel);
                 let label = format!("Link {}", plural(links.len() as u64, "member"));
                 buttons.push(button(panel, "confirm", &label, Style::Success));
                 buttons

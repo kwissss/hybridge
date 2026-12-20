@@ -12,7 +12,7 @@ use super::{Action, Card, CardHead, Core, Link, PlayerUuid, head};
 
 // One card for each unlinked guild member, in the order of the list when the review started.
 #[derive(Default)]
-pub(super) struct Review {
+pub(super) struct LinkReview {
     players: Vec<PlayerUuid>,
     at: usize,
     // The member picked in the menu for the shown player, in place of the suggestion.
@@ -42,7 +42,6 @@ fn member_line(member: &ServerMember) -> String {
 }
 
 impl Core {
-    // The review starts at the picked member, or at the first.
     pub(super) fn start_review(&mut self, panel: NonZeroU64, start: Option<PlayerUuid>) {
         let players = self.unlinked_members();
         let at = start
@@ -51,29 +50,28 @@ impl Core {
         if players.is_empty() {
             return;
         }
-        let review = Review {
+        let review = LinkReview {
             players,
             at,
-            ..Review::default()
+            ..LinkReview::default()
         };
         self.link_show(panel, Shows::Review(review));
     }
 
-    fn review_mut(&mut self, panel: NonZeroU64) -> Option<&mut Review> {
+    fn review_mut(&mut self, panel: NonZeroU64) -> Option<&mut LinkReview> {
         match &mut self.link_view_mut(panel)?.shows {
             Shows::Review(review) => Some(review),
             _ => None,
         }
     }
 
-    // The member that Link links: the pick, or the one suggestion.
-    fn review_target(&self, view: &LinkMembersView, review: &Review) -> Option<NonZeroU64> {
+    fn review_target(&self, view: &LinkMembersView, review: &LinkReview) -> Option<NonZeroU64> {
         let uuid = *review.players.get(review.at)?;
         review.pick.or_else(|| {
             let suggestions = self.link_suggestions(view.server());
             let suggestion = suggestions.iter().find(|s| s.uuid == uuid)?;
             match suggestion.candidates.as_slice() {
-                [only] => Some(only.member.member),
+                [only] => Some(only.member.discord),
                 _ => None,
             }
         })
@@ -83,7 +81,7 @@ impl Core {
         &self,
         panel: NonZeroU64,
         view: &LinkMembersView,
-        review: &Review,
+        review: &LinkReview,
     ) -> Vec<Block> {
         let Some(&uuid) = review.players.get(review.at) else {
             return Vec::new();
@@ -115,7 +113,7 @@ impl Core {
         let candidates: &[Candidate] = suggestion.map_or(&[], |s| s.candidates.as_slice());
         let picked = review.pick.is_some() || !candidates.is_empty();
         match (review.pick, candidates) {
-            (Some(pick), _) => blocks.push(match server.iter().find(|m| m.member == pick) {
+            (Some(pick), _) => blocks.push(match server.iter().find(|m| m.discord == pick) {
                 Some(member) => Block::Header {
                     text: format!("Picked: {}", member_line(member)),
                     avatar: Some(member.avatar.clone()),
@@ -177,7 +175,7 @@ impl Core {
         &self,
         panel: NonZeroU64,
         view: &LinkMembersView,
-        review: &Review,
+        review: &LinkReview,
     ) -> Vec<PanelButton> {
         let button = |action: &str, label: &str, style| {
             page_button(panel, Area::LinkMembers, action, label, style)

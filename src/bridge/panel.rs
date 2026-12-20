@@ -178,7 +178,6 @@ impl Core {
         }
     }
 
-    // A page opens for its level, or for a role that has the page's command.
     pub(super) fn opens(&self, area: Area, level: Level, roles: &[NonZeroU64]) -> bool {
         level >= area.page().level
             || (area.page().command)

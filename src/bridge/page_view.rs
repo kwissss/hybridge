@@ -21,14 +21,14 @@ macro_rules! views {
         pub(super) enum PageView {
             $($area($view),)*
             // A page that keeps no view state.
-            None,
+            Stateless,
         }
 
         impl PageView {
             pub(super) fn fresh(area: Area) -> PageView {
                 match area {
                     $(Area::$area => PageView::$area($view::default()),)*
-                    _ => PageView::None,
+                    _ => PageView::Stateless,
                 }
             }
         }

@@ -14,7 +14,7 @@ pub(super) fn server_member(
     nickname: Option<&str>,
 ) -> ServerMember {
     ServerMember {
-        member: id(member),
+        discord: id(member),
         username: username.into(),
         display_name: display_name.map(String::from),
         nickname: nickname.map(String::from),
