@@ -3,7 +3,7 @@ use super::*;
 use crate::bridge::tests::player_uuid;
 use crate::bridge::{
     Ban, DailyLimit, Departure, Invite, JoinDate, LimitUse, MessageRef, PendingApproval, RankRule,
-    Refusal, RolePermissions,
+    Refusal, RolePermissions, WaitingRemovals,
 };
 
 fn uuid(n: u64) -> PlayerUuid {
@@ -29,6 +29,7 @@ fn renumber(folder: &Folder) {
         "approvals",
         "role_commands",
         "given_join_roles",
+        "waiting_role_removals",
         "rank_rules",
         "invites",
     ] {
@@ -108,6 +109,13 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
         rank_ceiling: None,
     }];
     let given = vec![(uuid(2), member(1)), (uuid(1), member(1))];
+    let waiting = WaitingRemovals {
+        dropped: vec![member(2), member(1)],
+        members: vec![
+            (member(2), vec![member(2), member(1)]),
+            (member(1), vec![member(1)]),
+        ],
+    };
     let rules: Vec<RankRule> = ["Member", "Elite"]
         .map(|rank| RankRule {
             rank: rank.into(),
@@ -138,6 +146,7 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
         Part::PendingApprovals(approvals.clone()),
         Part::RolePermissions(roles.clone()),
         Part::GivenJoinRoles(given.clone()),
+        Part::WaitingRoleRemovals(waiting.clone()),
         Part::RankRules(rules.clone()),
         Part::Invites(invites.clone()),
     ] {
@@ -157,6 +166,7 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
     assert_eq!(kept.pending_approvals, approvals);
     assert_eq!(kept.role_permissions, roles);
     assert_eq!(kept.given_join_roles, given);
+    assert_eq!(kept.waiting_role_removals, waiting);
     assert_eq!(kept.rank_rules, rules);
     assert_eq!(kept.invites, invites);
 }

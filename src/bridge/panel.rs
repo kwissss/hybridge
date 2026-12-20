@@ -99,6 +99,10 @@ impl Panels {
     }
 
     // The view state of the page in each panel that shows it.
+    pub(super) fn views<V: View>(&self) -> impl Iterator<Item = &V> {
+        self.open.values().filter_map(|open| V::of(&open.view))
+    }
+
     pub(super) fn views_mut<V: View>(&mut self) -> impl Iterator<Item = &mut V> {
         self.open
             .values_mut()
@@ -446,9 +450,5 @@ impl Core {
             }
         }
         actions
-    }
-
-    pub(super) fn panel_shows(&self, area: Area) -> bool {
-        self.panels.open.values().any(|open| open.area == area)
     }
 }

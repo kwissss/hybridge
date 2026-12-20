@@ -64,8 +64,10 @@ fn answer(member: u64, outcome: SyncOutcome) -> Event {
 }
 
 // The admin sets a new verified role on the Role sync page, which starts a sync run.
+// Role removals that wait for the next sync go only once Discord sent the bot's access.
 fn new_verified_role() -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(three_links());
+    core.handle(super::roles::manage_roles(true), now);
     open(&mut core, now);
     core.handle(panel_press("area:roles", &[], "b0"), now);
     let actions = core.handle(

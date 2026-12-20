@@ -1,6 +1,7 @@
 use super::joining_page::private_text;
 use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed};
 use super::panel::{linked_pages, member_press, panel_of, panel_press, text};
+use super::panel_redraws::other;
 use super::player_directory::guild_with;
 use super::purge::{LONG_AGO, buttons};
 use super::setting_entries::audits;
@@ -99,6 +100,15 @@ fn condition_menu(panel: &Panel) -> Vec<&str> {
             _ => Vec::new(),
         })
         .collect()
+}
+
+// The second panel's form with these values.
+fn other_form(control: &str, values: &[&str], token: &str) -> Event {
+    let Event::Press(mut press) = other(control, token) else {
+        unreachable!()
+    };
+    press.values = values.iter().map(|&value| value.into()).collect();
+    Event::Press(press)
 }
 
 pub(super) fn preview(core: &mut Core, now: Instant) -> String {
@@ -326,6 +336,82 @@ fn a_rank_that_becomes_the_start_drops_its_conditions_on_save() {
     assert!(
         confirmed.contains(&Action::Save(Part::RankRules(rules))),
         "{confirmed:?}"
+    );
+}
+
+// Each panel keeps its own draft, so a second admin who opens the page leaves the first one's
+// edits alone.
+#[test]
+fn a_second_panel_on_the_page_leaves_the_first_panels_draft_alone() {
+    let (mut core, now, _) = opened((settings(), members(Vec::new())));
+    core.handle(panel_press("auto_ranks:choose:Member", &[], "b1"), now);
+    core.handle(panel_press("auto_ranks:choose:Elite", &[], "b2"), now);
+    core.handle(
+        panel_press(
+            "auto_ranks:conditions:Elite",
+            &["50000", "off", "off"],
+            "b3",
+        ),
+        now,
+    );
+    let other_page = text(panel_of(&core.handle(other("open:auto_ranks", "c1"), now)));
+    assert!(
+        other_page
+            .ends_with("Press a rank to add it. Each rank above the start needs a condition."),
+        "{other_page}"
+    );
+    let saved = preview(&mut core, now);
+    assert!(saved.ends_with("Alex · Member → Elite"), "{saved}");
+    let confirmed = core.handle(panel_press("auto_ranks:confirm", &[], "b4"), now);
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), None, None),
+    ];
+    assert!(
+        confirmed.contains(&Action::Save(Part::RankRules(rules))),
+        "{confirmed:?}"
+    );
+}
+
+#[test]
+fn confirm_refuses_once_another_panel_changed_the_rules_since_the_draft_started() {
+    let (mut core, now, _) = opened((settings(), members(Vec::new())));
+    core.handle(other("open:auto_ranks", "c1"), now);
+    core.handle(panel_press("auto_ranks:choose:Member", &[], "b1"), now);
+    core.handle(panel_press("auto_ranks:choose:Elite", &[], "b2"), now);
+    core.handle(
+        panel_press(
+            "auto_ranks:conditions:Elite",
+            &["50000", "off", "off"],
+            "b3",
+        ),
+        now,
+    );
+    preview(&mut core, now);
+    core.handle(other("auto_ranks:choose:Member", "c2"), now);
+    core.handle(other("auto_ranks:choose:Officer", "c3"), now);
+    core.handle(
+        other_form("auto_ranks:conditions:Officer", &["off", "30", "off"], "c4"),
+        now,
+    );
+    core.handle(other("auto_ranks:save", "c5"), now);
+    let theirs = core.handle(other("auto_ranks:confirm", "c6"), now);
+    assert!(
+        theirs
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::RankRules(_)))),
+        "{theirs:?}"
+    );
+    let refused = core.handle(panel_press("auto_ranks:confirm", &[], "b4"), now);
+    assert_eq!(
+        private_text(&refused),
+        "The rules changed since you opened this page. Open it again."
+    );
+    assert!(
+        !refused
+            .iter()
+            .any(|action| matches!(action, Action::Save(_) | Action::RecordChange(_))),
+        "{refused:?}"
     );
 }
 

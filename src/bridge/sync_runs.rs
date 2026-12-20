@@ -154,21 +154,23 @@ impl Core {
     }
 
     // The roles that the run would drop wait for the next sync, as the members not reached do.
-    fn stop_sync_run(&mut self) {
+    fn stop_sync_run(&mut self) -> Vec<Action> {
         let Some(run) = self.role_sync.run.as_mut().filter(|run| run.running()) else {
-            return;
+            return vec![];
         };
         run.stopped = true;
         run.not_reached += run.to_sync.len();
         let not_reached: Vec<NonZeroU64> = run.to_sync.drain(..).collect();
         if !run.dropped.is_empty() {
             let dropped = run.dropped.clone();
-            self.role_sync.waiting_removals.extend(
+            self.role_sync.waiting.members.extend(
                 not_reached
                     .into_iter()
                     .map(|member| (member, dropped.clone())),
             );
+            return vec![self.save_waiting_removals()];
         }
+        vec![]
     }
 
     fn sync_run_ended(&mut self) -> Vec<Action> {
@@ -299,7 +301,7 @@ impl Core {
 
     pub(super) fn sync_run_control(&mut self, action: &str) -> Answer {
         if action == "stop" {
-            self.stop_sync_run();
+            return Answer::Redraw(self.stop_sync_run());
         }
         Answer::Redraw(vec![])
     }

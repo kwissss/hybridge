@@ -207,6 +207,7 @@ pub use posts::{Post, PostTag};
 use rank_limits::RankWaits;
 use requester::{CommandAnswer, Requester};
 use roles::RoleSync;
+pub use roles::WaitingRemovals;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
@@ -320,6 +321,7 @@ impl Core {
             player_names,
             role_permissions,
             given_join_roles,
+            waiting_role_removals,
             rank_rules,
             last_rank_run,
             invites,
@@ -336,7 +338,7 @@ impl Core {
             auto_links: AutoLinks::new(link_notices, link_refusals),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
-            role_sync: RoleSync::new(given_join_roles),
+            role_sync: RoleSync::new(given_join_roles, waiting_role_removals),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             // The variable's server leaves the kept one as it is.

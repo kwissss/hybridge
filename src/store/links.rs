@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 use rusqlite::params;
 
 use super::{ReadError, Store, discord_id, player_uuid, sql_id, unix};
-use crate::bridge::{Invite, Link, PlayerUuid, Rank, Refusal};
+use crate::bridge::{Invite, Link, PlayerUuid, Rank, Refusal, WaitingRemovals};
 
 impl Store {
     pub(super) fn links(&self) -> Result<Vec<Link>, ReadError> {
@@ -153,6 +153,61 @@ impl Store {
             )?;
             for (place, (uuid, role)) in (0_i64..).zip(given) {
                 insert.execute(params![uuid, sql_id(*role), place])?;
+            }
+            Ok(())
+        })
+    }
+
+    // A row without a member is a role that the bridge no longer manages.
+    pub(super) fn waiting_role_removals(&self) -> Result<WaitingRemovals, ReadError> {
+        let rows = self.rows(
+            "the waiting role removals",
+            "SELECT member, role FROM waiting_role_removals ORDER BY place",
+            [],
+            |row| {
+                let role = discord_id(row.get(1)?);
+                Ok(match row.get::<_, Option<i64>>(0)? {
+                    None => role.map(|role| (None, role)),
+                    Some(member) => discord_id(member)
+                        .zip(role)
+                        .map(|(member, role)| (Some(member), role)),
+                })
+            },
+        )?;
+        let mut waiting = WaitingRemovals::default();
+        for (member, role) in rows {
+            let roles = match member {
+                None => &mut waiting.dropped,
+                Some(member) => match waiting.members.iter().position(|(m, _)| *m == member) {
+                    Some(at) => &mut waiting.members[at].1,
+                    None => {
+                        waiting.members.push((member, Vec::new()));
+                        &mut waiting.members.last_mut().unwrap().1
+                    }
+                },
+            };
+            if !roles.contains(&role) {
+                roles.push(role);
+            }
+        }
+        Ok(waiting)
+    }
+
+    pub(super) fn save_waiting_role_removals(
+        &self,
+        waiting: &WaitingRemovals,
+    ) -> rusqlite::Result<()> {
+        let dropped = waiting.dropped.iter().map(|&role| (None, role));
+        let members = (waiting.members.iter())
+            .flat_map(|(member, roles)| roles.iter().map(|&role| (Some(*member), role)));
+        let rows: Vec<(Option<NonZeroU64>, NonZeroU64)> = dropped.chain(members).collect();
+        self.write("the waiting role removals", |transaction| {
+            transaction.execute("DELETE FROM waiting_role_removals", [])?;
+            let mut insert = transaction.prepare(
+                "INSERT INTO waiting_role_removals (member, role, place) VALUES (?1, ?2, ?3)",
+            )?;
+            for (place, (member, role)) in (0_i64..).zip(rows) {
+                insert.execute(params![member.map(sql_id), sql_id(role), place])?;
             }
             Ok(())
         })
