@@ -264,3 +264,44 @@ fn a_damaged_database_stops_the_start() {
          backup"
     );
 }
+
+fn application_id(folder: &Folder) -> i64 {
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .query_row("PRAGMA application_id", [], |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn a_new_database_is_marked_as_hybridge() {
+    let folder = Folder::new("application-id");
+    drop(Store::open(&folder.database()).unwrap());
+    // "HYBR" in ASCII.
+    assert_eq!(application_id(&folder), 0x4859_4252);
+    drop(Store::open(&folder.database()).unwrap());
+}
+
+#[test]
+fn a_database_of_another_program_stops_the_start() {
+    let folder = Folder::new("foreign");
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .execute_batch("PRAGMA application_id = 1234; CREATE TABLE notes (text TEXT)")
+        .unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a database of another program opened");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert_eq!(
+        err.to_string(),
+        "/config/hybridge.db belongs to another program, whose application ID is 1234. Move it \
+         away, and Hybridge makes a new one"
+    );
+    assert_eq!(application_id(&folder), 1234);
+    let connection = Connection::open(folder.database()).unwrap();
+    let tables: i64 = connection
+        .query_row("SELECT count(*) FROM sqlite_schema", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(tables, 1);
+}

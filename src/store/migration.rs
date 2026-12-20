@@ -16,6 +16,7 @@ pub enum OpenError {
         version: usize,
         err: Box<dyn std::error::Error + Send + Sync>,
     },
+    Foreign(i64),
     Damaged(String),
     Sqlite(rusqlite::Error),
     File(std::io::Error),
@@ -33,6 +34,11 @@ impl std::fmt::Display for OpenError {
                 f,
                 "cannot copy {DATABASE} to {DATABASE}.v{version}.bak before its schema changes, \
                  so Hybridge did not change it: {err}"
+            ),
+            OpenError::Foreign(found) => write!(
+                f,
+                "{DATABASE} belongs to another program, whose application ID is {found}. Move it \
+                 away, and Hybridge makes a new one"
             ),
             OpenError::Damaged(found) => write!(
                 f,
@@ -52,7 +58,14 @@ impl From<rusqlite::Error> for OpenError {
     }
 }
 
+// "HYBR" in ASCII, which the starting schema sets. A new file has 0.
+const APPLICATION_ID: i64 = 0x4859_4252;
+
 pub(super) fn migrate(connection: &mut Connection, path: &Path) -> Result<(), OpenError> {
+    let id: i64 = connection.query_row("PRAGMA application_id", [], |row| row.get(0))?;
+    if id != 0 && id != APPLICATION_ID {
+        return Err(OpenError::Foreign(id));
+    }
     let found: usize = connection
         .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
         .map(|version| usize::try_from(version).unwrap_or(usize::MAX))?;
