@@ -130,7 +130,7 @@ use std::time::SystemTime;
 
 use crate::config::Source;
 use action_filters::{
-    posted, sends, sends_over_time, tag_of, untagged, untagged_post, without_alerts,
+    posted, sends, sends_over_time, tag_of, untagged, untagged_post, without_alerts, without_ends,
     without_last_seen, without_saves, without_sends,
 };
 use discord_inputs::{

@@ -14,7 +14,10 @@ fn failed() -> Event {
 #[test]
 fn failing_writes_alert_once() {
     let (mut core, now) = ready_core();
-    assert_eq!(core.handle(failed(), now), [alert(FAILING, RED)]);
+    assert_eq!(
+        core.handle(failed(), now),
+        [alert("database_failing", FAILING, RED)]
+    );
     assert_eq!(core.handle(failed(), now), []);
 }
 
@@ -24,10 +27,13 @@ fn a_write_that_works_again_ends_the_alert() {
     core.handle(failed(), now);
     assert_eq!(
         core.handle(Event::Written(Ok(())), now),
-        [alert(WORKING, GREEN)]
+        [alert("database_works", WORKING, GREEN)]
     );
     assert_eq!(core.handle(Event::Written(Ok(())), now), []);
-    assert_eq!(core.handle(failed(), now), [alert(FAILING, RED)]);
+    assert_eq!(
+        core.handle(failed(), now),
+        [alert("database_failing", FAILING, RED)]
+    );
 }
 
 #[test]

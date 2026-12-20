@@ -356,6 +356,7 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         Action::SetReadiness(_)
         | Action::SendInGame(_)
         | Action::SentFromQueue { .. }
+        | Action::InFlightEnded { .. }
         | Action::PrepareWebhook(_)
         | Action::AddReaction { .. }
         | Action::RemoveReaction { .. }

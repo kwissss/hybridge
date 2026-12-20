@@ -239,7 +239,7 @@ fn the_member_ends_the_notice_early() {
         ]
     );
     assert_eq!(
-        core.handle(member_slash("back", &[""]), now + Duration::from_secs(10)),
+        without_ends(core.handle(member_slash("back", &[""]), now + Duration::from_secs(10))),
         [refused(
             "Back",
             "You have no inactivity notice. Set one with the inactivity command before you go away."

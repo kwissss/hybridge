@@ -27,7 +27,7 @@ fn given(roles: &[u64]) -> Action {
 fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
     let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
     assert_eq!(
-        read_members(&mut core, now),
+        without_ends(read_members(&mut core, now)),
         [
             account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER, EVENTS, JOIN], &[PLAIN]),
@@ -63,7 +63,7 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
     let steve = STEVE;
     let (mut core, now) = connected_core_with(join_role_settings(vec![(steve, role(EVENTS))]));
     assert_eq!(
-        read_members(&mut core, now),
+        without_ends(read_members(&mut core, now)),
         [
             account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]),

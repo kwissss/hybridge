@@ -15,7 +15,7 @@ const DISCORD_ALERT_DELAY: Duration = Duration::from_secs(30);
 // What admins and members learn about a change in the connections.
 #[derive(Default)]
 pub(super) struct Transition {
-    alert: Option<Card>,
+    alert: Option<Action>,
     readiness: Option<bool>,
     notice: Option<(&'static str, u32)>,
 }
@@ -103,24 +103,30 @@ impl Connections {
         let mut transition = Transition::default();
         if first {
             if self.came_up.len() == 2 {
-                transition.alert = Some(back_online(account));
+                transition.alert = Some(Action::alert("back_online", back_online(account)));
             }
         } else if !quiet {
-            transition.alert = Some(if up {
+            let (kind, card) = if up {
                 let text = match (side, account) {
                     (Side::Minecraft, Some(account)) => {
                         format!("Connected to {name} as {account}.")
                     }
                     _ => format!("Connected to {name}."),
                 };
-                alert(text, GREEN)
+                ("connected", alert(text, GREEN))
             } else if planned && logout {
-                alert("Logging out of Hypixel after /logout.".into(), YELLOW)
+                let text = "Logging out of Hypixel after /logout.";
+                ("logging_out", alert(text.into(), YELLOW))
             } else if planned {
-                alert("Reconnecting to Hypixel after /reconnect.".into(), YELLOW)
+                let text = "Reconnecting to Hypixel after /reconnect.";
+                ("reconnecting", alert(text.into(), YELLOW))
             } else {
-                alert(format!("Disconnected from {name}."), RED)
-            });
+                (
+                    "disconnected",
+                    alert(format!("Disconnected from {name}."), RED),
+                )
+            };
+            transition.alert = Some(Action::alert(kind, card));
         }
         let ready = self.ready();
         if ready == was_ready {
@@ -160,7 +166,8 @@ impl Connections {
                 .is_some_and(|since| now.duration_since(since) >= DISCORD_ALERT_DELAY)
         {
             self.discord_down_alerted = true;
-            transition.alert = Some(alert("Disconnected from Discord.".into(), RED));
+            let card = alert("Disconnected from Discord.".into(), RED);
+            transition.alert = Some(Action::alert("disconnected", card));
         }
         transition
     }
@@ -197,7 +204,7 @@ impl Core {
             self.send_queue.push_first(&["limbo"]);
             self.check_slots(now);
         }
-        let mut actions: Vec<Action> = transition.alert.into_iter().map(Action::alert).collect();
+        let mut actions: Vec<Action> = transition.alert.into_iter().collect();
         actions.extend(transition.readiness.map(Action::SetReadiness));
         if let Some((text, color)) = transition.notice {
             actions.extend(self.notice(text, color));
@@ -214,7 +221,7 @@ impl Core {
         if let Some((text, color)) = transition.notice {
             actions.extend(self.notice(text, color));
         }
-        actions.extend(transition.alert.map(Action::alert));
+        actions.extend(transition.alert);
         actions
     }
 

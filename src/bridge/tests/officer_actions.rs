@@ -83,6 +83,7 @@ fn each_entry_point_gets_the_same_refusal_over_the_limit() {
                 },
                 audit(title, command, &text, RED),
                 alert(
+                    "daily_limit",
                     &format!("<@7> reached the daily limit of 0 {noun}, so {command} did not run."),
                     RED
                 ),
@@ -174,6 +175,7 @@ fn a_ban_over_the_limit_is_refused_when_a_second_officer_approves_it() {
             },
             audit("Ban", "/ban Alex spam", text, RED),
             alert(
+                "daily_limit",
                 "<@7> reached the daily limit of 1 ban, so /ban Alex spam did not run.",
                 RED
             ),

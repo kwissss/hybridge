@@ -392,7 +392,7 @@ fn a_timed_ban_ends_with_one_audit_entry() {
             core.handle(Event::Tick, now + Duration::from_secs(second)),
         ));
     }
-    assert_eq!(actions, ended(3602));
+    assert_eq!(without_ends(actions), ended(3602));
     // A ban that ended while the bridge was off ends at the start.
     let mut core = core_from(Kept {
         bans: vec![ban("spam", Some(wall(0) - Duration::from_secs(1)))],

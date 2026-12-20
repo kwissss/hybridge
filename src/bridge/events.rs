@@ -302,6 +302,11 @@ pub enum Action {
     SentFromQueue {
         queued: Instant,
     },
+    // A guild command in flight got its answer, failed, or ran out of time in this event. Its
+    // line went out in the event at this time, whose send the adapter links to.
+    InFlightEnded {
+        sent: Instant,
+    },
     // A card that answers one Discord message, as a Discord reply to it.
     Reply {
         channel: NonZeroU64,
@@ -321,6 +326,8 @@ pub enum Action {
     // Posted in the log channel, and logged. Without a log channel, only logged.
     Alert {
         channel: Option<NonZeroU64>,
+        // A fixed name of what the alert is about, such as `back_online`, for its span.
+        kind: &'static str,
         card: Card,
     },
     Audit {
@@ -439,9 +446,10 @@ pub enum AccountState {
 
 impl Action {
     // Core::handle addresses it to the log channel.
-    pub(super) fn alert(card: Card) -> Action {
+    pub(super) fn alert(kind: &'static str, card: Card) -> Action {
         Action::Alert {
             channel: None,
+            kind,
             card,
         }
     }

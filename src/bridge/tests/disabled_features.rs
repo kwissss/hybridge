@@ -115,7 +115,7 @@ const GATED: [Gated; 12] = [
         runs: |_, actions, _| {
             actions.iter().any(|action| matches!(
                 action,
-                Action::Alert { channel: Some(LOG_CHANNEL), card } if card.sections[0].starts_with("**Bridge status**\n")
+                Action::Alert { channel: Some(LOG_CHANNEL), card, .. } if card.sections[0].starts_with("**Bridge status**\n")
             ))
         },
     },

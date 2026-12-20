@@ -39,10 +39,11 @@ fn in_guild(start: impl Start) -> (Core, Instant, Vec<Action>) {
 }
 
 fn answer(core: &mut Core, lines: &[&str], now: Instant) -> Vec<Action> {
-    lines
+    let answered = lines
         .iter()
         .flat_map(|text| core.handle(line(text), now))
-        .collect()
+        .collect();
+    without_ends(answered)
 }
 
 pub(super) fn read_sent() -> Action {

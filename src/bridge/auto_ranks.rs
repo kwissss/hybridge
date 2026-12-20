@@ -288,7 +288,7 @@ impl Core {
                 "Automatic ranks skipped today's run. {rank} needs a condition. Set one on the \
                  Automatic ranks page."
             );
-            actions.push(Action::alert(alert(text, YELLOW)));
+            actions.push(Action::alert("auto_ranks_skipped", alert(text, YELLOW)));
             return actions;
         }
         let judgement = self.judge(&rules, now);
@@ -299,7 +299,7 @@ impl Core {
                 None => "Hypixel didn't send every SkyBlock level.",
             };
             let text = format!("Automatic ranks skipped today's run. {why}");
-            actions.push(Action::alert(alert(text, YELLOW)));
+            actions.push(Action::alert("auto_ranks_skipped", alert(text, YELLOW)));
             return actions;
         }
         for promotion in judgement.promotions {

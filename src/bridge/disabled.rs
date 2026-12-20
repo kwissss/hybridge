@@ -358,7 +358,7 @@ impl Core {
     fn start(&mut self, start: Start, before: &Settings, now: Instant) -> Vec<Action> {
         match start {
             Start::StatusCard if self.settings.log_channel().is_some() => {
-                vec![Action::alert(self.status_card())]
+                vec![Action::alert("bridge_status", self.status_card())]
             }
             Start::SignUp if self.waitlist_sign_up() != self.settings.waitlist_channel() => {
                 let actions = self.waitlist_moved(now);

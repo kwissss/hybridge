@@ -102,7 +102,11 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     let logged_out = core.handle(Event::Disconnected(Side::Minecraft), now);
     assert_eq!(
         logged_out[0],
-        alert("Logging out of Hypixel after /logout.", YELLOW)
+        alert(
+            "logging_out",
+            "Logging out of Hypixel after /logout.",
+            YELLOW
+        )
     );
     let link = "https://www.microsoft.com/link?otc=ABCD1234";
     let prompted = core.handle(Event::LoginPrompt(link.into()), now);

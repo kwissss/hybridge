@@ -42,10 +42,11 @@ fn reads(sent: &[Action]) -> bool {
 }
 
 fn answer(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Action> {
-    events
+    let answered = events
         .into_iter()
         .flat_map(|event| core.handle(event, now))
-        .collect()
+        .collect();
+    without_ends(answered)
 }
 
 // The member list showed the account in Lunar Foxes, and the guild info went out after the
