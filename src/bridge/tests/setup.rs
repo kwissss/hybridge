@@ -1,4 +1,4 @@
-use super::panel::{PANEL, click, input, open, panel_of};
+use super::panel::{PANEL, member_press, open, panel_of, panel_press};
 use super::*;
 
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
@@ -30,7 +30,7 @@ pub(super) fn top(panel: &Panel) -> String {
 
 fn officer_opens(core: &mut Core, now: Instant) -> Panel {
     panel_of(&core.handle(
-        input("open:overview", &[], &[OFFICER_ROLE], false, "t1"),
+        member_press("open:overview", &[], &[OFFICER_ROLE], false, "t1"),
         now,
     ))
     .clone()
@@ -113,7 +113,7 @@ fn log_in_answers_an_admin_with_the_link_and_code_only_they_see() {
     core.handle(Event::LoginPrompt(LINK.into()), now);
     open(&mut core, now);
     assert_eq!(
-        core.handle(click("login:account", &[], "b1"), now),
+        core.handle(panel_press("login:account", &[], "b1"), now),
         [Action::Respond {
             interaction: Interaction {
                 id: NonZeroU64::new(901).unwrap(),
@@ -145,7 +145,7 @@ fn log_in_refuses_an_officer_or_a_member_without_the_link() {
     let control = format!("cfg:{PANEL}:login:account");
     for roles in [&[OFFICER_ROLE][..], &[]] {
         assert_eq!(
-            core.handle(input(&control, &[], roles, false, "b1"), now),
+            core.handle(member_press(&control, &[], roles, false, "b1"), now),
             [Action::Respond {
                 interaction: Interaction {
                     id: NonZeroU64::new(901).unwrap(),
@@ -193,7 +193,10 @@ fn an_open_panel_redraws_on_the_first_link_and_on_the_login() {
 fn a_fresh_install_shows_every_step_as_not_done() {
     let mut core = core_from(Settings::default());
     // A fresh install has no admin roles, so Manage Server opens the panel.
-    let opened = core.handle(input("open:overview", &[], &[], true, "t1"), Instant::now());
+    let opened = core.handle(
+        member_press("open:overview", &[], &[], true, "t1"),
+        Instant::now(),
+    );
     assert_eq!(
         top(panel_of(&opened)),
         "## Hybridge settings\n\
@@ -368,7 +371,7 @@ fn an_open_overview_shows_the_guild_once_the_member_list_names_it() {
 fn setting_the_log_channel_posts_one_status_card_there() {
     let (mut core, now) = ranked_core_with((settings().with_log_channel(None), ranked_kept()));
     open(&mut core, now);
-    let actions = core.handle(click("set:discord.log_channel", &["555"], "b1"), now);
+    let actions = core.handle(panel_press("set:discord.log_channel", &["555"], "b1"), now);
     assert_eq!(
         alerts(&actions),
         [&Action::Alert {
@@ -390,7 +393,7 @@ fn setting_the_log_channel_posts_one_status_card_there() {
             },
         }]
     );
-    let cleared = core.handle(click("set:discord.log_channel", &[], "b2"), now);
+    let cleared = core.handle(panel_press("set:discord.log_channel", &[], "b2"), now);
     assert_eq!(alerts(&cleared), Vec::<&Action>::new());
 }
 
@@ -401,7 +404,7 @@ fn the_status_card_says_guild_chat_is_off_without_a_guild_channel() {
         ranked_kept(),
     ));
     open(&mut core, now);
-    let actions = core.handle(click("set:discord.log_channel", &["555"], "b1"), now);
+    let actions = core.handle(panel_press("set:discord.log_channel", &["555"], "b1"), now);
     let [Action::Alert { card, .. }] = alerts(&actions)[..] else {
         panic!("{actions:?}");
     };
@@ -425,7 +428,7 @@ fn the_status_card_names_the_current_problems() {
         now,
     );
     open(&mut core, now);
-    let actions = core.handle(click("set:discord.log_channel", &["555"], "b1"), now);
+    let actions = core.handle(panel_press("set:discord.log_channel", &["555"], "b1"), now);
     assert_eq!(
         alerts(&actions),
         [&Action::Alert {

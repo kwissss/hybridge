@@ -1,5 +1,5 @@
 use super::auto_links::id;
-use super::panel::{click, input, panel_of, text};
+use super::panel::{member_press, panel_of, panel_press, text};
 use super::waitlist::{EMPTY, SIGN_UP_CHANNEL, sign_up};
 use super::*;
 
@@ -18,7 +18,7 @@ pub(super) fn channels(access: &[(u64, bool)]) -> Event {
 
 pub(super) fn page(core: &mut Core, area: &str, now: Instant) -> String {
     let opened = core.handle(
-        input(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t9"),
+        member_press(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t9"),
         now,
     );
     let shown = text(panel_of(&opened));
@@ -33,10 +33,13 @@ pub(super) fn page(core: &mut Core, area: &str, now: Instant) -> String {
 fn a_waitlist_channel_without_access_shows_disabled_and_opens_once_the_bot_can_post() {
     let (mut core, now) = ready_core();
     core.handle(channels(&[(SIGN_UP_CHANNEL, false)]), now);
-    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
+    core.handle(
+        member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
     let channel = SIGN_UP_CHANNEL.to_string();
     let actions = core.handle(
-        click("set:joining.waitlist_channel", &[&channel], "b1"),
+        panel_press("set:joining.waitlist_channel", &[&channel], "b1"),
         now,
     );
     assert!(
@@ -68,7 +71,7 @@ fn a_page_with_a_disabled_feature_turns_yellow() {
     core.handle(channels(&[(SIGN_UP_CHANNEL, false)]), now);
     let open = |core: &mut Core, area: &str| {
         let opened = core.handle(
-            input(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t9"),
+            member_press(&format!("open:{area}"), &[], &[ADMIN_ROLE], false, "t9"),
             now,
         );
         panel_of(&opened).clone()

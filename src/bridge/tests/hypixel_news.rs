@@ -298,7 +298,7 @@ fn a_new_version_older_than_a_day_is_only_stored() {
 fn the_news_page_says_what_each_setting_does_beside_its_value() {
     let (mut core, now) = news_core(Kept::default());
     let opened = core.handle(
-        super::panel::input("open:news", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::member_press("open:news", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     let panel = super::panel::panel_of(&opened);

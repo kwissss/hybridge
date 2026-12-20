@@ -1,6 +1,6 @@
 use super::auto_ranks::{members, opened, opened_with, rule};
 use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, feed, list_of, listed};
-use super::panel::{input, panel_of, text};
+use super::panel::{member_press, panel_of, text};
 use super::purge::buttons;
 use super::*;
 
@@ -39,7 +39,7 @@ fn assert_closed(panel: &Panel, ladder: &str) {
 
 fn admin_opens(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(
-        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     )
 }

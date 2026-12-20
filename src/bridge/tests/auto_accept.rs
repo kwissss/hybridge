@@ -310,7 +310,7 @@ const PROBLEM: &str =
 
 fn joining_page(core: &mut Core, now: Instant) -> String {
     let opened = core.handle(
-        super::panel::input("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     let panel = opened.iter().find_map(|action| match action {
@@ -352,7 +352,10 @@ fn auto_accept_refused_for_a_permission_stops_until_checked_again() {
         )]
     );
     assert!(joining_page(&mut core, later).contains(DISABLED));
-    let checked = core.handle(super::panel::click("check_again:joining", &[], "b1"), later);
+    let checked = core.handle(
+        super::panel::panel_press("check_again:joining", &[], "b1"),
+        later,
+    );
     assert!(
         !super::panel::text(super::panel::panel_of(&checked)).contains("Disabled"),
         "{checked:?}"

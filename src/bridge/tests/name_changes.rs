@@ -1,6 +1,6 @@
 use super::auto_links::{MOJANG_STEVE, link};
 use super::members_page::officer_opens;
-use super::panel::{input, panel_of, text};
+use super::panel::{member_press, panel_of, text};
 use super::*;
 
 const MEMBER: u64 = 7;
@@ -232,13 +232,16 @@ fn a_renamed_players_ban_shows_the_new_name() {
         "{actions:?}"
     );
     core.handle(Event::Connected(Side::Discord), now);
-    let page = core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "t1"), now);
+    let page = core.handle(
+        member_press("open:bans", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    );
     let shown = text(panel_of(&page));
     assert!(shown.contains("**Steve** · no end"), "{shown}");
     assert!(!shown.contains("OldSteve"), "{shown}");
     officer_opens(&mut core, now);
     let picked = core.handle(
-        input(
+        member_press(
             "cfg:900:members:card",
             &[STEVE.as_str()],
             &[OFFICER_ROLE],

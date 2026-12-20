@@ -132,7 +132,7 @@ fn a_stored_name_needs_no_mojang_request() {
         ..Kept::default()
     });
     let opened = core.handle(
-        super::panel::input("open:members", &[], &[OFFICER_ROLE], false, "t1"),
+        super::panel::member_press("open:members", &[], &[OFFICER_ROLE], false, "t1"),
         now,
     );
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
@@ -195,12 +195,12 @@ fn mojang_requests_go_out_five_at_a_time_and_a_waiting_member_goes_first() {
 fn a_card_carries_the_uuid_that_the_bridge_knows() {
     let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_700_000_000)]));
     let actions = core.handle(
-        super::panel::input("open:members", &[], &[OFFICER_ROLE], false, "t1"),
+        super::panel::member_press("open:members", &[], &[OFFICER_ROLE], false, "t1"),
         now,
     );
     sends_over_time(&mut core, actions, now);
     let picked = core.handle(
-        super::panel::input(
+        super::panel::member_press(
             "cfg:900:members:card",
             &[STEVE.as_str()],
             &[OFFICER_ROLE],
@@ -258,7 +258,7 @@ fn without_key(kept: Kept) -> (Settings, Kept) {
 
 fn bans_page(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(
-        super::panel::input("open:bans", &[], &[OFFICER_ROLE], false, "t1"),
+        super::panel::member_press("open:bans", &[], &[OFFICER_ROLE], false, "t1"),
         now,
     )
 }

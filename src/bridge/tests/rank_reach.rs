@@ -3,7 +3,7 @@ use super::auto_ranks::{members, opened_with, preview, rule};
 use super::joining_page::private_text;
 use super::member_list::read_list as read_member_list;
 use super::members_page::{list_of, listed};
-use super::panel::{click, open, panel_of, text};
+use super::panel::{open, panel_of, panel_press, text};
 use super::purge::{admin_opens, review, stay};
 use super::rank_limits::slash_as;
 use super::rank_picker::{rank_buttons, ranks_read_from};
@@ -43,7 +43,7 @@ fn guild_members() -> Kept {
 
 fn picker(list: Vec<Event>) -> Vec<String> {
     let (mut core, now) = ranks_read_from(settings(), list);
-    let page = core.handle(click("area:auto_ranks", &[], "b1"), now);
+    let page = core.handle(panel_press("area:auto_ranks", &[], "b1"), now);
     rank_buttons(panel_of(&page), ":choose:")
         .into_iter()
         .map(|(rank, _)| rank.to_string())
@@ -55,8 +55,8 @@ fn purge(list: Vec<Event>) -> Vec<String> {
     let (mut core, now) = ready_core_with((stay(Some(30), None), guild_members()));
     admin_opens(&mut core, now);
     let later = read_member_list(&mut core, list, now);
-    core.handle(click("area:purge", &[], "b0"), later);
-    let pressed = core.handle(click("purge:review", &[], "b1"), later);
+    core.handle(panel_press("area:purge", &[], "b0"), later);
+    let pressed = core.handle(panel_press("purge:review", &[], "b1"), later);
     if !matches!(pressed.first(), Some(Action::PanelRespond { .. })) {
         return vec![private_text(&pressed)];
     }
@@ -179,7 +179,7 @@ fn a_ladder_rank_not_below_the_bridge_account_gets_no_promotion_and_shows_a_prob
     assert!(overview.contains(&format!("↳ {problem}")), "{overview}");
     let (mut core, now, _) = opened_with((settings(), members(rules)), guild_list(true));
     let page = text(panel_of(
-        &core.handle(click("area:auto_ranks", &[], "b1"), now),
+        &core.handle(panel_press("area:auto_ranks", &[], "b1"), now),
     ));
     assert!(page.contains(&format!("> {problem}")), "{page}");
 }

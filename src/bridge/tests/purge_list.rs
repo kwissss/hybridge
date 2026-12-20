@@ -1,6 +1,6 @@
 use super::joining_page::private_text;
 use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, feed, four_members, list_of, listed};
-use super::panel::{click, input, panel_of, text};
+use super::panel::{member_press, panel_of, panel_press, text};
 use super::player_directory::{MOJANG_BOB, guild_with};
 use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, review, stay};
 use super::*;
@@ -22,7 +22,7 @@ fn alex_and_bob() -> (Settings, Kept) {
 #[test]
 fn without_a_key_the_list_holds_the_members_not_seen_for_longer_than_the_condition() {
     let (mut core, later) = listed_without_key(alex_and_bob(), four_members());
-    let actions = core.handle(click("purge:review", &[], "b1"), later);
+    let actions = core.handle(panel_press("purge:review", &[], "b1"), later);
     let panel = panel_of(&actions);
     assert_eq!(
         text(panel),
@@ -44,7 +44,7 @@ fn without_a_key_the_list_holds_the_members_not_seen_for_longer_than_the_conditi
 fn an_empty_list_has_one_back_to_the_purge_page_and_no_reset() {
     let (mut core, later) =
         listed_without_key((stay(Some(3650), None), Kept::default()), four_members());
-    let actions = core.handle(click("purge:review", &[], "b1"), later);
+    let actions = core.handle(panel_press("purge:review", &[], "b1"), later);
     let panel = panel_of(&actions);
     assert!(
         text(panel).contains("\nNo member fails the stay conditions."),
@@ -71,7 +71,7 @@ fn without_a_key_the_guild_experience_condition_does_not_apply() {
         },
         four_members(),
     );
-    let refused = core.handle(click("purge:review", &[], "b1"), later);
+    let refused = core.handle(panel_press("purge:review", &[], "b1"), later);
     assert_eq!(private_text(&refused), "Set a stay condition first.");
 }
 
@@ -108,7 +108,7 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
         list,
     );
     let shown = text(panel_of(
-        &core.handle(click("purge:review", &[], "b1"), later),
+        &core.handle(panel_press("purge:review", &[], "b1"), later),
     ));
     assert!(
         shown.ends_with(
@@ -204,7 +204,7 @@ fn opened_without_alex_in_the_guild(page: &str, start: (Settings, Kept)) -> (Cor
         ..kept
     };
     let (mut core, now) = ready_core_with((settings, kept));
-    let opened = core.handle(input(page, &[], &[ADMIN_ROLE], false, "t1"), now);
+    let opened = core.handle(member_press(page, &[], &[ADMIN_ROLE], false, "t1"), now);
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
@@ -253,7 +253,7 @@ fn with_a_key_the_list_waits_for_the_guild_from_the_api() {
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     feed(&mut core, four_members(), later);
-    let refused = core.handle(click("purge:review", &[], "b1"), later);
+    let refused = core.handle(panel_press("purge:review", &[], "b1"), later);
     assert_eq!(
         private_text(&refused),
         "Still reading the guild data from the Hypixel API. Try again in a moment."

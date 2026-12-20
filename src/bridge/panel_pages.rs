@@ -18,7 +18,7 @@ pub(super) struct Page {
     pub(super) summary: Option<Summary>,
     pub(super) blocks: Blocks,
     pub(super) opened: fn(&mut Core, NonZeroU64, Instant) -> Vec<Action>,
-    pub(super) control: fn(&mut Core, &Click) -> Answer,
+    pub(super) control: fn(&mut Core, &PagePress) -> Answer,
     // Each page's hook runs when a panel closes, whichever page it shows.
     pub(super) closed: fn(&mut Core, NonZeroU64),
     // Where the Back button leads while the page shows something inside it, such as a member
@@ -57,10 +57,10 @@ pub(super) struct Summary {
 }
 
 // A press or a form on one of the page's own controls.
-pub(super) struct Click<'a> {
+pub(super) struct PagePress<'a> {
     pub(super) panel: NonZeroU64,
     pub(super) action: &'a str,
-    pub(super) input: &'a Press,
+    pub(super) press: &'a Press,
     pub(super) now: Instant,
 }
 

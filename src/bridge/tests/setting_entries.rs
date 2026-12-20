@@ -1,4 +1,4 @@
-use super::panel::{AVATAR, click, open};
+use super::panel::{AVATAR, open, panel_press};
 use super::*;
 
 // The change of each setting entry: its lines between the title and the footer.
@@ -22,7 +22,7 @@ pub(super) fn audits(actions: &[Action]) -> Vec<String> {
 fn a_setting_change_leaves_an_entry_with_the_admins_avatar_and_no_buttons() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let actions = core.handle(click("set:discord.join_roles", &["5"], "b1"), now);
+    let actions = core.handle(panel_press("set:discord.join_roles", &["5"], "b1"), now);
     let entry = Card {
         footnote: None,
         spaced: false,
@@ -139,7 +139,7 @@ fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
     for (control, values, expected) in cases {
         let (mut core, now) = ready_core();
         open(&mut core, now);
-        let actions = core.handle(click(control, values, "b1"), now);
+        let actions = core.handle(panel_press(control, values, "b1"), now);
         assert_eq!(audits(&actions), [*expected], "{control}");
     }
 }

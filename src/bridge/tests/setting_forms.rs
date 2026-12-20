@@ -1,4 +1,4 @@
-use super::panel::{PANEL, click, open};
+use super::panel::{PANEL, open, panel_press};
 use super::*;
 
 fn form(title: &str, label: &str, value: &str, long: bool, max_length: u16) -> PanelResponse {
@@ -149,7 +149,7 @@ fn each_setting_with_text_opens_its_own_form() {
             title,
             fields,
         };
-        let actions = core.handle(click(&format!("form:{key}"), &[], "b1"), now);
+        let actions = core.handle(panel_press(&format!("form:{key}"), &[], "b1"), now);
         let [Action::PanelRespond { response, .. }] = actions.as_slice() else {
             panic!("{key}: {actions:?}");
         };
@@ -166,7 +166,7 @@ fn a_setting_without_text_opens_no_form() {
         "approval.kick",
         "relay.link_encoder",
     ] {
-        let actions = core.handle(click(&format!("form:{key}"), &[], "b1"), now);
+        let actions = core.handle(panel_press(&format!("form:{key}"), &[], "b1"), now);
         assert!(
             !actions.iter().any(|action| matches!(
                 action,
@@ -188,7 +188,7 @@ fn off_in_any_case_turns_a_limit_or_a_condition_off_in_the_form() {
     ] {
         let (mut core, now) = ready_core_with(settings().with_last_seen_days(Some(30)));
         open(&mut core, now);
-        let actions = core.handle(click(control, &[" OFF "], "b1"), now);
+        let actions = core.handle(panel_press(control, &[" OFF "], "b1"), now);
         let saved: Vec<(String, Option<String>)> = actions
             .iter()
             .filter_map(|action| match action {
@@ -241,7 +241,7 @@ fn text_that_a_setting_cannot_read_is_refused_privately() {
     for (control, value, expected) in cases {
         let (mut core, now) = ready_core();
         open(&mut core, now);
-        let actions = core.handle(click(control, &[value], "b1"), now);
+        let actions = core.handle(panel_press(control, &[value], "b1"), now);
         let [
             Action::Respond {
                 response: Response::PrivateCard(card),

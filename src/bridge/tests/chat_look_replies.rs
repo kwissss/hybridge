@@ -231,7 +231,7 @@ fn the_chat_look_page_picks_the_look() {
     let (mut core, now) = ready_core_with((settings(), steve_known()));
     super::panel::open(&mut core, now);
     let actions = core.handle(
-        super::panel::click("set:relay.chat_look", &["player"], "b1"),
+        super::panel::panel_press("set:relay.chat_look", &["player"], "b1"),
         now,
     );
     assert_eq!(
@@ -274,7 +274,7 @@ fn without_manage_webhooks_posts_as_the_player_go_as_embeds_until_the_bot_gets_i
     core.handle(Event::WebhookRefused(tag_of(&first)), now);
     core.handle(manage_webhooks(false), now);
     let opened = core.handle(
-        super::panel::input("open:chat_look", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::member_press("open:chat_look", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     let page = super::panel::text(super::panel::panel_of(&opened));

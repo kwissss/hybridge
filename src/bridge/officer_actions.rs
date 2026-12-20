@@ -103,13 +103,13 @@ impl Asker {
         }
     }
 
-    pub(super) fn on_panel(input: &Press) -> Self {
+    pub(super) fn on_panel(press: &Press) -> Self {
         Self {
-            id: input.user,
-            name: input.name.clone(),
-            roles: input.roles.clone(),
+            id: press.user,
+            name: press.name.clone(),
+            roles: press.roles.clone(),
             via: Via::Panel {
-                manager: input.manager,
+                manager: press.manager,
             },
         }
     }

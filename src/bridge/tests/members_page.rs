@@ -1,6 +1,6 @@
 use super::auto_links::{MOJANG_STEVE, link};
 use super::joining_page::private_text;
-use super::panel::{PANEL, click, input, labels, panel_of, text, values};
+use super::panel::{PANEL, labels, member_press, panel_of, panel_press, text, values};
 use super::setting_entries::audits;
 use super::*;
 
@@ -32,14 +32,14 @@ pub(super) fn listed(text: &str, online: &[bool]) -> Event {
 
 pub(super) fn officer_opens(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(
-        input("open:members", &[], &[OFFICER_ROLE], false, "t1"),
+        member_press("open:members", &[], &[OFFICER_ROLE], false, "t1"),
         now,
     )
 }
 
-pub(super) fn officer_clicks(core: &mut Core, control: &str, now: Instant) -> Vec<Action> {
+pub(super) fn officer_presses(core: &mut Core, control: &str, now: Instant) -> Vec<Action> {
     core.handle(
-        input(
+        member_press(
             &format!("cfg:{PANEL}:{control}"),
             &[],
             &[OFFICER_ROLE],
@@ -213,7 +213,7 @@ fn a_chat_line_shows_its_author_online() {
     feed(&mut core, steve_offline(), later);
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: hi"), later);
     assert_eq!(last_seen_saves(actions), []);
-    let shown = text(panel_of(&officer_clicks(&mut core, "members:prev", later)));
+    let shown = text(panel_of(&officer_presses(&mut core, "members:prev", later)));
     assert!(shown.contains("🟢 Steve"), "{shown}");
 }
 
@@ -229,7 +229,7 @@ fn a_logout_after_the_list_shows_the_time_in_place_of_online_now() {
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
         later,
     );
-    let shown = text(panel_of(&officer_clicks(&mut core, "members:prev", later)));
+    let shown = text(panel_of(&officer_presses(&mut core, "members:prev", later)));
     assert!(
         shown.contains("1 online now") && shown.contains("⚫ Steve · seen <t:1700000008:R>"),
         "{shown}"
@@ -374,12 +374,15 @@ fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
     let (mut core, now) = ready_core();
     let opened = officer_opens(&mut core, now);
     assert_eq!(labels(panel_of(&opened)), ["Back"]);
-    let opened = core.handle(input("open:members", &[], &[ADMIN_ROLE], false, "t2"), now);
+    let opened = core.handle(
+        member_press("open:members", &[], &[ADMIN_ROLE], false, "t2"),
+        now,
+    );
     assert_eq!(
         values(panel_of(&opened)),
         [("Longest inactivity notice", "30d")]
     );
-    let form = core.handle(click("form:inactivity.max_duration", &[], "b1"), now);
+    let form = core.handle(panel_press("form:inactivity.max_duration", &[], "b1"), now);
     assert_eq!(
         form,
         [Action::PanelRespond {
@@ -400,13 +403,16 @@ fn admins_change_the_longest_inactivity_notice_on_the_members_page() {
             },
         }]
     );
-    let refused = core.handle(click("text:inactivity.max_duration", &["long"], "b2"), now);
+    let refused = core.handle(
+        panel_press("text:inactivity.max_duration", &["long"], "b2"),
+        now,
+    );
     assert_eq!(
         private_text(&refused),
         "Write the duration as numbers and units, for example 30m, 1h30m, 2 weeks, or 1 month."
     );
     let actions = core.handle(
-        click("text:inactivity.max_duration", &[" 2 weeks "], "b3"),
+        panel_press("text:inactivity.max_duration", &[" 2 weeks "], "b3"),
         now,
     );
     assert_eq!(
@@ -510,7 +516,7 @@ fn a_burst_of_page_opens_sends_one_member_list_read() {
     for second in 0..3 {
         let now = at + Duration::from_secs(second);
         let topic = core.handle(
-            input("open:members_topic", &[], &[OFFICER_ROLE], false, "t1"),
+            member_press("open:members_topic", &[], &[OFFICER_ROLE], false, "t1"),
             now,
         );
         sent.extend(sends_over_time(&mut core, topic, now));
@@ -526,7 +532,7 @@ fn opening_the_members_topic_reads_an_old_list() {
         let (mut core, listed) = listed_after_login();
         let at = listed + Duration::from_secs(age);
         let topic = core.handle(
-            input("open:members_topic", &[], &[OFFICER_ROLE], false, "t1"),
+            member_press("open:members_topic", &[], &[OFFICER_ROLE], false, "t1"),
             at,
         );
         let sent = sends_over_time(&mut core, topic, at);

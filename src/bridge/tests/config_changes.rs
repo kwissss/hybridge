@@ -1,5 +1,5 @@
 use super::auto_ranks::{members, opened_with, ranked_list};
-use super::panel::{click, open, panel_of, text};
+use super::panel::{open, panel_of, panel_press, text};
 use super::*;
 
 // The text of the panel that closes when the open panel idles.
@@ -19,12 +19,12 @@ fn closed_after_idle(core: &mut Core, now: Instant) -> String {
 }
 
 fn last_change_line(core: &mut Core, now: Instant) -> Option<Block> {
-    let overview = core.handle(click("area:overview", &[], "c1"), now);
+    let overview = core.handle(panel_press("area:overview", &[], "c1"), now);
     panel_of(&overview).blocks.last().cloned()
 }
 
 fn recent_changes(core: &mut Core, now: Instant) -> String {
-    let bridge = core.handle(click("area:bridge_topic", &[], "c2"), now);
+    let bridge = core.handle(panel_press("area:bridge_topic", &[], "c2"), now);
     let shown = text(panel_of(&bridge));
     match shown.split_once("-# **Recent changes**\n") {
         Some((_, changes)) => changes.into(),
@@ -35,18 +35,18 @@ fn recent_changes(core: &mut Core, now: Instant) -> String {
 #[test]
 fn a_rank_rules_change_shows_in_the_closed_panel_and_the_change_history() {
     let (mut core, now, _) = opened_with((settings(), members(Vec::new())), ranked_list());
-    core.handle(click("auto_ranks:choose:Member", &[], "b1"), now);
-    core.handle(click("auto_ranks:choose:Elite", &[], "b2"), now);
+    core.handle(panel_press("auto_ranks:choose:Member", &[], "b1"), now);
+    core.handle(panel_press("auto_ranks:choose:Elite", &[], "b2"), now);
     core.handle(
-        click(
+        panel_press(
             "auto_ranks:conditions:Elite",
             &["50000", "off", "off"],
             "b3",
         ),
         now,
     );
-    core.handle(click("auto_ranks:save", &[], "b4"), now);
-    core.handle(click("auto_ranks:confirm", &[], "b5"), now);
+    core.handle(panel_press("auto_ranks:save", &[], "b4"), now);
+    core.handle(panel_press("auto_ranks:confirm", &[], "b5"), now);
     assert_eq!(
         last_change_line(&mut core, now),
         Some(Block::Text(
@@ -68,10 +68,10 @@ fn a_rank_rules_change_shows_in_the_closed_panel_and_the_change_history() {
 fn a_command_permissions_change_shows_in_the_closed_panel_and_the_change_history() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    core.handle(click("area:permissions", &[], "b1"), now);
-    core.handle(click("permissions:role", &["30"], "b2"), now);
-    core.handle(click("permissions:command:invite", &[], "b3"), now);
-    core.handle(click("permissions:rank", &["rank:Member"], "b4"), now);
+    core.handle(panel_press("area:permissions", &[], "b1"), now);
+    core.handle(panel_press("permissions:role", &["30"], "b2"), now);
+    core.handle(panel_press("permissions:command:invite", &[], "b3"), now);
+    core.handle(panel_press("permissions:rank", &["rank:Member"], "b4"), now);
     assert_eq!(
         last_change_line(&mut core, now),
         Some(Block::Text(

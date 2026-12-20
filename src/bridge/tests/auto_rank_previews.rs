@@ -3,7 +3,7 @@ use super::auto_ranks::{
 };
 use super::joining_page::private_text;
 use super::members_page::{edited, fetches};
-use super::panel::{click, panel_of, text};
+use super::panel::{panel_of, panel_press, text};
 use super::purge::buttons;
 use super::setting_entries::audits;
 use super::*;
@@ -14,10 +14,10 @@ fn only_members_of_chosen_ranks_move_and_only_up() {
     let rules = vec![rule("Elite", None, None, None)];
     let (mut core, now, _) = opened((settings(), members(rules)));
     assert!(preview(&mut core, now).ends_with("**Nobody would move up now.**"));
-    core.handle(click("auto_ranks:cancel", &[], "b1"), now);
-    core.handle(click("auto_ranks:choose:Member", &[], "b2"), now);
+    core.handle(panel_press("auto_ranks:cancel", &[], "b1"), now);
+    core.handle(panel_press("auto_ranks:choose:Member", &[], "b2"), now);
     core.handle(
-        click("auto_ranks:conditions:Elite", &["5000", "200", "off"], "b3"),
+        panel_press("auto_ranks:conditions:Elite", &["5000", "200", "off"], "b3"),
         now,
     );
     assert!(preview(&mut core, now).ends_with(
@@ -25,9 +25,9 @@ fn only_members_of_chosen_ranks_move_and_only_up() {
          Alex · Member → Elite\n\
          Bob · Member → Elite"
     ));
-    core.handle(click("auto_ranks:cancel", &[], "b4"), now);
+    core.handle(panel_press("auto_ranks:cancel", &[], "b4"), now);
     core.handle(
-        click("auto_ranks:conditions:Elite", &["5000", "232", "off"], "b5"),
+        panel_press("auto_ranks:conditions:Elite", &["5000", "232", "off"], "b5"),
         now,
     );
     assert!(preview(&mut core, now).ends_with("**Nobody would move up now.**"));
@@ -45,7 +45,7 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
     assert_eq!(asked, [&Fetch::Profiles(ALEX), &Fetch::Profiles(BOB)]);
     // Confirm records only a change.
     core.handle(
-        click("auto_ranks:conditions:Elite", &["off", "off", "150"], "b0"),
+        panel_press("auto_ranks:conditions:Elite", &["off", "off", "150"], "b0"),
         now,
     );
     let shown = preview(&mut core, now);
@@ -56,7 +56,7 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
         ),
         "{shown}"
     );
-    let refused = core.handle(click("auto_ranks:confirm", &[], "b1"), now);
+    let refused = core.handle(panel_press("auto_ranks:confirm", &[], "b1"), now);
     assert_eq!(
         private_text(&refused),
         "The preview isn't done yet. Confirm once it shows every member."
@@ -77,7 +77,7 @@ fn the_preview_fills_in_as_levels_arrive_and_confirm_waits_for_every_level() {
     );
     assert!(edited(&bob).ends_with("Alex · Member → Elite"));
     let confirmed = core.handle(
-        click("auto_ranks:confirm", &[], "b2"),
+        panel_press("auto_ranks:confirm", &[], "b2"),
         now + Duration::from_secs(4),
     );
     assert_eq!(audits(&confirmed).len(), 1);
@@ -92,10 +92,10 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
     let (mut core, now, _) = opened_with((settings(), members(rules)), list_with_dave());
     // Confirm records only a change.
     core.handle(
-        click("auto_ranks:conditions:Elite", &["off", "100", "off"], "b0"),
+        panel_press("auto_ranks:conditions:Elite", &["off", "100", "off"], "b0"),
         now,
     );
-    let saved = core.handle(click("auto_ranks:save", &[], "b1"), now);
+    let saved = core.handle(panel_press("auto_ranks:save", &[], "b1"), now);
     let panel = panel_of(&saved);
     assert!(
         text(panel).ends_with(
@@ -125,7 +125,7 @@ fn a_member_whom_the_directory_does_not_know_keeps_the_preview_from_complete() {
         "{shown}"
     );
     let confirmed = core.handle(
-        click("auto_ranks:confirm", &[], "b2"),
+        panel_press("auto_ranks:confirm", &[], "b2"),
         now + Duration::from_secs(2),
     );
     assert_eq!(audits(&confirmed).len(), 1);

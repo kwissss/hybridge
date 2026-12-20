@@ -2,7 +2,7 @@ use super::moderation::{
     OFFICER, audit, audit_at, deferred_privately, modal_interaction, officer_slash, press, refused,
     submit,
 };
-use super::panel::{PANEL, click, input, labels, panel_of, rows};
+use super::panel::{PANEL, labels, member_press, panel_of, panel_press, rows};
 use super::*;
 
 pub(super) fn counted(limit: DailyLimit, seconds: u64) -> LimitUse {
@@ -236,7 +236,10 @@ fn a_limit_that_is_off_refuses_nothing() {
 #[test]
 fn admins_change_and_turn_off_a_limit_on_the_limits_page() {
     let (mut core, now) = ready_core();
-    let opened = core.handle(input("open:limits", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let opened = core.handle(
+        member_press("open:limits", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
     assert_eq!(
         rows(panel_of(&opened))[..2],
         [
@@ -245,7 +248,7 @@ fn admins_change_and_turn_off_a_limit_on_the_limits_page() {
         ]
     );
     assert_eq!(
-        core.handle(click("form:limits.kicks", &[], "b1"), now),
+        core.handle(panel_press("form:limits.kicks", &[], "b1"), now),
         [Action::PanelRespond {
             interaction: Interaction {
                 id: NonZeroU64::new(901).unwrap(),
@@ -264,7 +267,7 @@ fn admins_change_and_turn_off_a_limit_on_the_limits_page() {
             },
         }]
     );
-    let refused = core.handle(click("text:limits.kicks", &["lots"], "b2"), now);
+    let refused = core.handle(panel_press("text:limits.kicks", &["lots"], "b2"), now);
     assert_eq!(
         refused,
         [Action::Respond {
@@ -279,12 +282,12 @@ fn admins_change_and_turn_off_a_limit_on_the_limits_page() {
             )),
         }]
     );
-    let actions = core.handle(click("text:limits.kicks", &[" 3 "], "b3"), now);
+    let actions = core.handle(panel_press("text:limits.kicks", &[" 3 "], "b3"), now);
     assert_eq!(
         super::setting_entries::audits(&actions),
         ["Kick limit · Members › Staff › Limits\n**Before:** 10 a day\n**After:** 3 a day"]
     );
-    let actions = core.handle(click("text:limits.kicks", &["Off"], "b4"), now);
+    let actions = core.handle(panel_press("text:limits.kicks", &["Off"], "b4"), now);
     assert_eq!(
         super::setting_entries::audits(&actions),
         ["Kick limit · Members › Staff › Limits\n**Before:** 3 a day\n**After:** off"]

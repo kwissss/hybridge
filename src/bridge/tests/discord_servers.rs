@@ -1,4 +1,4 @@
-use super::panel::{click, input, panel_of, rows, text, values};
+use super::panel::{member_press, panel_of, panel_press, rows, text, values};
 use super::setting_entries::audits;
 use super::*;
 
@@ -15,7 +15,10 @@ fn before_a_guild_channel_is_set_another_server_changes_nothing() {
         ..BotAccess::default()
     };
     core.handle(access_on(SERVER, officer_closed), now);
-    core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
+    core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
     let elsewhere = BotAccess {
         channels: [(OTHER_CHANNEL, true)].into(),
         ..BotAccess::default()
@@ -25,7 +28,10 @@ fn before_a_guild_channel_is_set_another_server_changes_nothing() {
         relay(&mut core, line("Officer > [VIP] Steve [Officer]: hi")),
         []
     );
-    let overview = core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t2"), now);
+    let overview = core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t2"),
+        now,
+    );
     let shown = text(panel_of(&overview));
     assert!(
         shown.contains(
@@ -36,7 +42,7 @@ fn before_a_guild_channel_is_set_another_server_changes_nothing() {
 }
 
 fn manager_on(server: NonZeroU64, token: &str) -> Event {
-    match input("open:overview", &[], &[], true, token) {
+    match member_press("open:overview", &[], &[], true, token) {
         Event::SlashCommand(command) => Event::SlashCommand(SlashCommand {
             server: Some(server),
             ..command
@@ -285,25 +291,28 @@ const MOVE_QUESTION: &str = "Move the bridge to another server?\n\
 #[test]
 fn moving_to_another_server_asks_first_and_forgets_the_server() {
     let (mut core, now) = ready_core_with(pinned());
-    core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
-    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let page = core.handle(panel_press("area:bridge_topic", &[], "b1"), now);
     assert!(
         values(panel_of(&page)).contains(&("Move to another server", "Move")),
         "{page:?}"
     );
-    let by_officer = input("cfg:900:move:server", &[], &[OFFICER_ROLE], false, "b2");
+    let by_officer = member_press("cfg:900:move:server", &[], &[OFFICER_ROLE], false, "b2");
     assert_eq!(
         core.handle(by_officer, now),
         panel_refusal("b2", "Only admins can change settings.")
     );
-    let asked = core.handle(click("move:server", &[], "b3"), now);
+    let asked = core.handle(panel_press("move:server", &[], "b3"), now);
     assert!(text(panel_of(&asked)).contains(MOVE_QUESTION), "{asked:?}");
     assert!(rows(panel_of(&asked)).contains(&vec!["Move", "Cancel"]));
-    let cancelled = core.handle(click("cancel_move:server", &[], "b4"), now);
+    let cancelled = core.handle(panel_press("cancel_move:server", &[], "b4"), now);
     assert!(!text(panel_of(&cancelled)).contains(MOVE_QUESTION));
     assert!(values(panel_of(&cancelled)).contains(&("Move to another server", "Move")));
-    core.handle(click("move:server", &[], "b5"), now);
-    let moved = core.handle(click("confirm_move:server", &[], "b6"), now);
+    core.handle(panel_press("move:server", &[], "b5"), now);
+    let moved = core.handle(panel_press("confirm_move:server", &[], "b6"), now);
     assert_eq!(
         moved[0],
         Action::PanelRespond {
@@ -369,7 +378,7 @@ fn the_server_from_a_variable_wins_and_never_moves() {
     );
     let opened = core.handle(manager_on(SERVER, "t2"), now);
     assert_eq!(pins(&opened), Vec::<&Action>::new());
-    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    let page = core.handle(panel_press("area:bridge_topic", &[], "b1"), now);
     assert!(
         !values(panel_of(&page)).contains(&("Move to another server", "Move")),
         "{page:?}"
@@ -391,13 +400,16 @@ fn a_guild_channel_from_a_variable_hides_the_move() {
         },
     )]);
     let (mut core, now) = ready_core_with((settings, kept));
-    core.handle(input("open:overview", &[], &[ADMIN_ROLE], false, "t1"), now);
-    let page = core.handle(click("area:bridge_topic", &[], "b1"), now);
+    core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let page = core.handle(panel_press("area:bridge_topic", &[], "b1"), now);
     assert!(
         !values(panel_of(&page)).contains(&("Move to another server", "Move")),
         "{page:?}"
     );
-    let pressed = core.handle(click("confirm_move:server", &[], "b2"), now);
+    let pressed = core.handle(panel_press("confirm_move:server", &[], "b2"), now);
     assert!(
         !pressed.contains(&Action::Save(Part::BridgeServer(None))),
         "{pressed:?}"

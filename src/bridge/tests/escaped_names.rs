@@ -4,7 +4,7 @@ use super::bans::{ban, core_with_ban};
 use super::discord_inputs::slash_in;
 use super::members_page::{edited, list_of, listed};
 use super::offers::{OFFER_END, info, queued};
-use super::panel::{click, input, panel_of, text};
+use super::panel::{member_press, panel_of, panel_press, text};
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::waitlist::private;
 use super::*;
@@ -41,7 +41,10 @@ fn the_bans_page_escapes_the_names() {
     let mut names = vec!["_Steve_K_"; 9];
     names.push("_Alex_");
     let (mut core, now) = ready_core_with(banned(&names));
-    let page = core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "t1"), now);
+    let page = core.handle(
+        member_press("open:bans", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    );
     let shown = text(panel_of(&page));
     assert!(
         shown.contains("**\\_Steve\\_K\\_** · no end\n-# griefing"),
@@ -63,15 +66,15 @@ fn the_purge_escapes_the_names_of_its_kicks() {
     ]);
     let seen = seen_members(&[(ALEX, "_Alex_1_", LONG_AGO), (BOB, "_Bob_2_", LONG_AGO)]);
     let (mut core, now) = listed_without_key((stay(Some(30), None), seen), list);
-    core.handle(click("purge:review", &[], "b1"), now);
-    let actions = core.handle(click("purge:kick", &[], "b2"), now);
+    core.handle(panel_press("purge:review", &[], "b1"), now);
+    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
     let shown = text(panel_of(&actions));
     assert!(
         shown.ends_with("Kicking **\\_Alex\\_1\\_**… 0 of 2 done."),
         "{shown}"
     );
     sends_over_time(&mut core, actions, now);
-    let stopped = core.handle(click("purge:stop", &[], "b3"), now);
+    let stopped = core.handle(panel_press("purge:stop", &[], "b3"), now);
     let shown = text(panel_of(&stopped));
     assert!(
         shown.ends_with("Stopping after the kick of **\\_Alex\\_1\\_**…"),
@@ -95,8 +98,8 @@ fn the_audit_entry_of_a_purge_kick_escapes_the_reply() {
     ]);
     let seen = seen_members(&[(ALEX, "_Alex_1_", LONG_AGO)]);
     let (mut core, now) = listed_without_key((stay(Some(30), None), seen), list);
-    core.handle(click("purge:review", &[], "b1"), now);
-    let actions = core.handle(click("purge:kick", &[], "b2"), now);
+    core.handle(panel_press("purge:review", &[], "b1"), now);
+    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
     sends_over_time(&mut core, actions, now);
     let kicked = "[MVP+] _Alex_1_ was kicked from the guild by [VIP+] KRISTIAAAAAAAAAN!";
     let facts = [

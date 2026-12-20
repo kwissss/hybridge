@@ -1,6 +1,6 @@
 use super::auto_links::MOJANG_STEVE;
 use super::joining_page::private_text;
-use super::panel::{PANEL, click, input, panel_of, text};
+use super::panel::{PANEL, member_press, panel_of, panel_press, text};
 use super::setting_entries::audits;
 use super::*;
 
@@ -97,8 +97,11 @@ fn the_bridge_account_does_not_welcome_itself() {
 #[test]
 fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
     let (mut core, now) = ready_core();
-    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
-    let actions = core.handle(click("toggle:joining.welcome", &[], "b1"), now);
+    core.handle(
+        member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let actions = core.handle(panel_press("toggle:joining.welcome", &[], "b1"), now);
     assert_eq!(
         audits(&actions),
         ["Welcome message · Members › Joining\n**Before:** off\n**After:** on"]
@@ -109,7 +112,7 @@ fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
         shown.contains("`Welcome to the guild, {player}!`"),
         "{shown}"
     );
-    let form = core.handle(click("form:joining.welcome_template", &[], "b2"), now);
+    let form = core.handle(panel_press("form:joining.welcome_template", &[], "b2"), now);
     assert_eq!(
         form,
         [Action::PanelRespond {
@@ -131,7 +134,7 @@ fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
         }]
     );
     let actions = core.handle(
-        click(
+        panel_press(
             "text:joining.welcome_template",
             &[" Hi {player}, have fun "],
             "b3",
@@ -153,8 +156,11 @@ fn an_admin_turns_the_welcome_message_on_and_writes_it_in_config() {
 #[test]
 fn config_refuses_a_welcome_message_that_does_not_fit_in_one_line() {
     let (mut core, now) = ready_core_with(welcome_on().with_filtered_words(vec!["x".into()]));
-    core.handle(input("open:joining", &[], &[ADMIN_ROLE], false, "t1"), now);
-    let set = |text: String| click("text:joining.welcome_template", &[&text], "b1");
+    core.handle(
+        member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let set = |text: String| panel_press("text:joining.welcome_template", &[&text], "b1");
     // 16 + 236 = 252 bytes with a 16-character name, the most that fits after "gc ".
     let longest = format!("{{player}}{}", "a".repeat(236));
     let actions = core.handle(set(longest), now);

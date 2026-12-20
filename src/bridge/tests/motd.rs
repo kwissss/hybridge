@@ -1,5 +1,5 @@
 use super::moderation::officer_slash;
-use super::panel::{PANEL, input};
+use super::panel::{PANEL, member_press};
 use super::*;
 
 #[test]
@@ -25,11 +25,14 @@ fn the_motd_commands_are_gone() {
 
 pub(super) fn officer(control: &str, values: &[&str], token: &str) -> Event {
     let control = format!("cfg:{PANEL}:{control}");
-    input(&control, values, &[OFFICER_ROLE], false, token)
+    member_press(&control, values, &[OFFICER_ROLE], false, token)
 }
 
 pub(super) fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
-    core.handle(input("open:motd", &[], &[OFFICER_ROLE], false, "t1"), now)
+    core.handle(
+        member_press("open:motd", &[], &[OFFICER_ROLE], false, "t1"),
+        now,
+    )
 }
 
 // Captured from Hypixel's /g motd list on a guild without a MOTD.

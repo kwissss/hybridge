@@ -1,7 +1,7 @@
 use super::auto_accept::{NO_INVITES, accepts, auto_accept, steve_requests};
 use super::feature_permissions::page;
 use super::join_requests::REQUEST;
-use super::panel::{click, text};
+use super::panel::{panel_press, text};
 use super::*;
 
 const READ: &str = "g mypermissions";
@@ -154,7 +154,7 @@ fn a_read_that_lists_a_refused_permission_turns_its_feature_on_and_other_answers
 #[test]
 fn check_again_reads_the_permissions() {
     let (mut core, now) = refused();
-    let pressed = core.handle(click("check_again:joining", &[], "b1"), now);
+    let pressed = core.handle(panel_press("check_again:joining", &[], "b1"), now);
     assert!(reads(&sends_over_time(&mut core, pressed, now)));
 }
 

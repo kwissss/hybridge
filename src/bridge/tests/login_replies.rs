@@ -1,4 +1,4 @@
-use super::panel::{click, open};
+use super::panel::{open, panel_press};
 use super::*;
 
 const LINK: &str = "https://www.microsoft.com/link?otc=ABCD1234";
@@ -19,7 +19,7 @@ fn edited(actions: &[Action]) -> Vec<(&str, &Card)> {
 
 fn pressed_log_in(core: &mut Core, tokens: &[(&str, Instant)]) {
     for (token, at) in tokens {
-        core.handle(click("login:account", &[], token), *at);
+        core.handle(panel_press("login:account", &[], token), *at);
     }
 }
 

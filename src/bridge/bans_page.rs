@@ -23,7 +23,9 @@ pub(super) static PAGE: Page = Page {
         button: "Edit",
     }),
     opened: |core, _, now| core.name_banned(now),
-    control: |core, click| core.bans_control(click.panel, click.action, click.input, click.now),
+    control: |core, pressed| {
+        core.bans_control(pressed.panel, pressed.action, pressed.press, pressed.now)
+    },
     ..Page::new(
         "bans",
         Level::Officer,
@@ -113,7 +115,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &Press,
+        press: &Press,
         now: Instant,
     ) -> Answer {
         if let Some(uuid) = action.strip_prefix("remove:") {
@@ -126,7 +128,7 @@ impl Core {
                     .iter()
                     .position(|ban| Some(ban.uuid) == uuid)
                 {
-                    Some(index) => self.lift_ban(index, input.user),
+                    Some(index) => self.lift_ban(index, press.user),
                     None => vec![],
                 },
             );
@@ -142,9 +144,9 @@ impl Core {
                 ],
             }),
             "save" => {
-                let asker = Asker::on_panel(input);
-                let reply = Reply::New(input.interaction.clone());
-                let started = self.start_ban(&input.values, asker, reply, now);
+                let asker = Asker::on_panel(press);
+                let reply = Reply::New(press.interaction.clone());
+                let started = self.start_ban(&press.values, asker, reply, now);
                 started.map_or_else(Answer::Refusal, Answer::Reply)
             }
             _ => Answer::Redraw(vec![]),

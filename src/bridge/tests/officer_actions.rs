@@ -4,16 +4,19 @@ use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::moderation::{audit, officer_slash, press, refused, result, slash_interaction, submit};
-use super::panel::{PANEL, input};
+use super::panel::{PANEL, member_press};
 use super::*;
 
 fn bans_page_form(values: &[&str]) -> Event {
     let control = format!("cfg:{PANEL}:bans:save");
-    input(&control, values, &[OFFICER_ROLE], false, "f1")
+    member_press(&control, values, &[OFFICER_ROLE], false, "f1")
 }
 
 fn open_bans_page(core: &mut Core, now: Instant) {
-    core.handle(input("open:bans", &[], &[OFFICER_ROLE], false, "p1"), now);
+    core.handle(
+        member_press("open:bans", &[], &[OFFICER_ROLE], false, "p1"),
+        now,
+    );
 }
 
 fn interaction(id: u64, token: &str) -> Interaction {

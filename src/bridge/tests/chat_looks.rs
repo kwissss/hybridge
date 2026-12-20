@@ -425,7 +425,7 @@ fn the_chat_look_page_shows_the_settings_of_the_picked_look() {
             .with_player_post(player_post);
         let (mut core, now) = ready_core_with(settings);
         let opened = core.handle(
-            super::panel::input("open:chat_look", &[], &[ADMIN_ROLE], false, "t1"),
+            super::panel::member_press("open:chat_look", &[], &[ADMIN_ROLE], false, "t1"),
             now,
         );
         let page = super::panel::text(super::panel::panel_of(&opened));
@@ -447,7 +447,7 @@ fn the_chat_look_page_shows_the_settings_of_the_picked_look() {
 fn chat_look_page(settings: Settings) -> Vec<String> {
     let (mut core, now) = ready_core_with(settings);
     let opened = core.handle(
-        super::panel::input("open:chat_look", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::member_press("open:chat_look", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     let ids = super::panel::panel_of(&opened)

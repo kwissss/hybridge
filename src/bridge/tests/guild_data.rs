@@ -2,7 +2,7 @@ use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, fetches, officer_opens, opened_with_key,
     steve_and_bob_offline, steve_offline,
 };
-use super::panel::input;
+use super::panel::member_press;
 use super::*;
 
 #[test]
@@ -105,7 +105,7 @@ fn the_members_page_and_automatic_ranks_wait_for_the_guild_data_with_the_same_wo
     ];
     let (mut core, now) = ready_core_with((settings(), super::auto_ranks::members(rules)));
     let opened = core.handle(
-        input("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);

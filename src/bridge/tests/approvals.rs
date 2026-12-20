@@ -1,7 +1,7 @@
 use super::head_emojis::{head, listed};
 use super::member_card_buttons::{card_line, officer_presses, steve_picked};
 use super::moderation::{OFFICER, button_interaction, officer_slash, press};
-use super::panel::{click, input, panel_of, text};
+use super::panel::{member_press, panel_of, panel_press, text};
 use super::*;
 
 const DEMOTED: &str = "[VIP] Steve was demoted from Officer to Member";
@@ -351,10 +351,13 @@ pub(super) fn kick_with_name_check(
 fn admins_turn_approval_on_for_each_action_on_the_limits_page() {
     let (mut core, now) = ready_core_with(ranked_kept());
     read_ranks(&mut core, now);
-    let opened = core.handle(input("open:limits", &[], &[ADMIN_ROLE], false, "t1"), now);
+    let opened = core.handle(
+        member_press("open:limits", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
     let shown = text(panel_of(&opened));
     assert!(shown.contains("### Approval requests"), "{shown}");
-    let actions = core.handle(click("toggle:approval.kick", &[], "b1"), now);
+    let actions = core.handle(panel_press("toggle:approval.kick", &[], "b1"), now);
     assert_eq!(
         super::setting_entries::audits(&actions),
         ["Approval of kicks · Members › Staff › Limits\n**Before:** off\n**After:** on"]

@@ -5,7 +5,7 @@ use super::boop::{BOOPED, slash_boop};
 use super::join_requests::{JOINED, polarblunk_request};
 use super::members_page::four_members;
 use super::moderation::KICKED;
-use super::panel::click;
+use super::panel::panel_press;
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::purge_kicks::{ALEX_KICKED, kick_audit};
 use super::*;
@@ -26,8 +26,8 @@ fn three_in_flight() -> (Core, Instant) {
         ),
         four_members(),
     );
-    core.handle(click("purge:review", &[], "b1"), now);
-    let mut actions = core.handle(click("purge:kick", &[], "b2"), now);
+    core.handle(panel_press("purge:review", &[], "b1"), now);
+    let mut actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
     core.handle(line(JOINED), now);
     actions.extend(core.handle(steve(), now));
     core.handle(polarblunk_request(), now);

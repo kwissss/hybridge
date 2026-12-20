@@ -117,7 +117,7 @@ impl Core {
         &mut self,
         panel: NonZeroU64,
         action: &str,
-        input: &Press,
+        press: &Press,
         now: Instant,
     ) -> Answer {
         const ONE: &str = "One schedule at a time. Cancel the scheduled MOTD first.";
@@ -143,7 +143,7 @@ impl Core {
                     ],
                 })
             }
-            "preview" => match self.schedule_draft(input, now) {
+            "preview" => match self.schedule_draft(press, now) {
                 Ok(draft) => {
                     self.motd.notes.remove(&panel);
                     self.motd.drafts.insert(panel, draft);
@@ -173,8 +173,8 @@ impl Core {
         }
     }
 
-    fn schedule_draft(&self, input: &Press, now: Instant) -> Result<MotdSchedule, String> {
-        let value = |index: usize| input.values.get(index).map_or("", |text| text.trim());
+    fn schedule_draft(&self, press: &Press, now: Instant) -> Result<MotdSchedule, String> {
+        let value = |index: usize| press.values.get(index).map_or("", |text| text.trim());
         let lines = self.form_lines(value(0))?;
         let time = |which: &str, text: &str| {
             utc(text).ok_or_else(|| {
@@ -200,7 +200,7 @@ impl Core {
             lines,
             start,
             end,
-            officer: input.user,
+            officer: press.user,
             previous: None,
         })
     }

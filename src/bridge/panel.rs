@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::commands::{Level, failure_card};
 use super::lookups::KeyState;
-use super::panel_pages::{AREAS, Answer, Area, Click, Control};
+use super::panel_pages::{AREAS, Answer, Area, Control, PagePress};
 use super::panel_view::{Panel, REOPEN};
 use super::setting::{Key, SettingValue};
 use super::{
@@ -186,18 +186,18 @@ impl Core {
         actions
     }
 
-    pub(super) fn panel_input(
+    pub(super) fn panel_press(
         &mut self,
-        input: Press,
+        press: Press,
         server: NonZeroU64,
         now: Instant,
     ) -> Vec<Action> {
         if self.is_other_server(server) {
-            return private(input.interaction, OTHER_SERVER);
+            return private(press.interaction, OTHER_SERVER);
         }
-        let level = self.panel_level(input.manager, &input.roles);
-        if input.control == REOPEN {
-            return self.open_panel(input.interaction, server, level, Area::Overview, false, now);
+        let level = self.panel_level(press.manager, &press.roles);
+        if press.control == REOPEN {
+            return self.open_panel(press.interaction, server, level, Area::Overview, false, now);
         }
         let lost = |interaction| {
             vec![Action::PanelRespond {
@@ -207,15 +207,15 @@ impl Core {
         };
         // A panel from an older build can hold a control whose setting or page has another
         // name now.
-        let Some((id, control)) = Control::parse(&input.control) else {
-            return lost(input.interaction);
+        let Some((id, control)) = Control::parse(&press.control) else {
+            return lost(press.interaction);
         };
         if level < control.level() {
-            return private(input.interaction, refusal(control.level()));
+            return private(press.interaction, refusal(control.level()));
         }
         // After a restart, the old panel's controls lead nowhere.
         let Some(open) = self.panels.open.get_mut(&id) else {
-            return lost(input.interaction);
+            return lost(press.interaction);
         };
         let mut actions = Vec::new();
         match &control {
@@ -224,35 +224,35 @@ impl Core {
                 actions.extend(self.area_opened(id, *area, now));
             }
             Control::Page(area, action) => {
-                let click = Click {
+                let pressed = PagePress {
                     panel: id,
                     action,
-                    input: &input,
+                    press: &press,
                     now,
                 };
-                match (area.page().control)(self, &click) {
+                match (area.page().control)(self, &pressed) {
                     Answer::Redraw(more) => actions.extend(more),
                     Answer::Form(form) => {
                         return vec![Action::PanelRespond {
-                            interaction: input.interaction,
+                            interaction: press.interaction,
                             response: form,
                         }];
                     }
-                    Answer::Refusal(text) => return private(input.interaction, &text),
+                    Answer::Refusal(text) => return private(press.interaction, &text),
                     Answer::Reply(actions) => return actions,
                 }
             }
             Control::Form(key) => {
                 if let Some(form) = self.form(id, *key) {
                     return vec![Action::PanelRespond {
-                        interaction: input.interaction,
+                        interaction: press.interaction,
                         response: form,
                     }];
                 }
             }
             Control::Reset(_) | Control::CancelReset(_) | Control::Move | Control::CancelMove => {}
             Control::ConfirmMove => {
-                if let Some(actions) = self.move_server(id, &input, now) {
+                if let Some(actions) = self.move_server(id, &press, now) {
                     return actions;
                 }
             }
@@ -265,7 +265,7 @@ impl Core {
             }
             Control::Login => {
                 if let Some(card) = self.login_reply() {
-                    let requester = Requester::press(input.interaction);
+                    let requester = Requester::press(press.interaction);
                     let answer = CommandAnswer::on_discord(card).private();
                     let (actions, requester) = self.answer_kept(requester, answer, now);
                     self.login_replies.push((requester, now));
@@ -274,24 +274,24 @@ impl Core {
             }
             Control::ConfirmReset(area) => {
                 for key in area.keys() {
-                    actions.extend(self.change(id, key, key.default_value(), &input, now));
+                    actions.extend(self.change(id, key, key.default_value(), &press, now));
                 }
             }
             Control::Rank(rank) => {
                 let mut ranks = self.settings.rank_roles().to_vec();
                 ranks.retain(|(name, _)| name != rank);
-                if let Some(role) = input.values.first().and_then(|id| id.parse().ok()) {
+                if let Some(role) = press.values.first().and_then(|id| id.parse().ok()) {
                     ranks.push((self.guild_ranks().spelling(rank), role));
                 }
                 let new = SettingValue::Ranks(ranks);
-                actions.extend(self.change(id, Key::RankRoles, new, &input, now));
+                actions.extend(self.change(id, Key::RankRoles, new, &press, now));
             }
             Control::Set(key) | Control::Toggle(key) | Control::Text(key) => {
-                let new = match self.new_value(&control, *key, &input.values) {
+                let new = match self.new_value(&control, *key, &press.values) {
                     Ok(new) => new,
-                    Err(problem) => return private(input.interaction, &problem),
+                    Err(problem) => return private(press.interaction, &problem),
                 };
-                actions.extend(self.change(id, *key, new, &input, now));
+                actions.extend(self.change(id, *key, new, &press, now));
             }
         }
         // Only a token whose answer updated the panel can edit it later. A form's modal and a
@@ -299,7 +299,7 @@ impl Core {
         let (area, level) = match self.panels.open.get_mut(&id) {
             // The idle time counts from the token that closes the panel.
             Some(open) => {
-                open.interaction = input.interaction.clone();
+                open.interaction = press.interaction.clone();
                 open.used = now;
                 open.asks_reset = matches!(control, Control::Reset(_));
                 open.asks_move = control == Control::Move;
@@ -314,7 +314,7 @@ impl Core {
         actions.insert(
             0,
             Action::PanelRespond {
-                interaction: input.interaction,
+                interaction: press.interaction,
                 response: PanelResponse::Update(panel),
             },
         );
@@ -375,7 +375,7 @@ impl Core {
     }
 
     // A page's view depends only on the core's state, so a panel whose view changed shows news,
-    // such as a checked API key, without a click.
+    // such as a checked API key, without a pressed.
     pub(super) fn redraw_changed_panels(&mut self, now: Instant) -> Vec<Action> {
         let due: Vec<(NonZeroU64, Panel)> = self
             .panels

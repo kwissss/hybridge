@@ -104,7 +104,7 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
         ]
     );
     let opened = core.handle(
-        super::panel::input("open:bans", &[], &[ADMIN_ROLE], false, "t1"),
+        super::panel::member_press("open:bans", &[], &[ADMIN_ROLE], false, "t1"),
         later,
     );
     let page = super::panel::text(super::panel::panel_of(&opened));
