@@ -78,16 +78,18 @@ pub(super) fn migrate(connection: &mut Connection, path: &Path) -> Result<(), Op
     if found > 0 && found < MIGRATIONS.len() {
         back_up(connection, path, found)?;
     }
+    // One transaction for all pending entries: a failed entry leaves the version that the
+    // previous release knows, so that release still starts on the database.
+    let transaction = connection.transaction()?;
     for (applied, migration) in MIGRATIONS.iter().enumerate().skip(found) {
-        let transaction = connection.transaction()?;
         transaction.execute_batch(migration)?;
         transaction.pragma_update(
             None,
             "user_version",
             i64::try_from(applied + 1).unwrap_or(i64::MAX),
         )?;
-        transaction.commit()?;
     }
+    transaction.commit()?;
     Ok(())
 }
 
