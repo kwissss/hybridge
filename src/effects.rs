@@ -399,15 +399,13 @@ impl Effects {
                     nickname,
                     in_run,
                 };
-                let _ = self.role_jobs.send(Traced::current(job)).await;
+                self.role_job(job);
             }
             Action::ReadMemberRoles { channel, member } => {
-                let job = RoleJob::ReadRoles { channel, member };
-                let _ = self.role_jobs.send(Traced::current(job)).await;
+                self.role_job(RoleJob::ReadRoles { channel, member });
             }
             Action::ReadNicknames { channel, members } => {
-                let job = RoleJob::ReadNicknames { channel, members };
-                let _ = self.role_jobs.send(Traced::current(job)).await;
+                self.role_job(RoleJob::ReadNicknames { channel, members });
             }
             Action::Audit { channel, card } => {
                 info!(text = card.sections.join("\n"), "audit entry");
@@ -450,6 +448,14 @@ impl Effects {
                 self.readiness.store(ready, Ordering::Relaxed);
                 info!(ready, "readiness changed");
             }
+        }
+    }
+
+    // The core sends no more role jobs than the queue holds, so a full queue is a bug.
+    fn role_job(&self, job: RoleJob) {
+        if let Err(TrySendError::Full(_)) = self.role_jobs.try_send(Traced::current(job)) {
+            telemetry::warn_failed!("the role sync queue is full", "a role job is lost");
+            self.instruments.dropped(Queue::RoleSync);
         }
     }
 

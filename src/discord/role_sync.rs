@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use super::http::send;
-use crate::bridge::{Event, MemberRoles, NamedMember, NicknameRead, SyncOutcome};
+use crate::bridge::{Event, MemberRoles, NamedMember, NicknameRead, ROLE_QUEUE, SyncOutcome};
 use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
@@ -315,15 +315,14 @@ impl RoleJob {
 }
 
 // Role calls run in their own task, one after another, so a full sync of a big guild never
-// holds up chat and commands. A guild has at most 125 members, so the queue holds a full sync,
-// and the core waits for room only when syncs pile up. Each job runs on a task of its own, so
-// a panic ends only its job.
+// holds up chat and commands. After each job, the task asks the core for one more, and the core
+// keeps the rest. Each job runs on a task of its own, so a panic ends only its job.
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
 pub fn spawn(
     client: Arc<Client>,
     priority: Linked<Event>,
 ) -> (mpsc::Sender<Traced<RoleJob>>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<Traced<RoleJob>>(256);
+    let (jobs, mut queue) = mpsc::channel::<Traced<RoleJob>>(ROLE_QUEUE);
     let syncer = Arc::new(RoleSyncer::new(client));
     let worker = tokio::spawn(async move {
         while let Some(Traced { job, span }) = queue.recv().await {
@@ -333,6 +332,7 @@ pub fn spawn(
             if let Some(event) = tokio::spawn(run).await.unwrap_or(failed) {
                 span.in_scope(|| priority.send(event));
             }
+            span.in_scope(|| priority.send(Event::RoleJobDone));
         }
     });
     (jobs, worker)
