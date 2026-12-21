@@ -222,7 +222,7 @@ fn turning_nickname_sync_off_saves_at_once_and_renames_nobody() {
 fn the_preview_shows_20_members_on_each_page() {
     let players: Vec<String> = (0..25).map(|index| format!("Player{index:02}")).collect();
     let names: Vec<&str> = players.iter().map(String::as_str).collect();
-    let (mut core, now) = connected_core_with(Kept {
+    let (mut core, now) = core_with_bot_access(Kept {
         links: (100..)
             .zip(&names)
             .map(|(member, player)| link(member, player))

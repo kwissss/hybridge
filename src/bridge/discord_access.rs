@@ -205,6 +205,7 @@ impl Core {
         let mut actions = self.start_able(able, now);
         actions.extend(self.send_kept_removals());
         actions.extend(self.sync_roles_below_bot(&above));
+        actions.extend(self.send_held_renames());
         if self.waitlist.sign_up_waits && self.access().known() {
             actions.extend(self.waitlist_moved(now));
         }

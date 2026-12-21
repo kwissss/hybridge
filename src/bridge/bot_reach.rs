@@ -6,8 +6,8 @@ use super::{Action, Core};
 
 // What Discord lets the bot change on the bridge's server. Discord refuses a role at or above
 // the bot's highest role or a deleted role, and a rename of the server owner or of a member with
-// a role at or above the bot's. Before the adapter tells the bot's access, everything counts as
-// within reach.
+// a role at or above the bot's. Before the adapter tells the bot's access, every role counts as
+// within reach, and no member counts as one that the bot can rename.
 pub(super) struct BotReach<'a> {
     settings: &'a Settings,
     bot: Option<&'a BotAccess>,
@@ -16,6 +16,10 @@ pub(super) struct BotReach<'a> {
 }
 
 impl BotReach<'_> {
+    pub(super) fn known(&self) -> bool {
+        self.bot.is_some()
+    }
+
     pub(super) fn can_change(&self, role: NonZeroU64) -> bool {
         self.bot.is_none_or(|bot| {
             bot.role_positions
@@ -60,7 +64,7 @@ impl BotReach<'_> {
     // read can tell that a role of the member is above the bot's.
     pub(super) fn can_rename(&self, member: NonZeroU64, roles: Option<&[NonZeroU64]>) -> bool {
         !self.refused.contains(&member)
-            && self.bot.is_none_or(|bot| bot.owner != Some(member))
+            && self.bot.is_some_and(|bot| bot.owner != Some(member))
             && roles.is_none_or(|roles| roles.iter().all(|&role| self.can_change(role)))
     }
 }

@@ -128,6 +128,22 @@ pub(super) fn connected_core_with(start: impl Start) -> (Core, Instant) {
     (core, start + Duration::from_secs(3))
 }
 
+// The adapter has sent the bot's access, with Manage Roles and Manage Nicknames, so role sync
+// knows whom it can rename.
+pub(super) fn core_with_bot_access(start: impl Start) -> (Core, Instant) {
+    let (mut core, now) = connected_core_with(start);
+    core.handle(bot_has_role_sync_permissions(), now);
+    (core, now)
+}
+
+pub(super) fn bot_has_role_sync_permissions() -> Event {
+    bot_access(BotAccess {
+        manage_roles: true,
+        manage_nicknames: true,
+        ..BotAccess::default()
+    })
+}
+
 // Steve is a Member, and the officer role gives ranks up to Officer, so officers change his
 // rank once read_ranks read the member list.
 pub(super) fn ranked_kept() -> Kept {

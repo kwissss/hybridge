@@ -25,7 +25,7 @@ fn given(roles: &[u64]) -> Action {
 
 #[test]
 fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
-    let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
+    let (mut core, now) = core_with_bot_access(join_role_settings(Vec::new()));
     assert_eq!(
         read_members(&mut core, now),
         [
@@ -61,7 +61,7 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
 #[test]
 fn join_roles_given_before_a_restart_are_not_given_again() {
     let steve = STEVE;
-    let (mut core, now) = connected_core_with(join_role_settings(vec![(steve, role(EVENTS))]));
+    let (mut core, now) = core_with_bot_access(join_role_settings(vec![(steve, role(EVENTS))]));
     assert_eq!(
         read_members(&mut core, now),
         [
@@ -126,7 +126,7 @@ fn link_code(core: &mut Core, member: u64, now: Instant) -> String {
 // The UUID's join roles move with its link to another Discord member.
 #[test]
 fn a_member_who_links_in_the_guild_gets_the_join_roles() {
-    let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
+    let (mut core, now) = core_with_bot_access(join_role_settings(Vec::new()));
     read_members(&mut core, now);
     let code = link_code(&mut core, 8, now);
     let actions = core.handle(
@@ -190,7 +190,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
 
 #[test]
 fn join_roles_set_in_the_panel_go_to_linked_members_in_the_guild() {
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     read_members(&mut core, now);
     super::panel::open(&mut core, now);
     let actions = core.handle(
@@ -256,7 +256,7 @@ fn a_linked_member_whose_name_waits_for_mojang_keeps_their_roles() {
         }],
         ..kept
     };
-    let (mut core, now) = connected_core_with((settings, kept));
+    let (mut core, now) = core_with_bot_access((settings, kept));
     let actions = read_members(&mut core, now);
     assert!(
         actions.contains(&Action::Fetch(Fetch::UuidsOfNames(vec![
@@ -325,6 +325,7 @@ fn core_with_bob_listed() -> (Core, Instant) {
         (STEVE, role(EVENTS)),
         (STEVE, role(JOIN)),
     ]));
+    core.handle(bot_has_role_sync_permissions(), now);
     core.handle(Event::Tick, now);
     let list = [
         "-----------------------------------------------------",

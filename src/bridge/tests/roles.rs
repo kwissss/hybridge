@@ -72,7 +72,7 @@ const MEMBERS: [&str; 11] = [
 // the account in a guild. No login named the bridge account, so the member list asks Mojang for
 // its UUID.
 fn core_with_member_list() -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     let actions: Vec<Action> = MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))
@@ -114,7 +114,7 @@ fn rank_changes_and_leaves_update_the_roles() {
 // know waits for Mojang.
 #[test]
 fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
-    let (mut core, now) = connected_core_with({
+    let (mut core, now) = core_with_bot_access({
         let (settings, kept) = synced_settings();
         (
             settings,
@@ -153,7 +153,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
 
 #[test]
 fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     let mut event = slash("unlink", 7, "t1");
     if let Event::SlashCommand(slash) = &mut event {
         slash.arguments = vec![String::new()];
@@ -170,7 +170,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
         }),
         "{actions:?}"
     );
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     let mut link = slash("link", 8, "t2");
     if let Event::SlashCommand(slash) = &mut link {
         slash.arguments = vec![String::new()];
@@ -228,7 +228,7 @@ fn the_member_list_comes_again_after_six_hours_and_only_with_a_sync() {
 
 #[test]
 fn a_join_before_the_member_list_keeps_the_guild_member_roles_as_they_are() {
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
     assert!(actions.contains(&sync(&[VERIFIED], &[])), "{actions:?}");
 }
@@ -422,7 +422,7 @@ fn a_reconnect_reads_the_member_list_again() {
 fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
     let (settings, kept) = synced_settings();
     let settings = settings.with_guild_member_roles(vec![role(MEMBER), role(EVENTS)]);
-    let (mut core, now) = connected_core_with((settings, kept));
+    let (mut core, now) = core_with_bot_access((settings, kept));
     core.handle(Event::Tick, now);
     let actions: Vec<Action> = MEMBERS
         .iter()

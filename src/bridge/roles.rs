@@ -42,6 +42,8 @@ pub struct WaitingRemovals {
 pub struct RoleSync {
     given: Vec<(PlayerUuid, NonZeroU64)>,
     pub(super) refused: Vec<NonZeroU64>,
+    // The linked members whose rename waits for the bot's access.
+    held_renames: Vec<NonZeroU64>,
     pub(super) waiting: WaitingRemovals,
     pub(super) run: Option<SyncRun>,
 }
@@ -230,15 +232,7 @@ impl Core {
             }
         }
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
-        let reach = self.bot_reach();
-        let renamed = self.settings.sync_nicknames()
-            && self.can_run(Feature::NicknameSync)
-            && reach.can_rename(link.discord, None);
-        // An exempt role or a role above the bot's can come with this sync, so the roles are
-        // read after it.
-        let read_roles = renamed
-            && (!self.settings.nickname_exempt_roles().is_empty() || reach.roles_above_bot());
-        let nickname = (renamed && !read_roles).then(|| self.link_name(link).plain().to_string());
+        let (nickname, read_roles) = self.link_rename(link);
         let mut actions = vec![Action::SyncRoles {
             channel: None,
             member: link.discord,
@@ -252,6 +246,60 @@ impl Core {
                 channel: None,
                 member: link.discord,
             });
+        }
+        actions
+    }
+
+    // The nickname that a sync of the link sets, and whether the member's roles are read after
+    // the sync, because an exempt role or a role out of reach can come with it. Until the bot's
+    // access is known, the rename waits for it.
+    fn link_rename(&mut self, link: &Link) -> (Option<String>, bool) {
+        if !self.settings.sync_nicknames() || !self.can_run(Feature::NicknameSync) {
+            return (None, false);
+        }
+        let reach = self.bot_reach();
+        if !reach.known() {
+            if !self.role_sync.held_renames.contains(&link.discord) {
+                self.role_sync.held_renames.push(link.discord);
+            }
+            return (None, false);
+        }
+        if !reach.can_rename(link.discord, None) {
+            return (None, false);
+        }
+        if !self.settings.nickname_exempt_roles().is_empty() || reach.roles_above_bot() {
+            return (None, true);
+        }
+        (Some(self.link_name(link).plain().to_string()), false)
+    }
+
+    pub(super) fn send_held_renames(&mut self) -> Vec<Action> {
+        if !self.access().known() {
+            return Vec::new();
+        }
+        let held = std::mem::take(&mut self.role_sync.held_renames);
+        let mut actions = Vec::new();
+        for member in held {
+            let Some(link) = self.links.of_discord(member).cloned() else {
+                continue;
+            };
+            let (nickname, read_roles) = self.link_rename(&link);
+            if let Some(nickname) = nickname {
+                actions.push(Action::SyncRoles {
+                    channel: None,
+                    member,
+                    add: Vec::new(),
+                    remove: Vec::new(),
+                    nickname: Some(nickname),
+                    in_run: false,
+                });
+            }
+            if read_roles {
+                actions.push(Action::ReadMemberRoles {
+                    channel: None,
+                    member,
+                });
+            }
         }
         actions
     }

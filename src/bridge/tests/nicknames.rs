@@ -80,7 +80,7 @@ fn has_roles(member: u64, roles: &[u64]) -> Event {
 
 #[test]
 fn without_exempt_roles_every_linked_member_gets_the_minecraft_name() {
-    let (mut core, now) = connected_core_with(nickname_settings(&[]));
+    let (mut core, now) = core_with_bot_access(nickname_settings(&[]));
     assert_eq!(
         read_members(&mut core, now),
         [
@@ -92,7 +92,7 @@ fn without_exempt_roles_every_linked_member_gets_the_minecraft_name() {
 
 #[test]
 fn a_member_with_an_exempt_role_keeps_their_nickname() {
-    let (mut core, now) = connected_core_with(nickname_settings(&[EXEMPT]));
+    let (mut core, now) = core_with_bot_access(nickname_settings(&[EXEMPT]));
     assert_eq!(
         read_members(&mut core, now),
         [
@@ -112,7 +112,7 @@ fn a_member_with_an_exempt_role_keeps_their_nickname() {
 
 #[test]
 fn a_failed_read_of_the_roles_sets_no_nickname() {
-    let (mut core, now) = connected_core_with(nickname_settings(&[EXEMPT]));
+    let (mut core, now) = core_with_bot_access(nickname_settings(&[EXEMPT]));
     read_members(&mut core, now);
     let failed = Event::MemberRoles {
         member: id(STEVE_MEMBER),
@@ -127,7 +127,7 @@ fn a_failed_read_of_the_roles_sets_no_nickname() {
 
 #[test]
 fn losing_the_exempt_role_sets_the_minecraft_name_at_the_next_sync() {
-    let (mut core, now) = connected_core_with(nickname_settings(&[EXEMPT]));
+    let (mut core, now) = core_with_bot_access(nickname_settings(&[EXEMPT]));
     read_members(&mut core, now);
     assert_eq!(core.handle(has_roles(STEVE_MEMBER, &[EXEMPT]), now), []);
     let promoted = "[VIP] Steve was promoted from Member to Officer";
@@ -142,7 +142,7 @@ fn losing_the_exempt_role_sets_the_minecraft_name_at_the_next_sync() {
 #[test]
 fn a_member_whom_discord_refused_to_rename_is_not_tried_again() {
     for exempt in [&[][..], &[EXEMPT][..]] {
-        let (mut core, now) = connected_core_with(nickname_settings(exempt));
+        let (mut core, now) = core_with_bot_access(nickname_settings(exempt));
         read_members(&mut core, now);
         core.handle(has_roles(STEVE_MEMBER, &[]), now);
         assert_eq!(
@@ -164,7 +164,7 @@ fn a_member_whom_discord_refused_to_rename_is_not_tried_again() {
 
 #[test]
 fn exempt_roles_set_in_the_panel_apply_at_once() {
-    let (mut core, now) = connected_core_with(nickname_settings(&[]));
+    let (mut core, now) = core_with_bot_access(nickname_settings(&[]));
     read_members(&mut core, now);
     super::panel::open(&mut core, now);
     let actions = core.handle(
@@ -307,4 +307,28 @@ fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
         Some("**Role sync**\nSynced the roles of 2 members.")
     );
     assert_eq!(core.handle(has_roles(ALEX_MEMBER, &[ABOVE_BOT]), now), []);
+}
+
+// Until Discord sends the bot's access, the bridge can't tell whom Discord refuses to rename, so
+// the renames of the first sync wait for it.
+#[test]
+fn a_rename_waits_for_the_bot_access() {
+    let (mut core, now) = connected_core_with(nickname_settings(&[]));
+    assert_eq!(
+        read_members(&mut core, now),
+        [nickname(STEVE_MEMBER, None), nickname(ALEX_MEMBER, None)]
+    );
+    let known: Vec<Action> = (core.handle(steve_owns_the_server(true), now).into_iter())
+        .filter(|action| {
+            matches!(
+                action,
+                Action::SyncRoles { .. } | Action::ReadMemberRoles { .. }
+            )
+        })
+        .collect();
+    assert_eq!(known, [read_roles(ALEX_MEMBER)]);
+    assert_eq!(
+        core.handle(has_roles(ALEX_MEMBER, &[OTHER]), now),
+        [nickname(ALEX_MEMBER, Some("Alex"))]
+    );
 }
