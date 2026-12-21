@@ -25,6 +25,9 @@ const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
 enum Sort {
     // A line in guild chat or officer chat, which Hypixel shows back or rejects.
     Chat,
+    // The online line, which shows whether the account can speak. No person waits for it, so
+    // it waits for the connection however long it takes.
+    Probe,
     // A guild command, whose answer the runner reads, or another line, such as `limbo`.
     Other,
 }
@@ -174,8 +177,13 @@ impl SendQueue {
         self.push_front(line)
     }
 
-    pub(super) fn push_chat_first(&mut self, chat: Chat, text: &str) {
-        let line = self.line(chat.chat_prefix(), Sort::Chat, text.into());
+    pub(super) fn push_probe(&mut self, text: &str) {
+        let line = self.line(Chat::Guild.chat_prefix(), Sort::Probe, text.into());
+        self.push_back(line);
+    }
+
+    pub(super) fn push_probe_first(&mut self, text: &str) {
+        let line = self.line(Chat::Guild.chat_prefix(), Sort::Probe, text.into());
         self.push_front(line);
     }
 
@@ -256,7 +264,7 @@ impl SendQueue {
         let line = self.lines.pop_front()?;
         self.last_send = Some(now);
         // Hypixel shows only a chat line back. The runner waits for the answer of a guild command.
-        let answer_due = (line.sort == Sort::Chat).then_some(now + ANSWER_WAIT);
+        let answer_due = matches!(line.sort, Sort::Chat | Sort::Probe).then_some(now + ANSWER_WAIT);
         let text = line.text.clone();
         let mut reactions = Vec::new();
         if let Some(origin) = line.origin

@@ -7,8 +7,7 @@ use super::directory::valid_player_name;
 use super::discord_text::OutsideText;
 use super::member_list::ListWanted;
 use super::{
-    AccountState, Action, AlertKind, Chat, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, YELLOW,
-    alert,
+    AccountState, Action, AlertKind, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, YELLOW, alert,
 };
 
 // A mute can end without a line in chat, so a muted bridge account writes the online line
@@ -412,10 +411,10 @@ impl Core {
     pub(super) fn probe(&mut self, place: Probe) {
         match place {
             Probe::First if self.send_queue.first() != Some(ONLINE_LINE) => {
-                self.send_queue.push_chat_first(Chat::Guild, ONLINE_LINE);
+                self.send_queue.push_probe_first(ONLINE_LINE);
             }
             Probe::Last if self.send_queue.last() != Some(ONLINE_LINE) => {
-                self.send_queue.push_chat(Chat::Guild, ONLINE_LINE.into());
+                self.send_queue.push_probe(ONLINE_LINE);
             }
             Probe::First | Probe::Last => {}
         }

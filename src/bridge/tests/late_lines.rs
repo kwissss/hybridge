@@ -64,3 +64,40 @@ fn a_long_queue_sends_the_lines_in_time_and_drops_the_rest() {
         assert_eq!((sent, failed), (index < 15, index >= 15), "m{id}");
     }
 }
+
+// The online line after `g toggle` shows whether the account can speak, and no person waits for
+// it, so it goes however long it waited behind the messages.
+#[test]
+fn the_online_line_goes_however_long_it_waited() {
+    let (mut core, now) = settled_core();
+    let at = |ms| now + Duration::from_millis(ms);
+    let mut events: Vec<(u64, Event)> = (1..=20)
+        .map(|id| (0, discord_with_id(id, &format!("m{id}"))))
+        .collect();
+    events.extend((0..=30_000).step_by(100).map(|ms| (ms, Event::Tick)));
+    let mut refuse = true;
+    let mut sent = Vec::new();
+    while !events.is_empty() {
+        let (ms, event) = events.remove(0);
+        for action in core.handle(event, at(ms)) {
+            let Action::SendInGame(text) = action else {
+                continue;
+            };
+            if let Some(chat) = text.strip_prefix("gc ") {
+                let answer = if std::mem::take(&mut refuse) {
+                    line("You cannot send guild chat with your guild chat disabled!")
+                } else {
+                    echo(chat)
+                };
+                let place = events.partition_point(|(due, _)| *due <= ms + 200);
+                events.insert(place, (ms + 200, answer));
+            }
+            sent.push(text);
+        }
+    }
+    assert_eq!(
+        sent[sent.len() - 2..],
+        ["g toggle", "gc Bridge is online."],
+        "{sent:?}"
+    );
+}
