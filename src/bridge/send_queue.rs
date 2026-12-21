@@ -2,7 +2,9 @@ use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use super::chat_authors::Author;
+use super::chat_line::ClassifiedLine;
 use super::chat_look::{LineAuthor, NameColors};
+use super::runner::Retry;
 use super::{
     Action, Chat, Core, Mark, MessageRef, NO_RANK_COLOR, ReactionEmoji, RelayLine, SEND_INTERVAL,
     SentLine, in_game,
@@ -59,7 +61,6 @@ struct InFlight {
 pub(super) struct Sent {
     pub(super) kind: &'static str,
     pub(super) line: String,
-    // Only when an earlier event queued the line.
     pub(super) queued: Option<Instant>,
     // The ⏳ goes away with the last part of a message.
     pub(super) reactions: Vec<Action>,
@@ -260,23 +261,43 @@ impl SendQueue {
         let sent = Sent {
             kind: line.kind,
             line: text,
-            queued: line.queued.filter(|&queued| queued != now),
+            queued: line.queued,
             reactions,
         };
         self.in_flight = Some(InFlight { line, answer_due });
         Some(sent)
     }
 
-    // The line in flight goes again first, once, unless the refusal belongs to an older guild
-    // command.
-    fn too_fast(&mut self, oldest_command: Option<LineId>) -> Option<LineId> {
-        let InFlight { mut line, .. } = self.in_flight.take_if(|sent| {
-            !sent.line.retried && oldest_command.is_none_or(|id| id == sent.line.id)
-        })?;
+    // The line in flight goes again first, once.
+    fn too_fast(&mut self) -> bool {
+        let Some(InFlight { mut line, .. }) = self.in_flight.take_if(|sent| !sent.line.retried)
+        else {
+            return false;
+        };
         line.retried = true;
-        let id = line.id;
         self.lines.push_front(line);
-        Some(id)
+        true
+    }
+
+    // The runner keeps a guild command's line, which goes again first.
+    fn retry_command(&mut self, id: LineId, retry: Retry) {
+        self.forget(id);
+        self.lines.push_front(Line {
+            id,
+            kind: retry.kind,
+            text: retry.line,
+            origin: None,
+            last_part: true,
+            reply: false,
+            relayed: None,
+            queued: retry.written,
+            retried: true,
+        });
+    }
+
+    // The line of a guild command in flight is the runner's, which reads Hypixel's answer.
+    fn forget(&mut self, id: LineId) {
+        self.in_flight.take_if(|sent| sent.line.id == id);
     }
 
     // A message that is still queued after a send waits visibly.
@@ -399,14 +420,21 @@ impl Core {
     }
 
     // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
-    // its answer, or else to the last line. False when that line went twice already.
-    pub(super) fn retry_too_fast(&mut self) -> bool {
-        let oldest_command = self.runner.oldest_sent();
-        let Some(id) = self.send_queue.too_fast(oldest_command) else {
-            return false;
+    // its answer, or else to the last line. None when it fails the last line as a rejection.
+    pub(super) fn too_fast(&mut self, line: &ClassifiedLine, now: Instant) -> Option<Vec<Action>> {
+        let Some(command) = self.runner.oldest_sent() else {
+            return self.send_queue.too_fast().then(Vec::new);
         };
-        self.runner.resend(id);
-        true
+        match self.runner.retry(command) {
+            Some(retry) => {
+                self.send_queue.retry_command(command, retry);
+                Some(Vec::new())
+            }
+            None => {
+                self.send_queue.forget(command);
+                Some(self.in_flight_too_fast(line, now).unwrap_or_default())
+            }
+        }
     }
 
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {
@@ -420,10 +448,11 @@ impl Core {
         let Some(sent) = self.send_queue.next(now) else {
             return actions;
         };
-        self.runner.sent(&sent.line, now);
+        self.runner.sent(&sent.line, sent.queued, now);
         self.trace.sent = Some(SentLine {
             kind: sent.kind,
-            queued: sent.queued,
+            // Only when an earlier event queued the line.
+            queued: sent.queued.filter(|&queued| queued != now),
         });
         actions.push(Action::SendInGame(in_game::game_safe(&sent.line)));
         actions.extend(sent.reactions);

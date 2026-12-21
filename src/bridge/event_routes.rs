@@ -20,9 +20,9 @@ impl Core {
                     return vec![];
                 }
                 if line.chat == Some(ChatLine::Rejected(Rejection::TooFast))
-                    && self.retry_too_fast()
+                    && let Some(actions) = self.too_fast(&line, now)
                 {
-                    return vec![];
+                    return actions;
                 }
                 if let Some(actions) = self.in_flight_line(&line, now) {
                     return actions;
