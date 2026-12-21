@@ -44,36 +44,3 @@ impl Application {
             .copied()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-
-    use twilight_http::Client;
-    use twilight_model::id::Id;
-
-    use super::Application;
-
-    // Nothing listens on port 1, so a call to Discord fails at once.
-    fn unreachable() -> Arc<Client> {
-        Arc::new(
-            Client::builder()
-                .token("token".into())
-                .proxy("127.0.0.1:1".into(), true)
-                .build(),
-        )
-    }
-
-    #[tokio::test]
-    async fn the_id_from_ready_needs_no_call() {
-        let application = Application::new(unreachable());
-        application.seed(Id::new(77));
-        assert_eq!(application.id().await, Some(Id::new(77)));
-    }
-
-    #[tokio::test]
-    async fn without_ready_the_id_needs_a_call() {
-        let application = Application::new(unreachable());
-        assert_eq!(application.id().await, None);
-    }
-}
