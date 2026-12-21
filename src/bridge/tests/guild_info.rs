@@ -33,9 +33,9 @@ const INFO: [&str; 19] = [
     BOUNDARY,
 ];
 
-const LISTED: &str = "## Lunar Foxes\n-# Hybridge settings · 75/125 members · 16 online";
+const LISTED: &str = "## Lunar Foxes\n-# Hybridge settings · 3/125 members · 2 online";
 // 2025-03-27 18:14 UTC is 1743099240, by `date -u -d '2025-03-27 18:14' +%s`.
-const INFORMED: &str = "## Lunar Foxes\n-# Hybridge settings · Level 54 · 75/125 members · 16 online · since <t:1743099240:D>";
+const INFORMED: &str = "## Lunar Foxes\n-# Hybridge settings · Level 54 · 3/125 members · 2 online · since <t:1743099240:D>";
 
 fn reads(sent: &[Action]) -> bool {
     sent.contains(&Action::SendInGame(READ.into()))
@@ -128,7 +128,7 @@ fn after_a_join_the_overview_the_bridge_page_and_leave_name_only_the_new_guild()
     answer(&mut core, list.into(), later);
     assert_eq!(
         header(&open(&mut core, later)).0,
-        "## MyGuild\n-# Hybridge settings · 75/125 members · 16 online"
+        "## MyGuild\n-# Hybridge settings · 3/125 members · 2 online"
     );
     let bridge = page(&mut core, "bridge_topic", later);
     assert!(bridge.contains("\nGuild **MyGuild**"), "{bridge}");

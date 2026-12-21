@@ -6,13 +6,17 @@ use super::audit_entries::OwnAudited;
 use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
 use super::disabled::{Feature, notice};
+use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
+use super::hypixel_answers::Asked;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
 
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
 // As long as the lookups keep the guild data, so a fresh read would ask Hypixel nothing new.
 const GUILD_FRESH: Duration = Duration::from_secs(3600);
+// A run that missed data runs again after this long, instead of a day.
+const RUN_AGAIN: Duration = Duration::from_secs(3600);
 
 const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
 const READING_LIST: &str = "Still reading the member list.";
@@ -70,6 +74,8 @@ pub(super) struct Judgement {
     pub(super) unknown: Vec<String>,
     // The members whom a days rule could move but who have no join date.
     pub(super) no_join_date: usize,
+    // When the last good read of the guild data was, while the reads since failed.
+    pub(super) old_guild_data: Option<SystemTime>,
 }
 
 impl Judgement {
@@ -97,6 +103,8 @@ pub(super) struct AutoRanks {
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
+    // The last run missed data, and its alert went out.
+    missed: bool,
 }
 
 impl AutoRanks {
@@ -184,7 +192,13 @@ impl Core {
             return judgement;
         }
         if experience_rule {
-            judgement.waiting = self.guild_data.state().waiting();
+            let state = self.guild_data.state();
+            judgement.waiting = state.waiting_for_run(now);
+            if let GuildDataState::Old(at) = state
+                && judgement.waiting.is_none()
+            {
+                judgement.old_guild_data = Some(self.wall_time(at));
+            }
         }
         let wall = self.wall_time(now);
         let ranks = self.guild_ranks();
@@ -246,7 +260,7 @@ impl Core {
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for draft in self.drafts() {
-            actions.extend(self.fetch_levels(&draft, now));
+            actions.extend(self.fetch_levels(&draft, Asked::BySomebody, now));
         }
         if !self.settings.auto_ranks() {
             self.auto_ranks.running = false;
@@ -270,17 +284,19 @@ impl Core {
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
-            let fresh = self.guild_data.last().is_some_and(|read| {
-                read.guild.is_ok() && now.duration_since(read.at) < GUILD_FRESH
-            });
-            if !fresh {
-                actions.extend(self.read_guild_data(now));
+            let fresh = (self.guild_data.last())
+                .is_some_and(|read| now.duration_since(read.at) < GUILD_FRESH);
+            // Hypixel's API policy limits the reads of the guild data, so a run after a missed
+            // one reads only what it missed.
+            let again = self.auto_ranks.missed && self.guild_data.good_for_run(now);
+            if !fresh && !again {
+                actions.extend(self.read_guild_data(Asked::InBackground, now));
             }
         }
         if self.guild_data.reading() {
             return actions;
         }
-        actions.extend(self.fetch_levels(&rules, now));
+        actions.extend(self.fetch_levels(&rules, Asked::InBackground, now));
         if !self.auto_ranks.fetching.is_empty() || self.member_list_finding() {
             return actions;
         }
@@ -298,18 +314,27 @@ impl Core {
         }
         let judgement = self.judge(&rules, now);
         if !judgement.complete() {
+            // The next run is due a day after the last, so the stored time moves back.
+            let again = (self.auto_ranks.last_run).and_then(|at| at.checked_sub(DAY - RUN_AGAIN));
+            self.auto_ranks.last_run = again;
+            actions.push(Action::Save(Part::LastRankRun(again)));
+            if std::mem::replace(&mut self.auto_ranks.missed, true) {
+                return actions;
+            }
             let why = match judgement.waiting {
                 Some(why) => why,
                 None if !judgement.unknown.is_empty() => "Hybridge couldn't look up every member.",
                 None => "Hypixel didn't send every SkyBlock level.",
             };
-            let text = format!("Automatic ranks skipped today's run. {why}");
+            let text =
+                format!("Automatic ranks skipped this run. {why} It tries again in an hour.");
             actions.push(Action::alert(
                 AlertKind::AutoRanksSkipped,
                 alert(text, YELLOW),
             ));
             return actions;
         }
+        self.auto_ranks.missed = false;
         for promotion in judgement.promotions {
             let reason = format!(
                 "From {} to {}, whose rule asks for {}.",

@@ -30,6 +30,7 @@ SCOPE = [
 
 REVIEWED = {
     "src/api.rs rate_limit": "missing and unreadable headers both mean no known limit",
+    "src/api.rs number": "missing and unreadable headers both mean no header",
     "src/store.rs discord_id": "a stored ID that is not a Discord ID is no ID",
     "src/discord/post.rs create_message": "a post that works is always Some",
     "src/discord/post.rs message_id": "a post always has an ID",
@@ -40,7 +41,7 @@ REVIEWED = {
     "src/discord/application.rs id": "an application always has an ID",
     "src/microsoft_login.rs parse_token_cache": "an unreadable token needs a new login",
     "src/bridge/directory.rs player_of": "a 200 answer always names a player",
-    "src/bridge/guild_api.rs guild_of": "to fix in #211",
+    "src/bridge/directory.rs players_of": "an answer with no player is an empty list",
 }
 
 OPTION_FN = re.compile(r"\bfn (\w+)\b[^{;]*?->\s*Option<", re.DOTALL)

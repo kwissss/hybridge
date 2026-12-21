@@ -457,6 +457,8 @@ pub enum Action {
         line: String,
         count: u32,
     },
+    // The lines of a member list whose names do not add up to its counts.
+    LogCutList(Vec<String>),
     Respond {
         interaction: Interaction,
         response: Response,

@@ -270,6 +270,23 @@ fn a_new_read_of_the_guild_keeps_the_last_answer() {
     assert!(review(&mut core, hour_later).contains("**1 member fails the stay conditions.**"));
 }
 
+// A purge kicks, so it takes no guild data from before a failed read.
+#[test]
+fn a_failed_read_after_a_good_one_refuses_the_list() {
+    let (mut core, later) = listed_with_key(stay(None, Some(20_000)));
+    let hour_later = later + Duration::from_secs(3_601);
+    admin_opens(&mut core, hour_later);
+    core.handle(
+        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
+        hour_later,
+    );
+    let refused = core.handle(panel_press("purge:review", &[], "b1"), hour_later);
+    assert_eq!(
+        private_text(&refused),
+        "The Hypixel API didn't answer, so the guild data is missing. Open the page again."
+    );
+}
+
 // The bridge account is Staff. Hypixel lets it kick only members below its own rank.
 #[test]
 fn members_at_or_above_the_bridge_accounts_rank_are_never_on_the_list() {

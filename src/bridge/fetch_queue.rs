@@ -1,4 +1,4 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use super::{Action, Core, PlayerUuid};
@@ -10,13 +10,27 @@ const BURST: usize = 5;
 // out at once.
 const BACKGROUND_BURST: usize = 4;
 const WINDOW: Duration = Duration::from_secs(5);
+// Mojang's bulk lookup refuses more names than this.
+const BULK_NAMES: usize = 10;
 // A throttle without a reset time pauses Hypixel fetches for this long.
 const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
+// A Mojang throttle without Retry-After pauses Mojang fetches for this long.
+const MOJANG_PAUSE: Duration = Duration::from_secs(60);
+// A Hypixel fetch that nobody waits for goes again after a 5xx, a timeout, or a connection
+// error, once after each of these waits.
+const RETRY_DELAYS: [Duration; 3] = [
+    Duration::from_secs(30),
+    Duration::from_secs(120),
+    Duration::from_secs(300),
+];
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Fetch {
     // A player name in lowercase, for the Mojang API.
     UuidOfName(String),
+    // 2 to 10 player names in lowercase, for the Mojang API, which leaves out a name that no
+    // player has. Only lookups in the background go out together.
+    UuidsOfNames(Vec<String>),
     // A player UUID, for the player's name from the Mojang API.
     NameOfUuid(PlayerUuid),
     // A player UUID, for the Hypixel API.
@@ -46,7 +60,7 @@ pub enum Source {
 impl Fetch {
     pub fn source(&self) -> Source {
         match self {
-            Fetch::UuidOfName(_) | Fetch::NameOfUuid(_) => Source::Mojang,
+            Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => Source::Mojang,
             Fetch::HypixelStatus | Fetch::SkyBlockVersion => Source::News,
             Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
                 Source::Hypixel
@@ -66,6 +80,8 @@ pub struct ApiResponse {
     pub status: u16,
     pub body: String,
     pub rate_limit: Option<RateLimit>,
+    // The wait that a throttle's Retry-After header gives.
+    pub retry_after: Option<Duration>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -98,12 +114,40 @@ struct Mojang {
     held: VecDeque<Fetch>,
     // The lookups that nobody waits for, such as the names of the member list.
     background: VecDeque<Fetch>,
+    // The lookups in the background on the way, so a throttled one goes back among them.
+    sent_in_background: HashSet<Fetch>,
     sent: VecDeque<Instant>,
+    paused_until: Option<Instant>,
+}
+
+impl Mojang {
+    fn next_in_background(&mut self) -> Option<Fetch> {
+        let fetch = self.background.pop_front()?;
+        let Fetch::UuidOfName(name) = fetch else {
+            return Some(fetch);
+        };
+        let mut names = vec![name];
+        while names.len() < BULK_NAMES
+            && let Some(at) =
+                (self.background.iter()).position(|waiting| matches!(waiting, Fetch::UuidOfName(_)))
+            && let Some(Fetch::UuidOfName(name)) = self.background.remove(at)
+        {
+            names.push(name);
+        }
+        Some(match <[String; 1]>::try_from(names) {
+            Ok([name]) => Fetch::UuidOfName(name),
+            Err(names) => Fetch::UuidsOfNames(names),
+        })
+    }
 }
 
 #[derive(Default)]
 struct Hypixel {
     held: VecDeque<Fetch>,
+    // The fetches that nobody waits for, with their failed tries so far.
+    background: HashMap<Fetch, usize>,
+    // A failed fetch in the background, with when it goes again.
+    retrying: Vec<(Instant, Fetch)>,
     paused_until: Option<Instant>,
     // The requests that Hypixel allows until the reset, as its last response said.
     remaining: Option<u32>,
@@ -113,12 +157,19 @@ struct Hypixel {
 impl FetchQueue {
     pub fn ask(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
         if !self.asked.insert(fetch.clone()) {
-            // A lookup in the background goes up once somebody waits for it.
+            // A fetch in the background goes up once somebody waits for it, and a failure of it
+            // then counts at once.
+            self.hypixel.background.remove(&fetch);
+            self.mojang.sent_in_background.remove(&fetch);
             let background = &mut self.mojang.background;
-            let Some(at) = background.iter().position(|held| *held == fetch) else {
+            let retrying = &mut self.hypixel.retrying;
+            if let Some(at) = background.iter().position(|held| *held == fetch) {
+                background.remove(at);
+            } else if let Some(at) = retrying.iter().position(|(_, held)| *held == fetch) {
+                retrying.remove(at);
+            } else {
                 return vec![];
-            };
-            background.remove(at);
+            }
         }
         match fetch.source() {
             Source::News => return vec![fetch],
@@ -128,18 +179,44 @@ impl FetchQueue {
         self.tick(now)
     }
 
-    // Only for a Mojang lookup.
-    pub fn ask_in_background(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
+    // Only for a Mojang lookup. It goes out at the next tick, with the names asked before it.
+    pub fn ask_in_background(&mut self, fetch: Fetch) {
+        if self.asked.insert(fetch.clone()) {
+            self.mojang.background.push_back(fetch);
+        }
+    }
+
+    // Only for a Hypixel fetch that nobody waits for. It goes again after a short failure.
+    pub fn ask_hypixel_in_background(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
         if !self.asked.insert(fetch.clone()) {
             return vec![];
         }
-        self.mojang.background.push_back(fetch);
+        self.hypixel.background.insert(fetch.clone(), 0);
+        self.hypixel.held.push_back(fetch);
         self.tick(now)
     }
 
-    // Counts the answer against the rate policy of its API. None when Hypixel throttled the
-    // fetch: it goes again first once the pause ends.
+    // Counts the answer against the rate policy of its API. None when Hypixel or Mojang
+    // throttled the fetch: once the pause ends, it goes again first, but a lookup in the
+    // background stays behind the lookups that somebody waits for. None also when a fetch that
+    // nobody waits for failed and has a try left.
     pub fn answered(&mut self, fetched: Fetched, now: Instant) -> Option<Fetched> {
+        if fetched.fetch.source() == Source::Mojang {
+            let mojang = &mut self.mojang;
+            let in_background = mojang.sent_in_background.remove(&fetched.fetch);
+            if let Ok(response) = &fetched.result
+                && response.status == 429
+            {
+                let until = now + response.retry_after.unwrap_or(MOJANG_PAUSE);
+                mojang.paused_until = mojang.paused_until.max(Some(until));
+                if in_background {
+                    mojang.background.push_front(fetched.fetch);
+                } else {
+                    mojang.held.push_front(fetched.fetch);
+                }
+                return None;
+            }
+        }
         if fetched.fetch.source() == Source::Hypixel {
             let hypixel = &mut self.hypixel;
             hypixel.in_flight = hypixel.in_flight.saturating_sub(1);
@@ -160,8 +237,30 @@ impl FetchQueue {
                 hypixel.held.push_front(fetched.fetch);
                 return None;
             }
+            let short_failure = match &fetched.result {
+                Ok(response) => (500..600).contains(&response.status),
+                Err(_) => true,
+            };
+            if let Some(tries) = hypixel.background.get_mut(&fetched.fetch)
+                && short_failure
+                && let Some(delay) = RETRY_DELAYS.get(*tries)
+            {
+                *tries += 1;
+                hypixel.retrying.push((now + *delay, fetched.fetch));
+                return None;
+            }
+            hypixel.background.remove(&fetched.fetch);
         }
-        self.asked.remove(&fetched.fetch);
+        match &fetched.fetch {
+            Fetch::UuidsOfNames(names) => {
+                for name in names {
+                    self.asked.remove(&Fetch::UuidOfName(name.clone()));
+                }
+            }
+            fetch => {
+                self.asked.remove(fetch);
+            }
+        }
         Some(fetched)
     }
 
@@ -175,17 +274,24 @@ impl FetchQueue {
             mojang.sent.pop_front();
         }
         let mut fetches = Vec::new();
-        while mojang.sent.len() < BURST
+        mojang.paused_until.take_if(|until| now >= *until);
+        while mojang.paused_until.is_none()
+            && mojang.sent.len() < BURST
             && let Some(fetch) = mojang.held.pop_front().or_else(|| {
-                (mojang.sent.len() < BACKGROUND_BURST)
-                    .then(|| mojang.background.pop_front())
-                    .flatten()
+                let fetch = (mojang.sent.len() < BACKGROUND_BURST)
+                    .then(|| mojang.next_in_background())
+                    .flatten()?;
+                mojang.sent_in_background.insert(fetch.clone());
+                Some(fetch)
             })
         {
             mojang.sent.push_back(now);
             fetches.push(fetch);
         }
         let hypixel = &mut self.hypixel;
+        for (_, fetch) in hypixel.retrying.extract_if(.., |(at, _)| *at <= now) {
+            hypixel.held.push_front(fetch);
+        }
         if hypixel
             .paused_until
             .take_if(|until| now >= *until)
@@ -214,8 +320,16 @@ impl Core {
         fetches.into_iter().map(Action::Fetch).collect()
     }
 
-    pub(super) fn fetch_in_background(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
-        let fetches = self.fetches.ask_in_background(fetch, now);
+    pub(super) fn fetch_in_background(&mut self, fetch: Fetch) {
+        self.fetches.ask_in_background(fetch);
+    }
+
+    pub(super) fn fetch_hypixel_in_background(
+        &mut self,
+        fetch: Fetch,
+        now: Instant,
+    ) -> Vec<Action> {
+        let fetches = self.fetches.ask_hypixel_in_background(fetch, now);
         fetches.into_iter().map(Action::Fetch).collect()
     }
 

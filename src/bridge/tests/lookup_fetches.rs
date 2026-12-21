@@ -209,3 +209,55 @@ fn unusable_responses_are_not_cached() {
         [Action::Fetch(profiles(POLARBLUNK))]
     );
 }
+
+fn mojang_throttled(name: &str, retry_after: Option<Duration>) -> Event {
+    Event::Fetched(Fetched {
+        fetch: uuid(name),
+        result: Ok(ApiResponse {
+            status: 429,
+            body: String::new(),
+            rate_limit: None,
+            retry_after,
+        }),
+    })
+}
+
+#[test]
+fn a_mojang_throttle_pauses_mojang_fetches_and_the_name_is_answered_after_it() {
+    let (mut core, now) = ready_core();
+    let at = |s| now + Duration::from_secs(s);
+    core.handle(level_slash("polarblunk", "t1"), now);
+    assert_eq!(core.handle(mojang_throttled("polarblunk", None), now), []);
+    assert_eq!(
+        core.handle(level_slash("steve", "t2"), at(1)),
+        [deferred("t2")]
+    );
+    assert_eq!(fetches(core.handle(Event::Tick, at(59))), []);
+    assert_eq!(
+        fetches(core.handle(Event::Tick, at(60))),
+        [
+            Action::Fetch(uuid("polarblunk")),
+            Action::Fetch(uuid("steve"))
+        ]
+    );
+    assert_eq!(
+        without_saves(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), at(60))),
+        [Action::Fetch(profiles(POLARBLUNK))]
+    );
+}
+
+#[test]
+fn a_mojang_throttle_with_retry_after_pauses_for_that_long() {
+    let (mut core, now) = ready_core();
+    let at = |s| now + Duration::from_secs(s);
+    core.handle(level_slash("polarblunk", "t1"), now);
+    core.handle(
+        mojang_throttled("polarblunk", Some(Duration::from_secs(10))),
+        now,
+    );
+    assert_eq!(fetches(core.handle(Event::Tick, at(9))), []);
+    assert_eq!(
+        fetches(core.handle(Event::Tick, at(10))),
+        [Action::Fetch(uuid("polarblunk"))]
+    );
+}

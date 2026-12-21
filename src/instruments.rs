@@ -198,6 +198,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::SetAccountState(_) => "set_account_state",
         Action::RelayedToGame(_) => "relayed_to_game",
         Action::LogUnhandled { .. } => "log_unhandled",
+        Action::LogCutList(_) => "log_cut_list",
         Action::Respond { .. } => "respond",
         Action::EditResponse { .. } => "edit_response",
         Action::PanelRespond { .. } => "panel_respond",

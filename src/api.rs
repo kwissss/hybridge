@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use reqwest::Client;
-use reqwest::header::HeaderMap;
+use reqwest::header::{CONTENT_TYPE, HeaderMap};
 use reqwest::redirect::Policy;
 use tracing::{Instrument, warn};
 
@@ -49,6 +49,11 @@ impl Api {
                 "/minecraft/profile/lookup/name/{name}",
                 format!("/minecraft/profile/lookup/name/{name}"),
             ),
+            Fetch::UuidsOfNames(_) => (
+                MOJANG,
+                "/minecraft/profile/lookup/bulk/byname",
+                "/minecraft/profile/lookup/bulk/byname".into(),
+            ),
             Fetch::NameOfUuid(uuid) => (
                 MOJANG,
                 "/minecraft/profile/lookup/{uuid}",
@@ -75,22 +80,32 @@ impl Api {
             ),
         };
         let url = format!("https://{host}{path}");
-        let request = if fetch.source() == Source::Hypixel {
-            self.hypixel.get(url).header("API-Key", &self.key)
-        } else {
-            self.client.get(url)
+        let (method, request) = match &fetch {
+            Fetch::UuidsOfNames(names) => (
+                "POST",
+                self.client
+                    .post(url)
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(serde_json::to_string(names).expect("names serialize to JSON")),
+            ),
+            _ if fetch.source() == Source::Hypixel => {
+                ("GET", self.hypixel.get(url).header("API-Key", &self.key))
+            }
+            _ => ("GET", self.client.get(url)),
         };
-        let http = HttpRequest::start(host, "GET", template.into());
+        let http = HttpRequest::start(host, method, template.into());
         let span = http.span();
         let result = async {
             let response = request.send().await?;
             let status = response.status().as_u16();
             let rate_limit = rate_limit(response.headers());
+            let retry_after = retry_after(response.headers());
             let body = response.text().await?;
             Ok::<_, reqwest::Error>(ApiResponse {
                 status,
                 body,
                 rate_limit,
+                retry_after,
             })
         }
         .instrument(span.clone())
@@ -118,10 +133,18 @@ impl Api {
     }
 }
 
+fn number(headers: &HeaderMap, name: &str) -> Option<u64> {
+    headers.get(name)?.to_str().ok()?.trim().parse::<u64>().ok()
+}
+
 fn rate_limit(headers: &HeaderMap) -> Option<RateLimit> {
-    let number = |name: &str| headers.get(name)?.to_str().ok()?.trim().parse::<u64>().ok();
     Some(RateLimit {
-        remaining: u32::try_from(number("RateLimit-Remaining")?).ok()?,
-        reset: Duration::from_secs(number("RateLimit-Reset")?),
+        remaining: u32::try_from(number(headers, "RateLimit-Remaining")?).ok()?,
+        reset: Duration::from_secs(number(headers, "RateLimit-Reset")?),
     })
+}
+
+// Retry-After can also give a date, which counts as no header.
+fn retry_after(headers: &HeaderMap) -> Option<Duration> {
+    number(headers, "Retry-After").map(Duration::from_secs)
 }
