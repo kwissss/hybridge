@@ -111,11 +111,12 @@ fn back_up(connection: &Connection, path: &Path, version: usize) -> Result<(), O
     Ok(())
 }
 
-// quick_check reads every page, which takes milliseconds at the size of this database. It lists
-// the damage it finds, or fails when the damage stops it.
+// integrity_check, unlike quick_check, also finds an index whose entries no longer match its
+// table, and a broken UNIQUE constraint. It takes milliseconds at the size of this database. It
+// lists the damage it finds, or fails when the damage stops it.
 pub(super) fn check(connection: &Connection) -> Result<(), OpenError> {
     let found = connection
-        .prepare("PRAGMA quick_check")
+        .prepare("PRAGMA integrity_check")
         .and_then(|mut statement| {
             statement
                 .query_map([], |row| row.get(0))?

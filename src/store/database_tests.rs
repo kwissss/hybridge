@@ -2,8 +2,8 @@ use std::os::unix::fs::PermissionsExt;
 
 use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::Ban;
 use crate::bridge::tests::{STEVE, player_uuid};
+use crate::bridge::{Ban, Recommended};
 
 #[test]
 fn the_microsoft_token_is_replaced_and_kept() {
@@ -268,6 +268,63 @@ fn a_damaged_database_stops_the_start() {
         err.to_string(),
         "/config/hybridge.db is damaged: database disk image is malformed. Restore it from a \
          backup"
+    );
+}
+
+// Every page stays whole and in use, which quick_check accepts: only the index content no
+// longer matches its table.
+#[test]
+fn an_index_that_does_not_match_its_table_stops_the_start() {
+    let folder = Folder::new("index-mismatch");
+    let store = Store::open(&folder.database()).unwrap();
+    store
+        .change_setting(&Change {
+            at: UNIX_EPOCH,
+            member: member(42),
+            setting: "commands.prefix".into(),
+            old: None,
+            new: Some("?".into()),
+        })
+        .unwrap();
+    save(&store, Part::RecommendedPressed(vec![Recommended::ApiKey]));
+    drop(store);
+    // The settings key index trades its pages with the index of another text key. Both hold
+    // one entry, as quick_check counts the entries of an index.
+    let connection = Connection::open(folder.database()).unwrap();
+    let root = |index: &str| -> i64 {
+        connection
+            .query_row(
+                "SELECT rootpage FROM sqlite_schema WHERE name = ?1",
+                [index],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let settings = root("sqlite_autoindex_settings_1");
+    let pressed = root("sqlite_autoindex_recommended_pressed_1");
+    connection
+        .pragma_update(None, "writable_schema", true)
+        .unwrap();
+    let swap = "UPDATE sqlite_schema SET rootpage = ?1 WHERE name = ?2";
+    connection
+        .execute(swap, params![pressed, "sqlite_autoindex_settings_1"])
+        .unwrap();
+    connection
+        .execute(
+            swap,
+            params![settings, "sqlite_autoindex_recommended_pressed_1"],
+        )
+        .unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a database with a wrong index opened");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert_eq!(
+        err.to_string(),
+        "/config/hybridge.db is damaged: row 1 missing from index \
+         sqlite_autoindex_recommended_pressed_1; row 1 missing from index \
+         sqlite_autoindex_settings_1. Restore it from a backup"
     );
 }
 
