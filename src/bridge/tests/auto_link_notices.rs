@@ -113,6 +113,7 @@ fn a_notice_that_discord_refused_waits_for_the_next_message() {
             Event::DirectMessageFailed {
                 link: link(9, "PolarBlunk"),
                 refused: false,
+                in_channel: false,
             },
             now
         ),
@@ -138,6 +139,7 @@ fn a_refused_notice_about_a_replaced_link_is_not_kept() {
             Event::DirectMessageFailed {
                 link: link(9, "PolarBlunk"),
                 refused: false,
+                in_channel: false,
             },
             now
         ),
@@ -173,8 +175,30 @@ fn a_member_whose_dms_discord_refused_hears_about_the_auto_link_in_the_channel()
     let refused = Event::DirectMessageFailed {
         link: link(9, "PolarBlunk"),
         refused: true,
+        in_channel: false,
     };
     core.handle(refused, now);
+    let again = core.handle(discord("Alice", "hi again"), now);
+    assert_eq!(
+        notice_dm_and_message(&again),
+        Some((false, Some(MESSAGE_ID)))
+    );
+}
+
+#[test]
+fn a_refused_dm_whose_notice_reached_the_channel_sends_the_next_notice_to_the_channel() {
+    let (mut core, now) = core_with_auto_link();
+    core.handle(discord("Alice", "hi"), now);
+    let refused = Event::DirectMessageFailed {
+        link: link(9, "PolarBlunk"),
+        refused: true,
+        in_channel: true,
+    };
+    assert_eq!(core.handle(refused, now), []);
+    core.handle(slash("unlink", 9, "t1"), now);
+    // Steve's profile names kwis. too, so the next check links the member to Steve.
+    core.handle(fetched(Fetch::Player(STEVE), HYPIXEL_PLAYER), now);
+    core.handle(found("kwis.", Some(9)), now);
     let again = core.handle(discord("Alice", "hi again"), now);
     assert_eq!(
         notice_dm_and_message(&again),

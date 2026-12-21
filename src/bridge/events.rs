@@ -50,11 +50,13 @@ pub enum Event {
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
-    // Discord took neither the DM nor the reply in the channel, for the notice about this link.
-    // `refused` says that Discord refused the DM, so the member takes no DMs from the bot.
+    // Discord did not take the DM of the notice about this link. `refused` says that Discord
+    // refused it, so the member takes no DMs from the bot, and `in_channel` that the notice went
+    // to the channel instead.
     DirectMessageFailed {
         link: Link,
         refused: bool,
+        in_channel: bool,
     },
     // The answer to a search for the Discord member with this username.
     MemberFound {

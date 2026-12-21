@@ -317,10 +317,19 @@ impl Core {
 }
 
 impl Core {
-    // The notice waits for the member's next message again, unless the link changed since.
-    pub(super) fn link_notice_failed(&mut self, link: Link, refused: bool) -> Vec<Action> {
+    // A notice that reached no one waits for the member's next message again, unless the link
+    // changed since.
+    pub(super) fn link_notice_failed(
+        &mut self,
+        link: Link,
+        refused: bool,
+        in_channel: bool,
+    ) -> Vec<Action> {
         if refused {
             self.auto_links.refused_dms.insert(link.discord);
+        }
+        if in_channel {
+            return vec![];
         }
         let notices = &mut self.auto_links.notices;
         if self.links.of_discord(link.discord) != Some(&link)

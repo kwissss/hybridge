@@ -151,7 +151,6 @@ fn access(
     access
 }
 
-#[derive(PartialEq)]
 pub enum Dm {
     Sent,
     // Discord refuses DMs to this member.

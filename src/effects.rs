@@ -342,23 +342,30 @@ impl Effects {
                 let failed = Event::DirectMessageFailed {
                     link: link.clone(),
                     refused: false,
+                    in_channel: false,
                 };
                 let owed = Owed::new(self.priority.clone(), failed);
                 let panel_poster = self.panel_poster.clone();
                 self.queue(async move {
-                    let mut sent = None;
+                    let mut refused = false;
                     if dm {
                         let to = link.discord;
-                        sent = Some(
-                            panel_poster
-                                .direct_message(to, &panel, below.as_deref())
-                                .await,
-                        );
+                        match panel_poster
+                            .direct_message(to, &panel, below.as_deref())
+                            .await
+                        {
+                            Dm::Sent => return owed.pay(None),
+                            Dm::Refused => refused = true,
+                            Dm::Failed => {}
+                        }
                     }
-                    let failed = sent != Some(Dm::Sent)
-                        && !panel_poster.reply(channel, message, &panel).await;
-                    let refused = sent == Some(Dm::Refused);
-                    owed.pay(failed.then_some(Event::DirectMessageFailed { link, refused }));
+                    let in_channel = panel_poster.reply(channel, message, &panel).await;
+                    let failed = Event::DirectMessageFailed {
+                        link,
+                        refused,
+                        in_channel,
+                    };
+                    owed.pay((refused || !in_channel).then_some(failed));
                 })
                 .await;
             }
