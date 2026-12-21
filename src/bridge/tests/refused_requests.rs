@@ -48,3 +48,28 @@ fn a_reaction_goes_only_where_the_bot_may_react() {
         assert_eq!(reactions(actions), expected, "{case}");
     }
 }
+
+// The card of a reply, or of a post in its place, in the guild channel.
+fn answers(actions: Vec<Action>) -> Vec<(&'static str, NonZeroU64)> {
+    (actions.into_iter())
+        .filter_map(|action| match action {
+            Action::Reply { channel, .. } => Some(("reply", channel)),
+            Action::PostCard { channel, .. } => Some(("post", channel)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_reply_without_read_message_history_goes_as_a_post() {
+    let cases = [(true, "reply"), (false, "post")];
+    for (history, expected) in cases {
+        let (mut core, now) = connected_core();
+        core.handle(
+            in_guild_channel(&[(ChannelPermission::ReadMessageHistory, history)]),
+            now,
+        );
+        let actions = core.handle(discord("Alice", "!unlink"), now);
+        assert_eq!(answers(actions), [(expected, GUILD_CHANNEL)], "{history}");
+    }
+}
