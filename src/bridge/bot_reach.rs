@@ -82,22 +82,22 @@ impl BotReach<'_> {
             .chain(joins.map(|&role| (SyncedRole::Join, role)))
     }
 
-    // Whether a member can have a role that keeps the bot from renaming them: one at or above
-    // the bot's highest role. The bot's own highest role is at its top position, and only the
-    // bot has it, so a role at that position keeps a rename out of reach only beside another.
-    pub(super) fn renames_out_of_reach(&self) -> bool {
-        self.bot.is_some_and(|bot| {
-            let positions = || bot.role_positions.values().copied();
-            positions().any(|position| position > bot.top_role)
-                || positions()
-                    .filter(|&position| position == bot.top_role)
-                    .count()
-                    > 1
-        })
+    // The roles of the server at or above the bot's highest role. Discord refuses to rename a
+    // member with one of them, and the adapter reads the member's roles anyway before a rename.
+    fn roles_out_of_reach(&self) -> Vec<NonZeroU64> {
+        let Some(bot) = self.bot else {
+            return Vec::new();
+        };
+        let mut roles: Vec<NonZeroU64> = (bot.role_positions.iter())
+            .filter(|&(_, &position)| position >= bot.top_role)
+            .map(|(&role, _)| role)
+            .collect();
+        roles.sort_unstable();
+        roles
     }
 
-    // `roles` are the member's roles from a read, if the caller has one. Without them, only a
-    // read can tell that a role of the member is above the bot's.
+    // `roles` are the member's roles from a read, if the caller has one. Without them, the
+    // adapter checks them against `roles_out_of_reach` before the rename.
     pub(super) fn can_rename(&self, member: NonZeroU64, roles: Option<&[NonZeroU64]>) -> bool {
         !self.refused.contains(&member)
             && self.bot.is_some_and(|bot| bot.owner != Some(member))
@@ -128,6 +128,7 @@ impl Core {
                     add,
                     remove,
                     nickname,
+                    keeps_name,
                     in_run,
                     ..
                 } = &mut action
@@ -137,6 +138,9 @@ impl Core {
                     remove.retain(|&role| reach.can_change(role));
                     if !reach.can_rename(*member, None) {
                         *nickname = None;
+                    }
+                    if nickname.is_some() {
+                        *keeps_name = reach.roles_out_of_reach();
                     }
                     let taken = before != (add.len(), remove.len(), nickname.is_some());
                     if taken

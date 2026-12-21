@@ -385,14 +385,16 @@ pub enum Action {
         channel: Option<NonZeroU64>,
         username: String,
     },
-    // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
-    // The guild channel finds the Discord server. In a sync run, Event::MemberSynced answers.
+    // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
+    // unless the member has a role in `keeps_name`. The guild channel finds the Discord server.
+    // In a sync run, Event::MemberSynced answers.
     SyncRoles {
         channel: Option<NonZeroU64>,
         member: NonZeroU64,
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
+        keeps_name: Vec<NonZeroU64>,
         in_run: bool,
     },
     // Reads the names and roles of these members on the Discord server, after the role syncs

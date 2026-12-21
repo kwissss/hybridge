@@ -143,6 +143,7 @@ fn rename_saves_the_setting_and_renames_one_member_at_a_time() {
             add: Vec::new(),
             remove: Vec::new(),
             nickname: Some("Steve".into()),
+            keeps_name: vec![id(ABOVE_BOT)],
             in_run: true,
         }]
     );

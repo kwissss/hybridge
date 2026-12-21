@@ -265,6 +265,7 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
                 add: vec![id(VERIFIED)],
                 remove: Vec::new(),
                 nickname: None,
+                keeps_name: Vec::new(),
                 in_run: false,
             },
         ]

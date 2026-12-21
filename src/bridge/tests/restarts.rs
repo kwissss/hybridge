@@ -134,6 +134,7 @@ fn alex_unsynced() -> Action {
         add: Vec::new(),
         remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
         nickname: None,
+        keeps_name: Vec::new(),
         in_run: false,
     }
 }
@@ -145,6 +146,7 @@ fn steve_without_verified() -> Action {
         add: Vec::new(),
         remove: vec![role(VERIFIED)],
         nickname: Some("Steve".into()),
+        keeps_name: Vec::new(),
         in_run: true,
     }
 }

@@ -35,9 +35,9 @@ impl RoleSyncer {
         member: NonZeroU64,
         add: &[NonZeroU64],
         remove: &[NonZeroU64],
-        nickname: Option<&str>,
+        rename: Option<(&str, &[NonZeroU64])>,
     ) -> SyncOutcome {
-        if add.is_empty() && remove.is_empty() && nickname.is_none() {
+        if add.is_empty() && remove.is_empty() && rename.is_none() {
             return SyncOutcome::Done;
         }
         let server = match self.servers.of(&self.client, channel).await {
@@ -65,7 +65,8 @@ impl RoleSyncer {
             add,
             remove,
             nickname,
-        } = changes(&roles, found.nick.as_deref(), add, remove, nickname);
+            name_kept,
+        } = changes(&roles, found.nick.as_deref(), add, remove, rename);
         let mut outcome = SyncOutcome::Done;
         for role in add {
             let result = send(
@@ -96,6 +97,9 @@ impl RoleSyncer {
                 telemetry::warn_failed!(err, %role, "cannot take a synced role");
                 outcome = SyncOutcome::Failed;
             }
+        }
+        if name_kept {
+            return SyncOutcome::NicknameRefused;
         }
         if let Some(nickname) = nickname {
             let result = send(
@@ -189,12 +193,15 @@ impl RoleSyncer {
     }
 }
 
-// The calls that a sync needs for a member who has these roles and this nickname.
+// The calls that a sync needs for a member who has these roles and this nickname. A rename
+// comes with the roles that keep the member's name, because Discord refuses to rename a member
+// with one of them. `name_kept` says that the sync skips the rename for that reason.
 #[derive(Debug, Default, PartialEq)]
 pub struct Changes<'a> {
     pub add: Vec<NonZeroU64>,
     pub remove: Vec<NonZeroU64>,
     pub nickname: Option<&'a str>,
+    pub name_kept: bool,
 }
 
 pub fn changes<'a>(
@@ -202,8 +209,13 @@ pub fn changes<'a>(
     nick: Option<&str>,
     add: &[NonZeroU64],
     remove: &[NonZeroU64],
-    nickname: Option<&'a str>,
+    rename: Option<(&'a str, &[NonZeroU64])>,
 ) -> Changes<'a> {
+    let nickname = rename
+        .map(|(nickname, _)| nickname)
+        .filter(|&wanted| nick != Some(wanted));
+    let name_kept = nickname.is_some()
+        && rename.is_some_and(|(_, keeps_name)| roles.iter().any(|role| keeps_name.contains(role)));
     Changes {
         add: (add.iter().copied())
             .filter(|role| !roles.contains(role))
@@ -211,7 +223,8 @@ pub fn changes<'a>(
         remove: (remove.iter().copied())
             .filter(|role| roles.contains(role))
             .collect(),
-        nickname: nickname.filter(|&wanted| nick != Some(wanted)),
+        nickname: nickname.filter(|_| !name_kept),
+        name_kept,
     }
 }
 
@@ -274,6 +287,7 @@ pub enum RoleJob {
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
+        keeps_name: Vec<NonZeroU64>,
         in_run: bool,
     },
     ReadRoles {
@@ -340,11 +354,13 @@ async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
             add,
             remove,
             nickname,
+            keeps_name,
             in_run,
         } => {
-            let outcome = syncer
-                .sync(channel, member, &add, &remove, nickname.as_deref())
-                .await;
+            let rename = nickname
+                .as_deref()
+                .map(|nickname| (nickname, &keeps_name[..]));
+            let outcome = syncer.sync(channel, member, &add, &remove, rename).await;
             match (in_run, outcome) {
                 (true, outcome) => Some(Event::MemberSynced { member, outcome }),
                 (false, SyncOutcome::NicknameRefused) => Some(Event::NicknameRefused(member)),

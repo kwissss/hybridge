@@ -463,6 +463,16 @@ fn in_run(mut action: Action) -> Action {
     action
 }
 
+// A role sync whose rename does not go to a member with one of these roles.
+fn keeping_name(mut action: Action, roles: &[u64]) -> Action {
+    if let Action::SyncRoles { keeps_name, .. } = &mut action {
+        *keeps_name = (roles.iter())
+            .map(|&role| NonZeroU64::new(role).unwrap())
+            .collect();
+    }
+    action
+}
+
 fn feed_online_list(core: &mut Core, now: Instant) -> Vec<Action> {
     ONLINE_LIST
         .iter()

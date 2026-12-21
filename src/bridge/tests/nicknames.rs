@@ -60,6 +60,7 @@ fn nickname(member: u64, nickname: Option<&str>) -> Action {
         add: Vec::new(),
         remove: Vec::new(),
         nickname: nickname.map(String::from),
+        keeps_name: Vec::new(),
         in_run: false,
     }
 }
@@ -239,8 +240,9 @@ fn steve_owns_the_server(manage_nicknames: bool) -> Event {
     })
 }
 
-// Discord refuses to rename the server owner and a member with a role above the bot's, so the
-// first sync after a start sends neither a rename.
+// Discord refuses to rename the server owner and a member with a role above the bot's. The
+// first sync after a start sends no rename to the owner, and the rename of the others goes only
+// to a member without a role at or above the bot's, which the adapter sees in its read.
 #[test]
 fn the_owner_and_a_member_above_the_bot_get_no_rename() {
     let (mut core, now) = connected_core_with(nickname_settings(&[]));
@@ -249,17 +251,8 @@ fn the_owner_and_a_member_above_the_bot_get_no_rename() {
         read_members(&mut core, now),
         [
             nickname(STEVE_MEMBER, None),
-            nickname(ALEX_MEMBER, None),
-            read_roles(ALEX_MEMBER),
+            keeping_name(nickname(ALEX_MEMBER, Some("Alex")), &[ABOVE_BOT]),
         ]
-    );
-    assert_eq!(
-        core.handle(has_roles(ALEX_MEMBER, &[OTHER, ABOVE_BOT]), now),
-        []
-    );
-    assert_eq!(
-        core.handle(has_roles(ALEX_MEMBER, &[OTHER]), now),
-        [nickname(ALEX_MEMBER, Some("Alex"))]
     );
 }
 
@@ -287,11 +280,14 @@ fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
     };
     assert_eq!(
         syncs(core.handle(steve, now)),
-        [in_run(nickname(ALEX_MEMBER, None)), read_roles(ALEX_MEMBER)]
+        [in_run(keeping_name(
+            nickname(ALEX_MEMBER, Some("Alex")),
+            &[ABOVE_BOT]
+        ))]
     );
     let alex = Event::MemberSynced {
         member: id(ALEX_MEMBER),
-        outcome: SyncOutcome::Done,
+        outcome: SyncOutcome::NicknameRefused,
     };
     let ended = core.handle(alex, now);
     let entry = ended
@@ -306,7 +302,6 @@ fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
         entry.rsplit_once('\n').map(|(text, _)| text),
         Some("**Role sync**\nSynced the roles of 2 members.")
     );
-    assert_eq!(core.handle(has_roles(ALEX_MEMBER, &[ABOVE_BOT]), now), []);
 }
 
 // Until Discord sends the bot's access, the bridge can't tell whom Discord refuses to rename, so
@@ -326,10 +321,12 @@ fn a_rename_waits_for_the_bot_access() {
             )
         })
         .collect();
-    assert_eq!(known, [read_roles(ALEX_MEMBER)]);
     assert_eq!(
-        core.handle(has_roles(ALEX_MEMBER, &[OTHER]), now),
-        [nickname(ALEX_MEMBER, Some("Alex"))]
+        known,
+        [keeping_name(
+            nickname(ALEX_MEMBER, Some("Alex")),
+            &[ABOVE_BOT]
+        )]
     );
 }
 
@@ -337,9 +334,9 @@ const BOT_ROLE: u64 = 20;
 const BESIDE_BOT: u64 = 21;
 
 // Discord refuses to rename a member whose highest role is at the bot's highest role's position
-// too, so a role beside the bot's holds each rename for a read of the roles.
+// too, so a role beside the bot's keeps a member's name.
 #[test]
-fn a_role_beside_the_bots_highest_role_holds_the_rename_for_a_read() {
+fn a_role_beside_the_bots_highest_role_keeps_the_name() {
     let (mut core, now) = connected_core_with(nickname_settings(&[]));
     core.handle(
         bot_access(BotAccess {
@@ -354,15 +351,11 @@ fn a_role_beside_the_bots_highest_role_holds_the_rename_for_a_read() {
     assert_eq!(
         read_members(&mut core, now),
         [
-            nickname(STEVE_MEMBER, None),
-            read_roles(STEVE_MEMBER),
-            nickname(ALEX_MEMBER, None),
-            read_roles(ALEX_MEMBER),
+            keeping_name(
+                nickname(STEVE_MEMBER, Some("Steve")),
+                &[BOT_ROLE, BESIDE_BOT]
+            ),
+            keeping_name(nickname(ALEX_MEMBER, Some("Alex")), &[BOT_ROLE, BESIDE_BOT]),
         ]
-    );
-    assert_eq!(core.handle(has_roles(ALEX_MEMBER, &[BESIDE_BOT]), now), []);
-    assert_eq!(
-        core.handle(has_roles(STEVE_MEMBER, &[OTHER]), now),
-        [nickname(STEVE_MEMBER, Some("Steve"))]
     );
 }

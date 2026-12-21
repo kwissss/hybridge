@@ -362,6 +362,7 @@ impl Effects {
                 add,
                 remove,
                 nickname,
+                keeps_name,
                 in_run,
             } => {
                 let job = RoleJob::Sync {
@@ -370,6 +371,7 @@ impl Effects {
                     add,
                     remove,
                     nickname,
+                    keeps_name,
                     in_run,
                 };
                 self.role_job(job);

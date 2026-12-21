@@ -191,6 +191,7 @@ fn a_profile_that_names_a_member_links_them() {
                 add: vec![id(VERIFIED)],
                 remove: Vec::new(),
                 nickname: None,
+                keeps_name: Vec::new(),
                 in_run: false,
             },
             audited(titled(

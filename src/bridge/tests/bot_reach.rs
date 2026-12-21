@@ -23,6 +23,7 @@ fn steve_loses(roles: &[u64]) -> Action {
         add: Vec::new(),
         remove: roles.iter().map(|&id| role(id)).collect(),
         nickname: None,
+        keeps_name: Vec::new(),
         in_run: false,
     }
 }

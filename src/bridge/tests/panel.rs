@@ -423,6 +423,7 @@ fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
             add: vec![NonZeroU64::new(32).unwrap()],
             remove: vec![old],
             nickname: None,
+            keeps_name: Vec::new(),
             in_run: true,
         }),
         "{actions:?}"

@@ -135,6 +135,7 @@ impl Core {
                 add: Vec::new(),
                 remove: Vec::new(),
                 nickname: Some(self.link_name(&link).plain().to_string()),
+                keeps_name: Vec::new(),
                 in_run: false,
             }],
         }

@@ -36,17 +36,9 @@ pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
         add: add.iter().map(|&id| role(id)).collect(),
         remove: remove.iter().map(|&id| role(id)).collect(),
         nickname: Some("Steve".into()),
+        keeps_name: Vec::new(),
         in_run: false,
     }
-}
-
-// While a role is above the bot's, the rename waits for a read of the member's roles.
-pub(super) fn sync_before_read(add: &[u64], remove: &[u64]) -> Action {
-    let mut action = sync(add, remove);
-    if let Action::SyncRoles { nickname, .. } = &mut action {
-        *nickname = None;
-    }
-    action
 }
 
 pub(super) fn account_lookup() -> Action {
@@ -145,6 +137,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
             add: [VERIFIED, MEMBER, OFFICER].map(role).to_vec(),
             remove: vec![role(PLAIN)],
             nickname: Some("Alex".into()),
+            keeps_name: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -166,6 +159,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
+            keeps_name: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -199,6 +193,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: vec![role(VERIFIED)],
             remove: Vec::new(),
             nickname: Some("Alex".into()),
+            keeps_name: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -387,6 +382,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
+            keeps_name: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -537,7 +533,10 @@ fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
     core.handle(bot_role_at(20, &POSITIONS), now);
     let actions = without_sends(without_saves(read_members(&mut core, now)));
     assert!(
-        actions.contains(&sync_before_read(&[VERIFIED, MEMBER], &[])),
+        actions.contains(&keeping_name(
+            sync(&[VERIFIED, MEMBER], &[]),
+            &[OFFICER, PLAIN]
+        )),
         "{actions:?}"
     );
     let moved: Vec<Action> = core
@@ -572,6 +571,9 @@ fn a_dropped_role_above_the_bot_stays() {
         .collect();
     assert_eq!(
         syncs,
-        [in_run(sync_before_read(&[MEMBER, OFFICER], &[PLAIN]))]
+        [in_run(keeping_name(
+            sync(&[MEMBER, OFFICER], &[PLAIN]),
+            &[VERIFIED]
+        ))]
     );
 }

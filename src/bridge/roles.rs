@@ -119,6 +119,7 @@ impl Core {
                 add: Vec::new(),
                 remove,
                 nickname: None,
+                keeps_name: Vec::new(),
                 in_run: false,
             })
             .collect();
@@ -200,6 +201,7 @@ impl Core {
                     add: Vec::new(),
                     remove: dropped.to_vec(),
                     nickname: None,
+                    keeps_name: Vec::new(),
                     in_run: false,
                 })
                 .into_iter()
@@ -239,6 +241,7 @@ impl Core {
             add,
             remove,
             nickname,
+            keeps_name: Vec::new(),
             in_run: false,
         }];
         if read_roles {
@@ -251,8 +254,8 @@ impl Core {
     }
 
     // The nickname that a sync of the link sets, and whether the member's roles are read after
-    // the sync, because an exempt role or a role out of reach can come with it. Until the bot's
-    // access is known, the rename waits for it.
+    // the sync, because an exempt role can come with it. Until the bot's access is known, the
+    // rename waits for it.
     fn link_rename(&mut self, link: &Link) -> (Option<String>, bool) {
         if !self.settings.sync_nicknames() || !self.can_run(Feature::NicknameSync) {
             return (None, false);
@@ -267,7 +270,7 @@ impl Core {
         if !reach.can_rename(link.discord, None) {
             return (None, false);
         }
-        if !self.settings.nickname_exempt_roles().is_empty() || reach.renames_out_of_reach() {
+        if !self.settings.nickname_exempt_roles().is_empty() {
             return (None, true);
         }
         (Some(self.link_name(link).plain().to_string()), false)
@@ -291,6 +294,7 @@ impl Core {
                     add: Vec::new(),
                     remove: Vec::new(),
                     nickname: Some(nickname),
+                    keeps_name: Vec::new(),
                     in_run: false,
                 });
             }
@@ -326,6 +330,7 @@ impl Core {
             add: Vec::new(),
             remove: Vec::new(),
             nickname: Some(self.link_name(link).plain().to_string()),
+            keeps_name: Vec::new(),
             in_run: false,
         }]
     }
@@ -457,6 +462,7 @@ impl Core {
                 add: Vec::new(),
                 remove,
                 nickname: None,
+                keeps_name: Vec::new(),
                 in_run: false,
             });
         } else {

@@ -1,7 +1,7 @@
 use super::own_permissions::read_sent;
 use super::roles::{
     EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, account_lookup, bot_role_at, manage_roles,
-    read_members, role, sync, sync_before_read, synced_settings,
+    read_members, role, sync, synced_settings,
 };
 use super::*;
 
@@ -89,9 +89,9 @@ fn a_join_role_above_the_bot_is_given_once_the_bot_moves_above_it() {
     core.handle(bot_role_at(20, &positions), now);
     let actions = read_members(&mut core, now);
     assert!(
-        actions.contains(&sync_before_read(
-            &[VERIFIED, MEMBER, OFFICER, EVENTS],
-            &[PLAIN]
+        actions.contains(&keeping_name(
+            sync(&[VERIFIED, MEMBER, OFFICER, EVENTS], &[PLAIN]),
+            &[JOIN]
         )),
         "{actions:?}"
     );
@@ -149,6 +149,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                     .map(role)
                     .to_vec(),
                 nickname: None,
+                keeps_name: Vec::new(),
                 in_run: false,
             },
             Action::SyncRoles {
@@ -157,6 +158,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 add: [VERIFIED, MEMBER, OFFICER, EVENTS, JOIN].map(role).to_vec(),
                 remove: vec![role(PLAIN)],
                 nickname: Some("Steve".into()),
+                keeps_name: Vec::new(),
                 in_run: false,
             },
         ]
@@ -181,6 +183,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
                 .map(role)
                 .to_vec(),
             nickname: None,
+            keeps_name: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -236,6 +239,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
                 .map(role)
                 .to_vec(),
             nickname: None,
+            keeps_name: Vec::new(),
             in_run: false,
         }]
     );
