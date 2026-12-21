@@ -31,7 +31,7 @@ use twilight_model::channel::message::component::Component;
 use twilight_model::channel::message::{MessageFlags, MessageType};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::Id;
-use twilight_model::id::marker::{GuildMarker, UserMarker};
+use twilight_model::id::marker::{ChannelMarker, GuildMarker, UserMarker};
 use twilight_model::user::User;
 
 use crate::bridge::{
@@ -242,7 +242,7 @@ fn forward(events: &mpsc::Sender<Event>, event: Event, instruments: &Instruments
     }
 }
 
-fn discord_message(
+pub(crate) fn discord_message(
     message: Message,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
@@ -261,15 +261,14 @@ fn discord_message(
         let role = cache.role(id)?;
         Some((id.get(), role.resource().name.clone()))
     });
-    // A message lists no channel mentions, so every channel of the server gets a name.
-    let channel_ids = message
-        .guild_id
-        .and_then(|guild| cache.guild_channels(guild))
-        .map(|ids| ids.iter().copied().collect::<Vec<_>>())
-        .unwrap_or_default();
-    let channels = channel_ids.into_iter().filter_map(|id| {
-        let name = cache.channel(id)?.name.clone()?;
-        Some((id.get(), name))
+    // A message lists no channel mentions, so the names come from the <#id> tokens.
+    let channels = message.content.split("<#").skip(1).filter_map(|rest| {
+        let id = Id::<ChannelMarker>::new_checked(rest.split_once('>')?.0.parse().ok()?)?;
+        let channel = cache.channel(id)?;
+        if channel.guild_id != message.guild_id {
+            return None;
+        }
+        Some((id.get(), channel.name.clone()?))
     });
     let names = MentionNames {
         users: users.collect(),
@@ -453,6 +452,8 @@ fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> D
 
 #[cfg(test)]
 mod interaction_tests;
+#[cfg(test)]
+mod message_tests;
 #[cfg(test)]
 mod render_tests;
 #[cfg(test)]
