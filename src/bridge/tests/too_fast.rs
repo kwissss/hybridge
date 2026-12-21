@@ -2,6 +2,8 @@ use super::moderation::{officer_slash, result, slash_interaction};
 use super::*;
 
 const UNMUTED: &str = "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve";
+const COMMANDS_TOO_FAST: &str = "Hypixel got commands too fast. Try again in a few seconds.";
+const MESSAGES_TOO_FAST: &str = "Hypixel got messages too fast. Try again in a few seconds.";
 
 // Hypixel shows each refusal for speed in red.
 fn red(text: &str) -> Event {
@@ -43,14 +45,15 @@ fn a_message_refused_for_speed_goes_again_once_half_a_second_later() {
     }
 }
 
-// Hypixel's refusal says in plain words to wait, so the officer gets it as it is.
+// The officer gets the same plain words as a boop does.
 #[test]
 fn a_guild_command_refused_for_speed_goes_again_once_before_it_fails() {
     let cases = [
-        ("captured: too fast", TOO_FAST),
-        ("captured: too many commands", TOO_MANY),
+        ("captured: too fast", TOO_FAST, COMMANDS_TOO_FAST),
+        ("captured: too many commands", TOO_MANY, COMMANDS_TOO_FAST),
+        ("captured: excessive spam", SPAM, MESSAGES_TOO_FAST),
     ];
-    for (label, refusal) in cases {
+    for (label, refusal, answer) in cases {
         let (mut core, now) = settled_core();
         let at = |secs| now + Duration::from_secs(secs);
         let unmute = || Action::SendInGame("g unmute Steve".into());
@@ -64,10 +67,10 @@ fn a_guild_command_refused_for_speed_goes_again_once_before_it_fails() {
         assert_eq!(
             core.handle(red(refusal), at(1))[..2],
             [
-                result(slash_interaction("t1"), "Unmute", refusal, RED),
+                result(slash_interaction("t1"), "Unmute", answer, RED),
                 entry_at(
                     "Unmute",
-                    refusal,
+                    answer,
                     RED,
                     None,
                     &[("Player", "Steve"), ("By", "<@7>")],
@@ -138,12 +141,57 @@ fn a_late_second_refusal_as_too_fast_fails_the_command_and_leaves_the_next_line(
     let refused = core.handle(line(TOO_FAST), at(3100));
     assert_eq!(
         refused[0],
-        result(slash_interaction("t1"), "Unmute", TOO_FAST, RED)
+        result(slash_interaction("t1"), "Unmute", COMMANDS_TOO_FAST, RED)
     );
     assert!(!refused.contains(&rejected(two)), "{refused:?}");
     let echoed = core.handle(echo("Alice: two"), at(3200));
     assert!(
         echoed.contains(&Action::RelayedToGame(Chat::Guild)),
         "{echoed:?}"
+    );
+}
+
+// A refusal is no online list, so without the retry's end the answer would wait for the reply
+// timeout, and the second refusal could fail the next command instead.
+#[test]
+fn an_online_read_refused_for_speed_twice_fails_at_once_and_leaves_the_next_command() {
+    let (mut core, now) = settled_core_with(knows_steve());
+    let at = |ms| now + Duration::from_millis(ms);
+    let online = || Action::SendInGame("g online".into());
+    let unmute = || Action::SendInGame("g unmute Steve".into());
+    let steps = [
+        (
+            line("Guild > [VIP] Steve [Member]: !online"),
+            0,
+            vec![online()],
+        ),
+        (officer_slash("unmute", &["Steve"], "t1"), 10, vec![]),
+        (red(TOO_FAST), 100, vec![]),
+        (Event::Tick, 500, vec![online()]),
+        (Event::Tick, 1000, vec![unmute()]),
+    ];
+    for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+        assert_eq!(sends(core.handle(event, at(ms))), expected, "step {step}");
+    }
+    let refused = core.handle(red(TOO_FAST), at(1100));
+    assert!(
+        !refused
+            .iter()
+            .any(|action| matches!(action, Action::EditResponse { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(
+        sends_over_time(&mut core, refused, at(1100)),
+        [gc(
+            "Hypixel got commands too fast. Try again in a few seconds."
+        )]
+    );
+    let answered = core.handle(line(UNMUTED), at(7000));
+    assert!(
+        answered.iter().any(|action| matches!(
+            action,
+            Action::EditResponse { card, .. } if card.color == Some(GREEN)
+        )),
+        "{answered:?}"
     );
 }

@@ -2,12 +2,11 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::chat_authors::Author;
-use super::chat_line::ClassifiedLine;
 use super::chat_look::{LineAuthor, NameColors};
 use super::runner::Retry;
 use super::{
-    Action, Chat, Core, Mark, MessageRef, NO_RANK_COLOR, ReactionEmoji, RelayLine, SEND_INTERVAL,
-    SentLine, in_game,
+    Action, Chat, Core, Mark, MessageRef, NO_RANK_COLOR, ReactionEmoji, Rejection, RelayLine,
+    SEND_INTERVAL, SentLine, in_game,
 };
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
@@ -411,7 +410,7 @@ impl Core {
     // its answer, or else to the last line. None when it fails the last line as a rejection.
     pub(super) fn short_lived_refusal(
         &mut self,
-        line: &ClassifiedLine,
+        rejection: Rejection,
         now: Instant,
     ) -> Option<Vec<Action>> {
         let Some(command) = self.runner.oldest_sent() else {
@@ -424,7 +423,7 @@ impl Core {
             }
             None => {
                 self.send_queue.forget(command);
-                Some(self.in_flight_refusal(line, now).unwrap_or_default())
+                Some(self.in_flight_refused(command, rejection, now))
             }
         }
     }
