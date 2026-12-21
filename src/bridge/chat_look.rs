@@ -132,6 +132,18 @@ impl Look {
         }
     }
 
+    // A card with the parts of the embed, its head small before the name.
+    fn as_card(self) -> Look {
+        let Shape::Embed { head, time } = self.shape else {
+            return self;
+        };
+        let head = if head { HeadSize::Small } else { HeadSize::Off };
+        Look {
+            shape: Shape::Card { head, time },
+            ..self
+        }
+    }
+
     // The name in the post, such as "[MVP+] Steve".
     pub(super) fn name(&self, author: &LineAuthor) -> String {
         match author.rank.as_ref().filter(|_| self.hypixel_rank) {
@@ -183,10 +195,20 @@ impl Core {
             || !self.can_run(Feature::ChatLook)
             || lower.contains("discord")
             || lower.contains("clyde");
-        if look.as_player() && refused {
+        let look = if look.as_player() && refused {
             look.instead_of_webhook()
         } else {
             look
+        };
+        self.postable_look(channel, look)
+    }
+
+    // Discord refuses an embed from a bot without Embed Links in the channel, but not a card.
+    pub(super) fn postable_look(&self, channel: NonZeroU64, look: Look) -> Look {
+        if self.access().embed_links(channel) {
+            look
+        } else {
+            look.as_card()
         }
     }
 }

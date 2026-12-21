@@ -20,6 +20,8 @@ pub struct BotAccess {
     pub channels: HashMap<NonZeroU64, bool>,
     // Whether the bot has Manage Webhooks in each channel.
     pub webhooks: HashMap<NonZeroU64, bool>,
+    // Whether the bot has Embed Links in each channel.
+    pub embed_links: HashMap<NonZeroU64, bool>,
     // The URL of the server's icon, which the overview shows.
     pub icon: Option<String>,
 }
@@ -108,6 +110,11 @@ impl Access<'_> {
     pub(super) fn manage_webhooks(&self, channel: NonZeroU64) -> bool {
         self.bot
             .is_none_or(|bot| bot.webhooks.get(&channel) != Some(&false))
+    }
+
+    pub(super) fn embed_links(&self, channel: NonZeroU64) -> bool {
+        self.bot
+            .is_none_or(|bot| bot.embed_links.get(&channel) != Some(&false))
     }
 
     // The synced roles at or above the bot's highest role, which Discord does not let it give.

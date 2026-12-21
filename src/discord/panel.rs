@@ -124,6 +124,10 @@ fn access(
             access.channels.insert(channel.into_nonzero(), can);
             let webhooks = permissions.contains(Permissions::MANAGE_WEBHOOKS);
             access.webhooks.insert(channel.into_nonzero(), webhooks);
+            let embed_links = permissions.contains(Permissions::EMBED_LINKS);
+            access
+                .embed_links
+                .insert(channel.into_nonzero(), embed_links);
         }
     }
     access
