@@ -377,3 +377,25 @@ fn queries_that_wait_through_an_outage_answer_that_the_bridge_is_not_connected()
         assert!(!sent.contains(&Action::SendInGame(line.into())), "{sent:?}");
     }
 }
+
+// The guild info read of the overview and a member's /guildinfo send the same line. The query
+// that fails after the outage takes its own line from the send queue, so the overview's read
+// keeps its place ahead of the chat line.
+#[test]
+fn a_failed_query_leaves_the_same_line_of_another_read_in_its_place() {
+    let (mut core, now) = ready_core();
+    let at = |seconds| now + Duration::from_secs(seconds);
+    feed_online_list(&mut core, now);
+    core.handle(discord_with_id(1, "one"), now);
+    core.handle(slash("guildinfo", 7, "t1"), now);
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    core.handle(Event::Tick, at(60));
+    let back = core.handle(Event::Connected(Side::Minecraft), at(61));
+    let sent = sends_over_time(&mut core, back, at(61));
+    let place = |line: &str| {
+        sent.iter()
+            .position(|sent| *sent == Action::SendInGame(line.into()))
+    };
+    assert!(place("g info") < place("gc Alice: one"), "{sent:?}");
+    assert!(place("g info").is_some(), "{sent:?}");
+}

@@ -9,6 +9,7 @@ use super::connection::NOT_CONNECTED;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Framed, GuildRead};
+use super::send_queue::LineId;
 use super::{Action, Core};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
@@ -120,6 +121,8 @@ impl Outcome {
 
 struct Entry {
     line: String,
+    // The line in the send queue, until it goes out.
+    queued: LineId,
     work: Work,
     // Set once the line goes out, so time in the send queue does not count.
     sent: Option<Instant>,
@@ -259,21 +262,23 @@ impl Runner {
         unsent
     }
 
-    fn push(&mut self, line: String, work: Work) {
+    fn push(&mut self, line: String, queued: LineId, work: Work) {
         self.entries.push_back(Entry {
             line,
+            queued,
             work,
             sent: None,
         });
     }
 
     // Ahead of the lines that wait, so its reply comes before theirs.
-    fn push_first(&mut self, line: String, work: Work) {
+    fn push_first(&mut self, line: String, queued: LineId, work: Work) {
         let unsent = (self.entries.iter())
             .position(|entry| entry.sent.is_none())
             .unwrap_or(self.entries.len());
         let entry = Entry {
             line,
+            queued,
             work,
             sent: None,
         };
@@ -291,25 +296,25 @@ fn guild_read(read: impl GuildRead) -> Work {
 impl Core {
     // The line goes out through the send queue, and the command's kind gets one outcome.
     pub(super) fn run_in_game(&mut self, line: String, command: impl GuildCommand) {
-        self.send_queue.push(command.kind(), line.clone());
+        let queued = self.send_queue.push(command.kind(), line.clone());
         let work = Work::Command {
             command: Box::new(command),
             outcome: None,
         };
-        self.runner.push(line, work);
+        self.runner.push(line, queued, work);
     }
 
     pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
         let line = read.line();
-        self.send_queue.push(read.kind(), line.clone());
-        self.runner.push(line, guild_read(read));
+        let queued = self.send_queue.push(read.kind(), line.clone());
+        self.runner.push(line, queued, guild_read(read));
     }
 
     // Ahead of the lines that wait, so its answer comes before theirs.
     pub(super) fn read_first(&mut self, read: impl GuildRead) {
         let line = read.line();
-        self.send_queue.push_first(read.kind(), &line);
-        self.runner.push_first(line, guild_read(read));
+        let queued = self.send_queue.push_first(read.kind(), &line);
+        self.runner.push_first(line, queued, guild_read(read));
     }
 
     // None when no guild command in flight takes the line.
@@ -364,7 +369,7 @@ impl Core {
     pub(super) fn in_flight_disconnected(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for entry in self.runner.unsent_asked() {
-            self.send_queue.remove(&entry.line);
+            self.send_queue.remove(entry.queued);
             actions.extend(entry.work.fail_unsent(self, NOT_CONNECTED, now));
         }
         actions

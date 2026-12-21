@@ -11,6 +11,7 @@ use super::{
 const WAITING: &str = "⏳";
 
 struct Line {
+    id: LineId,
     // What the line is, for the trace of its send, such as `gc` or `g kick`.
     kind: &'static str,
     text: String,
@@ -45,6 +46,10 @@ pub(super) struct Rejected {
     pub(super) reactions: Vec<Action>,
 }
 
+// One queued line, which another line with the same text is not.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct LineId(u64);
+
 // Lines for the game, one per SEND_INTERVAL, with the Discord messages that wait for them.
 #[derive(Default)]
 pub(super) struct SendQueue {
@@ -57,11 +62,17 @@ pub(super) struct SendQueue {
     repeat_marks: u32,
     // The time of the event that the core handles, which names that event.
     event: Option<Instant>,
+    next_id: u64,
 }
 
 impl SendQueue {
     pub(super) fn event(&mut self, now: Instant) {
         self.event = Some(now);
+    }
+
+    fn new_id(&mut self) -> LineId {
+        self.next_id += 1;
+        LineId(self.next_id)
     }
 
     fn push_line(
@@ -71,8 +82,10 @@ impl SendQueue {
         origin: Option<MessageRef>,
         last_part: bool,
         reply: bool,
-    ) {
+    ) -> LineId {
+        let id = self.new_id();
         self.lines.push_back(Line {
+            id,
             kind,
             text,
             origin,
@@ -81,10 +94,11 @@ impl SendQueue {
             relayed: None,
             queued: self.event,
         });
+        id
     }
 
-    pub(super) fn push(&mut self, kind: &'static str, line: impl Into<String>) {
-        self.push_line(kind, line.into(), None, true, false);
+    pub(super) fn push(&mut self, kind: &'static str, line: impl Into<String>) -> LineId {
+        self.push_line(kind, line.into(), None, true, false)
     }
 
     // A fixed line, such as `limbo`, is its own kind.
@@ -100,7 +114,9 @@ impl SendQueue {
         let count = parts.len();
         for (index, text) in parts.into_iter().enumerate() {
             let last_part = index + 1 == count;
+            let id = self.new_id();
             self.lines.push_back(Line {
+                id,
                 kind: chat.chat_prefix(),
                 text,
                 origin: Some(origin),
@@ -114,8 +130,10 @@ impl SendQueue {
     }
 
     // Ahead of everything that waits.
-    pub(super) fn push_first(&mut self, kind: &'static str, text: &str) {
+    pub(super) fn push_first(&mut self, kind: &'static str, text: &str) -> LineId {
+        let id = self.new_id();
         self.lines.push_front(Line {
+            id,
             kind,
             text: text.into(),
             origin: None,
@@ -124,6 +142,7 @@ impl SendQueue {
             relayed: None,
             queued: self.event,
         });
+        id
     }
 
     pub(super) fn push_fixed_first(&mut self, line: &'static str) {
@@ -227,13 +246,8 @@ impl SendQueue {
             .collect()
     }
 
-    // The first queued line with this text, which no Discord message waits for.
-    pub(super) fn remove(&mut self, text: &str) {
-        if let Some(index) =
-            (self.lines.iter()).position(|line| line.origin.is_none() && line.text == text)
-        {
-            self.lines.remove(index);
-        }
+    pub(super) fn remove(&mut self, id: LineId) {
+        self.lines.retain(|line| line.id != id);
     }
 
     fn reject(&mut self, origin: MessageRef, error: ReactionEmoji) -> Vec<Action> {
