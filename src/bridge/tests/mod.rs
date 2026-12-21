@@ -499,22 +499,6 @@ const PRIDGE_VECTORS: [(&str, &str); 5] = [
     ),
 ];
 
-fn waiting(id: NonZeroU64) -> Action {
-    Action::AddReaction {
-        channel: GUILD_CHANNEL,
-        message: id,
-        emoji: ReactionEmoji::Unicode("⏳"),
-    }
-}
-
-fn not_waiting(id: NonZeroU64) -> Action {
-    Action::RemoveReaction {
-        channel: GUILD_CHANNEL,
-        message: id,
-        emoji: "⏳",
-    }
-}
-
 fn rejected(id: NonZeroU64) -> Action {
     Action::AddReaction {
         channel: GUILD_CHANNEL,

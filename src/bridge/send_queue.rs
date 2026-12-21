@@ -1,4 +1,4 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::chat_authors::Author;
@@ -9,8 +9,6 @@ use super::{
     Action, Chat, Core, Mark, MessageRef, NO_RANK_COLOR, ReactionEmoji, RelayLine, SEND_INTERVAL,
     SentLine, in_game,
 };
-
-const WAITING: &str = "⏳";
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
 // answer at all.
@@ -69,8 +67,6 @@ pub(super) struct Sent {
     pub(super) kind: &'static str,
     pub(super) line: String,
     pub(super) queued: Option<Instant>,
-    // The ⏳ goes away with the last part of a message.
-    pub(super) reactions: Vec<Action>,
 }
 
 pub(super) struct Rejected {
@@ -87,8 +83,6 @@ pub(super) struct SendQueue {
     lines: VecDeque<Line>,
     last_send: Option<Instant>,
     in_flight: Option<InFlight>,
-    waiting: HashSet<MessageRef>,
-    just_queued: Option<MessageRef>,
     // Each repeated reply gets a new mark, so the next one is no repeat either.
     repeat_marks: u32,
     // The time of the event that the core handles, which names that event.
@@ -162,7 +156,6 @@ impl SendQueue {
             };
             self.lines.push_back(line);
         }
-        self.just_queued = Some(origin);
     }
 
     // Ahead of everything that waits.
@@ -265,19 +258,10 @@ impl SendQueue {
         self.last_send = Some(now);
         // Hypixel shows only a chat line back. The runner waits for the answer of a guild command.
         let answer_due = matches!(line.sort, Sort::Chat | Sort::Probe).then_some(now + ANSWER_WAIT);
-        let text = line.text.clone();
-        let mut reactions = Vec::new();
-        if let Some(origin) = line.origin
-            && line.last_part
-            && self.waiting.remove(&origin)
-        {
-            reactions.push(origin.unreact(WAITING));
-        }
         let sent = Sent {
             kind: line.kind,
-            line: text,
+            line: line.text.clone(),
             queued: line.queued,
-            reactions,
         };
         self.in_flight = Some(InFlight { line, answer_due });
         Some(sent)
@@ -314,16 +298,6 @@ impl SendQueue {
     // The line of a guild command in flight is the runner's, which reads Hypixel's answer.
     fn forget(&mut self, id: LineId) {
         self.in_flight.take_if(|sent| sent.line.id == id);
-    }
-
-    // A message that is still queued after a send waits visibly.
-    pub(super) fn waiting(&mut self) -> Option<Action> {
-        let origin = self.just_queued.take()?;
-        if !self.lines.iter().any(|line| line.origin == Some(origin)) {
-            return None;
-        }
-        self.waiting.insert(origin);
-        Some(origin.react(ReactionEmoji::Unicode(WAITING)))
     }
 
     // The bridge account's own line came back from the game. The chat of a relayed message
@@ -381,11 +355,7 @@ impl SendQueue {
     }
 
     fn reject(&mut self, origin: MessageRef, error: ReactionEmoji) -> Vec<Action> {
-        let mut reactions = vec![origin.react(error)];
-        if self.waiting.remove(&origin) {
-            reactions.push(origin.unreact(WAITING));
-        }
-        reactions
+        vec![origin.react(error)]
     }
 }
 
@@ -473,7 +443,6 @@ impl Core {
             queued: sent.queued.filter(|&queued| queued != now),
         });
         actions.push(Action::SendInGame(in_game::game_safe(&sent.line)));
-        actions.extend(sent.reactions);
         actions
     }
 }

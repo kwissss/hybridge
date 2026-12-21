@@ -426,19 +426,6 @@ impl Poster {
             telemetry::warn_failed!(err, "cannot add a reaction");
         }
     }
-
-    pub async fn remove_reaction(&self, channel: NonZeroU64, message: NonZeroU64, emoji: &str) {
-        let emoji = RequestReactionType::Unicode { name: emoji };
-        let result = send(
-            &self.client,
-            self.client
-                .delete_current_user_reaction(Id::from(channel), Id::from(message), &emoji),
-        )
-        .await;
-        if let Err(err) = result {
-            telemetry::warn_failed!(err, "cannot remove a reaction");
-        }
-    }
 }
 
 // Discord shows the timestamp in the footer, in each reader's own time zone.

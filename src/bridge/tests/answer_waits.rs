@@ -4,28 +4,19 @@ use super::*;
 fn a_late_rejection_drops_only_the_message_that_caused_it() {
     let (mut core, now) = settled_core();
     let at = |ms| now + Duration::from_millis(ms);
-    let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
+    let one = NonZeroU64::new(1).unwrap();
     let a = "a".repeat(240);
     let b = "b".repeat(20);
     let steps = [
         (
             discord_with_id(1, &format!("{a} {b}")),
             0,
-            vec![gc(&format!("Alice: {a} ➩")), waiting(one)],
+            vec![gc(&format!("Alice: {a} ➩"))],
         ),
-        (discord_with_id(2, "two"), 10, vec![waiting(two)]),
+        (discord_with_id(2, "two"), 10, vec![]),
         (Event::Tick, 1000, vec![]),
         (Event::Tick, 1500, vec![]),
-        (
-            line(REPEAT),
-            1600,
-            vec![
-                rejected(one),
-                not_waiting(one),
-                gc("Alice: two"),
-                not_waiting(two),
-            ],
-        ),
+        (line(REPEAT), 1600, vec![rejected(one), gc("Alice: two")]),
         (
             echo("Alice: two"),
             2000,
@@ -46,17 +37,13 @@ fn a_late_rejection_drops_only_the_message_that_caused_it() {
 fn a_line_without_an_answer_fails_after_the_wait() {
     let (mut core, now) = settled_core();
     let at = |ms| now + Duration::from_millis(ms);
-    let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
+    let one = NonZeroU64::new(1).unwrap();
     let steps = [
         (discord_with_id(1, "one"), 0, vec![gc("Alice: one")]),
-        (discord_with_id(2, "two"), 10, vec![waiting(two)]),
+        (discord_with_id(2, "two"), 10, vec![]),
         (Event::Tick, 1000, vec![]),
         (Event::Tick, 2999, vec![]),
-        (
-            Event::Tick,
-            3000,
-            vec![rejected(one), gc("Alice: two"), not_waiting(two)],
-        ),
+        (Event::Tick, 3000, vec![rejected(one), gc("Alice: two")]),
         // An answer after the wait is the next line's.
         (
             echo("Alice: two"),

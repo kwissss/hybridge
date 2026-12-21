@@ -6,12 +6,9 @@ fn a_message_queued_in_an_outage_fails_after_15_seconds_and_never_goes() {
     let at = |secs| now + Duration::from_secs(secs);
     let one = NonZeroU64::new(1).unwrap();
     core.handle(Event::Disconnected(Side::Minecraft), now);
-    assert_eq!(core.handle(discord_with_id(1, "one"), now), [waiting(one)]);
+    assert_eq!(core.handle(discord_with_id(1, "one"), now), []);
     assert_eq!(core.handle(Event::Tick, at(14)), []);
-    assert_eq!(
-        core.handle(Event::Tick, at(15)),
-        [rejected(one), not_waiting(one)]
-    );
+    assert_eq!(core.handle(Event::Tick, at(15)), [rejected(one)]);
     let back = core.handle(Event::Connected(Side::Minecraft), at(16));
     let sent = sends_over_time(&mut core, back, at(16));
     assert!(!sent.contains(&gc("Alice: one")), "{sent:?}");
@@ -30,7 +27,6 @@ fn a_message_that_goes_out_within_15_seconds_is_sent() {
         actions.extend(echoed(&mut core, tick, at(secs)));
     }
     assert!(actions.contains(&gc("Alice: one")), "{actions:?}");
-    assert!(actions.contains(&not_waiting(one)), "{actions:?}");
     assert!(!actions.contains(&rejected(one)), "{actions:?}");
 }
 

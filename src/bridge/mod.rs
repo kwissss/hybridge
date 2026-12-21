@@ -467,7 +467,6 @@ impl Core {
         self.member_list_tick(now);
         self.speak_check_tick(now);
         actions.extend(self.send_next(now));
-        actions.extend(self.send_queue.waiting());
         actions.extend(self.redraw_changed_panels(now));
         let mut actions = self.queue_role_jobs(actions);
         self.address(&mut actions, now);
