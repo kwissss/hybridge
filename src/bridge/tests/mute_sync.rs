@@ -199,7 +199,7 @@ fn a_mute_with_a_length_that_hypixel_never_writes_blocks_nothing() {
 }
 
 #[test]
-fn the_mute_notice_escapes_the_members_display_name() {
+fn the_mute_reply_escapes_the_members_display_name() {
     let (mut core, now) = connected_core_with(linked_settings());
     core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
     let actions = core.handle(discord("*Al_ice* <@&5>", "hi"), now);
@@ -213,23 +213,23 @@ fn the_mute_notice_escapes_the_members_display_name() {
 }
 
 #[test]
-fn a_muted_member_gets_one_notice_for_messages_within_ten_minutes() {
+fn a_muted_member_gets_one_reply_for_messages_within_ten_minutes() {
     let (mut core, now) = connected_core_with(linked_settings());
     core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
     let mut actions = core.handle(discord_with_id(1001, "hi"), now);
     let soon = now + Duration::from_secs(599);
     actions.extend(core.handle(discord_with_id(1002, "hello?"), soon));
-    let notices = |actions: &[Action]| {
+    let replies = |actions: &[Action]| {
         (actions.iter())
             .filter(|action| matches!(action, Action::Reply { .. }))
             .count()
     };
-    assert_eq!(notices(&actions), 1, "{actions:?}");
+    assert_eq!(replies(&actions), 1, "{actions:?}");
     for id in [1001, 1002] {
         let reaction = rejected(NonZeroU64::new(id).unwrap());
         assert!(actions.contains(&reaction), "{id}: {actions:?}");
     }
     let later = now + Duration::from_secs(600);
     let actions = core.handle(discord_with_id(1003, "still?"), later);
-    assert_eq!(notices(&actions), 1, "{actions:?}");
+    assert_eq!(replies(&actions), 1, "{actions:?}");
 }
