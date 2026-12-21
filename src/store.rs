@@ -42,9 +42,9 @@ use migration::{check, migrate};
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
-// Each entry moves the schema one version up. Once a guild runs Hybridge, an entry never
-// changes (see docs/standards/code.md, Database). SQLite's user_version holds the number of
-// entries applied.
+// Each entry moves the schema one version up. An entry never changes, because a database that
+// already ran it keeps its old schema (see docs/standards/code.md, Database). SQLite's
+// user_version holds the number of entries applied.
 const MIGRATIONS: &[&str] = &["
     PRAGMA application_id = 1213809234;
     CREATE TABLE microsoft_token (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT NOT NULL) STRICT;
