@@ -142,7 +142,6 @@ impl Look {
         }
     }
 
-    // A card with the parts of the embed, its head small before the name.
     fn as_card(self) -> Look {
         let Shape::Embed { head, time } = self.shape else {
             return self;
