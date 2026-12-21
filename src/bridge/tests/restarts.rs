@@ -354,3 +354,47 @@ fn the_player_directory_survives_a_restart() {
         ]
     );
 }
+
+// The levels of Hypixel's answers come back from the store, so the first run after a restart
+// fetches no profile.
+#[test]
+fn skyblock_levels_survive_a_restart() {
+    use super::auto_rank_runs::{logged_in, on, read};
+    use super::auto_ranks::{profile, rule};
+    use super::members_page::fetches;
+    let folder = Folder::new("levels");
+    let database = folder.0.join("hybridge.db");
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, None, Some(200)),
+    ];
+    let (mut core, now, started) = logged_in(on(rules.clone()));
+    let (later, mut actions) = read(&mut core, started, now);
+    for (uuid, experience) in [(ALEX, 23_456), (BOB, 1_200)] {
+        actions.extend(core.handle(
+            fetched(Fetch::Profiles(uuid), &profile(uuid, experience)),
+            later,
+        ));
+    }
+    let store = Store::open(&database).unwrap();
+    for action in actions {
+        if let Action::Save(part) = action {
+            store.save(&part, wall(10)).unwrap();
+        }
+    }
+    drop(store);
+
+    let store = Store::open(&database).unwrap();
+    let (settings, kept) = on(rules);
+    let kept = Kept {
+        skyblock_levels: store.kept(wall(11)).unwrap().skyblock_levels,
+        ..kept
+    };
+    let (mut core, now, started) = logged_in((settings, kept));
+    let (later, listed) = read(&mut core, started, now);
+    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
+    assert_eq!(
+        sends_over_time(&mut core, listed, later),
+        [Action::SendInGame("g setrank Alex Elite".into())]
+    );
+}
