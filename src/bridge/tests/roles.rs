@@ -413,3 +413,35 @@ fn a_role_dropped_without_manage_roles_leaves_once_the_bot_gets_it() {
         [in_run(sync(&[MEMBER, OFFICER], &[PLAIN, VERIFIED]))]
     );
 }
+
+// The bot's highest role at `top_role`, against the officer role at 25 and the plain member role
+// at 30.
+fn bot_below(top_role: i64) -> Event {
+    bot_access(BotAccess {
+        manage_roles: true,
+        manage_nicknames: true,
+        top_role,
+        role_positions: [(role(VERIFIED), 5), (role(OFFICER), 25), (role(PLAIN), 30)].into(),
+        ..BotAccess::default()
+    })
+}
+
+#[test]
+fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(bot_below(20), now);
+    let actions = without_sends(without_saves(read_members(&mut core, now)));
+    assert!(
+        actions.contains(&sync(&[VERIFIED, MEMBER], &[])),
+        "{actions:?}"
+    );
+    let moved: Vec<Action> = core
+        .handle(bot_below(40), now)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(
+        moved,
+        [in_run(sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]))]
+    );
+}
