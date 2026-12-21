@@ -194,8 +194,8 @@ impl FetchQueue {
     }
 
     // Counts the answer against the rate policy of its API. None when Hypixel or Mojang
-    // throttled the fetch: it goes again first once the pause ends. None also when a fetch that nobody waits
-    // for failed and has a try left.
+    // throttled the fetch: it goes again first once the pause ends. None also when a fetch that
+    // nobody waits for failed and has a try left.
     pub fn answered(&mut self, fetched: Fetched, now: Instant) -> Option<Fetched> {
         if fetched.fetch.source() == Source::Mojang
             && let Ok(response) = &fetched.result
