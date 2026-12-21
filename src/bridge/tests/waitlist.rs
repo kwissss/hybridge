@@ -194,7 +194,10 @@ fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
                 channel: id(SIGN_UP_CHANNEL),
                 card: sign_up(EMPTY, "Nobody is waiting."),
             }),
-            Action::RegisterCommands(SERVER),
+            Action::SetCommands {
+                server: SERVER,
+                shown: true
+            },
         ]
     );
     assert_eq!(core.handle(sign_up_access(true), now), []);
@@ -209,7 +212,10 @@ fn no_sign_up_message_goes_to_a_channel_the_bot_cannot_post_in() {
     core.handle(Event::Tick, now);
     assert_eq!(
         core.handle(sign_up_access(false), now),
-        [Action::RegisterCommands(SERVER)]
+        [Action::SetCommands {
+            server: SERVER,
+            shown: true
+        }]
     );
 }
 

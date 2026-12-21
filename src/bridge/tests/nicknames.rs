@@ -193,7 +193,10 @@ fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
     core.handle(Event::NicknameRefused(id(ALEX_MEMBER)), now);
     assert_eq!(
         core.handle(manage_nicknames(false), now),
-        [Action::RegisterCommands(SERVER)]
+        [Action::SetCommands {
+            server: SERVER,
+            shown: true
+        }]
     );
     guild_info_sent(&mut core, now);
     let later = now + Duration::from_secs(6 * 3600);

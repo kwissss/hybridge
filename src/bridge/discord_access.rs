@@ -206,11 +206,8 @@ impl Core {
             .into_iter()
             .filter_map(|server| {
                 let shown = bridge.is_none_or(|bridge| bridge == server);
-                (commands.insert(server, shown) != Some(shown)).then_some(if shown {
-                    Action::RegisterCommands(server)
-                } else {
-                    Action::RemoveCommands(server)
-                })
+                (commands.insert(server, shown) != Some(shown))
+                    .then_some(Action::SetCommands { server, shown })
             })
             .collect()
     }

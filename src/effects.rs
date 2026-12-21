@@ -180,12 +180,8 @@ impl Effects {
             }
             // Discord applies overlapping requests in any order, and the last set of one server
             // must win, so they go through the post queue.
-            Action::RegisterCommands(server) => {
-                self.post(|poster| async move { poster.set_commands(server, true).await })
-                    .await;
-            }
-            Action::RemoveCommands(server) => {
-                self.post(|poster| async move { poster.set_commands(server, false).await })
+            Action::SetCommands { server, shown } => {
+                self.post(|poster| async move { poster.set_commands(server, shown).await })
                     .await;
             }
             // A full queue holds a /logout already, so a second adds nothing.
