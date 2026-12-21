@@ -227,6 +227,15 @@ impl SendQueue {
             .collect()
     }
 
+    // The first queued line with this text, which no Discord message waits for.
+    pub(super) fn remove(&mut self, text: &str) {
+        if let Some(index) =
+            (self.lines.iter()).position(|line| line.origin.is_none() && line.text == text)
+        {
+            self.lines.remove(index);
+        }
+    }
+
     fn reject(&mut self, origin: MessageRef, error: ReactionEmoji) -> Vec<Action> {
         let mut reactions = vec![origin.react(error)];
         if self.waiting.remove(&origin) {
