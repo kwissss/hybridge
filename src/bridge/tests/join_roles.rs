@@ -149,7 +149,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                     .map(role)
                     .to_vec(),
                 nickname: None,
-                keeps_name: Vec::new(),
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             },
             Action::SyncRoles {
@@ -158,7 +158,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 add: [VERIFIED, MEMBER, OFFICER, EVENTS, JOIN].map(role).to_vec(),
                 remove: vec![role(PLAIN)],
                 nickname: Some("Steve".into()),
-                keeps_name: Vec::new(),
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             },
         ]
@@ -183,7 +183,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
                 .map(role)
                 .to_vec(),
             nickname: None,
-            keeps_name: Vec::new(),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -239,7 +239,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
                 .map(role)
                 .to_vec(),
             nickname: None,
-            keeps_name: Vec::new(),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }]
     );

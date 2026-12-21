@@ -135,7 +135,7 @@ impl Core {
                 add: Vec::new(),
                 remove: Vec::new(),
                 nickname: Some(self.link_name(&link).plain().to_string()),
-                keeps_name: Vec::new(),
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             }],
         }
@@ -160,12 +160,16 @@ impl Core {
         run.current = None;
         if !std::mem::take(&mut run.stale) {
             match outcome {
-                // The Nicknames page lists the members whom Discord refused to rename. The roles
+                // The Nicknames page lists the members whom Discord refuses to rename. The roles
                 // go before the rename, so a role sync counts the member as synced, and a
                 // nickname sync leaves them out of its count.
                 SyncOutcome::Done => run.done += 1,
-                SyncOutcome::NicknameRefused if run.kind == RunKind::Roles => run.done += 1,
-                SyncOutcome::NicknameRefused => run.total -= 1,
+                SyncOutcome::NicknameRefused | SyncOutcome::NameKept
+                    if run.kind == RunKind::Roles =>
+                {
+                    run.done += 1
+                }
+                SyncOutcome::NicknameRefused | SyncOutcome::NameKept => run.total -= 1,
                 failed => run.failed.push((member, failed)),
             }
         }

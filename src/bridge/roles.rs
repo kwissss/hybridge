@@ -119,7 +119,7 @@ impl Core {
                 add: Vec::new(),
                 remove,
                 nickname: None,
-                keeps_name: Vec::new(),
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             })
             .collect();
@@ -201,7 +201,7 @@ impl Core {
                     add: Vec::new(),
                     remove: dropped.to_vec(),
                     nickname: None,
-                    keeps_name: Vec::new(),
+                    roles_out_of_reach: Vec::new(),
                     in_run: false,
                 })
                 .into_iter()
@@ -241,7 +241,7 @@ impl Core {
             add,
             remove,
             nickname,
-            keeps_name: Vec::new(),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }];
         if read_roles {
@@ -294,7 +294,7 @@ impl Core {
                     add: Vec::new(),
                     remove: Vec::new(),
                     nickname: Some(nickname),
-                    keeps_name: Vec::new(),
+                    roles_out_of_reach: Vec::new(),
                     in_run: false,
                 });
             }
@@ -330,7 +330,7 @@ impl Core {
             add: Vec::new(),
             remove: Vec::new(),
             nickname: Some(self.link_name(link).plain().to_string()),
-            keeps_name: Vec::new(),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }]
     }
@@ -462,7 +462,7 @@ impl Core {
                 add: Vec::new(),
                 remove,
                 nickname: None,
-                keeps_name: Vec::new(),
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             });
         } else {

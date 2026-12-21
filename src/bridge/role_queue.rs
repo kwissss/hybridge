@@ -58,7 +58,7 @@ impl RoleQueue {
                 add,
                 remove,
                 nickname,
-                keeps_name,
+                roles_out_of_reach,
                 in_run,
             } => {
                 let earlier = self.waiting.iter_mut().find_map(|waiting| match waiting {
@@ -67,11 +67,11 @@ impl RoleQueue {
                         add,
                         remove,
                         nickname,
-                        keeps_name,
+                        roles_out_of_reach,
                         in_run,
                         ..
                     } if *waiting_member == member => {
-                        Some((add, remove, nickname, keeps_name, in_run))
+                        Some((add, remove, nickname, roles_out_of_reach, in_run))
                     }
                     _ => None,
                 });
@@ -79,7 +79,7 @@ impl RoleQueue {
                     earlier_add,
                     earlier_remove,
                     earlier_nickname,
-                    earlier_keeps_name,
+                    earlier_roles_out_of_reach,
                     earlier_in_run,
                 )) = earlier
                 else {
@@ -89,7 +89,7 @@ impl RoleQueue {
                         add,
                         remove,
                         nickname,
-                        keeps_name,
+                        roles_out_of_reach,
                         in_run,
                     });
                     return;
@@ -105,7 +105,7 @@ impl RoleQueue {
                 }
                 if nickname.is_some() {
                     *earlier_nickname = nickname;
-                    *earlier_keeps_name = keeps_name;
+                    *earlier_roles_out_of_reach = roles_out_of_reach;
                 }
                 *earlier_in_run |= in_run;
             }

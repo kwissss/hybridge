@@ -28,7 +28,7 @@ fn synced(member: u64) -> Action {
         add: vec![id(NEW_ROLE)],
         remove: vec![id(OLD_ROLE)],
         nickname: None,
-        keeps_name: Vec::new(),
+        roles_out_of_reach: Vec::new(),
         in_run: true,
     }
 }
@@ -170,7 +170,7 @@ fn members_not_reached_lose_the_dropped_role_at_the_next_sync() {
                 add: Vec::new(),
                 remove: vec![id(OLD_ROLE)],
                 nickname: None,
-                keeps_name: Vec::new(),
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             }),
             "{member}: {next:?}"

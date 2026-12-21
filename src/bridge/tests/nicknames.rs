@@ -60,7 +60,7 @@ fn nickname(member: u64, nickname: Option<&str>) -> Action {
         add: Vec::new(),
         remove: Vec::new(),
         nickname: nickname.map(String::from),
-        keeps_name: Vec::new(),
+        roles_out_of_reach: Vec::new(),
         in_run: false,
     }
 }
@@ -287,7 +287,7 @@ fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
     );
     let alex = Event::MemberSynced {
         member: id(ALEX_MEMBER),
-        outcome: SyncOutcome::NicknameRefused,
+        outcome: SyncOutcome::NameKept,
     };
     let ended = core.handle(alex, now);
     let entry = ended
@@ -301,6 +301,17 @@ fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
     assert_eq!(
         entry.rsplit_once('\n').map(|(text, _)| text),
         Some("**Role sync**\nSynced the roles of 2 members.")
+    );
+    // Alex can lose the role that kept the name, so the next sync tries the rename again.
+    guild_info_sent(&mut core, now);
+    let later = now + Duration::from_secs(6 * 3600);
+    let synced = read_members(&mut core, later);
+    assert!(
+        synced.contains(&keeping_name(
+            nickname(ALEX_MEMBER, Some("Alex")),
+            &[ABOVE_BOT]
+        )),
+        "{synced:?}"
     );
 }
 

@@ -128,7 +128,7 @@ impl Core {
                     add,
                     remove,
                     nickname,
-                    keeps_name,
+                    roles_out_of_reach,
                     in_run,
                     ..
                 } = &mut action
@@ -140,7 +140,7 @@ impl Core {
                         *nickname = None;
                     }
                     if nickname.is_some() {
-                        *keeps_name = reach.roles_out_of_reach();
+                        *roles_out_of_reach = reach.roles_out_of_reach();
                     }
                     let taken = before != (add.len(), remove.len(), nickname.is_some());
                     if taken

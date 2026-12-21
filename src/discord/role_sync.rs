@@ -99,7 +99,10 @@ impl RoleSyncer {
             }
         }
         if name_kept {
-            return SyncOutcome::NicknameRefused;
+            return match outcome {
+                SyncOutcome::Done => SyncOutcome::NameKept,
+                failed => failed,
+            };
         }
         if let Some(nickname) = nickname {
             let result = send(
@@ -215,7 +218,9 @@ pub fn changes<'a>(
         .map(|(nickname, _)| nickname)
         .filter(|&wanted| nick != Some(wanted));
     let name_kept = nickname.is_some()
-        && rename.is_some_and(|(_, keeps_name)| roles.iter().any(|role| keeps_name.contains(role)));
+        && rename.is_some_and(|(_, roles_out_of_reach)| {
+            roles.iter().any(|role| roles_out_of_reach.contains(role))
+        });
     Changes {
         add: (add.iter().copied())
             .filter(|role| !roles.contains(role))
@@ -287,7 +292,7 @@ pub enum RoleJob {
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
-        keeps_name: Vec<NonZeroU64>,
+        roles_out_of_reach: Vec<NonZeroU64>,
         in_run: bool,
     },
     ReadRoles {
@@ -354,12 +359,12 @@ async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
             add,
             remove,
             nickname,
-            keeps_name,
+            roles_out_of_reach,
             in_run,
         } => {
             let rename = nickname
                 .as_deref()
-                .map(|nickname| (nickname, &keeps_name[..]));
+                .map(|nickname| (nickname, &roles_out_of_reach[..]));
             let outcome = syncer.sync(channel, member, &add, &remove, rename).await;
             match (in_run, outcome) {
                 (true, outcome) => Some(Event::MemberSynced { member, outcome }),

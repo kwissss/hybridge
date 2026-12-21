@@ -36,7 +36,7 @@ pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
         add: add.iter().map(|&id| role(id)).collect(),
         remove: remove.iter().map(|&id| role(id)).collect(),
         nickname: Some("Steve".into()),
-        keeps_name: Vec::new(),
+        roles_out_of_reach: Vec::new(),
         in_run: false,
     }
 }
@@ -137,7 +137,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
             add: [VERIFIED, MEMBER, OFFICER].map(role).to_vec(),
             remove: vec![role(PLAIN)],
             nickname: Some("Alex".into()),
-            keeps_name: Vec::new(),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -159,7 +159,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
-            keeps_name: Vec::new(),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -193,7 +193,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: vec![role(VERIFIED)],
             remove: Vec::new(),
             nickname: Some("Alex".into()),
-            keeps_name: Vec::new(),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -382,7 +382,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
-            keeps_name: Vec::new(),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"

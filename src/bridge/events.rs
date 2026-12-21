@@ -129,6 +129,8 @@ pub enum SyncOutcome {
     // Discord refused the nickname, as it does for the server owner and for a member whose
     // highest role is above the bot's.
     NicknameRefused,
+    // The member has a role in `roles_out_of_reach`, so the sync left the nickname as it is.
+    NameKept,
     NotOnServer,
     // Discord refused or failed a role or the nickname for another reason.
     Failed,
@@ -386,7 +388,7 @@ pub enum Action {
         username: String,
     },
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
-    // unless the member has a role in `keeps_name`. The guild channel finds the Discord server.
+    // unless the member has a role in `roles_out_of_reach`. The guild channel finds the Discord server.
     // In a sync run, Event::MemberSynced answers.
     SyncRoles {
         channel: Option<NonZeroU64>,
@@ -394,7 +396,7 @@ pub enum Action {
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
-        keeps_name: Vec<NonZeroU64>,
+        roles_out_of_reach: Vec<NonZeroU64>,
         in_run: bool,
     },
     // Reads the names and roles of these members on the Discord server, after the role syncs

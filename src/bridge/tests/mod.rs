@@ -465,8 +465,11 @@ fn in_run(mut action: Action) -> Action {
 
 // A role sync whose rename does not go to a member with one of these roles.
 fn keeping_name(mut action: Action, roles: &[u64]) -> Action {
-    if let Action::SyncRoles { keeps_name, .. } = &mut action {
-        *keeps_name = (roles.iter())
+    if let Action::SyncRoles {
+        roles_out_of_reach, ..
+    } = &mut action
+    {
+        *roles_out_of_reach = (roles.iter())
             .map(|&role| NonZeroU64::new(role).unwrap())
             .collect();
     }
