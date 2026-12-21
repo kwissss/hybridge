@@ -45,7 +45,7 @@ struct Line {
     reply: bool,
     // The chat of a relayed message, on its last part only, so the message counts once.
     relayed: Option<Chat>,
-    // The time of the event that queued the line.
+    // The time of the event that first queued the line, which a second try keeps.
     queued: Option<Instant>,
     // Hypixel refused it as too fast once, so a second refusal fails it.
     retried: bool,
@@ -342,7 +342,10 @@ impl SendQueue {
         if line.reply && repeat {
             self.repeat_marks += 1;
             let marked = in_game::with_mark(&line.text, &format!(" - {}", self.repeat_marks));
-            let repeat = self.line(line.kind, line.sort, marked);
+            let repeat = Line {
+                queued: line.queued,
+                ..self.line(line.kind, line.sort, marked)
+            };
             self.push_front(repeat);
         }
         Rejected {

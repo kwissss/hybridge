@@ -1,5 +1,7 @@
 use super::*;
 
+const REPEAT: &str = "You cannot say the same message twice!";
+
 #[test]
 fn a_message_queued_in_an_outage_fails_after_15_seconds_and_never_goes() {
     let (mut core, now) = settled_core();
@@ -100,4 +102,36 @@ fn the_online_line_goes_however_long_it_waited() {
         ["g toggle", "gc Bridge is online."],
         "{sent:?}"
     );
+}
+
+// The reply goes out 14 seconds after the command, and Hypixel calls it a repeat. The marked
+// reply would go 15 seconds after the command, too late.
+#[test]
+fn a_reply_that_goes_again_as_a_repeat_keeps_its_age() {
+    let (mut core, now) = settled_core_with(knows_steve());
+    let at = |ms| now + Duration::from_millis(ms);
+    let mut events: Vec<(u64, Event)> = (1..=14)
+        .map(|id| (0, discord_with_id(id, &format!("m{id}"))))
+        .collect();
+    events.push((0, line("Guild > [VIP] Steve [Member]: !status")));
+    events.extend((0..=20_000).step_by(100).map(|ms| (ms, Event::Tick)));
+    let is_reply = |text: &str| text.starts_with("gc Hypixel connected");
+    let mut replies = Vec::new();
+    while !events.is_empty() {
+        let (ms, event) = events.remove(0);
+        for action in core.handle(event, at(ms)) {
+            let Action::SendInGame(text) = action else {
+                continue;
+            };
+            let answer = if is_reply(&text) {
+                replies.push(ms);
+                line(REPEAT)
+            } else {
+                echo(text.strip_prefix("gc ").unwrap())
+            };
+            let place = events.partition_point(|(due, _)| *due <= ms + 200);
+            events.insert(place, (ms + 200, answer));
+        }
+    }
+    assert_eq!(replies, [14_000]);
 }
