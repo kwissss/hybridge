@@ -53,6 +53,10 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: judgment
 - A card, a page, an alert, or an audit entry takes a `Rank` through `Display`; `as_str()` is for plain text
   - Check: `scripts/rank-text.py` in `mise run lint`, the `hk` pre-commit hook, CI
+- A Discord client keeps twilight's rate limiter, and the code holds no Discord rate limit
+  - Check: judgment
+- No request goes to Discord that Discord would refuse, and a refused request is not tried again with the same target
+  - Check: judgment
 - A time shown on Discord uses a Discord timestamp (`<t:…>`)
   - Check: judgment
 - A post, answer, alert, or audit entry on Discord is a card, never an embed. The embed chat look is the one exception, and its embed lives only in `src/bridge/chat_posts.rs`
