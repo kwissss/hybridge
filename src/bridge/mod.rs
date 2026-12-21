@@ -112,6 +112,7 @@ mod settings_pages;
 mod setup;
 mod shown_guild;
 mod shown_name;
+mod stops;
 mod suggestions;
 mod sync_runs;
 mod to_discord;
