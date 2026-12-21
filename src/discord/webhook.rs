@@ -7,6 +7,7 @@ use std::sync::atomic::Ordering::Relaxed;
 use tokio::sync::Mutex;
 use twilight_http::Client;
 use twilight_http::error::{Error, ErrorType};
+use twilight_http::request::AuditLogReason;
 use twilight_model::channel::message::component::Component;
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::id::Id;
@@ -19,6 +20,8 @@ use crate::telemetry;
 
 // Discord refuses a webhook name with "discord" in it.
 const NAME: &str = "Hybridge";
+// Discord's audit log shows it beside the new webhook.
+const REASON: &str = "Posts chat as the player";
 
 pub enum Sent {
     Posted(NonZeroU64),
@@ -153,7 +156,8 @@ impl Webhooks {
         if let Some(webhook) = owned {
             return Ok(webhook);
         }
-        let created = send(&self.client, self.client.create_webhook(channel, NAME)).await?;
+        let create = self.client.create_webhook(channel, NAME).reason(REASON);
+        let created = send(&self.client, create).await?;
         let created = created.model().await?;
         let token = created.token.ok_or("the new webhook has no token")?;
         Ok((created.id, token))
