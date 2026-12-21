@@ -1,5 +1,6 @@
 pub mod application;
 mod card;
+mod gateway_close;
 mod http;
 pub mod members;
 pub mod panel;
@@ -76,6 +77,7 @@ pub async fn run_gateway(
         | EventTypeFlags::INTERACTION_CREATE;
     let mut own_id = None;
     let mut application_id = None;
+    let mut last_close = None;
     while let Some(item) = shard.next_event(wanted).await {
         if let Ok(GatewayEvent::InteractionCreate(interaction)) = &item {
             log_interaction(interaction);
@@ -168,8 +170,11 @@ pub async fn run_gateway(
                 continue;
             }
             Ok(GatewayEvent::GatewayClose(frame)) => {
-                let (code, reason) = frame.map_or((None, None), |f| (Some(f.code), Some(f.reason)));
+                let (code, reason) = frame
+                    .as_ref()
+                    .map_or((None, None), |f| (Some(f.code), Some(&f.reason)));
                 info!(?code, ?reason, "Discord closed the gateway connection");
+                last_close = frame;
                 let _ = priority.send(Event::Disconnected(Side::Discord));
                 continue;
             }
@@ -192,7 +197,7 @@ pub async fn run_gateway(
         };
         forward(&events, event, &instruments);
     }
-    error!("the Discord gateway closed for good, check the Discord token");
+    error!("{}", gateway_close::fatal_close(last_close.as_ref()));
     let _ = priority.send(Event::Disconnected(Side::Discord));
     // A restart would meet the same refusal, such as a wrong token, so the process stays up
     // and keeps the rest of the bridge running.
