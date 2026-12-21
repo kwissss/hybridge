@@ -162,6 +162,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Nicknames(_) => "nicknames",
         Event::ServerMembers(_) => "server_members",
         Event::Posted { .. } => "posted",
+        Event::CommandsFailed { .. } => "commands_failed",
         Event::WebhookRefused(_) => "webhook_refused",
         Event::MessagesDeleted(_) => "messages_deleted",
         Event::Written(_) => "written",

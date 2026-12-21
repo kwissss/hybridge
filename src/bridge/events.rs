@@ -80,6 +80,12 @@ pub enum Event {
         tag: PostTag,
         message: Option<MessageRef>,
     },
+    // A call that set the slash commands of a server failed, or its job was lost, but Discord
+    // did not refuse it.
+    CommandsFailed {
+        server: NonZeroU64,
+        shown: bool,
+    },
     // Discord refused the webhook of the post, which needs Manage Webhooks.
     WebhookRefused(PostTag),
     // Discord deleted these messages, or it no longer has the message of an edit.

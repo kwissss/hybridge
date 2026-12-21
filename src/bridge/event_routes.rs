@@ -120,6 +120,10 @@ impl Core {
                 vec![]
             }
             Event::Posted { tag, message } => self.posted(tag, message, now),
+            Event::CommandsFailed { server, shown } => {
+                self.commands_failed(server, shown);
+                vec![]
+            }
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
             Event::MessagesDeleted(messages) => self.messages_deleted(&messages, now),
             Event::Written(result) => self.written(result),

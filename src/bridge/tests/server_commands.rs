@@ -133,3 +133,38 @@ fn removal_from_the_bridge_server_gives_the_commands_back_to_every_server() {
         [shown(SERVER)]
     );
 }
+
+// Another call at once would fail the same way, so the next access of the server tries again.
+#[test]
+fn a_failed_call_is_made_again_at_the_next_access_of_its_server() {
+    let mut core = core_from(settings().with_guild_channel(None));
+    let now = Instant::now();
+    core.handle(seen(SERVER), now);
+    core.handle(seen(OTHER_SERVER), now);
+    let failed = Event::CommandsFailed {
+        server: SERVER,
+        shown: true,
+    };
+    assert_eq!(command_changes(core.handle(failed, now)), []);
+    assert_eq!(command_changes(core.handle(seen(OTHER_SERVER), now)), []);
+    assert_eq!(
+        command_changes(core.handle(seen(SERVER), now)),
+        [shown(SERVER)]
+    );
+    assert_eq!(command_changes(core.handle(seen(SERVER), now)), []);
+}
+
+#[test]
+fn the_failure_of_a_replaced_call_changes_nothing() {
+    let mut core = core_from(settings().with_guild_channel(None));
+    let now = Instant::now();
+    core.handle(seen(SERVER), now);
+    core.handle(seen(OTHER_SERVER), now);
+    core.handle(member_press("open:overview", &[], &[], true, "t1"), now);
+    let failed = Event::CommandsFailed {
+        server: OTHER_SERVER,
+        shown: true,
+    };
+    assert_eq!(command_changes(core.handle(failed, now)), []);
+    assert_eq!(command_changes(core.handle(seen(OTHER_SERVER), now)), []);
+}

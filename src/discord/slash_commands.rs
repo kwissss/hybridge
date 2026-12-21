@@ -12,20 +12,28 @@ use twilight_model::id::Id;
 
 use super::http::send;
 use super::post::Poster;
+use super::retries::{Failure, failure, retried};
 use crate::bridge::{Argument, CONFIG, Definition, Kind, all_commands, config_areas};
 
 impl Poster {
-    // Commands for one server appear at once, unlike global commands.
-    pub async fn set_commands(&self, server: NonZeroU64, shown: bool) {
+    // Commands for one server appear at once, unlike global commands. False when the call
+    // failed and Discord did not refuse it, so a later call can work.
+    pub async fn set_commands(&self, server: NonZeroU64, shown: bool) -> bool {
         let Some(application) = self.application.id().await else {
-            return;
+            return false;
         };
-        let commands = if shown { commands() } else { Vec::new() };
-        let client = self.client.interaction(application);
-        let request = client.set_guild_commands(Id::from(server), &commands);
-        if let Err(err) = send(&self.client, request).await {
-            warn!(error = %err, shown, "cannot set the slash commands");
-        }
+        let commands = &if shown { commands() } else { Vec::new() };
+        let client = &self.client.interaction(application);
+        let set = retried(|| async move {
+            let request = client.set_guild_commands(Id::from(server), commands);
+            send(&self.client, request).await
+        })
+        .await;
+        let Err(err) = set else {
+            return true;
+        };
+        warn!(error = %err, shown, "cannot set the slash commands");
+        failure(&err) == Failure::Refused
     }
 }
 
