@@ -4,17 +4,18 @@ use super::*;
 const UNMUTED: &str = "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve";
 
 #[test]
-fn a_message_refused_as_too_fast_goes_again_once_a_second_later() {
+fn a_message_refused_as_too_fast_goes_again_once_half_a_second_later() {
     let (mut core, now) = settled_core();
-    let at = |secs| now + Duration::from_secs(secs);
+    let at = |ms| now + Duration::from_millis(ms);
     assert_eq!(
         sends(core.handle(discord("Alice", "hi"), now)),
         [gc("Alice: hi")]
     );
     assert_eq!(core.handle(line(TOO_FAST), now), []);
-    assert_eq!(core.handle(Event::Tick, at(1)), [gc("Alice: hi")]);
-    assert_eq!(core.handle(line(TOO_FAST), at(1)), [rejected(MESSAGE_ID)]);
-    assert_eq!(sends(core.handle(Event::Tick, at(10))), []);
+    assert_eq!(core.handle(Event::Tick, at(499)), []);
+    assert_eq!(core.handle(Event::Tick, at(500)), [gc("Alice: hi")]);
+    assert_eq!(core.handle(line(TOO_FAST), at(500)), [rejected(MESSAGE_ID)]);
+    assert_eq!(sends(core.handle(Event::Tick, at(10_000))), []);
 }
 
 #[test]

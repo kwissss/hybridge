@@ -250,8 +250,10 @@ const ONLINE_LINE: &str = "gc Bridge is online.";
 const ONLINE: &str = "Bridge is online.";
 const OFFLINE: &str = "Bridge is offline.";
 
-// Hypixel publishes no chat rate limit, so this is a cautious guess.
-pub const SEND_INTERVAL: Duration = Duration::from_secs(1);
+// Hypixel publishes no rate limit. Measured live for a VIP+ account: commands go through 0.25 s
+// apart and are refused at about 8 in a second, and about 10 chat lines in 2.5 s are refused as
+// spam, while 20 chat lines 0.5 s apart all went through.
+pub const SEND_INTERVAL: Duration = Duration::from_millis(500);
 
 pub struct Core {
     settings: Settings,

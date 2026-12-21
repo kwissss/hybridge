@@ -15,8 +15,8 @@ fn a_waiting_discord_message_names_the_event_that_queued_it() {
     assert_eq!(actions, [gc("Alice: one")]);
     assert_eq!(note.sent, sent("gc", None));
     core.handle(discord_with_id(2, "two"), at(10));
-    core.handle(echo("Alice: one"), at(500));
-    let (actions, note) = core.handle_traced(Event::Tick, at(1000));
+    core.handle(echo("Alice: one"), at(300));
+    let (actions, note) = core.handle_traced(Event::Tick, at(500));
     assert_eq!(actions, [gc("Alice: two")]);
     assert_eq!(note.sent, sent("gc", Some(at(10))));
 }

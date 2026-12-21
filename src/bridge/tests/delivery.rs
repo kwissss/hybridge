@@ -12,7 +12,7 @@ fn member_list_packet() -> Event {
 }
 
 #[test]
-fn send_queue_keeps_a_second_between_commands() {
+fn send_queue_keeps_half_a_second_between_lines() {
     let mut core = core_from((settings(), guild_data_read()));
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
@@ -22,19 +22,19 @@ fn send_queue_keeps_a_second_between_commands() {
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (discord_with_id(1, "one"), 10, vec![]),
         (discord_with_id(2, "two"), 20, vec![]),
+        (Event::Tick, 499, vec![]),
+        (Event::Tick, 500, vec![online_line()]),
+        (echo("Bridge is online."), 600, vec![]),
         (Event::Tick, 999, vec![]),
-        (Event::Tick, 1000, vec![online_line()]),
-        (echo("Bridge is online."), 1100, vec![]),
+        (Event::Tick, 1000, vec![members()]),
+        (Event::Tick, 1499, vec![]),
+        (Event::Tick, 1500, vec![gc("Alice: one")]),
+        (echo("Alice: one"), 1600, relayed()),
         (Event::Tick, 1999, vec![]),
-        (Event::Tick, 2000, vec![members()]),
-        (Event::Tick, 2500, vec![]),
-        (Event::Tick, 3100, vec![gc("Alice: one")]),
-        (echo("Alice: one"), 3200, relayed()),
-        (Event::Tick, 4099, vec![]),
-        (Event::Tick, 4100, vec![gc("Alice: two")]),
-        (echo("Alice: two"), 4200, relayed()),
-        (Event::Tick, 6000, vec![]),
-        (discord_with_id(3, "three"), 6000, vec![gc("Alice: three")]),
+        (Event::Tick, 2000, vec![gc("Alice: two")]),
+        (echo("Alice: two"), 2100, relayed()),
+        (Event::Tick, 3000, vec![]),
+        (discord_with_id(3, "three"), 3000, vec![gc("Alice: three")]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
@@ -89,12 +89,12 @@ fn a_queued_message_gets_no_reaction_while_it_waits_or_when_it_goes_out() {
         (discord_with_id(2, &format!("{a} {b}")), 10, vec![]),
         (
             echo("Alice: one"),
-            500,
+            300,
             vec![Action::RelayedToGame(Chat::Guild)],
         ),
-        (Event::Tick, 1000, vec![gc(&format!("Alice: {a} ➩"))]),
-        (echo(&format!("Alice: {a} ➩")), 1100, vec![]),
-        (Event::Tick, 2000, vec![gc(&format!("➩{b}"))]),
+        (Event::Tick, 500, vec![gc(&format!("Alice: {a} ➩"))]),
+        (echo(&format!("Alice: {a} ➩")), 600, vec![]),
+        (Event::Tick, 1000, vec![gc(&format!("➩{b}"))]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
