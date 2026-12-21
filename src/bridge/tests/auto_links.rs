@@ -88,7 +88,7 @@ pub(super) fn auto_settings() -> (Settings, Kept) {
             .with_verified_role(Some(id(VERIFIED))),
         Kept {
             player_names: directory_knows(&["PolarBlunk", "Steve"]),
-            ..Kept::default()
+            ..guild_data_read()
         },
     )
 }

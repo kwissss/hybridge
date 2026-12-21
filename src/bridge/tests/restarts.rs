@@ -11,10 +11,10 @@ use super::*;
 use crate::store::Store;
 
 // The test gets its own folder, so it can run next to the store's tests.
-struct Folder(PathBuf);
+pub(super) struct Folder(pub(super) PathBuf);
 
 impl Folder {
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         let path =
             std::env::temp_dir().join(format!("hybridge-restart-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);

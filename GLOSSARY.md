@@ -97,7 +97,7 @@ A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. A s
 _Avoid_: Feature flag
 
 **Kept state**:
-What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole. Last seen times, the SkyBlock levels of automatic ranks, and the names of the player directory are the exceptions: each table has a row for each guild member or more, so a save writes only the rows that changed and deletes only the rows that went.
+What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole. Last seen times, the SkyBlock levels of automatic ranks, and the names of the player directory are the exceptions: each table has a row for each guild member or more, so a save writes only the rows that changed and deletes only the rows that went. The guild experience of each day is one more, with a row for each member and day: a save writes the days that a read of the guild data changed and deletes the days more than 365 days old.
 _Avoid_: Restored state, persisted state, saved data
 
 **Page**:
@@ -179,11 +179,11 @@ Text that the bridge did not write: a player's name, a guild's name, a guild ran
 _Avoid_: Untrusted text, user input
 
 **Guild experience**:
-The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page.
+The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page. Each read of the guild data saves each member's experience of each day, by the date as Hypixel gives it, and a later read overwrites a day that changed, because today's experience still grows. The bridge keeps a day for 365 days, also after the member left the guild, because members sometimes leave for a short time and come back. Nothing reads the days before the last 7 yet. In the code, a member's experience of one day is an `ExperienceDay`.
 _Avoid_: GEXP, GXP
 
 **Guild data**:
-The guild's data from the Hypixel API: its members by UUID, with each member's join date and guild experience, and its ranks. The bridge reads it only when the Members, Purge, or Automatic ranks page opens, or for the daily run of automatic ranks, never on a timer, because Hypixel's API policy allows guild activity tracking only at a slow rate. The Purge and Automatic ranks pages and the daily run read a fresh member list with it. The guild data keeps the time of its read, and it stays until the next read, except that a leave or kick removes the member. Without a Hypixel API key, the bridge has no guild data.
+The guild's data from the Hypixel API: its members by UUID, with each member's join date and guild experience, and its ranks. The bridge reads it when the Members, Purge, or Automatic ranks page opens, for the daily run of automatic ranks, and once the last read is more than 24 hours old, also when no page opens and automatic ranks are off. It reads on no other timer, because Hypixel's API policy allows guild activity tracking only at a slow rate. The read a day after the last one waits until the member list shows the bridge account in a guild, and it reads no member list. The bridge keeps the time of the last read across a restart, so a restart causes no extra read. The Purge and Automatic ranks pages and the daily run read a fresh member list with it. The guild data keeps the time of its read, and it stays until the next read, except that a leave or kick removes the member. Without a Hypixel API key, the bridge has no guild data.
 _Avoid_: Guild API data, guild info (that is the answer to `/g info`)
 
 **Member facts**:

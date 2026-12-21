@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Action, Ban, Change, Departure, Downtime, HeadArt, InactivityNotice, Invite, JoinDate,
-    LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended,
-    Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
+    Action, Ban, Change, Departure, Downtime, ExperienceDay, HeadArt, InactivityNotice, Invite,
+    JoinDate, LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule,
+    Recommended, Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -100,6 +100,11 @@ kept_state! {
     // A row for each guild member whom a level rule covers, so a save holds only the changed
     // rows.
     SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => RowChanges<SkyBlockLevel>,
+    // Each member's guild experience by day from the guild data, also of members who left. The
+    // table has a row for each member and day of a year, so a save holds only the changed days.
+    GuildExperience guild_experience: Vec<ExperienceDay> => RowChanges<ExperienceDay>,
+    // The last read of the guild data, for a page, a run, or the daily read.
+    LastGuildDataRead last_guild_data_read: Option<SystemTime>,
     // The officers' invites that Hypixel took, with the time left.
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.

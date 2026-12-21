@@ -151,7 +151,7 @@ fn the_join_alert_waits_for_the_member_list() {
 // An account that was already in a guild at the first start joined nothing.
 #[test]
 fn an_account_already_in_a_guild_at_the_start_gets_no_join_alert() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(guild_data_read());
     let listed = feed_online_list(&mut core, now);
     assert_eq!(
         without_sends(without_saves(listed)),
