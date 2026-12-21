@@ -253,7 +253,7 @@ pub struct FormField {
     pub required: bool,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Button {
     pub id: String,
     pub label: &'static str,

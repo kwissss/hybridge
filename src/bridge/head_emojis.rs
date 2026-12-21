@@ -72,7 +72,7 @@ pub(super) struct Emoji {
     pub(super) id: NonZeroU64,
     // None for a head that no card showed in this run, which goes first when the limit is near.
     pub(super) used: Option<Instant>,
-    second_name: bool,
+    pub(super) second_name: bool,
     // None for an emoji whose art the bridge does not know.
     art: Option<String>,
     checked: SystemTime,
@@ -246,7 +246,8 @@ impl Core {
     }
 
     // A post, DM, or relayed card goes out once its player's head emoji is in its text, or
-    // without the head when there is none. A reply to an interaction has a deadline, so it
+    // without the head when there is none. A card post to a channel goes with the blank mark
+    // while its head uploads. A reply to an interaction has a deadline, so it
     // only takes a head that exists.
     pub(super) fn place_head_emojis(
         &mut self,
@@ -258,11 +259,15 @@ impl Core {
         let mut blocked = Vec::new();
         for mut held in std::mem::take(&mut self.head_emojis.held) {
             let late = stopping || now >= held.until;
-            if !blocked.contains(&held.place)
-                && self.ready(&mut held.action, held.waits, late, now, &mut out)
-            {
-                out.push(held.action);
-                continue;
+            if !blocked.contains(&held.place) {
+                if self.ready(&mut held.action, held.waits, late, now, &mut out) {
+                    out.push(held.action);
+                    continue;
+                }
+                if let Some(uuid) = self.blank_head_for(&held.action, held.waits) {
+                    out.push(self.post_blank(held.action, uuid));
+                    continue;
+                }
             }
             blocked.push(held.place);
             self.head_emojis.held.push_back(held);
@@ -275,10 +280,15 @@ impl Core {
                 out.push(action);
                 continue;
             };
-            if !blocked.contains(&place) && self.ready(&mut action, waits, stopping, now, &mut out)
-            {
-                out.push(action);
-                continue;
+            if !blocked.contains(&place) {
+                if self.ready(&mut action, waits, stopping, now, &mut out) {
+                    out.push(action);
+                    continue;
+                }
+                if let Some(uuid) = self.blank_head_for(&action, waits) {
+                    out.push(self.post_blank(action, uuid));
+                    continue;
+                }
             }
             blocked.push(place);
             self.head_emojis.held.push_back(Held {
@@ -305,7 +315,7 @@ impl Core {
             return true;
         };
         match self.head_for(waits, now, out) {
-            Ready::Head(name, id) => put_head(card, &name, id),
+            Ready::Head(name, id) => put_head(card, &format!("<:{name}:{id}>")),
             Ready::Waiting => return late,
             Ready::Without => {}
         }
@@ -405,7 +415,7 @@ fn made(id: NonZeroU64) -> SystemTime {
 }
 
 // A heading keeps its marks at the start of the line, so the head goes after them.
-fn put_head(card: &mut Card, name: &str, id: NonZeroU64) {
+pub(super) fn put_head(card: &mut Card, emoji: &str) {
     let Some(first) = card.sections.first_mut() else {
         return;
     };
@@ -415,7 +425,7 @@ fn put_head(card: &mut Card, name: &str, id: NonZeroU64) {
     } else {
         0
     };
-    first.insert_str(at, &format!("<:{name}:{id}>{HEAD_GAP}"));
+    first.insert_str(at, &format!("{emoji}{HEAD_GAP}"));
 }
 
 fn place_of(action: &Action) -> Option<Place> {
