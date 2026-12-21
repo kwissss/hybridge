@@ -19,6 +19,7 @@ pub(super) enum Feature {
     Waitlist,
     RoleSync,
     ChatLook,
+    EmbedLook,
     NicknameSync,
     AutoAccept,
     WaitlistOffers,
@@ -37,7 +38,7 @@ impl Feature {
             Notifications => Some(Key::NotificationChannel),
             LogChannel => Some(Key::LogChannel),
             Waitlist | WaitlistOffers => Some(Key::WaitlistChannel),
-            ChatLook => Some(Key::ChatLook),
+            ChatLook | EmbedLook => Some(Key::ChatLook),
             NicknameSync => Some(Key::SyncNicknames),
             AutoAccept => Some(Key::AutoAccept),
             AutoRanks => Some(Key::AutoRanks),
@@ -54,8 +55,12 @@ enum Need {
     Post(Option<NonZeroU64>),
     // A permission of the bot on the Discord server, by its name.
     Discord(&'static str, fn(&Access) -> bool),
-    // Manage Webhooks in each bridge channel.
-    Webhooks(Vec<NonZeroU64>),
+    // A permission of the bot in each bridge channel, by its name.
+    Channels(
+        &'static str,
+        fn(&Access, NonZeroU64) -> bool,
+        Vec<NonZeroU64>,
+    ),
     // A guild permission of the bridge account's rank.
     Game(GamePermission),
 }
@@ -143,7 +148,17 @@ impl Core {
         let synced = settings.managed_roles().next().is_some() || !settings.join_roles().is_empty();
         let roles = Need::Discord("Manage Roles", |access| access.manage_roles());
         let nicknames = Need::Discord("Manage Nicknames", |access| access.manage_nicknames());
-        let webhooks = Need::Webhooks([guild, officer].into_iter().flatten().collect());
+        let bridge: Vec<NonZeroU64> = [guild, officer].into_iter().flatten().collect();
+        let webhooks = Need::Channels(
+            "Manage Webhooks",
+            |access, channel| access.manage_webhooks(channel),
+            bridge.clone(),
+        );
+        let embed_links = Need::Channels(
+            "Embed Links",
+            |access, channel| access.embed_links(channel),
+            bridge,
+        );
         vec![
             channel(GuildChannel, Area::Channels, guild, "The guild channel is"),
             channel(
@@ -188,6 +203,13 @@ impl Core {
                     "Posting as the player is",
                 )
             },
+            row(
+                EmbedLook,
+                Area::ChatLook,
+                settings.chat_look() == super::ChatLook::Embed,
+                embed_links,
+                "The embed look is",
+            ),
             Row {
                 starts: &[Start::ForgetNicknameRefusals, Start::Resync],
                 ..row(
@@ -247,9 +269,9 @@ impl Core {
         match need {
             Need::Post(channel) => channel.is_some_and(|channel| self.access().can_post(channel)),
             Need::Discord(_, held) => held(&self.access()),
-            Need::Webhooks(channels) => channels
+            Need::Channels(_, held, channels) => channels
                 .iter()
-                .all(|&channel| self.access().manage_webhooks(channel)),
+                .all(|&channel| held(&self.access(), channel)),
             Need::Game(permission) => self.may_in_game(*permission),
         }
     }
@@ -287,10 +309,10 @@ impl Core {
                 channel.map(|channel| format!("until the bot can view and post in <#{channel}>."))
             }
             Need::Discord(permission, _) => Some(format!("until the bot has {permission}.")),
-            Need::Webhooks(channels) => channels
+            Need::Channels(permission, held, channels) => channels
                 .iter()
-                .find(|&&channel| !self.access().manage_webhooks(channel))
-                .map(|channel| format!("until the bot has Manage Webhooks in <#{channel}>.")),
+                .find(|&&channel| !held(&self.access(), channel))
+                .map(|channel| format!("until the bot has {permission} in <#{channel}>.")),
             Need::Game(permission) => Some(format!(
                 "until the bridge account's rank has {}.",
                 permission.name()
