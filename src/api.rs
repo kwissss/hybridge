@@ -86,11 +86,13 @@ impl Api {
             let response = request.send().await?;
             let status = response.status().as_u16();
             let rate_limit = rate_limit(response.headers());
+            let retry_after = retry_after(response.headers());
             let body = response.text().await?;
             Ok::<_, reqwest::Error>(ApiResponse {
                 status,
                 body,
                 rate_limit,
+                retry_after,
             })
         }
         .instrument(span.clone())
@@ -118,10 +120,18 @@ impl Api {
     }
 }
 
+fn number(headers: &HeaderMap, name: &str) -> Option<u64> {
+    headers.get(name)?.to_str().ok()?.trim().parse::<u64>().ok()
+}
+
 fn rate_limit(headers: &HeaderMap) -> Option<RateLimit> {
-    let number = |name: &str| headers.get(name)?.to_str().ok()?.trim().parse::<u64>().ok();
     Some(RateLimit {
-        remaining: u32::try_from(number("RateLimit-Remaining")?).ok()?,
-        reset: Duration::from_secs(number("RateLimit-Reset")?),
+        remaining: u32::try_from(number(headers, "RateLimit-Remaining")?).ok()?,
+        reset: Duration::from_secs(number(headers, "RateLimit-Reset")?),
     })
+}
+
+// Retry-After can also give a date, which counts as no header.
+fn retry_after(headers: &HeaderMap) -> Option<Duration> {
+    number(headers, "Retry-After").map(Duration::from_secs)
 }

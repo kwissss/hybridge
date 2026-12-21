@@ -565,6 +565,7 @@ fn fetched_with_limit(
             status,
             body: body.into(),
             rate_limit,
+            retry_after: None,
         }),
     })
 }

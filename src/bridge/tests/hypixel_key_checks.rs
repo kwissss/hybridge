@@ -11,6 +11,7 @@ fn a_rejected_hypixel_key_alerts_once_and_shows_in_the_panel() {
                 status,
                 body: r#"{"success":false,"cause":"Invalid API key"}"#.into(),
                 rate_limit: None,
+                retry_after: None,
             }),
         })
     };
@@ -46,6 +47,7 @@ fn the_api_key_is_checked_at_start_and_open_panels_show_the_result() {
                 status: 200,
                 body: r#"{"success":true}"#.into(),
                 rate_limit: None,
+                retry_after: None,
             }),
         }),
         now,

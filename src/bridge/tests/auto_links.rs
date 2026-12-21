@@ -276,6 +276,7 @@ fn a_refused_api_key_stops_the_checks() {
             status: 403,
             body: r#"{"success":false,"cause":"Invalid API key"}"#.into(),
             rate_limit: None,
+            retry_after: None,
         }),
     });
     let actions = core.handle(refused, now);
@@ -413,6 +414,7 @@ fn the_next_member_list_tries_a_refused_key_again() {
             status: 403,
             body: r#"{"success":false,"cause":"Invalid API key"}"#.into(),
             rate_limit: None,
+            retry_after: None,
         }),
     });
     core.handle(refused, now);

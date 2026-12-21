@@ -217,7 +217,7 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
     let fetch = || Fetch::UuidOfName("nosuchplayer123".into());
     let mojang_unknown = include_str!("fixtures/mojang_unknown.json");
     let unknown = || fetched_with_limit(fetch(), 404, mojang_unknown, None);
-    let down = || fetched_with_limit(fetch(), 429, "", None);
+    let down = || fetched_with_limit(fetch(), 503, "", None);
     let no_player = "No player is named NoSuchPlayer123.";
     let mojang_down = "The Mojang API is not available. Try again later.";
     let member = "TIDEWATERRRRRRRR is already in the guild.";

@@ -77,6 +77,7 @@ fn news_that_a_page_does_not_show_leaves_it_unedited() {
                 status: 200,
                 body: r#"{"success":true}"#.into(),
                 rate_limit: None,
+                retry_after: None,
             }),
         }),
         now,

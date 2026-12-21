@@ -12,6 +12,8 @@ const BACKGROUND_BURST: usize = 4;
 const WINDOW: Duration = Duration::from_secs(5);
 // A throttle without a reset time pauses Hypixel fetches for this long.
 const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
+// A Mojang throttle without Retry-After pauses Mojang fetches for this long.
+const MOJANG_PAUSE: Duration = Duration::from_secs(60);
 // A Hypixel fetch that nobody waits for goes again after a 5xx, a timeout, or a connection
 // error, once after each of these waits.
 const RETRY_DELAYS: [Duration; 3] = [
@@ -73,6 +75,8 @@ pub struct ApiResponse {
     pub status: u16,
     pub body: String,
     pub rate_limit: Option<RateLimit>,
+    // The wait that a throttle's Retry-After header gives, in seconds.
+    pub retry_after: Option<Duration>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -106,6 +110,7 @@ struct Mojang {
     // The lookups that nobody waits for, such as the names of the member list.
     background: VecDeque<Fetch>,
     sent: VecDeque<Instant>,
+    paused_until: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -162,10 +167,20 @@ impl FetchQueue {
         self.tick(now)
     }
 
-    // Counts the answer against the rate policy of its API. None when Hypixel throttled the
-    // fetch: it goes again first once the pause ends. None also when a fetch that nobody waits
+    // Counts the answer against the rate policy of its API. None when Hypixel or Mojang
+    // throttled the fetch: it goes again first once the pause ends. None also when a fetch that nobody waits
     // for failed and has a try left.
     pub fn answered(&mut self, fetched: Fetched, now: Instant) -> Option<Fetched> {
+        if fetched.fetch.source() == Source::Mojang
+            && let Ok(response) = &fetched.result
+            && response.status == 429
+        {
+            let mojang = &mut self.mojang;
+            let until = now + response.retry_after.unwrap_or(MOJANG_PAUSE);
+            mojang.paused_until = mojang.paused_until.max(Some(until));
+            mojang.held.push_front(fetched.fetch);
+            return None;
+        }
         if fetched.fetch.source() == Source::Hypixel {
             let hypixel = &mut self.hypixel;
             hypixel.in_flight = hypixel.in_flight.saturating_sub(1);
@@ -214,7 +229,9 @@ impl FetchQueue {
             mojang.sent.pop_front();
         }
         let mut fetches = Vec::new();
-        while mojang.sent.len() < BURST
+        mojang.paused_until.take_if(|until| now >= *until);
+        while mojang.paused_until.is_none()
+            && mojang.sent.len() < BURST
             && let Some(fetch) = mojang.held.pop_front().or_else(|| {
                 (mojang.sent.len() < BACKGROUND_BURST)
                     .then(|| mojang.background.pop_front())

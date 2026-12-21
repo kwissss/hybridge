@@ -308,7 +308,7 @@ fn the_officer_is_named_once() {
 fn an_invite_goes_out_unchecked_when_mojang_cannot_answer() {
     let fetch = || Fetch::UuidOfName("steve".into());
     let cases = [
-        ("rate limited", fetched_with_limit(fetch(), 429, "", None)),
+        ("server error", fetched_with_limit(fetch(), 503, "", None)),
         (
             "no answer",
             Event::Fetched(Fetched {

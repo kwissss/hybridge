@@ -30,6 +30,7 @@ SCOPE = [
 
 REVIEWED = {
     "src/api.rs rate_limit": "missing and unreadable headers both mean no known limit",
+    "src/api.rs number": "missing and unreadable headers both mean no header",
     "src/store.rs discord_id": "a stored ID that is not a Discord ID is no ID",
     "src/discord/post.rs create_message": "a post that works is always Some",
     "src/discord/post.rs message_id": "a post always has an ID",
