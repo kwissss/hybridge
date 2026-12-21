@@ -153,7 +153,6 @@ fn access(
 
 pub enum Dm {
     Sent,
-    // Discord refuses DMs to this member.
     Refused,
     Failed,
 }
@@ -270,7 +269,6 @@ impl PanelPoster {
         }
     }
 
-    // A reply to `message`, or a post when there is none.
     pub async fn reply(
         &self,
         channel: NonZeroU64,

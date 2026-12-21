@@ -20,7 +20,6 @@ use crate::telemetry;
 
 // Discord refuses a webhook name with "discord" in it.
 const NAME: &str = "Hybridge";
-// Discord's audit log shows it beside the new webhook.
 const REASON: &str = "Posts chat as the player";
 
 pub enum Sent {
