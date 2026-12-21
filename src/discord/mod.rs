@@ -40,11 +40,13 @@ use crate::bridge::{
 };
 use crate::instruments::{Instruments, Queue};
 use crate::telemetry::Linked;
+use application::Application;
 use slash_commands::{arguments, focused, register_commands};
 
 pub async fn run_gateway(
     token: String,
     client: Arc<Client>,
+    application: Arc<Application>,
     events: mpsc::Sender<Event>,
     priority: Linked<Event>,
     instruments: Instruments,
@@ -93,6 +95,7 @@ pub async fn run_gateway(
             Ok(GatewayEvent::Ready(ready)) => {
                 own_id = Some(ready.user.id);
                 application_id = Some(ready.application.id);
+                application.seed(ready.application.id);
                 let _ = priority.send(Event::Connected(Side::Discord));
                 continue;
             }

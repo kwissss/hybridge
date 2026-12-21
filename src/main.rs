@@ -139,7 +139,7 @@ async fn main() -> ExitCode {
     let (posts, mut post_worker) = effects::spawn_queue();
     let (edits, mut edit_worker) = effects::spawn_queue();
     let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone(), priority.clone());
-    let panel_poster = Arc::new(PanelPoster::new(discord.clone(), application));
+    let panel_poster = Arc::new(PanelPoster::new(discord.clone(), application.clone()));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let settings = Settings::new(
         api_key.is_some(),
@@ -154,6 +154,7 @@ async fn main() -> ExitCode {
     let gateway = tokio::spawn(discord::run_gateway(
         token,
         discord,
+        application,
         events.clone(),
         priority.clone(),
         instruments.clone(),
