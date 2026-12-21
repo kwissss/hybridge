@@ -6,8 +6,9 @@ use super::auto_ranks::{Judgement, Preview, Promotion, RankRule, has_conditions}
 
 use super::commands::Level;
 use super::components::{Paging, Parts};
-use super::guild_data::old_guild_data;
+use super::guild_data::old_guild_data_note;
 use super::guild_ranks::Rank;
+use super::hypixel_answers::Asked;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
 use super::rank_picker::{RANKS_OFFLINE, READING_RANKS};
@@ -115,7 +116,7 @@ pub(super) struct AutoRanksView {
 impl Core {
     fn auto_ranks_opened(&mut self, now: Instant) -> Vec<Action> {
         self.auto_ranks.retry_levels();
-        self.read_guild_data(false, now)
+        self.read_guild_data(Asked::BySomebody, now)
     }
 
     fn draft(&self, panel: NonZeroU64) -> &[RankRule] {
@@ -452,7 +453,7 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -
         lines.push(format!("-# {waiting}"));
     }
     if let Some(at) = judgement.old_guild_data {
-        lines.push(format!("-# {}", old_guild_data(at)));
+        lines.push(old_guild_data_note(at));
     }
     match judgement.unknown.len() {
         0 => {}

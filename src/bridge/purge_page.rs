@@ -8,6 +8,7 @@ use super::{Core, Mark};
 use super::commands::Level;
 use super::components::{Paging, Parts};
 use super::connection::NOT_CONNECTED;
+use super::hypixel_answers::Asked;
 use super::officer_actions::Asker;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, page_button};
@@ -25,7 +26,7 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Open",
     }),
-    opened: |core, _, now| core.read_guild_data(false, now),
+    opened: |core, _, now| core.read_guild_data(Asked::BySomebody, now),
     control: |core, pressed| {
         core.purge_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },

@@ -284,32 +284,35 @@ impl Core {
                 .and_then(|response| players_of(&response.body));
             let mut actions = Vec::new();
             for name in names {
-                let answer = players.as_ref().map(|players| {
-                    (players.iter())
+                let answer = match &players {
+                    Some(players) => (players.iter())
                         .find(|(_, found)| found.eq_ignore_ascii_case(&name))
                         .cloned()
-                });
+                        .ok_or(Missing::NoPlayer),
+                    None => Err(Missing::Unavailable),
+                };
                 actions.extend(self.directory_answer(Fetch::UuidOfName(name), answer, now));
             }
             return actions;
         }
-        let answer = response.and_then(|response| match response.status {
-            200 => player_of(&response.body).map(Some),
-            404 => Some(None),
-            _ => None,
-        });
+        let answer = match response {
+            Some(response) if response.status == 200 => {
+                player_of(&response.body).ok_or(Missing::Unavailable)
+            }
+            Some(response) if response.status == 404 => Err(Missing::NoPlayer),
+            _ => Err(Missing::Unavailable),
+        };
         self.directory_answer(fetch, answer, now)
     }
 
-    // None when Mojang did not answer, and Some(None) when no player has the name.
     fn directory_answer(
         &mut self,
         fetch: Fetch,
-        answer: Option<Option<(PlayerUuid, String)>>,
+        answer: Result<(PlayerUuid, String), Missing>,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        if let Some(Some((uuid, name))) = &answer {
+        if let Ok((uuid, name)) = &answer {
             let answer = PlayerName {
                 uuid: *uuid,
                 name: name.clone(),
@@ -331,14 +334,10 @@ impl Core {
                 actions.extend(self.name_announced(&player, now));
             }
         }
-        let answer = match answer {
-            Some(Some((uuid, name))) => Ok(Player {
-                uuid,
-                name: ShownName::new(&name),
-            }),
-            Some(None) => Err(Missing::NoPlayer),
-            None => Err(Missing::Unavailable),
-        };
+        let answer = answer.map(|(uuid, name)| Player {
+            uuid,
+            name: ShownName::new(&name),
+        });
         actions.extend(match (fetch, answer) {
             (Fetch::UuidOfName(name), answer) => self.announce(&Announcement { name, answer }, now),
             (_, Ok(player)) => self.name_announced(&player, now),

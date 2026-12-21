@@ -8,6 +8,7 @@ use super::commands::guild::SETRANK;
 use super::disabled::{Feature, notice};
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
+use super::hypixel_answers::Asked;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
 
@@ -259,7 +260,7 @@ impl Core {
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for draft in self.drafts() {
-            actions.extend(self.fetch_levels(&draft, false, now));
+            actions.extend(self.fetch_levels(&draft, Asked::BySomebody, now));
         }
         if !self.settings.auto_ranks() {
             self.auto_ranks.running = false;
@@ -289,13 +290,13 @@ impl Core {
             // one reads only what it missed.
             let again = self.auto_ranks.missed && self.guild_data.good_for_run(now);
             if !fresh && !again {
-                actions.extend(self.read_guild_data(true, now));
+                actions.extend(self.read_guild_data(Asked::InBackground, now));
             }
         }
         if self.guild_data.reading() {
             return actions;
         }
-        actions.extend(self.fetch_levels(&rules, true, now));
+        actions.extend(self.fetch_levels(&rules, Asked::InBackground, now));
         if !self.auto_ranks.fetching.is_empty() || self.member_list_finding() {
             return actions;
         }

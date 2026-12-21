@@ -80,7 +80,7 @@ pub struct ApiResponse {
     pub status: u16,
     pub body: String,
     pub rate_limit: Option<RateLimit>,
-    // The wait that a throttle's Retry-After header gives, in seconds.
+    // The wait that a throttle's Retry-After header gives.
     pub retry_after: Option<Duration>,
 }
 
@@ -145,8 +145,8 @@ impl Mojang {
 struct Hypixel {
     held: VecDeque<Fetch>,
     // The fetches that nobody waits for, with their failed tries so far.
-    patient: HashMap<Fetch, usize>,
-    // A failed patient fetch, with when it goes again.
+    background: HashMap<Fetch, usize>,
+    // A failed fetch in the background, with when it goes again.
     retrying: Vec<(Instant, Fetch)>,
     paused_until: Option<Instant>,
     // The requests that Hypixel allows until the reset, as its last response said.
@@ -159,7 +159,7 @@ impl FetchQueue {
         if !self.asked.insert(fetch.clone()) {
             // A fetch in the background goes up once somebody waits for it, and a failure of it
             // then counts at once.
-            self.hypixel.patient.remove(&fetch);
+            self.hypixel.background.remove(&fetch);
             self.mojang.sent_in_background.remove(&fetch);
             let background = &mut self.mojang.background;
             let retrying = &mut self.hypixel.retrying;
@@ -187,11 +187,11 @@ impl FetchQueue {
     }
 
     // Only for a Hypixel fetch that nobody waits for. It goes again after a short failure.
-    pub fn ask_patiently(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
+    pub fn ask_hypixel_in_background(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
         if !self.asked.insert(fetch.clone()) {
             return vec![];
         }
-        self.hypixel.patient.insert(fetch.clone(), 0);
+        self.hypixel.background.insert(fetch.clone(), 0);
         self.hypixel.held.push_back(fetch);
         self.tick(now)
     }
@@ -241,7 +241,7 @@ impl FetchQueue {
                 Ok(response) => (500..600).contains(&response.status),
                 Err(_) => true,
             };
-            if let Some(tries) = hypixel.patient.get_mut(&fetched.fetch)
+            if let Some(tries) = hypixel.background.get_mut(&fetched.fetch)
                 && short_failure
                 && let Some(delay) = RETRY_DELAYS.get(*tries)
             {
@@ -249,7 +249,7 @@ impl FetchQueue {
                 hypixel.retrying.push((now + *delay, fetched.fetch));
                 return None;
             }
-            hypixel.patient.remove(&fetched.fetch);
+            hypixel.background.remove(&fetched.fetch);
         }
         match &fetched.fetch {
             Fetch::UuidsOfNames(names) => {
@@ -324,8 +324,12 @@ impl Core {
         self.fetches.ask_in_background(fetch);
     }
 
-    pub(super) fn fetch_patiently(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
-        let fetches = self.fetches.ask_patiently(fetch, now);
+    pub(super) fn fetch_hypixel_in_background(
+        &mut self,
+        fetch: Fetch,
+        now: Instant,
+    ) -> Vec<Action> {
+        let fetches = self.fetches.ask_hypixel_in_background(fetch, now);
         fetches.into_iter().map(Action::Fetch).collect()
     }
 

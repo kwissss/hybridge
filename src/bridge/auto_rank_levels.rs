@@ -2,6 +2,7 @@ use std::time::{Instant, SystemTime};
 
 use super::auto_ranks::{DAY, Judgement, RankRule};
 use super::commands::level::skyblock_level;
+use super::hypixel_answers::Asked;
 use super::lookups::{Profile, Question};
 use super::member_list::Membership;
 use super::{Action, Core, Part, PlayerUuid, RowChanges};
@@ -16,12 +17,11 @@ pub struct SkyBlockLevel {
 }
 
 impl Core {
-    // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet. In the
-    // background, nobody waits for them.
+    // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet.
     pub(super) fn fetch_levels(
         &mut self,
         rules: &[RankRule],
-        background: bool,
+        asked: Asked,
         now: Instant,
     ) -> Vec<Action> {
         let wall = self.wall_time(now);
@@ -37,17 +37,15 @@ impl Core {
                 continue;
             }
             self.auto_ranks.tried.insert(uuid);
-            actions.extend(self.fetch_level(uuid, background, now));
+            actions.extend(self.fetch_level(uuid, asked, now));
         }
         actions
     }
 
-    fn fetch_level(&mut self, uuid: PlayerUuid, background: bool, now: Instant) -> Vec<Action> {
+    fn fetch_level(&mut self, uuid: PlayerUuid, asked: Asked, now: Instant) -> Vec<Action> {
         self.auto_ranks.fetching.insert(uuid);
-        match background {
-            true => self.ask_hypixel_in_background(Question::Profile(uuid), now),
-            false => self.ask_hypixel(Question::Profile(uuid), now),
-        }
+        let outcomes = self.lookups.ask(Question::Profile(uuid), now);
+        self.asked_outcomes(outcomes, asked, now)
     }
 
     // A player without a SkyBlock profile has level 0. When Hypixel did not answer, the level
@@ -88,7 +86,7 @@ impl Core {
         if !self.settings.auto_ranks() || !level_rule || !self.settings.lookups() {
             return vec![];
         }
-        self.fetch_level(uuid, true, now)
+        self.fetch_level(uuid, Asked::InBackground, now)
     }
 
     // A level stays while its member's membership is not known yet.

@@ -6,6 +6,14 @@ use super::lookup_answers::needed;
 use super::lookups::{Answer, Outcome, Question};
 use super::{Action, AlertKind, Core};
 
+// Nobody waits for an answer asked in the background, so its fetch goes again after a short
+// failure.
+#[derive(Clone, Copy)]
+pub(super) enum Asked {
+    BySomebody,
+    InBackground,
+}
+
 impl Core {
     // A feature keeps its entry in its own state first, because a cached answer comes at once.
     pub(super) fn ask_hypixel(&mut self, question: Question, now: Instant) -> Vec<Action> {
@@ -13,27 +21,20 @@ impl Core {
         self.hypixel_outcomes(outcomes, now)
     }
 
-    // Nobody waits for the answer, so its fetch goes again after a short failure.
-    pub(super) fn ask_hypixel_in_background(
-        &mut self,
-        question: Question,
-        now: Instant,
-    ) -> Vec<Action> {
-        let outcomes = self.lookups.ask(question, now);
-        self.background_outcomes(outcomes, now)
-    }
-
-    pub(super) fn background_outcomes(
+    pub(super) fn asked_outcomes(
         &mut self,
         outcomes: Vec<Outcome>,
+        asked: Asked,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         let mut rest = Vec::new();
         for outcome in outcomes {
-            match outcome {
-                Outcome::Fetch(fetch) => actions.extend(self.fetch_patiently(fetch, now)),
-                outcome => rest.push(outcome),
+            match (outcome, asked) {
+                (Outcome::Fetch(fetch), Asked::InBackground) => {
+                    actions.extend(self.fetch_hypixel_in_background(fetch, now));
+                }
+                (outcome, _) => rest.push(outcome),
             }
         }
         actions.extend(self.hypixel_outcomes(rest, now));

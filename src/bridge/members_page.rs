@@ -7,7 +7,8 @@ use super::cards::unix;
 use super::commands::{Level, valid_player_name};
 use super::components::{MENU_OPTIONS, Paging, Parts};
 use super::discord_text::OutsideText;
-use super::guild_data::{GuildDataState, old_guild_data};
+use super::guild_data::{GuildDataState, old_guild_data_note};
+use super::hypixel_answers::Asked;
 use super::last_seen::Presence;
 use super::member_card::ShownCard;
 use super::member_list::{ListWanted, Member};
@@ -47,7 +48,7 @@ pub(super) struct MembersView {
 impl Core {
     fn members_opened(&mut self, now: Instant) -> Vec<Action> {
         self.want_member_list(ListWanted::Recent, now);
-        self.ask_guild_data(false, now)
+        self.ask_guild_data(Asked::BySomebody, now)
     }
 
     pub(super) fn members_control(
@@ -176,7 +177,7 @@ impl Core {
         }
         let state = self.guild_data.state();
         if let GuildDataState::Old(at) = state {
-            lines.push(format!("-# {}", old_guild_data(self.wall_time(at))));
+            lines.push(old_guild_data_note(self.wall_time(at)));
         } else if state != GuildDataState::Unread
             && let Some(why) = state.waiting()
         {
