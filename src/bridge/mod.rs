@@ -472,6 +472,9 @@ impl Core {
         self.speak_check_tick(now);
         actions.extend(self.send_next(now));
         actions.extend(self.redraw_changed_panels(now));
+        // The names that the event looks up in the background wait until now, so they go out
+        // together.
+        actions.extend(self.fetch_tick(now));
         let mut actions = self.queue_role_jobs(actions);
         self.address(&mut actions, now);
         let mut actions = self.place_head_emojis(actions, stopping, now);

@@ -59,6 +59,7 @@ impl Question {
             Fetch::Guild(uuid) => Some(Question::Guild(*uuid)),
             Fetch::KeyCheck
             | Fetch::UuidOfName(_)
+            | Fetch::UuidsOfNames(_)
             | Fetch::NameOfUuid(_)
             | Fetch::HypixelStatus
             | Fetch::SkyBlockVersion => None,
@@ -221,6 +222,7 @@ impl Lookups {
             Fetch::Player(_)
             | Fetch::KeyCheck
             | Fetch::UuidOfName(_)
+            | Fetch::UuidsOfNames(_)
             | Fetch::NameOfUuid(_)
             | Fetch::HypixelStatus
             | Fetch::SkyBlockVersion => (Duration::ZERO, false),

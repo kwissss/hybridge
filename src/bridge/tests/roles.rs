@@ -71,9 +71,9 @@ fn core_with_member_list() -> (Core, Instant) {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
-            account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]),
             Action::SetAccountState(AccountState::Speaking),
+            account_lookup(),
         ]
     );
     (core, now)
@@ -422,9 +422,9 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
-            account_lookup(),
             sync(&[VERIFIED, MEMBER, EVENTS, OFFICER], &[PLAIN]),
             Action::SetAccountState(AccountState::Speaking),
+            account_lookup(),
         ]
     );
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
@@ -461,9 +461,9 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
-            account_lookup(),
             sync(&[], &[]),
             Action::SetAccountState(AccountState::Speaking),
+            account_lookup(),
         ]
     );
     let page = super::panel::text(super::panel::panel_of(&core.handle(

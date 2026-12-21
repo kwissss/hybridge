@@ -226,10 +226,7 @@ fn each_listed_name_that_the_directory_does_not_know_is_looked_up_at_arrival() {
     let actions = feed(&mut core, four_members(), now + Duration::from_secs(6));
     assert_eq!(
         super::members_page::fetches(&actions),
-        [
-            &Fetch::UuidOfName("alex".into()),
-            &Fetch::UuidOfName("bob".into())
-        ]
+        [&Fetch::UuidsOfNames(vec!["alex".into(), "bob".into()])]
     );
 }
 

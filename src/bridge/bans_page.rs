@@ -26,7 +26,10 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Edit",
     }),
-    opened: |core, _, now| core.name_banned(now),
+    opened: |core, _, _| {
+        core.name_banned();
+        Vec::new()
+    },
     control: |core, pressed| {
         core.bans_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },
@@ -62,12 +65,11 @@ fn field(label: &str, max_length: u16, required: bool) -> FormField {
 
 impl Core {
     // A ban whose player the directory cannot name shows the UUID until the answer redraws it.
-    fn name_banned(&mut self, now: Instant) -> Vec<Action> {
+    fn name_banned(&mut self) {
         let uuids: Vec<PlayerUuid> = self.bans.all().iter().map(|ban| ban.uuid).collect();
-        uuids
-            .into_iter()
-            .flat_map(|uuid| self.find_name(uuid, now))
-            .collect()
+        for uuid in uuids {
+            self.find_name(uuid);
+        }
     }
 
     fn bans_page(&self, panel: NonZeroU64) -> Parts<'_> {

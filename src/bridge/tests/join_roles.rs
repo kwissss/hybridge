@@ -29,12 +29,12 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
     assert_eq!(
         read_members(&mut core, now),
         [
-            account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER, EVENTS, JOIN], &[PLAIN]),
             given(&[EVENTS, JOIN]),
             Action::Save(Part::BeenInGuild(true)),
             Action::SetAccountState(AccountState::Speaking),
             read_sent(),
+            account_lookup(),
         ]
     );
     // Steve took a join role off, which the bridge does not give back.
@@ -65,12 +65,12 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
     assert_eq!(
         read_members(&mut core, now),
         [
-            account_lookup(),
             sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]),
             given(&[EVENTS, JOIN]),
             Action::Save(Part::BeenInGuild(true)),
             Action::SetAccountState(AccountState::Speaking),
             read_sent(),
+            account_lookup(),
         ]
     );
 }
@@ -248,8 +248,10 @@ fn a_linked_member_whose_name_waits_for_mojang_keeps_their_roles() {
     let (mut core, now) = connected_core_with((settings, kept));
     let actions = read_members(&mut core, now);
     assert!(
-        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into())))
-            && actions.contains(&sync(&[VERIFIED], &[])),
+        actions.contains(&Action::Fetch(Fetch::UuidsOfNames(vec![
+            "steve".into(),
+            "tidewaterrrrrrrr".into()
+        ]))) && actions.contains(&sync(&[VERIFIED], &[])),
         "{actions:?}"
     );
     let saved_join_roles = |actions: &[Action]| {
