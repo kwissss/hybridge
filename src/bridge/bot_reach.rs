@@ -1,8 +1,18 @@
 use std::num::NonZeroU64;
 
 use super::discord_access::BotAccess;
+use super::guild_ranks::Rank;
 use super::setting::Settings;
 use super::{Action, Core};
+
+// The setting that names a synced role.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum SyncedRole<'a> {
+    Verified,
+    GuildMember,
+    Rank(&'a Rank),
+    Join,
+}
 
 // What Discord lets the bot change on the bridge's server. Discord refuses a role at or above
 // the bot's highest role or a deleted role, and a rename of the server owner or of a member with
@@ -44,10 +54,32 @@ impl BotReach<'_> {
             .collect()
     }
 
+    // The settings of the synced roles that were deleted, each group of roles once and each
+    // rank role on its own.
+    pub(super) fn deleted_synced_roles(&self) -> Vec<SyncedRole<'_>> {
+        let mut deleted: Vec<SyncedRole> = self
+            .synced_roles_by_setting()
+            .filter(|&(_, role)| self.deleted(role))
+            .map(|(setting, _)| setting)
+            .collect();
+        deleted.dedup();
+        deleted
+    }
+
     fn synced_roles(&self) -> impl Iterator<Item = NonZeroU64> + '_ {
-        self.settings
-            .managed_roles()
-            .chain(self.settings.join_roles().iter().copied())
+        self.synced_roles_by_setting().map(|(_, role)| role)
+    }
+
+    fn synced_roles_by_setting(&self) -> impl Iterator<Item = (SyncedRole<'_>, NonZeroU64)> + '_ {
+        let settings = self.settings;
+        let verified = settings.verified_role().into_iter();
+        let guild_members = settings.guild_member_roles().iter();
+        let ranks = settings.rank_roles().iter();
+        let joins = settings.join_roles().iter();
+        (verified.map(|role| (SyncedRole::Verified, role)))
+            .chain(guild_members.map(|&role| (SyncedRole::GuildMember, role)))
+            .chain(ranks.map(|(rank, role)| (SyncedRole::Rank(rank), *role)))
+            .chain(joins.map(|&role| (SyncedRole::Join, role)))
     }
 
     // Whether a member can have a role that keeps the bot from renaming them: one at or above

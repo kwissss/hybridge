@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::answer_style::plural;
+use super::bot_reach::SyncedRole;
 use super::cards::{YELLOW, unix};
 use super::commands::Level;
 use super::components::Parts;
@@ -278,27 +279,15 @@ impl Core {
     }
 
     fn deleted_roles(&self) -> Vec<String> {
-        let reach = self.bot_reach();
-        let sync = &self.settings;
-        let deleted = |roles: &[NonZeroU64]| roles.iter().any(|&role| reach.deleted(role));
-        let mut gone = Vec::new();
-        if deleted(sync.verified_role().as_slice()) {
-            gone.push(("The verified role".to_string(), "Role sync"));
-        }
-        if deleted(sync.guild_member_roles()) {
-            gone.push(("A guild member role".to_string(), "Role sync"));
-        }
-        if deleted(sync.join_roles()) {
-            gone.push(("A join role".to_string(), "Role sync"));
-        }
-        for (rank, role) in sync.rank_roles() {
-            if reach.deleted(*role) {
-                gone.push((format!("The rank role of {rank}"), "Rank roles"));
-            }
-        }
         let warning = self.mark(Mark::Warning);
-        gone.into_iter()
-            .map(|(role, page)| {
+        (self.bot_reach().deleted_synced_roles().into_iter())
+            .map(|setting| {
+                let (role, page) = match setting {
+                    SyncedRole::Verified => ("The verified role".to_string(), "Role sync"),
+                    SyncedRole::GuildMember => ("A guild member role".to_string(), "Role sync"),
+                    SyncedRole::Join => ("A join role".to_string(), "Role sync"),
+                    SyncedRole::Rank(rank) => (format!("The rank role of {rank}"), "Rank roles"),
+                };
                 notice(
                     &warning,
                     &format!("{role} was deleted."),
