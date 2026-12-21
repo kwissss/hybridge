@@ -1,10 +1,8 @@
-use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
-use tokio::task::JoinHandle;
 use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
@@ -21,19 +19,10 @@ use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
 use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
 
-pub type PostJob = Pin<Box<dyn Future<Output = ()> + Send>>;
+mod queue;
 
-// The task runs its jobs in order. It ends once the sender is gone and the queue is empty, so
-// a stop can wait for it.
-pub fn spawn_queue() -> (mpsc::Sender<PostJob>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<PostJob>(256);
-    let worker = tokio::spawn(async move {
-        while let Some(job) = queue.recv().await {
-            job.await;
-        }
-    });
-    (jobs, worker)
-}
+use queue::Owed;
+pub use queue::{PostJob, spawn_queue};
 
 pub struct Effects {
     pub to_minecraft: mpsc::Sender<ToMinecraft>,
@@ -58,21 +47,17 @@ pub struct Effects {
 impl Effects {
     // Discord needs an interaction reply within 3 seconds, so the core loop never waits for
     // room in the post queue. On a stop, the stop's own posts go out ahead of the queue.
-    async fn queue(&self, job: impl Future<Output = ()> + Send + 'static) -> bool {
+    async fn queue(&self, job: impl Future<Output = ()> + Send + 'static) {
         if self.stopping {
             job.in_current_span().await;
-            return true;
+            return;
         }
-        match self.posts.try_send(Box::pin(job.in_current_span())) {
-            Err(TrySendError::Full(_)) => {
-                telemetry::warn_failed!("the queue of Discord posts is full", "a post is lost");
-                false
-            }
-            _ => true,
+        if let Err(TrySendError::Full(_)) = self.posts.try_send(Box::pin(job.in_current_span())) {
+            telemetry::warn_failed!("the queue of Discord posts is full", "a post is lost");
         }
     }
 
-    async fn post<F>(&self, job: impl FnOnce(Arc<Poster>) -> F) -> bool
+    async fn post<F>(&self, job: impl FnOnce(Arc<Poster>) -> F)
     where
         F: Future<Output = ()> + Send + 'static,
     {
@@ -273,40 +258,33 @@ impl Effects {
                     .await;
                 }
             }
+            // The owner of a lost post acts as on a failed one.
             Action::Post { tag, post } => {
-                let priority = self.priority.clone();
+                let owed = Owed::new(self.priority.clone(), Event::Posted { tag, message: None });
                 let instruments = self.instruments.clone();
-                let queued = self
-                    .post(|poster| async move {
-                        let message = match post {
-                            Post::Chat(ChatPost {
-                                channel,
-                                lines,
-                                relayed,
-                            }) => match poster.post_lines(channel, &lines).await {
-                                Sent::Posted(message) => {
-                                    count_relayed(&instruments, relayed);
-                                    Some(MessageRef { channel, message })
-                                }
-                                Sent::Refused => {
-                                    let _ = priority.send(Event::WebhookRefused(tag));
-                                    return;
-                                }
-                                Sent::Failed => None,
-                            },
-                            Post::Card { channel, card } => poster
-                                .post_card(channel, &card)
-                                .await
-                                .map(|message| MessageRef { channel, message }),
-                            Post::Dm { member, card } => poster.direct_message(member, &card).await,
-                        };
-                        let _ = priority.send(Event::Posted { tag, message });
-                    })
-                    .await;
-                // The owner of a lost post acts as on a failed one.
-                if !queued {
-                    let _ = self.priority.send(Event::Posted { tag, message: None });
-                }
+                self.post(|poster| async move {
+                    let message = match post {
+                        Post::Chat(ChatPost {
+                            channel,
+                            lines,
+                            relayed,
+                        }) => match poster.post_lines(channel, &lines).await {
+                            Sent::Posted(message) => {
+                                count_relayed(&instruments, relayed);
+                                Some(MessageRef { channel, message })
+                            }
+                            Sent::Refused => return owed.pay(Some(Event::WebhookRefused(tag))),
+                            Sent::Failed => None,
+                        },
+                        Post::Card { channel, card } => poster
+                            .post_card(channel, &card)
+                            .await
+                            .map(|message| MessageRef { channel, message }),
+                        Post::Dm { member, card } => poster.direct_message(member, &card).await,
+                    };
+                    owed.pay(Some(Event::Posted { tag, message }));
+                })
+                .await;
             }
             // A post waits for the head, so the upload does not wait behind the post queue.
             Action::UploadHeadEmoji {
@@ -371,21 +349,17 @@ impl Effects {
                 channel,
                 message,
             } => {
-                let (panel_poster, priority) = (self.panel_poster.clone(), self.priority.clone());
-                let failed = link.clone();
-                let queued = self
-                    .queue(async move {
-                        let sent = panel_poster
-                            .direct_message(link.discord, &panel, below.as_deref())
-                            .await;
-                        if !sent && !panel_poster.reply(channel, message, &panel).await {
-                            let _ = priority.send(Event::DirectMessageFailed(link));
-                        }
-                    })
-                    .await;
-                if !queued {
-                    let _ = self.priority.send(Event::DirectMessageFailed(failed));
-                }
+                let failed = Event::DirectMessageFailed(link.clone());
+                let owed = Owed::new(self.priority.clone(), failed);
+                let panel_poster = self.panel_poster.clone();
+                self.queue(async move {
+                    let sent = panel_poster
+                        .direct_message(link.discord, &panel, below.as_deref())
+                        .await;
+                    let failed = !sent && !panel_poster.reply(channel, message, &panel).await;
+                    owed.pay(failed.then_some(Event::DirectMessageFailed(link)));
+                })
+                .await;
             }
             Action::FindMember { channel, username } => {
                 let finder = self.member_finder.clone();

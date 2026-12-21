@@ -244,54 +244,77 @@ pub enum RoleJob {
     },
 }
 
+impl RoleJob {
+    // The answer of a job that panicked, which the core waits for as for any answer.
+    fn failed(&self) -> Option<Event> {
+        match *self {
+            RoleJob::Sync {
+                member,
+                in_run: true,
+                ..
+            } => Some(Event::MemberSynced {
+                member,
+                outcome: SyncOutcome::Failed,
+            }),
+            RoleJob::Sync { .. } => None,
+            RoleJob::ReadRoles { member, .. } => Some(Event::MemberRoles {
+                member,
+                roles: MemberRoles::Failed,
+            }),
+            RoleJob::ReadNicknames { .. } => Some(Event::Nicknames(NicknameRead::Failed)),
+        }
+    }
+}
+
 // Role calls run in their own task, one after another, so a full sync of a big guild never
 // holds up chat and commands. A guild has at most 125 members, so the queue holds a full sync,
-// and the core waits for room only when syncs pile up.
+// and the core waits for room only when syncs pile up. Each job runs on a task of its own, so
+// a panic ends only its job.
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
 pub fn spawn(
     client: Arc<Client>,
     priority: Linked<Event>,
 ) -> (mpsc::Sender<Traced<RoleJob>>, JoinHandle<()>) {
     let (jobs, mut queue) = mpsc::channel::<Traced<RoleJob>>(256);
-    let syncer = RoleSyncer::new(client);
+    let syncer = Arc::new(RoleSyncer::new(client));
     let worker = tokio::spawn(async move {
         while let Some(Traced { job, span }) = queue.recv().await {
-            async {
-                let event = match job {
-                    RoleJob::Sync {
-                        channel,
-                        member,
-                        add,
-                        remove,
-                        nickname,
-                        in_run,
-                    } => {
-                        let outcome = syncer
-                            .sync(channel, member, &add, &remove, nickname.as_deref())
-                            .await;
-                        match (in_run, outcome) {
-                            (true, outcome) => Some(Event::MemberSynced { member, outcome }),
-                            (false, SyncOutcome::NicknameRefused) => {
-                                Some(Event::NicknameRefused(member))
-                            }
-                            (false, _) => None,
-                        }
-                    }
-                    RoleJob::ReadRoles { channel, member } => {
-                        let roles = syncer.read_roles(channel, member).await;
-                        Some(Event::MemberRoles { member, roles })
-                    }
-                    RoleJob::ReadNicknames { channel, members } => Some(Event::Nicknames(
-                        syncer.read_nicknames(channel, &members).await,
-                    )),
-                };
-                if let Some(event) = event {
-                    let _ = priority.send(event);
-                }
+            let failed = job.failed();
+            let syncer = syncer.clone();
+            let run = async move { run(&syncer, job).await }.instrument(span.clone());
+            if let Some(event) = tokio::spawn(run).await.unwrap_or(failed) {
+                span.in_scope(|| priority.send(event));
             }
-            .instrument(span)
-            .await;
         }
     });
     (jobs, worker)
+}
+
+async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
+    match job {
+        RoleJob::Sync {
+            channel,
+            member,
+            add,
+            remove,
+            nickname,
+            in_run,
+        } => {
+            let outcome = syncer
+                .sync(channel, member, &add, &remove, nickname.as_deref())
+                .await;
+            match (in_run, outcome) {
+                (true, outcome) => Some(Event::MemberSynced { member, outcome }),
+                (false, SyncOutcome::NicknameRefused) => Some(Event::NicknameRefused(member)),
+                (false, _) => None,
+            }
+        }
+        RoleJob::ReadRoles { channel, member } => {
+            let roles = syncer.read_roles(channel, member).await;
+            Some(Event::MemberRoles { member, roles })
+        }
+        RoleJob::ReadNicknames { channel, members } => Some(Event::Nicknames(
+            syncer.read_nicknames(channel, &members).await,
+        )),
+    }
 }
