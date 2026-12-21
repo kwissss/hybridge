@@ -1,7 +1,5 @@
-use rusqlite::params;
-
 use super::{ReadError, Store, player_uuid, time, unix};
-use crate::bridge::{PlayerName, PlayerNameChanges};
+use crate::bridge::{PlayerName, RowChanges};
 
 impl Store {
     pub(super) fn player_names(&self) -> Result<Vec<PlayerName>, ReadError> {
@@ -16,20 +14,17 @@ impl Store {
         )
     }
 
-    pub(super) fn save_player_names(&self, changes: &PlayerNameChanges) -> rusqlite::Result<()> {
-        self.write("the player names", |transaction| {
-            let mut upsert = transaction.prepare(
-                "INSERT INTO player_names (uuid, name, at) VALUES (?1, ?2, ?3) \
-                 ON CONFLICT (uuid) DO UPDATE SET name = excluded.name, at = excluded.at",
-            )?;
-            for answer in &changes.written {
-                upsert.execute(params![answer.uuid, answer.name, unix(answer.at)])?;
-            }
-            let mut delete = transaction.prepare("DELETE FROM player_names WHERE uuid = ?1")?;
-            for uuid in &changes.removed {
-                delete.execute([uuid])?;
-            }
-            Ok(())
-        })
+    pub(super) fn save_player_names(
+        &self,
+        changes: &RowChanges<PlayerName>,
+    ) -> rusqlite::Result<()> {
+        self.save_rows(
+            "the player names",
+            "player_names",
+            "INSERT INTO player_names (uuid, name, at) VALUES (?1, ?2, ?3) \
+             ON CONFLICT (uuid) DO UPDATE SET name = excluded.name, at = excluded.at",
+            changes,
+            |answer| (answer.uuid, answer.name.as_str(), unix(answer.at)),
+        )
     }
 }

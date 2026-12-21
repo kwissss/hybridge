@@ -71,7 +71,7 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
     assert_eq!(
         members_page::feed(&mut core, steve_a_member(), now),
         [
-            Action::Save(Part::LastSeen(SeenChanges {
+            Action::Save(Part::LastSeen(RowChanges {
                 written: vec![Seen {
                     uuid: STEVE,
                     at: wall(2)

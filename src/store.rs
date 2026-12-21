@@ -5,12 +5,12 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, OptionalExtension, ToSql, params};
+use rusqlite::{Connection, OptionalExtension, Params, ToSql};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, Seen, SeenChanges};
+use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, RowChanges, Seen};
 use crate::telemetry::{self, Linked, Traced};
 
 mod approvals;
@@ -222,21 +222,15 @@ impl Store {
         )
     }
 
-    fn save_last_seen(&self, changes: &SeenChanges) -> rusqlite::Result<()> {
-        self.write("the last seen times", |transaction| {
-            let mut upsert = transaction.prepare(
-                "INSERT INTO last_seen (uuid, at) VALUES (?1, ?2) \
-                 ON CONFLICT (uuid) DO UPDATE SET at = excluded.at",
-            )?;
-            for seen in &changes.written {
-                upsert.execute(params![seen.uuid, unix(seen.at)])?;
-            }
-            let mut delete = transaction.prepare("DELETE FROM last_seen WHERE uuid = ?1")?;
-            for uuid in &changes.removed {
-                delete.execute([uuid])?;
-            }
-            Ok(())
-        })
+    fn save_last_seen(&self, changes: &RowChanges<Seen>) -> rusqlite::Result<()> {
+        self.save_rows(
+            "the last seen times",
+            "last_seen",
+            "INSERT INTO last_seen (uuid, at) VALUES (?1, ?2) \
+             ON CONFLICT (uuid) DO UPDATE SET at = excluded.at",
+            changes,
+            |seen| (seen.uuid, unix(seen.at)),
+        )
     }
 
     // Mutes, waitlist offers, and invites count their time left from now.
@@ -356,6 +350,29 @@ impl Store {
                 warn!(error = %err, what, "cannot write to the database");
                 telemetry::failed_write(what);
             })
+    }
+
+    // The table keys its rows by the player's UUID in its uuid column.
+    fn save_rows<'a, T, P: Params>(
+        &self,
+        what: &'static str,
+        table: &str,
+        upsert: &str,
+        changes: &'a RowChanges<T>,
+        values: impl Fn(&'a T) -> P,
+    ) -> rusqlite::Result<()> {
+        self.write(what, |transaction| {
+            let mut upsert = transaction.prepare(upsert)?;
+            for row in &changes.written {
+                upsert.execute(values(row))?;
+            }
+            let mut delete =
+                transaction.prepare(&format!("DELETE FROM {table} WHERE uuid = ?1"))?;
+            for uuid in &changes.removed {
+                delete.execute([uuid])?;
+            }
+            Ok(())
+        })
     }
 }
 

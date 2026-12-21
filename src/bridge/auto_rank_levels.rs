@@ -4,7 +4,7 @@ use super::auto_ranks::{DAY, Judgement, RankRule};
 use super::commands::level::skyblock_level;
 use super::lookups::{Profile, Question};
 use super::member_list::Membership;
-use super::{Action, Core, Part, PlayerUuid};
+use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
 // A guild member's SkyBlock level, with the time of Hypixel's answer. The profile stays out of
 // the store, which keeps no Hypixel payloads.
@@ -13,13 +13,6 @@ pub struct SkyBlockLevel {
     pub uuid: PlayerUuid,
     pub level: u64,
     pub at: SystemTime,
-}
-
-// The rows of SkyBlock levels that changed since the last save.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LevelChanges {
-    pub written: Vec<SkyBlockLevel>,
-    pub removed: Vec<PlayerUuid>,
 }
 
 impl Core {
@@ -33,7 +26,7 @@ impl Core {
             let fresh = ranks
                 .levels
                 .get(&uuid)
-                .is_some_and(|(_, at)| wall.duration_since(*at).unwrap_or_default() < DAY);
+                .is_some_and(|row| wall.duration_since(row.at).unwrap_or_default() < DAY);
             if fresh || ranks.fetching.contains(&uuid) || ranks.tried.contains(&uuid) {
                 continue;
             }
@@ -64,11 +57,14 @@ impl Core {
             Ok(None) => 0,
             Err(_) => return vec![],
         };
-        let at = self.wall_time(now);
-        self.auto_ranks.levels.insert(uuid, (level, at));
-        let written = vec![SkyBlockLevel { uuid, level, at }];
-        vec![Action::Save(Part::SkyBlockLevels(LevelChanges {
-            written,
+        let row = SkyBlockLevel {
+            uuid,
+            level,
+            at: self.wall_time(now),
+        };
+        self.auto_ranks.levels.insert(uuid, row.clone());
+        vec![Action::Save(Part::SkyBlockLevels(RowChanges {
+            written: vec![row],
             removed: vec![],
         }))]
     }
@@ -99,17 +95,10 @@ impl Core {
     }
 
     fn levels_removed(&mut self, uuids: Vec<PlayerUuid>) -> Vec<Action> {
-        let mut removed: Vec<PlayerUuid> = uuids
+        let removed = uuids
             .into_iter()
             .filter(|uuid| self.auto_ranks.levels.remove(uuid).is_some())
             .collect();
-        if removed.is_empty() {
-            return vec![];
-        }
-        removed.sort();
-        vec![Action::Save(Part::SkyBlockLevels(LevelChanges {
-            written: vec![],
-            removed,
-        }))]
+        RowChanges::removed(removed, Part::SkyBlockLevels)
     }
 }

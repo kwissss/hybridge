@@ -135,7 +135,7 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
     for part in [
         Part::LinkRefusals(refusals.clone()),
         Part::Mutes(mutes.clone()),
-        Part::LastSeen(SeenChanges {
+        Part::LastSeen(RowChanges {
             written: seen.clone(),
             removed: Vec::new(),
         }),

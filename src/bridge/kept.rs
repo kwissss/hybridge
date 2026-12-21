@@ -2,11 +2,35 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Ban, Change, Departure, Downtime, HeadArt, InactivityNotice, Invite, JoinDate, LevelChanges,
-    LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerNameChanges, PlayerUuid,
-    RankRule, Recommended, Refusal, RolePermissions, Seen, SeenChanges, SkyBlockLevel,
-    WaitingRemovals, WaitlistState,
+    Action, Ban, Change, Departure, Downtime, HeadArt, InactivityNotice, Invite, JoinDate,
+    LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended,
+    Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
+
+// The rows of a table keyed by player that changed since the last save.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RowChanges<T> {
+    pub written: Vec<T>,
+    pub removed: Vec<PlayerUuid>,
+}
+
+impl<T> RowChanges<T> {
+    // A save of the removed rows, or none without a row. The order follows the UUIDs, not the
+    // order of a HashMap.
+    pub(super) fn removed(
+        mut removed: Vec<PlayerUuid>,
+        part: impl FnOnce(RowChanges<T>) -> Part,
+    ) -> Vec<Action> {
+        if removed.is_empty() {
+            return vec![];
+        }
+        removed.sort();
+        vec![Action::Save(part(RowChanges {
+            written: vec![],
+            removed,
+        }))]
+    }
+}
 
 // One line gives a table both its field and its part, so the store cannot load a table that
 // it never saves, or save one that it never loads. A line with `=> Changes` saves only the
@@ -51,7 +75,7 @@ kept_state! {
     // Game mutes of guild members by UUID, with the time left.
     Mutes mutes: Vec<(PlayerUuid, Duration)>,
     // The table has a row for each guild member, so a save holds only the changed rows.
-    LastSeen last_seen: Vec<Seen> => SeenChanges,
+    LastSeen last_seen: Vec<Seen> => RowChanges<Seen>,
     // The times when the bridge was not running, which last seen times do not cover.
     Downtimes downtimes: Vec<Downtime>,
     Bans bans: Vec<Ban>,
@@ -64,7 +88,7 @@ kept_state! {
     PendingApprovals pending_approvals: Vec<PendingApproval>,
     // Mojang's answers for the player directory. The table has a row for each name of the last
     // 14 days and each player that the bridge shows, so a save holds only the changed rows.
-    PlayerNames player_names: Vec<PlayerName> => PlayerNameChanges,
+    PlayerNames player_names: Vec<PlayerName> => RowChanges<PlayerName>,
     RolePermissions role_permissions: Vec<RolePermissions>,
     // Each join role that the bridge gave a linked member, by the member's UUID.
     GivenJoinRoles given_join_roles: Vec<(PlayerUuid, NonZeroU64)>,
@@ -75,7 +99,7 @@ kept_state! {
     LastRankRun last_rank_run: Option<SystemTime>,
     // A row for each guild member whom a level rule covers, so a save holds only the changed
     // rows.
-    SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => LevelChanges,
+    SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => RowChanges<SkyBlockLevel>,
     // The officers' invites that Hypixel took, with the time left.
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.

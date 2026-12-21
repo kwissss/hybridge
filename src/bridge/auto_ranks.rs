@@ -91,8 +91,8 @@ pub(super) struct Preview {
 pub(super) struct AutoRanks {
     pub(super) rules: Vec<RankRule>,
     last_run: Option<SystemTime>,
-    // Each member's SkyBlock level by UUID, with the time of Hypixel's answer.
-    pub(super) levels: HashMap<PlayerUuid, (u64, SystemTime)>,
+    // Each member's SkyBlock level by UUID.
+    pub(super) levels: HashMap<PlayerUuid, SkyBlockLevel>,
     pub(super) fetching: HashSet<PlayerUuid>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
@@ -108,16 +108,14 @@ impl AutoRanks {
         AutoRanks {
             rules,
             last_run,
-            levels: (levels.into_iter())
-                .map(|row| (row.uuid, (row.level, row.at)))
-                .collect(),
+            levels: (levels.into_iter()).map(|row| (row.uuid, row)).collect(),
             ..AutoRanks::default()
         }
     }
 
     fn level(&self, uuid: PlayerUuid) -> Option<u64> {
-        let (level, _) = self.levels.get(&uuid)?;
-        (!self.fetching.contains(&uuid)).then_some(*level)
+        let row = self.levels.get(&uuid)?;
+        (!self.fetching.contains(&uuid)).then_some(row.level)
     }
 
     pub(super) fn retry_levels(&mut self) {

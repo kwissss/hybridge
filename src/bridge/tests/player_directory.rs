@@ -46,7 +46,7 @@ fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
         now,
     );
     assert!(
-        answered.contains(&Action::Save(Part::PlayerNames(PlayerNameChanges {
+        answered.contains(&Action::Save(Part::PlayerNames(RowChanges {
             written: vec![steve_named(wall(2))],
             removed: vec![],
         }))),
@@ -77,13 +77,13 @@ fn one_mojang_answer_saves_one_row() {
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
         now,
     );
-    let saved: Vec<&PlayerNameChanges> = (answered.iter())
+    let saved: Vec<&RowChanges<PlayerName>> = (answered.iter())
         .filter_map(|action| match action {
             Action::Save(Part::PlayerNames(changes)) => Some(changes),
             _ => None,
         })
         .collect();
-    let steve = PlayerNameChanges {
+    let steve = RowChanges {
         written: vec![steve_named(wall(2))],
         removed: vec![],
     };
@@ -416,7 +416,7 @@ fn a_stale_name_that_nothing_shows_goes_at_the_start() {
         ..Kept::default()
     }));
     let started = core.handle(Event::Tick, Instant::now());
-    let saved = Action::Save(Part::PlayerNames(PlayerNameChanges {
+    let saved = Action::Save(Part::PlayerNames(RowChanges {
         written: vec![],
         removed: vec![BOB],
     }));

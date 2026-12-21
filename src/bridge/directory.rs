@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::discord_text::OutsideText;
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::shown_name::ShownName;
-use super::{Action, Core, Part, PlayerUuid};
+use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -18,13 +18,6 @@ pub struct PlayerName {
     pub uuid: PlayerUuid,
     pub name: String,
     pub at: SystemTime,
-}
-
-// The rows of the player directory that changed since the last save.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PlayerNameChanges {
-    pub written: Vec<PlayerName>,
-    pub removed: Vec<PlayerUuid>,
 }
 
 // A player's UUID with the name that the player directory knows.
@@ -271,20 +264,13 @@ impl Core {
             .collect();
         let directory = &mut self.directory;
         let fresh_since = directory.fresh_since;
-        let mut removed: Vec<PlayerUuid> = (directory.names)
+        let removed = (directory.names)
             .extract_if(|uuid, answer| {
                 !shown.contains(uuid) && fresh_since.is_some_and(|since| answer.at < since)
             })
             .map(|(uuid, _)| uuid)
             .collect();
-        if removed.is_empty() {
-            return vec![];
-        }
-        removed.sort();
-        vec![Action::Save(Part::PlayerNames(PlayerNameChanges {
-            written: vec![],
-            removed,
-        }))]
+        RowChanges::removed(removed, Part::PlayerNames)
     }
 
     // A new name for the UUID of a guild member is a name change, wherever Mojang gave it.
@@ -304,7 +290,7 @@ impl Core {
                 at: self.wall_time(now),
             };
             let before = self.directory.names.insert(*uuid, answer.clone());
-            actions.push(Action::Save(Part::PlayerNames(PlayerNameChanges {
+            actions.push(Action::Save(Part::PlayerNames(RowChanges {
                 written: vec![answer],
                 removed: vec![],
             })));

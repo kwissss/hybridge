@@ -1,10 +1,7 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{POLARBLUNK, STEVE, player_uuid};
-use crate::bridge::{
-    Departure, JoinDate, Kick, LevelChanges, PlayerName, PlayerNameChanges, SeenChanges,
-    SkyBlockLevel,
-};
+use crate::bridge::{Departure, JoinDate, Kick, PlayerName, RowChanges, SkyBlockLevel};
 
 #[test]
 fn last_seen_survives_a_restart() {
@@ -17,7 +14,7 @@ fn last_seen_survives_a_restart() {
     };
     let other = player_uuid("0123456789abcdef0123456789abcdef");
     let changes = |written: Vec<Seen>, removed: Vec<PlayerUuid>| {
-        Part::LastSeen(SeenChanges { written, removed })
+        Part::LastSeen(RowChanges { written, removed })
     };
     save(
         &store,
@@ -55,7 +52,7 @@ fn skyblock_levels_survive_a_restart_with_their_times() {
     };
     let other = player_uuid("0123456789abcdef0123456789abcdef");
     let changes = |written: Vec<SkyBlockLevel>, removed: Vec<PlayerUuid>| {
-        Part::SkyBlockLevels(LevelChanges { written, removed })
+        Part::SkyBlockLevels(RowChanges { written, removed })
     };
     save(
         &store,
@@ -96,7 +93,7 @@ fn player_names_survive_a_restart() {
     };
     let other = player_uuid("0123456789abcdef0123456789abcdef");
     let changes = |written: Vec<PlayerName>, removed: Vec<PlayerUuid>| {
-        Part::PlayerNames(PlayerNameChanges { written, removed })
+        Part::PlayerNames(RowChanges { written, removed })
     };
     save(
         &store,

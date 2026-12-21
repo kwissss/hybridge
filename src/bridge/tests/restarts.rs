@@ -110,7 +110,7 @@ fn removals_before_a_restart(folder: &Folder) -> (Settings, Kept) {
         super::panel::panel_press("set:discord.verified_role", &[], "b1"),
         now,
     ));
-    actions.push(Action::Save(Part::PlayerNames(PlayerNameChanges {
+    actions.push(Action::Save(Part::PlayerNames(RowChanges {
         written: directory_knows(&["Steve", "Alex"]),
         removed: vec![],
     })));
@@ -309,7 +309,7 @@ fn the_player_directory_survives_a_restart() {
     };
     let old = wall(0) - Duration::from_secs(100 * 86_400);
     let store = Store::open(&database).unwrap();
-    let earlier = PlayerNameChanges {
+    let earlier = RowChanges {
         written: vec![
             named("Steve", wall(0)),
             named("Alex", old),

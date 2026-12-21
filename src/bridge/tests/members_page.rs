@@ -200,7 +200,7 @@ fn online_dots_in_the_member_list_set_the_last_seen_times_in_one_save() {
     };
     assert_eq!(
         last_seen_saves(core.handle(bob, later)),
-        [Action::Save(Part::LastSeen(SeenChanges {
+        [Action::Save(Part::LastSeen(RowChanges {
             written: vec![at(STEVE), at(ALEX), at(BOB)],
             removed: Vec::new(),
         }))]
@@ -290,7 +290,7 @@ fn a_member_list_drops_the_rows_of_members_who_left() {
     );
     assert_eq!(
         last_seen_saves(actions),
-        [Action::Save(Part::LastSeen(SeenChanges {
+        [Action::Save(Part::LastSeen(RowChanges {
             written: Vec::new(),
             removed: vec![gone],
         }))]

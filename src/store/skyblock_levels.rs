@@ -1,7 +1,5 @@
-use rusqlite::params;
-
 use super::{ReadError, Store, player_uuid, time, unix};
-use crate::bridge::{LevelChanges, SkyBlockLevel};
+use crate::bridge::{RowChanges, SkyBlockLevel};
 
 impl Store {
     pub(super) fn skyblock_levels(&self) -> Result<Vec<SkyBlockLevel>, ReadError> {
@@ -17,21 +15,20 @@ impl Store {
         )
     }
 
-    pub(super) fn save_skyblock_levels(&self, changes: &LevelChanges) -> rusqlite::Result<()> {
-        self.write("the SkyBlock levels", |transaction| {
-            let mut upsert = transaction.prepare(
-                "INSERT INTO skyblock_levels (uuid, level, at) VALUES (?1, ?2, ?3) \
-                 ON CONFLICT (uuid) DO UPDATE SET level = excluded.level, at = excluded.at",
-            )?;
-            for row in &changes.written {
+    pub(super) fn save_skyblock_levels(
+        &self,
+        changes: &RowChanges<SkyBlockLevel>,
+    ) -> rusqlite::Result<()> {
+        self.save_rows(
+            "the SkyBlock levels",
+            "skyblock_levels",
+            "INSERT INTO skyblock_levels (uuid, level, at) VALUES (?1, ?2, ?3) \
+             ON CONFLICT (uuid) DO UPDATE SET level = excluded.level, at = excluded.at",
+            changes,
+            |row| {
                 let level = i64::try_from(row.level).unwrap_or(i64::MAX);
-                upsert.execute(params![row.uuid, level, unix(row.at)])?;
-            }
-            let mut delete = transaction.prepare("DELETE FROM skyblock_levels WHERE uuid = ?1")?;
-            for uuid in &changes.removed {
-                delete.execute([uuid])?;
-            }
-            Ok(())
-        })
+                (row.uuid, level, unix(row.at))
+            },
+        )
     }
 }

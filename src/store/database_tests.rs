@@ -1,5 +1,7 @@
 use std::os::unix::fs::PermissionsExt;
 
+use rusqlite::params;
+
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{STEVE, player_uuid};

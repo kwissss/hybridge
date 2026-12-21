@@ -379,7 +379,7 @@ fn each_level_from_hypixel_saves_its_row_and_a_failed_answer_saves_none() {
         later,
     );
     let saved = |uuid, level| {
-        Action::Save(Part::SkyBlockLevels(LevelChanges {
+        Action::Save(Part::SkyBlockLevels(RowChanges {
             written: vec![SkyBlockLevel {
                 uuid,
                 level,
@@ -410,7 +410,7 @@ fn forgotten(actions: &[Action]) -> Vec<&Action> {
 }
 
 fn removed(uuid: PlayerUuid) -> Action {
-    Action::Save(Part::SkyBlockLevels(LevelChanges {
+    Action::Save(Part::SkyBlockLevels(RowChanges {
         written: vec![],
         removed: vec![uuid],
     }))

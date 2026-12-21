@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::chat_line::Notification;
 use super::directory::{Announcement, Player, Waiting};
 use super::member_list::Membership;
-use super::{Action, Core, Part, PlayerUuid};
+use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
 // When a guild member was last in the game. The UUID keeps it across name changes.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,13 +22,6 @@ const ALIVE: Duration = Duration::from_secs(5 * 60);
 pub struct Downtime {
     pub since: SystemTime,
     pub until: Option<SystemTime>,
-}
-
-// The rows of last seen times that changed since the last save.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SeenChanges {
-    pub written: Vec<Seen>,
-    pub removed: Vec<PlayerUuid>,
 }
 
 // A guild member in the game now, or the last time that the bridge saw them.
@@ -109,7 +102,7 @@ impl LastSeen {
             .filter_map(|uuid| self.rows.get(&uuid).cloned())
             .collect();
         let removed = std::mem::take(&mut self.removed).into_iter().collect();
-        vec![Action::Save(Part::LastSeen(SeenChanges {
+        vec![Action::Save(Part::LastSeen(RowChanges {
             written,
             removed,
         }))]

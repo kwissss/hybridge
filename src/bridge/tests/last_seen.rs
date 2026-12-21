@@ -22,7 +22,7 @@ fn mojang_steve() -> Event {
 }
 
 fn written(rows: Vec<Seen>) -> Action {
-    Action::Save(Part::LastSeen(SeenChanges {
+    Action::Save(Part::LastSeen(RowChanges {
         written: rows,
         removed: Vec::new(),
     }))
@@ -98,7 +98,7 @@ fn a_member_who_leaves_the_guild_loses_their_row() {
         );
         assert_eq!(
             stored(actions),
-            [Action::Save(Part::LastSeen(SeenChanges {
+            [Action::Save(Part::LastSeen(RowChanges {
                 written: Vec::new(),
                 removed: vec![STEVE],
             }))],
@@ -145,7 +145,7 @@ fn a_listed_name_that_no_player_has_keeps_no_row_of_a_member_who_left() {
     assert_eq!(stored(feed(&mut core, steve_offline(), later)), []);
     assert_eq!(
         stored(core.handle(no_player("steve"), later)),
-        [Action::Save(Part::LastSeen(SeenChanges {
+        [Action::Save(Part::LastSeen(RowChanges {
             written: Vec::new(),
             removed: vec![gone],
         }))]
