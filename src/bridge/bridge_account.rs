@@ -412,11 +412,10 @@ impl Core {
     pub(super) fn probe(&mut self, place: Probe) {
         match place {
             Probe::First if self.send_queue.first() != Some(ONLINE_LINE) => {
-                self.send_queue
-                    .push_first(Chat::Guild.chat_prefix(), ONLINE_LINE);
+                self.send_queue.push_chat_first(Chat::Guild, ONLINE_LINE);
             }
             Probe::Last if self.send_queue.last() != Some(ONLINE_LINE) => {
-                self.send_queue.push(Chat::Guild.chat_prefix(), ONLINE_LINE);
+                self.send_queue.push_chat(Chat::Guild, ONLINE_LINE.into());
             }
             Probe::First | Probe::Last => {}
         }

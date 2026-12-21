@@ -20,10 +20,20 @@ const ANSWER_WAIT: Duration = Duration::from_secs(3);
 // never goes after this long in the queue.
 const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
 
+// What Hypixel answers a line with.
+#[derive(Clone, Copy, PartialEq)]
+enum Sort {
+    // A line in guild chat or officer chat, which Hypixel shows back or rejects.
+    Chat,
+    // A guild command, whose answer the runner reads, or another line, such as `limbo`.
+    Other,
+}
+
 struct Line {
     id: LineId,
     // What the line is, for the trace of its send, such as `gc` or `g kick`.
     kind: &'static str,
+    sort: Sort,
     text: String,
     origin: Option<MessageRef>,
     last_part: bool,
@@ -43,12 +53,6 @@ impl Line {
         self.queued
             .is_some_and(|queued| now.duration_since(queued) >= LINE_AGE_LIMIT)
     }
-}
-
-fn is_chat(kind: &str) -> bool {
-    [Chat::Guild, Chat::Officer]
-        .map(Chat::chat_prefix)
-        .contains(&kind)
 }
 
 // The last send, which an echo or a rejection belongs to. After a chat line, the next line
@@ -99,31 +103,35 @@ impl SendQueue {
         LineId(self.next_id)
     }
 
-    fn push_line(
-        &mut self,
-        kind: &'static str,
-        text: String,
-        origin: Option<MessageRef>,
-        last_part: bool,
-        reply: bool,
-    ) -> LineId {
-        let id = self.new_id();
-        self.lines.push_back(Line {
-            id,
+    fn line(&mut self, kind: &'static str, sort: Sort, text: String) -> Line {
+        Line {
+            id: self.new_id(),
             kind,
+            sort,
             text,
-            origin,
-            last_part,
-            reply,
+            origin: None,
+            last_part: true,
+            reply: false,
             relayed: None,
             queued: self.event,
             retried: false,
-        });
+        }
+    }
+
+    fn push_back(&mut self, line: Line) -> LineId {
+        let id = line.id;
+        self.lines.push_back(line);
         id
     }
 
     pub(super) fn push(&mut self, kind: &'static str, line: impl Into<String>) -> LineId {
-        self.push_line(kind, line.into(), None, true, false)
+        let line = self.line(kind, Sort::Other, line.into());
+        self.push_back(line)
+    }
+
+    pub(super) fn push_chat(&mut self, chat: Chat, line: String) {
+        let line = self.line(chat.chat_prefix(), Sort::Chat, line);
+        self.push_back(line);
     }
 
     // A fixed line, such as `limbo`, is its own kind.
@@ -131,45 +139,44 @@ impl SendQueue {
         self.push(line, line);
     }
 
-    pub(super) fn push_reply(&mut self, kind: &'static str, line: String) {
-        self.push_line(kind, line, None, true, true);
+    pub(super) fn push_reply(&mut self, chat: Chat, line: String) {
+        let line = Line {
+            reply: true,
+            ..self.line(chat.chat_prefix(), Sort::Chat, line)
+        };
+        self.push_back(line);
     }
 
     pub(super) fn push_message(&mut self, origin: MessageRef, chat: Chat, parts: Vec<String>) {
         let count = parts.len();
         for (index, text) in parts.into_iter().enumerate() {
             let last_part = index + 1 == count;
-            let id = self.new_id();
-            self.lines.push_back(Line {
-                id,
-                kind: chat.chat_prefix(),
-                text,
+            let line = Line {
                 origin: Some(origin),
                 last_part,
-                reply: false,
                 relayed: last_part.then_some(chat),
-                queued: self.event,
-                retried: false,
-            });
+                ..self.line(chat.chat_prefix(), Sort::Chat, text)
+            };
+            self.lines.push_back(line);
         }
         self.just_queued = Some(origin);
     }
 
     // Ahead of everything that waits.
-    pub(super) fn push_first(&mut self, kind: &'static str, text: &str) -> LineId {
-        let id = self.new_id();
-        self.lines.push_front(Line {
-            id,
-            kind,
-            text: text.into(),
-            origin: None,
-            last_part: true,
-            reply: false,
-            relayed: None,
-            queued: self.event,
-            retried: false,
-        });
+    fn push_front(&mut self, line: Line) -> LineId {
+        let id = line.id;
+        self.lines.push_front(line);
         id
+    }
+
+    pub(super) fn push_first(&mut self, kind: &'static str, text: &str) -> LineId {
+        let line = self.line(kind, Sort::Other, text.into());
+        self.push_front(line)
+    }
+
+    pub(super) fn push_chat_first(&mut self, chat: Chat, text: &str) {
+        let line = self.line(chat.chat_prefix(), Sort::Chat, text.into());
+        self.push_front(line);
     }
 
     pub(super) fn push_fixed_first(&mut self, line: &'static str) {
@@ -220,7 +227,7 @@ impl SendQueue {
     pub(super) fn drop_late_chat(&mut self, now: Instant, error: ReactionEmoji) -> Vec<Action> {
         let mut unsent: Vec<MessageRef> = Vec::new();
         self.lines.retain(|line| {
-            let late = is_chat(line.kind) && line.late(now);
+            let late = line.sort == Sort::Chat && line.late(now);
             if late
                 && let Some(origin) = line.origin
                 && !unsent.contains(&origin)
@@ -249,7 +256,7 @@ impl SendQueue {
         let line = self.lines.pop_front()?;
         self.last_send = Some(now);
         // Hypixel shows only a chat line back. The runner waits for the answer of a guild command.
-        let answer_due = is_chat(line.kind).then_some(now + ANSWER_WAIT);
+        let answer_due = (line.sort == Sort::Chat).then_some(now + ANSWER_WAIT);
         let text = line.text.clone();
         let mut reactions = Vec::new();
         if let Some(origin) = line.origin
@@ -285,6 +292,7 @@ impl SendQueue {
         self.lines.push_front(Line {
             id,
             kind: retry.kind,
+            sort: Sort::Other,
             text: retry.line,
             origin: None,
             last_part: true,
@@ -326,7 +334,8 @@ impl SendQueue {
         if line.reply && repeat {
             self.repeat_marks += 1;
             let marked = in_game::with_mark(&line.text, &format!(" - {}", self.repeat_marks));
-            self.push_first(line.kind, &marked);
+            let repeat = self.line(line.kind, line.sort, marked);
+            self.push_front(repeat);
         }
         Rejected {
             reactions: self.drop_message(line.origin, error),
@@ -375,10 +384,8 @@ impl Core {
         if let Some(chat) = chat {
             let (text, _) = in_game::censor(&text, self.settings.filtered_words());
             let text = in_game::hypixel_safe(&text);
-            self.send_queue.push_reply(
-                chat.chat_prefix(),
-                in_game::fit_line(chat.chat_prefix(), &text),
-            );
+            self.send_queue
+                .push_reply(chat, in_game::fit_line(chat.chat_prefix(), &text));
         }
     }
 
@@ -389,7 +396,7 @@ impl Core {
         let line = in_game::fit_line(chat.chat_prefix(), &in_game::hypixel_safe(&text));
         // The bridge channel shows the answer as the game got it.
         let text = line[chat.chat_prefix().len() + 1..].to_string();
-        self.send_queue.push_reply(chat.chat_prefix(), line);
+        self.send_queue.push_reply(chat, line);
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
         };
