@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::{Action, Core};
 
 impl Core {
-    // Only a message that a feature keeps changes anything.
+    // Discord sends the delete of each message that the bot can see, so most belong to no feature.
     pub(super) fn messages_deleted(
         &mut self,
         messages: &[NonZeroU64],

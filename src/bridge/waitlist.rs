@@ -172,7 +172,6 @@ impl Core {
         actions
     }
 
-    // A deleted sign-up message comes back in its channel.
     pub(super) fn sign_up_deleted(&mut self, messages: &[NonZeroU64], now: Instant) -> Vec<Action> {
         let sign_up = self.waitlist.sign_up;
         if !sign_up.is_some_and(|sign_up| messages.contains(&sign_up.message)) {
