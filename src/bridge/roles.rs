@@ -32,8 +32,9 @@ impl Settings {
 pub struct WaitingRemovals {
     // The roles that the bridge no longer manages, which leave the linked members only.
     pub dropped: Vec<NonZeroU64>,
-    // Each Discord member with the roles that leave them.
-    pub members: Vec<(NonZeroU64, Vec<NonZeroU64>)>,
+    // Each Discord member with the roles that leave them, and the player of the removed link, or
+    // none for the roles that the bridge no longer manages.
+    pub members: Vec<(NonZeroU64, Vec<NonZeroU64>, Option<PlayerUuid>)>,
 }
 
 // The join roles that the bridge gave, by UUID, so that it never gives one twice, and the role
@@ -92,15 +93,15 @@ impl Core {
         let carried = self.run_dropped().to_vec();
         let reach = self.bot_reach();
         let (mut members, mut stay) = (Vec::new(), Vec::new());
-        for (member, roles) in &self.role_sync.waiting.members {
+        for (member, roles, unlinked) in &self.role_sync.waiting.members {
             let (go, wait): (Vec<_>, Vec<_>) = (roles.iter())
                 .filter(|&&role| !reach.deleted(role))
                 .partition(|&&role| reach.can_change(role));
             if !go.is_empty() {
-                members.push((*member, go));
+                members.push((*member, go, *unlinked));
             }
             if !wait.is_empty() {
-                stay.push((*member, wait));
+                stay.push((*member, wait, *unlinked));
             }
         }
         let waiting = &mut self.role_sync.waiting;
@@ -114,7 +115,7 @@ impl Core {
         }
         waiting.members = stay;
         let mut actions: Vec<Action> = (members.into_iter())
-            .map(|(member, remove)| Action::SyncRoles {
+            .map(|(member, remove, unlinked)| Action::SyncRoles {
                 channel: None,
                 member,
                 add: Vec::new(),
@@ -122,7 +123,10 @@ impl Core {
                 nickname: None,
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
-                reason: sync_reasons::NO_LONGER_GIVEN.into(),
+                reason: match unlinked {
+                    Some(uuid) => sync_reasons::unlinked(&self.shown_name(&uuid)),
+                    None => sync_reasons::NO_LONGER_MANAGED.into(),
+                },
             })
             .collect();
         actions.push(self.save_waiting_removals());
@@ -474,7 +478,10 @@ impl Core {
                 reason: sync_reasons::unlinked(&self.link_name(link)),
             });
         } else {
-            self.role_sync.waiting.members.push((link.discord, remove));
+            self.role_sync
+                .waiting
+                .members
+                .push((link.discord, remove, Some(link.uuid)));
             actions.push(self.save_waiting_removals());
         }
         if forgot {

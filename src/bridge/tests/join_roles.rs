@@ -279,7 +279,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
             nickname: None,
             roles_out_of_reach: Vec::new(),
             in_run: false,
-            reason: "Role sync no longer gives this role".into(),
+            reason: "Unlinked from Steve".into(),
         }]
     );
     assert!(actions.contains(&given(&[])), "{actions:?}");

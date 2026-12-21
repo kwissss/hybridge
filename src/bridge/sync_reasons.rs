@@ -7,7 +7,6 @@ use super::member_list::Membership;
 use super::shown_name::ShownName;
 
 pub(super) const NO_LONGER_MANAGED: &str = "Role sync no longer manages this role";
-pub(super) const NO_LONGER_GIVEN: &str = "Role sync no longer gives this role";
 
 pub(super) fn of_member(name: &ShownName, membership: Membership, rank: Option<&Rank>) -> String {
     let plain = name.plain();

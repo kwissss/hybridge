@@ -42,7 +42,7 @@ const SCHEMA: [&str; 36] = [
     "CREATE TABLE sign_up ( id INTEGER PRIMARY KEY CHECK (id = 1), channel INTEGER NOT NULL, message INTEGER NOT NULL ) STRICT",
     "CREATE TABLE skyblock_levels (uuid TEXT NOT NULL PRIMARY KEY, level INTEGER NOT NULL, at INTEGER NOT NULL) STRICT",
     "CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
-    "CREATE TABLE waiting_role_removals (member INTEGER, role INTEGER NOT NULL, place INTEGER NOT NULL) STRICT",
+    "CREATE TABLE waiting_role_removals (member INTEGER, role INTEGER NOT NULL, unlinked TEXT, place INTEGER NOT NULL) STRICT",
     "CREATE TABLE waitlist (place INTEGER PRIMARY KEY, member INTEGER NOT NULL) STRICT",
 ];
 

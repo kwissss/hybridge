@@ -51,16 +51,13 @@ fn a_waiting_removal_above_the_bot_stays_until_the_bot_moves_above_it() {
     assert!(
         granted.contains(&Action::Save(Part::WaitingRoleRemovals(WaitingRemovals {
             dropped: Vec::new(),
-            members: vec![(role(7), vec![role(OFFICER), role(PLAIN)])],
+            members: vec![(role(7), vec![role(OFFICER), role(PLAIN)], Some(STEVE))],
         }))),
         "{granted:?}"
     );
     assert_eq!(
         role_syncs(granted),
-        [steve_loses(
-            &[VERIFIED, MEMBER],
-            "Role sync no longer gives this role"
-        )]
+        [steve_loses(&[VERIFIED, MEMBER], "Unlinked from Steve")]
     );
     let moved = core.handle(bot_role_at(40, &POSITIONS), now);
     assert!(
@@ -71,10 +68,7 @@ fn a_waiting_removal_above_the_bot_stays_until_the_bot_moves_above_it() {
     );
     assert_eq!(
         role_syncs(moved),
-        [steve_loses(
-            &[OFFICER, PLAIN],
-            "Role sync no longer gives this role"
-        )]
+        [steve_loses(&[OFFICER, PLAIN], "Unlinked from Steve")]
     );
 }
 
@@ -127,7 +121,7 @@ fn a_waiting_removal_forgets_a_deleted_role() {
         role_syncs(granted),
         [steve_loses(
             &[VERIFIED, OFFICER, PLAIN],
-            "Role sync no longer gives this role"
+            "Unlinked from Steve"
         )]
     );
 }

@@ -135,8 +135,9 @@ fn role_removals_that_wait_for_manage_roles_survive_a_restart() {
     let waiting = WaitingRemovals {
         dropped: vec![member(41), member(1_402_345_678_901_234_567)],
         members: vec![
-            (member(9), vec![member(43), member(41)]),
-            (member(1_234_567_890_123_456_789), vec![member(42)]),
+            (member(9), vec![member(43), member(41)], Some(STEVE)),
+            (member(1_234_567_890_123_456_789), vec![member(42)], None),
+            (member(9), vec![member(42)], None),
         ],
     };
     save(&store, Part::WaitingRoleRemovals(waiting.clone()));

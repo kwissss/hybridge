@@ -142,7 +142,7 @@ const MIGRATIONS: &[&str] = &["
         place INTEGER NOT NULL,
         PRIMARY KEY (uuid, role)
     ) STRICT;
-    CREATE TABLE waiting_role_removals (member INTEGER, role INTEGER NOT NULL, place INTEGER NOT NULL) STRICT;
+    CREATE TABLE waiting_role_removals (member INTEGER, role INTEGER NOT NULL, unlinked TEXT, place INTEGER NOT NULL) STRICT;
     CREATE TABLE rank_rules (
         rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE,
         experience INTEGER,

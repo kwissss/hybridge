@@ -136,7 +136,7 @@ fn alex_unsynced() -> Action {
         nickname: None,
         roles_out_of_reach: Vec::new(),
         in_run: false,
-        reason: "Role sync no longer gives this role".into(),
+        reason: "Unlinked from Alex".into(),
     }
 }
 

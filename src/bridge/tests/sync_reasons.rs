@@ -54,7 +54,7 @@ fn a_role_that_waited_for_manage_roles_leaves_with_its_own_reason() {
     core.handle(manage_roles(false), now);
     assert!(reasons(&core.handle(unlink_slash(7, "", &[]), now)).is_empty());
     let granted = core.handle(manage_roles(true), now);
-    assert_eq!(reasons(&granted), ["Role sync no longer gives this role"]);
+    assert_eq!(reasons(&granted), ["Unlinked from Steve"]);
 }
 
 #[test]

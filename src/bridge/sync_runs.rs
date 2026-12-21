@@ -193,7 +193,7 @@ impl Core {
             waiting.members.extend(
                 not_reached
                     .into_iter()
-                    .map(|member| (member, dropped.clone())),
+                    .map(|member| (member, dropped.clone(), None)),
             );
             return vec![self.save_waiting_removals()];
         }

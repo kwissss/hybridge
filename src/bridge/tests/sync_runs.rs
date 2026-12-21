@@ -176,7 +176,7 @@ fn members_not_reached_lose_the_dropped_role_at_the_next_sync() {
                 nickname: None,
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
-                reason: "Role sync no longer gives this role".into(),
+                reason: "Role sync no longer manages this role".into(),
             }),
             "{member}: {next:?}"
         );
