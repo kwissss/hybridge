@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues for kwissss/hybridge, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for kwissss/hybridge, managed with the `gh` CLI. Before you write an issue or a PR body, read `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
