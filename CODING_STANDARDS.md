@@ -21,6 +21,8 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: `mise run deny`, CI, and a weekly advisory scan
 - Workflows pass actionlint and zizmor
   - Check: `mise run actionlint`, `mise run zizmor`, the `hk` pre-commit hook, CI
+- Renovate accepts `.renovaterc.json5`
+  - Check: `mise run renovate-check`, by hand before a push that changes the file
 - Shell scripts pass shellcheck
   - Check: `mise run shellcheck`, the `hk` pre-commit hook, CI
 - JSON, YAML, TOML, and Markdown files follow oxfmt

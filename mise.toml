@@ -74,6 +74,11 @@ description = "Build the image and start it as another UID with a read-only root
 # One tag per worktree, so that parallel runs in other worktrees do not test each other's build.
 run = 'tag="hybridge:test-$(printf %s "$PWD" | sha256sum | cut -c1-12)" && docker build -t "$tag" . && scripts/image-test.sh "$tag"'
 
+[tasks.renovate-check]
+description = "Check .renovaterc.json5 with the latest Renovate, before a push that changes it"
+# With a file argument, the validator checks the file as Renovate's global configuration, not as a repository's.
+run = 'docker run --rm --pull always -v "$PWD:/repo:ro" -w /repo --entrypoint renovate-config-validator ghcr.io/renovatebot/renovate:latest --strict'
+
 [tasks.ci]
 description = "Run the checks of CI before a push, except the kind install, which runs only in CI"
 depends = [
