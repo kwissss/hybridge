@@ -153,7 +153,6 @@ async fn main() -> ExitCode {
     let instruments = Instruments::new();
     let gateway = tokio::spawn(discord::run_gateway(
         token,
-        discord,
         events.clone(),
         priority.clone(),
         instruments.clone(),

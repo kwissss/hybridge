@@ -349,6 +349,9 @@ pub enum Action {
     SendInGame(String),
     // Finds or makes the webhook of a bridge channel ahead of its first post as the player.
     PrepareWebhook(NonZeroU64),
+    // Sets the slash commands on a Discord server, or takes them all away.
+    RegisterCommands(NonZeroU64),
+    RemoveCommands(NonZeroU64),
     // A card that answers one Discord message, as a Discord reply to it.
     Reply {
         channel: NonZeroU64,

@@ -12,16 +12,14 @@ mod slash_commands;
 mod webhook;
 
 use std::num::NonZeroU64;
-use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
-use tracing::{Instrument, debug, error, info, info_span, warn};
+use tracing::{debug, error, info, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_gateway::{
     Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
 };
-use twilight_http::Client;
 use twilight_model::application::interaction::modal::ModalInteractionComponent;
 use twilight_model::application::interaction::{
     Interaction as DiscordInteraction, InteractionData, InteractionType,
@@ -40,11 +38,10 @@ use crate::bridge::{
 };
 use crate::instruments::{Instruments, Queue};
 use crate::telemetry::Linked;
-use slash_commands::{arguments, focused, register_commands};
+use slash_commands::{arguments, focused};
 
 pub async fn run_gateway(
     token: String,
-    client: Arc<Client>,
     events: mpsc::Sender<Event>,
     priority: Linked<Event>,
     instruments: Instruments,
@@ -73,7 +70,6 @@ pub async fn run_gateway(
         | EventTypeFlags::ROLE_DELETE
         | EventTypeFlags::INTERACTION_CREATE;
     let mut own_id = None;
-    let mut application_id = None;
     while let Some(item) = shard.next_event(wanted).await {
         if let Ok(GatewayEvent::InteractionCreate(interaction)) = &item {
             log_interaction(interaction);
@@ -92,23 +88,7 @@ pub async fn run_gateway(
         let event = match item {
             Ok(GatewayEvent::Ready(ready)) => {
                 own_id = Some(ready.user.id);
-                application_id = Some(ready.application.id);
                 let _ = priority.send(Event::Connected(Side::Discord));
-                continue;
-            }
-            // Commands for one server appear at once, unlike global commands. The shard must
-            // keep polling to hold its connection, so the call runs in its own task.
-            Ok(GatewayEvent::GuildCreate(server)) => {
-                if let Some(application_id) = application_id {
-                    let (client, server) = (client.clone(), server.id());
-                    let registering = info_span!("register_commands");
-                    tokio::spawn(
-                        async move {
-                            register_commands(&client, application_id, server).await;
-                        }
-                        .instrument(registering),
-                    );
-                }
                 continue;
             }
             // A server that an outage makes unavailable is still the bot's.
