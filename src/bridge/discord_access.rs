@@ -202,9 +202,11 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let able = self.able();
+        let above = self.access().roles_above_bot();
         self.discord_access.servers.insert(server, access);
         let mut actions = self.start_able(able, now);
         actions.extend(self.send_kept_removals());
+        actions.extend(self.sync_roles_below_bot(&above));
         if self.waitlist.sign_up_waits && self.access().known() {
             actions.extend(self.waitlist_moved(now));
         }
