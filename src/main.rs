@@ -30,7 +30,7 @@ use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, error, info, info_span, warn};
 
 use crate::api::Api;
-use crate::bridge::{Core, Event, Key, SettingValue, Settings, StopReason};
+use crate::bridge::{Core, Event, Key, SettingValue, Settings, Side, StopReason};
 use crate::config::{Config, HEALTH_PORT};
 use crate::discord::application::Application;
 use crate::discord::members::MemberFinder;
@@ -368,9 +368,15 @@ async fn run_core(
         let stop = matches!(event, Event::ShuttingDown(_));
         effects.stopping = stop;
         match event {
+            // The alert on a silent connection also covers one that never sends a keepalive.
+            Event::Connected(Side::Minecraft) => {
+                effects.instruments.connection(Side::Minecraft, true);
+                effects.instruments.keepalive(SystemTime::now());
+            }
             Event::Connected(side) => effects.instruments.connection(side, true),
             Event::Disconnected(side) => effects.instruments.connection(side, false),
             Event::ChatLine(_) => effects.instruments.game_line(SystemTime::now()),
+            Event::KeepAlive => effects.instruments.keepalive(SystemTime::now()),
             _ => {}
         }
         let name = instruments::event_name(&event);
