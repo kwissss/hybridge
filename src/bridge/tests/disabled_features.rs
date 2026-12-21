@@ -167,7 +167,11 @@ const GATED: [Gated; 12] = [
             let start = synced(settings().with_chat_look(ChatLook::AsPlayer));
             let (mut core, now) = ranked_core_with(start);
             let withheld = with_access(BotAccess {
-                webhooks: [(OFFICER_CHANNEL, false)].into(),
+                channel_permissions: [(
+                    (OFFICER_CHANNEL, ChannelPermission::ManageWebhooks),
+                    false,
+                )]
+                .into(),
                 ..BotAccess::default()
             });
             let actions = core.handle(withheld, now);

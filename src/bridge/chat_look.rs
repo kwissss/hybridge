@@ -4,6 +4,7 @@ use std::time::Instant;
 use super::Core;
 use super::chat_authors::Author;
 use super::disabled::Feature;
+use super::discord_access::ChannelPermission;
 use super::setting::{Key, Settings};
 
 // How relayed lines from the game look in Discord.
@@ -205,7 +206,7 @@ impl Core {
 
     // Discord refuses an embed from a bot without Embed Links in the channel, but not a card.
     pub(super) fn postable_look(&self, channel: NonZeroU64, look: Look) -> Look {
-        if self.access().embed_links(channel) {
+        if self.access().has_in(channel, ChannelPermission::EmbedLinks) {
             look
         } else {
             look.as_card()

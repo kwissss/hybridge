@@ -7,7 +7,7 @@ fn embed_links(granted: bool) -> Event {
     bot_access(BotAccess {
         manage_roles: true,
         manage_nicknames: true,
-        embed_links: [(GUILD_CHANNEL, granted)].into(),
+        channel_permissions: [((GUILD_CHANNEL, ChannelPermission::EmbedLinks), granted)].into(),
         ..BotAccess::default()
     })
 }

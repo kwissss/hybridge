@@ -14,7 +14,9 @@ use twilight_model::id::marker::{GuildMarker, UserMarker};
 use super::application::Application;
 use super::http::{send, send_counted};
 use super::panel_components::{components, form_data, panel_data, text};
-use crate::bridge::{BotAccess, Event, Interaction, Panel, PanelResponse, component_count};
+use crate::bridge::{
+    BotAccess, ChannelPermission, Event, Interaction, Panel, PanelResponse, component_count,
+};
 use crate::telemetry;
 
 // The bot's access needs its own member and roles, and the panel needs the server's icon.
@@ -73,6 +75,14 @@ pub fn server_access(
     Some(access(guild, permissions, cache, bot))
 }
 
+const CHANNEL_PERMISSIONS: [(ChannelPermission, Permissions); 2] = [
+    (
+        ChannelPermission::ManageWebhooks,
+        Permissions::MANAGE_WEBHOOKS,
+    ),
+    (ChannelPermission::EmbedLinks, Permissions::EMBED_LINKS),
+];
+
 fn granted(permissions: Permissions, wanted: Permissions) -> bool {
     permissions.intersects(Permissions::ADMINISTRATOR | wanted)
 }
@@ -122,12 +132,12 @@ fn access(
         if let Ok(permissions) = cache.permissions().in_channel(bot, channel) {
             let can = permissions.contains(Permissions::VIEW_CHANNEL | Permissions::SEND_MESSAGES);
             access.channels.insert(channel.into_nonzero(), can);
-            let webhooks = permissions.contains(Permissions::MANAGE_WEBHOOKS);
-            access.webhooks.insert(channel.into_nonzero(), webhooks);
-            let embed_links = permissions.contains(Permissions::EMBED_LINKS);
-            access
-                .embed_links
-                .insert(channel.into_nonzero(), embed_links);
+            for (permission, flag) in CHANNEL_PERMISSIONS {
+                access.channel_permissions.insert(
+                    (channel.into_nonzero(), permission),
+                    permissions.contains(flag),
+                );
+            }
         }
     }
     access

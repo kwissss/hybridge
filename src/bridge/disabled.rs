@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::commands::{Definition, guild};
-use super::discord_access::Access;
+use super::discord_access::{Access, ChannelPermission};
 use super::game_permissions::GamePermission;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
@@ -151,12 +151,12 @@ impl Core {
         let bridge: Vec<NonZeroU64> = [guild, officer].into_iter().flatten().collect();
         let webhooks = Need::Channels(
             "Manage Webhooks",
-            |access, channel| access.manage_webhooks(channel),
+            |access, channel| access.has_in(channel, ChannelPermission::ManageWebhooks),
             bridge.clone(),
         );
         let embed_links = Need::Channels(
             "Embed Links",
-            |access, channel| access.embed_links(channel),
+            |access, channel| access.has_in(channel, ChannelPermission::EmbedLinks),
             bridge,
         );
         vec![
