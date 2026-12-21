@@ -105,6 +105,15 @@ impl Shape {
             _ => true,
         }
     }
+
+    // What the posts of this shape are, as an alert names them.
+    pub(super) fn plural(self) -> &'static str {
+        match self {
+            Shape::Card { .. } => "cards",
+            Shape::Embed { .. } => "embeds",
+            Shape::AsPlayer { .. } => "posts as the player",
+        }
+    }
 }
 
 impl Settings {
