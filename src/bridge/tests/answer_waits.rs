@@ -1,7 +1,5 @@
 use super::*;
 
-const REPEAT: &str = "You cannot say the same message twice!";
-
 #[test]
 fn a_late_rejection_drops_only_the_message_that_caused_it() {
     let (mut core, now) = settled_core();

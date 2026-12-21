@@ -20,9 +20,9 @@ impl Core {
                     return vec![];
                 }
                 if line.chat == Some(ChatLine::Rejected(Rejection::TooFast))
-                    && self.retry_too_fast(now)
+                    && let Some(actions) = self.too_fast(&line, now)
                 {
-                    return vec![];
+                    return actions;
                 }
                 if let Some(actions) = self.in_flight_line(&line, now) {
                     return actions;
@@ -129,7 +129,7 @@ impl Core {
             }
             Event::HeadEmojiUploaded { uuid, upload } => {
                 let mut actions = self.head_emoji_uploaded(uuid, upload, now);
-                actions.extend(self.blank_heads_uploaded(uuid, now));
+                actions.extend(self.fill_blank_marks(uuid, now));
                 actions
             }
             Event::MarkUploaded { mark, emoji } => self.mark_uploaded(mark, emoji),

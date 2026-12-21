@@ -435,7 +435,7 @@ fn a_rejected_message_gets_the_error_mark() {
     let (mut core, now) = settled_core();
     list_marks(&mut core, now);
     core.handle(discord("Alice", "hi"), now);
-    let actions = core.handle(line("You cannot say the same message twice!"), now);
+    let actions = core.handle(line(REPEAT), now);
     assert_eq!(
         actions.first(),
         Some(&Action::AddReaction {

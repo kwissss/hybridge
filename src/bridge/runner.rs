@@ -127,6 +127,17 @@ struct Entry {
     work: Work,
     // Set once the line goes out, so time in the send queue does not count.
     sent: Option<Instant>,
+    // When the send queue first got the line, which a second try keeps.
+    written: Option<Instant>,
+    // Hypixel refused the line as too fast once, so a second refusal fails it.
+    retried: bool,
+}
+
+// A guild command's line that goes again.
+pub(super) struct Retry {
+    pub(super) kind: &'static str,
+    pub(super) line: String,
+    pub(super) written: Option<Instant>,
 }
 
 // What a guild command in flight waits for.
@@ -144,6 +155,13 @@ enum Work {
 }
 
 impl Work {
+    fn kind(&self) -> &'static str {
+        match self {
+            Work::Command { command, .. } => command.kind(),
+            Work::Read { read, .. } => read.kind(),
+        }
+    }
+
     // Some(true) once the line ended the wait.
     fn read(&mut self, line: &ReplyLine) -> Option<bool> {
         match self {
@@ -215,13 +233,14 @@ struct Taken {
 }
 
 impl Runner {
-    pub(super) fn sent(&mut self, line: &str, now: Instant) {
+    pub(super) fn sent(&mut self, line: &str, written: Option<Instant>, now: Instant) {
         if let Some(entry) = self
             .entries
             .iter_mut()
             .find(|entry| entry.sent.is_none() && entry.line == line)
         {
             entry.sent = Some(now);
+            entry.written = written;
         }
     }
 
@@ -271,6 +290,8 @@ impl Runner {
             queued,
             work,
             sent: None,
+            written: None,
+            retried: false,
         });
     }
 
@@ -281,6 +302,8 @@ impl Runner {
             queued,
             work,
             sent: None,
+            written: None,
+            retried: false,
         });
     }
 
@@ -296,17 +319,23 @@ impl Runner {
         oldest.map(|entry| entry.queued)
     }
 
-    // The line goes again after the lines that went before it.
-    pub(super) fn resend(&mut self, queued: LineId) {
-        let Some(index) = self.entries.iter().position(|entry| entry.queued == queued) else {
-            return;
-        };
+    // The line goes again after the lines that went before it. None when it went twice already.
+    pub(super) fn retry(&mut self, queued: LineId) -> Option<Retry> {
+        let index =
+            (self.entries.iter()).position(|entry| entry.queued == queued && !entry.retried)?;
         let mut entry = self
             .entries
             .remove(index)
             .expect("the index is in the entries");
         entry.sent = None;
+        entry.retried = true;
+        let retry = Retry {
+            kind: entry.work.kind(),
+            line: entry.line.clone(),
+            written: entry.written,
+        };
         self.insert_unsent(entry);
+        Some(retry)
     }
 }
 
@@ -347,6 +376,24 @@ impl Core {
         line: &ClassifiedLine,
         now: Instant,
     ) -> Option<Vec<Action>> {
+        self.in_flight(line, true, now)
+    }
+
+    // The refusal is the command's alone. As a rejection, it would fail the line in flight.
+    pub(super) fn in_flight_too_fast(
+        &mut self,
+        line: &ClassifiedLine,
+        now: Instant,
+    ) -> Option<Vec<Action>> {
+        self.in_flight(line, false, now)
+    }
+
+    fn in_flight(
+        &mut self,
+        line: &ClassifiedLine,
+        usual_way: bool,
+        now: Instant,
+    ) -> Option<Vec<Action>> {
         let own_join = matches!(
             &line.chat,
             Some(ChatLine::GuildNotification {
@@ -366,7 +413,7 @@ impl Core {
             None => (vec![], None),
         };
         self.trace.ended.extend(sent);
-        if !taken.used_up {
+        if usual_way && !taken.used_up {
             actions.extend(self.chat_line(line.clone(), credit, now));
         }
         Some(actions)

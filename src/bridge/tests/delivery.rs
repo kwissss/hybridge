@@ -57,7 +57,7 @@ fn send_queue_waits_for_minecraft() {
         (Event::Tick, 2000, vec![]),
         (Event::Connected(Side::Minecraft), 3000, vec![limbo()]),
         (Event::Tick, 4000, vec![online_line()]),
-        (line("You cannot say the same message twice!"), 4000, vec![]),
+        (line(REPEAT), 4000, vec![]),
         (Event::Tick, 5000, vec![members()]),
         (Event::Tick, 6000, vec![gc("Alice: one"), not_waiting(one)]),
         // Hypixel answers no line of a lost connection.
@@ -187,7 +187,7 @@ fn a_rejected_part_drops_the_rest_of_the_message() {
     let content = format!("{} {}", "a".repeat(240), "b".repeat(20));
     core.handle(discord("Alice", &content), now);
     assert_eq!(
-        core.handle(line("You cannot say the same message twice!"), now),
+        core.handle(line(REPEAT), now),
         [rejected(MESSAGE_ID), not_waiting(MESSAGE_ID)]
     );
     assert_eq!(core.handle(Event::Tick, now + Duration::from_secs(1)), []);
@@ -199,11 +199,10 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let two = NonZeroU64::new(2).unwrap();
-    let repeat = "You cannot say the same message twice!";
     let steps = [
         (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-        (line(repeat), 0, vec![]),
+        (line(REPEAT), 0, vec![]),
         (Event::Tick, 1, vec![online_line()]),
         (echo("Bridge is online."), 1, vec![]),
         (Event::Tick, 2, vec![members()]),
@@ -222,10 +221,10 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
             5,
             vec![Action::RelayedToGame(Chat::Guild)],
         ),
-        (line(repeat), 5, vec![]),
+        (line(REPEAT), 5, vec![]),
         (discord_with_id(2, "two"), 6, vec![gc("Alice: two")]),
-        (line(repeat), 6, vec![rejected(two)]),
-        (line(repeat), 6, vec![]),
+        (line(REPEAT), 6, vec![rejected(two)]),
+        (line(REPEAT), 6, vec![]),
         (Event::Tick, 7, vec![]),
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
@@ -446,10 +445,7 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
 fn a_repeat_of_a_discord_message_is_only_a_rejection() {
     let (mut core, now) = settled_core();
     core.handle(discord("Alice", "hi"), now);
-    assert_eq!(
-        core.handle(line("You cannot say the same message twice!"), now),
-        [rejected(MESSAGE_ID)]
-    );
+    assert_eq!(core.handle(line(REPEAT), now), [rejected(MESSAGE_ID)]);
 }
 
 // Only the member list shows whether the account is in a guild.

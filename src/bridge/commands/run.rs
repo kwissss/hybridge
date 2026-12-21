@@ -237,7 +237,7 @@ impl Core {
                 None,
             );
             for line in rendered.lines {
-                self.send_queue.push(chat.chat_prefix(), line);
+                self.send_queue.push_chat(chat, line);
             }
         }
         let invocation = Invocation {

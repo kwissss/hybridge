@@ -72,7 +72,7 @@ pub(super) struct Emoji {
     pub(super) id: NonZeroU64,
     // None for a head that no card showed in this run, which goes first when the limit is near.
     pub(super) used: Option<Instant>,
-    pub(super) second_name: bool,
+    second_name: bool,
     // None for an emoji whose art the bridge does not know.
     art: Option<String>,
     checked: SystemTime,
@@ -106,8 +106,9 @@ enum Place {
     Dm(NonZeroU64),
 }
 
-enum Ready {
-    Head(String, NonZeroU64),
+pub(super) enum Ready {
+    // The head emoji as a card's text shows it.
+    Head(String),
     Without,
     Waiting,
 }
@@ -257,20 +258,9 @@ impl Core {
     ) -> Vec<Action> {
         let mut out = Vec::new();
         let mut blocked = Vec::new();
-        for mut held in std::mem::take(&mut self.head_emojis.held) {
+        for held in std::mem::take(&mut self.head_emojis.held) {
             let late = stopping || now >= held.until;
-            if !blocked.contains(&held.place) {
-                if self.ready(&mut held.action, held.waits, late, now, &mut out) {
-                    out.push(held.action);
-                    continue;
-                }
-                if let Some(uuid) = self.blank_head_for(&held.action, held.waits) {
-                    out.push(self.post_blank(held.action, uuid));
-                    continue;
-                }
-            }
-            blocked.push(held.place);
-            self.head_emojis.held.push_back(held);
+            self.place_held(held, late, now, &mut blocked, &mut out);
         }
         for mut action in actions {
             let waits = card_of(&mut action).and_then(|card| card.waits.take());
@@ -280,25 +270,37 @@ impl Core {
                 out.push(action);
                 continue;
             };
-            if !blocked.contains(&place) {
-                if self.ready(&mut action, waits, stopping, now, &mut out) {
-                    out.push(action);
-                    continue;
-                }
-                if let Some(uuid) = self.blank_head_for(&action, waits) {
-                    out.push(self.post_blank(action, uuid));
-                    continue;
-                }
-            }
-            blocked.push(place);
-            self.head_emojis.held.push_back(Held {
+            let held = Held {
                 place,
                 action,
                 waits,
                 until: now + WAIT,
-            });
+            };
+            self.place_held(held, stopping, now, &mut blocked, &mut out);
         }
         out
+    }
+
+    fn place_held(
+        &mut self,
+        mut held: Held,
+        late: bool,
+        now: Instant,
+        blocked: &mut Vec<Place>,
+        out: &mut Vec<Action>,
+    ) {
+        if !blocked.contains(&held.place) {
+            if self.ready(&mut held.action, held.waits, late, now, out) {
+                out.push(held.action);
+                return;
+            }
+            let Some(action) = self.post_with_blank_mark(held.action, held.waits, out) else {
+                return;
+            };
+            held.action = action;
+        }
+        blocked.push(held.place);
+        self.head_emojis.held.push_back(held);
     }
 
     // Places the head emoji in the action's card or leaves it out, and says whether the action
@@ -315,14 +317,19 @@ impl Core {
             return true;
         };
         match self.head_for(waits, now, out) {
-            Ready::Head(name, id) => put_head(card, &format!("<:{name}:{id}>")),
+            Ready::Head(head) => put_head(card, &head),
             Ready::Waiting => return late,
             Ready::Without => {}
         }
         true
     }
 
-    fn head_for(&mut self, waits: Option<HeadWait>, now: Instant, out: &mut Vec<Action>) -> Ready {
+    pub(super) fn head_for(
+        &mut self,
+        waits: Option<HeadWait>,
+        now: Instant,
+        out: &mut Vec<Action>,
+    ) -> Ready {
         // A notification card waits for its lookup, which also gives sections such as
         // "Invited by", with or without the list of emojis, and a card of the card look with the
         // large head waits for the UUID of its thumbnail.
@@ -351,7 +358,8 @@ impl Core {
             if listed.uploading.contains(&uuid) {
                 return Ready::Waiting;
             }
-            let head = Ready::Head(emoji_name(uuid, emoji.second_name), emoji.id);
+            let name = emoji_name(uuid, emoji.second_name);
+            let head = Ready::Head(format!("<:{name}:{}>", emoji.id));
             if wall
                 .duration_since(emoji.checked)
                 .is_ok_and(|age| age < FRESH)

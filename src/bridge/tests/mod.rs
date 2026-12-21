@@ -17,7 +17,7 @@ mod auto_rank_runs;
 mod auto_ranks;
 mod banned_joins;
 mod bans;
-mod blank_heads;
+mod blank_marks;
 mod boop;
 mod chat_authors;
 mod chat_look_replies;
@@ -523,8 +523,12 @@ fn rejected(id: NonZeroU64) -> Action {
     }
 }
 
+// Hypixel's refusals of a line, as captured.
+const REPEAT: &str = "You cannot say the same message twice!";
+const TOO_FAST: &str = "You are sending commands too fast! Please slow down.";
+
 const REJECTIONS: [&str; 7] = [
-    "You cannot say the same message twice!",
+    REPEAT,
     "Advertising is against the rules. You will receive a punishment on the server if you attempt to advertise.",
     "We blocked your comment \"hi\" because it is not allowed!",
     "You don't have access to the officer chat!",

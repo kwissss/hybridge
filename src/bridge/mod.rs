@@ -9,7 +9,7 @@ mod auto_ranks;
 mod auto_ranks_page;
 mod bans;
 mod bans_page;
-mod blank_heads;
+mod blank_marks;
 mod bridge_account;
 mod calendar;
 mod cards;
@@ -140,7 +140,7 @@ use auto_ranks::AutoRanks;
 pub use auto_ranks::RankRule;
 pub use bans::Ban;
 use bans::Bans;
-use blank_heads::BlankHeads;
+use blank_marks::BlankMarks;
 use bridge_account::BridgeAccount;
 pub use cards::{Card, CardHead};
 use cards::{GREEN, RED, YELLOW, alert, notice, notification};
@@ -308,7 +308,7 @@ pub struct Core {
     unhandled: Unhandled,
     news: HypixelNews,
     head_emojis: HeadEmojis,
-    blank_heads: BlankHeads,
+    blank_marks: BlankMarks,
     marks: Marks,
     // The last write to the database failed.
     writes_failing: bool,
@@ -405,7 +405,7 @@ impl Core {
             unhandled: Unhandled::default(),
             news: HypixelNews::new(skyblock_version),
             head_emojis: HeadEmojis::new(head_art),
-            blank_heads: BlankHeads::default(),
+            blank_marks: BlankMarks::default(),
             marks: Marks::new(mark_art),
             writes_failing: false,
             game_refusals: GameRefusals::default(),
