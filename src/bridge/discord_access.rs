@@ -46,6 +46,8 @@ pub(super) struct DiscordAccess {
     pub(super) servers: HashMap<NonZeroU64, BotAccess>,
     // Where /config was first used.
     pub(super) pinned: Option<NonZeroU64>,
+    // Whether each server got the slash commands or lost them since the start.
+    pub(super) commands: HashMap<NonZeroU64, bool>,
 }
 
 impl DiscordAccess {
@@ -53,6 +55,7 @@ impl DiscordAccess {
         Self {
             servers: HashMap::new(),
             pinned,
+            commands: HashMap::new(),
         }
     }
 
@@ -190,6 +193,26 @@ impl Core {
         let mut actions = vec![Action::Save(Part::BridgeServer(Some(server)))];
         actions.extend(self.start_able(able, now));
         actions
+    }
+
+    // Only the bridge's server takes the slash commands, but before it is known, any server can
+    // run the first /config. A server gets them or loses them once for each change.
+    pub(super) fn place_commands(&mut self) -> Vec<Action> {
+        let bridge = self.bridge_server();
+        let mut servers: Vec<_> = self.discord_access.servers.keys().copied().collect();
+        servers.sort();
+        let commands = &mut self.discord_access.commands;
+        servers
+            .into_iter()
+            .filter_map(|server| {
+                let shown = bridge.is_none_or(|bridge| bridge == server);
+                (commands.insert(server, shown) != Some(shown)).then_some(if shown {
+                    Action::RegisterCommands(server)
+                } else {
+                    Action::RemoveCommands(server)
+                })
+            })
+            .collect()
     }
 
     // A disabled feature starts once the bot may do what it needs.

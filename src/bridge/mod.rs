@@ -448,6 +448,7 @@ impl Core {
         // A refusal from a day ago goes before the event, such as a panel, can show it.
         actions.extend(self.game_refusals_tick(now));
         actions.extend(self.apply(event, now));
+        actions.extend(self.place_commands());
         if first {
             actions.extend(self.start_waitlist(now));
             actions.extend(self.end_kept_approvals());

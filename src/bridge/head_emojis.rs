@@ -500,6 +500,8 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         Action::SetReadiness(_)
         | Action::SendInGame(_)
         | Action::PrepareWebhook(_)
+        | Action::RegisterCommands(_)
+        | Action::RemoveCommands(_)
         | Action::AddReaction { .. }
         | Action::Save(_)
         | Action::LinkNotice { .. }

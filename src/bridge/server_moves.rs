@@ -14,6 +14,7 @@ const MOVE_QUESTION: &str = "Move the bridge to another server?\n\
 impl Core {
     pub(super) fn removed_from_server(&mut self, server: NonZeroU64, now: Instant) -> Vec<Action> {
         self.discord_access.servers.remove(&server);
+        self.discord_access.commands.remove(&server);
         if self.discord_access.pinned != Some(server) {
             return vec![];
         }

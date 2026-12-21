@@ -132,6 +132,7 @@ mod restarts;
 mod returning_players;
 mod role_queue;
 mod roles;
+mod server_commands;
 mod setting_entries;
 mod setting_forms;
 mod settings;

@@ -1,5 +1,6 @@
+use std::num::NonZeroU64;
+
 use tracing::warn;
-use twilight_http::Client;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionChoice, CommandOptionChoiceValue, CommandOptionType,
     CommandType,
@@ -8,20 +9,31 @@ use twilight_model::application::interaction::application_command::{
     CommandDataOption, CommandOptionValue,
 };
 use twilight_model::id::Id;
-use twilight_model::id::marker::{ApplicationMarker, GuildMarker};
 
 use super::http::send;
+use super::post::Poster;
 use crate::bridge::{Argument, CONFIG, Definition, Kind, all_commands, config_areas};
+
+impl Poster {
+    // Commands for one server appear at once, unlike global commands.
+    pub async fn set_commands(&self, server: NonZeroU64, shown: bool) {
+        let Some(application) = self.application.id().await else {
+            return;
+        };
+        let commands = if shown { commands() } else { Vec::new() };
+        let client = self.client.interaction(application);
+        let request = client.set_guild_commands(Id::from(server), &commands);
+        if let Err(err) = send(&self.client, request).await {
+            warn!(error = %err, shown, "cannot set the slash commands");
+        }
+    }
+}
 
 #[expect(
     deprecated,
     reason = "twilight's Command still has the deprecated dm_permission field, and a literal must set it"
 )]
-pub async fn register_commands(
-    client: &Client,
-    application_id: Id<ApplicationMarker>,
-    guild: Id<GuildMarker>,
-) {
+fn commands() -> Vec<Command> {
     let command = |name: &str, description: &str, options: Vec<CommandOption>| Command {
         application_id: None,
         contexts: None,
@@ -73,16 +85,7 @@ pub async fn register_commands(
         "Open the panel for the guild and the settings",
         vec![area],
     ));
-    let result = send(
-        client,
-        client
-            .interaction(application_id)
-            .set_guild_commands(guild, &commands),
-    )
-    .await;
-    if let Err(err) = result {
-        warn!(error = %err, "cannot register the slash commands");
-    }
+    commands
 }
 
 fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
