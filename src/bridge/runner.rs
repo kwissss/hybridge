@@ -15,7 +15,7 @@ use super::{Action, Core};
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
-const STOPPED: &str = "Hybridge stopped before Hypixel answered.";
+const STOPPED: &str = "The bridge stopped before Hypixel answered.";
 
 // A guild command in flight that waits for one reply to its game line, such as a kick, a boop,
 // or a MOTD step. It knows how it reads Hypixel's reply, the guild permission that a refusal

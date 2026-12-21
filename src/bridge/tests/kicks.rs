@@ -179,7 +179,7 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
     );
 }
 
-const STOPPED: &str = "Hybridge stopped before Hypixel answered.";
+const STOPPED: &str = "The bridge stopped before Hypixel answered.";
 const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
 
 // A confirmed kick of Steve that goes out at once, or that waits behind a chat line that went
