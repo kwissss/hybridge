@@ -79,22 +79,35 @@ impl Core {
 
     // Once the bot has Manage Roles, each member's waiting roles leave, and the roles that the
     // bridge no longer manages join `dropped`, which leaves the linked members. Those stay
-    // waiting until the sync that removes them ends, so a restart before then keeps them.
+    // waiting until the sync that removes them ends, so a restart before then keeps them. A
+    // member's role above the bot's stays waiting until the bot's role moves above it.
     fn take_waiting_removals(&mut self, dropped: &mut Vec<NonZeroU64>) -> Vec<Action> {
         if !self.removals_go() || self.role_sync.waiting == WaitingRemovals::default() {
             return Vec::new();
         }
         let carried = self.run_dropped().to_vec();
+        let reach = self.bot_reach();
+        let (mut members, mut stay) = (Vec::new(), Vec::new());
+        for (member, roles) in &self.role_sync.waiting.members {
+            let (go, wait): (Vec<_>, Vec<_>) =
+                roles.iter().partition(|&&role| reach.can_change(role));
+            if !go.is_empty() {
+                members.push((*member, go));
+            }
+            if !wait.is_empty() {
+                stay.push((*member, wait));
+            }
+        }
         let waiting = &mut self.role_sync.waiting;
         for role in &waiting.dropped {
             if !dropped.contains(role) && !carried.contains(role) {
                 dropped.push(*role);
             }
         }
-        if waiting.members.is_empty() {
+        if members.is_empty() {
             return Vec::new();
         }
-        let members = std::mem::take(&mut waiting.members);
+        waiting.members = stay;
         let mut actions: Vec<Action> = (members.into_iter())
             .map(|(member, remove)| Action::SyncRoles {
                 channel: None,
