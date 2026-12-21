@@ -238,7 +238,7 @@ impl SendQueue {
         });
         unsent
             .into_iter()
-            .flat_map(|origin| self.reject(origin, error))
+            .map(|origin| origin.react(error))
             .collect()
     }
 
@@ -338,7 +338,7 @@ impl SendQueue {
             return Vec::new();
         };
         self.lines.retain(|line| line.origin != Some(origin));
-        self.reject(origin, error)
+        vec![origin.react(error)]
     }
 
     // Queued messages never reach the game, so their senders learn it.
@@ -351,16 +351,12 @@ impl SendQueue {
         }
         unsent
             .into_iter()
-            .flat_map(|origin| self.reject(origin, error))
+            .map(|origin| origin.react(error))
             .collect()
     }
 
     pub(super) fn remove(&mut self, id: LineId) {
         self.lines.retain(|line| line.id != id);
-    }
-
-    fn reject(&mut self, origin: MessageRef, error: ReactionEmoji) -> Vec<Action> {
-        vec![origin.react(error)]
     }
 }
 
