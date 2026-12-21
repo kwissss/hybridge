@@ -11,9 +11,9 @@ pub(super) fn fatal_close(frame: Option<&CloseFrame<'_>>) -> String {
             format!("Discord refused the bot token (close code {code}), check the Discord token")
         }
         Ok(CloseCode::InvalidIntents | CloseCode::DisallowedIntents) => format!(
-            "Discord refused the bot's intents (close code {code}), turn on the Message Content \
-            intent under \"Privileged Gateway Intents\" on the Bot page of the Discord Developer \
-            Portal"
+            "Discord refused the bot's intents (close code {code}). On the Bot page of the \
+            Discord Developer Portal, under \"Privileged Gateway Intents\", turn on the Message \
+            Content intent."
         ),
         _ => format!(
             "the Discord gateway closed for good with close code {code}: {}",
@@ -32,9 +32,9 @@ mod tests {
 
     #[test]
     fn a_fatal_close_names_its_cause() {
-        let intents = "Discord refused the bot's intents (close code 4014), turn on the Message \
-            Content intent under \"Privileged Gateway Intents\" on the Bot page of the Discord \
-            Developer Portal";
+        let intents = "Discord refused the bot's intents (close code 4014). On the Bot page of \
+            the Discord Developer Portal, under \"Privileged Gateway Intents\", turn on the \
+            Message Content intent.";
         let cases = [
             (
                 Some(frame(4004, "Authentication failed.")),
@@ -42,9 +42,9 @@ mod tests {
             ),
             (
                 Some(frame(4013, "Invalid intent(s).")),
-                "Discord refused the bot's intents (close code 4013), turn on the Message \
-                Content intent under \"Privileged Gateway Intents\" on the Bot page of the \
-                Discord Developer Portal",
+                "Discord refused the bot's intents (close code 4013). On the Bot page of the \
+                Discord Developer Portal, under \"Privileged Gateway Intents\", turn on the \
+                Message Content intent.",
             ),
             (Some(frame(4014, "Disallowed intent(s).")), intents),
             (
