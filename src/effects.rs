@@ -14,7 +14,7 @@ use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
-use crate::instruments::Instruments;
+use crate::instruments::{Instruments, Queue};
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
 use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
@@ -54,6 +54,7 @@ impl Effects {
         }
         if let Err(TrySendError::Full(_)) = self.posts.try_send(Box::pin(job.in_current_span())) {
             telemetry::warn_failed!("the queue of Discord posts is full", "a post is lost");
+            self.instruments.dropped(Queue::Posts);
         }
     }
 
@@ -108,6 +109,7 @@ impl Effects {
         };
         if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
             telemetry::warn_failed!("the queue of interaction edits is full", "an edit is lost");
+            self.instruments.dropped(Queue::Edits);
         }
     }
 
@@ -454,6 +456,7 @@ impl Effects {
     fn to_game(&self, message: ToMinecraft) {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
             telemetry::warn_failed!("the queue to Minecraft is full", "a line is lost");
+            self.instruments.dropped(Queue::ToMinecraft);
         }
     }
 }

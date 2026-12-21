@@ -150,11 +150,13 @@ async fn main() -> ExitCode {
     let core = Core::new(settings, kept);
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     let shutdown = events.clone();
+    let instruments = Instruments::new();
     let gateway = tokio::spawn(discord::run_gateway(
         token,
         discord,
         events.clone(),
         priority.clone(),
+        instruments.clone(),
     ));
     let token_refresh = tokio::spawn(microsoft_login::refresh_token_cache(
         events.clone(),
@@ -193,7 +195,7 @@ async fn main() -> ExitCode {
         role_jobs,
         store_jobs,
         logout,
-        instruments: Instruments::new(),
+        instruments,
         stopping: false,
     };
     let _ = shutdown.send(Event::CheckKey).await;
@@ -356,6 +358,7 @@ async fn run_core(
         match event {
             Event::Connected(side) => effects.instruments.connection(side, true),
             Event::Disconnected(side) => effects.instruments.connection(side, false),
+            Event::ChatLine(_) => effects.instruments.game_line(SystemTime::now()),
             _ => {}
         }
         let name = instruments::event_name(&event);
