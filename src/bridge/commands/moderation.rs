@@ -210,13 +210,22 @@ impl Core {
             .map(|guild| guild.plain().to_string());
         let Some(guild) = guild else {
             let text = "Hypixel didn't send the guild's name. Run /leave again.";
-            let card = commands::failure_card(leave.definition.title, text);
-            let answer = self.answer_officer(reply, card);
-            return answer.into_iter().chain([leave.audit(text, RED)]).collect();
+            return self.leave_failed(&leave, reply, text);
         };
         leave.question = Some(guild::leave_question(&guild, ""));
         leave.player = guild;
         self.pass_gates(*leave, reply, now)
+    }
+
+    pub(in crate::bridge) fn leave_failed(
+        &mut self,
+        leave: &OfficerAction,
+        reply: Reply,
+        text: &str,
+    ) -> Vec<Action> {
+        let card = commands::failure_card(leave.definition.title, text);
+        let answer = self.answer_officer(reply, card);
+        answer.into_iter().chain([leave.audit(text, RED)]).collect()
     }
 
     // The button is on a message that the officers share, so anyone there can press it.

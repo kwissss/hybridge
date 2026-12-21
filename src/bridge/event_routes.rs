@@ -4,6 +4,7 @@ use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::ClassifiedLine;
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
+use super::stops;
 use super::{Action, AlertKind, Card, ChatText, Core, Event, Mark, OFFLINE, Response, commands};
 
 impl Core {
@@ -78,15 +79,13 @@ impl Core {
                 }
                 actions
             }
-            Event::ShuttingDown(_) => {
+            Event::ShuttingDown(reason) => {
                 // The posts wait for Discord, which can take the rest of the stop's time.
                 let mut actions = vec![self.stop_downtime(now)];
-                actions.push(Action::alert(
-                    AlertKind::Stopping,
-                    alert("Hybridge is stopping.".into(), YELLOW),
-                ));
+                actions.push(stops::stopping(reason));
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
+                actions.extend(self.in_flight_stopped(now));
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error));
                 if self.connections.ready() {
@@ -103,6 +102,10 @@ impl Core {
                 vec![]
             }
             Event::MemberSynced { member, outcome } => self.member_synced(member, outcome),
+            Event::RoleJobDone => {
+                self.role_job_done();
+                vec![]
+            }
             Event::Nicknames(read) => {
                 self.nicknames_read(read);
                 vec![]

@@ -73,6 +73,8 @@ pub enum Event {
         member: NonZeroU64,
         outcome: SyncOutcome,
     },
+    // The role worker finished a job, so the role sync queue has room for one more.
+    RoleJobDone,
     // The message of the post with this tag, or None when Discord refused it.
     Posted {
         tag: PostTag,
@@ -504,12 +506,14 @@ pub enum AccountState {
     OutsideGuild,
 }
 
-// Why the bridge stops: a signal, or the part of the bridge that stopped.
+// Why the bridge stops: a signal, the part of the bridge that stopped, or a stuck core.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum StopReason {
     Sigterm,
     Sigint,
     Core,
+    // The core finished no event for longer than the liveness probe allows.
+    CoreStalled,
     DiscordGateway,
     MinecraftThread,
     TokenRefresh,
@@ -527,6 +531,7 @@ impl StopReason {
             StopReason::Sigterm => "sigterm",
             StopReason::Sigint => "sigint",
             StopReason::Core => "core",
+            StopReason::CoreStalled => "core_stalled",
             StopReason::DiscordGateway => "discord_gateway",
             StopReason::MinecraftThread => "minecraft_thread",
             StopReason::TokenRefresh => "token_refresh",
@@ -573,6 +578,7 @@ pub enum AlertKind {
     SignUpNotPosted,
     Speaking,
     Stopping,
+    UnexpectedStop,
     WebhookRefused,
 }
 
@@ -609,6 +615,7 @@ impl AlertKind {
             AlertKind::SignUpNotPosted => "sign_up_not_posted",
             AlertKind::Speaking => "speaking",
             AlertKind::Stopping => "stopping",
+            AlertKind::UnexpectedStop => "unexpected_stop",
             AlertKind::WebhookRefused => "webhook_refused",
         }
     }

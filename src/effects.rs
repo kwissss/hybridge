@@ -14,7 +14,7 @@ use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
-use crate::instruments::Instruments;
+use crate::instruments::{Instruments, Queue};
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
 use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
@@ -46,14 +46,16 @@ pub struct Effects {
 
 impl Effects {
     // Discord needs an interaction reply within 3 seconds, so the core loop never waits for
-    // room in the post queue. On a stop, the stop's own posts go out ahead of the queue.
+    // room in the post queue. On a stop, the stop's own posts go out ahead of the queue, each on a
+    // task of its own, so a panic ends only its post and the rest of the stop goes on.
     async fn queue(&self, job: impl Future<Output = ()> + Send + 'static) {
         if self.stopping {
-            job.in_current_span().await;
+            let _ = tokio::spawn(job.in_current_span()).await;
             return;
         }
         if let Err(TrySendError::Full(_)) = self.posts.try_send(Box::pin(job.in_current_span())) {
             telemetry::warn_failed!("the queue of Discord posts is full", "a post is lost");
+            self.instruments.dropped(Queue::Posts);
         }
     }
 
@@ -108,6 +110,7 @@ impl Effects {
         };
         if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
             telemetry::warn_failed!("the queue of interaction edits is full", "an edit is lost");
+            self.instruments.dropped(Queue::Edits);
         }
     }
 
@@ -396,15 +399,13 @@ impl Effects {
                     nickname,
                     in_run,
                 };
-                let _ = self.role_jobs.send(Traced::current(job)).await;
+                self.role_job(job);
             }
             Action::ReadMemberRoles { channel, member } => {
-                let job = RoleJob::ReadRoles { channel, member };
-                let _ = self.role_jobs.send(Traced::current(job)).await;
+                self.role_job(RoleJob::ReadRoles { channel, member });
             }
             Action::ReadNicknames { channel, members } => {
-                let job = RoleJob::ReadNicknames { channel, members };
-                let _ = self.role_jobs.send(Traced::current(job)).await;
+                self.role_job(RoleJob::ReadNicknames { channel, members });
             }
             Action::Audit { channel, card } => {
                 info!(text = card.sections.join("\n"), "audit entry");
@@ -450,10 +451,21 @@ impl Effects {
         }
     }
 
+    // The core sends no more role jobs than the queue holds, so a full queue is a bug. The core
+    // counts the lost job as done, so the queue gets its place back.
+    fn role_job(&self, job: RoleJob) {
+        if let Err(TrySendError::Full(_)) = self.role_jobs.try_send(Traced::current(job)) {
+            telemetry::warn_failed!("the role sync queue is full", "a role job is lost");
+            self.instruments.dropped(Queue::RoleSync);
+            self.priority.send(Event::RoleJobDone);
+        }
+    }
+
     // A full queue means a long disconnect, and a line that waited that long is stale.
     fn to_game(&self, message: ToMinecraft) {
         if let Err(TrySendError::Full(_)) = self.to_minecraft.try_send(message) {
             telemetry::warn_failed!("the queue to Minecraft is full", "a line is lost");
+            self.instruments.dropped(Queue::ToMinecraft);
         }
     }
 }

@@ -315,6 +315,7 @@ fn the_time_that_the_bridge_was_offline_does_not_count_as_away() {
                 downtimes: vec![Downtime {
                     since: unix_time(start - 14 * DAY),
                     until: None,
+                    clean_stop: true,
                 }],
                 ..seen_members(&[
                     (ALEX, "Alex", start - 15 * DAY),

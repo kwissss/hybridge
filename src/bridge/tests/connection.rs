@@ -123,7 +123,7 @@ fn a_shutdown_has_no_lines_left_to_post() {
     assert_eq!(
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
-            alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
+            alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
             notice("🔴 Bridge is offline.", RED),
         ]
     );
@@ -215,14 +215,14 @@ fn shutdown_announces_offline_while_ready() {
     assert_eq!(
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
-            alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
+            alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
             notice("🔴 Bridge is offline.", RED)
         ]
     );
     let (mut core, now) = connected_core();
     assert_eq!(
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
-        [alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW)]
+        [alert(AlertKind::Stopping, "Hybridge is stopping.", RED)]
     );
 }
 
@@ -235,7 +235,7 @@ fn shutdown_marks_queued_messages_as_not_sent() {
     assert_eq!(
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
-            alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW),
+            alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
             rejected(two),
             not_waiting(two)
         ]

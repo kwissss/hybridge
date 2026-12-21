@@ -1,7 +1,7 @@
 use super::own_permissions::read_sent;
 use super::roles::{
-    EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, account_lookup, manage_roles, read_members,
-    role, sync, synced_settings,
+    EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, account_lookup, bot_role_at, manage_roles,
+    read_members, role, sync, synced_settings,
 };
 use super::*;
 
@@ -73,6 +73,24 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
             read_sent(),
         ]
     );
+}
+
+#[test]
+fn a_join_role_above_the_bot_is_given_once_the_bot_moves_above_it() {
+    let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
+    core.handle(bot_role_at(20, &[(JOIN, 25)]), now);
+    let actions = read_members(&mut core, now);
+    assert!(
+        actions.contains(&sync(&[VERIFIED, MEMBER, OFFICER, EVENTS], &[PLAIN])),
+        "{actions:?}"
+    );
+    assert!(actions.contains(&given(&[EVENTS])), "{actions:?}");
+    let moved = core.handle(bot_role_at(40, &[(JOIN, 25)]), now);
+    assert!(
+        moved.contains(&in_run(sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]))),
+        "{moved:?}"
+    );
+    assert!(moved.contains(&given(&[EVENTS, JOIN])), "{moved:?}");
 }
 
 fn link_code(core: &mut Core, member: u64, now: Instant) -> String {

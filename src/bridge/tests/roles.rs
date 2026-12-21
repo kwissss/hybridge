@@ -413,3 +413,61 @@ fn a_role_dropped_without_manage_roles_leaves_once_the_bot_gets_it() {
         [in_run(sync(&[MEMBER, OFFICER], &[PLAIN, VERIFIED]))]
     );
 }
+
+// The bot with Manage Roles and its highest role at `top_role`, against roles at these
+// positions.
+pub(super) fn bot_role_at(top_role: i64, positions: &[(u64, i64)]) -> Event {
+    bot_access(BotAccess {
+        manage_roles: true,
+        manage_nicknames: true,
+        top_role,
+        role_positions: (positions.iter())
+            .map(|&(id, position)| (role(id), position))
+            .collect(),
+        ..BotAccess::default()
+    })
+}
+
+const POSITIONS: [(u64, i64); 3] = [(VERIFIED, 5), (OFFICER, 25), (PLAIN, 30)];
+
+#[test]
+fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(bot_role_at(20, &POSITIONS), now);
+    let actions = without_sends(without_saves(read_members(&mut core, now)));
+    assert!(
+        actions.contains(&sync(&[VERIFIED, MEMBER], &[])),
+        "{actions:?}"
+    );
+    let moved: Vec<Action> = core
+        .handle(bot_role_at(40, &POSITIONS), now)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(
+        moved,
+        [in_run(sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]))]
+    );
+}
+
+// Discord refuses a role above the bot's, so a role that the bridge no longer manages stays on
+// the members while it is above the bot's.
+#[test]
+fn a_dropped_role_above_the_bot_stays() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(
+        bot_role_at(20, &[(VERIFIED, 25), (OFFICER, 5), (PLAIN, 6)]),
+        now,
+    );
+    read_members(&mut core, now);
+    super::panel::open(&mut core, now);
+    let syncs: Vec<Action> = core
+        .handle(
+            super::panel::panel_press("set:discord.verified_role", &[], "b1"),
+            now,
+        )
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(syncs, [in_run(sync(&[MEMBER, OFFICER], &[PLAIN]))]);
+}

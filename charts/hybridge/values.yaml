@@ -131,7 +131,7 @@ monitoring:
     # -- Additional ServiceMonitor labels.
     labels: {}
   prometheusRule:
-    # -- Create a Prometheus Operator PrometheusRule with alerts for a lost connection, failed database writes, and a muted bridge account or one outside a guild. Its rules match the metrics that the ServiceMonitor scrapes.
+    # -- Create a Prometheus Operator PrometheusRule with alerts for a lost connection, failed database writes, lost jobs in a full queue, a connection to Minecraft without lines from the game, and a muted bridge account or one outside a guild. Its rules match the metrics that the ServiceMonitor scrapes.
     enabled: false
     # -- Additional PrometheusRule labels, such as the label that the Prometheus rule selector matches.
     labels: {}

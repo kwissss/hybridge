@@ -30,6 +30,26 @@ spec:
             severity: critical
           annotations:
             summary: Hybridge cannot write to its database, and a restart loses the changes.
+        # The counter appears with its first lost job, which increase() cannot see.
+        - alert: HybridgeJobsDropped
+          expr: >-
+            increase(hybridge_queue_dropped_total{ {{- $selector -}} }[15m]) > 0
+            or (hybridge_queue_dropped_total{ {{- $selector -}} }
+            unless hybridge_queue_dropped_total{ {{- $selector -}} } offset 15m)
+          labels:
+            severity: warning
+          annotations:
+            summary: The queue {{ "{{ $labels.queue }}" }} of Hybridge is full, so it lost jobs.
+        # The bridge reads the guild's member list every 6 hours, so a connection that carries
+        # packets shows a line at least that often, even in a quiet guild.
+        - alert: HybridgeGameSilent
+          expr: >-
+            time() - hybridge_minecraft_last_line_timestamp_seconds{ {{- $selector -}} } > 25200
+            and ignoring(side) hybridge_connected{ {{- $selector -}}, side="minecraft"} == 1
+          labels:
+            severity: warning
+          annotations:
+            summary: Hybridge is connected to Minecraft, but no line came from the game for 7 hours.
         - alert: HybridgeBridgeAccountMuted
           expr: hybridge_bridge_account_muted{ {{- $selector -}} } == 1
           labels:

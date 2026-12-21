@@ -322,10 +322,12 @@ fn the_downtimes_survive_a_restart() {
         Downtime {
             since: at(1_700_000_000),
             until: Some(at(1_700_100_000)),
+            clean_stop: true,
         },
         Downtime {
             since: at(1_700_200_000),
             until: None,
+            clean_stop: false,
         },
     ];
     save(&store, Part::Downtimes(downtimes.clone()));

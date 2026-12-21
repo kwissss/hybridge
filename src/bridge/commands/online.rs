@@ -96,6 +96,17 @@ impl GuildRead for OnlineRead {
         let requesters = std::mem::take(&mut core.online_asked);
         core.online_answered(requesters, answer, now)
     }
+
+    fn asked(&self) -> bool {
+        true
+    }
+
+    fn failed(self: Box<Self>, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+        let requesters = std::mem::take(&mut core.online_asked);
+        (requesters.into_iter())
+            .flat_map(|(requester, _)| core.fail_online(requester, reason, now))
+            .collect()
+    }
 }
 
 // Members in the game can run /g online themselves, so the game never gets the names.

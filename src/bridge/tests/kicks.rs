@@ -178,3 +178,70 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
         ]
     );
 }
+
+const STOPPED: &str = "The bridge stopped before Hypixel answered.";
+const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
+
+// A confirmed kick of Steve that goes out at once, or that waits behind a chat line that went
+// out at the same time.
+fn confirmed_kick(queued: bool) -> (Core, Instant) {
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
+    core.handle(press("confirm:600", "b1"), now);
+    if queued {
+        core.handle(discord_with_id(1, "one"), now);
+    }
+    let sent = sends(core.handle(submit("Steve"), now));
+    assert_eq!(sent.is_empty(), queued, "{sent:?}");
+    (core, now)
+}
+
+fn failed_kick(reply: &str, at: u64) -> [Action; 2] {
+    [
+        result(modal_interaction(), "Kick", reply, RED),
+        steve_kick("Kick", reply, RED, at),
+    ]
+}
+
+#[test]
+fn a_stop_answers_a_kick_that_went_out_or_waits() {
+    for (label, queued) in [("in flight", false), ("queued", true)] {
+        let (mut core, now) = confirmed_kick(queued);
+        let actions = core.handle(Event::ShuttingDown(StopReason::Sigterm), now);
+        for expected in failed_kick(STOPPED, 3) {
+            assert!(actions.contains(&expected), "{label}: {actions:?}");
+        }
+    }
+}
+
+#[test]
+fn a_queued_kick_fails_once_an_outage_outlasts_the_grace() {
+    let (mut core, now) = confirmed_kick(true);
+    let at = |seconds| now + Duration::from_secs(seconds);
+    let mut early = core.handle(Event::Disconnected(Side::Minecraft), now);
+    early.extend(core.handle(Event::Tick, at(59)));
+    let [answer, _] = failed_kick(NOT_CONNECTED, 63);
+    assert!(!early.contains(&answer), "{early:?}");
+    let actions = core.handle(Event::Tick, at(60));
+    for expected in failed_kick(NOT_CONNECTED, 63) {
+        assert!(actions.contains(&expected), "{actions:?}");
+    }
+    let back = core.handle(Event::Connected(Side::Minecraft), at(61));
+    let sent = sends_over_time(&mut core, back, at(61));
+    let kick = Action::SendInGame("g kick Steve spam".into());
+    assert!(!sent.contains(&kick), "{sent:?}");
+}
+
+#[test]
+fn a_queued_kick_goes_out_after_a_reconnect_within_the_grace() {
+    let (mut core, now) = confirmed_kick(true);
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    let back = core.handle(Event::Connected(Side::Minecraft), at(59));
+    let sent = sends_over_time(&mut core, back, at(59));
+    let kick = Action::SendInGame("g kick Steve spam".into());
+    assert!(sent.contains(&kick), "{sent:?}");
+    let later = core.handle(Event::Tick, at(120));
+    let [answer, _] = failed_kick(NOT_CONNECTED, 123);
+    assert!(!later.contains(&answer), "{later:?}");
+}

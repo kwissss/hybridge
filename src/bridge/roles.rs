@@ -170,7 +170,13 @@ impl Core {
     // A join role goes to a member in the guild only once, and leaves with them.
     fn link_sync(&mut self, link: &Link, dropped: &[NonZeroU64]) -> Vec<Action> {
         let roles = self.can_run(Feature::RoleSync);
-        let dropped = if roles { dropped } else { &[] };
+        let dropped: Vec<NonZeroU64> = match roles {
+            // Discord refuses a role at or above the bot's.
+            true => (dropped.iter().copied())
+                .filter(|role| !self.access().above_bot(&[*role]))
+                .collect(),
+            false => Vec::new(),
+        };
         if !self.settings.role_sync_on() {
             return (!dropped.is_empty())
                 .then(|| Action::SyncRoles {
@@ -210,6 +216,10 @@ impl Core {
                 remove.extend(self.settings.join_roles());
             }
         }
+        // Discord refuses a role at or above the bot's, which waits until the bot's role moves.
+        let above = self.access().roles_above_bot();
+        add.retain(|role| !above.contains(role));
+        remove.retain(|role| !above.contains(role));
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
         let renamed = self.settings.sync_nicknames()
             && self.can_run(Feature::NicknameSync)
@@ -274,7 +284,9 @@ impl Core {
         self.role_sync.refused.clear();
     }
 
+    // A join role above the bot's counts as given only once the bot can give it.
     fn give_join_roles(&mut self, uuid: PlayerUuid) -> Vec<NonZeroU64> {
+        let above = self.access().roles_above_bot();
         let given = &self.role_sync.given;
         let new: Vec<NonZeroU64> = self
             .settings
@@ -282,9 +294,10 @@ impl Core {
             .iter()
             .copied()
             .filter(|role| {
-                !given
-                    .iter()
-                    .any(|(owner, had)| *owner == uuid && had == role)
+                !above.contains(role)
+                    && !given
+                        .iter()
+                        .any(|(owner, had)| *owner == uuid && had == role)
             })
             .collect();
         self.role_sync
@@ -335,6 +348,17 @@ impl Core {
         }
         let members = self.links.all().iter().map(|link| link.discord).collect();
         self.start_sync_run(RunKind::Roles, members, dropped)
+    }
+
+    // A role that waited above the bot's role goes with a run once the bot's role moves above
+    // it. `above` holds the roles that were above the bot's before the move.
+    pub(super) fn sync_roles_below_bot(&mut self, above: &[NonZeroU64]) -> Vec<Action> {
+        let still = self.access().roles_above_bot();
+        if !self.can_run(Feature::RoleSync) || above.iter().all(|role| still.contains(role)) {
+            return Vec::new();
+        }
+        let members = self.links.all().iter().map(|link| link.discord).collect();
+        self.start_sync_run(RunKind::Roles, members, &[])
     }
 
     // Role sync starts again with the settings that it runs with now. With Manage Roles, the

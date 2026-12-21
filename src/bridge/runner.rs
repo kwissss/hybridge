@@ -5,14 +5,17 @@ use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{ChatLine, ClassifiedLine, Notification};
 use super::commands::moderation::Credit;
 use super::commands::{Definition, guild, replies};
+use super::connection::NOT_CONNECTED;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Framed, GuildRead};
+use super::send_queue::LineId;
 use super::{Action, Core};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
+const STOPPED: &str = "The bridge stopped before Hypixel answered.";
 
 // A guild command in flight that waits for one reply to its game line, such as a kick, a boop,
 // or a MOTD step. It knows how it reads Hypixel's reply, the guild permission that a refusal
@@ -118,6 +121,8 @@ impl Outcome {
 
 struct Entry {
     line: String,
+    // The line in the send queue, until it goes out.
+    queued: LineId,
     work: Work,
     // Set once the line goes out, so time in the send queue does not count.
     sent: Option<Instant>,
@@ -149,8 +154,32 @@ impl Work {
         }
     }
 
+    // A guild read keeps what it read so far.
+    fn fail(mut self, reason: &str) -> Self {
+        if let Work::Command { outcome, .. } = &mut self {
+            *outcome = Some(Outcome::Failed(reason.into()));
+        }
+        self
+    }
+
     fn swallows(&self) -> bool {
         matches!(self, Work::Read { .. })
+    }
+
+    // Whether a long outage fails the entry while its line waits. A read that only feeds the
+    // bridge waits for the connection instead.
+    fn asked(&self) -> bool {
+        match self {
+            Work::Command { .. } => true,
+            Work::Read { read, .. } => read.asked(),
+        }
+    }
+
+    fn fail_unsent(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+        match self {
+            Work::Read { read, .. } => read.failed(core, reason, now),
+            command => command.fail(reason).settle(core, now).0,
+        }
     }
 
     // With the credit for the line that settled a command. A wait that ran out leaves no
@@ -224,21 +253,32 @@ impl Runner {
             .collect()
     }
 
-    fn push(&mut self, line: String, work: Work) {
+    // The guild commands and the reads that someone waits for, whose lines did not go out.
+    fn unsent_asked(&mut self) -> VecDeque<Entry> {
+        let (unsent, rest) = std::mem::take(&mut self.entries)
+            .into_iter()
+            .partition(|entry| entry.sent.is_none() && entry.work.asked());
+        self.entries = rest;
+        unsent
+    }
+
+    fn push(&mut self, line: String, queued: LineId, work: Work) {
         self.entries.push_back(Entry {
             line,
+            queued,
             work,
             sent: None,
         });
     }
 
     // Ahead of the lines that wait, so its reply comes before theirs.
-    fn push_first(&mut self, line: String, work: Work) {
+    fn push_first(&mut self, line: String, queued: LineId, work: Work) {
         let unsent = (self.entries.iter())
             .position(|entry| entry.sent.is_none())
             .unwrap_or(self.entries.len());
         let entry = Entry {
             line,
+            queued,
             work,
             sent: None,
         };
@@ -256,25 +296,25 @@ fn guild_read(read: impl GuildRead) -> Work {
 impl Core {
     // The line goes out through the send queue, and the command's kind gets one outcome.
     pub(super) fn run_in_game(&mut self, line: String, command: impl GuildCommand) {
-        self.send_queue.push(command.kind(), line.clone());
+        let queued = self.send_queue.push(command.kind(), line.clone());
         let work = Work::Command {
             command: Box::new(command),
             outcome: None,
         };
-        self.runner.push(line, work);
+        self.runner.push(line, queued, work);
     }
 
     pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
         let line = read.line();
-        self.send_queue.push(read.kind(), line.clone());
-        self.runner.push(line, guild_read(read));
+        let queued = self.send_queue.push(read.kind(), line.clone());
+        self.runner.push(line, queued, guild_read(read));
     }
 
     // Ahead of the lines that wait, so its answer comes before theirs.
     pub(super) fn read_first(&mut self, read: impl GuildRead) {
         let line = read.line();
-        self.send_queue.push_first(read.kind(), &line);
-        self.runner.push_first(line, guild_read(read));
+        let queued = self.send_queue.push_first(read.kind(), &line);
+        self.runner.push_first(line, queued, guild_read(read));
     }
 
     // None when no guild command in flight takes the line.
@@ -313,6 +353,38 @@ impl Core {
         for (sent, work) in self.runner.expired(now) {
             actions.extend(work.settle(self, now).0);
             self.trace.ended.push(sent);
+        }
+        actions
+    }
+
+    // Hypixel answers none of them, sent or not.
+    pub(super) fn in_flight_stopped(&mut self, now: Instant) -> Vec<Action> {
+        let entries = std::mem::take(&mut self.runner.entries);
+        self.fail_in_flight(entries, STOPPED, now)
+    }
+
+    // After an outage longer than a planned reconnect, a command that still waits could run
+    // hours later, when its officer gave up or did it by hand. A command that went out gets its
+    // own timeout.
+    pub(super) fn in_flight_disconnected(&mut self, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for entry in self.runner.unsent_asked() {
+            self.send_queue.remove(entry.queued);
+            actions.extend(entry.work.fail_unsent(self, NOT_CONNECTED, now));
+        }
+        actions
+    }
+
+    fn fail_in_flight(
+        &mut self,
+        entries: VecDeque<Entry>,
+        reason: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for entry in entries {
+            actions.extend(entry.work.fail(reason).settle(self, now).0);
+            self.trace.ended.extend(entry.sent);
         }
         actions
     }
