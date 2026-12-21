@@ -165,3 +165,35 @@ fn a_mute_of_a_player_whom_mojang_cannot_name_blocks_nothing() {
     );
     assert!(!blocked(&core.handle(discord("Alice", "hi"), now)));
 }
+
+// Players can write anything after "for", so a length that Hypixel never writes changes nothing.
+#[test]
+fn a_mute_with_a_length_that_hypixel_never_writes_blocks_nothing() {
+    let cases = [
+        ("multi-byte last character", "1h𖭛"),
+        ("product past u64", "9999999999999999999h"),
+        (
+            "sum past u64",
+            "10000000000000000000s 10000000000000000000s",
+        ),
+        ("end past any clock", "200000000000000d"),
+    ];
+    for (label, length) in cases {
+        let (mut core, now) = connected_core_with(linked_settings());
+        let mute = format!("[MVP++] Boss has muted [VIP] Steve for {length}");
+        let actions = core.handle(line(&mute), now);
+        assert!(
+            !actions
+                .iter()
+                .any(|action| matches!(action, Action::Save(Part::Mutes(_)))),
+            "{label}: {actions:?}"
+        );
+        assert!(
+            !blocked(&core.handle(discord("Alice", "hi"), now)),
+            "{label}"
+        );
+    }
+    let (mut core, now) = connected_core_with(linked_settings());
+    core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1d 1h"), now);
+    assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
+}

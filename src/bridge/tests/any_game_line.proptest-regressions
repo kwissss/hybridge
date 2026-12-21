@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 63b58b6c3bd53291dd3095d37f52be5ece4932a697a3b58af7fdfa39d55b57f0 # shrinks to lines = [ChatLine(ChatText { text: " for 1h𖭛  has muted TIDEWATERRRRRRRR", colors: [] })]

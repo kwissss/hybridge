@@ -27,18 +27,18 @@ impl Mutes {
 
 // Hypixel writes a mute's length as "1h", "30m", or "7d", sometimes as several parts.
 pub(super) fn length(text: &str) -> Option<Duration> {
-    let mut total = 0;
+    let mut total: u64 = 0;
     for part in text.split_whitespace() {
-        let (number, unit) = part.split_at(part.len().checked_sub(1)?);
+        let (number, unit) = part.split_at_checked(part.len().checked_sub(1)?)?;
         let number: u64 = number.parse().ok()?;
-        total += number
-            * match unit {
-                "s" => 1,
-                "m" => 60,
-                "h" => 3600,
-                "d" => 86_400,
-                _ => return None,
-            };
+        let seconds = number.checked_mul(match unit {
+            "s" => 1,
+            "m" => 60,
+            "h" => 3600,
+            "d" => 86_400,
+            _ => return None,
+        })?;
+        total = total.checked_add(seconds)?;
     }
     (total > 0).then(|| Duration::from_secs(total))
 }
@@ -74,11 +74,14 @@ impl Core {
         };
         let until = match kind {
             Notification::Muted => {
-                let Some(length) = text.rsplit_once(" for ").and_then(|(_, rest)| length(rest))
+                let Some(until) = text
+                    .rsplit_once(" for ")
+                    .and_then(|(_, rest)| length(rest))
+                    .and_then(|length| at.checked_add(length))
                 else {
                     return vec![];
                 };
-                Some(at + length)
+                Some(until)
             }
             Notification::Unmuted => None,
             _ => return vec![],
