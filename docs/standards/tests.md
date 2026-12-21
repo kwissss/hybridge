@@ -18,6 +18,7 @@
 - A table row with a line captured from real Hypixel starts its label with `captured:`.
 - A test for new behavior fails before the change and passes after it.
 - A table that expects no output for some rows also has a row that produces output, so the table cannot pass for the wrong reason.
+- A test that checks every item of a kind, such as every page, holds all of them with their expected values in one table, and fails on an item that is not in the table.
 
 ## Location
 

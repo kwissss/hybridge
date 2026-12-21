@@ -20,7 +20,7 @@ An issue body has three sections, in this order:
 
 1. `## Problem` says what happens now and what it costs. It names files and functions, not line numbers, because line numbers drift. A claim that comes only from reading code, without a live run, says that it is inferred.
 2. `## Proposal` gives the change. When the change waits for a decision of the maintainer, the section is `## Decide` instead and lists the choices.
-3. `## Done when` lists the tests and checks that show the work is done. A step that needs a live run or a captured game line says so.
+3. `## Done when` lists the tests and checks that show the work is done. A step that needs a live run or a captured game line says so. A refactor also names the test edits it allows, for example type-only edits where a test names a type that the refactor replaces. Find those tests with `rg` before you file the issue.
 
 An issue with `## Decide` gets `needs-triage`. Every other issue gets `ready-for-agent`.
 
@@ -31,6 +31,8 @@ A PR body uses the sections of `.github/pull_request_template.md`. That template
 - `## Description` says what changes and why, with `Closes #N`, and a tree, a diff sketch, or pseudocode of the change. Under it, `### Evidence` gives the test that fails before the change and passes after it, the result of `mise run ci`, and any measurement. `### Merge danger` names the door (one-way or two-way) and the blast radius.
 - `## Breaking change` says "None" or describes the change.
 - `## AI disclosure` says what the AI did. It names a review or a live check by the maintainer only after it happened.
+
+The spec review checks each claim of the PR body against the diff, as it checks the issue.
 
 ## Pull requests as a triage surface
 
