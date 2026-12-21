@@ -216,7 +216,7 @@ impl Core {
 const HEADING: &str = "## Nicknames";
 
 fn preview_paging(renames: &Renames, page: usize) -> Paging {
-    Paging::new(renames.renamed.iter().map(|(_, row)| row.len() + 1), page)
+    Paging::of_rows(renames.renamed.iter().map(|(_, row)| row), page)
 }
 
 fn left_out(renames: &Renames) -> Vec<String> {

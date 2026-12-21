@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use super::Core;
 use super::components::BUTTONS_IN_A_ROW;
 use super::guild_ranks::Rank;
+use super::member_list::missing_list_line;
 use super::panel_pages::Area;
 use super::panel_view::{Block, Style, page_button};
 
@@ -81,7 +82,7 @@ impl Core {
             }
         }
         let note = (!self.member_list_known()).then(|| match self.member_list_missing() {
-            Some(why) => format!("-# {why}"),
+            Some(why) => missing_list_line(why),
             None => READING_RANKS.into(),
         });
         RankPicker { ranks, note }

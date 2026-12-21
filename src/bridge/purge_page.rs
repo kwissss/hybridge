@@ -204,8 +204,7 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
 }
 
 fn review_paging(review: &Review) -> Paging {
-    let lengths = review.members.iter().map(|(_, row)| row.len() + 1);
-    Paging::new(lengths, review.page)
+    Paging::of_rows(review.members.iter().map(|(_, row)| row), review.page)
 }
 
 // The members whom the list leaves out for now, and why.

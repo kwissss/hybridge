@@ -132,16 +132,15 @@ impl Core {
             RunKind::Roles => self.sync_links(&[link], dropped),
             RunKind::Nicknames => {
                 let name = self.link_name(&link);
-                vec![Action::SyncRoles {
-                    channel: None,
+                let nickname = Some(name.plain().to_string());
+                let reason = sync_reasons::linked(&name);
+                vec![Action::sync_roles(
                     member,
-                    add: Vec::new(),
-                    remove: Vec::new(),
-                    nickname: Some(name.plain().to_string()),
-                    roles_out_of_reach: Vec::new(),
-                    in_run: false,
-                    reason: sync_reasons::linked(&name),
-                }]
+                    Vec::new(),
+                    Vec::new(),
+                    nickname,
+                    reason,
+                )]
             }
         }
     }

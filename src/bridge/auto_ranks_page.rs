@@ -9,6 +9,7 @@ use super::components::{Paging, Parts};
 use super::guild_data::old_guild_data_note;
 use super::guild_ranks::Rank;
 use super::hypixel_answers::Asked;
+use super::member_list::missing_list_line;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
 use super::rank_picker::{RANKS_OFFLINE, READING_RANKS};
@@ -231,7 +232,7 @@ impl Core {
     // Why no rank can be added to the ladder now.
     fn ladder_closed(&self) -> Option<String> {
         if let Some(why) = self.member_list_missing() {
-            return Some(format!("-# {why}"));
+            return Some(missing_list_line(why));
         }
         if self.bridge_account.outside_guild() {
             return Some(OUTSIDE_GUILD.into());
@@ -265,7 +266,7 @@ impl Core {
     ) -> Answer {
         let turned = self.rank_preview(panel).and_then(|preview| {
             let judgement = self.judge(self.draft(panel), preview.at);
-            promotion_paging(&promotion_rows(&judgement.promotions), preview.page).turned(action)
+            Paging::of_rows(promotion_rows(&judgement.promotions), preview.page).turned(action)
         });
         if let (Some(page), Some(preview)) = (turned, self.rank_preview_mut(panel)) {
             preview.page = page;
@@ -427,10 +428,6 @@ fn promotion_rows(promotions: &[Promotion]) -> Vec<String> {
         .collect()
 }
 
-fn promotion_paging(rows: &[String], page: usize) -> Paging {
-    Paging::new(rows.iter().map(|row| row.len() + 1), page)
-}
-
 fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -> Vec<Block> {
     let promotions = &judgement.promotions;
     let count = promotions.len();
@@ -446,7 +443,7 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -
         _ => format!("**{count} members would move up now.** Check the list, then confirm."),
     });
     let rows = promotion_rows(promotions);
-    let paging = promotion_paging(&rows, preview.page);
+    let paging = Paging::of_rows(&rows, preview.page);
     lines.extend(paging.shown(&rows).iter().cloned());
     lines.extend(paging.line());
     if let Some(waiting) = judgement.waiting {

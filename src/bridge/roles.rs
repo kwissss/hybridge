@@ -25,6 +25,29 @@ impl Settings {
     }
 }
 
+impl Action {
+    // Core::handle addresses it to the guild channel, the bot reach fills the roles out of reach,
+    // and a sync run marks its own.
+    pub(super) fn sync_roles(
+        member: NonZeroU64,
+        add: Vec<NonZeroU64>,
+        remove: Vec<NonZeroU64>,
+        nickname: Option<String>,
+        reason: String,
+    ) -> Action {
+        Action::SyncRoles {
+            channel: None,
+            member,
+            add,
+            remove,
+            nickname,
+            roles_out_of_reach: Vec::new(),
+            in_run: false,
+            reason,
+        }
+    }
+}
+
 // The roles that wait for Manage Roles to leave: those of unlinked members, those that the
 // bridge no longer manages, and those that a stopped sync run did not take from the members that
 // it did not reach.
@@ -115,18 +138,12 @@ impl Core {
         }
         waiting.members = stay;
         let mut actions: Vec<Action> = (members.into_iter())
-            .map(|(member, remove, unlinked)| Action::SyncRoles {
-                channel: None,
-                member,
-                add: Vec::new(),
-                remove,
-                nickname: None,
-                roles_out_of_reach: Vec::new(),
-                in_run: false,
-                reason: match unlinked {
+            .map(|(member, remove, unlinked)| {
+                let reason = match unlinked {
                     Some(uuid) => sync_reasons::unlinked(&self.shown_name(&uuid)),
                     None => sync_reasons::NO_LONGER_MANAGED.into(),
-                },
+                };
+                Action::sync_roles(member, Vec::new(), remove, None, reason)
             })
             .collect();
         actions.push(self.save_waiting_removals());
@@ -201,15 +218,9 @@ impl Core {
             return dropped
                 .iter()
                 .any(|&role| reach.can_change(role))
-                .then(|| Action::SyncRoles {
-                    channel: None,
-                    member: link.discord,
-                    add: Vec::new(),
-                    remove: dropped.to_vec(),
-                    nickname: None,
-                    roles_out_of_reach: Vec::new(),
-                    in_run: false,
-                    reason: sync_reasons::NO_LONGER_MANAGED.into(),
+                .then(|| {
+                    let reason = sync_reasons::NO_LONGER_MANAGED.into();
+                    Action::sync_roles(link.discord, Vec::new(), dropped.to_vec(), None, reason)
                 })
                 .into_iter()
                 .collect();
@@ -243,16 +254,13 @@ impl Core {
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
         let (nickname, read_roles) = self.link_rename(link);
         let reason = sync_reasons::membership(&self.link_name(link), membership, rank.as_ref());
-        let mut actions = vec![Action::SyncRoles {
-            channel: None,
-            member: link.discord,
+        let mut actions = vec![Action::sync_roles(
+            link.discord,
             add,
             remove,
             nickname,
-            roles_out_of_reach: Vec::new(),
-            in_run: false,
             reason,
-        }];
+        )];
         if read_roles {
             actions.push(Action::ReadMemberRoles {
                 channel: None,
@@ -297,16 +305,14 @@ impl Core {
             };
             let (nickname, read_roles) = self.link_rename(&link);
             if let Some(nickname) = nickname {
-                actions.push(Action::SyncRoles {
-                    channel: None,
+                let reason = sync_reasons::linked(&self.link_name(&link));
+                actions.push(Action::sync_roles(
                     member,
-                    add: Vec::new(),
-                    remove: Vec::new(),
-                    nickname: Some(nickname),
-                    roles_out_of_reach: Vec::new(),
-                    in_run: false,
-                    reason: sync_reasons::linked(&self.link_name(&link)),
-                });
+                    Vec::new(),
+                    Vec::new(),
+                    Some(nickname),
+                    reason,
+                ));
             }
             if read_roles {
                 actions.push(Action::ReadMemberRoles {
@@ -335,16 +341,15 @@ impl Core {
             return Vec::new();
         };
         let name = self.link_name(link);
-        vec![Action::SyncRoles {
-            channel: None,
+        let nickname = Some(name.plain().to_string());
+        let reason = sync_reasons::linked(&name);
+        vec![Action::sync_roles(
             member,
-            add: Vec::new(),
-            remove: Vec::new(),
-            nickname: Some(name.plain().to_string()),
-            roles_out_of_reach: Vec::new(),
-            in_run: false,
-            reason: sync_reasons::linked(&name),
-        }]
+            Vec::new(),
+            Vec::new(),
+            nickname,
+            reason,
+        )]
     }
 
     pub(super) fn nickname_refused(&mut self, member: NonZeroU64) {
@@ -468,16 +473,14 @@ impl Core {
         }
         let mut actions = Vec::new();
         if self.can_run(Feature::RoleSync) {
-            actions.push(Action::SyncRoles {
-                channel: None,
-                member: link.discord,
-                add: Vec::new(),
+            let reason = sync_reasons::unlinked(&self.link_name(link));
+            actions.push(Action::sync_roles(
+                link.discord,
+                Vec::new(),
                 remove,
-                nickname: None,
-                roles_out_of_reach: Vec::new(),
-                in_run: false,
-                reason: sync_reasons::unlinked(&self.link_name(link)),
-            });
+                None,
+                reason,
+            ));
         } else {
             self.role_sync
                 .waiting

@@ -3,6 +3,7 @@ use std::time::Instant;
 
 use super::commands::Level;
 use super::components::Parts;
+use super::member_list::missing_list_line;
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::setting::Key;
@@ -53,7 +54,8 @@ fn rank_roles_section(core: &Core, panel: NonZeroU64) -> Block {
     );
     let closed = core.page_closed(Area::RankRoles);
     if let Some(why) = closed {
-        text.push_str(&format!("\n-# {why}"));
+        text.push('\n');
+        text.push_str(&missing_list_line(why));
     }
     Block::Section {
         text,

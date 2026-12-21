@@ -178,6 +178,11 @@ impl Paging {
         }
     }
 
+    // The pages of these rows, each with its line break.
+    pub(super) fn of_rows(rows: impl IntoIterator<Item = impl AsRef<str>>, page: usize) -> Paging {
+        Paging::new(rows.into_iter().map(|row| row.as_ref().len() + 1), page)
+    }
+
     fn pages(&self) -> usize {
         self.bounds.len() - 1
     }

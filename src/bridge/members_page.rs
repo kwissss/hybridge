@@ -11,7 +11,7 @@ use super::guild_data::{GuildDataState, old_guild_data_note};
 use super::hypixel_answers::Asked;
 use super::last_seen::Presence;
 use super::member_card::ShownCard;
-use super::member_list::{ListWanted, Member};
+use super::member_list::{ListWanted, Member, missing_list_line};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
 use super::{Action, Core, FormField, Mark, PanelResponse, PlayerUuid};
@@ -146,7 +146,7 @@ impl Core {
         ];
         if !self.member_list_known() {
             let text = match self.member_list_missing() {
-                Some(why) => format!("-# {why}"),
+                Some(why) => missing_list_line(why),
                 None if self.member_list_reading() => {
                     "-# Reading the member list from Hypixel…".into()
                 }
