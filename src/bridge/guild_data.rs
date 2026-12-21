@@ -111,6 +111,11 @@ impl GuildData {
         }
     }
 
+    pub(super) fn good_for_run(&self, now: Instant) -> bool {
+        (self.last.as_ref())
+            .is_some_and(|read| read.guild.is_some() && now.duration_since(read.at) < RUN_MAX_AGE)
+    }
+
     pub(super) fn member(&self, uuid: PlayerUuid) -> Option<&ApiMember> {
         self.last.as_ref()?.guild.as_ref()?.members.get(&uuid)
     }

@@ -285,7 +285,10 @@ impl Core {
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
             let fresh = (self.guild_data.last())
                 .is_some_and(|read| now.duration_since(read.at) < GUILD_FRESH);
-            if !fresh {
+            // Hypixel's API policy limits the reads of the guild data, so a run after a missed
+            // one reads only what it missed.
+            let again = self.auto_ranks.missed && self.guild_data.good_for_run(now);
+            if !fresh && !again {
                 actions.extend(self.read_guild_data(true, now));
             }
         }

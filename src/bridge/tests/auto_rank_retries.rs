@@ -142,14 +142,10 @@ fn a_run_that_misses_data_runs_again_after_an_hour_with_one_alert() {
     let again = now + Duration::from_secs(3600);
     let early = core.handle(Event::Tick, again - Duration::from_secs(60));
     assert_eq!(fetches(&early), Vec::<&Fetch>::new());
-    let mut actions = core.handle(Event::Tick, again);
-    assert_eq!(fetches(&actions), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
-    actions.extend(core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), again));
-    sends_over_time(&mut core, actions, again);
-    let listed = feed(&mut core, ranked_list(), again + Duration::from_secs(6));
-    assert_eq!(fetches(&listed), [&Fetch::Profiles(BOB)]);
-    let mut actions = sends_over_time(&mut core, listed, again + Duration::from_secs(6));
-    let (_, failed) = bob_fails(&mut core, again + Duration::from_secs(12));
+    let rerun = core.handle(Event::Tick, again);
+    assert_eq!(fetches(&rerun), [&Fetch::Profiles(BOB)]);
+    let mut actions = sends_over_time(&mut core, rerun, again);
+    let (_, failed) = bob_fails(&mut core, again);
     actions.extend(failed);
     assert_eq!(skips(&actions), 0, "{actions:?}");
 }
@@ -209,4 +205,30 @@ fn the_run_takes_guild_data_up_to_a_day_old_when_its_read_fails() {
             false => assert_eq!(sent, []),
         }
     }
+}
+
+// Hypixel's API policy limits the reads of the guild data, so the run an hour later takes the
+// last good read and reads only the levels that it missed.
+#[test]
+fn a_run_again_after_an_hour_takes_the_guild_data_that_the_missed_run_read() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), None, Some(200)),
+    ];
+    let (mut core, now, started) = logged_in(on(rules));
+    let (later, _) = read(&mut core, started, now);
+    core.handle(
+        fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)),
+        later,
+    );
+    let (_, failed) = bob_fails(&mut core, later);
+    assert_eq!(skips(&failed), 1, "{failed:?}");
+    let again = now + Duration::from_secs(3600);
+    let rerun = core.handle(Event::Tick, again);
+    assert_eq!(fetches(&rerun), [&Fetch::Profiles(BOB)]);
+    let answered = core.handle(fetched(Fetch::Profiles(BOB), &profile(BOB, 1_000)), again);
+    assert_eq!(
+        sends_over_time(&mut core, answered, again),
+        [Action::SendInGame("g setrank Alex Elite".into())]
+    );
 }
