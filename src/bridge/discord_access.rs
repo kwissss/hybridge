@@ -31,6 +31,15 @@ pub enum ChannelPermission {
     EmbedLinks,
 }
 
+impl ChannelPermission {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            ChannelPermission::ManageWebhooks => "Manage Webhooks",
+            ChannelPermission::EmbedLinks => "Embed Links",
+        }
+    }
+}
+
 // The bot's access on each server that it is in. Only the bridge's server counts.
 pub(super) struct DiscordAccess {
     pub(super) servers: HashMap<NonZeroU64, BotAccess>,
