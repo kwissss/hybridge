@@ -329,11 +329,8 @@ impl Core {
                     ),
                 )]
             }
-            Rejection::Repeat
-            | Rejection::TooFast
-            | Rejection::TooMany
-            | Rejection::Spam
-            | Rejection::Message => vec![],
+            // A repeat, a blocked message, or a refusal for speed says nothing about the account.
+            _ => vec![],
         }
     }
 
