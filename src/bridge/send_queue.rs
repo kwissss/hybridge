@@ -261,7 +261,7 @@ impl SendQueue {
     }
 
     // The line in flight goes again first, once, and a second refusal fails it.
-    fn short_lived_refusal(&mut self, error: ReactionEmoji) -> Vec<Action> {
+    fn line_refused_for_speed(&mut self, error: ReactionEmoji) -> Vec<Action> {
         let Some(InFlight { mut line, .. }) = self.in_flight.take() else {
             return Vec::new();
         };
@@ -401,17 +401,13 @@ impl Core {
     // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
     // its answer, or else to the last line. A command that went out longer than the answer wait
     // ago got its answer, read or not, so a refusal after a later line is not its.
-    pub(super) fn short_lived_refusal(
-        &mut self,
-        rejection: Rejection,
-        now: Instant,
-    ) -> Vec<Action> {
+    pub(super) fn refused_for_speed(&mut self, rejection: Rejection, now: Instant) -> Vec<Action> {
         let command = (self.runner.went_out())
             .find(|&(_, sent)| now < sent + ANSWER_WAIT || !self.send_queue.sent_after(sent))
             .map(|(command, _)| command);
         let Some(command) = command else {
             let error = self.mark_reaction(Mark::Error);
-            return self.send_queue.short_lived_refusal(error);
+            return self.send_queue.line_refused_for_speed(error);
         };
         match self.runner.retry(command) {
             Some(retry) => {
@@ -420,7 +416,7 @@ impl Core {
             }
             None => {
                 self.send_queue.forget(command);
-                self.in_flight_refused(command, rejection, now)
+                self.in_flight_refused_twice(command, rejection, now)
             }
         }
     }

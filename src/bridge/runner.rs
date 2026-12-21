@@ -414,7 +414,7 @@ impl Core {
 
     // The command's own kind may not read a refusal, such as `g online`, so the refusal fails it
     // here, and no later command takes it.
-    pub(super) fn in_flight_refused(
+    pub(super) fn in_flight_refused_twice(
         &mut self,
         queued: LineId,
         rejection: Rejection,

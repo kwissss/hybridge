@@ -20,9 +20,9 @@ impl Core {
                     return vec![];
                 }
                 if let Some(ChatLine::Rejected(rejection)) = line.chat
-                    && rejection.short_lived()
+                    && rejection.for_speed()
                 {
-                    return self.short_lived_refusal(rejection, now);
+                    return self.refused_for_speed(rejection, now);
                 }
                 if let Some(actions) = self.in_flight_line(&line, now) {
                     return actions;

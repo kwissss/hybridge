@@ -2,7 +2,7 @@
 pub enum Rejection {
     // The account can speak, but Hypixel refuses the same message twice.
     Repeat,
-    // Short-lived refusals of a line that came too soon after the last ones: more than about 8
+    // Refusals for speed of a line that came too soon after the last ones: more than about 8
     // commands in a second, about 20 commands in 3 seconds, or about 10 chat lines in 2.5 seconds.
     TooFast,
     TooMany,
@@ -39,7 +39,7 @@ const REJECTIONS: [(&str, Rejection); 11] = [
 ];
 
 impl Rejection {
-    pub fn short_lived(self) -> bool {
+    pub fn for_speed(self) -> bool {
         matches!(
             self,
             Rejection::TooFast | Rejection::TooMany | Rejection::Spam
