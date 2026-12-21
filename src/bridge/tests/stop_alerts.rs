@@ -13,7 +13,7 @@ fn the_stopping_alert_names_a_failed_part() {
         let text = format!("Hybridge is stopping, because {why}.");
         alert(AlertKind::Stopping, &text, RED)
     };
-    let signal = || alert(AlertKind::Stopping, "Hybridge is stopping.", YELLOW);
+    let signal = || alert(AlertKind::Stopping, "Hybridge is stopping.", RED);
     let reasons = [
         (StopReason::Sigterm, signal()),
         (StopReason::Sigint, signal()),

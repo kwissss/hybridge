@@ -1,6 +1,6 @@
 use std::time::SystemTime;
 
-use super::cards::{RED, YELLOW, alert, unix};
+use super::cards::{RED, alert, unix};
 use super::{Action, AlertKind, StopReason};
 
 // A signal is the usual stop, so only a failure gets a reason. A stalled or stopped core posts
@@ -10,7 +10,7 @@ pub(super) fn stopping(reason: StopReason) -> Action {
         StopReason::Sigterm | StopReason::Sigint => {
             return Action::alert(
                 AlertKind::Stopping,
-                alert("Hybridge is stopping.".into(), YELLOW),
+                alert("Hybridge is stopping.".into(), RED),
             );
         }
         StopReason::Core => "the bridge's main task stopped",
