@@ -9,8 +9,7 @@ pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {} Access\nOfficers {} · Admins {}",
-                core.mark(Mark::PageAccess),
+                "Access\nOfficers {} · Admins {}",
                 core.shown(Key::OfficerRoles),
                 core.shown(Key::AdminRoles),
             )
@@ -20,6 +19,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "access",
         Level::Admin,
+        Mark::PageAccess,
         Blocks::Own(|core, panel, _| {
             let mut parts = Parts::from(vec![
                 Block::Text("## Access\nWho can use officer and admin commands.".into()),
@@ -27,9 +27,9 @@ pub(super) static PAGE: Page = Page {
             ]);
             parts.settings(core.setting_fields(panel, Area::Access));
             parts.push(Block::Section {
-                text: format!(
-                    "{} **Command permissions**\nTurns single commands on or off for a role.",
-                    core.mark(Mark::PagePermissions)
+                text: core.page_title(
+                    Area::Permissions,
+                    "**Command permissions**\nTurns single commands on or off for a role.",
                 ),
                 button: button(
                     panel,

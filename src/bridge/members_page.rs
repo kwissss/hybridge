@@ -18,12 +18,7 @@ use super::{Action, Core, FormField, Mark, PanelResponse, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core, _| {
-            format!(
-                "### {} Member list\nEach member, when they were last seen, and their link",
-                core.mark(Mark::PageMemberList)
-            )
-        },
+        text: |_, _| "Member list\nEach member, when they were last seen, and their link".into(),
         button: "Open",
     }),
     opened: |core, _, now| core.members_opened(now),
@@ -32,7 +27,12 @@ pub(super) static PAGE: Page = Page {
     },
     back: |core, panel| core.card_back(panel),
     needs_member_list: true,
-    ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
+    ..Page::new(
+        "members",
+        Level::Officer,
+        Mark::PageMemberList,
+        Blocks::Own(Core::members_page),
+    )
 };
 
 #[derive(Default)]

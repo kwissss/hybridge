@@ -20,6 +20,7 @@ pub(super) static ROLES: Page = Page {
     ..Page::new(
         "roles",
         Level::Admin,
+        Mark::PageRoleSync,
         Blocks::Own(|core, panel, _| {
             let mut parts = sync_page(
                 core,
@@ -30,9 +31,9 @@ pub(super) static ROLES: Page = Page {
             parts.extend([
                 rank_roles_section(core, panel),
                 Block::Section {
-                    text: format!(
-                        "{} **Nicknames**\nNicknames become Minecraft names.",
-                        core.mark(Mark::PageNicknames)
+                    text: core.page_title(
+                        Area::Nicknames,
+                        "**Nicknames**\nNicknames become Minecraft names.",
                     ),
                     button: button(
                         panel,
@@ -48,9 +49,9 @@ pub(super) static ROLES: Page = Page {
 };
 
 fn rank_roles_section(core: &Core, panel: NonZeroU64) -> Block {
-    let mut text = format!(
-        "{} **Rank roles**\nEach guild rank gets its own role.",
-        core.mark(Mark::PageRankRoles)
+    let mut text = core.page_title(
+        Area::RankRoles,
+        "**Rank roles**\nEach guild rank gets its own role.",
     );
     let closed = core.page_closed(Area::RankRoles);
     if let Some(why) = closed {
@@ -78,6 +79,7 @@ pub(super) static RANK_ROLES: Page = Page {
     ..Page::new(
         "rank_roles",
         Level::Admin,
+        Mark::PageRankRoles,
         Blocks::Own(|core, panel, _| {
             sync_page(
                 core,
@@ -120,8 +122,7 @@ fn roles_summary(core: &Core) -> String {
         format!("{count} of {}", ranks.len())
     };
     format!(
-        "### {} Role sync\nVerified {} · Guild member {} · Join {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
-        core.mark(Mark::PageRoleSync),
+        "Role sync\nVerified {} · Guild member {} · Join {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
         core.shown(Key::VerifiedRole),
         core.shown(Key::GuildMemberRoles),
         core.shown(Key::JoinRoles),

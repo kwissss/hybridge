@@ -10,7 +10,7 @@ use super::panel_view::{Block, Style, page_button};
 use super::role_sync_pages::{sync_page, sync_page_opened};
 use super::setting::{Key, SettingValue};
 use super::sync_runs::RunKind;
-use super::{Action, Core, NamedMember, NicknameRead};
+use super::{Action, Core, Mark, NamedMember, NicknameRead};
 
 pub(super) static PAGE: Page = Page {
     opened: sync_page_opened,
@@ -22,6 +22,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "nicknames",
         Level::Admin,
+        Mark::PageNicknames,
         Blocks::Own(|core, panel, _| core.nicknames_page(panel)),
     )
 };

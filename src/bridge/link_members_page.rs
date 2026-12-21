@@ -14,12 +14,7 @@ use super::{Action, Core, Link, Mark, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core, _| {
-            format!(
-                "### {} Link members\nLink guild members to their Discord accounts",
-                core.mark(Mark::Link)
-            )
-        },
+        text: |_, _| "Link members\nLink guild members to their Discord accounts".into(),
         button: "Open",
     }),
     opened: |core, _, now| core.link_members_opened(now),
@@ -34,6 +29,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "link_members",
         Level::Admin,
+        Mark::Link,
         Blocks::Own(|core, panel, _| Parts::from(core.link_members_page(panel))),
     )
 };
