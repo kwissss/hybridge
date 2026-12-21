@@ -156,6 +156,23 @@ fn only_the_bridge_user_can_read_the_database() {
 }
 
 #[test]
+fn a_database_that_others_can_read_becomes_private() {
+    let folder = Folder::new("restored-mode");
+    drop(Store::open(&folder.database()).unwrap());
+    let mode = |folder: &Folder| {
+        std::fs::metadata(folder.database())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777
+    };
+    std::fs::set_permissions(folder.database(), std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(mode(&folder), 0o644);
+    drop(Store::open(&folder.database()).unwrap());
+    assert_eq!(mode(&folder), 0o600);
+}
+
+#[test]
 fn a_failed_write_reports_its_error_and_keeps_nothing() {
     let folder = Folder::new("no-journal");
     let store = Store::open(&folder.database()).unwrap();
