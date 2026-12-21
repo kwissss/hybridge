@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use super::{Action, Core};
+use super::{Action, Core, sync_reasons};
 
 // The role sync queue between the core and the role worker holds this many jobs. The core sends
 // no more than fit, so it never waits for the queue, and Discord's rate limits, which hold up the
@@ -47,9 +47,9 @@ impl Core {
 }
 
 impl RoleQueue {
-    // A later sync of a member joins the member's waiting sync, with the later sync's roles and
-    // reason winning, as if both ran one after the other. A read reads after the role syncs
-    // before it, so a repeated read moves to the end.
+    // A later sync of a member joins the member's waiting sync, with the later sync's roles
+    // winning, as if both ran one after the other, and with both reasons. A read reads after the
+    // role syncs before it, so a repeated read moves to the end.
     fn wait(&mut self, job: Action) {
         match job {
             Action::SyncRoles {
@@ -112,7 +112,7 @@ impl RoleQueue {
                     *earlier_roles_out_of_reach = roles_out_of_reach;
                 }
                 *earlier_in_run |= in_run;
-                *earlier_reason = reason;
+                sync_reasons::join(earlier_reason, reason);
             }
             read => {
                 self.waiting.retain(|waiting| !same_read(waiting, &read));

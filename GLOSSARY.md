@@ -344,7 +344,7 @@ A record in Discord of one moderation command: who ran it, what it did, and how 
 _Avoid_: Mod log, action log
 
 **Audit log reason**:
-The short plain text that Discord's own audit log shows beside a change that the bot made on the Discord server, such as a synced role or nickname, or a new webhook. The core picks the reason of each role sync, such as "Steve is Officer in the guild" or "Unlinked from Steve". Discord takes at most 512 characters. It is not an audit entry, which the bridge posts itself.
+The short plain text that Discord's own audit log shows beside a change that the bot made on the Discord server, such as a synced role or nickname, or a new webhook. The core picks the reason of each role sync, such as "Steve is Officer in the guild" or "Unlinked from Steve". A sync that joins a waiting sync of the same member adds its reason after the earlier ones, and the earliest give way to stay within the 512 characters that Discord takes. It is not an audit entry, which the bridge posts itself.
 _Avoid_: Audit entry, for this text
 
 **Join request**:
