@@ -14,8 +14,7 @@ pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {} Joining\nAuto-accept {} · Welcome {}",
-                core.mark(Mark::PageJoining),
+                "Joining\nAuto-accept {} · Welcome {}",
                 core.shown(Key::AutoAccept),
                 core.shown(Key::Welcome)
             )
@@ -25,7 +24,12 @@ pub(super) static PAGE: Page = Page {
     control: |core, pressed| {
         Answer::Redraw(core.joining_control(pressed.action, pressed.press, pressed.now))
     },
-    ..Page::new("joining", Level::Officer, Blocks::Own(Core::joining_page))
+    ..Page::new(
+        "joining",
+        Level::Officer,
+        Mark::PageJoining,
+        Blocks::Own(Core::joining_page),
+    )
 };
 
 impl Core {

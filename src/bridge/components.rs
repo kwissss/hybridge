@@ -178,6 +178,11 @@ impl Paging {
         }
     }
 
+    // The pages of these rows, each with its line break.
+    pub(super) fn of_rows(rows: impl IntoIterator<Item = impl AsRef<str>>, page: usize) -> Paging {
+        Paging::new(rows.into_iter().map(|row| row.as_ref().len() + 1), page)
+    }
+
     fn pages(&self) -> usize {
         self.bounds.len() - 1
     }
@@ -253,4 +258,9 @@ pub(super) fn grouped(groups: &[(String, Vec<String>)], used: usize) -> String {
         text.push_str(&format!("\nand {} more.", total - shown));
     }
     text
+}
+
+// The grey line that says why a page that needs the member list can't show it.
+pub(super) fn missing_list_line(why: &str) -> String {
+    format!("-# {why}")
 }

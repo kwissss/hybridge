@@ -10,7 +10,7 @@ use super::panel_view::{Block, Style, page_button};
 use super::role_sync_pages::{sync_page, sync_page_opened};
 use super::setting::{Key, SettingValue};
 use super::sync_runs::RunKind;
-use super::{Action, Core, NamedMember, NicknameRead};
+use super::{Action, Core, Mark, NamedMember, NicknameRead};
 
 pub(super) static PAGE: Page = Page {
     opened: sync_page_opened,
@@ -22,6 +22,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "nicknames",
         Level::Admin,
+        Mark::PageNicknames,
         Blocks::Own(|core, panel, _| core.nicknames_page(panel)),
     )
 };
@@ -216,7 +217,7 @@ impl Core {
 const HEADING: &str = "## Nicknames";
 
 fn preview_paging(renames: &Renames, page: usize) -> Paging {
-    Paging::new(renames.renamed.iter().map(|(_, row)| row.len() + 1), page)
+    Paging::of_rows(renames.renamed.iter().map(|(_, row)| row), page)
 }
 
 fn left_out(renames: &Renames) -> Vec<String> {

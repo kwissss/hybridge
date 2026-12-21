@@ -5,7 +5,7 @@ use super::Press;
 use super::answer_style::thousands;
 use super::cards::unix;
 use super::commands::{Level, valid_player_name};
-use super::components::{MENU_OPTIONS, Paging, Parts};
+use super::components::{MENU_OPTIONS, Paging, Parts, missing_list_line};
 use super::discord_text::OutsideText;
 use super::guild_data::{GuildDataState, old_guild_data_note};
 use super::hypixel_answers::Asked;
@@ -18,12 +18,7 @@ use super::{Action, Core, FormField, Mark, PanelResponse, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core, _| {
-            format!(
-                "### {} Member list\nEach member, when they were last seen, and their link",
-                core.mark(Mark::PageMemberList)
-            )
-        },
+        text: |_, _| "Member list\nEach member, when they were last seen, and their link".into(),
         button: "Open",
     }),
     opened: |core, _, now| core.members_opened(now),
@@ -32,7 +27,12 @@ pub(super) static PAGE: Page = Page {
     },
     back: |core, panel| core.card_back(panel),
     needs_member_list: true,
-    ..Page::new("members", Level::Officer, Blocks::Own(Core::members_page))
+    ..Page::new(
+        "members",
+        Level::Officer,
+        Mark::PageMemberList,
+        Blocks::Own(Core::members_page),
+    )
 };
 
 #[derive(Default)]
@@ -146,7 +146,7 @@ impl Core {
         ];
         if !self.member_list_known() {
             let text = match self.member_list_missing() {
-                Some(why) => format!("-# {why}"),
+                Some(why) => missing_list_line(why),
                 None if self.member_list_reading() => {
                     "-# Reading the member list from Hypixel…".into()
                 }

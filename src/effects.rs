@@ -283,7 +283,7 @@ impl Effects {
                     },
                     async move {
                         let upload = (poster)
-                            .upload_head_emoji(uuid, &name, replaces, current_art.as_deref())
+                            .upload_head_emoji(uuid, &name, replaces, current_art.as_ref())
                             .await;
                         Event::HeadEmojiUploaded { uuid, upload }
                     },

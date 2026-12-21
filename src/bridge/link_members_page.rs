@@ -14,12 +14,7 @@ use super::{Action, Core, Link, Mark, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core, _| {
-            format!(
-                "### {} Link members\nLink guild members to their Discord accounts",
-                core.mark(Mark::Link)
-            )
-        },
+        text: |_, _| "Link members\nLink guild members to their Discord accounts".into(),
         button: "Open",
     }),
     opened: |core, _, now| core.link_members_opened(now),
@@ -34,6 +29,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "link_members",
         Level::Admin,
+        Mark::Link,
         Blocks::Own(|core, panel, _| Parts::from(core.link_members_page(panel))),
     )
 };
@@ -208,7 +204,7 @@ impl Core {
             .filter(|suggestion| !suggestion.candidates.is_empty())
             .count();
         let rows = self.suggestion_rows(&suggestions);
-        let paging = paging(&rows, view.page);
+        let paging = Paging::of_rows(&rows, view.page);
         let mut lines = vec![format!(
             "**{}** · {}",
             members(suggestions.len(), "isn't linked", "aren't linked"),
@@ -293,7 +289,7 @@ impl Core {
             return Vec::new();
         };
         match &view.shows {
-            Shows::List => paging_buttons(&paging(&self.list_rows(view), view.page), panel),
+            Shows::List => paging_buttons(&Paging::of_rows(self.list_rows(view), view.page), panel),
             Shows::Preview { links, .. } => {
                 let mut buttons = paging_buttons(&preview_rows(self, links, view.page).1, panel);
                 let label = format!("Link {}", plural(links.len() as u64, "member"));
@@ -356,7 +352,7 @@ impl Core {
         };
         let paging = match &view.shows {
             Shows::Preview { links, .. } => preview_rows(self, links, view.page).1,
-            _ => paging(&self.list_rows(view), view.page),
+            _ => Paging::of_rows(self.list_rows(view), view.page),
         };
         if let (Some(page), Some(view)) = (paging.turned(action), self.link_view_mut(panel)) {
             view.page = page;
@@ -412,12 +408,8 @@ fn preview_rows(core: &Core, links: &[Link], page: usize) -> (Vec<String>, Pagin
         .iter()
         .map(|link| format!("{} → <@{}>", core.link_name(link), link.discord))
         .collect();
-    let paging = paging(&rows, page);
+    let paging = Paging::of_rows(&rows, page);
     (rows, paging)
-}
-
-fn paging(rows: &[String], page: usize) -> Paging {
-    Paging::new(rows.iter().map(|row| row.len() + 1), page)
 }
 
 // "1 member is", "2 members are".

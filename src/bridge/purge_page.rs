@@ -18,12 +18,7 @@ use super::setting_fields::SettingRows;
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core, _| {
-            format!(
-                "### {} Purge\nKicks members who fail a stay condition",
-                core.mark(Mark::PagePurge)
-            )
-        },
+        text: |_, _| "Purge\nKicks members who fail a stay condition".into(),
         button: "Open",
     }),
     opened: |core, _, now| core.read_guild_data(Asked::BySomebody, now),
@@ -42,6 +37,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "purge",
         Level::Admin,
+        Mark::PagePurge,
         Blocks::Own(|core, panel, _| core.purge_page(panel)),
     )
 };
@@ -204,8 +200,7 @@ fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
 }
 
 fn review_paging(review: &Review) -> Paging {
-    let lengths = review.members.iter().map(|(_, row)| row.len() + 1);
-    Paging::new(lengths, review.page)
+    Paging::of_rows(review.members.iter().map(|(_, row)| row), review.page)
 }
 
 // The members whom the list leaves out for now, and why.

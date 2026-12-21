@@ -9,8 +9,7 @@ pub(super) static CHANNELS: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {} Channels\nGuild {} · Officer {} · Log {} · Notifications {}",
-                core.mark(Mark::PageChannels),
+                "Channels\nGuild {} · Officer {} · Log {} · Notifications {}",
                 core.shown(Key::GuildChannel),
                 core.shown(Key::OfficerChannel),
                 core.shown(Key::LogChannel),
@@ -22,15 +21,19 @@ pub(super) static CHANNELS: Page = Page {
         },
         button: EDIT,
     }),
-    ..Page::new("channels", Level::Admin, Blocks::Settings("## Channels"))
+    ..Page::new(
+        "channels",
+        Level::Admin,
+        Mark::PageChannels,
+        Blocks::Settings("## Channels"),
+    )
 };
 
 pub(super) static LIMITS: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {} Limits\nKicks {} · Mutes {} · Bans {}\nApproval for kicks {} · bans {} · demotions {}",
-                core.mark(Mark::PageLimits),
+                "Limits\nKicks {} · Mutes {} · Bans {}\nApproval for kicks {} · bans {} · demotions {}",
                 core.shown(Key::KickLimit),
                 core.shown(Key::MuteLimit),
                 core.shown(Key::BanLimit),
@@ -41,15 +44,19 @@ pub(super) static LIMITS: Page = Page {
         },
         button: EDIT,
     }),
-    ..Page::new("limits", Level::Admin, Blocks::Settings("## Limits"))
+    ..Page::new(
+        "limits",
+        Level::Admin,
+        Mark::PageLimits,
+        Blocks::Settings("## Limits"),
+    )
 };
 
 pub(super) static MESSAGES: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {} Messages\nPrefix {} · Links {} · Filtered {}",
-                core.mark(Mark::PageMessages),
+                "Messages\nPrefix {} · Links {} · Filtered {}",
                 core.shown(Key::Prefix),
                 core.shown(Key::LinkEncoder),
                 core.shown(Key::FilteredWords),
@@ -60,6 +67,7 @@ pub(super) static MESSAGES: Page = Page {
     ..Page::new(
         "messages",
         Level::Admin,
+        Mark::PageMessages,
         Blocks::Settings("## Messages\nHow chat goes between the game and Discord."),
     )
 };
@@ -68,8 +76,7 @@ pub(super) static CHAT_LOOK: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {} Chat look\nLook {} · Hypixel rank {} · Guild rank {}",
-                core.mark(Mark::PageChatLook),
+                "Chat look\nLook {} · Hypixel rank {} · Guild rank {}",
                 core.shown(Key::ChatLook),
                 core.shown(Key::ChatHypixelRank),
                 core.shown(Key::ChatGuildRank),
@@ -77,15 +84,19 @@ pub(super) static CHAT_LOOK: Page = Page {
         },
         button: EDIT,
     }),
-    ..Page::new("chat_look", Level::Admin, Blocks::Settings("## Chat look"))
+    ..Page::new(
+        "chat_look",
+        Level::Admin,
+        Mark::PageChatLook,
+        Blocks::Settings("## Chat look"),
+    )
 };
 
 pub(super) static NOTIFICATIONS: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {} Guild notifications\nLogins {}",
-                core.mark(Mark::PageNotifications),
+                "Guild notifications\nLogins {}",
                 core.shown(Key::LoginNotices)
             )
         },
@@ -94,6 +105,7 @@ pub(super) static NOTIFICATIONS: Page = Page {
     ..Page::new(
         "notifications",
         Level::Admin,
+        Mark::PageNotifications,
         Blocks::Settings("## Guild notifications\nJoins, leaves, and rank changes from the game."),
     )
 };
@@ -102,8 +114,7 @@ pub(super) static NEWS: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {} Hypixel news\nHypixel status {} · SkyBlock updates {}",
-                core.mark(Mark::PageNews),
+                "Hypixel news\nHypixel status {} · SkyBlock updates {}",
                 core.shown(Key::HypixelStatus),
                 core.shown(Key::SkyBlockUpdates),
             )
@@ -113,6 +124,7 @@ pub(super) static NEWS: Page = Page {
     ..Page::new(
         "news",
         Level::Admin,
+        Mark::PageNews,
         Blocks::Settings("## Hypixel news\nIn guild chat and the guild channel."),
     )
 };

@@ -5,7 +5,7 @@ use reqwest::Client;
 use sha2::{Digest, Sha256};
 use tracing::{Instrument, warn};
 
-use crate::bridge::{PlayerUuid, head};
+use crate::bridge::{Art, PlayerUuid, head};
 use crate::telemetry::{HttpRequest, Outcome};
 
 const HOST: &str = "nmsr.nickac.dev";
@@ -15,9 +15,10 @@ const FRESH: Duration = Duration::from_secs(4 * 3600);
 const WAIT: Duration = Duration::from_secs(2);
 
 // A short hash of an emoji's image, which build.rs takes of each mark in the same way.
-pub fn art(image: &[u8]) -> String {
+pub fn art(image: &[u8]) -> Art {
     let hash = Sha256::digest(image);
-    hash[..8].iter().map(|byte| format!("{byte:02x}")).collect()
+    let hex: String = hash[..8].iter().map(|byte| format!("{byte:02x}")).collect();
+    hex.into()
 }
 
 // The thumbnail of a card.

@@ -89,6 +89,8 @@ pub enum Select {
 pub(super) static OVERVIEW: Page = Page::new(
     "overview",
     Level::Officer,
+    // The overview opens from no section, so its mark never shows.
+    Mark::Blank,
     Blocks::Own(|core, panel, level| core.overview(panel, level).into()),
 );
 
@@ -155,7 +157,7 @@ impl Core {
             }
             Blocks::Topic(heading) => {
                 let mut parts = Parts::from(vec![
-                    Block::Text(heading(self)),
+                    Block::Text(self.page_heading(area, heading)),
                     Block::Divider { big: false },
                 ]);
                 parts.extend(self.sub_page_sections(panel, area, level));

@@ -2,7 +2,7 @@ use super::head_emojis::listed;
 use super::marks::{fresh_core, uploaded, uploads};
 use super::*;
 
-type MarkArt = Vec<(NonZeroU64, String)>;
+type MarkArt = Vec<(NonZeroU64, Art)>;
 
 // A first start uploads every mark. Each mark's ID, and the art that the core keeps for them.
 fn first_start() -> (Vec<(Mark, u64)>, MarkArt) {

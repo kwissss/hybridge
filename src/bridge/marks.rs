@@ -1,189 +1,91 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 
-use super::{Action, Core, HeadEmoji, Part};
+use super::emoji_slots::Room;
+use super::{Action, Art, Core, HeadEmoji, Part};
 
 // The art of each image in assets/emojis, by its name, which build.rs makes.
 include!(concat!(env!("OUT_DIR"), "/emoji_art.rs"));
 
-// An emoji of the app that the bridge uploads at the start, with the Unicode emoji that shows
-// until the upload is done.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Mark {
-    SetupDone,
-    SetupToDo,
+// Each mark's variant, its name, and the Unicode emoji that shows until its upload is done. A
+// head emoji's name is a UUID, so these names never take a head's place.
+macro_rules! marks {
+    ($($mark:ident: $name:literal, $fallback:literal;)*) => {
+        // An emoji of the app that the bridge uploads at the start.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        pub enum Mark {
+            $($mark,)*
+        }
+
+        impl Mark {
+            pub const ALL: [Mark; [$(Mark::$mark),*].len()] = [$(Mark::$mark),*];
+
+            pub const fn name(self) -> &'static str {
+                match self {
+                    $(Mark::$mark => $name,)*
+                }
+            }
+
+            fn fallback(self) -> &'static str {
+                match self {
+                    $(Mark::$mark => $fallback,)*
+                }
+            }
+        }
+    };
+}
+
+marks! {
+    SetupDone: "setup_done", "✅";
+    SetupToDo: "setup_todo", "⬜";
     // The first required step that is not done.
-    SetupNext,
-    Online,
-    Offline,
-    Disconnected,
-    Success,
-    Warning,
-    Error,
-    Banned,
-    Link,
-    JoinRequest,
-    SkyBlockLevel,
-    Joined,
-    Kicked,
-    Left,
+    SetupNext: "setup_next", "⬜";
+    Online: "online", "🟢";
+    Offline: "offline", "⚫";
+    Disconnected: "disconnected", "🔴";
+    Success: "success", "✅";
+    Warning: "warning", "⚠️";
+    Error: "error", "❌";
+    Banned: "banned", "🚫";
+    Link: "link", "🔗";
+    JoinRequest: "request", "📨";
+    SkyBlockLevel: "level", "📈";
+    Joined: "joined", "✅";
+    Kicked: "kicked", "👢";
+    Left: "left", "🚪";
     // The page marks, before the name of each page of the panel, in the color of its topic.
-    PageMembers,
-    PageChat,
-    PageStaff,
-    PageBridge,
-    PageMemberList,
-    PageJoining,
-    PageBans,
-    PagePurge,
-    PageAutoRanks,
-    PageRoleSync,
-    PageRankRoles,
-    PageNicknames,
-    PageAccess,
-    PagePermissions,
-    PageLimits,
-    PageChannels,
-    PageMessages,
-    PageChatLook,
-    PageNotifications,
-    PageMotd,
-    PageNews,
-    PageHypixel,
+    PageMembers: "page_members", "👥";
+    PageChat: "page_chat", "🗨️";
+    PageStaff: "page_staff", "👮";
+    PageBridge: "page_bridge", "🌉";
+    PageMemberList: "page_member_list", "📋";
+    PageJoining: "page_joining", "🚪";
+    PageBans: "page_bans", "🚫";
+    PagePurge: "page_purge", "🧹";
+    PageAutoRanks: "page_auto_ranks", "📈";
+    PageRoleSync: "page_role_sync", "🎭";
+    PageRankRoles: "page_rank_roles", "🏷️";
+    PageNicknames: "page_nicknames", "📛";
+    PageAccess: "page_access", "🛡️";
+    PagePermissions: "page_permissions", "🎚️";
+    PageLimits: "page_limits", "⏱️";
+    PageChannels: "page_channels", "💬";
+    PageMessages: "page_messages", "📨";
+    PageChatLook: "page_chat_look", "🎨";
+    PageNotifications: "page_notifications", "📣";
+    PageMotd: "page_motd", "📝";
+    PageNews: "page_news", "📰";
+    PageHypixel: "page_hypixel", "🔑";
     // A fully transparent emoji, which holds the place of a head emoji that is still on the way.
-    Blank,
+    // A post waits for its head while the app lacks the blank mark, so its fallback never shows.
+    Blank: "blank", "";
 }
 
 impl Mark {
-    pub const ALL: [Mark; 39] = [
-        Mark::SetupDone,
-        Mark::SetupToDo,
-        Mark::SetupNext,
-        Mark::Online,
-        Mark::Offline,
-        Mark::Disconnected,
-        Mark::Success,
-        Mark::Warning,
-        Mark::Error,
-        Mark::Banned,
-        Mark::Link,
-        Mark::JoinRequest,
-        Mark::SkyBlockLevel,
-        Mark::Joined,
-        Mark::Kicked,
-        Mark::Left,
-        Mark::PageMembers,
-        Mark::PageChat,
-        Mark::PageStaff,
-        Mark::PageBridge,
-        Mark::PageMemberList,
-        Mark::PageJoining,
-        Mark::PageBans,
-        Mark::PagePurge,
-        Mark::PageAutoRanks,
-        Mark::PageRoleSync,
-        Mark::PageRankRoles,
-        Mark::PageNicknames,
-        Mark::PageAccess,
-        Mark::PagePermissions,
-        Mark::PageLimits,
-        Mark::PageChannels,
-        Mark::PageMessages,
-        Mark::PageChatLook,
-        Mark::PageNotifications,
-        Mark::PageMotd,
-        Mark::PageNews,
-        Mark::PageHypixel,
-        Mark::Blank,
-    ];
-
-    // A head emoji's name is a UUID, so these names never take a head's place.
-    pub const fn name(self) -> &'static str {
-        match self {
-            Mark::SetupDone => "setup_done",
-            Mark::SetupToDo => "setup_todo",
-            Mark::SetupNext => "setup_next",
-            Mark::Online => "online",
-            Mark::Offline => "offline",
-            Mark::Disconnected => "disconnected",
-            Mark::Success => "success",
-            Mark::Warning => "warning",
-            Mark::Error => "error",
-            Mark::Banned => "banned",
-            Mark::Link => "link",
-            Mark::JoinRequest => "request",
-            Mark::SkyBlockLevel => "level",
-            Mark::Joined => "joined",
-            Mark::Kicked => "kicked",
-            Mark::Left => "left",
-            Mark::PageMembers => "page_members",
-            Mark::PageChat => "page_chat",
-            Mark::PageStaff => "page_staff",
-            Mark::PageBridge => "page_bridge",
-            Mark::PageMemberList => "page_member_list",
-            Mark::PageJoining => "page_joining",
-            Mark::PageBans => "page_bans",
-            Mark::PagePurge => "page_purge",
-            Mark::PageAutoRanks => "page_auto_ranks",
-            Mark::PageRoleSync => "page_role_sync",
-            Mark::PageRankRoles => "page_rank_roles",
-            Mark::PageNicknames => "page_nicknames",
-            Mark::PageAccess => "page_access",
-            Mark::PagePermissions => "page_permissions",
-            Mark::PageLimits => "page_limits",
-            Mark::PageChannels => "page_channels",
-            Mark::PageMessages => "page_messages",
-            Mark::PageChatLook => "page_chat_look",
-            Mark::PageNotifications => "page_notifications",
-            Mark::PageMotd => "page_motd",
-            Mark::PageNews => "page_news",
-            Mark::PageHypixel => "page_hypixel",
-            Mark::Blank => "blank",
-        }
-    }
-
     // Each mark has an image, which the build checks.
     pub fn art(self) -> &'static str {
         let art = EMOJI_ART.iter().find(|(name, _)| *name == self.name());
         art.map_or("", |(_, art)| art)
-    }
-
-    fn fallback(self) -> &'static str {
-        match self {
-            Mark::SetupDone | Mark::Success | Mark::Joined => "✅",
-            Mark::SetupToDo | Mark::SetupNext => "⬜",
-            Mark::Online => "🟢",
-            Mark::Offline => "⚫",
-            Mark::Disconnected => "🔴",
-            Mark::Warning => "⚠️",
-            Mark::Error => "❌",
-            Mark::Banned | Mark::PageBans => "🚫",
-            Mark::Link => "🔗",
-            Mark::JoinRequest | Mark::PageMessages => "📨",
-            Mark::SkyBlockLevel | Mark::PageAutoRanks => "📈",
-            Mark::Kicked => "👢",
-            Mark::Left | Mark::PageJoining => "🚪",
-            Mark::PageMembers => "👥",
-            Mark::PageChat => "🗨️",
-            Mark::PageStaff => "👮",
-            Mark::PageBridge => "🌉",
-            Mark::PageMemberList => "📋",
-            Mark::PagePurge => "🧹",
-            Mark::PageRoleSync => "🎭",
-            Mark::PageRankRoles => "🏷️",
-            Mark::PageNicknames => "📛",
-            Mark::PageAccess => "🛡️",
-            Mark::PagePermissions => "🎚️",
-            Mark::PageLimits => "⏱️",
-            Mark::PageChannels => "💬",
-            Mark::PageChatLook => "🎨",
-            Mark::PageNotifications => "📣",
-            Mark::PageMotd => "📝",
-            Mark::PageNews => "📰",
-            Mark::PageHypixel => "🔑",
-            // A post waits for its head while the app lacks the blank mark, so this never shows.
-            Mark::Blank => "",
-        }
     }
 }
 
@@ -197,11 +99,11 @@ pub enum ReactionEmoji {
 pub(super) struct Marks {
     ids: HashMap<Mark, NonZeroU64>,
     // The kept art of the uploaded marks, by the emoji's ID.
-    art: HashMap<NonZeroU64, String>,
+    art: HashMap<NonZeroU64, Art>,
 }
 
 impl Marks {
-    pub(super) fn new(art: Vec<(NonZeroU64, String)>) -> Self {
+    pub(super) fn new(art: Vec<(NonZeroU64, Art)>) -> Self {
         Self {
             ids: HashMap::new(),
             art: art.into_iter().collect(),
@@ -222,7 +124,7 @@ impl Core {
             let found = emojis.iter().find(|emoji| emoji.name == mark.name());
             let art = found.and_then(|emoji| self.marks.art.get(&emoji.id));
             match found {
-                Some(emoji) if art.is_some_and(|art| art == mark.art()) => {
+                Some(emoji) if art.is_some_and(|art| art.as_str() == mark.art()) => {
                     self.marks.ids.insert(mark, emoji.id);
                 }
                 // Art from an older version, or art that the bridge does not know, goes, and the
@@ -234,10 +136,14 @@ impl Core {
                         replaces: Some(emoji.id),
                     });
                 }
-                None => actions.extend(
-                    self.room_for_mark()
-                        .map(|replaces| Action::UploadMark { mark, replaces }),
-                ),
+                None => {
+                    let replaces = match self.room_for_mark() {
+                        Room::Free => None,
+                        Room::Replacing(head) => Some(head),
+                        Room::Full => continue,
+                    };
+                    actions.push(Action::UploadMark { mark, replaces });
+                }
             }
         }
         actions
@@ -249,10 +155,10 @@ impl Core {
             return Vec::new();
         };
         self.marks.ids.insert(mark, id);
-        let mut art: Vec<(NonZeroU64, String)> = (self.marks.ids.iter())
+        let mut art: Vec<(NonZeroU64, Art)> = (self.marks.ids.iter())
             .map(|(mark, id)| (*id, mark.art().into()))
             .collect();
-        art.sort_unstable();
+        art.sort_unstable_by_key(|(id, _)| *id);
         vec![Action::Save(Part::MarkArt(art))]
     }
 

@@ -4,7 +4,7 @@ use std::time::Instant;
 use super::commands::Level;
 use super::components::Parts;
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
-use super::panel_view::{Block, PanelButton, Style, button};
+use super::panel_view::{Block, Style, button};
 use super::setting::Key;
 use super::settings_pages::EDIT;
 use super::{Action, Core, Mark};
@@ -19,6 +19,7 @@ pub(super) static ROLES: Page = Page {
     ..Page::new(
         "roles",
         Level::Admin,
+        Mark::PageRoleSync,
         Blocks::Own(|core, panel, _| {
             let mut parts = sync_page(
                 core,
@@ -29,9 +30,9 @@ pub(super) static ROLES: Page = Page {
             parts.extend([
                 rank_roles_section(core, panel),
                 Block::Section {
-                    text: format!(
-                        "{} **Nicknames**\nNicknames become Minecraft names.",
-                        core.mark(Mark::PageNicknames)
+                    text: core.with_page_mark(
+                        Area::Nicknames,
+                        "**Nicknames**\nNicknames become Minecraft names.",
                     ),
                     button: button(
                         panel,
@@ -47,26 +48,15 @@ pub(super) static ROLES: Page = Page {
 };
 
 fn rank_roles_section(core: &Core, panel: NonZeroU64) -> Block {
-    let mut text = format!(
-        "{} **Rank roles**\nEach guild rank gets its own role.",
-        core.mark(Mark::PageRankRoles)
-    );
-    let closed = core.page_closed(Area::RankRoles);
-    if let Some(why) = closed {
-        text.push_str(&format!("\n-# {why}"));
-    }
-    Block::Section {
-        text,
-        button: PanelButton {
-            disabled: closed.is_some(),
-            ..button(
-                panel,
-                Control::Area(Area::RankRoles),
-                EDIT,
-                Style::Secondary,
-            )
-        },
-    }
+    core.section_opening(
+        panel,
+        Area::RankRoles,
+        core.with_page_mark(
+            Area::RankRoles,
+            "**Rank roles**\nEach guild rank gets its own role.",
+        ),
+        EDIT,
+    )
 }
 
 pub(super) static RANK_ROLES: Page = Page {
@@ -76,6 +66,7 @@ pub(super) static RANK_ROLES: Page = Page {
     ..Page::new(
         "rank_roles",
         Level::Admin,
+        Mark::PageRankRoles,
         Blocks::Own(|core, panel, _| {
             sync_page(
                 core,
@@ -118,8 +109,7 @@ fn roles_summary(core: &Core) -> String {
         format!("{count} of {}", ranks.len())
     };
     format!(
-        "### {} Role sync\nVerified {} · Guild member {} · Join {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
-        core.mark(Mark::PageRoleSync),
+        "Role sync\nVerified {} · Guild member {} · Join {} · Ranks {rank_count}\nNicknames {} · Auto-link {}",
         core.shown(Key::VerifiedRole),
         core.shown(Key::GuildMemberRoles),
         core.shown(Key::JoinRoles),
