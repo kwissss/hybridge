@@ -1,6 +1,6 @@
 services:
   hybridge:
-    image: ghcr.io/kwissss/hybridge:0.1
+    image: ghcr.io/kwissss/hybridge:0.1@sha256:89dc4494c88dd2e2d29c071f627e5f7593e8814833f95a343193392ba922c8bf
     restart: unless-stopped
     # The stop waits for the offline notice, the queued writes, and the telemetry flush, up
     # to 32 seconds, and Docker kills the process after 10 seconds by default.

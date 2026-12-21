@@ -9,7 +9,7 @@ image:
   # -- Container image repository.
   repository: ghcr.io/kwissss/hybridge
   # -- Image tag; empty uses the chart appVersion.
-  tag: ""
+  tag: "@sha256:89dc4494c88dd2e2d29c071f627e5f7593e8814833f95a343193392ba922c8bf"
   # -- Image digest; overrides tag. OCI packages pin the released image digest.
   digest: ""
   # -- Container image pull policy.
