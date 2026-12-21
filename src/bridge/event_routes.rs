@@ -1,9 +1,10 @@
 use std::time::Instant;
 
 use super::cards::{RED, YELLOW, alert, login_prompt};
-use super::chat_line::{ChatLine, ClassifiedLine, Rejection};
+use super::chat_line::{ChatLine, ClassifiedLine};
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
+use super::rejections::Rejection;
 use super::stops;
 use super::{Action, AlertKind, Card, ChatText, Core, Event, Mark, OFFLINE, Response, commands};
 
