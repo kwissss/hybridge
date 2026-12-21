@@ -7,21 +7,23 @@ use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, ChatPost, Event, Fetched, HeadUpload, Interaction, MemberSearch, MessageRef,
-    PanelResponse, Post, Relayed, Response, ServerMemberRead, Side,
+    Action, AlertKind, Card, ChatPost, Event, Fetched, HeadUpload, MemberSearch, MessageRef,
+    PanelResponse, Post, Relayed, RelayedLines, Response, ServerMemberRead, Side,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
 use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
+use crate::heads::Head;
 use crate::instruments::{Instruments, Queue};
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
 use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
 
+mod edits;
 mod queue;
 
-use queue::Owed;
+use queue::{Ahead, Owed};
 pub use queue::{PostJob, spawn_queue};
 
 pub struct Effects {
@@ -66,51 +68,15 @@ impl Effects {
         self.queue(job(self.poster.clone())).await
     }
 
-    // An interaction's first answer goes out at once on its own task, because Discord drops it
-    // after 3 seconds, and a slow one must not hold up the core loop. Each later edit with the
-    // interaction's token waits in the queue of edits behind the first answer.
-    fn answer(
-        &self,
-        first: impl Future<Output = ()> + Send + 'static,
-        then: impl Future<Output = ()> + Send + 'static,
-    ) {
-        let answered = tokio::spawn(first.in_current_span());
-        self.edit(async move {
-            let _ = answered.await;
-            then.await;
-        });
-    }
-
-    fn update(&self, interaction: Interaction, edit: impl Future<Output = ()> + Send + 'static) {
-        let poster = self.poster.clone();
-        // Discord shows no loading state for a deferred update, so the message keeps its old
-        // content until the edit.
-        self.answer(
-            async move { poster.respond(interaction, Response::Unchanged).await },
-            edit,
-        );
-    }
-
-    // Discord applies overlapping requests in any order. So an answer that replaces a message
-    // carries the new content only while no edit waits or runs, and later edits wait behind it in
-    // the queue of edits. Otherwise it is a deferred update and its content waits in the queue of
-    // edits, so the edits of one message keep their order. Only the core loop adds edits, so none
-    // comes in between the check and the answer.
-    fn edits_pending(&self) -> bool {
-        self.pending_edits.load(Ordering::Acquire) > 0
-    }
-
-    fn edit(&self, job: impl Future<Output = ()> + Send + 'static) {
-        self.pending_edits.fetch_add(1, Ordering::Relaxed);
-        // A lost or dropped job drops its guard too.
-        let pending = PendingEdit(self.pending_edits.clone());
-        let job = async move {
-            job.await;
-            drop(pending);
-        };
-        if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
-            telemetry::warn_failed!("the queue of interaction edits is full", "an edit is lost");
-            self.instruments.dropped(Queue::Edits);
+    // The head downloads from the moment its post enters the queue, so the queue does not wait for
+    // the head service behind the posts ahead.
+    fn head(&self, card: Option<&Card>) -> impl Future<Output = Head> + Send + use<> {
+        let drawing = card.map(|card| Ahead::start(self.poster.head(card)));
+        async move {
+            match drawing {
+                Some(drawing) => drawing.take().await.unwrap_or(Head::Missing),
+                None => Head::Missing,
+            }
         }
     }
 
@@ -176,16 +142,18 @@ impl Effects {
                 relayed,
             }) => {
                 let instruments = self.instruments.clone();
+                let head = self.head(card_of(&lines));
                 self.post(|poster| async move {
-                    if let Sent::Posted(_) = poster.post_lines(channel, &lines).await {
+                    if let Sent::Posted(_) = poster.post_lines(channel, &lines, head.await).await {
                         count_relayed(&instruments, relayed);
                     }
                 })
                 .await;
             }
             Action::PostCard { channel, card } => {
+                let head = self.head(Some(&card));
                 self.post(|poster| async move {
-                    poster.post_card(channel, &card).await;
+                    poster.post_card(channel, &card, head.await).await;
                 })
                 .await;
             }
@@ -194,8 +162,11 @@ impl Effects {
                 message,
                 card,
             } => {
-                self.post(|poster| async move { poster.reply(channel, message, &card).await })
-                    .await;
+                let head = self.head(Some(&card));
+                self.post(|poster| async move {
+                    poster.reply(channel, message, &card, head.await).await
+                })
+                .await;
             }
             Action::SendInGame(text) => self.to_game(ToMinecraft::Send(Traced::current(text))),
             // The posts must not wait for the lookup. The lock of the webhooks keeps a post to the
@@ -255,8 +226,9 @@ impl Effects {
                     _ => warn!(alert, "alert"),
                 }
                 if let Some(channel) = channel {
+                    let head = self.head(Some(&card));
                     self.post(|poster| async move {
-                        poster.post_card(channel, &card).await;
+                        poster.post_card(channel, &card, head.await).await;
                     })
                     .await;
                 }
@@ -265,13 +237,18 @@ impl Effects {
             Action::Post { tag, post } => {
                 let owed = Owed::new(self.priority.clone(), Event::Posted { tag, message: None });
                 let instruments = self.instruments.clone();
+                let head = self.head(match &post {
+                    Post::Chat(chat) => card_of(&chat.lines),
+                    Post::Card { card, .. } | Post::Dm { card, .. } => Some(card),
+                });
                 self.post(|poster| async move {
+                    let head = head.await;
                     let message = match post {
                         Post::Chat(ChatPost {
                             channel,
                             lines,
                             relayed,
-                        }) => match poster.post_lines(channel, &lines).await {
+                        }) => match poster.post_lines(channel, &lines, head).await {
                             Sent::Posted(message) => {
                                 count_relayed(&instruments, relayed);
                                 Some(MessageRef { channel, message })
@@ -280,10 +257,12 @@ impl Effects {
                             Sent::Failed => None,
                         },
                         Post::Card { channel, card } => poster
-                            .post_card(channel, &card)
+                            .post_card(channel, &card, head)
                             .await
                             .map(|message| MessageRef { channel, message }),
-                        Post::Dm { member, card } => poster.direct_message(member, &card).await,
+                        Post::Dm { member, card } => {
+                            poster.direct_message(member, &card, head).await
+                        }
                     };
                     owed.pay(Some(Event::Posted { tag, message }));
                 })
@@ -326,8 +305,9 @@ impl Effects {
                     .await;
             }
             Action::DirectMessage { member, card } => {
+                let head = self.head(Some(&card));
                 self.post(|poster| async move {
-                    poster.direct_message(member, &card).await;
+                    poster.direct_message(member, &card, head.await).await;
                 })
                 .await;
             }
@@ -336,8 +316,11 @@ impl Effects {
                 card,
                 enabled,
             } => {
-                self.post(|poster| async move { poster.edit_card(message, &card, enabled).await })
-                    .await;
+                let head = self.head(Some(&card));
+                self.post(|poster| async move {
+                    poster.edit_card(message, &card, enabled, head.await).await
+                })
+                .await;
             }
             Action::Save(part) => {
                 let _ = self
@@ -410,8 +393,9 @@ impl Effects {
             Action::Audit { channel, card } => {
                 info!(text = card.sections.join("\n"), "audit entry");
                 if let Some(channel) = channel {
+                    let head = self.head(Some(&card));
                     self.post(|poster| async move {
-                        poster.post_card(channel, &card).await;
+                        poster.post_card(channel, &card, head.await).await;
                     })
                     .await;
                 }
@@ -470,11 +454,11 @@ impl Effects {
     }
 }
 
-struct PendingEdit(Arc<AtomicUsize>);
-
-impl Drop for PendingEdit {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::Release);
+// A post as the player has no head file, so only the card look draws one.
+fn card_of(lines: &RelayedLines) -> Option<&Card> {
+    match lines {
+        RelayedLines::Card(card) => Some(card),
+        _ => None,
     }
 }
 

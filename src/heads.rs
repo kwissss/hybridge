@@ -29,6 +29,7 @@ pub enum Head {
     Missing,
 }
 
+#[derive(Clone)]
 pub struct Heads {
     client: Client,
     // None when the temp directory cannot be written, such as under a read-only root
