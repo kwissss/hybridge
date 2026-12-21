@@ -55,7 +55,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: `scripts/rank-text.py` in `mise run lint`, the `hk` pre-commit hook, CI
 - A Discord client keeps twilight's rate limiter, and the code holds no Discord rate limit
   - Check: judgment
-- No request goes to Discord that Discord would refuse, and a refused request is not tried again with the same target
+- No request goes to Discord that Discord would refuse, and a refused request does not go again for each event
   - Check: judgment
 - A time shown on Discord uses a Discord timestamp (`<t:…>`)
   - Check: judgment
