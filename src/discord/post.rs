@@ -158,7 +158,7 @@ impl Poster {
         }
     }
 
-    // Owns what it needs, so the download can start before the post's turn in the queue.
+    // The future owns what it needs, so it can run on a task of its own.
     pub fn head(&self, card: &Card) -> impl Future<Output = Head> + Send + use<> {
         let heads = self.heads.clone();
         let head = match &card.head {

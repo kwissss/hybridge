@@ -68,8 +68,6 @@ impl Effects {
         self.queue(job(self.poster.clone())).await
     }
 
-    // The head downloads from the moment its post enters the queue, so the queue does not wait for
-    // the head service behind the posts ahead.
     fn head(&self, card: Option<&Card>) -> impl Future<Output = Head> + Send + use<> {
         let drawing = card.map(|card| Ahead::start(self.poster.head(card)));
         async move {
