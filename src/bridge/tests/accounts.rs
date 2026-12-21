@@ -105,6 +105,9 @@ fn a_wrong_old_or_discord_written_code_links_nothing() {
             .iter()
             .any(|action| matches!(action, Action::Save(Part::Links(_))))
     );
+    assert!(
+        sends_over_time(&mut core, wrong, now).contains(&gc("That link code is wrong or expired.")),
+    );
     let later = now + Duration::from_secs(600);
     let expired = core.handle(
         line(&format!("Guild > [VIP] Alex [Member]: !link {code}")),
@@ -115,8 +118,9 @@ fn a_wrong_old_or_discord_written_code_links_nothing() {
             .iter()
             .any(|action| matches!(action, Action::Save(Part::Links(_))))
     );
+    let found = core.handle(auto_links::mojang("Alex"), later);
     assert!(
-        sends_over_time(&mut core, expired, later)
+        sends_over_time(&mut core, found, later)
             .contains(&gc("That link code is wrong or expired.")),
     );
 }

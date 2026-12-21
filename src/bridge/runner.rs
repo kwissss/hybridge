@@ -16,6 +16,7 @@ use super::{Action, Core};
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
 const STOPPED: &str = "The bridge stopped before Hypixel answered.";
+const TOOK_TOO_LONG: &str = "The bridge took too long to send it. Try again.";
 
 // A guild command in flight that waits for one reply to its game line, such as a kick, a boop,
 // or a MOTD step. It knows how it reads Hypixel's reply, the guild permission that a refusal
@@ -166,8 +167,8 @@ impl Work {
         matches!(self, Work::Read { .. })
     }
 
-    // Whether a long outage fails the entry while its line waits. A read that only feeds the
-    // bridge waits for the connection instead.
+    // Whether the entry fails once its line waited too long. A read that only feeds the bridge
+    // waits for the connection instead.
     fn asked(&self) -> bool {
         match self {
             Work::Command { .. } => true,
@@ -254,10 +255,12 @@ impl Runner {
     }
 
     // The guild commands and the reads that someone waits for, whose lines did not go out.
-    fn unsent_asked(&mut self) -> VecDeque<Entry> {
+    fn unsent_asked(&mut self, lines: &[LineId]) -> VecDeque<Entry> {
         let (unsent, rest) = std::mem::take(&mut self.entries)
             .into_iter()
-            .partition(|entry| entry.sent.is_none() && entry.work.asked());
+            .partition(|entry| {
+                entry.sent.is_none() && entry.work.asked() && lines.contains(&entry.queued)
+            });
         self.entries = rest;
         unsent
     }
@@ -384,14 +387,19 @@ impl Core {
         self.fail_in_flight(entries, STOPPED, now)
     }
 
-    // After an outage longer than a planned reconnect, a command that still waits could run
-    // hours later, when its officer gave up or did it by hand. A command that went out gets its
-    // own timeout.
-    pub(super) fn in_flight_disconnected(&mut self, now: Instant) -> Vec<Action> {
+    // A command whose line waited too long could run when its officer gave up or did it by hand.
+    // A command that went out gets its own timeout.
+    pub(super) fn in_flight_late(&mut self, now: Instant) -> Vec<Action> {
+        let late = self.send_queue.late(now);
+        let reason = if self.connections.minecraft() {
+            TOOK_TOO_LONG
+        } else {
+            NOT_CONNECTED
+        };
         let mut actions = Vec::new();
-        for entry in self.runner.unsent_asked() {
+        for entry in self.runner.unsent_asked(&late) {
             self.send_queue.remove(entry.queued);
-            actions.extend(entry.work.fail_unsent(self, NOT_CONNECTED, now));
+            actions.extend(entry.work.fail_unsent(self, reason, now));
         }
         actions
     }

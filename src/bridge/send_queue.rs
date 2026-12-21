@@ -18,6 +18,10 @@ const ANSWER_WAIT: Duration = Duration::from_secs(3);
 const SLOWED_INTERVAL: Duration = Duration::from_secs(2);
 const SLOWED_FOR: Duration = Duration::from_secs(60);
 
+// Guild chat is instant messaging, so a chat line or a guild command that someone waits for
+// never goes after this long in the queue.
+const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
+
 struct Line {
     id: LineId,
     // What the line is, for the trace of its send, such as `gc` or `g kick`.
@@ -34,6 +38,19 @@ struct Line {
     queued: Option<Instant>,
     // Hypixel refused it as too fast once, so a second refusal fails it.
     retried: bool,
+}
+
+impl Line {
+    fn late(&self, now: Instant) -> bool {
+        self.queued
+            .is_some_and(|queued| now.duration_since(queued) >= LINE_AGE_LIMIT)
+    }
+}
+
+fn is_chat(kind: &str) -> bool {
+    [Chat::Guild, Chat::Officer]
+        .map(Chat::chat_prefix)
+        .contains(&kind)
 }
 
 // The last send, which an echo or a rejection belongs to. After a chat line, the next line
@@ -198,6 +215,30 @@ impl SendQueue {
         self.drop_message(in_flight.line.origin, error)
     }
 
+    pub(super) fn late(&self, now: Instant) -> Vec<LineId> {
+        let late = self.lines.iter().filter(|line| line.late(now));
+        late.map(|line| line.id).collect()
+    }
+
+    // The parts of a message were queued together, so they are late together.
+    pub(super) fn drop_late_chat(&mut self, now: Instant, error: ReactionEmoji) -> Vec<Action> {
+        let mut unsent: Vec<MessageRef> = Vec::new();
+        self.lines.retain(|line| {
+            let late = is_chat(line.kind) && line.late(now);
+            if late
+                && let Some(origin) = line.origin
+                && !unsent.contains(&origin)
+            {
+                unsent.push(origin);
+            }
+            !late
+        });
+        unsent
+            .into_iter()
+            .flat_map(|origin| self.reject(origin, error))
+            .collect()
+    }
+
     pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
         if self
             .last_send
@@ -212,8 +253,7 @@ impl SendQueue {
         let line = self.lines.pop_front()?;
         self.last_send = Some(now);
         // Hypixel shows only a chat line back. The runner waits for the answer of a guild command.
-        let chat = [Chat::Guild, Chat::Officer].map(Chat::chat_prefix);
-        let answer_due = chat.contains(&line.kind).then_some(now + ANSWER_WAIT);
+        let answer_due = is_chat(line.kind).then_some(now + ANSWER_WAIT);
         let text = line.text.clone();
         let mut reactions = Vec::new();
         if let Some(origin) = line.origin
@@ -386,6 +426,8 @@ impl Core {
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {
         let error = self.mark_reaction(Mark::Error);
         let mut actions = self.send_queue.unanswered(now, error);
+        actions.extend(self.in_flight_late(now));
+        actions.extend(self.send_queue.drop_late_chat(now, error));
         if !self.connections.minecraft() {
             return actions;
         }
