@@ -1,5 +1,6 @@
+use std::num::NonZeroU64;
+
 use tracing::warn;
-use twilight_http::Client;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionChoice, CommandOptionChoiceValue, CommandOptionType,
     CommandType,
@@ -8,20 +9,39 @@ use twilight_model::application::interaction::application_command::{
     CommandDataOption, CommandOptionValue,
 };
 use twilight_model::id::Id;
-use twilight_model::id::marker::{ApplicationMarker, GuildMarker};
 
 use super::http::send;
+use super::post::Poster;
+use super::retries::{Failure, failure, retried};
 use crate::bridge::{Argument, CONFIG, Definition, Kind, all_commands, config_areas};
+
+impl Poster {
+    // Commands for one server appear at once, unlike global commands. False when the call
+    // failed and Discord did not refuse it, so a later call can work.
+    pub async fn set_commands(&self, server: NonZeroU64, shown: bool) -> bool {
+        let Some(application) = self.application.id().await else {
+            return false;
+        };
+        let commands = &if shown { commands() } else { Vec::new() };
+        let client = &self.client.interaction(application);
+        let set = retried(|| async move {
+            let request = client.set_guild_commands(Id::from(server), commands);
+            send(&self.client, request).await
+        })
+        .await;
+        let Err(err) = set else {
+            return true;
+        };
+        warn!(error = %err, shown, "cannot set the slash commands");
+        failure(&err) == Failure::Refused
+    }
+}
 
 #[expect(
     deprecated,
     reason = "twilight's Command still has the deprecated dm_permission field, and a literal must set it"
 )]
-pub async fn register_commands(
-    client: &Client,
-    application_id: Id<ApplicationMarker>,
-    guild: Id<GuildMarker>,
-) {
+fn commands() -> Vec<Command> {
     let command = |name: &str, description: &str, options: Vec<CommandOption>| Command {
         application_id: None,
         contexts: None,
@@ -73,16 +93,7 @@ pub async fn register_commands(
         "Open the panel for the guild and the settings",
         vec![area],
     ));
-    let result = send(
-        client,
-        client
-            .interaction(application_id)
-            .set_guild_commands(guild, &commands),
-    )
-    .await;
-    if let Err(err) = result {
-        warn!(error = %err, "cannot register the slash commands");
-    }
+    commands
 }
 
 fn arguments_of(definition: &Definition) -> Vec<CommandOption> {

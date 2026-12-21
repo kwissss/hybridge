@@ -46,6 +46,14 @@ pub(super) struct DiscordAccess {
     pub(super) servers: HashMap<NonZeroU64, BotAccess>,
     // Where /config was first used.
     pub(super) pinned: Option<NonZeroU64>,
+    // The slash commands that each server got or lost since the start.
+    pub(super) commands: HashMap<NonZeroU64, Placed>,
+}
+
+// The commands that the last call set on a server, and whether that call failed.
+pub(super) struct Placed {
+    shown: bool,
+    failed: bool,
 }
 
 impl DiscordAccess {
@@ -53,6 +61,7 @@ impl DiscordAccess {
         Self {
             servers: HashMap::new(),
             pinned,
+            commands: HashMap::new(),
         }
     }
 
@@ -192,6 +201,45 @@ impl Core {
         actions
     }
 
+    // Only the bridge's server takes the slash commands, but before it is known, any server can
+    // run the first /config. A server gets them or loses them once for each change.
+    pub(super) fn place_commands(&mut self) -> Vec<Action> {
+        let bridge = self.bridge_server();
+        let mut servers: Vec<_> = self.discord_access.servers.keys().copied().collect();
+        servers.sort();
+        let commands = &mut self.discord_access.commands;
+        servers
+            .into_iter()
+            .filter_map(|server| {
+                let shown = bridge.is_none_or(|bridge| bridge == server);
+                if commands
+                    .get(&server)
+                    .is_some_and(|placed| placed.shown == shown)
+                {
+                    return None;
+                }
+                commands.insert(
+                    server,
+                    Placed {
+                        shown,
+                        failed: false,
+                    },
+                );
+                Some(Action::SetCommands { server, shown })
+            })
+            .collect()
+    }
+
+    // Another call at once would likely fail the same way, so the next access of the server
+    // tries again. A refusal sends nothing, so the same call waits for a restart or a move.
+    pub(super) fn commands_failed(&mut self, server: NonZeroU64, shown: bool) {
+        if let Some(placed) = self.discord_access.commands.get_mut(&server)
+            && placed.shown == shown
+        {
+            placed.failed = true;
+        }
+    }
+
     // A disabled feature starts once the bot may do what it needs.
     pub(super) fn bot_access(
         &mut self,
@@ -202,6 +250,10 @@ impl Core {
         let able = self.able();
         let above = self.bot_reach().synced_roles_out_of_reach();
         self.discord_access.servers.insert(server, access);
+        let commands = &mut self.discord_access.commands;
+        if commands.get(&server).is_some_and(|placed| placed.failed) {
+            commands.remove(&server);
+        }
         let mut actions = self.start_able(able, now);
         actions.extend(self.send_kept_removals());
         actions.extend(self.sync_roles_below_bot(&above));

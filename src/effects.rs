@@ -178,6 +178,19 @@ impl Effects {
                     async move { poster.prepare_webhook(channel).await }.in_current_span(),
                 );
             }
+            // Discord applies overlapping requests in any order, and the last set of one server
+            // must win, so they go through the post queue. A lost job counts as a failed call.
+            Action::SetCommands { server, shown } => {
+                let owed = Owed::new(
+                    self.priority.clone(),
+                    Event::CommandsFailed { server, shown },
+                );
+                self.post(|poster| async move {
+                    let done = poster.set_commands(server, shown).await;
+                    owed.pay((!done).then_some(Event::CommandsFailed { server, shown }));
+                })
+                .await;
+            }
             // A full queue holds a /logout already, so a second adds nothing.
             Action::Logout => {
                 let _ = self.logout.try_send(());

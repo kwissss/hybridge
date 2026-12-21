@@ -189,10 +189,16 @@ fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
     assert_eq!(without_saves(core.handle(Event::Tick, now)), []);
     assert_eq!(
         untagged(core.handle(sign_up_access(true), now)),
-        [untagged_post(Post::Card {
-            channel: id(SIGN_UP_CHANNEL),
-            card: sign_up(EMPTY, "Nobody is waiting."),
-        })]
+        [
+            untagged_post(Post::Card {
+                channel: id(SIGN_UP_CHANNEL),
+                card: sign_up(EMPTY, "Nobody is waiting."),
+            }),
+            Action::SetCommands {
+                server: SERVER,
+                shown: true
+            },
+        ]
     );
     assert_eq!(core.handle(sign_up_access(true), now), []);
     let mut core = core_from(open_waitlist());
@@ -204,7 +210,13 @@ fn no_sign_up_message_goes_to_a_channel_the_bot_cannot_post_in() {
     let mut core = core_from(settings().with_waitlist_channel(Some(id(SIGN_UP_CHANNEL))));
     let now = Instant::now();
     core.handle(Event::Tick, now);
-    assert_eq!(core.handle(sign_up_access(false), now), []);
+    assert_eq!(
+        core.handle(sign_up_access(false), now),
+        [Action::SetCommands {
+            server: SERVER,
+            shown: true
+        }]
+    );
 }
 
 pub(super) fn sign_up_access(can_post: bool) -> Event {

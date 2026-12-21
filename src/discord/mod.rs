@@ -1,5 +1,6 @@
 pub mod application;
 mod card;
+mod gateway_close;
 mod http;
 pub mod members;
 pub mod panel;
@@ -16,12 +17,11 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
-use tracing::{Instrument, debug, error, info, info_span, warn};
+use tracing::{debug, error, info, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_gateway::{
     Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
 };
-use twilight_http::Client;
 use twilight_model::application::interaction::modal::ModalInteractionComponent;
 use twilight_model::application::interaction::{
     Interaction as DiscordInteraction, InteractionData, InteractionType,
@@ -31,7 +31,7 @@ use twilight_model::channel::message::component::Component;
 use twilight_model::channel::message::{MessageFlags, MessageType};
 use twilight_model::guild::PartialMember;
 use twilight_model::id::Id;
-use twilight_model::id::marker::{GuildMarker, UserMarker};
+use twilight_model::id::marker::{ChannelMarker, GuildMarker, UserMarker};
 use twilight_model::user::User;
 
 use crate::bridge::{
@@ -40,11 +40,12 @@ use crate::bridge::{
 };
 use crate::instruments::{Instruments, Queue};
 use crate::telemetry::Linked;
-use slash_commands::{arguments, focused, register_commands};
+use application::Application;
+use slash_commands::{arguments, focused};
 
 pub async fn run_gateway(
     token: String,
-    client: Arc<Client>,
+    application: Arc<Application>,
     events: mpsc::Sender<Event>,
     priority: Linked<Event>,
     instruments: Instruments,
@@ -73,7 +74,7 @@ pub async fn run_gateway(
         | EventTypeFlags::ROLE_DELETE
         | EventTypeFlags::INTERACTION_CREATE;
     let mut own_id = None;
-    let mut application_id = None;
+    let mut last_close = None;
     while let Some(item) = shard.next_event(wanted).await {
         if let Ok(GatewayEvent::InteractionCreate(interaction)) = &item {
             log_interaction(interaction);
@@ -92,23 +93,8 @@ pub async fn run_gateway(
         let event = match item {
             Ok(GatewayEvent::Ready(ready)) => {
                 own_id = Some(ready.user.id);
-                application_id = Some(ready.application.id);
+                application.seed(ready.application.id);
                 let _ = priority.send(Event::Connected(Side::Discord));
-                continue;
-            }
-            // Commands for one server appear at once, unlike global commands. The shard must
-            // keep polling to hold its connection, so the call runs in its own task.
-            Ok(GatewayEvent::GuildCreate(server)) => {
-                if let Some(application_id) = application_id {
-                    let (client, server) = (client.clone(), server.id());
-                    let registering = info_span!("register_commands");
-                    tokio::spawn(
-                        async move {
-                            register_commands(&client, application_id, server).await;
-                        }
-                        .instrument(registering),
-                    );
-                }
                 continue;
             }
             // A server that an outage makes unavailable is still the bot's.
@@ -165,8 +151,11 @@ pub async fn run_gateway(
                 continue;
             }
             Ok(GatewayEvent::GatewayClose(frame)) => {
-                let (code, reason) = frame.map_or((None, None), |f| (Some(f.code), Some(f.reason)));
+                let (code, reason) = frame
+                    .as_ref()
+                    .map_or((None, None), |f| (Some(f.code), Some(&f.reason)));
                 info!(?code, ?reason, "Discord closed the gateway connection");
+                last_close = frame;
                 let _ = priority.send(Event::Disconnected(Side::Discord));
                 continue;
             }
@@ -189,7 +178,7 @@ pub async fn run_gateway(
         };
         forward(&events, event, &instruments);
     }
-    error!("the Discord gateway closed for good, check the Discord token");
+    error!("{}", gateway_close::fatal_close(last_close.as_ref()));
     let _ = priority.send(Event::Disconnected(Side::Discord));
     // A restart would meet the same refusal, such as a wrong token, so the process stays up
     // and keeps the rest of the bridge running.
@@ -242,7 +231,7 @@ fn forward(events: &mpsc::Sender<Event>, event: Event, instruments: &Instruments
     }
 }
 
-fn discord_message(
+pub(super) fn discord_message(
     message: Message,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
@@ -261,15 +250,14 @@ fn discord_message(
         let role = cache.role(id)?;
         Some((id.get(), role.resource().name.clone()))
     });
-    // A message lists no channel mentions, so every channel of the server gets a name.
-    let channel_ids = message
-        .guild_id
-        .and_then(|guild| cache.guild_channels(guild))
-        .map(|ids| ids.iter().copied().collect::<Vec<_>>())
-        .unwrap_or_default();
-    let channels = channel_ids.into_iter().filter_map(|id| {
-        let name = cache.channel(id)?.name.clone()?;
-        Some((id.get(), name))
+    // A message lists no channel mentions, so the names come from the <#id> tokens.
+    let channels = message.content.split("<#").skip(1).filter_map(|rest| {
+        let id = Id::<ChannelMarker>::new_checked(rest.split_once('>')?.0.parse().ok()?)?;
+        let channel = cache.channel(id)?;
+        if channel.guild_id != message.guild_id {
+            return None;
+        }
+        Some((id.get(), channel.name.clone()?))
     });
     let names = MentionNames {
         users: users.collect(),
@@ -453,6 +441,8 @@ fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> D
 
 #[cfg(test)]
 mod interaction_tests;
+#[cfg(test)]
+mod message_tests;
 #[cfg(test)]
 mod render_tests;
 #[cfg(test)]

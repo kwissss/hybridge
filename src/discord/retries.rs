@@ -36,7 +36,7 @@ where
     }
 }
 
-fn failure(err: &Error) -> Failure {
+pub(super) fn failure(err: &Error) -> Failure {
     match err.kind() {
         ErrorType::RequestTimedOut => Failure::TimedOut,
         ErrorType::RequestError => Failure::Unreached,
@@ -45,9 +45,9 @@ fn failure(err: &Error) -> Failure {
     }
 }
 
-// The wait before the next try after these failed tries, or None when the request fails. Each
-// retried request is a POST, and one that timed out may have reached Discord, so a retry can post
-// it twice. twilight has no `enforce_nonce` to stop that, so a timeout gets one more try only.
+// The wait before the next try after these failed tries, or None when the request fails. A
+// retried POST that timed out may have reached Discord, so a retry can post it twice. twilight
+// has no `enforce_nonce` to stop that, so a timeout gets one more try only.
 pub(super) fn wait_after(failures: &[Failure]) -> Option<Duration> {
     let (last, earlier) = failures.split_last()?;
     let passes = matches!(
