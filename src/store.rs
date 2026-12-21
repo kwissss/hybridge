@@ -365,6 +365,13 @@ pub struct ReadError {
     err: rusqlite::Error,
 }
 
+impl ReadError {
+    // The error alone, for a caller that retries and so cannot tell the admin to start again.
+    pub fn cause(&self) -> &rusqlite::Error {
+        &self.err
+    }
+}
+
 impl std::fmt::Display for ReadError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
