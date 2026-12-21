@@ -317,9 +317,9 @@ impl Runner {
         self.entries.insert(unsent, entry);
     }
 
-    pub(super) fn oldest_sent(&self) -> Option<LineId> {
-        let oldest = self.entries.iter().find(|entry| entry.sent.is_some());
-        oldest.map(|entry| entry.queued)
+    // Oldest first, with the time that each line went out.
+    pub(super) fn went_out(&self) -> impl Iterator<Item = (LineId, Instant)> {
+        (self.entries.iter()).filter_map(|entry| Some((entry.queued, entry.sent?)))
     }
 
     fn take(&mut self, queued: LineId) -> Option<Entry> {

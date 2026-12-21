@@ -195,3 +195,34 @@ fn an_online_read_refused_for_speed_twice_fails_at_once_and_leaves_the_next_comm
         "{answered:?}"
     );
 }
+
+// Hypixel answers a line within the answer wait, so a command that went out longer ago got its
+// reply, read or not, and a refusal for speed belongs to the chat line after it.
+#[test]
+fn a_refusal_long_after_an_unanswered_command_sends_the_chat_line_again() {
+    let (mut core, now) = settled_core();
+    let at = |ms| now + Duration::from_millis(ms);
+    let one = NonZeroU64::new(1).unwrap();
+    let unmute = || Action::SendInGame("g unmute Steve".into());
+    let steps = [
+        (officer_slash("unmute", &["Steve"], "t1"), 0, vec![unmute()]),
+        (discord_with_id(1, "hi"), 4000, vec![gc("Alice: hi")]),
+        (red(TOO_FAST), 4100, vec![]),
+        (Event::Tick, 4600, vec![gc("Alice: hi")]),
+    ];
+    let mut actions = Vec::new();
+    for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
+        let handled = core.handle(event, at(ms));
+        let sent: Vec<&Action> = (handled.iter())
+            .filter(|action| matches!(action, Action::SendInGame(_)))
+            .collect();
+        assert_eq!(sent, expected.iter().collect::<Vec<_>>(), "step {step}");
+        actions.extend(handled);
+    }
+    actions.extend(core.handle(echo("Alice: hi"), at(4700)));
+    assert!(!actions.contains(&rejected(one)), "{actions:?}");
+    assert!(
+        actions.contains(&Action::RelayedToGame(Chat::Guild)),
+        "{actions:?}"
+    );
+}

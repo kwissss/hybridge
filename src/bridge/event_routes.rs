@@ -21,9 +21,8 @@ impl Core {
                 }
                 if let Some(ChatLine::Rejected(rejection)) = line.chat
                     && rejection.short_lived()
-                    && let Some(actions) = self.short_lived_refusal(rejection, now)
                 {
-                    return actions;
+                    return self.short_lived_refusal(rejection, now);
                 }
                 if let Some(actions) = self.in_flight_line(&line, now) {
                     return actions;

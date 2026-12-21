@@ -266,15 +266,21 @@ impl SendQueue {
         Some(sent)
     }
 
-    // The line in flight goes again first, once.
-    fn short_lived_refusal(&mut self) -> bool {
-        let Some(InFlight { mut line, .. }) = self.in_flight.take_if(|sent| !sent.line.retried)
-        else {
-            return false;
+    fn sent_after(&self, at: Instant) -> bool {
+        self.last_send.is_some_and(|last| last > at)
+    }
+
+    // The line in flight goes again first, once, and a second refusal fails it.
+    fn short_lived_refusal(&mut self, error: ReactionEmoji) -> Vec<Action> {
+        let Some(InFlight { mut line, .. }) = self.in_flight.take() else {
+            return Vec::new();
         };
+        if line.retried {
+            return self.drop_message(line.origin, error);
+        }
         line.retried = true;
         self.lines.push_front(line);
-        true
+        Vec::new()
     }
 
     // The runner keeps a guild command's line, which goes again first.
@@ -407,23 +413,28 @@ impl Core {
     }
 
     // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
-    // its answer, or else to the last line. None when it fails the last line as a rejection.
+    // its answer, or else to the last line. A command that went out longer than the answer wait
+    // ago got its answer, read or not, so a refusal after a later line is not its.
     pub(super) fn short_lived_refusal(
         &mut self,
         rejection: Rejection,
         now: Instant,
-    ) -> Option<Vec<Action>> {
-        let Some(command) = self.runner.oldest_sent() else {
-            return self.send_queue.short_lived_refusal().then(Vec::new);
+    ) -> Vec<Action> {
+        let command = (self.runner.went_out())
+            .find(|&(_, sent)| now < sent + ANSWER_WAIT || !self.send_queue.sent_after(sent))
+            .map(|(command, _)| command);
+        let Some(command) = command else {
+            let error = self.mark_reaction(Mark::Error);
+            return self.send_queue.short_lived_refusal(error);
         };
         match self.runner.retry(command) {
             Some(retry) => {
                 self.send_queue.retry_command(command, retry);
-                Some(Vec::new())
+                Vec::new()
             }
             None => {
                 self.send_queue.forget(command);
-                Some(self.in_flight_refused(command, rejection, now))
+                self.in_flight_refused(command, rejection, now)
             }
         }
     }
