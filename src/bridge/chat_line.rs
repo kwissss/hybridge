@@ -33,6 +33,8 @@ pub enum ListLine {
 pub enum Rejection {
     // The account can speak, but Hypixel refuses the same message twice.
     Repeat,
+    // A short-lived refusal of a line that came too soon after the last ones.
+    TooFast,
     Message,
     Muted,
     OutsideGuild,
@@ -45,7 +47,7 @@ const REJECTIONS: [(&str, Rejection); 9] = [
     ("You cannot say the same message twice!", Rejection::Repeat),
     ("Advertising is against the rules.", Rejection::Message),
     ("We blocked your comment \"", Rejection::Message),
-    ("You are sending commands too fast!", Rejection::Message),
+    ("You are sending commands too fast!", Rejection::TooFast),
     (
         "You don't have access to the officer chat!",
         Rejection::Message,

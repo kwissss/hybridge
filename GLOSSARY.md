@@ -221,7 +221,7 @@ _Avoid_: Settings log
 ## Delivery and status
 
 **Send queue**:
-The Discord messages that wait, in order, to go into the game from the bridge account. After a line in guild chat or officer chat, the next line waits until Hypixel shows the line back or rejects it, for at most 3 seconds. A Discord message whose line gets neither answer, or whose line was on its way when the connection to Hypixel was lost, fails as a rejected one does: it gets the error mark, and its later parts never go.
+The Discord messages that wait, in order, to go into the game from the bridge account. After a line in guild chat or officer chat, the next line waits until Hypixel shows the line back or rejects it, for at most 3 seconds. A Discord message whose line gets neither answer, or whose line was on its way when the connection to Hypixel was lost, fails as a rejected one does: it gets the error mark, and its later parts never go. A line that Hypixel refuses as too fast goes again first, once, and a second refusal fails it. After such a refusal, the lines go 2 seconds apart for a minute instead of 1.
 _Avoid_: Outbox, buffer
 
 **Echo**:
@@ -237,7 +237,7 @@ The place where an answer of Hypixel starts or ends, which Hypixel shows with a 
 _Avoid_: Frame line, separator
 
 **Guild command in flight**:
-A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. A guild read takes a framed answer. Every other one takes one reply, which also takes its usual way, as the other lines do. The runner keeps its game line, and its kind knows how it reads the reply, the guild permission that a refusal shows the bridge account's rank lacks, and what its outcome feeds, such as an officer's reply, an audit entry, the purge, an offer, the MOTD save, or a boop. The outcome comes once: answered, failed, refused for a permission, or no answer after 10 seconds. In the code, such a kind is a `GuildCommand`, and the `Runner` keeps all the commands in flight. A kind that a command's guild entry describes is an entry command.
+A guild command that the bridge account sent, such as a kick or `/g online`, while the bridge waits for Hypixel's answer. Hypixel answers in order, so a line goes to the first command in flight that takes it. A guild read takes a framed answer. Every other one takes one reply, which also takes its usual way, as the other lines do. The runner keeps its game line, and its kind knows how it reads the reply, the guild permission that a refusal shows the bridge account's rank lacks, and what its outcome feeds, such as an officer's reply, an audit entry, the purge, an offer, the MOTD save, or a boop. The outcome comes once: answered, failed, refused for a permission, or no answer after 10 seconds. A refusal as too fast sends the game line again once before it fails the command. In the code, such a kind is a `GuildCommand`, and the `Runner` keeps all the commands in flight. A kind that a command's guild entry describes is an entry command.
 _Avoid_: Waiter, pending command
 
 **Entry command**:

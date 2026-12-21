@@ -192,24 +192,3 @@ fn hypixels_refusals_come_back_to_the_officer() {
         );
     }
 }
-
-#[test]
-fn a_line_that_rejects_any_send_also_rejects_the_command() {
-    let (mut core, now) = settled_core();
-    core.handle(officer_slash("unmute", &["Steve"], "t1"), now);
-    let rejection = "You are sending commands too fast!";
-    assert_eq!(
-        core.handle(line(rejection), now)[..2],
-        [
-            result(slash_interaction("t1"), "Unmute", rejection, RED),
-            entry_at(
-                "Unmute",
-                rejection,
-                RED,
-                None,
-                &[("Player", "Steve"), ("By", "<@7>")],
-                3
-            ),
-        ]
-    );
-}

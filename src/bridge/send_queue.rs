@@ -14,6 +14,10 @@ const WAITING: &str = "⏳";
 // answer at all.
 const ANSWER_WAIT: Duration = Duration::from_secs(3);
 
+// After Hypixel refuses a line as too fast, the lines go further apart for a while.
+const SLOWED_INTERVAL: Duration = Duration::from_secs(2);
+const SLOWED_FOR: Duration = Duration::from_secs(60);
+
 struct Line {
     id: LineId,
     // What the line is, for the trace of its send, such as `gc` or `g kick`.
@@ -28,6 +32,8 @@ struct Line {
     relayed: Option<Chat>,
     // The time of the event that queued the line.
     queued: Option<Instant>,
+    // Hypixel refused it as too fast once, so a second refusal fails it.
+    retried: bool,
 }
 
 // The last send, which an echo or a rejection belongs to. After a chat line, the next line
@@ -59,6 +65,7 @@ pub(super) struct LineId(u64);
 pub(super) struct SendQueue {
     lines: VecDeque<Line>,
     last_send: Option<Instant>,
+    slowed_until: Option<Instant>,
     in_flight: Option<InFlight>,
     waiting: HashSet<MessageRef>,
     just_queued: Option<MessageRef>,
@@ -97,6 +104,7 @@ impl SendQueue {
             reply,
             relayed: None,
             queued: self.event,
+            retried: false,
         });
         id
     }
@@ -128,6 +136,7 @@ impl SendQueue {
                 reply: false,
                 relayed: last_part.then_some(chat),
                 queued: self.event,
+                retried: false,
             });
         }
         self.just_queued = Some(origin);
@@ -145,6 +154,7 @@ impl SendQueue {
             reply: false,
             relayed: None,
             queued: self.event,
+            retried: false,
         });
         id
     }
@@ -191,7 +201,7 @@ impl SendQueue {
     pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
         if self
             .last_send
-            .is_some_and(|last| now.duration_since(last) < SEND_INTERVAL)
+            .is_some_and(|last| now.duration_since(last) < self.interval(now))
             || self
                 .in_flight
                 .as_ref()
@@ -220,6 +230,27 @@ impl SendQueue {
         };
         self.in_flight = Some(InFlight { line, answer_due });
         Some(sent)
+    }
+
+    fn interval(&self, now: Instant) -> Duration {
+        if self.slowed_until.is_some_and(|until| now < until) {
+            SLOWED_INTERVAL
+        } else {
+            SEND_INTERVAL
+        }
+    }
+
+    // The line in flight goes again first, once, unless the refusal belongs to an older guild
+    // command.
+    fn too_fast(&mut self, oldest_command: Option<LineId>, now: Instant) -> Option<LineId> {
+        self.slowed_until = Some(now + SLOWED_FOR);
+        let InFlight { mut line, .. } = self.in_flight.take_if(|sent| {
+            !sent.line.retried && oldest_command.is_none_or(|id| id == sent.line.id)
+        })?;
+        line.retried = true;
+        let id = line.id;
+        self.lines.push_front(line);
+        Some(id)
     }
 
     // A message that is still queued after a send waits visibly.
@@ -339,6 +370,17 @@ impl Core {
             text,
         };
         self.post_line(channel, line, None, now)
+    }
+
+    // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
+    // its answer, or else to the last line. False when that line went twice already.
+    pub(super) fn retry_too_fast(&mut self, now: Instant) -> bool {
+        let oldest_command = self.runner.oldest_sent();
+        let Some(id) = self.send_queue.too_fast(oldest_command, now) else {
+            return false;
+        };
+        self.runner.resend(id);
+        true
     }
 
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {

@@ -46,16 +46,32 @@ fn each_refusal_of_a_boop_answers_in_plain_words() {
             "You cannot message this player.",
             "alex takes no messages, so a boop cannot reach them.",
         ),
-        (
-            "too fast",
-            "You are sending commands too fast! Please slow down.",
-            "Hypixel got commands too fast. Try again in a few seconds.",
-        ),
         ("booped", BOOPED, "Booped Alex."),
     ];
     for (label, answer, reply) in cases {
         assert_eq!(boop_answer(answer), [gc(reply)], "{label}");
     }
+}
+
+// Hypixel's limit is short-lived, so the boop goes again once first.
+#[test]
+fn a_boop_refused_as_too_fast_twice_answers_in_plain_words() {
+    let (mut core, now) = settled_core_with(knows_steve());
+    core.handle(line("Guild > [VIP] Steve [Member]: !boop alex"), now);
+    let too_fast = "You are sending commands too fast! Please slow down.";
+    assert_eq!(sends(core.handle(line(too_fast), now)), []);
+    let later = now + Duration::from_secs(2);
+    assert_eq!(
+        sends(core.handle(Event::Tick, later)),
+        [Action::SendInGame("boop alex".into())]
+    );
+    let actions = core.handle(line(too_fast), later);
+    assert_eq!(
+        sends_over_time(&mut core, actions, later),
+        [gc(
+            "Hypixel got commands too fast. Try again in a few seconds."
+        )]
+    );
 }
 
 pub(super) fn slash_boop(player: &str) -> Event {
