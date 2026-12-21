@@ -1,16 +1,12 @@
-use rusqlite::OptionalExtension;
-use tracing::warn;
-
-use super::Store;
+use super::{ReadError, Store};
 
 impl Store {
-    pub fn microsoft_token(&self) -> Option<String> {
-        self.connection()
-            .query_row("SELECT token FROM microsoft_token", [], |row| row.get(0))
-            .optional()
-            .inspect_err(|err| warn!(error = %err, "cannot read the Microsoft token"))
-            .ok()
-            .flatten()
+    pub fn microsoft_token(&self) -> Result<Option<String>, ReadError> {
+        self.single(
+            "the Microsoft token",
+            "SELECT token FROM microsoft_token",
+            |row| row.get(0),
+        )
     }
 
     pub fn save_microsoft_token(&self, token: &str) {
