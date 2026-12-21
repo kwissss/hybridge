@@ -26,7 +26,7 @@ use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
-    AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, HeadUpload, Mark, MessageRef,
+    Art, AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, HeadUpload, Mark, MessageRef,
     PlayerUuid, ReactionEmoji, RelayedLines,
 };
 use crate::heads::{Head, Heads, art};
@@ -351,7 +351,7 @@ impl Poster {
         uuid: PlayerUuid,
         name: &str,
         replaces: Option<NonZeroU64>,
-        current_art: Option<&str>,
+        current_art: Option<&Art>,
     ) -> HeadUpload {
         let Some(application) = self.application.id().await else {
             return HeadUpload::Failed;
@@ -360,7 +360,7 @@ impl Poster {
             return HeadUpload::Failed;
         };
         let art = art(&image);
-        if current_art == Some(art.as_str()) {
+        if current_art == Some(&art) {
             return HeadUpload::Same;
         }
         self.delete_emoji(application, replaces).await;

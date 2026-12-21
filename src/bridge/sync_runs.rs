@@ -17,6 +17,35 @@ pub(super) enum RunKind {
     Roles,
 }
 
+// The words of a run's audit entry, summary, and progress.
+struct RunWords {
+    title: &'static str,
+    // Before the members whom the run synced.
+    synced: &'static str,
+    // What a member whom the run did not reach keeps.
+    kept: &'static str,
+    progress: &'static str,
+}
+
+impl RunKind {
+    fn words(self) -> RunWords {
+        match self {
+            RunKind::Nicknames => RunWords {
+                title: "Nickname sync",
+                synced: "Renamed",
+                kept: "nickname",
+                progress: "Renaming members…",
+            },
+            RunKind::Roles => RunWords {
+                title: "Role sync",
+                synced: "Synced the roles of",
+                kept: "roles",
+                progress: "Syncing roles…",
+            },
+        }
+    }
+}
+
 // The role sync or the nickname sync of many linked members, one member at a time, so a Stop
 // leaves the rest as they are until the next sync. Members by Discord ID.
 pub(super) struct SyncRun {
@@ -225,10 +254,7 @@ impl Core {
         } else {
             YELLOW
         };
-        let title = match run.kind {
-            RunKind::Nicknames => "Nickname sync",
-            RunKind::Roles => "Role sync",
-        };
+        let title = run.kind.words().title;
         let summary = self.sync_summary(run);
         actions.push(Action::audit(Card::entry(
             color,
@@ -243,10 +269,8 @@ impl Core {
 
     fn sync_summary(&self, run: &SyncRun) -> String {
         let members = plural(run.done as u64, "member");
-        let mut first = match run.kind {
-            RunKind::Nicknames => format!("Renamed {members}."),
-            RunKind::Roles => format!("Synced the roles of {members}."),
-        };
+        let words = run.kind.words();
+        let mut first = format!("{} {members}.", words.synced);
         if run.stopped {
             first = format!("Stopped. {first}");
         }
@@ -268,10 +292,7 @@ impl Core {
             ));
         }
         if run.not_reached > 0 {
-            let old = match run.kind {
-                RunKind::Nicknames => "nickname",
-                RunKind::Roles => "roles",
-            };
+            let old = words.kept;
             let keep = if run.not_reached == 1 {
                 "keeps"
             } else {
@@ -314,10 +335,8 @@ impl Core {
             return vec![Block::Text(format!("Stopping after **{name}**…"))];
         }
         let done = run.done + run.failed.len();
-        let text = match run.kind {
-            RunKind::Nicknames => format!("Renaming members… {done} of {} done.", run.total),
-            RunKind::Roles => format!("Syncing roles… {done} of {} done.", run.total),
-        };
+        let progress = run.kind.words().progress;
+        let text = format!("{progress} {done} of {} done.", run.total);
         vec![
             Block::Text(text),
             Block::Buttons(vec![page_button(

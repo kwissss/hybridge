@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use rusqlite::params;
 
 use super::{ReadError, Store, discord_id, sql_id, time, unix};
-use crate::bridge::HeadArt;
+use crate::bridge::{Art, HeadArt};
 
 impl Store {
     pub(super) fn mark_art(&self) -> Result<Vec<(NonZeroU64, String)>, ReadError> {
@@ -36,7 +36,8 @@ impl Store {
             "SELECT emoji, art, checked FROM head_art ORDER BY emoji",
             [],
             |row| {
-                let (art, checked) = (row.get(1)?, time(row.get(2)?));
+                let art: String = row.get(1)?;
+                let (art, checked) = (Art::from(art), time(row.get(2)?));
                 Ok(discord_id(row.get(0)?).map(|emoji| HeadArt {
                     emoji,
                     art,
@@ -52,7 +53,11 @@ impl Store {
             let mut insert = transaction
                 .prepare("INSERT INTO head_art (emoji, art, checked) VALUES (?1, ?2, ?3)")?;
             for head in heads {
-                insert.execute(params![sql_id(head.emoji), head.art, unix(head.checked)])?;
+                insert.execute(params![
+                    sql_id(head.emoji),
+                    head.art.as_str(),
+                    unix(head.checked)
+                ])?;
             }
             Ok(())
         })

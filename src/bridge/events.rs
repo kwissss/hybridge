@@ -3,8 +3,8 @@ use std::num::NonZeroU64;
 
 use super::link_suggestions::ServerMemberRead;
 use super::{
-    BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload, Link, Mark,
-    MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji, StopReason,
+    Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload, Link,
+    Mark, MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji, StopReason,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -448,7 +448,7 @@ pub enum Action {
         uuid: PlayerUuid,
         name: String,
         replaces: Option<NonZeroU64>,
-        current_art: Option<String>,
+        current_art: Option<Art>,
     },
     DeleteEmoji {
         emoji: NonZeroU64,
