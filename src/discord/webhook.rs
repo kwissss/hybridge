@@ -6,14 +6,14 @@ use std::sync::atomic::Ordering::Relaxed;
 
 use tokio::sync::Mutex;
 use twilight_http::Client;
-use twilight_http::error::{Error, ErrorType};
+use twilight_http::error::Error;
 use twilight_http::request::AuditLogReason;
 use twilight_model::channel::message::component::Component;
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
-use super::http::send;
+use super::http::{send, status};
 use super::retries::retried;
 use crate::bridge::AsPlayer;
 use crate::telemetry;
@@ -44,13 +44,6 @@ pub struct Webhooks {
     client: Arc<Client>,
     // The lock also keeps two posts from making two webhooks in one channel.
     known: Mutex<HashMap<NonZeroU64, Webhook>>,
-}
-
-fn status(err: &Error) -> Option<u16> {
-    match err.kind() {
-        ErrorType::Response { status, .. } => Some(status.get()),
-        _ => None,
-    }
 }
 
 impl Webhooks {

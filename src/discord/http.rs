@@ -9,6 +9,13 @@ use crate::telemetry::{HttpRequest, Outcome};
 
 const HOST: &str = "discord.com";
 
+pub fn status(err: &Error) -> Option<u16> {
+    match err.kind() {
+        ErrorType::Response { status, .. } => Some(status.get()),
+        _ => None,
+    }
+}
+
 // A builder's own IntoFuture does the same two steps, without the record.
 pub async fn send<T: Unpin, R>(client: &Client, request: R) -> Result<Response<T>, Error>
 where

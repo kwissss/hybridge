@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use super::http::send;
+use super::http::{send, status};
 use crate::bridge::{Event, MemberRoles, NamedMember, NicknameRead, ROLE_QUEUE, SyncOutcome};
 use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::{Mutex, mpsc};
@@ -118,7 +118,9 @@ impl RoleSyncer {
             )
             .await;
             match result {
-                Err(err) if refused(&err) => {
+                // Discord refuses to rename the server owner and a member whose highest role is
+                // above the bot's.
+                Err(err) if status(&err) == Some(403) => {
                     info!(error = %err, "Discord refuses to rename a member, so nickname sync skips them");
                     return SyncOutcome::NicknameRefused;
                 }
@@ -236,12 +238,6 @@ pub fn changes<'a>(
         nickname: nickname.filter(|_| !name_kept),
         name_kept,
     }
-}
-
-// Discord answers 403 for the server owner and for a member whose highest role is above the
-// bot's.
-fn refused(err: &Error) -> bool {
-    matches!(err.kind(), ErrorType::Response { status, .. } if status.get() == 403)
 }
 
 // Discord's code for a member who is not on the server.

@@ -12,7 +12,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
 use super::application::Application;
-use super::http::{send, send_counted};
+use super::http::{send, send_counted, status};
 use super::panel_components::{components, form_data, panel_data, text};
 use crate::bridge::{
     BotAccess, ChannelPermission, Event, Interaction, Panel, PanelResponse, component_count,
@@ -157,13 +157,6 @@ pub enum Dm {
     Failed,
 }
 
-fn status(err: &twilight_http::Error) -> Option<u16> {
-    match err.kind() {
-        twilight_http::error::ErrorType::Response { status, .. } => Some(status.get()),
-        _ => None,
-    }
-}
-
 // Panels need no heads, so they get a poster of their own.
 pub struct PanelPoster {
     client: Arc<Client>,
@@ -259,8 +252,7 @@ impl PanelPoster {
             Ok(()) => Dm::Sent,
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot send a DM");
-                let status = err.downcast_ref::<twilight_http::Error>().and_then(status);
-                if status == Some(403) {
+                if err.downcast_ref::<twilight_http::Error>().and_then(status) == Some(403) {
                     Dm::Refused
                 } else {
                     Dm::Failed
