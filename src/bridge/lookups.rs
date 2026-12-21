@@ -31,7 +31,8 @@ pub(super) enum Answer {
     Profile(PlayerUuid, Result<Option<Profile>, String>),
     // None when the Hypixel profile names no Discord account.
     DiscordName(PlayerUuid, Result<Option<String>, String>),
-    Guild(Result<ApiGuild, String>),
+    // None when the player is in no guild.
+    Guild(Result<Option<ApiGuild>, String>),
 }
 
 // A player's data on their selected SkyBlock profile.
@@ -91,7 +92,7 @@ impl Question {
                     .ok_or(text);
                 Answer::DiscordName(uuid, named)
             }
-            Question::Guild(_) => Answer::Guild(guild_of(body).ok_or(text)),
+            Question::Guild(_) => Answer::Guild(guild_of(body).map_err(|()| text)),
         }
     }
 }
@@ -214,7 +215,7 @@ impl Lookups {
                 PROFILES_TTL,
                 !matches!(profiles_of(&response.body, *uuid), Profiles::NotAList),
             ),
-            Fetch::Guild(_) => (GUILD_TTL, guild_of(&response.body).is_some()),
+            Fetch::Guild(_) => (GUILD_TTL, guild_of(&response.body).is_ok()),
             // A member may have just set their Discord name in the game.
             // The player directory takes Mojang's answers.
             Fetch::Player(_)
