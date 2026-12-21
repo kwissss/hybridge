@@ -283,7 +283,7 @@ An event that Hybridge handles, such as a chat line or a slash command, starts a
 
 The two bridge account metrics have no value until Hypixel shows how the account stands, the last line metric has none until the first line from the game, and the rate limit metric has none until the first request to Hypixel. In a path, IDs, tokens, and emoji are replaced, for example `/channels/{id}/messages`, so each metric has few series. Over OTLP, the metric names use dots, such as `hybridge.connected`.
 
-On Kubernetes, `monitoring.prometheusRule.enabled` in the Helm chart adds alerts for a connection that stays lost for 10 minutes, failed database writes, and a bridge account that is muted or outside a guild.
+On Kubernetes, `monitoring.prometheusRule.enabled` in the Helm chart adds alerts for a connection that stays lost for 10 minutes, failed database writes, lost jobs in a full queue, a connection to Minecraft without a line from the game for 7 hours, and a bridge account that is muted or outside a guild.
 
 ## Releases
 
