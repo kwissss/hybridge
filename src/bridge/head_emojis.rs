@@ -3,9 +3,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::blank_marks::BlankMarked;
-use super::head_names::{emoji_name, head_of};
+use super::emoji_slots::Room;
+use super::head_names::{HeadName, emoji_name, head_of};
 use super::{
-    Action, Card, CardHead, ChatPost, Core, Part, PlayerUuid, Post, RelayedLines, Response,
+    Action, Art, Card, CardHead, ChatPost, Core, Part, PlayerUuid, Post, RelayedLines, Response,
 };
 
 // Between a head emoji and the bold name after it.
@@ -31,14 +32,14 @@ pub struct HeadEmoji {
 #[derive(Debug, Clone, PartialEq)]
 pub struct HeadArt {
     pub emoji: NonZeroU64,
-    pub art: String,
+    pub art: Art,
     pub checked: SystemTime,
 }
 
 // The answer to Action::UploadHeadEmoji.
 #[derive(Debug, Clone, PartialEq)]
 pub enum HeadUpload {
-    Uploaded { emoji: NonZeroU64, art: String },
+    Uploaded { emoji: NonZeroU64, art: Art },
     // The face has the art of the player's head emoji, so nothing was uploaded.
     Same,
     Failed,
@@ -73,9 +74,9 @@ pub(super) struct Emoji {
     pub(super) id: NonZeroU64,
     // None for a head that no card showed in this run, which goes first when the limit is near.
     pub(super) used: Option<Instant>,
-    second_name: bool,
+    name: HeadName,
     // None for an emoji whose art the bridge does not know.
-    art: Option<String>,
+    art: Option<Art>,
     checked: SystemTime,
 }
 
@@ -133,7 +134,7 @@ impl Core {
         let mut listed = Listed::default();
         let mut actions = Vec::new();
         for emoji in emojis {
-            let Some((uuid, second_name)) = head_of(&emoji.name) else {
+            let Some((uuid, name)) = head_of(&emoji.name) else {
                 listed.others += 1;
                 continue;
             };
@@ -141,7 +142,7 @@ impl Core {
             let head = Emoji {
                 id: emoji.id,
                 used: None,
-                second_name,
+                name,
                 checked: art
                     .as_ref()
                     .map_or_else(|| made(emoji.id), |art| art.checked),
@@ -186,7 +187,7 @@ impl Core {
             (HeadUpload::Uploaded { emoji, art }, Some(old)) => {
                 actions.push(Action::DeleteEmoji { emoji: old.id });
                 old.id = emoji;
-                old.second_name = !old.second_name;
+                old.name = old.name.other();
                 old.art = Some(art);
                 old.checked = wall;
             }
@@ -194,7 +195,7 @@ impl Core {
                 let head = Emoji {
                     id: emoji,
                     used: None,
-                    second_name: false,
+                    name: HeadName::First,
                     art: Some(art),
                     checked: wall,
                 };
@@ -362,7 +363,7 @@ impl Core {
             if listed.uploading.contains(&uuid) {
                 return Ready::Waiting;
             }
-            let name = emoji_name(uuid, emoji.second_name);
+            let name = emoji_name(uuid, emoji.name);
             let head = Ready::Head(format!("<:{name}:{}>", emoji.id));
             if wall
                 .duration_since(emoji.checked)
@@ -370,7 +371,7 @@ impl Core {
             {
                 return head;
             }
-            let name = emoji_name(uuid, !emoji.second_name);
+            let name = emoji_name(uuid, emoji.name.other());
             let current_art = emoji.art.clone();
             // The new face needs a place of its own while the old emoji stays.
             listed.uploading.insert(uuid);
@@ -402,21 +403,21 @@ impl Core {
             return Ready::Without;
         }
         if !listed.uploading.contains(&uuid) {
-            match listed.room() {
-                Some(replaces) => {
-                    listed.uploading.insert(uuid);
-                    out.push(Action::UploadHeadEmoji {
-                        uuid,
-                        name: emoji_name(uuid, false),
-                        replaces,
-                        current_art: None,
-                    });
-                }
-                None => {
+            let replaces = match listed.room() {
+                Room::Free => None,
+                Room::Replacing(head) => Some(head),
+                Room::None => {
                     listed.failed.insert(uuid);
                     return Ready::Without;
                 }
-            }
+            };
+            listed.uploading.insert(uuid);
+            out.push(Action::UploadHeadEmoji {
+                uuid,
+                name: emoji_name(uuid, HeadName::First),
+                replaces,
+                current_art: None,
+            });
         }
         Ready::Waiting
     }

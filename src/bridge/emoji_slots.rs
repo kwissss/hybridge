@@ -6,6 +6,16 @@ use super::{Core, PlayerUuid};
 // Discord lets an application own 2000 emojis.
 const EMOJI_LIMIT: usize = 2000;
 
+// The place for one more emoji.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Room {
+    Free,
+    // The least recently used head, which is deleted first.
+    Replacing(NonZeroU64),
+    // Without the list, or when only other emojis and heads that get a new face fill the app.
+    None,
+}
+
 // The places of the app's emojis, which the heads and the marks share.
 impl Core {
     // A mark of other art goes before the built art takes its name, so it frees its own place.
@@ -17,13 +27,16 @@ impl Core {
     }
 
     // A mark always gets a place, so when the app is full, the least recently used head makes
-    // room for it: Some(the head to delete first, if one must go), or None without the list or
-    // when no head is left to make room.
-    pub(super) fn room_for_mark(&mut self) -> Option<Option<NonZeroU64>> {
-        let listed = self.head_emojis.listed.as_mut()?;
-        let room = listed.room()?;
-        listed.marks_uploading += 1;
-        Some(room)
+    // room for it.
+    pub(super) fn room_for_mark(&mut self) -> Room {
+        let Some(listed) = self.head_emojis.listed.as_mut() else {
+            return Room::None;
+        };
+        let room = listed.room();
+        if room != Room::None {
+            listed.marks_uploading += 1;
+        }
+        room
     }
 
     // A mark that the app has now counts against the limit and stays.
@@ -36,15 +49,14 @@ impl Core {
 }
 
 impl Listed {
-    // Room for one more emoji: Some(None) when there is room, Some(the emoji to delete first)
-    // when the least recently used head must go, or None when only other emojis and heads that
-    // get a new face fill the app.
-    pub(super) fn room(&mut self) -> Option<Option<NonZeroU64>> {
+    pub(super) fn room(&mut self) -> Room {
         if !self.full() {
-            return Some(None);
+            return Room::Free;
         }
-        let oldest = self.least_used()?;
-        self.heads.remove(&oldest).map(|emoji| Some(emoji.id))
+        let oldest = self
+            .least_used()
+            .and_then(|oldest| self.heads.remove(&oldest));
+        oldest.map_or(Room::None, |emoji| Room::Replacing(emoji.id))
     }
 
     // A head that makes room for a check still counts until the answer, with its check.
