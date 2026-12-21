@@ -46,10 +46,11 @@ pub struct Effects {
 
 impl Effects {
     // Discord needs an interaction reply within 3 seconds, so the core loop never waits for
-    // room in the post queue. On a stop, the stop's own posts go out ahead of the queue.
+    // room in the post queue. On a stop, the stop's own posts go out ahead of the queue, each on a
+    // task of its own, so a panic ends only its post and the rest of the stop goes on.
     async fn queue(&self, job: impl Future<Output = ()> + Send + 'static) {
         if self.stopping {
-            job.in_current_span().await;
+            let _ = tokio::spawn(job.in_current_span()).await;
             return;
         }
         if let Err(TrySendError::Full(_)) = self.posts.try_send(Box::pin(job.in_current_span())) {
