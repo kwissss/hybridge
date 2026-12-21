@@ -377,6 +377,7 @@ impl Effects {
                 nickname,
                 roles_out_of_reach,
                 in_run,
+                reason,
             } => {
                 let job = RoleJob::Sync {
                     channel,
@@ -386,6 +387,7 @@ impl Effects {
                     nickname,
                     roles_out_of_reach,
                     in_run,
+                    reason,
                 };
                 self.role_job(job);
             }

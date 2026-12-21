@@ -29,7 +29,7 @@ pub(super) fn synced_settings() -> (Settings, Kept) {
     )
 }
 
-pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
+pub(super) fn sync(add: &[u64], remove: &[u64], reason: &str) -> Action {
     Action::SyncRoles {
         channel: Some(GUILD_CHANNEL),
         member: role(7),
@@ -38,6 +38,7 @@ pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
         nickname: Some("Steve".into()),
         roles_out_of_reach: Vec::new(),
         in_run: false,
+        reason: reason.into(),
     }
 }
 
@@ -72,7 +73,11 @@ fn core_with_member_list() -> (Core, Instant) {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
-            sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]),
+            sync(
+                &[VERIFIED, MEMBER, OFFICER],
+                &[PLAIN],
+                "Steve is Officer in the guild"
+            ),
             Action::SetAccountState(AccountState::Speaking),
             account_lookup(),
         ]
@@ -91,7 +96,11 @@ fn rank_changes_and_leaves_update_the_roles() {
     assert_eq!(
         core.handle(line("[VIP] Steve was demoted from Officer to Member"), now),
         [
-            sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]),
+            sync(
+                &[VERIFIED, MEMBER, PLAIN],
+                &[OFFICER],
+                "Steve is Member in the guild"
+            ),
             card_to(
                 GUILD_CHANNEL,
                 notification("[VIP] Steve was demoted from Officer to Member", RED)
@@ -99,7 +108,14 @@ fn rank_changes_and_leaves_update_the_roles() {
         ]
     );
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
-    assert_eq!(actions[0], sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN]));
+    assert_eq!(
+        actions[0],
+        sync(
+            &[VERIFIED],
+            &[MEMBER, OFFICER, PLAIN],
+            "Steve isn't in the guild"
+        )
+    );
 }
 
 // The roles follow the link's UUID, so a promotion of a player whom the directory does not
@@ -139,6 +155,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
             nickname: Some("Alex".into()),
             roles_out_of_reach: Vec::new(),
             in_run: false,
+            reason: "Alex is Officer in the guild".into(),
         }),
         "{actions:?}"
     );
@@ -161,6 +178,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             nickname: None,
             roles_out_of_reach: Vec::new(),
             in_run: false,
+            reason: "Unlinked from Steve".into(),
         }),
         "{actions:?}"
     );
@@ -195,6 +213,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             nickname: Some("Alex".into()),
             roles_out_of_reach: Vec::new(),
             in_run: false,
+            reason: "Linked to Alex in Minecraft".into(),
         }),
         "{actions:?}"
     );
@@ -225,7 +244,10 @@ fn the_member_list_comes_again_after_six_hours_and_only_with_a_sync() {
 fn a_join_before_the_member_list_keeps_the_guild_member_roles_as_they_are() {
     let (mut core, now) = core_with_bot_access(synced_settings());
     let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
-    assert!(actions.contains(&sync(&[VERIFIED], &[])), "{actions:?}");
+    assert!(
+        actions.contains(&sync(&[VERIFIED], &[], "Linked to Steve in Minecraft")),
+        "{actions:?}"
+    );
 }
 
 #[test]
@@ -260,7 +282,14 @@ fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
         line("[VIP] Steve was demoted from Officer to Member"),
         later,
     );
-    assert_eq!(actions[0], sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]));
+    assert_eq!(
+        actions[0],
+        sync(
+            &[VERIFIED, MEMBER, PLAIN],
+            &[OFFICER],
+            "Steve is Member in the guild"
+        )
+    );
     let retry = later + Duration::from_secs(60);
     let mut sent = sends(core.handle(Event::Tick, retry));
     sent.extend(sends(
@@ -317,7 +346,14 @@ fn a_member_list_with_a_member_line_missing_keeps_the_old_one_and_tries_again() 
         line("[VIP] Steve was demoted from Officer to Member"),
         answered,
     );
-    assert_eq!(demoted[0], sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]));
+    assert_eq!(
+        demoted[0],
+        sync(
+            &[VERIFIED, MEMBER, PLAIN],
+            &[OFFICER],
+            "Steve is Member in the guild"
+        )
+    );
     let retry = answered + Duration::from_secs(60);
     let mut sent = sends(core.handle(Event::Tick, retry));
     sent.extend(sends(
@@ -347,7 +383,11 @@ fn a_whole_member_list_replaces_the_old_one() {
         .collect();
     assert_eq!(
         without_sends(without_saves(actions)),
-        [sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER])]
+        [sync(
+            &[VERIFIED, MEMBER, PLAIN],
+            &[OFFICER],
+            "Steve is Member in the guild"
+        )]
     );
 }
 
@@ -384,6 +424,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
             nickname: None,
             roles_out_of_reach: Vec::new(),
             in_run: false,
+            reason: "Unlinked from Steve".into(),
         }),
         "{actions:?}"
     );
@@ -427,7 +468,11 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
-            sync(&[VERIFIED, MEMBER, EVENTS, OFFICER], &[PLAIN]),
+            sync(
+                &[VERIFIED, MEMBER, EVENTS, OFFICER],
+                &[PLAIN],
+                "Steve is Officer in the guild"
+            ),
             Action::SetAccountState(AccountState::Speaking),
             account_lookup(),
         ]
@@ -435,7 +480,11 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
     assert_eq!(
         actions[0],
-        sync(&[VERIFIED], &[MEMBER, EVENTS, OFFICER, PLAIN])
+        sync(
+            &[VERIFIED],
+            &[MEMBER, EVENTS, OFFICER, PLAIN],
+            "Steve isn't in the guild"
+        )
     );
 }
 
@@ -466,7 +515,7 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
-            sync(&[], &[]),
+            sync(&[], &[], "Steve is Officer in the guild"),
             Action::SetAccountState(AccountState::Speaking),
             account_lookup(),
         ]
@@ -486,7 +535,11 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
         .collect();
     assert_eq!(
         granted,
-        [in_run(sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN]))]
+        [in_run(sync(
+            &[VERIFIED, MEMBER, OFFICER],
+            &[PLAIN],
+            "Steve is Officer in the guild"
+        ))]
     );
 }
 
@@ -507,7 +560,11 @@ fn a_role_dropped_without_manage_roles_leaves_once_the_bot_gets_it() {
         .collect();
     assert_eq!(
         granted,
-        [in_run(sync(&[MEMBER, OFFICER], &[PLAIN, VERIFIED]))]
+        [in_run(sync(
+            &[MEMBER, OFFICER],
+            &[PLAIN, VERIFIED],
+            "Steve is Officer in the guild"
+        ))]
     );
 }
 

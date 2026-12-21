@@ -29,7 +29,11 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
     assert_eq!(
         read_members(&mut core, now),
         [
-            sync(&[VERIFIED, MEMBER, OFFICER, EVENTS, JOIN], &[PLAIN]),
+            sync(
+                &[VERIFIED, MEMBER, OFFICER, EVENTS, JOIN],
+                &[PLAIN],
+                "Steve is Officer in the guild"
+            ),
             given(&[EVENTS, JOIN]),
             Action::Save(Part::BeenInGuild(true)),
             Action::SetAccountState(AccountState::Speaking),
@@ -39,12 +43,23 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
     );
     // Steve took a join role off, which the bridge does not give back.
     let actions = core.handle(line("[VIP] Steve was demoted from Officer to Member"), now);
-    assert_eq!(actions[0], sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]));
+    assert_eq!(
+        actions[0],
+        sync(
+            &[VERIFIED, MEMBER, PLAIN],
+            &[OFFICER],
+            "Steve is Member in the guild"
+        )
+    );
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
     assert_eq!(
         actions[..2],
         [
-            sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN]),
+            sync(
+                &[VERIFIED],
+                &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN],
+                "Steve isn't in the guild"
+            ),
             given(&[]),
         ]
     );
@@ -52,7 +67,11 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
     assert_eq!(
         actions[..2],
         [
-            sync(&[VERIFIED, MEMBER, EVENTS, JOIN], &[OFFICER, PLAIN]),
+            sync(
+                &[VERIFIED, MEMBER, EVENTS, JOIN],
+                &[OFFICER, PLAIN],
+                "Steve is in the guild"
+            ),
             given(&[EVENTS, JOIN]),
         ]
     );
@@ -65,7 +84,11 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
     assert_eq!(
         read_members(&mut core, now),
         [
-            sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]),
+            sync(
+                &[VERIFIED, MEMBER, OFFICER, JOIN],
+                &[PLAIN],
+                "Steve is Officer in the guild"
+            ),
             given(&[EVENTS, JOIN]),
             Action::Save(Part::BeenInGuild(true)),
             Action::SetAccountState(AccountState::Speaking),
@@ -90,7 +113,11 @@ fn a_join_role_above_the_bot_is_given_once_the_bot_moves_above_it() {
     let actions = read_members(&mut core, now);
     assert!(
         actions.contains(&keeping_name(
-            sync(&[VERIFIED, MEMBER, OFFICER, EVENTS], &[PLAIN]),
+            sync(
+                &[VERIFIED, MEMBER, OFFICER, EVENTS],
+                &[PLAIN],
+                "Steve is Officer in the guild"
+            ),
             &[JOIN]
         )),
         "{actions:?}"
@@ -98,7 +125,11 @@ fn a_join_role_above_the_bot_is_given_once_the_bot_moves_above_it() {
     assert!(actions.contains(&given(&[EVENTS])), "{actions:?}");
     let moved = core.handle(bot_role_at(40, &positions), now);
     assert!(
-        moved.contains(&in_run(sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]))),
+        moved.contains(&in_run(sync(
+            &[VERIFIED, MEMBER, OFFICER, JOIN],
+            &[PLAIN],
+            "Steve is Officer in the guild"
+        ))),
         "{moved:?}"
     );
     assert!(moved.contains(&given(&[EVENTS, JOIN])), "{moved:?}");
@@ -151,6 +182,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 nickname: None,
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
+                reason: "Unlinked from Steve".into(),
             },
             Action::SyncRoles {
                 channel: Some(GUILD_CHANNEL),
@@ -160,6 +192,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 nickname: Some("Steve".into()),
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
+                reason: "Steve is Officer in the guild".into(),
             },
         ]
     );
@@ -185,6 +218,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
             nickname: None,
             roles_out_of_reach: Vec::new(),
             in_run: false,
+            reason: "Unlinked from Steve".into(),
         }),
         "{actions:?}"
     );
@@ -201,7 +235,11 @@ fn join_roles_set_in_the_panel_go_to_linked_members_in_the_guild() {
         now,
     );
     assert!(
-        actions.contains(&in_run(sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]))),
+        actions.contains(&in_run(sync(
+            &[VERIFIED, MEMBER, OFFICER, JOIN],
+            &[PLAIN],
+            "Steve is Officer in the guild"
+        ))),
         "{actions:?}"
     );
     assert!(actions.contains(&given(&[JOIN])), "{actions:?}");
@@ -241,6 +279,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
             nickname: None,
             roles_out_of_reach: Vec::new(),
             in_run: false,
+            reason: "Role sync no longer gives this role".into(),
         }]
     );
     assert!(actions.contains(&given(&[])), "{actions:?}");
@@ -266,7 +305,7 @@ fn a_linked_member_whose_name_waits_for_mojang_keeps_their_roles() {
         actions.contains(&Action::Fetch(Fetch::UuidsOfNames(vec![
             "steve".into(),
             "tidewaterrrrrrrr".into()
-        ]))) && actions.contains(&sync(&[VERIFIED], &[])),
+        ]))) && actions.contains(&sync(&[VERIFIED], &[], "Linked to Steve in Minecraft")),
         "{actions:?}"
     );
     let saved_join_roles = |actions: &[Action]| {
@@ -281,7 +320,11 @@ fn a_linked_member_whose_name_waits_for_mojang_keeps_their_roles() {
     );
     let actions = core.handle(mojang, now);
     assert!(
-        actions.contains(&sync(&[VERIFIED, MEMBER, OFFICER], &[PLAIN])),
+        actions.contains(&sync(
+            &[VERIFIED, MEMBER, OFFICER],
+            &[PLAIN],
+            "Steve is Officer in the guild"
+        )),
         "{actions:?}"
     );
     assert!(!saved_join_roles(&actions), "{actions:?}");
@@ -297,8 +340,11 @@ fn a_linked_member_outside_the_list_loses_their_roles_once_no_name_is_pending() 
     );
     let actions = core.handle(mojang, now);
     assert!(
-        actions.contains(&sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN]))
-            && actions.contains(&given(&[])),
+        actions.contains(&sync(
+            &[VERIFIED],
+            &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN],
+            "Steve isn't in the guild"
+        )) && actions.contains(&given(&[])),
         "{actions:?}"
     );
 }
@@ -319,7 +365,11 @@ fn a_name_that_no_player_has_holds_no_roles() {
     let (mut core, now) = core_with_bob_listed();
     let actions = core.handle(no_player("bob"), now);
     assert!(
-        actions.contains(&sync(&[VERIFIED], &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN])),
+        actions.contains(&sync(
+            &[VERIFIED],
+            &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN],
+            "Steve isn't in the guild"
+        )),
         "{actions:?}"
     );
 }
@@ -349,7 +399,7 @@ fn core_with_bob_listed() -> (Core, Instant) {
         .collect();
     assert!(
         actions.contains(&Action::Fetch(Fetch::UuidOfName("bob".into())))
-            && actions.contains(&sync(&[VERIFIED], &[])),
+            && actions.contains(&sync(&[VERIFIED], &[], "Linked to Steve in Minecraft")),
         "{actions:?}"
     );
     (core, now)

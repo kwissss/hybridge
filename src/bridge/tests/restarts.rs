@@ -136,6 +136,7 @@ fn alex_unsynced() -> Action {
         nickname: None,
         roles_out_of_reach: Vec::new(),
         in_run: false,
+        reason: "Role sync no longer gives this role".into(),
     }
 }
 
@@ -148,6 +149,7 @@ fn steve_without_verified() -> Action {
         nickname: Some("Steve".into()),
         roles_out_of_reach: Vec::new(),
         in_run: true,
+        reason: "Linked to Steve in Minecraft".into(),
     }
 }
 

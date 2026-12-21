@@ -10,6 +10,7 @@ use tracing::{Instrument, info};
 use twilight_http::Client;
 use twilight_http::api_error::{ApiError, GeneralApiError};
 use twilight_http::error::{Error, ErrorType};
+use twilight_http::request::AuditLogReason;
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 
@@ -36,6 +37,7 @@ impl RoleSyncer {
         add: &[NonZeroU64],
         remove: &[NonZeroU64],
         rename: Option<(&str, &[NonZeroU64])>,
+        reason: &str,
     ) -> SyncOutcome {
         if add.is_empty() && remove.is_empty() && rename.is_none() {
             return SyncOutcome::Done;
@@ -72,7 +74,8 @@ impl RoleSyncer {
             let result = send(
                 &self.client,
                 self.client
-                    .add_guild_member_role(server, user, Id::from(role)),
+                    .add_guild_member_role(server, user, Id::from(role))
+                    .reason(reason),
             )
             .await;
             if let Err(err) = result {
@@ -87,7 +90,8 @@ impl RoleSyncer {
             let result = send(
                 &self.client,
                 self.client
-                    .remove_guild_member_role(server, user, Id::from(role)),
+                    .remove_guild_member_role(server, user, Id::from(role))
+                    .reason(reason),
             )
             .await;
             if let Err(err) = result {
@@ -109,7 +113,8 @@ impl RoleSyncer {
                 &self.client,
                 self.client
                     .update_guild_member(server, user)
-                    .nick(Some(nickname)),
+                    .nick(Some(nickname))
+                    .reason(reason),
             )
             .await;
             match result {
@@ -294,6 +299,7 @@ pub enum RoleJob {
         nickname: Option<String>,
         roles_out_of_reach: Vec<NonZeroU64>,
         in_run: bool,
+        reason: String,
     },
     ReadRoles {
         channel: Option<NonZeroU64>,
@@ -361,11 +367,14 @@ async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
             nickname,
             roles_out_of_reach,
             in_run,
+            reason,
         } => {
             let rename = nickname
                 .as_deref()
                 .map(|nickname| (nickname, &roles_out_of_reach[..]));
-            let outcome = syncer.sync(channel, member, &add, &remove, rename).await;
+            let outcome = syncer
+                .sync(channel, member, &add, &remove, rename, &reason)
+                .await;
             match (in_run, outcome) {
                 (true, outcome) => Some(Event::MemberSynced { member, outcome }),
                 (false, SyncOutcome::NicknameRefused) => Some(Event::NicknameRefused(member)),

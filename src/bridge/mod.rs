@@ -119,6 +119,7 @@ mod shown_guild;
 mod shown_name;
 mod stops;
 mod suggestions;
+mod sync_reasons;
 mod sync_runs;
 mod to_discord;
 mod to_game;

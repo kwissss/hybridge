@@ -47,9 +47,9 @@ impl Core {
 }
 
 impl RoleQueue {
-    // A later sync of a member joins the member's waiting sync, with the later sync's roles
-    // winning, as if both ran one after the other. A read reads after the role syncs before it,
-    // so a repeated read moves to the end.
+    // A later sync of a member joins the member's waiting sync, with the later sync's roles and
+    // reason winning, as if both ran one after the other. A read reads after the role syncs
+    // before it, so a repeated read moves to the end.
     fn wait(&mut self, job: Action) {
         match job {
             Action::SyncRoles {
@@ -60,6 +60,7 @@ impl RoleQueue {
                 nickname,
                 roles_out_of_reach,
                 in_run,
+                reason,
             } => {
                 let earlier = self.waiting.iter_mut().find_map(|waiting| match waiting {
                     Action::SyncRoles {
@@ -69,9 +70,10 @@ impl RoleQueue {
                         nickname,
                         roles_out_of_reach,
                         in_run,
+                        reason,
                         ..
                     } if *waiting_member == member => {
-                        Some((add, remove, nickname, roles_out_of_reach, in_run))
+                        Some((add, remove, nickname, roles_out_of_reach, in_run, reason))
                     }
                     _ => None,
                 });
@@ -81,6 +83,7 @@ impl RoleQueue {
                     earlier_nickname,
                     earlier_roles_out_of_reach,
                     earlier_in_run,
+                    earlier_reason,
                 )) = earlier
                 else {
                     self.waiting.push_back(Action::SyncRoles {
@@ -91,6 +94,7 @@ impl RoleQueue {
                         nickname,
                         roles_out_of_reach,
                         in_run,
+                        reason,
                     });
                     return;
                 };
@@ -108,6 +112,7 @@ impl RoleQueue {
                     *earlier_roles_out_of_reach = roles_out_of_reach;
                 }
                 *earlier_in_run |= in_run;
+                *earlier_reason = reason;
             }
             read => {
                 self.waiting.retain(|waiting| !same_read(waiting, &read));

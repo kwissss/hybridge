@@ -53,6 +53,15 @@ fn read_members(core: &mut Core, now: Instant) -> Vec<Action> {
         .collect()
 }
 
+fn name_of(member: u64) -> &'static str {
+    if member == STEVE_MEMBER {
+        "Steve"
+    } else {
+        "Alex"
+    }
+}
+
+// The sync of a listed member, which the member list gives.
 fn nickname(member: u64, nickname: Option<&str>) -> Action {
     Action::SyncRoles {
         channel: Some(GUILD_CHANNEL),
@@ -62,7 +71,17 @@ fn nickname(member: u64, nickname: Option<&str>) -> Action {
         nickname: nickname.map(String::from),
         roles_out_of_reach: Vec::new(),
         in_run: false,
+        reason: format!("{} is Member in the guild", name_of(member)),
     }
+}
+
+// A rename on its own, such as after a read of the member's roles.
+fn renamed(member: u64) -> Action {
+    let mut action = nickname(member, Some(name_of(member)));
+    if let Action::SyncRoles { reason, .. } = &mut action {
+        *reason = format!("Linked to {} in Minecraft", name_of(member));
+    }
+    action
 }
 
 fn read_roles(member: u64) -> Action {
@@ -107,7 +126,7 @@ fn a_member_with_an_exempt_role_keeps_their_nickname() {
     assert_eq!(core.handle(exempt, now), []);
     assert_eq!(
         core.handle(has_roles(ALEX_MEMBER, &[OTHER]), now),
-        [nickname(ALEX_MEMBER, Some("Alex"))]
+        [renamed(ALEX_MEMBER)]
     );
 }
 
@@ -122,7 +141,7 @@ fn a_failed_read_of_the_roles_sets_no_nickname() {
     assert_eq!(core.handle(failed, now), []);
     assert_eq!(
         core.handle(has_roles(STEVE_MEMBER, &[]), now),
-        [nickname(STEVE_MEMBER, Some("Steve"))]
+        [renamed(STEVE_MEMBER)]
     );
 }
 
@@ -136,7 +155,7 @@ fn losing_the_exempt_role_sets_the_minecraft_name_at_the_next_sync() {
     assert!(actions.contains(&read_roles(STEVE_MEMBER)), "{actions:?}");
     assert_eq!(
         core.handle(has_roles(STEVE_MEMBER, &[OTHER]), now),
-        [nickname(STEVE_MEMBER, Some("Steve"))]
+        [renamed(STEVE_MEMBER)]
     );
 }
 
@@ -338,13 +357,7 @@ fn a_rename_waits_for_the_bot_access() {
             )
         })
         .collect();
-    assert_eq!(
-        known,
-        [keeping_name(
-            nickname(ALEX_MEMBER, Some("Alex")),
-            &[ABOVE_BOT]
-        )]
-    );
+    assert_eq!(known, [keeping_name(renamed(ALEX_MEMBER), &[ABOVE_BOT])]);
 }
 
 const BOT_ROLE: u64 = 20;

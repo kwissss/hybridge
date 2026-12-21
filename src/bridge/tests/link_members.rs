@@ -267,6 +267,7 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
                 nickname: None,
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
+                reason: "Lanternmoth is Member in the guild".into(),
             },
         ]
     );
