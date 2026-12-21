@@ -114,6 +114,8 @@ struct Mojang {
     held: VecDeque<Fetch>,
     // The lookups that nobody waits for, such as the names of the member list.
     background: VecDeque<Fetch>,
+    // The lookups in the background on the way, so a throttled one goes back among them.
+    sent_in_background: HashSet<Fetch>,
     sent: VecDeque<Instant>,
     paused_until: Option<Instant>,
 }
@@ -158,6 +160,7 @@ impl FetchQueue {
             // A fetch in the background goes up once somebody waits for it, and a failure of it
             // then counts at once.
             self.hypixel.patient.remove(&fetch);
+            self.mojang.sent_in_background.remove(&fetch);
             let background = &mut self.mojang.background;
             let retrying = &mut self.hypixel.retrying;
             if let Some(at) = background.iter().position(|held| *held == fetch) {
@@ -194,18 +197,25 @@ impl FetchQueue {
     }
 
     // Counts the answer against the rate policy of its API. None when Hypixel or Mojang
-    // throttled the fetch: it goes again first once the pause ends. None also when a fetch that
+    // throttled the fetch: once the pause ends, it goes again first, but a lookup in the
+    // background stays behind the lookups that somebody waits for. None also when a fetch that
     // nobody waits for failed and has a try left.
     pub fn answered(&mut self, fetched: Fetched, now: Instant) -> Option<Fetched> {
-        if fetched.fetch.source() == Source::Mojang
-            && let Ok(response) = &fetched.result
-            && response.status == 429
-        {
+        if fetched.fetch.source() == Source::Mojang {
             let mojang = &mut self.mojang;
-            let until = now + response.retry_after.unwrap_or(MOJANG_PAUSE);
-            mojang.paused_until = mojang.paused_until.max(Some(until));
-            mojang.held.push_front(fetched.fetch);
-            return None;
+            let in_background = mojang.sent_in_background.remove(&fetched.fetch);
+            if let Ok(response) = &fetched.result
+                && response.status == 429
+            {
+                let until = now + response.retry_after.unwrap_or(MOJANG_PAUSE);
+                mojang.paused_until = mojang.paused_until.max(Some(until));
+                if in_background {
+                    mojang.background.push_front(fetched.fetch);
+                } else {
+                    mojang.held.push_front(fetched.fetch);
+                }
+                return None;
+            }
         }
         if fetched.fetch.source() == Source::Hypixel {
             let hypixel = &mut self.hypixel;
@@ -268,9 +278,11 @@ impl FetchQueue {
         while mojang.paused_until.is_none()
             && mojang.sent.len() < BURST
             && let Some(fetch) = mojang.held.pop_front().or_else(|| {
-                (mojang.sent.len() < BACKGROUND_BURST)
+                let fetch = (mojang.sent.len() < BACKGROUND_BURST)
                     .then(|| mojang.next_in_background())
-                    .flatten()
+                    .flatten()?;
+                mojang.sent_in_background.insert(fetch.clone());
+                Some(fetch)
             })
         {
             mojang.sent.push_back(now);

@@ -505,3 +505,32 @@ fn the_member_list_s_names_go_to_mojang_ten_to_a_request_and_a_name_left_out_has
         "{answered:?}"
     );
 }
+
+#[test]
+fn a_throttled_batch_goes_back_to_the_member_list_s_lookups_behind_a_chat_author() {
+    let (mut core, listed, found) = unknown_members_listed();
+    let throttled = Event::Fetched(Fetched {
+        fetch: found[0].clone(),
+        result: Ok(ApiResponse {
+            status: 429,
+            body: String::new(),
+            rate_limit: None,
+            retry_after: None,
+        }),
+    });
+    assert_eq!(core.handle(throttled, listed), []);
+    assert_eq!(
+        fetches(&core.handle(chat_from("Steve"), listed)),
+        Vec::<&Fetch>::new()
+    );
+    let resumed = core.handle(Event::Tick, listed + Duration::from_secs(60));
+    assert_eq!(
+        fetches(&resumed),
+        [
+            &uuid_of_name("steve"),
+            &Fetch::UuidsOfNames(names_of(0..10)),
+            &Fetch::UuidsOfNames(names_of(40..50)),
+            &Fetch::UuidsOfNames(names_of(50..60)),
+        ]
+    );
+}
