@@ -2,9 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Action, Ban, Change, Departure, Downtime, ExperienceDay, HeadArt, InactivityNotice, Invite,
-    JoinDate, LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule,
-    Recommended, Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
+    Action, Art, Ban, Change, Departure, Downtime, ExperienceDay, HeadArt, InactivityNotice,
+    Invite, JoinDate, LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid,
+    RankRule, Recommended, Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals,
+    WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -121,7 +122,7 @@ kept_state! {
     // The recommended items whose button an admin pressed.
     RecommendedPressed recommended_pressed: Vec<Recommended>,
     // The art of each mark that the bridge uploaded, by the emoji's ID.
-    MarkArt mark_art: Vec<(NonZeroU64, String)>,
+    MarkArt mark_art: Vec<(NonZeroU64, Art)>,
     HeadArt head_art: Vec<HeadArt>,
     ;
     // The days of each member that a read of the guild data gave. Rows of members who left stay.

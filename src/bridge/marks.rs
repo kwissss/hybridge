@@ -103,12 +103,10 @@ pub(super) struct Marks {
 }
 
 impl Marks {
-    pub(super) fn new(art: Vec<(NonZeroU64, String)>) -> Self {
+    pub(super) fn new(art: Vec<(NonZeroU64, Art)>) -> Self {
         Self {
             ids: HashMap::new(),
-            art: (art.into_iter())
-                .map(|(emoji, art)| (emoji, art.into()))
-                .collect(),
+            art: art.into_iter().collect(),
         }
     }
 }
@@ -157,10 +155,10 @@ impl Core {
             return Vec::new();
         };
         self.marks.ids.insert(mark, id);
-        let mut art: Vec<(NonZeroU64, String)> = (self.marks.ids.iter())
+        let mut art: Vec<(NonZeroU64, Art)> = (self.marks.ids.iter())
             .map(|(mark, id)| (*id, mark.art().into()))
             .collect();
-        art.sort_unstable();
+        art.sort_unstable_by_key(|(id, _)| *id);
         vec![Action::Save(Part::MarkArt(art))]
     }
 

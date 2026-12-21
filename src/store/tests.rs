@@ -392,11 +392,8 @@ fn the_art_of_the_uploaded_emojis_survives_a_restart() {
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).mark_art, []);
     assert_eq!(kept(&store).head_art, []);
-    let online = (
-        member(1_234_567_890_123_456_789),
-        "0f3a9c2e81b7d465".to_string(),
-    );
-    let offline = (member(8), "77aa00ff11ee22dd".to_string());
+    let online = (member(1_234_567_890_123_456_789), "0f3a9c2e81b7d465".into());
+    let offline = (member(8), "77aa00ff11ee22dd".into());
     save(&store, Part::MarkArt(vec![offline.clone()]));
     save(&store, Part::MarkArt(vec![online.clone(), offline.clone()]));
     let head = HeadArt {
