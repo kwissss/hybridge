@@ -1,10 +1,12 @@
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::cards::RED;
 use super::chat_line::Notification;
 use super::directory::Player;
+use super::discord_text::OutsideText;
 use super::shown_name::ShownName;
 use super::{Action, Card, Core, Part, PlayerUuid};
 
@@ -14,13 +16,20 @@ pub struct Mutes {
     pub(super) until: HashMap<PlayerUuid, Instant>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<(PlayerUuid, Duration)>,
+    // When each Discord member last got the mute notice.
+    noticed: HashMap<NonZeroU64, Instant>,
 }
+
+// A muted member who keeps typing gets one notice card in this time, and an error reaction on each
+// message, so the channel and Discord's rate limits don't take a card for each message.
+const NOTICE_EVERY: Duration = Duration::from_secs(600);
 
 impl Mutes {
     pub fn new(pending: Vec<(PlayerUuid, Duration)>) -> Self {
         Self {
             until: HashMap::new(),
             pending,
+            noticed: HashMap::new(),
         }
     }
 }
@@ -107,7 +116,23 @@ impl Core {
         (now < *until).then(|| (self.link_name(link), *until - now))
     }
 
-    pub(super) fn muted_notice(name: &ShownName, display: &str, left_for: Duration) -> Card {
+    pub(super) fn mute_notice_due(&mut self, member: NonZeroU64, now: Instant) -> bool {
+        let noticed = &mut self.mutes.noticed;
+        noticed.retain(|_, at| now.saturating_duration_since(*at) < NOTICE_EVERY);
+        match noticed.entry(member) {
+            Entry::Occupied(_) => false,
+            Entry::Vacant(entry) => {
+                entry.insert(now);
+                true
+            }
+        }
+    }
+
+    pub(super) fn muted_notice(
+        name: &ShownName,
+        display: &OutsideText,
+        left_for: Duration,
+    ) -> Card {
         let text = format!(
             "{display}, {name} is muted in guild chat for {} more, so this message didn't reach the game.",
             left(left_for)

@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use super::commands::{Invocation, officer_prefix, works_in_game};
+use super::discord_text::OutsideText;
 use super::shown_name::ShownName;
 use super::{
     Action, Caller, Core, DiscordMessage, Mark, MessageRef, ReactionEmoji, Requester, in_game,
@@ -27,9 +28,11 @@ impl Core {
                 };
                 // A mute in guild chat holds for the player's Discord account too.
                 if let Some((name, left)) = self.muted_for(message.user, now) {
-                    let notice = Self::muted_notice(&name, &message.author.display_name, left);
                     let mut actions = vec![origin.react(self.mark_reaction(Mark::Error))];
-                    actions.push(origin.reply(notice));
+                    if self.mute_notice_due(message.user, now) {
+                        let display = OutsideText::from(&message.author.display_name);
+                        actions.push(origin.reply(Self::muted_notice(&name, &display, left)));
+                    }
                     // The mute can belong to an auto-link that the member has not heard about.
                     actions.extend(self.link_notice(message.user, message.server, origin));
                     return actions;
