@@ -57,6 +57,10 @@ impl Core {
                 self.logged_in_replies(now)
             }
             Event::Tick => vec![],
+            Event::KeepAlive => {
+                self.connections.heard(now);
+                vec![]
+            }
             Event::Press(press) => self.pressed(press, now),
             Event::BotAccess { server, access } => self.bot_access(server, access, now),
             Event::RemovedFromServer(server) => self.removed_from_server(server, now),

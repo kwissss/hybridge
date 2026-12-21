@@ -267,6 +267,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 }
                 Event::Disconnected(Side::Minecraft)
             }
+            GameEvent::KeepAlive(_) => Event::KeepAlive,
             GameEvent::ConnectionFailed(err) => {
                 warn!(error = %err, "cannot connect to Minecraft");
                 session.failures += 1;

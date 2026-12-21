@@ -8,7 +8,7 @@ use tracing::{Instrument, info, warn};
 use crate::api::Api;
 use crate::bridge::{
     Action, AlertKind, ChatPost, Event, Fetched, HeadUpload, MemberSearch, MessageRef,
-    PanelResponse, Post, Relayed, Response, ServerMemberRead, Side,
+    PanelResponse, Post, Relayed, Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
@@ -43,6 +43,7 @@ pub struct Effects {
     pub role_jobs: mpsc::Sender<Traced<RoleJob>>,
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
     pub logout: mpsc::Sender<()>,
+    pub stop: mpsc::Sender<StopReason>,
     pub instruments: Instruments,
     pub stopping: bool,
 }
@@ -157,6 +158,10 @@ impl Effects {
                 let _ = self.logout.try_send(());
             }
             Action::ReconnectMinecraft => self.to_game(ToMinecraft::Reconnect),
+            // A full queue holds a stop already.
+            Action::Stop(reason) => {
+                let _ = self.stop.try_send(reason);
+            }
             // A slow API must not hold up the relay, so each fetch runs on its own.
             Action::Fetch(fetch) => {
                 let api = self.api.clone();

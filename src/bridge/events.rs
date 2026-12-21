@@ -26,6 +26,8 @@ pub enum Event {
         uuid: PlayerUuid,
     },
     Tick,
+    // Hypixel sent a keepalive, which it does every second, so the connection still works.
+    KeepAlive,
     // Why the bridge stops, for its trace.
     ShuttingDown(StopReason),
     // Something an admin needs to know, such as a kick reason or a login error.
@@ -508,6 +510,8 @@ pub enum Action {
     // The change history's row of a change of kept state, which saves with Action::Save.
     RecordChange(Change),
     ReconnectMinecraft,
+    // The process exits, so the container runtime starts it again.
+    Stop(StopReason),
     // Log the bridge account out and start a new Microsoft login.
     Logout,
     Fetch(Fetch),
@@ -545,6 +549,7 @@ pub enum AlertKind {
     DatabaseFailing,
     DatabaseWorks,
     Disconnected,
+    GameSilent,
     GuildChatTurnedOn,
     Invitation,
     InvitationAccepted,
@@ -582,6 +587,7 @@ impl AlertKind {
             AlertKind::DatabaseFailing => "database_failing",
             AlertKind::DatabaseWorks => "database_works",
             AlertKind::Disconnected => "disconnected",
+            AlertKind::GameSilent => "game_silent",
             AlertKind::GuildChatTurnedOn => "guild_chat_turned_on",
             AlertKind::Invitation => "invitation",
             AlertKind::InvitationAccepted => "invitation_accepted",

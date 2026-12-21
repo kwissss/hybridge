@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::bridge_account::Probe;
 use super::discord_text::OutsideText;
+use super::stops::StopReason;
 
 use super::{
     Action, AlertKind, Card, Core, GREEN, Mark, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice,
@@ -10,6 +11,12 @@ use super::{
 const RECONNECTING: &str = "The bridge is reconnecting.";
 pub(super) const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
 const RECONNECT_GRACE: Duration = Duration::from_secs(60);
+// Hypixel sends a keepalive each second. A dead connection sends nothing and does not close,
+// because azalea has no read timeout.
+const SILENCE_LIMIT: Duration = Duration::from_secs(30);
+// The client takes a reconnect on its next game tick, so a reconnect that brings neither a
+// connect nor a disconnect for this long means that the client is stuck.
+const STUCK_LIMIT: Duration = Duration::from_secs(120);
 // Discord closes gateway sessions now and then and the session resumes within a second, so
 // only a longer outage reaches the admins.
 const DISCORD_ALERT_DELAY: Duration = Duration::from_secs(30);
@@ -35,6 +42,11 @@ pub(super) struct Connections {
     discord_down_alerted: bool,
     // The last notice that members saw in the guild channel said the bridge is online.
     announced_online: bool,
+    // The last keepalive of the current session.
+    heard: Option<Instant>,
+    // When the core asked for a new session because Hypixel went silent.
+    silence_reconnect: Option<Instant>,
+    stuck: bool,
     // The sides that were up since the start. The first connect of each waits for the other,
     // and both get one alert.
     came_up: Vec<Side>,
@@ -47,6 +59,33 @@ impl Connections {
 
     pub(super) fn discord(&self) -> bool {
         self.discord
+    }
+
+    pub(super) fn heard(&mut self, now: Instant) {
+        self.heard = Some(now);
+    }
+
+    // True once when Hypixel went silent for too long, so the core asks for a new session.
+    fn went_silent(&mut self, now: Instant) -> bool {
+        let silent = self.minecraft
+            && self.silence_reconnect.is_none()
+            && self
+                .heard
+                .is_some_and(|heard| now.duration_since(heard) > SILENCE_LIMIT);
+        if silent {
+            self.silence_reconnect = Some(now);
+        }
+        silent
+    }
+
+    // True once when the reconnect after a silence brought no change.
+    fn stuck(&mut self, now: Instant) -> bool {
+        let stuck = !self.stuck
+            && self
+                .silence_reconnect
+                .is_some_and(|asked| now.duration_since(asked) > STUCK_LIMIT);
+        self.stuck |= stuck;
+        stuck
     }
 
     pub(super) fn ready(&self) -> bool {
@@ -80,6 +119,12 @@ impl Connections {
             return None;
         }
         *connection = up;
+        if side == Side::Minecraft {
+            // The watch starts with the session's first keepalive.
+            self.heard = None;
+            self.silence_reconnect = None;
+            self.stuck = false;
+        }
         let name = match side {
             Side::Minecraft => "Hypixel",
             Side::Discord => "Discord",
@@ -240,6 +285,17 @@ impl Core {
             actions.extend(self.notice(text, color));
         }
         actions.extend(transition.alert);
+        if self.connections.went_silent(now) {
+            let text = "Hypixel stopped answering, so the bridge is reconnecting.";
+            actions.push(Action::alert(
+                AlertKind::GameSilent,
+                alert(text.into(), YELLOW),
+            ));
+            actions.push(Action::ReconnectMinecraft);
+        }
+        if self.connections.stuck(now) {
+            actions.push(Action::Stop(StopReason::MinecraftStuck));
+        }
         actions
     }
 

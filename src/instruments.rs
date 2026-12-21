@@ -140,6 +140,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Closed(_) => "closed",
         Event::BridgeAccount { .. } => "bridge_account",
         Event::Tick => "tick",
+        Event::KeepAlive => "keep_alive",
         Event::ShuttingDown(_) => "shutting_down",
         Event::Problem(_) => "problem",
         Event::LoginPrompt(_) => "login_prompt",
@@ -210,6 +211,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ForgetSettings(_) => "forget_settings",
         Action::RecordChange(_) => "record_change",
         Action::ReconnectMinecraft => "reconnect_minecraft",
+        Action::Stop(_) => "stop",
         Action::Logout => "logout",
         Action::Fetch(_) => "fetch",
     }

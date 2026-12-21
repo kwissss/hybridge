@@ -524,6 +524,7 @@ pub(super) fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::ForgetSettings(_)
         | Action::RecordChange(_)
         | Action::ReconnectMinecraft
+        | Action::Stop(_)
         | Action::Logout
         | Action::Fetch(_) => None,
     }

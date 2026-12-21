@@ -120,6 +120,7 @@ async fn main() -> ExitCode {
     // tick, so only a long disconnect fills the queue.
     let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
     let (logout, logout_rx) = mpsc::channel(1);
+    let (stop_requests, mut stop_rx) = mpsc::channel(1);
     let token = config.discord.token.value.expose().to_string();
     let api_key = config
         .hypixel
@@ -196,6 +197,7 @@ async fn main() -> ExitCode {
         role_jobs,
         store_jobs,
         logout,
+        stop: stop_requests,
         instruments,
         stopping: false,
     };
@@ -256,6 +258,10 @@ async fn main() -> ExitCode {
         } => {
             error!(part = part.name(), "a part of the bridge stopped, so the process exits");
             (part, ExitCode::FAILURE)
+        }
+        Some(reason) = stop_rx.recv() => {
+            error!(reason = reason.name(), "the core asked for a stop, so the process exits");
+            (reason, ExitCode::FAILURE)
         }
         stall = core_stall(&heartbeat) => {
             error!("the core finished no event for a minute, so the process exits");
