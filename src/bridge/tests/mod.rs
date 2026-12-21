@@ -40,6 +40,7 @@ mod feature_permissions;
 mod finding_members;
 mod game_commands;
 mod guild_data;
+mod guild_experience;
 mod guild_info;
 mod guild_notifications;
 mod guild_settings;
@@ -155,9 +156,9 @@ use expected_cards::{
     notice, notification, titled,
 };
 use starting_cores::{
-    Start, account_login, connected_core, connected_core_with, core_from, guild_info_answered,
-    guild_info_sent, knows_steve, ranked_core_with, ranked_kept, read_ranks, ready_core,
-    ready_core_with, settled_core, settled_core_with,
+    Start, account_login, connected_core, connected_core_with, core_from, guild_data_read,
+    guild_info_answered, guild_info_sent, knows_steve, ranked_core_with, ranked_kept, read_ranks,
+    ready_core, ready_core_with, settled_core, settled_core_with,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -170,6 +170,7 @@ pub use events::{
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use game_permissions::GameRefusals;
+pub use guild_data::ExperienceDay;
 use guild_data::GuildData;
 use guild_notifications::GuildNotifications;
 pub use guild_ranks::Rank;
@@ -332,6 +333,8 @@ impl Core {
             rank_rules,
             last_rank_run,
             skyblock_levels,
+            guild_experience,
+            last_guild_data_read,
             invites,
             skyblock_version,
             been_in_guild,
@@ -383,7 +386,7 @@ impl Core {
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),
-            guild_data: GuildData::default(),
+            guild_data: GuildData::new(last_guild_data_read, guild_experience),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
             joining: Joining::default(),
@@ -443,6 +446,7 @@ impl Core {
         actions.extend(self.motd_schedule_tick(now));
         actions.extend(self.anniversaries_tick(now));
         actions.extend(self.auto_ranks_tick(now));
+        actions.extend(self.guild_data_tick(now));
         actions.extend(self.news_tick(now));
         actions.extend(self.unhandled.due(now));
 

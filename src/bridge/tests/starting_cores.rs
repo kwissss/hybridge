@@ -45,6 +45,14 @@ pub(super) fn ready_core() -> (Core, Instant) {
     ready_core_with(settings())
 }
 
+// The guild data was read at the wall clock of the settings, so its daily read waits a day.
+pub(super) fn guild_data_read() -> Kept {
+    Kept {
+        last_guild_data_read: Some(wall(0)),
+        ..Kept::default()
+    }
+}
+
 // The player directory knows Steve, so his commands in the game run at once.
 pub(super) fn knows_steve() -> Kept {
     Kept {

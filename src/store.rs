@@ -20,6 +20,7 @@ mod bridge_server;
 mod departures;
 mod downtimes;
 mod emoji_art;
+mod guild_experience;
 mod inactivity;
 mod join_dates;
 mod limits;
@@ -158,6 +159,13 @@ const MIGRATIONS: &[&str] = &["
         place INTEGER NOT NULL
     ) STRICT;
     CREATE TABLE skyblock_levels (uuid TEXT NOT NULL PRIMARY KEY, level INTEGER NOT NULL, at INTEGER NOT NULL) STRICT;
+    CREATE TABLE guild_experience (
+        uuid TEXT NOT NULL,
+        day TEXT NOT NULL,
+        experience INTEGER NOT NULL,
+        PRIMARY KEY (uuid, day)
+    ) STRICT;
+    CREATE TABLE guild_data_read (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT;
     CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
     CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
     CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT;
@@ -258,6 +266,8 @@ impl Store {
             rank_rules: self.rank_rules()?,
             last_rank_run: self.last_rank_run()?,
             skyblock_levels: self.skyblock_levels()?,
+            guild_experience: self.guild_experience()?,
+            last_guild_data_read: self.last_guild_data_read()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
             been_in_guild: self.been_in_guild()?,
@@ -292,6 +302,8 @@ impl Store {
             Part::RankRules(rules) => self.save_rank_rules(rules),
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
             Part::SkyBlockLevels(changes) => self.save_skyblock_levels(changes),
+            Part::GuildExperience(changes) => self.save_guild_experience(changes, now),
+            Part::LastGuildDataRead(at) => self.save_last_guild_data_read(*at),
             Part::Invites(invites) => self.save_invites(invites, now),
             Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
             Part::BeenInGuild(been) => self.save_been_in_guild(*been),

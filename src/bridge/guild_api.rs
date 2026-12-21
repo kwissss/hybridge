@@ -12,6 +12,8 @@ pub struct ApiMember {
     pub joined: SystemTime,
     // Hypixel keeps the guild experience of each day for 7 days.
     pub experience: u64,
+    // The guild experience of each of those days, by the date as Hypixel gives it.
+    pub days: Vec<(String, u64)>,
 }
 
 pub type ApiMembers = HashMap<PlayerUuid, ApiMember>;
@@ -44,10 +46,21 @@ pub fn guild_of(body: &str) -> Option<ApiGuild> {
             let uuid = member["uuid"].as_str()?.replace('-', "");
             let uuid = PlayerUuid::parse(&uuid.to_ascii_lowercase())?;
             let joined = UNIX_EPOCH + Duration::from_millis(member["joined"].as_u64()?);
-            let experience = member["expHistory"]
+            let days: Vec<(String, u64)> = member["expHistory"]
                 .as_object()
-                .map_or(0, |days| days.values().filter_map(Value::as_u64).sum());
-            Some((uuid, ApiMember { joined, experience }))
+                .into_iter()
+                .flatten()
+                .filter_map(|(day, experience)| Some((day.clone(), experience.as_u64()?)))
+                .collect();
+            let experience = days.iter().map(|(_, experience)| experience).sum();
+            Some((
+                uuid,
+                ApiMember {
+                    joined,
+                    experience,
+                    days,
+                },
+            ))
         })
         .collect();
     Some(ApiGuild {
