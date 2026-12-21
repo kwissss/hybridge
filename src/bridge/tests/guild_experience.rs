@@ -201,3 +201,30 @@ fn a_day_of_another_form_is_not_saved() {
         "{read:?}"
     );
 }
+
+// A page that opens within the hour of the cached answer reads nothing from the API, so the day
+// counts from the read that went out.
+#[test]
+fn a_cached_answer_for_the_members_page_does_not_move_the_last_read() {
+    let kept = Kept {
+        last_guild_data_read: Some(wall(10)),
+        ..Kept::default()
+    };
+    let (mut core, later, _) = logged_in((settings(), kept));
+    let opened = officer_opens(&mut core, at(later, 20));
+    assert!(guild_read(&opened), "{opened:?}");
+    core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD),
+        at(later, 20),
+    );
+    let again = officer_opens(&mut core, at(later, 30));
+    assert!(!guild_read(&again), "{again:?}");
+    assert!(
+        !again
+            .iter()
+            .any(|action| matches!(action, Action::Save(Part::LastGuildDataRead(_)))),
+        "{again:?}"
+    );
+    let ticked = core.handle(Event::Tick, at(later, 21) + DAY);
+    assert!(guild_read(&ticked), "{ticked:?}");
+}

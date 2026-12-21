@@ -2,7 +2,7 @@ use std::time::{Instant, SystemTime};
 
 use super::auto_ranks::DAY;
 use super::guild_api::{ApiGuild, ApiMember, Day};
-use super::lookups::Question;
+use super::lookups::{Outcome, Question};
 use super::member_list::ListWanted;
 use super::{Action, Core, Part, PlayerUuid};
 
@@ -143,10 +143,18 @@ impl Core {
             return vec![];
         };
         self.guild_data.asking = true;
-        let wall = self.wall_time(now);
-        self.guild_data.read_at = Some(wall);
-        let mut actions = vec![Action::Save(Part::LastGuildDataRead(Some(wall)))];
-        actions.extend(self.ask_hypixel(Question::Guild(uuid), now));
+        let outcomes = self.lookups.ask(Question::Guild(uuid), now);
+        let mut actions = Vec::new();
+        // A cached answer reads nothing from the API, so the day counts from the last real read.
+        if outcomes
+            .iter()
+            .any(|outcome| matches!(outcome, Outcome::Fetch(_)))
+        {
+            let wall = self.wall_time(now);
+            self.guild_data.read_at = Some(wall);
+            actions.push(Action::Save(Part::LastGuildDataRead(Some(wall))));
+        }
+        actions.extend(self.hypixel_outcomes(outcomes, now));
         actions
     }
 
