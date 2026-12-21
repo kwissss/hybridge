@@ -340,8 +340,8 @@ fn news_during_a_query_takes_its_usual_way_and_the_query_still_answers() {
     }
 }
 
-// A query and /online that wait while Hypixel is down answer once the outage outlasts a planned
-// reconnect, and their lines never go out.
+// A query and /online that wait while Hypixel is down answer once their lines waited 15 seconds,
+// and their lines never go out.
 #[test]
 fn queries_that_wait_through_an_outage_answer_that_the_bridge_is_not_connected() {
     let (mut core, now) = settled_core();
@@ -355,11 +355,11 @@ fn queries_that_wait_through_an_outage_answer_that_the_bridge_is_not_connected()
             .collect()
     };
     let mut early = core.handle(Event::Disconnected(Side::Minecraft), now);
-    early.extend(core.handle(Event::Tick, at(59)));
+    early.extend(core.handle(Event::Tick, at(14)));
     assert_eq!(edits(early), []);
     let not_connected = "The bridge is not connected to Hypixel.";
     assert_eq!(
-        edits(core.handle(Event::Tick, at(60))),
+        edits(core.handle(Event::Tick, at(15))),
         [
             Action::EditResponse {
                 interaction: interaction("t1"),
@@ -371,8 +371,8 @@ fn queries_that_wait_through_an_outage_answer_that_the_bridge_is_not_connected()
             },
         ]
     );
-    let back = core.handle(Event::Connected(Side::Minecraft), at(61));
-    let sent = sends_over_time(&mut core, back, at(61));
+    let back = core.handle(Event::Connected(Side::Minecraft), at(16));
+    let sent = sends_over_time(&mut core, back, at(16));
     for line in ["g info", "g online"] {
         assert!(!sent.contains(&Action::SendInGame(line.into())), "{sent:?}");
     }
@@ -380,24 +380,31 @@ fn queries_that_wait_through_an_outage_answer_that_the_bridge_is_not_connected()
 
 // The guild info read of the overview and a member's /guildinfo send the same line. The query
 // that fails after the outage takes its own line from the send queue, so the overview's read
-// keeps its place ahead of the chat line.
+// keeps its place ahead of `g toggle`, which waits for the connection.
 #[test]
 fn a_failed_query_leaves_the_same_line_of_another_read_in_its_place() {
     let (mut core, now) = ready_core();
     let at = |seconds| now + Duration::from_secs(seconds);
     feed_online_list(&mut core, now);
-    core.handle(discord_with_id(1, "one"), now);
+    all_permissions(&mut core, now);
+    core.handle(
+        line("You cannot send guild chat with your guild chat disabled!"),
+        now,
+    );
     core.handle(slash("guildinfo", 7, "t1"), now);
     core.handle(Event::Disconnected(Side::Minecraft), now);
-    core.handle(Event::Tick, at(60));
-    let mut sent = sends(core.handle(Event::Connected(Side::Minecraft), at(61)));
-    let online = core.handle(Event::Tick, at(62));
-    let online = echoed(&mut core, online, at(62));
-    sent.extend(sends_over_time(&mut core, online, at(62)));
+    core.handle(Event::Tick, at(15));
+    let mut sent = sends(core.handle(Event::Connected(Side::Minecraft), at(16)));
+    let online = core.handle(Event::Tick, at(17));
+    let online = echoed(&mut core, online, at(17));
+    sent.extend(sends(online));
+    for second in 18..=30 {
+        sent.extend(sends(core.handle(Event::Tick, at(second))));
+    }
     let place = |line: &str| {
         sent.iter()
             .position(|sent| *sent == Action::SendInGame(line.into()))
     };
-    assert!(place("g info") < place("gc Alice: one"), "{sent:?}");
+    assert!(place("g info") < place("g toggle"), "{sent:?}");
     assert!(place("g info").is_some(), "{sent:?}");
 }
