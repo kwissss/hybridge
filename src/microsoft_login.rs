@@ -152,7 +152,9 @@ pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
     let http = login_client();
     loop {
         tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
-        let Some(stored) = blocking(&store, Store::microsoft_token).await else {
+        let Ok(Some(stored)) = blocking(&store, Store::microsoft_token).await.inspect_err(
+            |err| warn!(error = %err, "cannot read the Microsoft token to refresh it"),
+        ) else {
             continue;
         };
         let Some(cached) = parse_token_cache(&stored).filter(ExpiringValue::is_expired) else {
@@ -192,7 +194,7 @@ async fn microsoft_token(
     events: &mpsc::Sender<Event>,
     store: &Store,
 ) -> Result<ExpiringValue<AccessTokenResponse>, LoginError> {
-    if let Some(cached) = read_token_cache(store).await {
+    if let Some(cached) = read_token_cache(store).await? {
         if !cached.is_expired() {
             return Ok(cached);
         }
@@ -244,8 +246,18 @@ fn microsoft_failed(step: &'static str, err: GetMicrosoftAuthTokenError) -> Logi
     }
 }
 
-async fn read_token_cache(store: &Store) -> Option<ExpiringValue<AccessTokenResponse>> {
-    parse_token_cache(&blocking(store, Store::microsoft_token).await?)
+// A failed read is no missing token: a new login would ask the admins for a code although a
+// good token is stored, so the login fails and the next try reads the token again.
+async fn read_token_cache(
+    store: &Store,
+) -> Result<Option<ExpiringValue<AccessTokenResponse>>, LoginError> {
+    let stored = blocking(store, Store::microsoft_token)
+        .await
+        .map_err(|err| LoginError::Failed {
+            step: "read_microsoft_token",
+            problem: format!("The Microsoft login failed: {err}"),
+        })?;
+    Ok(stored.as_deref().and_then(parse_token_cache))
 }
 
 fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>> {
