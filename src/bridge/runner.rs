@@ -5,6 +5,7 @@ use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{ChatLine, ClassifiedLine, Notification};
 use super::commands::moderation::Credit;
 use super::commands::{Definition, guild, replies};
+use super::connection::NOT_CONNECTED;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Framed, GuildRead};
@@ -13,6 +14,7 @@ use super::{Action, Core};
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
+const STOPPED: &str = "Hybridge stopped before Hypixel answered.";
 
 // A guild command in flight that waits for one reply to its game line, such as a kick, a boop,
 // or a MOTD step. It knows how it reads Hypixel's reply, the guild permission that a refusal
@@ -149,6 +151,14 @@ impl Work {
         }
     }
 
+    // A guild read keeps what it read so far.
+    fn fail(mut self, reason: &str) -> Self {
+        if let Work::Command { outcome, .. } = &mut self {
+            *outcome = Some(Outcome::Failed(reason.into()));
+        }
+        self
+    }
+
     fn swallows(&self) -> bool {
         matches!(self, Work::Read { .. })
     }
@@ -222,6 +232,15 @@ impl Runner {
         late.into_iter()
             .filter_map(|entry| Some((entry.sent?, entry.work)))
             .collect()
+    }
+
+    // The guild commands whose lines did not go out.
+    fn unsent_commands(&mut self) -> VecDeque<Entry> {
+        let (unsent, rest) = std::mem::take(&mut self.entries)
+            .into_iter()
+            .partition(|entry| entry.sent.is_none() && !entry.work.swallows());
+        self.entries = rest;
+        unsent
     }
 
     fn push(&mut self, line: String, work: Work) {
@@ -313,6 +332,37 @@ impl Core {
         for (sent, work) in self.runner.expired(now) {
             actions.extend(work.settle(self, now).0);
             self.trace.ended.push(sent);
+        }
+        actions
+    }
+
+    // Hypixel answers none of them, sent or not.
+    pub(super) fn in_flight_stopped(&mut self, now: Instant) -> Vec<Action> {
+        let entries = std::mem::take(&mut self.runner.entries);
+        self.fail_in_flight(entries, STOPPED, now)
+    }
+
+    // After an outage longer than a planned reconnect, a command that still waits could run
+    // hours later, when its officer gave up or did it by hand. A command that went out gets its
+    // own timeout.
+    pub(super) fn in_flight_disconnected(&mut self, now: Instant) -> Vec<Action> {
+        let entries = self.runner.unsent_commands();
+        for entry in &entries {
+            self.send_queue.remove(&entry.line);
+        }
+        self.fail_in_flight(entries, NOT_CONNECTED, now)
+    }
+
+    fn fail_in_flight(
+        &mut self,
+        entries: VecDeque<Entry>,
+        reason: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for entry in entries {
+            actions.extend(entry.work.fail(reason).settle(self, now).0);
+            self.trace.ended.extend(entry.sent);
         }
         actions
     }

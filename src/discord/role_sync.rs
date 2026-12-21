@@ -28,6 +28,7 @@ impl RoleSyncer {
     }
 
     // A role the bot may not give only fails that one call. A member who left fails them all.
+    // One read of the member leaves out the calls that would change nothing.
     pub async fn sync(
         &self,
         channel: Option<NonZeroU64>,
@@ -36,6 +37,9 @@ impl RoleSyncer {
         remove: &[NonZeroU64],
         nickname: Option<&str>,
     ) -> SyncOutcome {
+        if add.is_empty() && remove.is_empty() && nickname.is_none() {
+            return SyncOutcome::Done;
+        }
         let server = match self.servers.of(&self.client, channel).await {
             Ok(server) => server,
             Err(err) => {
@@ -44,8 +48,26 @@ impl RoleSyncer {
             }
         };
         let user = Id::from(member);
+        let read = match send(&self.client, self.client.guild_member(server, user)).await {
+            Err(err) if not_on_server(&err) => return SyncOutcome::NotOnServer,
+            Err(err) => Err(CallError::from(err)),
+            Ok(response) => response.model().await.map_err(CallError::from),
+        };
+        let found = match read {
+            Ok(found) => found,
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot read a member for the role sync");
+                return SyncOutcome::Failed;
+            }
+        };
+        let roles: Vec<NonZeroU64> = found.roles.into_iter().map(Id::into_nonzero).collect();
+        let Changes {
+            add,
+            remove,
+            nickname,
+        } = changes(&roles, found.nick.as_deref(), add, remove, nickname);
         let mut outcome = SyncOutcome::Done;
-        for &role in add {
+        for role in add {
             let result = send(
                 &self.client,
                 self.client
@@ -60,7 +82,7 @@ impl RoleSyncer {
                 outcome = SyncOutcome::Failed;
             }
         }
-        for &role in remove {
+        for role in remove {
             let result = send(
                 &self.client,
                 self.client
@@ -170,6 +192,32 @@ impl RoleSyncer {
                 NicknameRead::Failed
             }
         }
+    }
+}
+
+// The calls that a sync needs for a member who has these roles and this nickname.
+#[derive(Debug, Default, PartialEq)]
+pub struct Changes<'a> {
+    pub add: Vec<NonZeroU64>,
+    pub remove: Vec<NonZeroU64>,
+    pub nickname: Option<&'a str>,
+}
+
+pub fn changes<'a>(
+    roles: &[NonZeroU64],
+    nick: Option<&str>,
+    add: &[NonZeroU64],
+    remove: &[NonZeroU64],
+    nickname: Option<&'a str>,
+) -> Changes<'a> {
+    Changes {
+        add: (add.iter().copied())
+            .filter(|role| !roles.contains(role))
+            .collect(),
+        remove: (remove.iter().copied())
+            .filter(|role| roles.contains(role))
+            .collect(),
+        nickname: nickname.filter(|&wanted| nick != Some(wanted)),
     }
 }
 
