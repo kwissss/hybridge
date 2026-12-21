@@ -529,7 +529,7 @@ pub(super) fn bot_role_at(top_role: i64, positions: &[(u64, i64)]) -> Event {
     })
 }
 
-const POSITIONS: [(u64, i64); 3] = [(VERIFIED, 5), (OFFICER, 25), (PLAIN, 30)];
+const POSITIONS: [(u64, i64); 4] = [(VERIFIED, 5), (MEMBER, 6), (OFFICER, 25), (PLAIN, 30)];
 
 #[test]
 fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
@@ -557,7 +557,7 @@ fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
 fn a_dropped_role_above_the_bot_stays() {
     let (mut core, now) = connected_core_with(synced_settings());
     core.handle(
-        bot_role_at(20, &[(VERIFIED, 25), (OFFICER, 5), (PLAIN, 6)]),
+        bot_role_at(20, &[(VERIFIED, 25), (MEMBER, 7), (OFFICER, 5), (PLAIN, 6)]),
         now,
     );
     read_members(&mut core, now);

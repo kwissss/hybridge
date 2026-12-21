@@ -258,8 +258,8 @@ impl Core {
         }
     }
 
-    // The disabled features, the ladder ranks out of the rank reach, and the roles above the
-    // bot's.
+    // The disabled features, the ladder ranks out of the rank reach, the roles above the bot's,
+    // and the deleted roles.
     pub(super) fn problems(&self) -> Vec<String> {
         let mut lines = self.disabled_lines();
         if self.settings.auto_ranks() {
@@ -273,7 +273,39 @@ impl Core {
                 &format!("above <@&{role}>."),
             ));
         }
+        lines.extend(self.deleted_roles());
         lines
+    }
+
+    fn deleted_roles(&self) -> Vec<String> {
+        let reach = self.bot_reach();
+        let sync = &self.settings;
+        let deleted = |roles: &[NonZeroU64]| roles.iter().any(|&role| reach.deleted(role));
+        let mut gone = Vec::new();
+        if deleted(sync.verified_role().as_slice()) {
+            gone.push(("The verified role".to_string(), "Role sync"));
+        }
+        if deleted(sync.guild_member_roles()) {
+            gone.push(("A guild member role".to_string(), "Role sync"));
+        }
+        if deleted(sync.join_roles()) {
+            gone.push(("A join role".to_string(), "Role sync"));
+        }
+        for (rank, role) in sync.rank_roles() {
+            if reach.deleted(*role) {
+                gone.push((format!("The rank role of {rank}"), "Rank roles"));
+            }
+        }
+        let warning = self.mark(Mark::Warning);
+        gone.into_iter()
+            .map(|(role, page)| {
+                notice(
+                    &warning,
+                    &format!("{role} was deleted."),
+                    &format!("Pick a new one under {page}."),
+                )
+            })
+            .collect()
     }
 
     // The status, then a section for each topic that the member can open.

@@ -5,8 +5,9 @@ use super::setting::Settings;
 use super::{Action, Core};
 
 // What Discord lets the bot change on the bridge's server. Discord refuses a role at or above
-// the bot's highest role, and a rename of the server owner or of a member with such a role.
-// Before the adapter tells the bot's access, everything counts as within reach.
+// the bot's highest role or a deleted role, and a rename of the server owner or of a member with
+// a role at or above the bot's. Before the adapter tells the bot's access, everything counts as
+// within reach.
 pub(super) struct BotReach<'a> {
     settings: &'a Settings,
     bot: Option<&'a BotAccess>,
@@ -19,17 +20,30 @@ impl BotReach<'_> {
         self.bot.is_none_or(|bot| {
             bot.role_positions
                 .get(&role)
-                .is_none_or(|&position| position < bot.top_role)
+                .map_or(!self.deleted(role), |&position| position < bot.top_role)
         })
     }
 
-    // The synced roles that the bot cannot give or take.
+    // Discord leaves a deleted role out of the server's roles. Every server has the @everyone
+    // role, so an access without roles could not read them.
+    pub(super) fn deleted(&self, role: NonZeroU64) -> bool {
+        self.bot.is_some_and(|bot| {
+            !bot.role_positions.is_empty() && !bot.role_positions.contains_key(&role)
+        })
+    }
+
+    // The synced roles that are above the bot's, which it cannot give or take until its role
+    // moves.
     pub(super) fn synced_roles_out_of_reach(&self) -> Vec<NonZeroU64> {
+        self.synced_roles()
+            .filter(|&role| !self.can_change(role) && !self.deleted(role))
+            .collect()
+    }
+
+    fn synced_roles(&self) -> impl Iterator<Item = NonZeroU64> + '_ {
         self.settings
             .managed_roles()
             .chain(self.settings.join_roles().iter().copied())
-            .filter(|&role| !self.can_change(role))
-            .collect()
     }
 
     // Whether a member can have a role that keeps the bot from renaming them. The bot's own

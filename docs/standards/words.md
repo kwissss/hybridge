@@ -122,6 +122,10 @@ Automatic ranks are off until the bridge account's rank has Change ranks. The Gu
 Kicking banned players is off until the bridge account's rank has Kick Members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
 MOTD changes are off until the bridge account's rank has Modify Guild MOTD. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
 Move the bot's role above @role.
+The verified role was deleted. Pick a new one under Role sync.
+A guild member role was deleted. Pick a new one under Role sync.
+A join role was deleted. Pick a new one under Role sync.
+The rank role of Officer was deleted. Pick a new one under Rank roles.
 Nobody can move up to Elite because it is not below the bridge account's rank.
 Guild chat is off
 Steve joined the guild but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.

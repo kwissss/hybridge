@@ -78,7 +78,15 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
 #[test]
 fn a_join_role_above_the_bot_is_given_once_the_bot_moves_above_it() {
     let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
-    core.handle(bot_role_at(20, &[(JOIN, 25)]), now);
+    let positions = [
+        (VERIFIED, 1),
+        (MEMBER, 2),
+        (OFFICER, 3),
+        (PLAIN, 4),
+        (EVENTS, 5),
+        (JOIN, 25),
+    ];
+    core.handle(bot_role_at(20, &positions), now);
     let actions = read_members(&mut core, now);
     assert!(
         actions.contains(&sync_before_read(
@@ -88,7 +96,7 @@ fn a_join_role_above_the_bot_is_given_once_the_bot_moves_above_it() {
         "{actions:?}"
     );
     assert!(actions.contains(&given(&[EVENTS])), "{actions:?}");
-    let moved = core.handle(bot_role_at(40, &[(JOIN, 25)]), now);
+    let moved = core.handle(bot_role_at(40, &positions), now);
     assert!(
         moved.contains(&in_run(sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]))),
         "{moved:?}"

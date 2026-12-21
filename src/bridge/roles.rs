@@ -80,7 +80,8 @@ impl Core {
     // Once the bot has Manage Roles, each member's waiting roles leave, and the roles that the
     // bridge no longer manages join `dropped`, which leaves the linked members. Those stay
     // waiting until the sync that removes them ends, so a restart before then keeps them. A
-    // member's role above the bot's stays waiting until the bot's role moves above it.
+    // member's role above the bot's stays waiting until the bot's role moves above it, and a
+    // deleted role leaves no one.
     fn take_waiting_removals(&mut self, dropped: &mut Vec<NonZeroU64>) -> Vec<Action> {
         if !self.removals_go() || self.role_sync.waiting == WaitingRemovals::default() {
             return Vec::new();
@@ -89,8 +90,9 @@ impl Core {
         let reach = self.bot_reach();
         let (mut members, mut stay) = (Vec::new(), Vec::new());
         for (member, roles) in &self.role_sync.waiting.members {
-            let (go, wait): (Vec<_>, Vec<_>) =
-                roles.iter().partition(|&&role| reach.can_change(role));
+            let (go, wait): (Vec<_>, Vec<_>) = (roles.iter())
+                .filter(|&&role| !reach.deleted(role))
+                .partition(|&&role| reach.can_change(role));
             if !go.is_empty() {
                 members.push((*member, go));
             }
@@ -104,7 +106,7 @@ impl Core {
                 dropped.push(*role);
             }
         }
-        if members.is_empty() {
+        if stay == waiting.members {
             return Vec::new();
         }
         waiting.members = stay;

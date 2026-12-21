@@ -1,6 +1,8 @@
 use super::accounts::unlink_slash;
+use super::panel::{open, text};
 use super::roles::{
-    MEMBER, OFFICER, PLAIN, VERIFIED, bot_role_at, manage_roles, role, synced_settings,
+    MEMBER, OFFICER, PLAIN, VERIFIED, bot_role_at, manage_roles, read_members, role, sync,
+    synced_settings,
 };
 use super::*;
 
@@ -60,4 +62,48 @@ fn a_waiting_removal_above_the_bot_stays_until_the_bot_moves_above_it() {
         "{moved:?}"
     );
     assert_eq!(role_syncs(moved), [steve_loses(&[OFFICER, PLAIN])]);
+}
+
+// Discord drops a deleted role from the server's roles, so the panel asks for another one, and
+// role sync neither gives nor takes it.
+#[test]
+fn a_deleted_synced_role_shows_on_the_panel_and_leaves_role_sync() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    let without_member = [(VERIFIED, 5), (OFFICER, 25), (PLAIN, 30)];
+    core.handle(bot_role_at(40, &without_member), now);
+    let shown = text(&open(&mut core, now));
+    assert!(
+        shown.contains("↳ ⚠️ **A guild member role was deleted.** Pick a new one under Role sync."),
+        "{shown}"
+    );
+    assert!(!shown.contains("Move the bot's role"), "{shown}");
+    let synced = read_members(&mut core, now);
+    assert!(
+        synced.contains(&sync(&[VERIFIED, OFFICER], &[PLAIN])),
+        "{synced:?}"
+    );
+    assert_eq!(
+        role_syncs(core.handle(unlink_slash(7, "", &[]), now)),
+        [steve_loses(&[VERIFIED, OFFICER, PLAIN])]
+    );
+}
+
+// A deleted role needs no removal, so it does not wait for the bot's role to move.
+#[test]
+fn a_waiting_removal_forgets_a_deleted_role() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(manage_roles(false), now);
+    core.handle(unlink_slash(7, "", &[]), now);
+    let without_member = [(VERIFIED, 5), (OFFICER, 25), (PLAIN, 30)];
+    let granted = core.handle(bot_role_at(40, &without_member), now);
+    assert!(
+        granted.contains(&Action::Save(Part::WaitingRoleRemovals(
+            WaitingRemovals::default()
+        ))),
+        "{granted:?}"
+    );
+    assert_eq!(
+        role_syncs(granted),
+        [steve_loses(&[VERIFIED, OFFICER, PLAIN])]
+    );
 }
