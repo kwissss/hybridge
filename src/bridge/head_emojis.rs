@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::blank_marks::BlankMarked;
 use super::head_names::{emoji_name, head_of};
 use super::{
     Action, Card, CardHead, ChatPost, Core, Part, PlayerUuid, Post, RelayedLines, Response,
@@ -294,10 +295,13 @@ impl Core {
                 out.push(held.action);
                 return;
             }
-            let Some(action) = self.post_with_blank_mark(held.action, held.waits, out) else {
-                return;
-            };
-            held.action = action;
+            match self.post_with_blank_mark(held.action, held.waits) {
+                BlankMarked::Posted(post) => {
+                    out.push(post);
+                    return;
+                }
+                BlankMarked::Waits(action) => held.action = action,
+            }
         }
         blocked.push(held.place);
         self.head_emojis.held.push_back(held);

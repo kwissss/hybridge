@@ -10,13 +10,15 @@ use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Framed, GuildRead};
 use super::send_queue::LineId;
-use super::{Action, Core};
+use super::{Action, Core, Rejection};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
 const STOPPED: &str = "The bridge stopped before Hypixel answered.";
 const TOOK_TOO_LONG: &str = "The bridge took too long to send it. Try again.";
+const COMMANDS_TOO_FAST: &str = "Hypixel got commands too fast. Try again in a few seconds.";
+const MESSAGES_TOO_FAST: &str = "Hypixel got messages too fast. Try again in a few seconds.";
 
 // A guild command in flight that waits for one reply to its game line, such as a kick, a boop,
 // or a MOTD step. It knows how it reads Hypixel's reply, the guild permission that a refusal
@@ -194,10 +196,11 @@ impl Work {
         }
     }
 
-    fn fail_unsent(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+    // A read that only feeds the bridge takes what it read so far, as when its wait runs out.
+    fn fail_with(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
         match self {
-            Work::Read { read, .. } => read.failed(core, reason, now),
-            command => command.fail(reason).settle(core, now).0,
+            Work::Read { read, .. } if read.asked() => read.failed(core, reason, now),
+            work => work.fail(reason).settle(core, now).0,
         }
     }
 
@@ -314,9 +317,17 @@ impl Runner {
         self.entries.insert(unsent, entry);
     }
 
-    pub(super) fn oldest_sent(&self) -> Option<LineId> {
-        let oldest = self.entries.iter().find(|entry| entry.sent.is_some());
-        oldest.map(|entry| entry.queued)
+    // Oldest first, with the time that each line went out.
+    pub(super) fn went_out(&self) -> impl Iterator<Item = (LineId, Instant)> {
+        (self.entries.iter()).filter_map(|entry| Some((entry.queued, entry.sent?)))
+    }
+
+    fn take(&mut self, queued: LineId) -> Option<Entry> {
+        let index = self
+            .entries
+            .iter()
+            .position(|entry| entry.queued == queued)?;
+        self.entries.remove(index)
     }
 
     // The line goes again after the lines that went before it. None when it went twice already.
@@ -376,24 +387,6 @@ impl Core {
         line: &ClassifiedLine,
         now: Instant,
     ) -> Option<Vec<Action>> {
-        self.in_flight(line, true, now)
-    }
-
-    // The refusal is the command's alone. As a rejection, it would fail the line in flight.
-    pub(super) fn in_flight_refusal(
-        &mut self,
-        line: &ClassifiedLine,
-        now: Instant,
-    ) -> Option<Vec<Action>> {
-        self.in_flight(line, false, now)
-    }
-
-    fn in_flight(
-        &mut self,
-        line: &ClassifiedLine,
-        usual_way: bool,
-        now: Instant,
-    ) -> Option<Vec<Action>> {
         let own_join = matches!(
             &line.chat,
             Some(ChatLine::GuildNotification {
@@ -413,10 +406,29 @@ impl Core {
             None => (vec![], None),
         };
         self.trace.ended.extend(sent);
-        if usual_way && !taken.used_up {
+        if !taken.used_up {
             actions.extend(self.chat_line(line.clone(), credit, now));
         }
         Some(actions)
+    }
+
+    // The command's own kind may not read a refusal, such as `g online`, so the refusal fails it
+    // here, and no later command takes it.
+    pub(super) fn in_flight_refused_twice(
+        &mut self,
+        queued: LineId,
+        rejection: Rejection,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some(entry) = self.runner.take(queued) else {
+            return Vec::new();
+        };
+        self.trace.ended.extend(entry.sent);
+        let reason = match rejection {
+            Rejection::Spam => MESSAGES_TOO_FAST,
+            _ => COMMANDS_TOO_FAST,
+        };
+        entry.work.fail_with(self, reason, now)
     }
 
     pub(super) fn in_flight_expired(&mut self, now: Instant) -> Vec<Action> {
@@ -446,7 +458,7 @@ impl Core {
         let mut actions = Vec::new();
         for entry in self.runner.unsent_asked(&late) {
             self.send_queue.remove(entry.queued);
-            actions.extend(entry.work.fail_unsent(self, reason, now));
+            actions.extend(entry.work.fail_with(self, reason, now));
         }
         actions
     }

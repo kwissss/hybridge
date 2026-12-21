@@ -116,7 +116,7 @@ async fn main() -> ExitCode {
     // The core drains this queue first, and each event on it belongs to something in flight,
     // so it stays small without a bound.
     let (priority, priority_rx) = telemetry::linked();
-    // The core sends at most one line a second, and the client takes the lines on each game
+    // The core sends at most one line each half second, and the client takes the lines on each game
     // tick, so only a long disconnect fills the queue.
     let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
     let (logout, logout_rx) = mpsc::channel(1);

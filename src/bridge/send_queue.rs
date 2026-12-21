@@ -2,12 +2,11 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::chat_authors::Author;
-use super::chat_line::ClassifiedLine;
 use super::chat_look::{LineAuthor, NameColors};
 use super::runner::Retry;
 use super::{
-    Action, Chat, Core, Mark, MessageRef, NO_RANK_COLOR, ReactionEmoji, RelayLine, SEND_INTERVAL,
-    SentLine, in_game,
+    Action, Chat, Core, Mark, MessageRef, NO_RANK_COLOR, ReactionEmoji, Rejection, RelayLine,
+    SEND_INTERVAL, SentLine, in_game,
 };
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
@@ -44,15 +43,15 @@ struct Line {
     // The chat of a relayed message, on its last part only, so the message counts once.
     relayed: Option<Chat>,
     // The time of the event that first queued the line, which a second try keeps.
-    queued: Option<Instant>,
+    written: Option<Instant>,
     // Hypixel refused it for speed once, so a second refusal fails it.
     retried: bool,
 }
 
 impl Line {
     fn late(&self, now: Instant) -> bool {
-        self.queued
-            .is_some_and(|queued| now.duration_since(queued) >= LINE_AGE_LIMIT)
+        self.written
+            .is_some_and(|written| now.duration_since(written) >= LINE_AGE_LIMIT)
     }
 }
 
@@ -66,7 +65,7 @@ struct InFlight {
 pub(super) struct Sent {
     pub(super) kind: &'static str,
     pub(super) line: String,
-    pub(super) queued: Option<Instant>,
+    pub(super) written: Option<Instant>,
 }
 
 pub(super) struct Rejected {
@@ -110,7 +109,7 @@ impl SendQueue {
             last_part: true,
             reply: false,
             relayed: None,
-            queued: self.event,
+            written: self.event,
             retried: false,
         }
     }
@@ -154,7 +153,7 @@ impl SendQueue {
                 relayed: last_part.then_some(chat),
                 ..self.line(chat.chat_prefix(), Sort::Chat, text)
             };
-            self.lines.push_back(line);
+            self.push_back(line);
         }
     }
 
@@ -226,21 +225,11 @@ impl SendQueue {
 
     // The parts of a message were queued together, so they are late together.
     pub(super) fn drop_late_chat(&mut self, now: Instant, error: ReactionEmoji) -> Vec<Action> {
-        let mut unsent: Vec<MessageRef> = Vec::new();
-        self.lines.retain(|line| {
-            let late = line.sort == Sort::Chat && line.late(now);
-            if late
-                && let Some(origin) = line.origin
-                && !unsent.contains(&origin)
-            {
-                unsent.push(origin);
-            }
-            !late
-        });
-        unsent
+        let (late, kept): (VecDeque<Line>, _) = std::mem::take(&mut self.lines)
             .into_iter()
-            .flat_map(|origin| self.reject(origin, error))
-            .collect()
+            .partition(|line| line.sort == Sort::Chat && line.late(now));
+        self.lines = kept;
+        unsent(late, error)
     }
 
     pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
@@ -261,38 +250,39 @@ impl SendQueue {
         let sent = Sent {
             kind: line.kind,
             line: line.text.clone(),
-            queued: line.queued,
+            written: line.written,
         };
         self.in_flight = Some(InFlight { line, answer_due });
         Some(sent)
     }
 
-    // The line in flight goes again first, once.
-    fn short_lived_refusal(&mut self) -> bool {
-        let Some(InFlight { mut line, .. }) = self.in_flight.take_if(|sent| !sent.line.retried)
-        else {
-            return false;
+    fn sent_after(&self, at: Instant) -> bool {
+        self.last_send.is_some_and(|last| last > at)
+    }
+
+    // The line in flight goes again first, once, and a second refusal fails it.
+    fn line_refused_for_speed(&mut self, error: ReactionEmoji) -> Vec<Action> {
+        let Some(InFlight { mut line, .. }) = self.in_flight.take() else {
+            return Vec::new();
         };
+        if line.retried {
+            return self.drop_message(line.origin, error);
+        }
         line.retried = true;
         self.lines.push_front(line);
-        true
+        Vec::new()
     }
 
     // The runner keeps a guild command's line, which goes again first.
     fn retry_command(&mut self, id: LineId, retry: Retry) {
         self.forget(id);
-        self.lines.push_front(Line {
+        let line = Line {
             id,
-            kind: retry.kind,
-            sort: Sort::Other,
-            text: retry.line,
-            origin: None,
-            last_part: true,
-            reply: false,
-            relayed: None,
-            queued: retry.written,
+            written: retry.written,
             retried: true,
-        });
+            ..self.line(retry.kind, Sort::Other, retry.line)
+        };
+        self.push_front(line);
     }
 
     // The line of a guild command in flight is the runner's, which reads Hypixel's answer.
@@ -317,7 +307,7 @@ impl SendQueue {
             self.repeat_marks += 1;
             let marked = in_game::with_mark(&line.text, &format!(" - {}", self.repeat_marks));
             let repeat = Line {
-                queued: line.queued,
+                written: line.written,
                 ..self.line(line.kind, line.sort, marked)
             };
             self.push_front(repeat);
@@ -333,30 +323,31 @@ impl SendQueue {
             return Vec::new();
         };
         self.lines.retain(|line| line.origin != Some(origin));
-        self.reject(origin, error)
+        vec![origin.react(error)]
     }
 
     // Queued messages never reach the game, so their senders learn it.
     pub(super) fn drop_all(&mut self, error: ReactionEmoji) -> Vec<Action> {
-        let mut unsent: Vec<MessageRef> = Vec::new();
-        for origin in self.lines.drain(..).filter_map(|line| line.origin) {
-            if !unsent.contains(&origin) {
-                unsent.push(origin);
-            }
-        }
-        unsent
-            .into_iter()
-            .flat_map(|origin| self.reject(origin, error))
-            .collect()
+        unsent(self.lines.drain(..), error)
     }
 
     pub(super) fn remove(&mut self, id: LineId) {
         self.lines.retain(|line| line.id != id);
     }
+}
 
-    fn reject(&mut self, origin: MessageRef, error: ReactionEmoji) -> Vec<Action> {
-        vec![origin.react(error)]
+// A message in parts gets one reaction.
+fn unsent(lines: impl IntoIterator<Item = Line>, error: ReactionEmoji) -> Vec<Action> {
+    let mut origins: Vec<MessageRef> = Vec::new();
+    for origin in lines.into_iter().filter_map(|line| line.origin) {
+        if !origins.contains(&origin) {
+            origins.push(origin);
+        }
     }
+    origins
+        .into_iter()
+        .map(|origin| origin.react(error))
+        .collect()
 }
 
 impl Core {
@@ -408,23 +399,24 @@ impl Core {
     }
 
     // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
-    // its answer, or else to the last line. None when it fails the last line as a rejection.
-    pub(super) fn short_lived_refusal(
-        &mut self,
-        line: &ClassifiedLine,
-        now: Instant,
-    ) -> Option<Vec<Action>> {
-        let Some(command) = self.runner.oldest_sent() else {
-            return self.send_queue.short_lived_refusal().then(Vec::new);
+    // its answer, or else to the last line. A command that went out longer than the answer wait
+    // ago got its answer, read or not, so a refusal after a later line is not its.
+    pub(super) fn refused_for_speed(&mut self, rejection: Rejection, now: Instant) -> Vec<Action> {
+        let command = (self.runner.went_out())
+            .find(|&(_, sent)| now < sent + ANSWER_WAIT || !self.send_queue.sent_after(sent))
+            .map(|(command, _)| command);
+        let Some(command) = command else {
+            let error = self.mark_reaction(Mark::Error);
+            return self.send_queue.line_refused_for_speed(error);
         };
         match self.runner.retry(command) {
             Some(retry) => {
                 self.send_queue.retry_command(command, retry);
-                Some(Vec::new())
+                Vec::new()
             }
             None => {
                 self.send_queue.forget(command);
-                Some(self.in_flight_refusal(line, now).unwrap_or_default())
+                self.in_flight_refused_twice(command, rejection, now)
             }
         }
     }
@@ -440,11 +432,11 @@ impl Core {
         let Some(sent) = self.send_queue.next(now) else {
             return actions;
         };
-        self.runner.sent(&sent.line, sent.queued, now);
+        self.runner.sent(&sent.line, sent.written, now);
         self.trace.sent = Some(SentLine {
             kind: sent.kind,
             // Only when an earlier event queued the line.
-            queued: sent.queued.filter(|&queued| queued != now),
+            queued: sent.written.filter(|&written| written != now),
         });
         actions.push(Action::SendInGame(in_game::game_safe(&sent.line)));
         actions
