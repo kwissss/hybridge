@@ -145,6 +145,7 @@ fn rename_saves_the_setting_and_renames_one_member_at_a_time() {
             nickname: Some("Steve".into()),
             roles_out_of_reach: vec![id(ABOVE_BOT)],
             in_run: true,
+            reason: "Linked to Steve in Minecraft".into(),
         }]
     );
     let shown = text(panel_of(&actions));

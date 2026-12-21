@@ -268,6 +268,7 @@ fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_na
             nickname: None,
             roles_out_of_reach: Vec::new(),
             in_run: false,
+            reason: "Alex is Officer in the guild".into(),
         }),
         "{actions:?}"
     );

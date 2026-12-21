@@ -193,6 +193,7 @@ fn a_profile_that_names_a_member_links_them() {
                 nickname: None,
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
+                reason: "PolarBlunk is Guild Master in the guild".into(),
             },
             audited(titled(
                 "Auto-link",

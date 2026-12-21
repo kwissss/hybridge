@@ -86,7 +86,11 @@ fn a_later_sync_of_a_waiting_member_joins_the_waiting_sync() {
     assert_eq!(jobs.len(), 45);
     assert_eq!(
         jobs[44],
-        sync(&[VERIFIED, MEMBER, EVENTS, JOIN, PLAIN], &[OFFICER])
+        sync(
+            &[VERIFIED, MEMBER, EVENTS, JOIN, PLAIN],
+            &[OFFICER],
+            "Steve is Member in the guild"
+        )
     );
 }
 

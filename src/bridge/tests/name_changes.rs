@@ -58,6 +58,7 @@ fn new_nickname() -> Action {
         nickname: Some("Steve".into()),
         roles_out_of_reach: Vec::new(),
         in_run: false,
+        reason: "Steve is Member in the guild".into(),
     }
 }
 

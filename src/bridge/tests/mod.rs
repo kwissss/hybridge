@@ -142,6 +142,7 @@ mod skyblock_lookups;
 mod starting_cores;
 mod stop_alerts;
 mod suggestions;
+mod sync_reasons;
 mod sync_runs;
 mod to_discord;
 mod to_game;

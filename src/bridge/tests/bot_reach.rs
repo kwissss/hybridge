@@ -16,7 +16,7 @@ fn role_syncs(actions: Vec<Action>) -> Vec<Action> {
         .collect()
 }
 
-fn steve_loses(roles: &[u64]) -> Action {
+fn steve_loses(roles: &[u64], reason: &str) -> Action {
     Action::SyncRoles {
         channel: Some(GUILD_CHANNEL),
         member: role(7),
@@ -25,6 +25,7 @@ fn steve_loses(roles: &[u64]) -> Action {
         nickname: None,
         roles_out_of_reach: Vec::new(),
         in_run: false,
+        reason: reason.into(),
     }
 }
 
@@ -35,7 +36,7 @@ fn unlink_takes_no_role_above_the_bot() {
     core.handle(bot_role_at(20, &POSITIONS), now);
     assert_eq!(
         role_syncs(core.handle(unlink_slash(7, "", &[]), now)),
-        [steve_loses(&[VERIFIED, MEMBER])]
+        [steve_loses(&[VERIFIED, MEMBER], "Unlinked from Steve")]
     );
 }
 
@@ -54,7 +55,13 @@ fn a_waiting_removal_above_the_bot_stays_until_the_bot_moves_above_it() {
         }))),
         "{granted:?}"
     );
-    assert_eq!(role_syncs(granted), [steve_loses(&[VERIFIED, MEMBER])]);
+    assert_eq!(
+        role_syncs(granted),
+        [steve_loses(
+            &[VERIFIED, MEMBER],
+            "Role sync no longer gives this role"
+        )]
+    );
     let moved = core.handle(bot_role_at(40, &POSITIONS), now);
     assert!(
         moved.contains(&Action::Save(Part::WaitingRoleRemovals(
@@ -62,7 +69,13 @@ fn a_waiting_removal_above_the_bot_stays_until_the_bot_moves_above_it() {
         ))),
         "{moved:?}"
     );
-    assert_eq!(role_syncs(moved), [steve_loses(&[OFFICER, PLAIN])]);
+    assert_eq!(
+        role_syncs(moved),
+        [steve_loses(
+            &[OFFICER, PLAIN],
+            "Role sync no longer gives this role"
+        )]
+    );
 }
 
 // Discord drops a deleted role from the server's roles, so the panel asks for another one, and
@@ -80,12 +93,19 @@ fn a_deleted_synced_role_shows_on_the_panel_and_leaves_role_sync() {
     assert!(!shown.contains("Move the bot's role"), "{shown}");
     let synced = read_members(&mut core, now);
     assert!(
-        synced.contains(&sync(&[VERIFIED, OFFICER], &[PLAIN])),
+        synced.contains(&sync(
+            &[VERIFIED, OFFICER],
+            &[PLAIN],
+            "Steve is Officer in the guild"
+        )),
         "{synced:?}"
     );
     assert_eq!(
         role_syncs(core.handle(unlink_slash(7, "", &[]), now)),
-        [steve_loses(&[VERIFIED, OFFICER, PLAIN])]
+        [steve_loses(
+            &[VERIFIED, OFFICER, PLAIN],
+            "Unlinked from Steve"
+        )]
     );
 }
 
@@ -105,6 +125,68 @@ fn a_waiting_removal_forgets_a_deleted_role() {
     );
     assert_eq!(
         role_syncs(granted),
-        [steve_loses(&[VERIFIED, OFFICER, PLAIN])]
+        [steve_loses(
+            &[VERIFIED, OFFICER, PLAIN],
+            "Role sync no longer gives this role"
+        )]
+    );
+}
+
+#[test]
+fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(bot_role_at(20, &POSITIONS), now);
+    let actions = without_sends(without_saves(read_members(&mut core, now)));
+    assert!(
+        actions.contains(&keeping_name(
+            sync(&[VERIFIED, MEMBER], &[], "Steve is Officer in the guild"),
+            &[OFFICER, PLAIN]
+        )),
+        "{actions:?}"
+    );
+    let moved: Vec<Action> = core
+        .handle(bot_role_at(40, &POSITIONS), now)
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(
+        moved,
+        [in_run(sync(
+            &[VERIFIED, MEMBER, OFFICER],
+            &[PLAIN],
+            "Steve is Officer in the guild"
+        ))]
+    );
+}
+
+// Discord refuses a role above the bot's, so a role that the bridge no longer manages stays on
+// the members while it is above the bot's.
+#[test]
+fn a_dropped_role_above_the_bot_stays() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(
+        bot_role_at(20, &[(VERIFIED, 25), (MEMBER, 7), (OFFICER, 5), (PLAIN, 6)]),
+        now,
+    );
+    read_members(&mut core, now);
+    super::panel::open(&mut core, now);
+    let syncs: Vec<Action> = core
+        .handle(
+            super::panel::panel_press("set:discord.verified_role", &[], "b1"),
+            now,
+        )
+        .into_iter()
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect();
+    assert_eq!(
+        syncs,
+        [in_run(keeping_name(
+            sync(
+                &[MEMBER, OFFICER],
+                &[PLAIN],
+                "Steve is Officer in the guild"
+            ),
+            &[VERIFIED]
+        ))]
     );
 }

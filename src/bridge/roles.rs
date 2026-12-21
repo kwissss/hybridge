@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use super::disabled::Feature;
 use super::member_list::Membership;
 use super::setting::{KEYS, Key};
+use super::sync_reasons;
 use super::sync_runs::{RunKind, SyncRun};
 use super::{Action, Core, Link, MemberRoles, Part, PlayerUuid, Settings};
 
@@ -121,6 +122,7 @@ impl Core {
                 nickname: None,
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
+                reason: sync_reasons::NO_LONGER_GIVEN.into(),
             })
             .collect();
         actions.push(self.save_waiting_removals());
@@ -203,6 +205,7 @@ impl Core {
                     nickname: None,
                     roles_out_of_reach: Vec::new(),
                     in_run: false,
+                    reason: sync_reasons::NO_LONGER_MANAGED.into(),
                 })
                 .into_iter()
                 .collect();
@@ -235,6 +238,7 @@ impl Core {
         }
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
         let (nickname, read_roles) = self.link_rename(link);
+        let reason = sync_reasons::of_member(&self.link_name(link), membership, rank.as_ref());
         let mut actions = vec![Action::SyncRoles {
             channel: None,
             member: link.discord,
@@ -243,6 +247,7 @@ impl Core {
             nickname,
             roles_out_of_reach: Vec::new(),
             in_run: false,
+            reason,
         }];
         if read_roles {
             actions.push(Action::ReadMemberRoles {
@@ -296,6 +301,7 @@ impl Core {
                     nickname: Some(nickname),
                     roles_out_of_reach: Vec::new(),
                     in_run: false,
+                    reason: sync_reasons::linked(&self.link_name(&link)),
                 });
             }
             if read_roles {
@@ -332,6 +338,7 @@ impl Core {
             nickname: Some(self.link_name(link).plain().to_string()),
             roles_out_of_reach: Vec::new(),
             in_run: false,
+            reason: sync_reasons::linked(&self.link_name(link)),
         }]
     }
 
@@ -464,6 +471,7 @@ impl Core {
                 nickname: None,
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
+                reason: sync_reasons::unlinked(&self.link_name(link)),
             });
         } else {
             self.role_sync.waiting.members.push((link.discord, remove));

@@ -5,6 +5,7 @@ use super::answer_style::plural;
 use super::cards::{GREEN, YELLOW};
 use super::panel_pages::{Answer, Area};
 use super::panel_view::{Block, Style, page_button};
+use super::sync_reasons;
 use super::{Action, Card, Core, SyncOutcome};
 
 // A summary names at most this many members for each reason, so it fits in a card.
@@ -137,6 +138,7 @@ impl Core {
                 nickname: Some(self.link_name(&link).plain().to_string()),
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
+                reason: sync_reasons::linked(&self.link_name(&link)),
             }],
         }
     }

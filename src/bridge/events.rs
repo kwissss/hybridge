@@ -405,7 +405,8 @@ pub enum Action {
     },
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
     // unless the member has a role in `roles_out_of_reach`. The guild channel finds the Discord server.
-    // In a sync run, Event::MemberSynced answers.
+    // In a sync run, Event::MemberSynced answers. Discord's audit log shows `reason` beside
+    // each change.
     SyncRoles {
         channel: Option<NonZeroU64>,
         member: NonZeroU64,
@@ -414,6 +415,7 @@ pub enum Action {
         nickname: Option<String>,
         roles_out_of_reach: Vec<NonZeroU64>,
         in_run: bool,
+        reason: String,
     },
     // Reads the names and roles of these members on the Discord server, after the role syncs
     // before it. Event::Nicknames answers. The guild channel finds the Discord server.

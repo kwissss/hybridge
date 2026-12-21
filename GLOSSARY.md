@@ -343,6 +343,10 @@ _Avoid_: Completion, hint
 A record in Discord of one moderation command: who ran it, what it did, and how Hypixel replied. It has a title, such as "Member kicked", labeled facts, such as the player, who ran it, and the reason, and a footer with the player's UUID and the time, beside the player's head. A setting change on the panel has an audit entry too, beside the avatar of the admin who changed it. An audit entry has no buttons.
 _Avoid_: Mod log, action log
 
+**Audit log reason**:
+The short plain text that Discord's own audit log shows beside a change that the bot made on the Discord server, such as a synced role or nickname, or a new webhook. The core picks the reason of each role sync, such as "Steve is Officer in the guild" or "Unlinked from Steve". Discord takes at most 512 characters. It is not an audit entry, which the bridge posts itself.
+_Avoid_: Audit entry, for this text
+
 **Join request**:
 A player's request to join the guild, which an officer accepts in the game or on Discord.
 _Avoid_: Application, guild application
