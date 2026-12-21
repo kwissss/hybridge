@@ -2,16 +2,12 @@ use super::*;
 
 #[test]
 fn a_link_keeps_its_placeholder_on_a_full_line() {
-    let (mut core, now) =
-        connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
+    let (mut core, now) = ready_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
     let text = "d".repeat(246);
     let content = format!("{text} https://example.com");
-    let mut sent = sends(core.handle(discord("Alice", &content), now));
-    sent.extend(sends(
-        core.handle(Event::Tick, now + Duration::from_secs(1)),
-    ));
+    let actions = core.handle(discord("Alice", &content), now);
     assert_eq!(
-        sent,
+        echoed_parts(&mut core, actions, now),
         [
             gc(&format!("Alice: {}➩", "d".repeat(242))),
             gc("➩dddd [link]"),
@@ -189,13 +185,10 @@ fn links_fit_on_the_last_line_or_become_placeholders() {
         ),
     ];
     for (name, content, expected) in cases {
-        let (mut core, now) = connected_core();
-        let mut sent = sends(core.handle(discord("Alice", &content), now));
-        sent.extend(sends(
-            core.handle(Event::Tick, now + Duration::from_secs(1)),
-        ));
+        let (mut core, now) = ready_core();
+        let actions = core.handle(discord("Alice", &content), now);
         let expected: Vec<Action> = expected.iter().map(|line| gc(line)).collect();
-        assert_eq!(sent, expected, "{name}");
+        assert_eq!(echoed_parts(&mut core, actions, now), expected, "{name}");
     }
 }
 

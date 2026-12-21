@@ -1,14 +1,18 @@
 use std::collections::{HashSet, VecDeque};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
 use super::{
-    Action, Chat, Core, MessageRef, NO_RANK_COLOR, ReactionEmoji, RelayLine, SEND_INTERVAL,
+    Action, Chat, Core, Mark, MessageRef, NO_RANK_COLOR, ReactionEmoji, RelayLine, SEND_INTERVAL,
     SentLine, in_game,
 };
 
 const WAITING: &str = "⏳";
+
+// Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
+// answer at all.
+const ANSWER_WAIT: Duration = Duration::from_secs(3);
 
 struct Line {
     id: LineId,
@@ -26,11 +30,11 @@ struct Line {
     queued: Option<Instant>,
 }
 
-// The last send. Hypixel answers a send at once, so a rejection belongs to it.
+// The last send, which an echo or a rejection belongs to. After a chat line, the next line
+// waits for one of them, so that the answer cannot land on the next line.
 struct InFlight {
-    origin: Option<MessageRef>,
-    reply: Option<(&'static str, String)>,
-    relayed: Option<Chat>,
+    line: Line,
+    answer_due: Option<Instant>,
 }
 
 pub(super) struct Sent {
@@ -165,20 +169,42 @@ impl SendQueue {
             .count()
     }
 
+    // A chat line that Hypixel did not answer in time failed like a rejected one.
+    pub(super) fn unanswered(&mut self, now: Instant, error: ReactionEmoji) -> Vec<Action> {
+        let Some(in_flight) = self
+            .in_flight
+            .take_if(|sent| sent.answer_due.is_some_and(|due| now >= due))
+        else {
+            return Vec::new();
+        };
+        self.drop_message(in_flight.line.origin, error)
+    }
+
+    // Hypixel answers no line of a lost connection.
+    pub(super) fn connection_lost(&mut self, error: ReactionEmoji) -> Vec<Action> {
+        let Some(in_flight) = self.in_flight.take_if(|sent| sent.answer_due.is_some()) else {
+            return Vec::new();
+        };
+        self.drop_message(in_flight.line.origin, error)
+    }
+
     pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
         if self
             .last_send
             .is_some_and(|last| now.duration_since(last) < SEND_INTERVAL)
+            || self
+                .in_flight
+                .as_ref()
+                .is_some_and(|sent| sent.answer_due.is_some())
         {
             return None;
         }
         let line = self.lines.pop_front()?;
         self.last_send = Some(now);
-        self.in_flight = Some(InFlight {
-            origin: line.origin,
-            reply: line.reply.then(|| (line.kind, line.text.clone())),
-            relayed: line.relayed,
-        });
+        // Hypixel shows only a chat line back. The runner waits for the answer of a guild command.
+        let chat = [Chat::Guild, Chat::Officer].map(Chat::chat_prefix);
+        let answer_due = chat.contains(&line.kind).then_some(now + ANSWER_WAIT);
+        let text = line.text.clone();
         let mut reactions = Vec::new();
         if let Some(origin) = line.origin
             && line.last_part
@@ -186,12 +212,14 @@ impl SendQueue {
         {
             reactions.push(origin.unreact(WAITING));
         }
-        Some(Sent {
+        let sent = Sent {
             kind: line.kind,
-            line: line.text,
+            line: text,
             queued: line.queued.filter(|&queued| queued != now),
             reactions,
-        })
+        };
+        self.in_flight = Some(InFlight { line, answer_due });
+        Some(sent)
     }
 
     // A message that is still queued after a send waits visibly.
@@ -207,29 +235,33 @@ impl SendQueue {
     // The bridge account's own line came back from the game. The chat of a relayed message
     // comes back with its last part.
     pub(super) fn delivered(&mut self) -> Option<Chat> {
-        self.in_flight.take().and_then(|sent| sent.relayed)
+        self.in_flight.take().and_then(|sent| sent.line.relayed)
     }
 
     // The rest of a rejected message is dropped, and a repeated reply goes again once.
     pub(super) fn rejected(&mut self, repeat: bool, error: ReactionEmoji) -> Rejected {
-        let Some(sent) = self.in_flight.take() else {
+        let Some(InFlight { line, .. }) = self.in_flight.take() else {
             return Rejected {
                 reactions: Vec::new(),
             };
         };
-        if let Some((kind, reply)) = sent.reply
-            && repeat
-        {
+        if line.reply && repeat {
             self.repeat_marks += 1;
-            let marked = in_game::with_mark(&reply, &format!(" - {}", self.repeat_marks));
-            self.push_first(kind, &marked);
+            let marked = in_game::with_mark(&line.text, &format!(" - {}", self.repeat_marks));
+            self.push_first(line.kind, &marked);
         }
-        let mut reactions = Vec::new();
-        if let Some(origin) = sent.origin {
-            self.lines.retain(|line| line.origin != Some(origin));
-            reactions.extend(self.reject(origin, error));
+        Rejected {
+            reactions: self.drop_message(line.origin, error),
         }
-        Rejected { reactions }
+    }
+
+    // The rest of a failed message never goes.
+    fn drop_message(&mut self, origin: Option<MessageRef>, error: ReactionEmoji) -> Vec<Action> {
+        let Some(origin) = origin else {
+            return Vec::new();
+        };
+        self.lines.retain(|line| line.origin != Some(origin));
+        self.reject(origin, error)
     }
 
     // Queued messages never reach the game, so their senders learn it.
@@ -310,18 +342,20 @@ impl Core {
     }
 
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {
+        let error = self.mark_reaction(Mark::Error);
+        let mut actions = self.send_queue.unanswered(now, error);
         if !self.connections.minecraft() {
-            return vec![];
+            return actions;
         }
         let Some(sent) = self.send_queue.next(now) else {
-            return vec![];
+            return actions;
         };
         self.runner.sent(&sent.line, now);
         self.trace.sent = Some(SentLine {
             kind: sent.kind,
             queued: sent.queued,
         });
-        let mut actions = vec![Action::SendInGame(in_game::game_safe(&sent.line))];
+        actions.push(Action::SendInGame(in_game::game_safe(&sent.line)));
         actions.extend(sent.reactions);
         actions
     }

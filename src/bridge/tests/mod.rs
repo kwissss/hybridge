@@ -4,6 +4,7 @@ mod account_standing;
 mod accounts;
 mod action_filters;
 mod anniversaries;
+mod answer_waits;
 mod any_game_line;
 mod approvals;
 mod auto_accept;
@@ -149,8 +150,8 @@ use std::time::SystemTime;
 
 use crate::config::Source;
 use action_filters::{
-    posted, sends, sends_over_time, tag_of, untagged, untagged_post, without_alerts,
-    without_last_seen, without_saves, without_sends,
+    echoed, echoed_parts, posted, sends, sends_over_time, tag_of, untagged, untagged_post,
+    without_alerts, without_last_seen, without_saves, without_sends,
 };
 use discord_inputs::{
     discord, discord_with_id, interaction, message, slash, slash_in, slash_with_roles, user,
@@ -462,6 +463,12 @@ fn feed_online_list(core: &mut Core, now: Instant) -> Vec<Action> {
 
 fn gc(text: &str) -> Action {
     Action::SendInGame(format!("gc {text}"))
+}
+
+// The game shows each line of the bridge account in guild chat, which tells that the line went
+// out and lets the next line go.
+fn echo(text: &str) -> Event {
+    line(&format!("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: {text}"))
 }
 
 fn limbo() -> Action {

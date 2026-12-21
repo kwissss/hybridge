@@ -27,6 +27,7 @@ fn status_counts_the_discord_messages_that_wait_on_the_card_and_in_the_game() {
     let (mut core, now) = settled_core();
     core.handle(discord_with_id(1, "one"), now);
     core.handle(discord_with_id(2, "two"), now);
+    core.handle(echo("Alice: one"), now);
     let at = now + Duration::from_secs(3725);
     let actions = core.handle(slash_in(GUILD_CHANNEL, "status", None), at);
     assert_eq!(
@@ -43,6 +44,7 @@ fn status_counts_the_discord_messages_that_wait_on_the_card_and_in_the_game() {
             false
         )
     );
+    let actions = echoed(&mut core, actions, at);
     let sent = sends_over_time(&mut core, actions, at);
     let expected = gc(&format!(
         "Hypixel connected, Discord connected, up 1h 2m, version {VERSION}, 1 line waiting to send."
@@ -197,10 +199,10 @@ fn online_timeout_starts_when_the_query_is_sent() {
     core.handle(discord_with_id(1, "one"), now);
     core.handle(discord_with_id(2, "two"), now);
     core.handle(slash("online", 7, "t1"), now);
-    let mut sent = Vec::new();
-    for second in 1..=2 {
-        sent.extend(sends(core.handle(Event::Tick, at(second))));
-    }
+    core.handle(echo("Alice: one"), now);
+    let mut sent = sends(core.handle(Event::Tick, at(1)));
+    core.handle(echo("Alice: two"), at(1));
+    sent.extend(sends(core.handle(Event::Tick, at(2))));
     assert_eq!(
         sent,
         [gc("Alice: two"), Action::SendInGame("g online".into())]
@@ -260,7 +262,8 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
 #[test]
 fn slash_online_in_a_bridge_channel_also_answers_in_game() {
     let (mut core, now) = settled_core();
-    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "online", None), now);
+    let actions = core.handle(slash_in(GUILD_CHANNEL, "online", None), now);
+    let mut actions = echoed(&mut core, actions, now);
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
     actions.extend(feed_online_list(&mut core, now + Duration::from_secs(1)));
     assert_eq!(

@@ -390,8 +390,10 @@ fn a_failed_query_leaves_the_same_line_of_another_read_in_its_place() {
     core.handle(slash("guildinfo", 7, "t1"), now);
     core.handle(Event::Disconnected(Side::Minecraft), now);
     core.handle(Event::Tick, at(60));
-    let back = core.handle(Event::Connected(Side::Minecraft), at(61));
-    let sent = sends_over_time(&mut core, back, at(61));
+    let mut sent = sends(core.handle(Event::Connected(Side::Minecraft), at(61)));
+    let online = core.handle(Event::Tick, at(62));
+    let online = echoed(&mut core, online, at(62));
+    sent.extend(sends_over_time(&mut core, online, at(62)));
     let place = |line: &str| {
         sent.iter()
             .position(|sent| *sent == Action::SendInGame(line.into()))
