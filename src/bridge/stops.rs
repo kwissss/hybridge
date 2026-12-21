@@ -17,7 +17,7 @@ pub(super) fn stopping(reason: StopReason) -> Action {
         StopReason::CoreStalled => "the bridge's main task was stuck for a minute",
         StopReason::DiscordGateway => "Discord closed the connection for good",
         StopReason::MinecraftThread => "the Hypixel client crashed",
-        StopReason::MinecraftStuck => "the Hypixel client stopped answering",
+        StopReason::MinecraftStuck => "the Hypixel client didn't reconnect",
         StopReason::TokenRefresh => "the refresh of the bridge account's login crashed",
         StopReason::DiscordPosts => "posting to Discord crashed",
         StopReason::DiscordEdits => "editing messages on Discord crashed",

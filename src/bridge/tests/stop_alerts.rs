@@ -31,6 +31,10 @@ fn the_stopping_alert_names_a_failed_part() {
             failed("the Hypixel client crashed"),
         ),
         (
+            StopReason::MinecraftStuck,
+            failed("the Hypixel client didn't reconnect"),
+        ),
+        (
             StopReason::TokenRefresh,
             failed("the refresh of the bridge account's login crashed"),
         ),

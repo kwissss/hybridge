@@ -58,7 +58,7 @@ impl Core {
             }
             Event::Tick => vec![],
             Event::KeepAlive => {
-                self.connections.heard(now);
+                self.connections.keepalive(now);
                 vec![]
             }
             Event::Press(press) => self.pressed(press, now),
