@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Action, Ban, Change, Departure, Downtime, HeadArt, InactivityNotice, Invite, JoinDate,
-    LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended,
-    Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
+    Action, Ban, Change, Departure, Downtime, ExperienceDay, HeadArt, InactivityNotice, Invite,
+    JoinDate, LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule,
+    Recommended, Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -34,11 +34,16 @@ impl<T> RowChanges<T> {
 
 // One line gives a table both its field and its part, so the store cannot load a table that
 // it never saves, or save one that it never loads. A line with `=> Changes` saves only the
-// changed rows of its table, as that type holds them.
+// changed rows of its table, as that type holds them. A line after the `;` gives only a part,
+// for a table that the store saves and the bridge never loads.
 macro_rules! kept_state {
     (@part $type:ty) => { $type };
     (@part $type:ty, $changes:ty) => { $changes };
-    ($($part:ident $field:ident: $type:ty $(=> $changes:ty)?,)*) => {
+    (
+        $($part:ident $field:ident: $type:ty $(=> $changes:ty)?,)*
+        ;
+        $($saved:ident $saved_field:ident: $saved_type:ty,)*
+    ) => {
         // Without Default outside the tests, the store's loader names every part.
         #[cfg_attr(test, derive(Default))]
         pub struct Kept {
@@ -54,12 +59,14 @@ macro_rules! kept_state {
         #[derive(Debug, Clone, PartialEq)]
         pub enum Part {
             $($part(kept_state!(@part $type $(, $changes)?)),)*
+            $($saved($saved_type),)*
         }
 
         impl Part {
             pub fn name(&self) -> &'static str {
                 match self {
                     $(Part::$part(_) => concat!("save_", stringify!($field)),)*
+                    $(Part::$saved(_) => concat!("save_", stringify!($saved_field)),)*
                 }
             }
         }
@@ -100,6 +107,8 @@ kept_state! {
     // A row for each guild member whom a level rule covers, so a save holds only the changed
     // rows.
     SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => RowChanges<SkyBlockLevel>,
+    // The last read of the guild data, for a page, a run, or the daily read.
+    LastGuildDataRead last_guild_data_read: Option<SystemTime>,
     // The officers' invites that Hypixel took, with the time left.
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.
@@ -114,4 +123,7 @@ kept_state! {
     // The art of each mark that the bridge uploaded, by the emoji's ID.
     MarkArt mark_art: Vec<(NonZeroU64, String)>,
     HeadArt head_art: Vec<HeadArt>,
+    ;
+    // The days of each member that a read of the guild data gave. Rows of members who left stay.
+    GuildExperience guild_experience: Vec<ExperienceDay>,
 }

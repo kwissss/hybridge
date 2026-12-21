@@ -24,6 +24,7 @@ pub(super) fn ranked_list() -> Vec<Event> {
 pub(super) fn members(rank_rules: Vec<RankRule>) -> Kept {
     Kept {
         rank_rules,
+        last_guild_data_read: guild_data_read().last_guild_data_read,
         ..seen_members(&[
             (ALEX, "Alex", LONG_AGO),
             (BOB, "Bob", LONG_AGO),

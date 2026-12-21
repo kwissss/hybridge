@@ -55,7 +55,7 @@ fn confirm_buttons(id: u64) -> Vec<Button> {
 fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
     let ceiling = Kept {
         role_permissions: ranked_kept().role_permissions,
-        ..Kept::default()
+        ..guild_data_read()
     };
     let (mut core, now) = ready_core_with(ceiling);
     assert_eq!(
