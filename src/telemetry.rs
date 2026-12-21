@@ -343,6 +343,21 @@ macro_rules! warn_failed {
 }
 pub(crate) use warn_failed;
 
+// Rust's default hook prints a panic to stderr as plain text, which neither the JSON log nor the
+// log export holds. The hook runs on the panicking thread, so the line keeps the current span.
+pub fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        let location = panic.location().map(ToString::to_string);
+        tracing::error!(
+            panic = panic.payload_as_str().unwrap_or_default(),
+            location,
+            "a panic"
+        );
+        default(panic);
+    }));
+}
+
 // A job on a work queue with the span of the action that queued it, so the work shows under
 // that action.
 pub struct Traced<T> {

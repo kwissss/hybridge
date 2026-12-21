@@ -414,7 +414,7 @@ pub fn spawn(
         let mut failing = false;
         while let Some(Traced { job, span }) = queue.recv().await {
             let (store, job_span) = (store.clone(), span.clone());
-            let Ok(written) = tokio::task::spawn_blocking(move || {
+            let written = tokio::task::spawn_blocking(move || {
                 job_span.in_scope(|| match job {
                     StoreJob::Setting(change) => store.change_setting(&change),
                     StoreJob::Forget(keys) => store.forget_settings(&keys),
@@ -423,12 +423,11 @@ pub fn spawn(
                 })
             })
             .await
-            else {
-                continue;
-            };
+            .map_err(|panicked| panicked.to_string())
+            .and_then(|written| written.map_err(|err| err.to_string()));
             if written.is_err() || failing {
                 failing = written.is_err();
-                let written = Event::Written(written.map_err(|err| err.to_string()));
+                let written = Event::Written(written);
                 span.in_scope(|| {
                     let _ = priority.send(written);
                 });

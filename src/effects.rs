@@ -9,8 +9,8 @@ use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, ChatPost, Event, Interaction, MessageRef, PanelResponse, Post, Relayed,
-    Response, Side,
+    Action, AlertKind, ChatPost, Event, Fetched, HeadUpload, Interaction, MemberSearch, MessageRef,
+    PanelResponse, Post, Relayed, Response, ServerMemberRead, Side,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::PanelPoster;
@@ -126,6 +126,18 @@ impl Effects {
         }
     }
 
+    // The core waits for the answer, so a panic in the work answers with the failed form.
+    fn reply(&self, failed: Event, work: impl Future<Output = Event> + Send + 'static) {
+        let priority = self.priority.clone();
+        let work = tokio::spawn(work.in_current_span());
+        tokio::spawn(
+            async move {
+                let _ = priority.send(work.await.unwrap_or(failed));
+            }
+            .in_current_span(),
+        );
+    }
+
     pub async fn apply(&self, action: Action) {
         match action {
             Action::PanelRespond {
@@ -213,12 +225,13 @@ impl Effects {
             Action::ReconnectMinecraft => self.to_game(ToMinecraft::Reconnect),
             // A slow API must not hold up the relay, so each fetch runs on its own.
             Action::Fetch(fetch) => {
-                let (api, priority) = (self.api.clone(), self.priority.clone());
-                tokio::spawn(
-                    async move {
-                        let _ = priority.send(Event::Fetched(api.fetch(fetch).await));
-                    }
-                    .in_current_span(),
+                let api = self.api.clone();
+                self.reply(
+                    Event::Fetched(Fetched {
+                        fetch: fetch.clone(),
+                        result: Err("the fetch panicked".into()),
+                    }),
+                    async move { Event::Fetched(api.fetch(fetch).await) },
                 );
             }
             Action::AddReaction {
@@ -302,15 +315,18 @@ impl Effects {
                 replaces,
                 current_art,
             } => {
-                let (poster, priority) = (self.poster.clone(), self.priority.clone());
-                tokio::spawn(
+                let poster = self.poster.clone();
+                self.reply(
+                    Event::HeadEmojiUploaded {
+                        uuid,
+                        upload: HeadUpload::Failed,
+                    },
                     async move {
                         let upload = (poster)
                             .upload_head_emoji(uuid, &name, replaces, current_art.as_deref())
                             .await;
-                        let _ = priority.send(Event::HeadEmojiUploaded { uuid, upload });
-                    }
-                    .in_current_span(),
+                        Event::HeadEmojiUploaded { uuid, upload }
+                    },
                 );
             }
             Action::DeleteEmoji { emoji } => {
@@ -318,14 +334,11 @@ impl Effects {
                 tokio::spawn(async move { poster.delete_app_emoji(emoji).await }.in_current_span());
             }
             Action::UploadMark { mark, replaces } => {
-                let (poster, priority) = (self.poster.clone(), self.priority.clone());
-                tokio::spawn(
-                    async move {
-                        let emoji = poster.upload_mark(mark, replaces).await;
-                        let _ = priority.send(Event::MarkUploaded { mark, emoji });
-                    }
-                    .in_current_span(),
-                );
+                let poster = self.poster.clone();
+                self.reply(Event::MarkUploaded { mark, emoji: None }, async move {
+                    let emoji = poster.upload_mark(mark, replaces).await;
+                    Event::MarkUploaded { mark, emoji }
+                });
             }
             Action::DeleteMessage { message } => {
                 self.post(|poster| async move { poster.delete_message(message).await })
@@ -375,24 +388,23 @@ impl Effects {
                 }
             }
             Action::FindMember { channel, username } => {
-                let (finder, priority) = (self.member_finder.clone(), self.priority.clone());
-                tokio::spawn(
+                let finder = self.member_finder.clone();
+                self.reply(
+                    Event::MemberFound {
+                        username: username.clone(),
+                        search: MemberSearch::Failed,
+                    },
                     async move {
                         let search = finder.find(channel, &username).await;
-                        let _ = priority.send(Event::MemberFound { username, search });
-                    }
-                    .in_current_span(),
+                        Event::MemberFound { username, search }
+                    },
                 );
             }
             Action::ReadServerMembers { channel } => {
-                let (finder, priority) = (self.member_finder.clone(), self.priority.clone());
-                tokio::spawn(
-                    async move {
-                        let read = finder.read_all(channel).await;
-                        let _ = priority.send(Event::ServerMembers(read));
-                    }
-                    .in_current_span(),
-                );
+                let finder = self.member_finder.clone();
+                self.reply(Event::ServerMembers(ServerMemberRead::Failed), async move {
+                    Event::ServerMembers(finder.read_all(channel).await)
+                });
             }
             Action::SyncRoles {
                 channel,
