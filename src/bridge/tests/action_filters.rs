@@ -73,7 +73,7 @@ pub(super) fn sends(actions: Vec<Action>) -> Vec<Action> {
         .collect()
 }
 
-// The send queue lets one line out each second.
+// One tick each second for five seconds, and each tick lets one queued line out.
 pub(super) fn sends_over_time(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
     let mut sent = sends(actions);
     for second in 1..=5 {
@@ -84,7 +84,7 @@ pub(super) fn sends_over_time(core: &mut Core, actions: Vec<Action>, now: Instan
     sent
 }
 
-// Hypixel shows each part of a message back, and the next part goes a second after the last.
+// Hypixel shows each part of a message back, and the next tick, a second later, sends the next part.
 pub(super) fn echoed_parts(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
     let mut sent = sends(actions);
     let mut at = now;
