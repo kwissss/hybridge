@@ -1,6 +1,6 @@
-use std::fs::OpenOptions;
+use std::fs::{OpenOptions, Permissions};
 use std::num::NonZeroU64;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -173,16 +173,29 @@ pub struct Store {
 impl Store {
     pub fn open(path: &Path) -> Result<Self, OpenError> {
         // The database holds a refresh token, so only the bridge user may read it. SQLite
-        // gives its journal the same mode.
-        OpenOptions::new()
+        // gives its journal the same mode. The mode applies only to a new file, so a file
+        // restored or copied in with a wider mode is narrowed.
+        let file = OpenOptions::new()
             .create(true)
             .append(true)
             .mode(0o600)
             .open(path)
             .map_err(OpenError::File)?;
+        let mode = file
+            .metadata()
+            .map_err(OpenError::File)?
+            .permissions()
+            .mode();
+        if mode & 0o7177 != 0
+            && let Err(err) = file.set_permissions(Permissions::from_mode(0o600))
+        {
+            warn!(error = %err, "cannot make the database readable by its owner only");
+        }
         let mut connection = Connection::open(path)?;
-        migrate(&mut connection, path)?;
+        // A damaged file stops the start before a migration writes to it or copies it. A
+        // migration runs in a transaction, so it leaves a sound file sound.
         check(&connection)?;
+        migrate(&mut connection, path)?;
 
         Ok(Self {
             connection: Arc::new(Mutex::new(connection)),
