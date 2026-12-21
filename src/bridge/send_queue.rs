@@ -153,7 +153,7 @@ impl SendQueue {
                 relayed: last_part.then_some(chat),
                 ..self.line(chat.chat_prefix(), Sort::Chat, text)
             };
-            self.lines.push_back(line);
+            self.push_back(line);
         }
     }
 
@@ -225,21 +225,11 @@ impl SendQueue {
 
     // The parts of a message were queued together, so they are late together.
     pub(super) fn drop_late_chat(&mut self, now: Instant, error: ReactionEmoji) -> Vec<Action> {
-        let mut unsent: Vec<MessageRef> = Vec::new();
-        self.lines.retain(|line| {
-            let late = line.sort == Sort::Chat && line.late(now);
-            if late
-                && let Some(origin) = line.origin
-                && !unsent.contains(&origin)
-            {
-                unsent.push(origin);
-            }
-            !late
-        });
-        unsent
+        let (late, kept): (VecDeque<Line>, _) = std::mem::take(&mut self.lines)
             .into_iter()
-            .map(|origin| origin.react(error))
-            .collect()
+            .partition(|line| line.sort == Sort::Chat && line.late(now));
+        self.lines = kept;
+        unsent(late, error)
     }
 
     pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
@@ -286,18 +276,13 @@ impl SendQueue {
     // The runner keeps a guild command's line, which goes again first.
     fn retry_command(&mut self, id: LineId, retry: Retry) {
         self.forget(id);
-        self.lines.push_front(Line {
+        let line = Line {
             id,
-            kind: retry.kind,
-            sort: Sort::Other,
-            text: retry.line,
-            origin: None,
-            last_part: true,
-            reply: false,
-            relayed: None,
             queued: retry.written,
             retried: true,
-        });
+            ..self.line(retry.kind, Sort::Other, retry.line)
+        };
+        self.push_front(line);
     }
 
     // The line of a guild command in flight is the runner's, which reads Hypixel's answer.
@@ -343,21 +328,26 @@ impl SendQueue {
 
     // Queued messages never reach the game, so their senders learn it.
     pub(super) fn drop_all(&mut self, error: ReactionEmoji) -> Vec<Action> {
-        let mut unsent: Vec<MessageRef> = Vec::new();
-        for origin in self.lines.drain(..).filter_map(|line| line.origin) {
-            if !unsent.contains(&origin) {
-                unsent.push(origin);
-            }
-        }
-        unsent
-            .into_iter()
-            .map(|origin| origin.react(error))
-            .collect()
+        unsent(self.lines.drain(..), error)
     }
 
     pub(super) fn remove(&mut self, id: LineId) {
         self.lines.retain(|line| line.id != id);
     }
+}
+
+// A message in parts gets one reaction.
+fn unsent(lines: impl IntoIterator<Item = Line>, error: ReactionEmoji) -> Vec<Action> {
+    let mut origins: Vec<MessageRef> = Vec::new();
+    for origin in lines.into_iter().filter_map(|line| line.origin) {
+        if !origins.contains(&origin) {
+            origins.push(origin);
+        }
+    }
+    origins
+        .into_iter()
+        .map(|origin| origin.react(error))
+        .collect()
 }
 
 impl Core {
