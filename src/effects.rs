@@ -1,5 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Instant;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
@@ -157,7 +158,7 @@ impl Effects {
             Action::Logout => {
                 let _ = self.logout.try_send(());
             }
-            Action::ReconnectMinecraft => self.to_game(ToMinecraft::Reconnect),
+            Action::ReconnectMinecraft => self.to_game(ToMinecraft::Reconnect(Instant::now())),
             // A full queue holds a stop already.
             Action::Stop(reason) => {
                 let _ = self.stop.try_send(reason);

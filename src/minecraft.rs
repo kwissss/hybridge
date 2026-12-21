@@ -30,7 +30,8 @@ const FORCED_DELAY: Duration = Duration::from_secs(1);
 pub enum ToMinecraft {
     // The span of the action stays open until the line goes out.
     Send(Traced<String>),
-    Reconnect,
+    // With the time it was asked, because the client reads it only on a game tick.
+    Reconnect(Instant),
 }
 
 #[derive(Default)]
@@ -258,7 +259,13 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                             session.last_command = Some(Instant::now());
                             client.write_command_packet(&command);
                         }),
-                        ToMinecraft::Reconnect => {
+                        // A session that logged in after the ask is new already.
+                        ToMinecraft::Reconnect(asked)
+                            if session.since.is_some_and(|since| since > asked) =>
+                        {
+                            info!("dropping a reconnect from before this session");
+                        }
+                        ToMinecraft::Reconnect(_) => {
                             info!("starting a new Minecraft session");
                             session.forced = true;
                             set_reconnect_delay(&client, FORCED_DELAY);
