@@ -12,6 +12,14 @@ pub(super) struct BlankMarkPost {
     card: Card,
 }
 
+// What became of a card post whose head is uploading.
+pub(super) enum BlankMarked {
+    // The post that goes out at once with the blank mark.
+    Posted(Action),
+    // The action as it came, which waits for its head.
+    Waits(Action),
+}
+
 #[derive(Default)]
 pub(super) struct BlankMarks {
     // Posts whose head is still uploading.
@@ -20,17 +28,16 @@ pub(super) struct BlankMarks {
 
 impl Core {
     // A card post to a channel whose head is uploading goes out at once with the blank mark, so
-    // the posts behind it do not wait. Without the blank mark, the post waits for its head, and
-    // the action comes back. The edit needs the message ID, so the post becomes a tagged post.
+    // the posts behind it do not wait. Without the blank mark, the post waits for its head. The
+    // edit needs the message ID, so the post becomes a tagged post.
     pub(super) fn post_with_blank_mark(
         &mut self,
         action: Action,
         waits: Option<HeadWait>,
-        out: &mut Vec<Action>,
-    ) -> Option<Action> {
+    ) -> BlankMarked {
         let blank = self.mark(Mark::Blank);
         let (Some(HeadWait::Emoji(uuid)), false) = (waits, blank.is_empty()) else {
-            return Some(action);
+            return BlankMarked::Waits(action);
         };
         let blanked = |mut card: Card| {
             let before = card.clone();
@@ -56,11 +63,10 @@ impl Core {
                 };
                 (Post::Chat(post), before)
             }
-            other => return Some(other),
+            other => return BlankMarked::Waits(other),
         };
         let owner = Owner::BlankMark(BlankMarkPost { uuid, card });
-        out.push(self.posts.post(owner, post).1);
-        None
+        BlankMarked::Posted(self.posts.post(owner, post).1)
     }
 
     // The upload can answer before or after Discord names the message.
