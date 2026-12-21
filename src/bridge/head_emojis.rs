@@ -515,6 +515,7 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::SetAccountState(_)
         | Action::RelayedToGame(_)
         | Action::LogUnhandled { .. }
+        | Action::LogCutList(_)
         | Action::PanelRespond { .. }
         | Action::EditPanel { .. }
         | Action::SaveSetting(_)

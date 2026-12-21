@@ -9,11 +9,7 @@ const LIST_START: [&str; 3] = [
     "Guild Name: Quiet Harbor Lanterns",
     "",
 ];
-const LIST_END: [&str; 3] = [
-    "Total Members: 4",
-    "Online Members: 2",
-    "-----------------------------------------------------",
-];
+const LIST_END: &str = "-----------------------------------------------------";
 
 // A line of the member list, whose dot is green for an online member and red for the others.
 // The texts follow the captured /g members output, where an online member's dot is §a (green)
@@ -57,12 +53,27 @@ pub(super) fn feed(core: &mut Core, events: Vec<Event>, now: Instant) -> Vec<Act
         .collect()
 }
 
+// The counts at the end follow the dots in the rows, as Hypixel's do.
 pub(super) fn list_of(rows: Vec<Event>) -> Vec<Event> {
+    let (mut total, mut online) = (0, 0);
+    for row in &rows {
+        if let Event::ChatLine(chat) = row {
+            total += chat.text.matches('●').count();
+            online += (chat.colors.iter())
+                .filter(|(_, color)| *color == 0x55FF55)
+                .count();
+        }
+    }
+    let end = [
+        format!("Total Members: {total}"),
+        format!("Online Members: {online}"),
+        LIST_END.into(),
+    ];
     LIST_START
         .iter()
         .map(|text| line(text))
         .chain(rows)
-        .chain(LIST_END.iter().map(|text| line(text)))
+        .chain(end.iter().map(|text| line(text)))
         .collect()
 }
 
@@ -184,7 +195,10 @@ fn online_dots_in_the_member_list_set_the_last_seen_times_in_one_save() {
     let actions = feed(&mut core, list, later);
     // The online dots wait for the names that the directory does not know.
     assert!(
-        actions.contains(&Action::Fetch(Fetch::UuidOfName("bob".into()))),
+        actions.contains(&Action::Fetch(Fetch::UuidsOfNames(vec![
+            "bob".into(),
+            "steve".into()
+        ]))),
         "{actions:?}"
     );
     assert_eq!(last_seen_saves(actions), []);

@@ -32,7 +32,7 @@ impl Core {
         let mut rest = Vec::new();
         for outcome in outcomes {
             match outcome {
-                Outcome::Fetch(fetch) => actions.extend(self.fetch_in_background(fetch, now)),
+                Outcome::Fetch(fetch) => actions.extend(self.fetch_patiently(fetch, now)),
                 outcome => rest.push(outcome),
             }
         }

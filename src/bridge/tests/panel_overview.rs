@@ -104,16 +104,18 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
 }
 
 // The member list of a made-up guild, in the shape of a captured /g members.
-pub(super) const FOXES_LIST: [&str; 10] = [
+pub(super) const FOXES_LIST: [&str; 12] = [
     "-----------------------------------------------------",
     "Guild Name: Lunar Foxes",
     "",
     "                             -- Guild Master --",
     "[VIP+] TIDEWATERRRRRRRR ●  ",
     "",
-    "Total Members: 75",
-    "Online Members: 16",
-    "Offline Members: 59",
+    "                             -- Member --",
+    "[VIP] Steve ●  [MVP+] Alex ●  ",
+    "Total Members: 3",
+    "Online Members: 2",
+    "Offline Members: 1",
     "-----------------------------------------------------",
 ];
 
@@ -159,7 +161,7 @@ fn an_open_overview_takes_the_guilds_name_and_size_from_the_member_list() {
     assert_eq!(token, "t1");
     assert_eq!(
         header(panel).0,
-        "## Lunar Foxes\n-# Hybridge settings · 75/125 members · 16 online"
+        "## Lunar Foxes\n-# Hybridge settings · 3/125 members · 2 online"
     );
 }
 

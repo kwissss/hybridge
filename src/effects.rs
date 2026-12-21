@@ -388,6 +388,9 @@ impl Effects {
             Action::LogUnhandled { line, count } => {
                 info!(target: "hybridge::unhandled", line, count, "unhandled line");
             }
+            Action::LogCutList(lines) => {
+                warn!(lines = lines.join("\n"), "member list cut short");
+            }
             Action::Respond {
                 interaction,
                 response: Response::UpdateCard(card),

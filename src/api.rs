@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use reqwest::Client;
-use reqwest::header::HeaderMap;
+use reqwest::header::{CONTENT_TYPE, HeaderMap};
 use reqwest::redirect::Policy;
 use tracing::{Instrument, warn};
 
@@ -49,6 +49,11 @@ impl Api {
                 "/minecraft/profile/lookup/name/{name}",
                 format!("/minecraft/profile/lookup/name/{name}"),
             ),
+            Fetch::UuidsOfNames(_) => (
+                MOJANG,
+                "/minecraft/profile/lookup/bulk/byname",
+                "/minecraft/profile/lookup/bulk/byname".into(),
+            ),
             Fetch::NameOfUuid(uuid) => (
                 MOJANG,
                 "/minecraft/profile/lookup/{uuid}",
@@ -75,12 +80,20 @@ impl Api {
             ),
         };
         let url = format!("https://{host}{path}");
-        let request = if fetch.source() == Source::Hypixel {
-            self.hypixel.get(url).header("API-Key", &self.key)
-        } else {
-            self.client.get(url)
+        let (method, request) = match &fetch {
+            Fetch::UuidsOfNames(names) => (
+                "POST",
+                self.client
+                    .post(url)
+                    .header(CONTENT_TYPE, "application/json")
+                    .body(serde_json::to_string(names).expect("names serialize to JSON")),
+            ),
+            _ if fetch.source() == Source::Hypixel => {
+                ("GET", self.hypixel.get(url).header("API-Key", &self.key))
+            }
+            _ => ("GET", self.client.get(url)),
         };
-        let http = HttpRequest::start(host, "GET", template.into());
+        let http = HttpRequest::start(host, method, template.into());
         let span = http.span();
         let result = async {
             let response = request.send().await?;

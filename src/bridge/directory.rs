@@ -232,18 +232,20 @@ impl Core {
                 name: ShownName::new(name),
             }),
             None if !valid_player_name(player) => Err(Missing::Invalid),
-            None if background => return self.fetch_in_background(Fetch::UuidOfName(name), now),
+            None if background => {
+                self.fetch_in_background(Fetch::UuidOfName(name));
+                return vec![];
+            }
             None => return self.fetch(Fetch::UuidOfName(name), now),
         };
         self.announce(&Announcement { name, answer }, now)
     }
 
     // Nobody waits for the answer. It shows on the pages that name members.
-    pub(super) fn find_name(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
-        if self.name_of(uuid).is_some() {
-            return vec![];
+    pub(super) fn find_name(&mut self, uuid: PlayerUuid) {
+        if self.name_of(uuid).is_none() {
+            self.fetch_in_background(Fetch::NameOfUuid(uuid));
         }
-        self.fetch_in_background(Fetch::NameOfUuid(uuid), now)
     }
 
     pub(super) fn directory_tick(&mut self, now: Instant) {
@@ -276,12 +278,36 @@ impl Core {
     // A new name for the UUID of a guild member is a name change, wherever Mojang gave it.
     pub(super) fn directory_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
         let Fetched { fetch, result } = fetched;
-        // None when Mojang did not answer, and Some(None) when no player has the name.
-        let answer = result.ok().and_then(|response| match response.status {
+        let response = result.ok();
+        if let Fetch::UuidsOfNames(names) = fetch {
+            let players = (response.filter(|response| response.status == 200))
+                .and_then(|response| players_of(&response.body));
+            let mut actions = Vec::new();
+            for name in names {
+                let answer = players.as_ref().map(|players| {
+                    (players.iter())
+                        .find(|(_, found)| found.eq_ignore_ascii_case(&name))
+                        .cloned()
+                });
+                actions.extend(self.directory_answer(Fetch::UuidOfName(name), answer, now));
+            }
+            return actions;
+        }
+        let answer = response.and_then(|response| match response.status {
             200 => player_of(&response.body).map(Some),
             404 => Some(None),
             _ => None,
         });
+        self.directory_answer(fetch, answer, now)
+    }
+
+    // None when Mojang did not answer, and Some(None) when no player has the name.
+    fn directory_answer(
+        &mut self,
+        fetch: Fetch,
+        answer: Option<Option<(PlayerUuid, String)>>,
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
         if let Some(Some((uuid, name))) = &answer {
             let answer = PlayerName {
@@ -323,7 +349,15 @@ impl Core {
 }
 
 fn player_of(body: &str) -> Option<(PlayerUuid, String)> {
+    player_in(&serde_json::from_str(body).ok()?)
+}
+
+fn players_of(body: &str) -> Option<Vec<(PlayerUuid, String)>> {
     let json: Value = serde_json::from_str(body).ok()?;
+    json.as_array()?.iter().map(player_in).collect()
+}
+
+fn player_in(json: &Value) -> Option<(PlayerUuid, String)> {
     let uuid = PlayerUuid::parse(&json["id"].as_str()?.to_ascii_lowercase())?;
     Some((uuid, json["name"].as_str()?.to_string()))
 }

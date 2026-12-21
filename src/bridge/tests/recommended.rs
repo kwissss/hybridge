@@ -19,7 +19,7 @@ fn the_recommended_list_stays_after_the_setup_with_a_button_for_each_open_item()
     assert_eq!(
         top(&open(&mut core, now)),
         "## Quiet Harbor Lanterns\n\
-        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
+        -# Hybridge settings · Level 0 · 2/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
         -# 🟢 Guild chat goes to <#42>\n\

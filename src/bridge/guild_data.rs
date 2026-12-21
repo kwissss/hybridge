@@ -17,12 +17,15 @@ pub struct ExperienceDay {
 
 // The guild as the Hypixel API showed it at a read.
 pub(super) struct GuildRead {
-    pub guild: ApiGuild,
+    // None when the bridge account is in no guild.
+    pub guild: Option<ApiGuild>,
     pub at: Instant,
 }
 
 const READING: &str = "Still reading the guild data from the Hypixel API.";
 const FAILED: &str = "The Hypixel API didn't answer, so the guild data is missing.";
+const NO_GUILD: &str =
+    "Hypixel shows the bridge account in no guild, so the guild data is missing.";
 // The daily run of automatic ranks takes guild data up to this old when the reads since failed.
 const RUN_MAX_AGE: Duration = DAY;
 
@@ -34,6 +37,7 @@ pub(super) enum GuildDataState {
     Old(Instant),
     Reading,
     Failed,
+    NoGuild,
     // No read asked, such as without a key.
     Unread,
 }
@@ -45,6 +49,7 @@ impl GuildDataState {
             Self::Ready | Self::Old(_) => None,
             Self::Reading | Self::Unread => Some(READING),
             Self::Failed => Some(FAILED),
+            Self::NoGuild => Some(NO_GUILD),
         }
     }
 
@@ -97,8 +102,9 @@ impl GuildData {
     // A good answer counts while a new read is on its way, and after a failed one.
     pub(super) fn state(&self) -> GuildDataState {
         match &self.last {
-            Some(last) if self.failed => GuildDataState::Old(last.at),
-            Some(_) => GuildDataState::Ready,
+            Some(GuildRead { guild: Some(_), at }) if self.failed => GuildDataState::Old(*at),
+            Some(GuildRead { guild: Some(_), .. }) => GuildDataState::Ready,
+            Some(GuildRead { guild: None, .. }) => GuildDataState::NoGuild,
             None if self.asking => GuildDataState::Reading,
             None if self.failed => GuildDataState::Failed,
             None => GuildDataState::Unread,
@@ -106,7 +112,7 @@ impl GuildData {
     }
 
     pub(super) fn member(&self, uuid: PlayerUuid) -> Option<&ApiMember> {
-        self.last.as_ref()?.guild.members.get(&uuid)
+        self.last.as_ref()?.guild.as_ref()?.members.get(&uuid)
     }
 
     pub(super) fn listing(&self) -> bool {
@@ -119,8 +125,11 @@ impl GuildData {
 
     // The guild data stays until the next read, so a leave or kick since then removes the member.
     pub(super) fn member_left(&mut self, uuid: PlayerUuid) {
-        if let Some(last) = &mut self.last {
-            last.guild.members.remove(&uuid);
+        if let Some(GuildRead {
+            guild: Some(guild), ..
+        }) = &mut self.last
+        {
+            guild.members.remove(&uuid);
         }
     }
 }
@@ -190,18 +199,21 @@ impl Core {
     // read keeps the last good one.
     pub(super) fn guild_data_read(
         &mut self,
-        guild: Result<ApiGuild, String>,
+        guild: Result<Option<ApiGuild>, String>,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         self.guild_data.asking = false;
         self.guild_data.failed = guild.is_err();
-        if let Ok(guild) = guild {
+        let Ok(guild) = guild else {
+            return actions;
+        };
+        if let Some(guild) = &guild {
             self.guild_data_ranks(guild.ranks.clone());
             let mut days = Vec::new();
             for (uuid, member) in &guild.members {
                 actions.extend(self.joined_on(*uuid, member.joined));
-                actions.extend(self.find_name(*uuid, now));
+                self.find_name(*uuid);
                 days.extend(member.days.iter().map(|(day, experience)| ExperienceDay {
                     uuid: *uuid,
                     day: day.clone(),
@@ -212,8 +224,8 @@ impl Core {
                 days.sort_by(|a, b| (a.uuid, &a.day).cmp(&(b.uuid, &b.day)));
                 actions.push(Action::Save(Part::GuildExperience(days)));
             }
-            self.guild_data.last = Some(GuildRead { guild, at: now });
         }
+        self.guild_data.last = Some(GuildRead { guild, at: now });
         actions
     }
 

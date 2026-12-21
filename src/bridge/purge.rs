@@ -83,7 +83,7 @@ impl Core {
             && let Some(why) = state.waiting()
         {
             let next = match state {
-                GuildDataState::Failed => "Open the page again.",
+                GuildDataState::Failed | GuildDataState::NoGuild => "Open the page again.",
                 _ => "Try again in a moment.",
             };
             return Err(format!("{why} {next}"));

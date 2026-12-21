@@ -10,6 +10,8 @@ const BURST: usize = 5;
 // out at once.
 const BACKGROUND_BURST: usize = 4;
 const WINDOW: Duration = Duration::from_secs(5);
+// Mojang's bulk lookup refuses more names than this.
+const BULK_NAMES: usize = 10;
 // A throttle without a reset time pauses Hypixel fetches for this long.
 const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 // A Mojang throttle without Retry-After pauses Mojang fetches for this long.
@@ -26,6 +28,9 @@ const RETRY_DELAYS: [Duration; 3] = [
 pub enum Fetch {
     // A player name in lowercase, for the Mojang API.
     UuidOfName(String),
+    // 2 to 10 player names in lowercase, for the Mojang API, which leaves out a name that no
+    // player has. Only lookups in the background go out together.
+    UuidsOfNames(Vec<String>),
     // A player UUID, for the player's name from the Mojang API.
     NameOfUuid(PlayerUuid),
     // A player UUID, for the Hypixel API.
@@ -55,7 +60,7 @@ pub enum Source {
 impl Fetch {
     pub fn source(&self) -> Source {
         match self {
-            Fetch::UuidOfName(_) | Fetch::NameOfUuid(_) => Source::Mojang,
+            Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => Source::Mojang,
             Fetch::HypixelStatus | Fetch::SkyBlockVersion => Source::News,
             Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
                 Source::Hypixel
@@ -113,6 +118,27 @@ struct Mojang {
     paused_until: Option<Instant>,
 }
 
+impl Mojang {
+    fn next_in_background(&mut self) -> Option<Fetch> {
+        let fetch = self.background.pop_front()?;
+        let Fetch::UuidOfName(name) = fetch else {
+            return Some(fetch);
+        };
+        let mut names = vec![name];
+        while names.len() < BULK_NAMES
+            && let Some(at) =
+                (self.background.iter()).position(|waiting| matches!(waiting, Fetch::UuidOfName(_)))
+            && let Some(Fetch::UuidOfName(name)) = self.background.remove(at)
+        {
+            names.push(name);
+        }
+        Some(match <[String; 1]>::try_from(names) {
+            Ok([name]) => Fetch::UuidOfName(name),
+            Err(names) => Fetch::UuidsOfNames(names),
+        })
+    }
+}
+
 #[derive(Default)]
 struct Hypixel {
     held: VecDeque<Fetch>,
@@ -150,20 +176,20 @@ impl FetchQueue {
         self.tick(now)
     }
 
-    // A Mojang lookup waits behind the lookups that somebody waits for, and a Hypixel fetch
-    // goes again after a short failure.
-    pub fn ask_in_background(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
+    // Only for a Mojang lookup. It goes out at the next tick, with the names asked before it.
+    pub fn ask_in_background(&mut self, fetch: Fetch) {
+        if self.asked.insert(fetch.clone()) {
+            self.mojang.background.push_back(fetch);
+        }
+    }
+
+    // Only for a Hypixel fetch that nobody waits for. It goes again after a short failure.
+    pub fn ask_patiently(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
         if !self.asked.insert(fetch.clone()) {
             return vec![];
         }
-        match fetch.source() {
-            Source::Mojang => self.mojang.background.push_back(fetch),
-            Source::Hypixel => {
-                self.hypixel.patient.insert(fetch.clone(), 0);
-                self.hypixel.held.push_back(fetch);
-            }
-            Source::News => return vec![fetch],
-        }
+        self.hypixel.patient.insert(fetch.clone(), 0);
+        self.hypixel.held.push_back(fetch);
         self.tick(now)
     }
 
@@ -215,7 +241,16 @@ impl FetchQueue {
             }
             hypixel.patient.remove(&fetched.fetch);
         }
-        self.asked.remove(&fetched.fetch);
+        match &fetched.fetch {
+            Fetch::UuidsOfNames(names) => {
+                for name in names {
+                    self.asked.remove(&Fetch::UuidOfName(name.clone()));
+                }
+            }
+            fetch => {
+                self.asked.remove(fetch);
+            }
+        }
         Some(fetched)
     }
 
@@ -234,7 +269,7 @@ impl FetchQueue {
             && mojang.sent.len() < BURST
             && let Some(fetch) = mojang.held.pop_front().or_else(|| {
                 (mojang.sent.len() < BACKGROUND_BURST)
-                    .then(|| mojang.background.pop_front())
+                    .then(|| mojang.next_in_background())
                     .flatten()
             })
         {
@@ -273,8 +308,12 @@ impl Core {
         fetches.into_iter().map(Action::Fetch).collect()
     }
 
-    pub(super) fn fetch_in_background(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
-        let fetches = self.fetches.ask_in_background(fetch, now);
+    pub(super) fn fetch_in_background(&mut self, fetch: Fetch) {
+        self.fetches.ask_in_background(fetch);
+    }
+
+    pub(super) fn fetch_patiently(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
+        let fetches = self.fetches.ask_patiently(fetch, now);
         fetches.into_iter().map(Action::Fetch).collect()
     }
 
