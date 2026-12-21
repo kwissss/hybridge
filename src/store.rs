@@ -186,6 +186,8 @@ impl Store {
             .map_err(OpenError::File)?
             .permissions()
             .mode();
+        // The mask covers setuid, setgid, the sticky bit, the owner's execute bit, and any
+        // access of the group and others.
         if mode & 0o7177 != 0
             && let Err(err) = file.set_permissions(Permissions::from_mode(0o600))
         {
