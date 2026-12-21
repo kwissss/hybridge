@@ -220,7 +220,7 @@ async fn main() -> ExitCode {
     let mut health = tokio::spawn(serve(
         "health",
         HEALTH_PORT,
-        health_router(readiness.clone(), heartbeat),
+        health_router(readiness.clone(), heartbeat.clone()),
         serving.clone(),
     ));
     let mut metrics = config.metrics.enabled.value.then(|| {
@@ -254,6 +254,10 @@ async fn main() -> ExitCode {
         } => {
             error!(part = part.name(), "a part of the bridge stopped, so the process exits");
             (part, ExitCode::FAILURE)
+        }
+        stall = core_stall(&heartbeat) => {
+            error!("the core finished no event for 5 minutes, so the process exits");
+            (stall, ExitCode::FAILURE)
         }
         signal = shutdown_signal() => (signal, ExitCode::SUCCESS),
     };
@@ -378,6 +382,17 @@ async fn run_core(
         heartbeat.beat(Instant::now());
         if stop {
             return;
+        }
+    }
+}
+
+// Docker and systemd restart a process that exits, but they do not act on the liveness probe.
+async fn core_stall(heartbeat: &Heartbeat) -> StopReason {
+    let mut checks = tokio::time::interval(Duration::from_secs(30));
+    loop {
+        checks.tick().await;
+        if let Some(stall) = heartbeat.stall(Instant::now()) {
+            return stall;
         }
     }
 }

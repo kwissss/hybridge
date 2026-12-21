@@ -1,6 +1,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use crate::bridge::StopReason;
+
 // The core beats at least every 100 ms tick. It also waits for room in the role sync queue,
 // which Discord's rate limits can hold up for minutes when all links sync again.
 const STALL: Duration = Duration::from_secs(300);
@@ -30,6 +32,10 @@ impl Heartbeat {
         let last = self.last.load(Ordering::Relaxed);
         millis(now.saturating_duration_since(self.start)).saturating_sub(last) <= millis(STALL)
     }
+
+    pub fn stall(&self, now: Instant) -> Option<StopReason> {
+        (!self.live(now)).then_some(StopReason::CoreStalled)
+    }
 }
 
 fn millis(duration: Duration) -> u64 {
@@ -41,6 +47,7 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::Heartbeat;
+    use crate::bridge::StopReason;
 
     #[test]
     fn a_new_heartbeat_is_live() {
@@ -74,5 +81,18 @@ mod tests {
         assert!(!heartbeat.live(stalled));
         heartbeat.beat(stalled);
         assert!(heartbeat.live(stalled + Duration::from_secs(1)));
+    }
+
+    #[test]
+    fn a_heartbeat_older_than_five_minutes_stops_the_bridge() {
+        let start = Instant::now();
+        let heartbeat = Heartbeat::new(start);
+        let cases = [
+            (Duration::from_secs(300), None),
+            (Duration::from_secs(301), Some(StopReason::CoreStalled)),
+        ];
+        for (since, stop) in cases {
+            assert_eq!(heartbeat.stall(start + since), stop, "{since:?}");
+        }
     }
 }
