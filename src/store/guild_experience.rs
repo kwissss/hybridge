@@ -1,43 +1,26 @@
 use std::time::SystemTime;
 
-use super::{ReadError, Store, player_uuid, time, unix};
-use crate::bridge::{ExperienceDay, RowChanges};
+use super::{ReadError, Store, time, unix};
+use crate::bridge::ExperienceDay;
 
 impl Store {
-    pub(super) fn guild_experience(&self) -> Result<Vec<ExperienceDay>, ReadError> {
-        self.rows(
-            "the guild experience",
-            "SELECT uuid, day, experience FROM guild_experience ORDER BY uuid, day",
-            [],
-            |row| {
-                let experience = u64::try_from(row.get::<_, i64>(2)?).unwrap_or_default();
-                let day = row.get(1)?;
-                Ok(player_uuid(row.get(0)?).map(|uuid| ExperienceDay {
-                    uuid,
-                    day,
-                    experience,
-                }))
-            },
-        )
-    }
-
     // Hypixel's days are dates such as 2026-12-21, so they compare as text.
     pub(super) fn save_guild_experience(
         &self,
-        changes: &RowChanges<ExperienceDay>,
+        days: &[ExperienceDay],
         now: SystemTime,
     ) -> rusqlite::Result<()> {
-        self.save_rows(
-            "the guild experience",
-            "guild_experience",
-            "INSERT INTO guild_experience (uuid, day, experience) VALUES (?1, ?2, ?3) \
-             ON CONFLICT (uuid, day) DO UPDATE SET experience = excluded.experience",
-            changes,
-            |row| {
+        self.write("the guild experience", |transaction| {
+            let mut upsert = transaction.prepare(
+                "INSERT INTO guild_experience (uuid, day, experience) VALUES (?1, ?2, ?3) \
+                 ON CONFLICT (uuid, day) DO UPDATE SET experience = excluded.experience",
+            )?;
+            for row in days {
                 let experience = i64::try_from(row.experience).unwrap_or(i64::MAX);
-                (row.uuid, row.day.as_str(), experience)
-            },
-        )?;
+                upsert.execute((row.uuid, row.day.as_str(), experience))?;
+            }
+            Ok(())
+        })?;
         self.write("the guild experience", |transaction| {
             transaction.execute(
                 "DELETE FROM guild_experience WHERE day < date(?1, 'unixepoch', '-365 days')",

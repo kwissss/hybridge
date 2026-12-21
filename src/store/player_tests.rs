@@ -1,6 +1,6 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::tests::{POLARBLUNK, STEVE, player_uuid};
+use crate::bridge::tests::{POLARBLUNK, STEVE, player_uuid, saved_days};
 use crate::bridge::{
     Departure, ExperienceDay, JoinDate, Kick, PlayerName, RowChanges, SkyBlockLevel,
 };
@@ -196,21 +196,15 @@ fn departures_keep_every_row_across_a_restart() {
 fn guild_experience_keeps_365_days_and_the_days_of_members_who_left() {
     let folder = Folder::new("guild-experience");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).guild_experience, []);
+    assert_eq!(saved_days(&folder.database()), []);
     let day = |uuid: PlayerUuid, day: &str, experience: u64| ExperienceDay {
         uuid,
         day: day.into(),
         experience,
     };
-    let changes = |written: Vec<ExperienceDay>| {
-        Part::GuildExperience(RowChanges {
-            written,
-            removed: vec![],
-        })
-    };
     save(
         &store,
-        changes(vec![
+        Part::GuildExperience(vec![
             day(STEVE, "2025-12-20", 10),
             day(STEVE, "2025-12-21", 20),
             day(POLARBLUNK, "2025-12-21", 30),
@@ -219,12 +213,14 @@ fn guild_experience_keeps_365_days_and_the_days_of_members_who_left() {
     // 2026-12-21 12:00 UTC.
     let now = UNIX_EPOCH + Duration::from_secs(1_797_854_400);
     store
-        .save(&changes(vec![day(STEVE, "2026-12-21", 40)]), now)
+        .save(
+            &Part::GuildExperience(vec![day(STEVE, "2026-12-21", 40)]),
+            now,
+        )
         .unwrap();
     drop(store);
-    let store = Store::open(&folder.database()).unwrap();
     assert_eq!(
-        kept(&store).guild_experience,
+        saved_days(&folder.database()),
         [
             day(POLARBLUNK, "2025-12-21", 30),
             day(STEVE, "2025-12-21", 20),

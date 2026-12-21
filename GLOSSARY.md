@@ -97,7 +97,7 @@ A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. A s
 _Avoid_: Feature flag
 
 **Kept state**:
-What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole. Last seen times, the SkyBlock levels of automatic ranks, and the names of the player directory are the exceptions: each table has a row for each guild member or more, so a save writes only the rows that changed and deletes only the rows that went. The guild experience of each day is one more, with a row for each member and day: a save writes the days that a read of the guild data changed and deletes the days more than 365 days old.
+What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals. It has one part for each table. The bridge loads all of it at the start, and after a change it writes the changed part whole. Last seen times, the SkyBlock levels of automatic ranks, and the names of the player directory are the exceptions: each table has a row for each guild member or more, so a save writes only the rows that changed and deletes only the rows that went. The guild experience of each day is one more, with a row for each member and day: the bridge never loads it, and each read of the guild data saves every member's days and deletes the days more than 365 days old.
 _Avoid_: Restored state, persisted state, saved data
 
 **Page**:

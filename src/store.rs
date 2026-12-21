@@ -266,7 +266,6 @@ impl Store {
             rank_rules: self.rank_rules()?,
             last_rank_run: self.last_rank_run()?,
             skyblock_levels: self.skyblock_levels()?,
-            guild_experience: self.guild_experience()?,
             last_guild_data_read: self.last_guild_data_read()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,

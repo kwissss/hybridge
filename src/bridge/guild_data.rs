@@ -1,11 +1,10 @@
-use std::collections::HashMap;
 use std::time::{Instant, SystemTime};
 
 use super::auto_ranks::DAY;
 use super::guild_api::{ApiGuild, ApiMember};
 use super::lookups::Question;
 use super::member_list::ListWanted;
-use super::{Action, Core, Part, PlayerUuid, RowChanges};
+use super::{Action, Core, Part, PlayerUuid};
 
 // A guild member's guild experience of one day, by the date as Hypixel gives it. Hypixel keeps
 // a day for 7 days, and the store keeps it for a year.
@@ -53,8 +52,6 @@ pub(super) struct GuildData {
     last: Option<GuildRead>,
     // When the last read went out, also before a restart.
     read_at: Option<SystemTime>,
-    // The kept guild experience by member and day.
-    days: HashMap<(PlayerUuid, String), u64>,
     // The Hypixel API's answer to a read is on its way.
     asking: bool,
     // The member list that a read asked for is on its way.
@@ -62,13 +59,9 @@ pub(super) struct GuildData {
 }
 
 impl GuildData {
-    pub(super) fn new(read_at: Option<SystemTime>, days: Vec<ExperienceDay>) -> Self {
+    pub(super) fn new(read_at: Option<SystemTime>) -> Self {
         Self {
             read_at,
-            days: days
-                .into_iter()
-                .map(|day| ((day.uuid, day.day), day.experience))
-                .collect(),
             ..Self::default()
         }
     }
@@ -158,8 +151,7 @@ impl Core {
     }
 
     // The guild data names no member, so the player directory names the members whom the
-    // bridge never saw. Today's experience still grows, so a later read saves the days that
-    // changed.
+    // bridge never saw. Today's experience still grows, so a later read overwrites it.
     pub(super) fn guild_data_read(
         &mut self,
         guild: Result<ApiGuild, String>,
@@ -172,26 +164,15 @@ impl Core {
             for (uuid, member) in &guild.members {
                 actions.extend(self.joined_on(*uuid, member.joined));
                 actions.extend(self.find_name(*uuid, now));
-                for (day, experience) in &member.days {
-                    let kept = self
-                        .guild_data
-                        .days
-                        .insert((*uuid, day.clone()), *experience);
-                    if kept != Some(*experience) {
-                        days.push(ExperienceDay {
-                            uuid: *uuid,
-                            day: day.clone(),
-                            experience: *experience,
-                        });
-                    }
-                }
+                days.extend(member.days.iter().map(|(day, experience)| ExperienceDay {
+                    uuid: *uuid,
+                    day: day.clone(),
+                    experience: *experience,
+                }));
             }
             if !days.is_empty() {
                 days.sort_by(|a, b| (a.uuid, &a.day).cmp(&(b.uuid, &b.day)));
-                actions.push(Action::Save(Part::GuildExperience(RowChanges {
-                    written: days,
-                    removed: vec![],
-                })));
+                actions.push(Action::Save(Part::GuildExperience(days)));
             }
         }
         self.guild_data.last = Some(GuildRead { guild, at: now });

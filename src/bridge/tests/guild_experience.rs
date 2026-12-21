@@ -4,6 +4,7 @@ use super::player_directory::guild_with;
 use super::restarts::Folder;
 use super::*;
 use crate::store::Store;
+use std::path::Path;
 
 const DAY: Duration = Duration::from_secs(86_400);
 
@@ -23,6 +24,50 @@ fn day(uuid: PlayerUuid, day: &str, experience: u64) -> ExperienceDay {
         day: day.into(),
         experience,
     }
+}
+
+// No Store method reads the guild experience back, so a test reads its table.
+pub(crate) fn saved_days(database: &Path) -> Vec<ExperienceDay> {
+    let connection = rusqlite::Connection::open(database).unwrap();
+    let mut rows = connection
+        .prepare("SELECT uuid, day, experience FROM guild_experience ORDER BY uuid, day")
+        .unwrap();
+    rows.query_map([], |row| {
+        let uuid: String = row.get(0)?;
+        let date: String = row.get(1)?;
+        let experience: i64 = row.get(2)?;
+        let uuid = PlayerUuid::parse(&uuid).unwrap();
+        Ok(day(uuid, &date, experience.try_into().unwrap()))
+    })
+    .unwrap()
+    .collect::<rusqlite::Result<_>>()
+    .unwrap()
+}
+
+// The days of HYPIXEL_GUILD in the order of the save, with Steve's experience of 2026-12-17.
+fn fixture_days(steve_today: u64) -> Vec<ExperienceDay> {
+    let mut days: Vec<ExperienceDay> = [
+        "2026-12-11",
+        "2026-12-12",
+        "2026-12-13",
+        "2026-12-14",
+        "2026-12-15",
+        "2026-12-16",
+        "2026-12-17",
+    ]
+    .into_iter()
+    .map(|date| day(BRIDGE_ACCOUNT, date, 0))
+    .collect();
+    days.extend([
+        day(STEVE, "2026-12-11", 0),
+        day(STEVE, "2026-12-12", 0),
+        day(STEVE, "2026-12-13", 5),
+        day(STEVE, "2026-12-14", 40),
+        day(STEVE, "2026-12-15", 300),
+        day(STEVE, "2026-12-16", 2_000),
+        day(STEVE, "2026-12-17", steve_today),
+    ]);
+    days
 }
 
 #[test]
@@ -71,8 +116,7 @@ fn a_read_for_the_members_page_holds_back_the_daily_read() {
     assert!(!guild_read(&ticked), "{ticked:?}");
 }
 
-// Steve's experience of 2026-12-17 grew between the reads, and the later read lists only that
-// day.
+// Steve's experience of 2026-12-17 grew between the reads, and the later read overwrites it.
 #[test]
 fn the_guild_experience_of_each_day_and_the_time_of_the_last_read_survive_a_restart() {
     let folder = Folder::new("guild-experience");
@@ -89,10 +133,11 @@ fn the_guild_experience_of_each_day_and_the_time_of_the_last_read_survive_a_rest
         at(later, 4) + DAY,
     );
     assert!(
-        read.contains(&Action::Save(Part::GuildExperience(RowChanges {
-            written: vec![day(STEVE, "2026-12-17", 12_345)],
-            removed: vec![],
-        }))),
+        read.contains(&Action::Save(Part::GuildExperience(vec![day(
+            STEVE,
+            "2026-12-17",
+            12_345
+        )]))),
         "{read:?}"
     );
     actions.extend(read);
@@ -107,28 +152,7 @@ fn the_guild_experience_of_each_day_and_the_time_of_the_last_read_survive_a_rest
     let store = Store::open(&database).unwrap();
     let kept = store.kept(wall(5) + DAY).unwrap();
     assert_eq!(kept.last_guild_data_read, Some(wall(3) + DAY));
-    let mut days: Vec<ExperienceDay> = [
-        "2026-12-11",
-        "2026-12-12",
-        "2026-12-13",
-        "2026-12-14",
-        "2026-12-15",
-        "2026-12-16",
-        "2026-12-17",
-    ]
-    .into_iter()
-    .map(|date| day(BRIDGE_ACCOUNT, date, 0))
-    .collect();
-    days.extend([
-        day(STEVE, "2026-12-11", 0),
-        day(STEVE, "2026-12-12", 0),
-        day(STEVE, "2026-12-13", 5),
-        day(STEVE, "2026-12-14", 40),
-        day(STEVE, "2026-12-15", 300),
-        day(STEVE, "2026-12-16", 2_000),
-        day(STEVE, "2026-12-17", 12_345),
-    ]);
-    assert_eq!(kept.guild_experience, days);
+    assert_eq!(saved_days(&database), fixture_days(12_345));
 
     let (mut core, later, started) = logged_in((settings(), kept));
     assert!(!guild_read(&started), "{started:?}");
@@ -136,4 +160,24 @@ fn the_guild_experience_of_each_day_and_the_time_of_the_last_read_survive_a_rest
     assert!(!guild_read(&early), "{early:?}");
     let due = core.handle(Event::Tick, at(later, 4) + 2 * DAY);
     assert!(guild_read(&due), "{due:?}");
+}
+
+// The core keeps no days, so a read saves every member's days, also those that did not change.
+#[test]
+fn every_read_of_the_guild_data_saves_each_members_days() {
+    let (mut core, later, started) = logged_in((settings(), Kept::default()));
+    assert!(guild_read(&started), "{started:?}");
+    let first = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
+    let next = core.handle(Event::Tick, at(later, 3) + DAY);
+    assert!(guild_read(&next), "{next:?}");
+    let again = core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD),
+        at(later, 4) + DAY,
+    );
+    for read in [first, again] {
+        assert!(
+            read.contains(&Action::Save(Part::GuildExperience(fixture_days(10_000)))),
+            "{read:?}"
+        );
+    }
 }
