@@ -150,6 +150,21 @@ fn access(
     access
 }
 
+#[derive(PartialEq)]
+pub enum Dm {
+    Sent,
+    // Discord refuses DMs to this member.
+    Refused,
+    Failed,
+}
+
+fn status(err: &twilight_http::Error) -> Option<u16> {
+    match err.kind() {
+        twilight_http::error::ErrorType::Response { status, .. } => Some(status.get()),
+        _ => None,
+    }
+}
+
 // Panels need no heads, so they get a poster of their own.
 pub struct PanelPoster {
     client: Arc<Client>,
@@ -209,13 +224,14 @@ impl PanelPoster {
         }
     }
 
-    // A member who blocks DMs from server members makes this fail, so the caller falls back.
+    // A member who blocks DMs from server members makes Discord refuse this, so the caller falls
+    // back.
     pub async fn direct_message(
         &self,
         member: NonZeroU64,
         panel: &Panel,
         below: Option<&str>,
-    ) -> bool {
+    ) -> Dm {
         let counted = component_count(panel) + usize::from(below.is_some());
         let mut components = components(panel);
         components.extend(below.map(text));
@@ -240,24 +256,40 @@ impl PanelPoster {
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
         }
         .await;
-        sent.inspect_err(|err| telemetry::warn_failed!(err, "cannot send a DM"))
-            .is_ok()
+        match sent {
+            Ok(()) => Dm::Sent,
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot send a DM");
+                let status = err.downcast_ref::<twilight_http::Error>().and_then(status);
+                if status == Some(403) {
+                    Dm::Refused
+                } else {
+                    Dm::Failed
+                }
+            }
+        }
     }
 
-    pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, panel: &Panel) -> bool {
+    // A reply to `message`, or a post when there is none.
+    pub async fn reply(
+        &self,
+        channel: NonZeroU64,
+        message: Option<NonZeroU64>,
+        panel: &Panel,
+    ) -> bool {
         let components = components(panel);
-        let result = send_counted(
-            &self.client,
-            self.client
-                .create_message(Id::from(channel))
-                // twilight checks the components against the flags set before them.
-                .flags(MessageFlags::IS_COMPONENTS_V2)
-                .components(&components)
-                .allowed_mentions(Some(&AllowedMentions::default()))
-                .reply(Id::from(message)),
-            Some(component_count(panel)),
-        )
-        .await;
+        let no_pings = AllowedMentions::default();
+        let mut request = self
+            .client
+            .create_message(Id::from(channel))
+            // twilight checks the components against the flags set before them.
+            .flags(MessageFlags::IS_COMPONENTS_V2)
+            .components(&components)
+            .allowed_mentions(Some(&no_pings));
+        if let Some(message) = message {
+            request = request.reply(Id::from(message));
+        }
+        let result = send_counted(&self.client, request, Some(component_count(panel))).await;
         result
             .inspect_err(|err| {
                 warn!(error = %err, "cannot reply with a panel");

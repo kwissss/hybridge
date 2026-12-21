@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
@@ -27,6 +27,9 @@ pub struct AutoLinks {
     // Auto-links that their members have not heard about yet.
     pub(super) notices: Vec<Link>,
     refusals: Vec<Refusal>,
+    // The members whose DMs Discord refused since the start, who get their notices in the
+    // channel.
+    closed_dms: HashSet<NonZeroU64>,
 }
 
 // A removed link, which auto-link does not make again while the player's profile names the
@@ -304,8 +307,9 @@ impl Core {
                     blocks: vec![Block::Text(text), Block::Buttons(vec![unlink])],
                 },
                 below,
+                dm: !self.auto_links.closed_dms.contains(&member),
                 channel: origin.channel,
-                message: origin.message,
+                message: Some(origin.message),
             });
         }
         actions
@@ -314,7 +318,10 @@ impl Core {
 
 impl Core {
     // The notice waits for the member's next message again, unless the link changed since.
-    pub(super) fn link_notice_failed(&mut self, link: Link) -> Vec<Action> {
+    pub(super) fn link_notice_failed(&mut self, link: Link, closed: bool) -> Vec<Action> {
+        if closed {
+            self.auto_links.closed_dms.insert(link.discord);
+        }
         let notices = &mut self.auto_links.notices;
         if self.links.of_discord(link.discord) != Some(&link)
             || notices.iter().any(|notice| notice.discord == link.discord)

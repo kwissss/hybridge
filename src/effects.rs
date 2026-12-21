@@ -12,7 +12,7 @@ use crate::bridge::{
     PanelResponse, Post, Relayed, RelayedLines, Response, ServerMemberRead, Side,
 };
 use crate::discord::members::MemberFinder;
-use crate::discord::panel::PanelPoster;
+use crate::discord::panel::{Dm, PanelPoster};
 use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
 use crate::heads::Head;
@@ -335,18 +335,30 @@ impl Effects {
                 link,
                 panel,
                 below,
+                dm,
                 channel,
                 message,
             } => {
-                let failed = Event::DirectMessageFailed(link.clone());
+                let failed = Event::DirectMessageFailed {
+                    link: link.clone(),
+                    closed: false,
+                };
                 let owed = Owed::new(self.priority.clone(), failed);
                 let panel_poster = self.panel_poster.clone();
                 self.queue(async move {
-                    let sent = panel_poster
-                        .direct_message(link.discord, &panel, below.as_deref())
-                        .await;
-                    let failed = !sent && !panel_poster.reply(channel, message, &panel).await;
-                    owed.pay(failed.then_some(Event::DirectMessageFailed(link)));
+                    let mut sent = None;
+                    if dm {
+                        let to = link.discord;
+                        sent = Some(
+                            panel_poster
+                                .direct_message(to, &panel, below.as_deref())
+                                .await,
+                        );
+                    }
+                    let failed = sent != Some(Dm::Sent)
+                        && !panel_poster.reply(channel, message, &panel).await;
+                    let closed = sent == Some(Dm::Refused);
+                    owed.pay(failed.then_some(Event::DirectMessageFailed { link, closed }));
                 })
                 .await;
             }

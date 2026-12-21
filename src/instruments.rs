@@ -153,7 +153,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::RemovedFromServer(_) => "removed_from_server",
         Event::Fetched(_) => "fetched",
         Event::CheckKey => "check_key",
-        Event::DirectMessageFailed(_) => "direct_message_failed",
+        Event::DirectMessageFailed { .. } => "direct_message_failed",
         Event::MemberFound { .. } => "member_found",
         Event::MemberRoles { .. } => "member_roles",
         Event::NicknameRefused(_) => "nickname_refused",

@@ -51,7 +51,11 @@ pub enum Event {
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
     // Discord took neither the DM nor the reply in the channel, for the notice about this link.
-    DirectMessageFailed(Link),
+    // `closed` says that Discord refused the DM, so the member takes no DMs from the bot.
+    DirectMessageFailed {
+        link: Link,
+        closed: bool,
+    },
     // The answer to a search for the Discord member with this username.
     MemberFound {
         username: String,
@@ -384,14 +388,15 @@ pub enum Action {
     // A part of the kept state changed, so the store gets all of it.
     Save(Part),
     // The notice about an auto-link: a DM in the panel layout that makes no sound, with a line
-    // under the box. Without DMs from the bot, the member gets the box as a reply to their
-    // message, which everyone in the channel sees.
+    // under the box. Without DMs from the bot, or without `dm`, the member gets the box in the
+    // channel, which everyone there sees: as a reply to `message`, or else as a post.
     LinkNotice {
         link: Link,
         panel: Panel,
         below: Option<String>,
+        dm: bool,
         channel: NonZeroU64,
-        message: NonZeroU64,
+        message: Option<NonZeroU64>,
     },
     // Looks for the Discord member with this username. The guild channel finds the server.
     FindMember {

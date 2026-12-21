@@ -10,7 +10,7 @@ impl Core {
         let access = self.access();
         actions
             .into_iter()
-            .filter_map(|action| match action {
+            .filter_map(|mut action| match action {
                 Action::AddReaction { channel, .. }
                     if !access.has_in(channel, AddReactions)
                         || !access.has_in(channel, ReadMessageHistory) =>
@@ -21,6 +21,14 @@ impl Core {
                     if !access.has_in(channel, ReadMessageHistory) =>
                 {
                     Some(Action::PostCard { channel, card })
+                }
+                Action::LinkNotice {
+                    channel,
+                    ref mut message,
+                    ..
+                } if !access.has_in(channel, ReadMessageHistory) => {
+                    *message = None;
+                    Some(action)
                 }
                 action => Some(action),
             })
