@@ -1,7 +1,5 @@
 use super::*;
 
-const REPEAT: &str = "You cannot say the same message twice!";
-
 #[test]
 fn a_message_queued_in_an_outage_fails_after_15_seconds_and_never_goes() {
     let (mut core, now) = settled_core();

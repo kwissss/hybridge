@@ -1,7 +1,6 @@
 use super::moderation::{officer_slash, result, slash_interaction};
 use super::*;
 
-const TOO_FAST: &str = "You are sending commands too fast! Please slow down.";
 const UNMUTED: &str = "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve";
 
 #[test]

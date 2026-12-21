@@ -18,11 +18,7 @@ fn chat_lines() {
                 1,
             )],
         ),
-        (
-            "captured: repeated message rejection",
-            "You cannot say the same message twice!",
-            vec![],
-        ),
+        ("captured: repeated message rejection", REPEAT, vec![]),
         (
             "captured: lobby join",
             "[MVP+] Lanternmoth joined the lobby!",

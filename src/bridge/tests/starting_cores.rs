@@ -123,10 +123,7 @@ pub(super) fn connected_core_with(start: impl Start) -> (Core, Instant) {
     let start = Instant::now();
     core.handle(Event::Connected(Side::Minecraft), start);
     core.handle(Event::Tick, start + Duration::from_secs(1));
-    core.handle(
-        line("You cannot say the same message twice!"),
-        start + Duration::from_secs(1),
-    );
+    core.handle(line(REPEAT), start + Duration::from_secs(1));
     core.handle(Event::Tick, start + Duration::from_secs(2));
     (core, start + Duration::from_secs(3))
 }

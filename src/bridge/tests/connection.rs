@@ -170,11 +170,7 @@ fn of_the_answers_to_the_online_line_only_a_mute_sets_the_account_state() {
     let echo = "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Bridge is online.";
     let cases = [
         ("echo", echo, None),
-        (
-            "repeat after a quick restart",
-            "You cannot say the same message twice!",
-            None,
-        ),
+        ("repeat after a quick restart", REPEAT, None),
         (
             "mute",
             "Your mute will expire in 6d 23h 59m",

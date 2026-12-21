@@ -189,7 +189,7 @@ fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_and_guild_inf
     for (event, ms) in [
         (Event::Tick, 1000),
         (Event::Tick, 2000),
-        (line("You cannot say the same message twice!"), 2500),
+        (line(REPEAT), 2500),
     ] {
         sent.extend(sends(core.handle(event, at(ms))));
     }
@@ -223,10 +223,7 @@ fn the_motd_at_login_is_not_the_member_list() {
     core.handle(Event::Connected(Side::Minecraft), start);
     core.handle(account_login("Bridgey"), start);
     core.handle(Event::Tick, start + Duration::from_secs(1));
-    core.handle(
-        line("You cannot say the same message twice!"),
-        start + Duration::from_secs(1),
-    );
+    core.handle(line(REPEAT), start + Duration::from_secs(1));
     core.handle(Event::Tick, start + Duration::from_secs(2));
     let now = start + Duration::from_secs(3);
     let mut actions = Vec::new();
