@@ -27,7 +27,7 @@ const LINK: &str = "<:link:7000011>";
 const REQUEST_MARK: &str = "<:request:7000012>";
 const JOINED_MARK: &str = "<:joined:7000014>";
 
-pub(super) const MARKS: [(&str, u64); 16] = [
+pub(super) const MARKS: [(&str, u64); 17] = [
     ("setup_done", DONE_ID),
     ("setup_todo", TODO_ID),
     ("setup_next", NEXT_ID),
@@ -44,6 +44,7 @@ pub(super) const MARKS: [(&str, u64); 16] = [
     ("joined", 7_000_014),
     ("kicked", 7_000_015),
     ("left", 7_000_016),
+    ("blank", 7_000_039),
 ];
 
 // Lists the emojis, as an app whose marks have the built art: the core knows no art of a listed
@@ -124,6 +125,7 @@ fn the_marks_that_the_app_lacks_are_uploaded_once_at_the_start() {
         Mark::Joined,
         Mark::Kicked,
         Mark::Left,
+        Mark::Blank,
     ]
     .map(|mark| Action::UploadMark {
         mark,

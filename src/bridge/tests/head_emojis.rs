@@ -32,7 +32,7 @@ const STEVE_SECOND: &str = "ommnrqnhrolqkggkqvlkklnqpnjkuutn";
 const ART: &str = "1f2e3d4c5b6a7980";
 const OLD_ART: &str = "0123456789abcdef";
 
-fn uploaded(uuid: PlayerUuid, emoji: Option<u64>) -> Event {
+pub(super) fn uploaded(uuid: PlayerUuid, emoji: Option<u64>) -> Event {
     Event::HeadEmojiUploaded {
         uuid,
         upload: match emoji {

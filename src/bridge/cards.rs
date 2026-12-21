@@ -27,7 +27,7 @@ pub fn chat_line_head(name: &str) -> String {
 
 // A post for players in the shape of Discord's layout components, which the adapter draws: a box
 // in the color, the player's head, a divider between sections, and the buttons at the bottom.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Card {
     pub color: Option<u32>,
     pub head: Option<CardHead>,
@@ -42,7 +42,7 @@ pub struct Card {
 }
 
 // The head that the adapter draws. The card's text names the player.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum CardHead {
     // Large beside the first section, on a card about one player in depth.
     Thumbnail(PlayerUuid),
