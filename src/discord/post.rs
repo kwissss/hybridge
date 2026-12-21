@@ -3,6 +3,8 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use twilight_http::api_error::{ApiError, GeneralApiError};
+use twilight_http::error::{Error, ErrorType};
 use twilight_http::request::channel::reaction::RequestReactionType;
 use twilight_http::{Client, Response as Posted};
 use twilight_model::channel::message::component::{
@@ -292,7 +294,14 @@ impl Poster {
         Some(MessageRef { channel, message })
     }
 
-    pub async fn edit_card(&self, message: MessageRef, card: &Card, enabled: bool, head: Head) {
+    // True when Discord no longer has the message.
+    pub async fn edit_card(
+        &self,
+        message: MessageRef,
+        card: &Card,
+        enabled: bool,
+        head: Head,
+    ) -> bool {
         let components = card::components(card, &head, enabled);
         let attachments = card::attachments(head);
         let no_pings = AllowedMentions::default();
@@ -307,8 +316,13 @@ impl Poster {
             request = request.attachments(&attachments).keep_attachment_ids(&[]);
         }
         let result = send(&self.client, request).await;
-        if let Err(err) = result {
-            telemetry::warn_failed!(err, "cannot edit a message");
+        match result {
+            Err(err) if unknown_message(&err) => true,
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot edit a message");
+                false
+            }
+            Ok(_) => false,
         }
     }
     // None when Discord did not answer, so the bridge cannot tell which heads exist.
@@ -426,6 +440,22 @@ impl Poster {
             telemetry::warn_failed!(err, "cannot add a reaction");
         }
     }
+}
+
+// Discord's code for a message that it no longer has.
+const UNKNOWN_MESSAGE: u64 = 10008;
+
+fn unknown_message(err: &Error) -> bool {
+    matches!(
+        err.kind(),
+        ErrorType::Response {
+            error: ApiError::General(GeneralApiError {
+                code: UNKNOWN_MESSAGE,
+                ..
+            }),
+            ..
+        }
+    )
 }
 
 // Discord shows the timestamp in the footer, in each reader's own time zone.

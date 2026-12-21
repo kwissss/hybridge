@@ -83,7 +83,13 @@ impl<'a> Access<'a> {
 
     pub(super) fn can_post(&self, channel: NonZeroU64) -> bool {
         self.bot
-            .is_none_or(|bot| bot.channels.get(&channel) != Some(&false))
+            .is_none_or(|bot| bot.channels.get(&channel) == Some(&true))
+    }
+
+    // The adapter lists every channel of the server, so a channel that it leaves out was deleted.
+    pub(super) fn deleted(&self, channel: NonZeroU64) -> bool {
+        self.bot
+            .is_some_and(|bot| !bot.channels.contains_key(&channel))
     }
 
     // Unlike can_post, false until Discord says that the bot can view and post in it.

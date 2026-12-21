@@ -112,6 +112,7 @@ The officer channel is off until the bot can view and post in #channel.
 Guild notifications are off until the bot can view and post in #channel.
 The log channel is off until the bot can view and post in #channel.
 Waitlist is off until the bot can view and post in #channel.
+The guild channel is off because the channel was deleted. Pick a new one.
 Role sync is off until the bot has Manage Roles.
 Nickname sync is off until the bot has Manage Nicknames.
 Posting as the player is off until the bot has Manage Webhooks in #channel.

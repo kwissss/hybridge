@@ -32,6 +32,7 @@ mod connection_alerts;
 mod daily_limits;
 mod delivery;
 mod disabled_features;
+mod discord_deletes;
 mod discord_inputs;
 mod discord_servers;
 mod durations;
@@ -193,10 +194,12 @@ fn access_on(server: NonZeroU64, access: BotAccess) -> Event {
     Event::BotAccess { server, access }
 }
 
-// The bot's access on the bridge's server, which lists the guild channel as the adapter lists
-// every channel of the server.
+// The bot's access on the bridge's server, which lists the bridge channels of settings() as the
+// adapter lists every channel of the server.
 fn bot_access(mut access: BotAccess) -> Event {
-    access.channels.entry(GUILD_CHANNEL).or_insert(true);
+    for channel in [GUILD_CHANNEL, OFFICER_CHANNEL, LOG_CHANNEL] {
+        access.channels.entry(channel).or_insert(true);
+    }
     access_on(SERVER, access)
 }
 

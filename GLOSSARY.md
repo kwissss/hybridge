@@ -13,7 +13,7 @@ The Discord community that the guild uses. It contains the channels that the bri
 _Avoid_: Guild, Discord guild
 
 **Bot access**:
-What the bot may do on the bridge's Discord server: the channels where it can view and post, Manage Roles, Manage Nicknames, Manage Webhooks and Embed Links in each bridge channel, and the synced roles above the bot's role. The Discord adapter sends the access of a server after each change there. The access of another server changes nothing. Until the adapter tells, everything counts as allowed.
+What the bot may do on the bridge's Discord server: the channels where it can view and post, Manage Roles, Manage Nicknames, Manage Webhooks and Embed Links in each bridge channel, and the synced roles above the bot's role. The Discord adapter sends the access of a server after each change there. The access of another server changes nothing. Until the adapter tells, everything counts as allowed. After that, a channel that the access does not list was deleted.
 _Avoid_: Bot permissions
 
 **Bot reach**:
@@ -133,7 +133,7 @@ The mark before each step of the setup checklist and each item of the Recommende
 _Avoid_: Icon, checkbox
 
 **Disabled feature**:
-A feature that the bridge does not run because it lacks a permission: on Discord, a channel that the bot cannot view and post in, or Manage Roles, Manage Nicknames, Manage Webhooks, or Embed Links; in the game, a guild permission of the bridge account's rank that a feature which runs on its own needs, such as auto-accept, the waitlist offers, automatic ranks, or the kick of a banned player, or Modify Guild MOTD for MOTD changes. The bridge reads its rank's permissions with `/g mypermissions` as soon as the member list shows the account in a guild after a login or after the account's own join, and on Check again. A permission that the read does not list disables its features before anything fails, and a read that lists it ends that. A refusal from Hypixel disables the feature too, also a refusal of a command that an officer runs, such as /kick, since the bridge account's rank lacks the permission either way. Admins can still set the feature up. Its page and the overview name the permission. A Discord feature starts once the bot has the permission, which the bridge learns from each change on the Discord server. A game feature tries again a day after the refusal or the read, at once on Check again on its page, and when the bridge account's rank changes. A command that an officer runs once, such as /kick, still runs when an officer asks for it and answers with Hypixel's refusal, but its button on the member card greys out. MOTD changes are the exception: while they are off, the MOTD page greys out its Set or Edit button and its Schedule button, and the overview names them only while a MOTD is scheduled.
+A feature that the bridge does not run because it lacks a permission: on Discord, a channel that the bot cannot view and post in or that was deleted, or Manage Roles, Manage Nicknames, Manage Webhooks, or Embed Links; in the game, a guild permission of the bridge account's rank that a feature which runs on its own needs, such as auto-accept, the waitlist offers, automatic ranks, or the kick of a banned player, or Modify Guild MOTD for MOTD changes. The bridge reads its rank's permissions with `/g mypermissions` as soon as the member list shows the account in a guild after a login or after the account's own join, and on Check again. A permission that the read does not list disables its features before anything fails, and a read that lists it ends that. A refusal from Hypixel disables the feature too, also a refusal of a command that an officer runs, such as /kick, since the bridge account's rank lacks the permission either way. Admins can still set the feature up. Its page and the overview name the permission. A Discord feature starts once the bot has the permission, which the bridge learns from each change on the Discord server. A game feature tries again a day after the refusal or the read, at once on Check again on its page, and when the bridge account's rank changes. A command that an officer runs once, such as /kick, still runs when an officer asks for it and answers with Hypixel's refusal, but its button on the member card greys out. MOTD changes are the exception: while they are off, the MOTD page greys out its Set or Edit button and its Schedule button, and the overview names them only while a MOTD is scheduled.
 _Avoid_: Warning, broken feature, missing permission alert
 
 **Rank picker**:
@@ -424,7 +424,7 @@ The queue of linked players who wait for a free slot in a full guild. Players jo
 _Avoid_: Queue list, application list
 
 **Sign-up message**:
-The card with the Join and Leave buttons of the waitlist, and a bar with the number of players who wait. The bridge keeps it up to date.
+The card with the Join and Leave buttons of the waitlist, and a bar with the number of players who wait. The bridge keeps it up to date, and posts it again when someone deletes it.
 _Avoid_: Waitlist panel, queue message
 
 **Offer**:

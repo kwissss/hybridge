@@ -304,8 +304,11 @@ impl Effects {
                 enabled,
             } => {
                 let head = self.head(Some(&card));
+                let priority = self.priority.clone();
                 self.post(|poster| async move {
-                    poster.edit_card(message, &card, enabled, head.await).await
+                    if poster.edit_card(message, &card, enabled, head.await).await {
+                        let _ = priority.send(Event::MessagesDeleted(vec![message.message]));
+                    }
                 })
                 .await;
             }

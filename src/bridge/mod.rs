@@ -23,6 +23,7 @@ mod commands;
 mod components;
 mod config_change;
 mod connection;
+mod deleted_messages;
 mod departures;
 mod directory;
 mod directory_answers;
