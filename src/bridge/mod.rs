@@ -10,6 +10,7 @@ mod auto_ranks_page;
 mod bans;
 mod bans_page;
 mod blank_marks;
+mod bot_reach;
 mod bridge_account;
 mod calendar;
 mod cards;
@@ -22,6 +23,7 @@ mod commands;
 mod components;
 mod config_change;
 mod connection;
+mod deleted_messages;
 mod departures;
 mod directory;
 mod directory_answers;
@@ -170,7 +172,7 @@ pub use events::{
     AccountState, Action, AlertKind, Attachment, Autocomplete, BridgePost, Button, ChatText,
     DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
     MemberSearch, MentionNames, NamedMember, NicknameRead, PanelResponse, PostedEmbed, Press,
-    PressKind, Relayed, Reply, Response, Side, SlashCommand, StopReason, SyncOutcome,
+    PressKind, Relayed, Reply, Response, Side, SlashCommand, SyncOutcome,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
@@ -228,6 +230,7 @@ use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use setup::Recommended;
 use shown_guild::ShownGuild;
+pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
 use waitlist::Waitlist;
@@ -475,6 +478,7 @@ impl Core {
         // The names that the event looks up in the background wait until now, so they go out
         // together.
         actions.extend(self.fetch_tick(now));
+        let actions = self.within_reach(actions);
         let mut actions = self.queue_role_jobs(actions);
         self.address(&mut actions, now);
         let mut actions = self.place_head_emojis(actions, stopping, now);

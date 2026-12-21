@@ -20,6 +20,7 @@ mod banned_joins;
 mod bans;
 mod blank_marks;
 mod boop;
+mod bot_reach;
 mod chat_authors;
 mod chat_look_replies;
 mod chat_looks;
@@ -31,6 +32,7 @@ mod connection_alerts;
 mod daily_limits;
 mod delivery;
 mod disabled_features;
+mod discord_deletes;
 mod discord_inputs;
 mod discord_servers;
 mod durations;
@@ -165,9 +167,10 @@ use expected_cards::{
     notice, notification, titled,
 };
 use starting_cores::{
-    Start, account_login, connected_core, connected_core_with, core_from, guild_data_read,
-    guild_info_answered, guild_info_sent, knows_steve, ranked_core_with, ranked_kept, read_ranks,
-    ready_core, ready_core_with, settled_core, settled_core_with,
+    Start, account_login, bot_has_role_sync_permissions, connected_core, connected_core_with,
+    core_from, core_with_bot_access, guild_data_read, guild_info_answered, guild_info_sent,
+    knows_steve, ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with,
+    settled_core, settled_core_with,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -192,10 +195,12 @@ fn access_on(server: NonZeroU64, access: BotAccess) -> Event {
     Event::BotAccess { server, access }
 }
 
-// The bot's access on the bridge's server, which lists the guild channel as the adapter lists
-// every channel of the server.
+// The bot's access on the bridge's server, which lists the bridge channels of settings() as the
+// adapter lists every channel of the server.
 fn bot_access(mut access: BotAccess) -> Event {
-    access.channels.entry(GUILD_CHANNEL).or_insert(true);
+    for channel in [GUILD_CHANNEL, OFFICER_CHANNEL, LOG_CHANNEL] {
+        access.channels.entry(channel).or_insert(true);
+    }
     access_on(SERVER, access)
 }
 
@@ -454,6 +459,19 @@ fn answer(title: &str, text: &str, color: u32) -> Card {
 fn in_run(mut action: Action) -> Action {
     if let Action::SyncRoles { in_run, .. } = &mut action {
         *in_run = true;
+    }
+    action
+}
+
+// A role sync whose rename does not go to a member with one of these roles.
+fn keeping_name(mut action: Action, roles: &[u64]) -> Action {
+    if let Action::SyncRoles {
+        roles_out_of_reach, ..
+    } = &mut action
+    {
+        *roles_out_of_reach = (roles.iter())
+            .map(|&role| NonZeroU64::new(role).unwrap())
+            .collect();
     }
     action
 }

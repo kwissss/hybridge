@@ -17,8 +17,9 @@ use super::{
 // expires.
 const IDLE: Duration = Duration::from_secs(600);
 const HISTORY: usize = 5;
-// A page whose readout moves with each chat line, such as Members, would otherwise edit the
-// panel at the pace of the chat, and Discord rate-limits the edits.
+// A page whose readout moves with each chat line, such as Members, would otherwise queue an edit
+// for each line. Each edit replaces the one before, and the queue also carries the answers to
+// presses, so the edits in between merge into one.
 const EDIT_GAP: Duration = Duration::from_secs(2);
 const NOT_ALLOWED: &str = "Only admins can change settings.";
 const OFFICERS_ONLY: &str = "Only officers can use this page.";

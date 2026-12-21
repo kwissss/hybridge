@@ -90,6 +90,7 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
                 add: vec![id(31)],
                 remove: Vec::new(),
                 nickname: None,
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             },
         ]

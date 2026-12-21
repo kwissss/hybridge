@@ -25,7 +25,7 @@ fn given(roles: &[u64]) -> Action {
 
 #[test]
 fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
-    let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
+    let (mut core, now) = core_with_bot_access(join_role_settings(Vec::new()));
     assert_eq!(
         read_members(&mut core, now),
         [
@@ -61,7 +61,7 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
 #[test]
 fn join_roles_given_before_a_restart_are_not_given_again() {
     let steve = STEVE;
-    let (mut core, now) = connected_core_with(join_role_settings(vec![(steve, role(EVENTS))]));
+    let (mut core, now) = core_with_bot_access(join_role_settings(vec![(steve, role(EVENTS))]));
     assert_eq!(
         read_members(&mut core, now),
         [
@@ -78,14 +78,25 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
 #[test]
 fn a_join_role_above_the_bot_is_given_once_the_bot_moves_above_it() {
     let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
-    core.handle(bot_role_at(20, &[(JOIN, 25)]), now);
+    let positions = [
+        (VERIFIED, 1),
+        (MEMBER, 2),
+        (OFFICER, 3),
+        (PLAIN, 4),
+        (EVENTS, 5),
+        (JOIN, 25),
+    ];
+    core.handle(bot_role_at(20, &positions), now);
     let actions = read_members(&mut core, now);
     assert!(
-        actions.contains(&sync(&[VERIFIED, MEMBER, OFFICER, EVENTS], &[PLAIN])),
+        actions.contains(&keeping_name(
+            sync(&[VERIFIED, MEMBER, OFFICER, EVENTS], &[PLAIN]),
+            &[JOIN]
+        )),
         "{actions:?}"
     );
     assert!(actions.contains(&given(&[EVENTS])), "{actions:?}");
-    let moved = core.handle(bot_role_at(40, &[(JOIN, 25)]), now);
+    let moved = core.handle(bot_role_at(40, &positions), now);
     assert!(
         moved.contains(&in_run(sync(&[VERIFIED, MEMBER, OFFICER, JOIN], &[PLAIN]))),
         "{moved:?}"
@@ -115,7 +126,7 @@ fn link_code(core: &mut Core, member: u64, now: Instant) -> String {
 // The UUID's join roles move with its link to another Discord member.
 #[test]
 fn a_member_who_links_in_the_guild_gets_the_join_roles() {
-    let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
+    let (mut core, now) = core_with_bot_access(join_role_settings(Vec::new()));
     read_members(&mut core, now);
     let code = link_code(&mut core, 8, now);
     let actions = core.handle(
@@ -138,6 +149,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                     .map(role)
                     .to_vec(),
                 nickname: None,
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             },
             Action::SyncRoles {
@@ -146,6 +158,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 add: [VERIFIED, MEMBER, OFFICER, EVENTS, JOIN].map(role).to_vec(),
                 remove: vec![role(PLAIN)],
                 nickname: Some("Steve".into()),
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             },
         ]
@@ -170,6 +183,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
                 .map(role)
                 .to_vec(),
             nickname: None,
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -179,7 +193,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
 
 #[test]
 fn join_roles_set_in_the_panel_go_to_linked_members_in_the_guild() {
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     read_members(&mut core, now);
     super::panel::open(&mut core, now);
     let actions = core.handle(
@@ -225,6 +239,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
                 .map(role)
                 .to_vec(),
             nickname: None,
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }]
     );
@@ -245,7 +260,7 @@ fn a_linked_member_whose_name_waits_for_mojang_keeps_their_roles() {
         }],
         ..kept
     };
-    let (mut core, now) = connected_core_with((settings, kept));
+    let (mut core, now) = core_with_bot_access((settings, kept));
     let actions = read_members(&mut core, now);
     assert!(
         actions.contains(&Action::Fetch(Fetch::UuidsOfNames(vec![
@@ -314,6 +329,7 @@ fn core_with_bob_listed() -> (Core, Instant) {
         (STEVE, role(EVENTS)),
         (STEVE, role(JOIN)),
     ]));
+    core.handle(bot_has_role_sync_permissions(), now);
     core.handle(Event::Tick, now);
     let list = [
         "-----------------------------------------------------",

@@ -28,6 +28,7 @@ fn synced(member: u64) -> Action {
         add: vec![id(NEW_ROLE)],
         remove: vec![id(OLD_ROLE)],
         nickname: None,
+        roles_out_of_reach: Vec::new(),
         in_run: true,
     }
 }
@@ -129,8 +130,9 @@ fn the_summary_names_the_members_that_failed_and_why() {
     core.handle(answer(7, SyncOutcome::NicknameRefused), now);
     core.handle(answer(8, SyncOutcome::NotOnServer), now);
     let (last, shown) = answered(&mut core, answer(9, SyncOutcome::Failed), seconds(now, 3));
-    let summary = "Synced the roles of 0 members.\n\
-         -# Discord refused to rename Steve. They own the server or have a role above the bot's.\n\
+    // The roles go before the rename, so Steve counts as synced. The Nicknames page lists the
+    // members whom Discord refused to rename, so the summary has no line for him.
+    let summary = "Synced the roles of 1 member.\n\
          -# Not on the Discord server: Alex.\n\
          -# Discord didn't take the changes for Bob. The next sync tries again.";
     assert_eq!(entries(&last), [format!("**Role sync**\n{summary}")]);
@@ -168,6 +170,7 @@ fn members_not_reached_lose_the_dropped_role_at_the_next_sync() {
                 add: Vec::new(),
                 remove: vec![id(OLD_ROLE)],
                 nickname: None,
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             }),
             "{member}: {next:?}"

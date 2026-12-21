@@ -59,6 +59,8 @@ pub async fn run_gateway(
     let wanted = EventTypeFlags::READY
         | EventTypeFlags::RESUMED
         | EventTypeFlags::MESSAGE_CREATE
+        | EventTypeFlags::MESSAGE_DELETE
+        | EventTypeFlags::MESSAGE_DELETE_BULK
         | EventTypeFlags::GUILD_CREATE
         | EventTypeFlags::GUILD_UPDATE
         | EventTypeFlags::GUILD_DELETE
@@ -172,6 +174,12 @@ pub async fn run_gateway(
                 if matches!(message.kind, MessageType::Regular | MessageType::Reply) =>
             {
                 Event::DiscordMessage(Box::new(discord_message(message.message, &cache, own_id)))
+            }
+            Ok(GatewayEvent::MessageDelete(deleted)) => {
+                Event::MessagesDeleted(vec![deleted.id.into_nonzero()])
+            }
+            Ok(GatewayEvent::MessageDeleteBulk(deleted)) => {
+                Event::MessagesDeleted(deleted.ids.into_iter().map(Id::into_nonzero).collect())
             }
             Ok(_) => continue,
             Err(err) => {

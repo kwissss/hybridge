@@ -6,6 +6,7 @@ use super::{Definition, Level, audit_entry, failure_card, find};
 use crate::bridge::audit_entries::moderation_entry;
 use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::deleted_messages::forget_deleted;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
@@ -264,6 +265,18 @@ impl Core {
             return vec![];
         };
         *post = Some(message);
+        vec![self.save_approvals()]
+    }
+
+    // Nobody can answer the request now, so it ends after its 24 hours, as usual.
+    pub(in crate::bridge) fn approval_posts_deleted(
+        &mut self,
+        messages: &[NonZeroU64],
+    ) -> Vec<Action> {
+        let posts = self.moderation.approvals.values_mut();
+        if !forget_deleted(posts.map(|(_, _, post)| post), messages) {
+            return vec![];
+        }
         vec![self.save_approvals()]
     }
 

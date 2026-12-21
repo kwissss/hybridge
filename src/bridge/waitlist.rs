@@ -172,6 +172,17 @@ impl Core {
         actions
     }
 
+    pub(super) fn sign_up_deleted(&mut self, messages: &[NonZeroU64], now: Instant) -> Vec<Action> {
+        let sign_up = self.waitlist.sign_up;
+        if !sign_up.is_some_and(|sign_up| messages.contains(&sign_up.message)) {
+            return vec![];
+        }
+        self.waitlist.sign_up = None;
+        let mut actions = vec![self.save_waitlist(now)];
+        actions.extend(self.waitlist_moved(now));
+        actions
+    }
+
     pub(super) fn sign_up_posted(
         &mut self,
         channel: NonZeroU64,

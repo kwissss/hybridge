@@ -56,6 +56,7 @@ fn new_nickname() -> Action {
         add: Vec::new(),
         remove: Vec::new(),
         nickname: Some("Steve".into()),
+        roles_out_of_reach: Vec::new(),
         in_run: false,
     }
 }
@@ -94,7 +95,7 @@ fn officer_posts(actions: &[Action]) -> Vec<&Action> {
 
 #[test]
 fn a_linked_members_name_change_tells_the_officers_and_keeps_the_link() {
-    let (mut core, now) = connected_core_with(name_changed_settings(true));
+    let (mut core, now) = core_with_bot_access(name_changed_settings(true));
     let actions = list_then_mojang(&mut core, now);
     assert_eq!(
         officer_posts(&actions),
@@ -150,7 +151,7 @@ fn an_unlinked_members_name_change_has_no_notice() {
 
 #[test]
 fn without_an_officer_channel_the_nickname_still_changes() {
-    let (mut core, now) = connected_core_with({
+    let (mut core, now) = core_with_bot_access({
         let (settings, kept) = name_changed_settings(true);
         (settings.with_officer_channel(None), kept)
     });

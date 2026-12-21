@@ -19,7 +19,8 @@ use crate::bridge::{
 };
 use crate::telemetry;
 
-// The bot's access needs its own member and roles, and the panel needs the server's icon.
+// The bot's access needs its own member and roles, the panel needs the server's icon, and the
+// bot reach needs the server's owner.
 pub const CACHED: ResourceType = ResourceType::CHANNEL
     .union(ResourceType::ROLE)
     .union(ResourceType::MEMBER)
@@ -98,12 +99,13 @@ fn access(
         manage_nicknames: granted(permissions, Permissions::MANAGE_NICKNAMES),
         ..BotAccess::default()
     };
-    if let Some(server) = cache.guild(guild)
-        && let Some(hash) = server.icon()
-    {
-        access.icon = Some(format!(
-            "https://cdn.discordapp.com/icons/{guild}/{hash}.png?size=128"
-        ));
+    if let Some(server) = cache.guild(guild) {
+        access.owner = Some(server.owner_id().into_nonzero());
+        if let Some(hash) = server.icon() {
+            access.icon = Some(format!(
+                "https://cdn.discordapp.com/icons/{guild}/{hash}.png?size=128"
+            ));
+        }
     }
     let roles: Vec<_> = cache
         .guild_roles(guild)

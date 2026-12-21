@@ -4,7 +4,7 @@ use std::num::NonZeroU64;
 use super::link_suggestions::ServerMemberRead;
 use super::{
     BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload, Link, Mark,
-    MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
+    MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji, StopReason,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -82,6 +82,8 @@ pub enum Event {
     },
     // Discord refused the webhook of the post, which needs Manage Webhooks.
     WebhookRefused(PostTag),
+    // Discord deleted these messages, or it no longer has the message of an edit.
+    MessagesDeleted(Vec<NonZeroU64>),
     // The outcome of a write to the database: each failure, and the first success after one.
     Written(Result<(), String>),
     // The application's emojis at the start, or None when Discord did not list them.
@@ -119,7 +121,6 @@ pub struct NamedMember {
     // The name that the server shows: the nickname, else the display name, else the username.
     pub name: String,
     pub roles: Vec<NonZeroU64>,
-    pub owner: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -128,6 +129,8 @@ pub enum SyncOutcome {
     // Discord refused the nickname, as it does for the server owner and for a member whose
     // highest role is above the bot's.
     NicknameRefused,
+    // The member has a role in `roles_out_of_reach`, so the sync left the nickname as it is.
+    NameKept,
     NotOnServer,
     // Discord refused or failed a role or the nickname for another reason.
     Failed,
@@ -384,14 +387,16 @@ pub enum Action {
         channel: Option<NonZeroU64>,
         username: String,
     },
-    // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname.
-    // The guild channel finds the Discord server. In a sync run, Event::MemberSynced answers.
+    // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
+    // unless the member has a role in `roles_out_of_reach`. The guild channel finds the Discord server.
+    // In a sync run, Event::MemberSynced answers.
     SyncRoles {
         channel: Option<NonZeroU64>,
         member: NonZeroU64,
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
+        roles_out_of_reach: Vec<NonZeroU64>,
         in_run: bool,
     },
     // Reads the names and roles of these members on the Discord server, after the role syncs
@@ -501,45 +506,6 @@ pub enum AccountState {
     Speaking,
     Muted,
     OutsideGuild,
-}
-
-// Why the bridge stops: a signal, the part of the bridge that stopped, or a stuck core.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum StopReason {
-    Sigterm,
-    Sigint,
-    Core,
-    // The core finished no event for longer than the liveness probe allows.
-    CoreStalled,
-    DiscordGateway,
-    MinecraftThread,
-    TokenRefresh,
-    DiscordPosts,
-    DiscordEdits,
-    RoleSync,
-    DatabaseWriter,
-    HealthServer,
-    MetricsServer,
-}
-
-impl StopReason {
-    pub fn name(self) -> &'static str {
-        match self {
-            StopReason::Sigterm => "sigterm",
-            StopReason::Sigint => "sigint",
-            StopReason::Core => "core",
-            StopReason::CoreStalled => "core_stalled",
-            StopReason::DiscordGateway => "discord_gateway",
-            StopReason::MinecraftThread => "minecraft_thread",
-            StopReason::TokenRefresh => "token_refresh",
-            StopReason::DiscordPosts => "discord_posts",
-            StopReason::DiscordEdits => "discord_edits",
-            StopReason::RoleSync => "role_sync",
-            StopReason::DatabaseWriter => "database_writer",
-            StopReason::HealthServer => "health_server",
-            StopReason::MetricsServer => "metrics_server",
-        }
-    }
 }
 
 // What an alert is about, which names it on its span.

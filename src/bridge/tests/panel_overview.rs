@@ -57,6 +57,7 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
         bot_access(BotAccess {
             manage_roles: false,
             manage_nicknames: false,
+            owner: None,
             top_role: 5,
             role_positions: [(NonZeroU64::new(31).unwrap(), 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
@@ -84,6 +85,7 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
         bot_access(BotAccess {
             manage_roles: true,
             manage_nicknames: true,
+            owner: None,
             top_role: 5,
             role_positions: [(join, 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, true)].into(),

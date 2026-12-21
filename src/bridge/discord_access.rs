@@ -14,6 +14,7 @@ const OTHER_SERVER: &str = "This bridge belongs to another Discord server.";
 pub struct BotAccess {
     pub manage_roles: bool,
     pub manage_nicknames: bool,
+    pub owner: Option<NonZeroU64>,
     pub top_role: i64,
     pub role_positions: HashMap<NonZeroU64, i64>,
     // Whether the bot can view and post in each channel of the server.
@@ -71,14 +72,24 @@ pub(super) struct Access<'a> {
     bot: Option<&'a BotAccess>,
 }
 
-impl Access<'_> {
+impl<'a> Access<'a> {
     pub(super) fn known(&self) -> bool {
         self.bot.is_some()
     }
 
+    pub(super) fn bot(&self) -> Option<&'a BotAccess> {
+        self.bot
+    }
+
     pub(super) fn can_post(&self, channel: NonZeroU64) -> bool {
         self.bot
-            .is_none_or(|bot| bot.channels.get(&channel) != Some(&false))
+            .is_none_or(|bot| bot.channels.get(&channel) == Some(&true))
+    }
+
+    // The adapter lists every channel of the server, so a channel that it leaves out was deleted.
+    pub(super) fn deleted(&self, channel: NonZeroU64) -> bool {
+        self.bot
+            .is_some_and(|bot| !bot.channels.contains_key(&channel))
     }
 
     // Unlike can_post, false until Discord says that the bot can view and post in it.
@@ -123,34 +134,6 @@ impl Access<'_> {
     pub(super) fn has_in(&self, channel: NonZeroU64, permission: ChannelPermission) -> bool {
         self.bot
             .is_none_or(|bot| bot.channel_permissions.get(&(channel, permission)) != Some(&false))
-    }
-
-    // The synced roles at or above the bot's highest role, which Discord does not let it give.
-    pub(super) fn roles_above_bot(&self) -> Vec<NonZeroU64> {
-        let Some(bot) = self.bot else {
-            return Vec::new();
-        };
-        self.settings
-            .managed_roles()
-            .chain(self.settings.join_roles().iter().copied())
-            .filter(|role| {
-                bot.role_positions
-                    .get(role)
-                    .is_some_and(|&position| position >= bot.top_role)
-            })
-            .collect()
-    }
-
-    // Discord lets the bot change only a member whose roles are all below the bot's highest.
-    pub(super) fn above_bot(&self, roles: &[NonZeroU64]) -> bool {
-        let Some(bot) = self.bot else {
-            return false;
-        };
-        roles.iter().any(|role| {
-            bot.role_positions
-                .get(role)
-                .is_some_and(|&position| position >= bot.top_role)
-        })
     }
 
     pub(super) fn icon(&self) -> Option<String> {
@@ -217,11 +200,12 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let able = self.able();
-        let above = self.access().roles_above_bot();
+        let above = self.bot_reach().synced_roles_out_of_reach();
         self.discord_access.servers.insert(server, access);
         let mut actions = self.start_able(able, now);
         actions.extend(self.send_kept_removals());
         actions.extend(self.sync_roles_below_bot(&above));
+        actions.extend(self.send_held_renames());
         if self.waitlist.sign_up_waits && self.access().known() {
             actions.extend(self.waitlist_moved(now));
         }

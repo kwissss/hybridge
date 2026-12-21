@@ -86,7 +86,7 @@ impl Core {
 
     fn renames(&self, members: &[NamedMember]) -> Renames {
         let exempt = self.settings.nickname_exempt_roles();
-        let access = self.access();
+        let reach = self.bot_reach();
         let mut renames = Renames::default();
         let mut renamed = Vec::new();
         for link in self.links.all() {
@@ -99,10 +99,7 @@ impl Core {
                 renames.exempt += 1;
             } else if found.name == name.plain() {
                 renames.named_right += 1;
-            } else if found.owner
-                || access.above_bot(&found.roles)
-                || self.nickname_refused_before(link.discord)
-            {
+            } else if !reach.can_rename(link.discord, Some(&found.roles)) {
                 renames.refused += 1;
             } else {
                 let row = format!("{} → {name}", OutsideText::from(found.name.as_str()));

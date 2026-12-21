@@ -460,13 +460,20 @@ fn the_status_card_says_guild_chat_is_off_without_a_guild_channel() {
     );
 }
 
+const PICKED_LOG_CHANNEL: NonZeroU64 = NonZeroU64::new(555).unwrap();
+
 #[test]
 fn the_status_card_names_the_current_problems() {
     let mut core = core_from(settings().with_log_channel(None));
     let now = Instant::now();
     core.handle(
         bot_access(BotAccess {
-            channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
+            channels: [
+                (GUILD_CHANNEL, true),
+                (OFFICER_CHANNEL, false),
+                (PICKED_LOG_CHANNEL, true),
+            ]
+            .into(),
             ..BotAccess::default()
         }),
         now,
@@ -476,7 +483,7 @@ fn the_status_card_names_the_current_problems() {
     assert_eq!(
         alerts(&actions),
         [&Action::Alert {
-            channel: NonZeroU64::new(555),
+            channel: Some(PICKED_LOG_CHANNEL),
             kind: AlertKind::BridgeStatus,
             card: Card {
                 footnote: None,

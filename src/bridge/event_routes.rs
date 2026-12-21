@@ -121,6 +121,7 @@ impl Core {
             }
             Event::Posted { tag, message } => self.posted(tag, message, now),
             Event::WebhookRefused(tag) => self.post_refused(tag, now),
+            Event::MessagesDeleted(messages) => self.messages_deleted(&messages, now),
             Event::Written(result) => self.written(result),
             Event::HeadEmojis(emojis) => {
                 let mut actions = self.head_emojis_listed(emojis.as_deref());

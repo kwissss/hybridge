@@ -58,6 +58,7 @@ impl RoleQueue {
                 add,
                 remove,
                 nickname,
+                roles_out_of_reach,
                 in_run,
             } => {
                 let earlier = self.waiting.iter_mut().find_map(|waiting| match waiting {
@@ -66,12 +67,21 @@ impl RoleQueue {
                         add,
                         remove,
                         nickname,
+                        roles_out_of_reach,
                         in_run,
                         ..
-                    } if *waiting_member == member => Some((add, remove, nickname, in_run)),
+                    } if *waiting_member == member => {
+                        Some((add, remove, nickname, roles_out_of_reach, in_run))
+                    }
                     _ => None,
                 });
-                let Some((earlier_add, earlier_remove, earlier_nickname, earlier_in_run)) = earlier
+                let Some((
+                    earlier_add,
+                    earlier_remove,
+                    earlier_nickname,
+                    earlier_roles_out_of_reach,
+                    earlier_in_run,
+                )) = earlier
                 else {
                     self.waiting.push_back(Action::SyncRoles {
                         channel,
@@ -79,6 +89,7 @@ impl RoleQueue {
                         add,
                         remove,
                         nickname,
+                        roles_out_of_reach,
                         in_run,
                     });
                     return;
@@ -94,6 +105,7 @@ impl RoleQueue {
                 }
                 if nickname.is_some() {
                     *earlier_nickname = nickname;
+                    *earlier_roles_out_of_reach = roles_out_of_reach;
                 }
                 *earlier_in_run |= in_run;
             }

@@ -37,7 +37,7 @@ fn member_of(action: &Action) -> u64 {
 // 300 linked players outside the guild, with Discord IDs 1001 to 1300, and Steve's link last,
 // so one member list syncs more members than the queue holds.
 fn core_with_many_links(change: impl FnOnce(Settings) -> Settings) -> (Core, Instant) {
-    connected_core_with({
+    core_with_bot_access({
         let (settings, kept) = synced_settings();
         let mut links: Vec<Link> = (1..=300)
             .map(|n| link(1000 + n, &format!("p{n}")))

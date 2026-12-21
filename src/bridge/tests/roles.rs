@@ -36,6 +36,7 @@ pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
         add: add.iter().map(|&id| role(id)).collect(),
         remove: remove.iter().map(|&id| role(id)).collect(),
         nickname: Some("Steve".into()),
+        roles_out_of_reach: Vec::new(),
         in_run: false,
     }
 }
@@ -63,7 +64,7 @@ const MEMBERS: [&str; 11] = [
 // the account in a guild. No login named the bridge account, so the member list asks Mojang for
 // its UUID.
 fn core_with_member_list() -> (Core, Instant) {
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     let actions: Vec<Action> = MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))
@@ -105,7 +106,7 @@ fn rank_changes_and_leaves_update_the_roles() {
 // know waits for Mojang.
 #[test]
 fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
-    let (mut core, now) = connected_core_with({
+    let (mut core, now) = core_with_bot_access({
         let (settings, kept) = synced_settings();
         (
             settings,
@@ -136,6 +137,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
             add: [VERIFIED, MEMBER, OFFICER].map(role).to_vec(),
             remove: vec![role(PLAIN)],
             nickname: Some("Alex".into()),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -144,7 +146,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
 
 #[test]
 fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     let mut event = slash("unlink", 7, "t1");
     if let Event::SlashCommand(slash) = &mut event {
         slash.arguments = vec![String::new()];
@@ -157,11 +159,12 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
     );
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     let mut link = slash("link", 8, "t2");
     if let Event::SlashCommand(slash) = &mut link {
         slash.arguments = vec![String::new()];
@@ -190,6 +193,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             add: vec![role(VERIFIED)],
             remove: Vec::new(),
             nickname: Some("Alex".into()),
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -219,7 +223,7 @@ fn the_member_list_comes_again_after_six_hours_and_only_with_a_sync() {
 
 #[test]
 fn a_join_before_the_member_list_keeps_the_guild_member_roles_as_they_are() {
-    let (mut core, now) = connected_core_with(synced_settings());
+    let (mut core, now) = core_with_bot_access(synced_settings());
     let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
     assert!(actions.contains(&sync(&[VERIFIED], &[])), "{actions:?}");
 }
@@ -378,6 +382,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
+            roles_out_of_reach: Vec::new(),
             in_run: false,
         }),
         "{actions:?}"
@@ -413,7 +418,7 @@ fn a_reconnect_reads_the_member_list_again() {
 fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
     let (settings, kept) = synced_settings();
     let settings = settings.with_guild_member_roles(vec![role(MEMBER), role(EVENTS)]);
-    let (mut core, now) = connected_core_with((settings, kept));
+    let (mut core, now) = core_with_bot_access((settings, kept));
     core.handle(Event::Tick, now);
     let actions: Vec<Action> = MEMBERS
         .iter()
@@ -520,7 +525,7 @@ pub(super) fn bot_role_at(top_role: i64, positions: &[(u64, i64)]) -> Event {
     })
 }
 
-const POSITIONS: [(u64, i64); 3] = [(VERIFIED, 5), (OFFICER, 25), (PLAIN, 30)];
+const POSITIONS: [(u64, i64); 4] = [(VERIFIED, 5), (MEMBER, 6), (OFFICER, 25), (PLAIN, 30)];
 
 #[test]
 fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
@@ -528,7 +533,10 @@ fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
     core.handle(bot_role_at(20, &POSITIONS), now);
     let actions = without_sends(without_saves(read_members(&mut core, now)));
     assert!(
-        actions.contains(&sync(&[VERIFIED, MEMBER], &[])),
+        actions.contains(&keeping_name(
+            sync(&[VERIFIED, MEMBER], &[]),
+            &[OFFICER, PLAIN]
+        )),
         "{actions:?}"
     );
     let moved: Vec<Action> = core
@@ -548,7 +556,7 @@ fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
 fn a_dropped_role_above_the_bot_stays() {
     let (mut core, now) = connected_core_with(synced_settings());
     core.handle(
-        bot_role_at(20, &[(VERIFIED, 25), (OFFICER, 5), (PLAIN, 6)]),
+        bot_role_at(20, &[(VERIFIED, 25), (MEMBER, 7), (OFFICER, 5), (PLAIN, 6)]),
         now,
     );
     read_members(&mut core, now);
@@ -561,5 +569,11 @@ fn a_dropped_role_above_the_bot_stays() {
         .into_iter()
         .filter(|action| matches!(action, Action::SyncRoles { .. }))
         .collect();
-    assert_eq!(syncs, [in_run(sync(&[MEMBER, OFFICER], &[PLAIN]))]);
+    assert_eq!(
+        syncs,
+        [in_run(keeping_name(
+            sync(&[MEMBER, OFFICER], &[PLAIN]),
+            &[VERIFIED]
+        ))]
+    );
 }

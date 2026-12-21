@@ -135,6 +135,7 @@ impl Core {
                 add: Vec::new(),
                 remove: Vec::new(),
                 nickname: Some(self.link_name(&link).plain().to_string()),
+                roles_out_of_reach: Vec::new(),
                 in_run: false,
             }],
         }
@@ -159,7 +160,16 @@ impl Core {
         run.current = None;
         if !std::mem::take(&mut run.stale) {
             match outcome {
+                // The Nicknames page lists the members whom Discord refuses to rename. The roles
+                // go before the rename, so a role sync counts the member as synced, and a
+                // nickname sync leaves them out of its count.
                 SyncOutcome::Done => run.done += 1,
+                SyncOutcome::NicknameRefused | SyncOutcome::NameKept
+                    if run.kind == RunKind::Roles =>
+                {
+                    run.done += 1
+                }
+                SyncOutcome::NicknameRefused | SyncOutcome::NameKept => run.total -= 1,
                 failed => run.failed.push((member, failed)),
             }
         }
@@ -245,11 +255,6 @@ impl Core {
                     .map(|(member, _)| *member),
             )
         };
-        if let Some(names) = failed(SyncOutcome::NicknameRefused) {
-            lines.push(format!(
-                "-# Discord refused to rename {names}. They own the server or have a role above the bot's."
-            ));
-        }
         if let Some(names) = failed(SyncOutcome::NotOnServer) {
             lines.push(format!("-# Not on the Discord server: {names}."));
         }

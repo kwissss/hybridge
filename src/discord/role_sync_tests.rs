@@ -17,7 +17,7 @@ fn a_member_in_sync_needs_no_call() {
             Some("Steve"),
             &ids(&[31, 32]),
             &ids(&[34]),
-            Some("Steve")
+            Some(("Steve", &[]))
         ),
         Changes::default()
     );
@@ -33,16 +33,56 @@ fn only_the_roles_and_the_nickname_that_differ_are_sent() {
             None,
             &ids(&[31, 32]),
             &ids(&[33, 34]),
-            Some("Steve")
+            Some(("Steve", &[]))
         ),
         Changes {
             add: ids(&[32]),
             remove: ids(&[34]),
             nickname: Some("Steve"),
+            name_kept: false,
         }
     );
     assert_eq!(
-        changes(&ids(&[]), Some("Alex"), &[], &[], Some("Steve")),
+        changes(&ids(&[]), Some("Alex"), &[], &[], Some(("Steve", &[]))),
+        Changes {
+            nickname: Some("Steve"),
+            ..Changes::default()
+        }
+    );
+}
+
+// Discord refuses to rename a member with a role at or above the bot's highest role, so the
+// rename does not go, but the roles still change.
+#[test]
+fn a_role_that_keeps_the_name_holds_back_only_the_rename() {
+    assert_eq!(
+        changes(
+            &ids(&[31, 40]),
+            None,
+            &ids(&[32]),
+            &[],
+            Some(("Steve", &ids(&[40, 41])))
+        ),
+        Changes {
+            add: ids(&[32]),
+            nickname: None,
+            name_kept: true,
+            ..Changes::default()
+        }
+    );
+    // A member who already has the nickname needs no rename, so nothing is held back.
+    assert_eq!(
+        changes(
+            &ids(&[40]),
+            Some("Steve"),
+            &[],
+            &[],
+            Some(("Steve", &ids(&[40])))
+        ),
+        Changes::default()
+    );
+    assert_eq!(
+        changes(&ids(&[31]), None, &[], &[], Some(("Steve", &ids(&[40])))),
         Changes {
             nickname: Some("Steve"),
             ..Changes::default()

@@ -5,6 +5,7 @@ use super::cards::{GREEN, RED, YELLOW, alert, unix};
 use super::chat_line::{self, Notification};
 use super::commands::Definition;
 use super::commands::guild::INVITE;
+use super::deleted_messages::forget_deleted;
 use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::guild_info::GuildInfoRead;
@@ -276,6 +277,18 @@ impl Core {
             self.offer_end(offer)
         );
         vec![Action::alert(AlertKind::OfferDmFailed, alert(text, RED))]
+    }
+
+    pub(super) fn offer_dms_deleted(
+        &mut self,
+        messages: &[NonZeroU64],
+        now: Instant,
+    ) -> Vec<Action> {
+        let dms = self.waitlist.offers.iter_mut().map(|offer| &mut offer.dm);
+        if !forget_deleted(dms, messages) {
+            return vec![];
+        }
+        vec![self.save_waitlist(now)]
     }
 
     pub(super) fn offer_pressed(

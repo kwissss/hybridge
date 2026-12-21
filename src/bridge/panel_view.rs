@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::answer_style::plural;
+use super::bot_reach::SyncedRole;
 use super::cards::{YELLOW, unix};
 use super::commands::Level;
 use super::components::Parts;
@@ -258,14 +259,14 @@ impl Core {
         }
     }
 
-    // The disabled features, the ladder ranks out of the rank reach, and the roles above the
-    // bot's.
+    // The disabled features, the ladder ranks out of the rank reach, the roles above the bot's,
+    // and the deleted roles.
     pub(super) fn problems(&self) -> Vec<String> {
         let mut lines = self.disabled_lines();
         if self.settings.auto_ranks() {
             lines.extend(self.out_of_reach(&self.auto_ranks.rules));
         }
-        for role in self.access().roles_above_bot() {
+        for role in self.bot_reach().synced_roles_out_of_reach() {
             let warning = self.mark(Mark::Warning);
             lines.push(notice(
                 &warning,
@@ -273,7 +274,27 @@ impl Core {
                 &format!("above <@&{role}>."),
             ));
         }
+        lines.extend(self.deleted_roles());
         lines
+    }
+
+    fn deleted_roles(&self) -> Vec<String> {
+        let warning = self.mark(Mark::Warning);
+        (self.bot_reach().deleted_synced_roles().into_iter())
+            .map(|setting| {
+                let (role, page) = match setting {
+                    SyncedRole::Verified => ("The verified role".to_string(), "Role sync"),
+                    SyncedRole::GuildMember => ("A guild member role".to_string(), "Role sync"),
+                    SyncedRole::Join => ("A join role".to_string(), "Role sync"),
+                    SyncedRole::Rank(rank) => (format!("The rank role of {rank}"), "Rank roles"),
+                };
+                notice(
+                    &warning,
+                    &format!("{role} was deleted."),
+                    &format!("Pick a new one under {page}."),
+                )
+            })
+            .collect()
     }
 
     // The status, then a section for each topic that the member can open.
