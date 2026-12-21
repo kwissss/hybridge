@@ -72,7 +72,7 @@ pub(super) struct Emoji {
     pub(super) id: NonZeroU64,
     // None for a head that no card showed in this run, which goes first when the limit is near.
     pub(super) used: Option<Instant>,
-    pub(super) second_name: bool,
+    second_name: bool,
     // None for an emoji whose art the bridge does not know.
     art: Option<String>,
     checked: SystemTime,
@@ -106,8 +106,9 @@ enum Place {
     Dm(NonZeroU64),
 }
 
-enum Ready {
-    Head(String, NonZeroU64),
+pub(super) enum Ready {
+    // The head emoji as a card's text shows it.
+    Head(String),
     Without,
     Waiting,
 }
@@ -315,14 +316,19 @@ impl Core {
             return true;
         };
         match self.head_for(waits, now, out) {
-            Ready::Head(name, id) => put_head(card, &format!("<:{name}:{id}>")),
+            Ready::Head(head) => put_head(card, &head),
             Ready::Waiting => return late,
             Ready::Without => {}
         }
         true
     }
 
-    fn head_for(&mut self, waits: Option<HeadWait>, now: Instant, out: &mut Vec<Action>) -> Ready {
+    pub(super) fn head_for(
+        &mut self,
+        waits: Option<HeadWait>,
+        now: Instant,
+        out: &mut Vec<Action>,
+    ) -> Ready {
         // A notification card waits for its lookup, which also gives sections such as
         // "Invited by", with or without the list of emojis, and a card of the card look with the
         // large head waits for the UUID of its thumbnail.
@@ -351,7 +357,8 @@ impl Core {
             if listed.uploading.contains(&uuid) {
                 return Ready::Waiting;
             }
-            let head = Ready::Head(emoji_name(uuid, emoji.second_name), emoji.id);
+            let name = emoji_name(uuid, emoji.second_name);
+            let head = Ready::Head(format!("<:{name}:{}>", emoji.id));
             if wall
                 .duration_since(emoji.checked)
                 .is_ok_and(|age| age < FRESH)

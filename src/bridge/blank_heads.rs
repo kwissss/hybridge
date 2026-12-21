@@ -1,7 +1,6 @@
 use std::time::Instant;
 
-use super::head_emojis::{HeadWait, put_head};
-use super::head_names::emoji_name;
+use super::head_emojis::{HeadWait, Ready, put_head};
 use super::marks::Mark;
 use super::posts::Owner;
 use super::{Action, Card, ChatPost, Core, MessageRef, PlayerUuid, Post, RelayedLines};
@@ -84,56 +83,34 @@ impl Core {
         let Some(message) = message else {
             return vec![];
         };
-        if self.head_uploading(post.uuid) {
-            self.blank_heads.posted.push((message, post));
-            return vec![];
-        }
-        self.head_edit(message, post, now).into_iter().collect()
+        self.head_edit(message, post, now)
     }
 
-    // After a failed upload, the posts keep the blank mark.
     pub(super) fn blank_heads_uploaded(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         let (done, waiting): (Vec<_>, Vec<_>) = std::mem::take(&mut self.blank_heads.posted)
             .into_iter()
             .partition(|(_, post)| post.uuid == uuid);
         self.blank_heads.posted = waiting;
         done.into_iter()
-            .filter_map(|(message, post)| self.head_edit(message, post, now))
+            .flat_map(|(message, post)| self.head_edit(message, post, now))
             .collect()
     }
 
-    fn head_edit(
-        &mut self,
-        message: MessageRef,
-        mut post: BlankPost,
-        now: Instant,
-    ) -> Option<Action> {
-        let head = self.shown_head(post.uuid, now)?;
-        put_head(&mut post.card, &head);
-        Some(Action::EditMessage {
-            message,
-            card: post.card,
-            enabled: true,
-        })
-    }
-
-    fn head_uploading(&self, uuid: PlayerUuid) -> bool {
-        (self.head_emojis.listed.as_ref()).is_some_and(|listed| listed.uploading.contains(&uuid))
-    }
-
-    // The head emoji that a card can show now, if the player has one.
-    fn shown_head(&mut self, uuid: PlayerUuid, now: Instant) -> Option<String> {
-        let listed = self.head_emojis.listed.as_mut()?;
-        if listed.uploading.contains(&uuid) || listed.making_room.values().any(|room| *room == uuid)
-        {
-            return None;
+    // After a failed upload, the post keeps the blank mark.
+    fn head_edit(&mut self, message: MessageRef, mut post: BlankPost, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        match self.head_for(Some(HeadWait::Emoji(post.uuid)), now, &mut actions) {
+            Ready::Head(head) => {
+                put_head(&mut post.card, &head);
+                actions.push(Action::EditMessage {
+                    message,
+                    card: post.card,
+                    enabled: true,
+                });
+            }
+            Ready::Waiting => self.blank_heads.posted.push((message, post)),
+            Ready::Without => {}
         }
-        let emoji = listed.heads.get_mut(&uuid)?;
-        emoji.used = Some(now);
-        Some(format!(
-            "<:{}:{}>",
-            emoji_name(uuid, emoji.second_name),
-            emoji.id
-        ))
+        actions
     }
 }
