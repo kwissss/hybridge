@@ -13,6 +13,33 @@ impl Core {
         self.hypixel_outcomes(outcomes, now)
     }
 
+    // Nobody waits for the answer, so its fetch goes again after a short failure.
+    pub(super) fn ask_hypixel_in_background(
+        &mut self,
+        question: Question,
+        now: Instant,
+    ) -> Vec<Action> {
+        let outcomes = self.lookups.ask(question, now);
+        self.background_outcomes(outcomes, now)
+    }
+
+    pub(super) fn background_outcomes(
+        &mut self,
+        outcomes: Vec<Outcome>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = Vec::new();
+        let mut rest = Vec::new();
+        for outcome in outcomes {
+            match outcome {
+                Outcome::Fetch(fetch) => actions.extend(self.fetch_in_background(fetch, now)),
+                outcome => rest.push(outcome),
+            }
+        }
+        actions.extend(self.hypixel_outcomes(rest, now));
+        actions
+    }
+
     pub(super) fn hypixel_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for outcome in outcomes {

@@ -25,7 +25,7 @@ pub(super) static PAGE: Page = Page {
         },
         button: "Open",
     }),
-    opened: |core, _, now| core.read_guild_data(now),
+    opened: |core, _, now| core.read_guild_data(false, now),
     control: |core, pressed| {
         core.purge_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },

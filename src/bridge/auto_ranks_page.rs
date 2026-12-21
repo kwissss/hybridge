@@ -114,7 +114,7 @@ pub(super) struct AutoRanksView {
 impl Core {
     fn auto_ranks_opened(&mut self, now: Instant) -> Vec<Action> {
         self.auto_ranks.retry_levels();
-        self.read_guild_data(now)
+        self.read_guild_data(false, now)
     }
 
     fn draft(&self, panel: NonZeroU64) -> &[RankRule] {

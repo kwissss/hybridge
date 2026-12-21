@@ -47,7 +47,7 @@ pub(super) struct MembersView {
 impl Core {
     fn members_opened(&mut self, now: Instant) -> Vec<Action> {
         self.want_member_list(ListWanted::Recent, now);
-        self.ask_guild_data(now)
+        self.ask_guild_data(false, now)
     }
 
     pub(super) fn members_control(

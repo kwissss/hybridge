@@ -16,8 +16,14 @@ pub struct SkyBlockLevel {
 }
 
 impl Core {
-    // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet.
-    pub(super) fn fetch_levels(&mut self, rules: &[RankRule], now: Instant) -> Vec<Action> {
+    // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet. In the
+    // background, nobody waits for them.
+    pub(super) fn fetch_levels(
+        &mut self,
+        rules: &[RankRule],
+        background: bool,
+        now: Instant,
+    ) -> Vec<Action> {
         let wall = self.wall_time(now);
         let Judgement { wanted, .. } = self.judge(rules, now);
         let mut actions = Vec::new();
@@ -31,14 +37,17 @@ impl Core {
                 continue;
             }
             self.auto_ranks.tried.insert(uuid);
-            actions.extend(self.fetch_level(uuid, now));
+            actions.extend(self.fetch_level(uuid, background, now));
         }
         actions
     }
 
-    fn fetch_level(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+    fn fetch_level(&mut self, uuid: PlayerUuid, background: bool, now: Instant) -> Vec<Action> {
         self.auto_ranks.fetching.insert(uuid);
-        self.ask_hypixel(Question::Profile(uuid), now)
+        match background {
+            true => self.ask_hypixel_in_background(Question::Profile(uuid), now),
+            false => self.ask_hypixel(Question::Profile(uuid), now),
+        }
     }
 
     // A player without a SkyBlock profile has level 0. When Hypixel did not answer, the level
@@ -79,7 +88,7 @@ impl Core {
         if !self.settings.auto_ranks() || !level_rule || !self.settings.lookups() {
             return vec![];
         }
-        self.fetch_level(uuid, now)
+        self.fetch_level(uuid, true, now)
     }
 
     // A level stays while its member's membership is not known yet.

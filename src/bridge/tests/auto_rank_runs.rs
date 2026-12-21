@@ -143,7 +143,7 @@ fn the_run_skips_the_day_while_a_rank_above_the_start_has_no_condition() {
 }
 
 #[test]
-fn the_run_refreshes_levels_and_skips_the_day_when_hypixel_does_not_answer_for_one() {
+fn the_run_refreshes_levels_and_skips_when_hypixel_does_not_answer_for_one() {
     let rules = vec![
         rule("Member", None, None, None),
         rule("Elite", None, None, Some(200)),
@@ -157,19 +157,24 @@ fn the_run_refreshes_levels_and_skips_the_day_when_hypixel_does_not_answer_for_o
         fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)),
         later,
     );
-    let failed = core.handle(
-        fetched_with_limit(Fetch::Profiles(BOB), 500, "", None),
-        later,
-    );
+    // The first answer and each of the 3 tries after it fail.
+    let mut at = later;
+    let mut failed = vec![];
+    for wait in [0, 30, 120, 300] {
+        at += Duration::from_secs(wait);
+        core.handle(Event::Tick, at);
+        failed = core.handle(fetched_with_limit(Fetch::Profiles(BOB), 500, "", None), at);
+    }
     assert!(
         failed.contains(&alert(
             AlertKind::AutoRanksSkipped,
-            "Automatic ranks skipped today's run. Hypixel didn't send every SkyBlock level.",
+            "Automatic ranks skipped this run. Hypixel didn't send every SkyBlock level. It tries \
+             again in an hour.",
             YELLOW
         )),
         "{failed:?}"
     );
-    assert_eq!(sends_over_time(&mut core, failed, later), []);
+    assert_eq!(sends_over_time(&mut core, failed, at), []);
 }
 
 #[test]
@@ -200,7 +205,7 @@ fn a_new_member_gets_a_level_only_while_a_level_rule_runs() {
 }
 
 #[test]
-fn the_run_waits_for_the_uuid_of_each_member_and_skips_the_day_without_one() {
+fn the_run_waits_for_the_uuid_of_each_member_and_skips_without_one() {
     let rules = vec![
         rule("Member", None, None, None),
         rule("Elite", Some(50_000), None, None),
@@ -210,7 +215,8 @@ fn the_run_waits_for_the_uuid_of_each_member_and_skips_the_day_without_one() {
     let no_player = fetched_with_limit(dave, 404, "", None);
     let skipped = alert(
         AlertKind::AutoRanksSkipped,
-        "Automatic ranks skipped today's run. Hybridge couldn't look up every member.",
+        "Automatic ranks skipped this run. Hybridge couldn't look up every member. It tries again \
+         in an hour.",
         YELLOW,
     );
     for (answer, promoted) in [(found, true), (no_player, false)] {

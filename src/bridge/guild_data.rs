@@ -119,7 +119,7 @@ impl Core {
         {
             return vec![];
         }
-        self.ask_guild_data(now)
+        self.ask_guild_data(true, now)
     }
 
     fn account_uuid_with_lookups_on(&self) -> Option<PlayerUuid> {
@@ -128,16 +128,16 @@ impl Core {
             .filter(|_| self.settings.lookups())
     }
 
-    // A read asks for a fresh member list too.
-    pub(super) fn read_guild_data(&mut self, now: Instant) -> Vec<Action> {
+    // A read asks for a fresh member list too. In the background, nobody waits for it.
+    pub(super) fn read_guild_data(&mut self, background: bool, now: Instant) -> Vec<Action> {
         self.guild_data.listing = true;
         self.want_member_list(ListWanted::Fresh, now);
-        self.ask_guild_data(now)
+        self.ask_guild_data(background, now)
     }
 
     // The Members page shows the member list that the bridge keeps, so it reads only the guild
     // data.
-    pub(super) fn ask_guild_data(&mut self, now: Instant) -> Vec<Action> {
+    pub(super) fn ask_guild_data(&mut self, background: bool, now: Instant) -> Vec<Action> {
         let Some(uuid) = self.account_uuid_with_lookups_on() else {
             self.guild_data.last = None;
             self.guild_data.asking = false;
@@ -155,7 +155,10 @@ impl Core {
             self.guild_data.read_at = Some(wall);
             actions.push(Action::Save(Part::LastGuildDataRead(Some(wall))));
         }
-        actions.extend(self.hypixel_outcomes(outcomes, now));
+        actions.extend(match background {
+            true => self.background_outcomes(outcomes, now),
+            false => self.hypixel_outcomes(outcomes, now),
+        });
         actions
     }
 
