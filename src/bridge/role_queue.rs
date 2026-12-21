@@ -85,14 +85,11 @@ impl RoleQueue {
                 };
                 earlier_add.retain(|role| !remove.contains(role));
                 earlier_remove.retain(|role| !add.contains(role));
-                for role in add {
-                    if !earlier_add.contains(&role) {
-                        earlier_add.push(role);
-                    }
-                }
-                for role in remove {
-                    if !earlier_remove.contains(&role) {
-                        earlier_remove.push(role);
+                for (roles, earlier) in [(add, earlier_add), (remove, earlier_remove)] {
+                    for role in roles {
+                        if !earlier.contains(&role) {
+                            earlier.push(role);
+                        }
                     }
                 }
                 if nickname.is_some() {
