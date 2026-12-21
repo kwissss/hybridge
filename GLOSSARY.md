@@ -221,7 +221,7 @@ _Avoid_: Settings log
 ## Delivery and status
 
 **Send queue**:
-The Discord messages that wait, in order, to go into the game from the bridge account.
+The Discord messages that wait, in order, to go into the game from the bridge account. After a line in guild chat or officer chat, the next line waits until Hypixel shows the line back or rejects it, for at most 3 seconds. A Discord message whose line gets neither answer, or whose line was on its way when the connection to Hypixel was lost, fails as a rejected one does: it gets the error mark, and its later parts never go.
 _Avoid_: Outbox, buffer
 
 **Echo**:

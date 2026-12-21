@@ -13,21 +13,27 @@ fn member_list_packet() -> Event {
 
 #[test]
 fn send_queue_keeps_a_second_between_commands() {
-    let mut core = core_from(settings());
+    let mut core = core_from((settings(), guild_data_read()));
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
     let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
+    let relayed = || vec![Action::RelayedToGame(Chat::Guild)];
     let steps = [
+        (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (discord_with_id(1, "one"), 10, vec![waiting(one)]),
         (discord_with_id(2, "two"), 20, vec![waiting(two)]),
         (Event::Tick, 999, vec![]),
         (Event::Tick, 1000, vec![online_line()]),
+        (echo("Bridge is online."), 1100, vec![]),
         (Event::Tick, 1999, vec![]),
         (Event::Tick, 2000, vec![members()]),
         (Event::Tick, 2500, vec![]),
         (Event::Tick, 3100, vec![gc("Alice: one"), not_waiting(one)]),
+        (echo("Alice: one"), 3200, relayed()),
+        (Event::Tick, 4099, vec![]),
         (Event::Tick, 4100, vec![gc("Alice: two"), not_waiting(two)]),
+        (echo("Alice: two"), 4200, relayed()),
         (Event::Tick, 6000, vec![]),
         (discord_with_id(3, "three"), 6000, vec![gc("Alice: three")]),
     ];
@@ -51,9 +57,15 @@ fn send_queue_waits_for_minecraft() {
         (Event::Tick, 2000, vec![]),
         (Event::Connected(Side::Minecraft), 3000, vec![limbo()]),
         (Event::Tick, 4000, vec![online_line()]),
+        (line("You cannot say the same message twice!"), 4000, vec![]),
         (Event::Tick, 5000, vec![members()]),
         (Event::Tick, 6000, vec![gc("Alice: one"), not_waiting(one)]),
-        (Event::Disconnected(Side::Minecraft), 6100, vec![]),
+        // Hypixel answers no line of a lost connection.
+        (
+            Event::Disconnected(Side::Minecraft),
+            6100,
+            vec![rejected(one)],
+        ),
         (discord_with_id(2, "two"), 7000, vec![waiting(two)]),
         (Event::Tick, 8000, vec![]),
     ];
@@ -68,12 +80,17 @@ fn send_queue_waits_for_minecraft() {
 
 #[test]
 fn waiting_messages_get_an_hourglass() {
-    let (mut core, now) = connected_core();
+    let (mut core, now) = ready_core();
     let at = |ms| now + Duration::from_millis(ms);
     let two = NonZeroU64::new(2).unwrap();
     let steps = [
         (discord_with_id(1, "one"), 0, vec![gc("Alice: one")]),
         (discord_with_id(2, "two"), 10, vec![waiting(two)]),
+        (
+            echo("Alice: one"),
+            500,
+            vec![Action::RelayedToGame(Chat::Guild)],
+        ),
         (Event::Tick, 1000, vec![gc("Alice: two"), not_waiting(two)]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
@@ -83,13 +100,14 @@ fn waiting_messages_get_an_hourglass() {
 
 #[test]
 fn hourglass_stays_until_the_last_part_is_sent() {
-    let (mut core, now) = connected_core();
+    let (mut core, now) = ready_core();
     let a = "a".repeat(240);
     let b = "b".repeat(20);
     assert_eq!(
         core.handle(discord("Alice", &format!("{a} {b}")), now),
         [gc(&format!("Alice: {a} ➩")), waiting(MESSAGE_ID)]
     );
+    assert_eq!(core.handle(echo(&format!("Alice: {a} ➩")), now), []);
     assert_eq!(
         core.handle(Event::Tick, now + Duration::from_secs(1)),
         [gc(&format!("➩{b}")), not_waiting(MESSAGE_ID)]
@@ -187,6 +205,7 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (line(repeat), 0, vec![]),
         (Event::Tick, 1, vec![online_line()]),
+        (echo("Bridge is online."), 1, vec![]),
         (Event::Tick, 2, vec![members()]),
         (
             member_list_packet(),
@@ -320,6 +339,7 @@ fn a_muted_bridge_account_raises_one_alert() {
         (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (Event::Tick, 1, vec![online_line()]),
+        (echo("Bridge is online."), 1, vec![]),
         (Event::Tick, 2, vec![members()]),
         (
             member_list_packet(),

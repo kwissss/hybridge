@@ -83,3 +83,36 @@ pub(super) fn sends_over_time(core: &mut Core, actions: Vec<Action>, now: Instan
     }
     sent
 }
+
+// Hypixel shows each part of a message back, and the next part goes a second after the last.
+pub(super) fn echoed_parts(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
+    let mut sent = sends(actions);
+    let mut at = now;
+    while let Some(Action::SendInGame(line)) = sent.last()
+        && let Some(text) = line.strip_prefix("gc ")
+    {
+        core.handle(echo(text), at);
+        at += Duration::from_secs(1);
+        let next = sends(core.handle(Event::Tick, at));
+        if next.is_empty() {
+            break;
+        }
+        sent.extend(next);
+    }
+    sent
+}
+
+// Hypixel shows each guild chat line of the bridge account back, which lets the next line go.
+pub(super) fn echoed(core: &mut Core, mut actions: Vec<Action>, now: Instant) -> Vec<Action> {
+    let echoes: Vec<Event> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::SendInGame(line) => line.strip_prefix("gc ").map(echo),
+            _ => None,
+        })
+        .collect();
+    for event in echoes {
+        actions.extend(core.handle(event, now));
+    }
+    actions
+}

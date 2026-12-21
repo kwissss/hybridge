@@ -97,6 +97,7 @@ fn hypixel_has_ten_seconds_after_the_send() {
     core.handle(discord("Bob", "hi"), now);
     core.handle(officer_slash("unmute", &["Steve"], "t1"), now);
     core.handle(officer_slash("unmute", &["Alex"], "t2"), now);
+    core.handle(echo("Bob: hi"), now);
     core.handle(Event::Tick, now + Duration::from_secs(1));
     core.handle(Event::Tick, now + Duration::from_secs(2));
     assert_eq!(

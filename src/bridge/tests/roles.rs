@@ -306,9 +306,16 @@ fn a_reconnect_reads_the_member_list_again() {
     core.handle(Event::Disconnected(Side::Minecraft), later);
     core.handle(Event::Connected(Side::Minecraft), later);
     let mut sent = Vec::new();
-    for second in 0..4 {
+    let steps = [
+        (Event::Tick, 0),
+        (Event::Tick, 1),
+        (line("You cannot say the same message twice!"), 1),
+        (Event::Tick, 2),
+        (Event::Tick, 3),
+    ];
+    for (event, second) in steps {
         sent.extend(sends(
-            core.handle(Event::Tick, later + Duration::from_secs(second)),
+            core.handle(event, later + Duration::from_secs(second)),
         ));
     }
     assert!(

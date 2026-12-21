@@ -29,7 +29,7 @@ impl Core {
                 actions.extend(self.account_spoke(now));
                 actions
             }
-            // Hypixel answers a send at once, so a rejection belongs to the last send.
+            // The next chat line waits for this answer, so a rejection belongs to the last send.
             Some(ChatLine::Rejected(rejection)) => {
                 let error = self.mark_reaction(Mark::Error);
                 let rejected = (self.send_queue).rejected(rejection == Rejection::Repeat, error);
