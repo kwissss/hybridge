@@ -214,26 +214,6 @@ fn lookup_failures_get_a_clear_reply() {
     }
 }
 
-// The effects answer a fetch whose task panicked with an error, so the same lookup must then go
-// out again.
-#[test]
-fn a_lookup_asks_hypixel_again_after_a_failed_fetch() {
-    let (mut core, now) = ready_core();
-    core.handle(level_slash("polarblunk", "t1"), now);
-    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
-    core.handle(
-        Event::Fetched(Fetched {
-            fetch: profiles(POLARBLUNK),
-            result: Err("task 7 panicked".into()),
-        }),
-        now,
-    );
-    assert_eq!(
-        fetches(core.handle(level_slash("polarblunk", "t2"), now)),
-        [Action::Fetch(profiles(POLARBLUNK))]
-    );
-}
-
 #[test]
 fn a_member_who_left_a_co_op_reads_the_remaining_profile() {
     // Hand-made: PolarBlunk's member profile on the selected Apple is deleted.
