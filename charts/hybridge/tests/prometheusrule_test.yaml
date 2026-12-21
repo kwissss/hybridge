@@ -28,3 +28,30 @@ tests:
       - equal:
           path: spec.groups[0].rules[0].annotations.summary
           value: Hybridge has been disconnected from {{ $labels.side }} for 10 minutes.
+  - it: alerts on lost jobs and on a game connection without lines
+    set:
+      monitoring.prometheusRule.enabled: true
+    asserts:
+      - contains:
+          path: spec.groups[0].rules
+          content:
+            alert: HybridgeJobsDropped
+            expr: >-
+              increase(hybridge_queue_dropped_total{namespace="bridge", job="hybridge"}[15m]) > 0
+              or (hybridge_queue_dropped_total{namespace="bridge", job="hybridge"}
+              unless hybridge_queue_dropped_total{namespace="bridge", job="hybridge"} offset 15m)
+            labels:
+              severity: warning
+            annotations:
+              summary: The queue {{ $labels.queue }} of Hybridge is full, so it lost jobs.
+      - contains:
+          path: spec.groups[0].rules
+          content:
+            alert: HybridgeGameSilent
+            expr: >-
+              time() - hybridge_minecraft_last_line_timestamp_seconds{namespace="bridge", job="hybridge"} > 25200
+              and ignoring(side) hybridge_connected{namespace="bridge", job="hybridge", side="minecraft"} == 1
+            labels:
+              severity: warning
+            annotations:
+              summary: Hybridge is connected to Minecraft, but no line came from the game for 7 hours.

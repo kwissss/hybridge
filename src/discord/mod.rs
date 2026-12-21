@@ -38,6 +38,7 @@ use crate::bridge::{
     Attachment, Autocomplete, BridgePost, DiscordMessage, DiscordUser, Event, Interaction,
     MentionNames, PostedEmbed, Press, PressKind, Reply, Side, SlashCommand,
 };
+use crate::instruments::{Instruments, Queue};
 use crate::telemetry::Linked;
 use slash_commands::{arguments, focused, register_commands};
 
@@ -46,6 +47,7 @@ pub async fn run_gateway(
     client: Arc<Client>,
     events: mpsc::Sender<Event>,
     priority: Linked<Event>,
+    instruments: Instruments,
 ) {
     let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
     let mut shard = Shard::new(ShardId::ONE, token, intents);
@@ -122,7 +124,7 @@ pub async fn run_gateway(
                     continue;
                 };
                 if let Some(access) = panel::access_event(&interaction, &cache, own_id) {
-                    forward(&events, access);
+                    forward(&events, access, &instruments);
                 }
                 Event::SlashCommand(command)
             }
@@ -152,7 +154,7 @@ pub async fn run_gateway(
                     continue;
                 };
                 if let Some(access) = panel::access_event(&interaction, &cache, own_id) {
-                    forward(&events, access);
+                    forward(&events, access, &instruments);
                 }
                 Event::Press(press)
             }
@@ -177,7 +179,7 @@ pub async fn run_gateway(
                 continue;
             }
         };
-        forward(&events, event);
+        forward(&events, event, &instruments);
     }
     error!("the Discord gateway closed for good, check the Discord token");
     let _ = priority.send(Event::Disconnected(Side::Discord));
@@ -221,8 +223,9 @@ fn access_changed(event: &GatewayEvent, bot: Id<UserMarker>) -> Option<Id<GuildM
 
 // twilight's shard sends its heartbeats only while it is polled, so the shard loop never
 // waits for room. A member can send a lost message or interaction again.
-fn forward(events: &mpsc::Sender<Event>, event: Event) {
+fn forward(events: &mpsc::Sender<Event>, event: Event, instruments: &Instruments) {
     if let Err(TrySendError::Full(event)) = events.try_send(event) {
+        instruments.dropped(Queue::CoreEvents);
         let event = crate::instruments::event_name(&event);
         warn!(
             event,

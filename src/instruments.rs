@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use opentelemetry::KeyValue;
 use opentelemetry::metrics::{Counter, Gauge, Histogram};
@@ -12,6 +12,8 @@ pub struct Instruments {
     account_in_guild: Gauge<u64>,
     connected: Gauge<u64>,
     relayed: Counter<u64>,
+    dropped: Counter<u64>,
+    last_game_line: Gauge<u64>,
     event_duration: Histogram<f64>,
 }
 
@@ -39,6 +41,15 @@ impl Instruments {
             relayed: meter
                 .u64_counter("hybridge.messages.relayed")
                 .with_description("Messages that the bridge passed to the other side")
+                .build(),
+            dropped: meter
+                .u64_counter("hybridge.queue.dropped")
+                .with_description("Jobs that the bridge lost because their queue was full")
+                .build(),
+            last_game_line: meter
+                .u64_gauge("hybridge.minecraft.last_line.timestamp")
+                .with_description("Unix time of the last line from the game")
+                .with_unit("s")
                 .build(),
             event_duration: meter
                 .f64_histogram("hybridge.event.duration")
@@ -83,10 +94,32 @@ impl Instruments {
         );
     }
 
+    pub fn dropped(&self, queue: Queue) {
+        let queue = match queue {
+            Queue::CoreEvents => "core_events",
+            Queue::Posts => "posts",
+            Queue::Edits => "edits",
+            Queue::ToMinecraft => "to_minecraft",
+        };
+        self.dropped.add(1, &[KeyValue::new("queue", queue)]);
+    }
+
+    pub fn game_line(&self, at: SystemTime) {
+        let unix = at.duration_since(UNIX_EPOCH).unwrap_or_default();
+        self.last_game_line.record(unix.as_secs(), &[]);
+    }
+
     pub fn event(&self, name: &'static str, duration: Duration) {
         self.event_duration
             .record(duration.as_secs_f64(), &[KeyValue::new("event", name)]);
     }
+}
+
+pub enum Queue {
+    CoreEvents,
+    Posts,
+    Edits,
+    ToMinecraft,
 }
 
 pub fn side_name(side: Side) -> &'static str {

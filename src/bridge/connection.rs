@@ -20,6 +20,7 @@ pub(super) struct Transition {
     alert: Option<Action>,
     readiness: Option<bool>,
     notice: Option<(&'static str, u32)>,
+    fail_commands: bool,
 }
 
 // The connections to Hypixel and Discord, and what admins and members were told about them.
@@ -31,6 +32,8 @@ pub(super) struct Connections {
     reconnecting: bool,
     // A planned reconnect that takes longer than this becomes an outage for members.
     reconnect_deadline: Option<Instant>,
+    // Once this passes, the guild commands whose lines wait in the send queue fail.
+    commands_deadline: Option<Instant>,
     discord_down_since: Option<Instant>,
     discord_down_alerted: bool,
     // The last notice that members saw in the guild channel said the bridge is online.
@@ -87,6 +90,7 @@ impl Connections {
         let planned = side == Side::Minecraft && !up && std::mem::take(&mut self.reconnecting);
         if side == Side::Minecraft {
             self.reconnect_deadline = planned.then(|| now + RECONNECT_GRACE);
+            self.commands_deadline = (!up).then(|| now + RECONNECT_GRACE);
         }
         let quiet = match (side, up) {
             (Side::Discord, false) => {
@@ -166,6 +170,10 @@ impl Connections {
         {
             transition.notice = Some((OFFLINE, RED));
         }
+        transition.fail_commands = self
+            .commands_deadline
+            .take_if(|deadline| now >= *deadline)
+            .is_some();
         if !self.discord_down_alerted
             && self
                 .discord_down_since
@@ -236,6 +244,9 @@ impl Core {
             actions.extend(self.notice(text, color));
         }
         actions.extend(transition.alert);
+        if transition.fail_commands {
+            actions.extend(self.in_flight_disconnected(now));
+        }
         actions
     }
 
