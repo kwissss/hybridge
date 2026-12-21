@@ -163,6 +163,22 @@ impl Work {
         matches!(self, Work::Read { .. })
     }
 
+    // Whether a long outage fails the entry while its line waits. A read that only feeds the
+    // bridge waits for the connection instead.
+    fn asked(&self) -> bool {
+        match self {
+            Work::Command { .. } => true,
+            Work::Read { read, .. } => read.asked(),
+        }
+    }
+
+    fn fail_unsent(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+        match self {
+            Work::Read { read, .. } => read.failed(core, reason, now),
+            command => command.fail(reason).settle(core, now).0,
+        }
+    }
+
     // With the credit for the line that settled a command. A wait that ran out leaves no
     // outcome.
     fn settle(self, core: &mut Core, now: Instant) -> (Vec<Action>, Option<Credit>) {
@@ -234,11 +250,11 @@ impl Runner {
             .collect()
     }
 
-    // The guild commands whose lines did not go out.
-    fn unsent_commands(&mut self) -> VecDeque<Entry> {
+    // The guild commands and the reads that someone waits for, whose lines did not go out.
+    fn unsent_asked(&mut self) -> VecDeque<Entry> {
         let (unsent, rest) = std::mem::take(&mut self.entries)
             .into_iter()
-            .partition(|entry| entry.sent.is_none() && !entry.work.swallows());
+            .partition(|entry| entry.sent.is_none() && entry.work.asked());
         self.entries = rest;
         unsent
     }
@@ -346,11 +362,12 @@ impl Core {
     // hours later, when its officer gave up or did it by hand. A command that went out gets its
     // own timeout.
     pub(super) fn in_flight_disconnected(&mut self, now: Instant) -> Vec<Action> {
-        let entries = self.runner.unsent_commands();
-        for entry in &entries {
+        let mut actions = Vec::new();
+        for entry in self.runner.unsent_asked() {
             self.send_queue.remove(&entry.line);
+            actions.extend(entry.work.fail_unsent(self, NOT_CONNECTED, now));
         }
-        self.fail_in_flight(entries, NOT_CONNECTED, now)
+        actions
     }
 
     fn fail_in_flight(

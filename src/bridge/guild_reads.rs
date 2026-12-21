@@ -47,6 +47,18 @@ pub(super) trait GuildRead: Send + 'static {
         answer: Option<Answer>,
         now: Instant,
     ) -> Vec<Action>;
+
+    // Whether someone waits for the answer, such as a member who ran a query. Such a read that
+    // did not go out fails after a long outage, as a guild command does. A read that only feeds
+    // the bridge waits for the connection.
+    fn asked(&self) -> bool {
+        false
+    }
+
+    // Only a read that someone waits for fails.
+    fn failed(self: Box<Self>, _core: &mut Core, _reason: &str, _now: Instant) -> Vec<Action> {
+        Vec::new()
+    }
 }
 
 #[derive(Default)]

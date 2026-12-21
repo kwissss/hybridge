@@ -160,6 +160,28 @@ fn leave_without_an_answer_says_so_and_audits_it() {
     );
 }
 
+// The bridge reads the guild's name for /leave only while connected, so the read waits behind a
+// chat line when Hypixel goes down.
+#[test]
+fn leave_waiting_through_an_outage_says_the_bridge_is_not_connected() {
+    let (mut core, now) = ready_core();
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(discord_with_id(1, "one"), at(10));
+    core.handle(admin_slash("leave", &[]), at(10));
+    core.handle(Event::Disconnected(Side::Minecraft), at(10));
+    let text = "The bridge is not connected to Hypixel.";
+    let actions = core.handle(Event::Tick, at(70));
+    for expected in [
+        Action::EditResponse {
+            interaction: slash_interaction("t1"),
+            card: answer("Leave", text, RED),
+        },
+        audit_at("Leave", "/leave", text, RED, 72),
+    ] {
+        assert!(actions.contains(&expected), "{actions:?}");
+    }
+}
+
 #[test]
 fn only_admins_can_leave_or_join() {
     for (command, arguments, written) in [

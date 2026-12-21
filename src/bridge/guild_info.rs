@@ -41,4 +41,15 @@ impl GuildRead for GuildInfoRead {
             }
         }
     }
+
+    fn asked(&self) -> bool {
+        matches!(self, GuildInfoRead::Leave(..))
+    }
+
+    fn failed(self: Box<Self>, core: &mut Core, reason: &str, _: Instant) -> Vec<Action> {
+        match *self {
+            GuildInfoRead::Leave(leave, reply) => core.leave_failed(&leave, reply, reason),
+            GuildInfoRead::Overview | GuildInfoRead::FreeSlots => Vec::new(),
+        }
+    }
 }

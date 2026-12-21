@@ -135,6 +135,21 @@ impl GuildRead for MemberQuery {
             }
             None => Card::titled(self.definition.title, NO_ANSWER, YELLOW),
         };
+        (*self).answer(core, card, now)
+    }
+
+    fn asked(&self) -> bool {
+        true
+    }
+
+    fn failed(self: Box<Self>, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+        let card = commands::failure_card(self.definition.title, reason);
+        (*self).answer(core, card, now)
+    }
+}
+
+impl MemberQuery {
+    fn answer(self, core: &mut Core, card: Card, now: Instant) -> Vec<Action> {
         let mut answer = CommandAnswer::on_discord(card);
         if private(self.definition) {
             answer = answer.private();
