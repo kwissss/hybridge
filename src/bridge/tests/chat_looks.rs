@@ -297,6 +297,60 @@ fn a_post_as_the_player_shows_the_ranks_in_its_name() {
 }
 
 // Captured on 2026-12-19, with a made-up message: Hypixel's warning after a message that mentions
+fn embed_links(granted: bool) -> Event {
+    bot_access(BotAccess {
+        manage_roles: true,
+        manage_nicknames: true,
+        channel_permissions: [((GUILD_CHANNEL, ChannelPermission::EmbedLinks), granted)].into(),
+        ..BotAccess::default()
+    })
+}
+
+// The embed's parts in a card: the small head for the embed's head, and the name in bold.
+fn card_instead(text: &str) -> Action {
+    let name = format!("{}**Steve**", head(STEVE, 77));
+    post(card(&[&name, text], None, Some(GRAY)), 1)
+}
+
+#[test]
+fn the_embed_look_posts_a_card_where_the_bot_lacks_embed_links() {
+    let mut core = looked(settings().with_chat_look(ChatLook::Embed));
+    core.handle(embed_links(false), Instant::now());
+    assert_eq!(
+        relay(&mut core, line("Guild > Steve: hi")),
+        [card_instead("hi")]
+    );
+    core.handle(embed_links(true), Instant::now());
+    assert_eq!(
+        relay(&mut core, line("Guild > Steve: hi")),
+        [post(
+            RelayedLines::Embeds(vec![embed("Steve", GRAY, &["hi"])]),
+            1
+        )]
+    );
+}
+
+const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42> to post chat lines as the player, so it posts them as cards for now. Give the bot Manage Webhooks in that channel, or pick another chat look on the Chat look page of /config.";
+
+#[test]
+fn without_embed_links_a_refused_post_as_the_player_goes_as_a_card() {
+    let mut core = looked(settings().with_chat_look(ChatLook::AsPlayer));
+    let now = Instant::now();
+    core.handle(embed_links(false), now);
+    let first = relay(&mut core, line("Guild > Steve: hi"));
+    assert_eq!(
+        core.handle(Event::WebhookRefused(tag_of(&first)), now),
+        [
+            card_instead("hi"),
+            alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
+        ]
+    );
+    assert_eq!(
+        relay(&mut core, line("Guild > Steve: anyone?")),
+        [card_instead("anyone?")]
+    );
+}
+
 // Discord comes in the same line, after a line break. A player cannot type a line break.
 #[test]
 fn hypixels_warning_after_a_message_is_not_relayed() {
