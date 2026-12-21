@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/kwissss/hybridge/compare/0.1.1...0.1.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **minecraft:** reconnect a silent connection and cut idle CPU ([#250](https://github.com/kwissss/hybridge/issues/250)) ([8104643](https://github.com/kwissss/hybridge/commit/81046432d8f1db0d398b8eebf18742414bcc9945))
+
 ## [0.1.1](https://github.com/kwissss/hybridge/compare/0.1.0...0.1.1) (2026-12-21)
 
 
