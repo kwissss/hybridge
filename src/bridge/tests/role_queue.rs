@@ -20,6 +20,13 @@ fn role_jobs(actions: Vec<Action>) -> Vec<Action> {
         .collect()
 }
 
+// The role jobs that leave the core as this many jobs finish.
+fn released(core: &mut Core, done: usize, now: Instant) -> Vec<Action> {
+    (0..done)
+        .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
+        .collect()
+}
+
 fn member_of(action: &Action) -> u64 {
     match action {
         Action::SyncRoles { member, .. } => member.get(),
@@ -58,12 +65,9 @@ fn a_full_role_queue_holds_the_rest_in_the_core_and_a_chat_line_still_relays() {
     );
 
     // Each finished job makes room for one more.
-    let next = role_jobs(core.handle(Event::RoleJobDone, now));
+    let next = released(&mut core, 1, now);
     assert_eq!(next.iter().map(member_of).collect::<Vec<_>>(), [1257]);
-    let rest: Vec<u64> = (0..50)
-        .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
-        .map(|action| member_of(&action))
-        .collect();
+    let rest: Vec<u64> = released(&mut core, 50, now).iter().map(member_of).collect();
     let mut expected: Vec<u64> = (1258..=1300).collect();
     expected.push(7);
     assert_eq!(rest, expected);
@@ -78,12 +82,10 @@ fn a_later_sync_of_a_waiting_member_joins_the_waiting_sync() {
     read_members(&mut core, now);
     let actions = core.handle(line("[VIP] Steve was demoted from Officer to Member"), now);
     assert_eq!(role_jobs(actions), []);
-    let released: Vec<Action> = (0..60)
-        .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
-        .collect();
-    assert_eq!(released.len(), 45);
+    let jobs = released(&mut core, 60, now);
+    assert_eq!(jobs.len(), 45);
     assert_eq!(
-        released[44],
+        jobs[44],
         sync(&[VERIFIED, MEMBER, EVENTS, JOIN, PLAIN], &[OFFICER])
     );
 }
@@ -104,13 +106,11 @@ fn a_member_waits_with_at_most_one_sync_and_one_read() {
             assert_eq!(role_jobs(actions), []);
         }
     }
-    let released: Vec<Action> = (0..1000)
-        .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
-        .collect();
+    let jobs = released(&mut core, 1000, now);
     // 301 links with 2 jobs each, of which 256 went at once.
-    assert_eq!(released.len(), 346);
+    assert_eq!(jobs.len(), 346);
     assert_eq!(
-        released.last(),
+        jobs.last(),
         Some(&Action::ReadMemberRoles {
             channel: Some(GUILD_CHANNEL),
             member: role(7),
