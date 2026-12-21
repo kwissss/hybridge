@@ -17,13 +17,15 @@ pub struct ExperienceDay {
 
 // The guild as the Hypixel API showed it at a read.
 pub(super) struct GuildRead {
-    // Err when the Hypixel API did not answer.
-    pub guild: Result<ApiGuild, String>,
+    // Err when the Hypixel API did not answer, and None when the bridge account is in no guild.
+    pub guild: Result<Option<ApiGuild>, String>,
     pub at: Instant,
 }
 
 const READING: &str = "Still reading the guild data from the Hypixel API.";
 const FAILED: &str = "The Hypixel API didn't answer, so the guild data is missing.";
+const NO_GUILD: &str =
+    "Hypixel shows the bridge account in no guild, so the guild data is missing.";
 
 // How far the guild data is, for a page or a run that reads it.
 #[derive(Clone, Copy, PartialEq)]
@@ -31,6 +33,7 @@ pub(super) enum GuildDataState {
     Ready,
     Reading,
     Failed,
+    NoGuild,
     // No read asked, such as without a key.
     Unread,
 }
@@ -42,6 +45,7 @@ impl GuildDataState {
             Self::Ready => None,
             Self::Reading | Self::Unread => Some(READING),
             Self::Failed => Some(FAILED),
+            Self::NoGuild => Some(NO_GUILD),
         }
     }
 }
@@ -73,7 +77,8 @@ impl GuildData {
     // A last answer counts while a new read is on its way, and a failed one does not.
     pub(super) fn state(&self) -> GuildDataState {
         match self.last.as_ref().map(|last| &last.guild) {
-            Some(Ok(_)) => GuildDataState::Ready,
+            Some(Ok(Some(_))) => GuildDataState::Ready,
+            Some(Ok(None)) => GuildDataState::NoGuild,
             _ if self.asking => GuildDataState::Reading,
             Some(Err(_)) => GuildDataState::Failed,
             None => GuildDataState::Unread,
@@ -81,7 +86,8 @@ impl GuildData {
     }
 
     pub(super) fn member(&self, uuid: PlayerUuid) -> Option<&ApiMember> {
-        self.last.as_ref()?.guild.as_ref().ok()?.members.get(&uuid)
+        let guild = self.last.as_ref()?.guild.as_ref().ok()?.as_ref()?;
+        guild.members.get(&uuid)
     }
 
     pub(super) fn listing(&self) -> bool {
@@ -95,7 +101,8 @@ impl GuildData {
     // The guild data stays until the next read, so a leave or kick since then removes the member.
     pub(super) fn member_left(&mut self, uuid: PlayerUuid) {
         if let Some(GuildRead {
-            guild: Ok(guild), ..
+            guild: Ok(Some(guild)),
+            ..
         }) = &mut self.last
         {
             guild.members.remove(&uuid);
@@ -163,11 +170,11 @@ impl Core {
     // bridge never saw. Today's experience still grows, so a later read overwrites it.
     pub(super) fn guild_data_read(
         &mut self,
-        guild: Result<ApiGuild, String>,
+        guild: Result<Option<ApiGuild>, String>,
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        if let Ok(guild) = &guild {
+        if let Ok(Some(guild)) = &guild {
             self.guild_data_ranks(guild.ranks.clone());
             let mut days = Vec::new();
             for (uuid, member) in &guild.members {

@@ -41,7 +41,6 @@ REVIEWED = {
     "src/microsoft_login.rs parse_token_cache": "an unreadable token needs a new login",
     "src/bridge/directory.rs player_of": "a 200 answer always names a player",
     "src/bridge/directory.rs players_of": "an answer with no player is an empty list",
-    "src/bridge/guild_api.rs guild_of": "to fix in #211",
 }
 
 OPTION_FN = re.compile(r"\bfn (\w+)\b[^{;]*?->\s*Option<", re.DOTALL)
