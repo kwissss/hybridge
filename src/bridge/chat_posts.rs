@@ -325,10 +325,7 @@ impl Core {
         let alerted = self.chat_posts.refused(channel, now);
         self.chat_posts.refused.insert(channel, now);
         line.look = self.postable_look(channel, line.look.instead_of_webhook());
-        let instead = match line.look.shape {
-            Shape::Card { .. } => "cards",
-            _ => "embeds",
-        };
+        let instead = line.look.shape.plural();
         let mut actions = vec![self.post_chat(line)];
         if !alerted {
             let text = format!(

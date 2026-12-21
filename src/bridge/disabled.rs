@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::commands::{Definition, guild};
-use super::discord_access::Access;
+use super::discord_access::{Access, ChannelPermission};
 use super::game_permissions::GamePermission;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
@@ -55,12 +55,8 @@ enum Need {
     Post(Option<NonZeroU64>),
     // A permission of the bot on the Discord server, by its name.
     Discord(&'static str, fn(&Access) -> bool),
-    // A permission of the bot in each bridge channel, by its name.
-    Channels(
-        &'static str,
-        fn(&Access, NonZeroU64) -> bool,
-        Vec<NonZeroU64>,
-    ),
+    // A permission of the bot in each bridge channel.
+    Channels(ChannelPermission, Vec<NonZeroU64>),
     // A guild permission of the bridge account's rank.
     Game(GamePermission),
 }
@@ -149,16 +145,9 @@ impl Core {
         let roles = Need::Discord("Manage Roles", |access| access.manage_roles());
         let nicknames = Need::Discord("Manage Nicknames", |access| access.manage_nicknames());
         let bridge: Vec<NonZeroU64> = [guild, officer].into_iter().flatten().collect();
-        let webhooks = Need::Channels(
-            "Manage Webhooks",
-            |access, channel| access.manage_webhooks(channel),
-            bridge.clone(),
-        );
-        let embed_links = Need::Channels(
-            "Embed Links",
-            |access, channel| access.embed_links(channel),
-            bridge,
-        );
+        let in_bridge = |permission| Need::Channels(permission, bridge.clone());
+        let webhooks = in_bridge(ChannelPermission::ManageWebhooks);
+        let embed_links = in_bridge(ChannelPermission::EmbedLinks);
         vec![
             channel(GuildChannel, Area::Channels, guild, "The guild channel is"),
             channel(
@@ -269,9 +258,9 @@ impl Core {
         match need {
             Need::Post(channel) => channel.is_some_and(|channel| self.access().can_post(channel)),
             Need::Discord(_, held) => held(&self.access()),
-            Need::Channels(_, held, channels) => channels
+            Need::Channels(permission, channels) => channels
                 .iter()
-                .all(|&channel| held(&self.access(), channel)),
+                .all(|&channel| self.access().has_in(channel, *permission)),
             Need::Game(permission) => self.may_in_game(*permission),
         }
     }
@@ -309,10 +298,10 @@ impl Core {
                 channel.map(|channel| format!("until the bot can view and post in <#{channel}>."))
             }
             Need::Discord(permission, _) => Some(format!("until the bot has {permission}.")),
-            Need::Channels(permission, held, channels) => channels
+            Need::Channels(permission, channels) => channels
                 .iter()
-                .find(|&&channel| !held(&self.access(), channel))
-                .map(|channel| format!("until the bot has {permission} in <#{channel}>.")),
+                .find(|&&channel| !self.access().has_in(channel, *permission))
+                .map(|channel| format!("until the bot has {} in <#{channel}>.", permission.name())),
             Need::Game(permission) => Some(format!(
                 "until the bridge account's rank has {}.",
                 permission.name()

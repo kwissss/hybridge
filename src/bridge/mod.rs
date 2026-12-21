@@ -164,8 +164,8 @@ use departures::Departures;
 pub use departures::{Departure, Kick};
 pub use directory::PlayerName;
 use directory::{Directory, Player};
-pub use discord_access::BotAccess;
 use discord_access::DiscordAccess;
+pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
     AccountState, Action, AlertKind, Attachment, Autocomplete, BridgePost, Button, ChatText,
     DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,

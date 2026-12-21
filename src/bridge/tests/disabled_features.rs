@@ -75,7 +75,7 @@ fn sent(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
 
 const INFO: &str = "g info";
 
-const GATED: [Gated; 12] = [
+const GATED: [Gated; 13] = [
     Gated {
         page: "channels",
         line: "> ⚠️ **The guild channel is off** until the bot can view and post in <#42>.",
@@ -167,7 +167,11 @@ const GATED: [Gated; 12] = [
             let start = synced(settings().with_chat_look(ChatLook::AsPlayer));
             let (mut core, now) = ranked_core_with(start);
             let withheld = with_access(BotAccess {
-                webhooks: [(OFFICER_CHANNEL, false)].into(),
+                channel_permissions: [(
+                    (OFFICER_CHANNEL, ChannelPermission::ManageWebhooks),
+                    false,
+                )]
+                .into(),
                 ..BotAccess::default()
             });
             let actions = core.handle(withheld, now);
@@ -187,6 +191,36 @@ const GATED: [Gated; 12] = [
                             }),
                             ..
                         }
+                    )
+                })
+        },
+    },
+    Gated {
+        page: "chat_look",
+        line: "> ⚠️ **The embed look is off** until the bot has Embed Links in <#42>.",
+        under: Some("Chat look"),
+        withheld: || {
+            let start = (settings().with_chat_look(ChatLook::Embed), ranked_kept());
+            let (mut core, now) = ranked_core_with(start);
+            let withheld = with_access(BotAccess {
+                channel_permissions: [((GUILD_CHANNEL, ChannelPermission::EmbedLinks), false)]
+                    .into(),
+                ..BotAccess::default()
+            });
+            let actions = core.handle(withheld, now);
+            (core, now, actions)
+        },
+        grant: || with_access(BotAccess::default()),
+        runs: |core, _, _| {
+            relay(core, line("Guild > Steve [Member]: hi"))
+                .iter()
+                .any(|action| {
+                    matches!(
+                        action,
+                        Action::PostChat(ChatPost {
+                            lines: RelayedLines::Embeds(_),
+                            ..
+                        })
                     )
                 })
         },

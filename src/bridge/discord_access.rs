@@ -18,12 +18,26 @@ pub struct BotAccess {
     pub role_positions: HashMap<NonZeroU64, i64>,
     // Whether the bot can view and post in each channel of the server.
     pub channels: HashMap<NonZeroU64, bool>,
-    // Whether the bot has Manage Webhooks in each channel.
-    pub webhooks: HashMap<NonZeroU64, bool>,
-    // Whether the bot has Embed Links in each channel.
-    pub embed_links: HashMap<NonZeroU64, bool>,
+    // Whether the bot has each channel permission in each channel.
+    pub channel_permissions: HashMap<(NonZeroU64, ChannelPermission), bool>,
     // The URL of the server's icon, which the overview shows.
     pub icon: Option<String>,
+}
+
+// A permission of the bot in one channel, other than to view and post there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChannelPermission {
+    ManageWebhooks,
+    EmbedLinks,
+}
+
+impl ChannelPermission {
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            ChannelPermission::ManageWebhooks => "Manage Webhooks",
+            ChannelPermission::EmbedLinks => "Embed Links",
+        }
+    }
 }
 
 // The bot's access on each server that it is in. Only the bridge's server counts.
@@ -106,15 +120,9 @@ impl Access<'_> {
         self.bot.is_none_or(|bot| bot.manage_nicknames)
     }
 
-    // Manage Webhooks in a bridge channel.
-    pub(super) fn manage_webhooks(&self, channel: NonZeroU64) -> bool {
+    pub(super) fn has_in(&self, channel: NonZeroU64, permission: ChannelPermission) -> bool {
         self.bot
-            .is_none_or(|bot| bot.webhooks.get(&channel) != Some(&false))
-    }
-
-    pub(super) fn embed_links(&self, channel: NonZeroU64) -> bool {
-        self.bot
-            .is_none_or(|bot| bot.embed_links.get(&channel) != Some(&false))
+            .is_none_or(|bot| bot.channel_permissions.get(&(channel, permission)) != Some(&false))
     }
 
     // The synced roles at or above the bot's highest role, which Discord does not let it give.
