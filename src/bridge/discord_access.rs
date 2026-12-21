@@ -71,9 +71,13 @@ pub(super) struct Access<'a> {
     bot: Option<&'a BotAccess>,
 }
 
-impl Access<'_> {
+impl<'a> Access<'a> {
     pub(super) fn known(&self) -> bool {
         self.bot.is_some()
+    }
+
+    pub(super) fn bot(&self) -> Option<&'a BotAccess> {
+        self.bot
     }
 
     pub(super) fn can_post(&self, channel: NonZeroU64) -> bool {
@@ -123,34 +127,6 @@ impl Access<'_> {
     pub(super) fn has_in(&self, channel: NonZeroU64, permission: ChannelPermission) -> bool {
         self.bot
             .is_none_or(|bot| bot.channel_permissions.get(&(channel, permission)) != Some(&false))
-    }
-
-    // The synced roles at or above the bot's highest role, which Discord does not let it give.
-    pub(super) fn roles_above_bot(&self) -> Vec<NonZeroU64> {
-        let Some(bot) = self.bot else {
-            return Vec::new();
-        };
-        self.settings
-            .managed_roles()
-            .chain(self.settings.join_roles().iter().copied())
-            .filter(|role| {
-                bot.role_positions
-                    .get(role)
-                    .is_some_and(|&position| position >= bot.top_role)
-            })
-            .collect()
-    }
-
-    // Discord lets the bot change only a member whose roles are all below the bot's highest.
-    pub(super) fn above_bot(&self, roles: &[NonZeroU64]) -> bool {
-        let Some(bot) = self.bot else {
-            return false;
-        };
-        roles.iter().any(|role| {
-            bot.role_positions
-                .get(role)
-                .is_some_and(|&position| position >= bot.top_role)
-        })
     }
 
     pub(super) fn icon(&self) -> Option<String> {
@@ -217,7 +193,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let able = self.able();
-        let above = self.access().roles_above_bot();
+        let above = self.bot_reach().synced_roles_out_of_reach();
         self.discord_access.servers.insert(server, access);
         let mut actions = self.start_able(able, now);
         actions.extend(self.send_kept_removals());

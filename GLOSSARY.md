@@ -16,6 +16,10 @@ _Avoid_: Guild, Discord guild
 What the bot may do on the bridge's Discord server: the channels where it can view and post, Manage Roles, Manage Nicknames, Manage Webhooks and Embed Links in each bridge channel, and the synced roles above the bot's role. The Discord adapter sends the access of a server after each change there. The access of another server changes nothing. Until the adapter tells, everything counts as allowed.
 _Avoid_: Bot permissions
 
+**Bot reach**:
+What Discord lets the bot change on the bridge's server: a role below the bot's highest role, and the nickname of a member who does not own the server, has only roles below the bot's highest role, and was not refused a rename since the start. Every role sync leaves the core through the bot reach, which takes out what Discord would refuse, so a feature that changes roles or nicknames needs no check of its own. A removal that the bot cannot make yet keeps waiting where the bridge kept it. In the code, it is a `BotReach`.
+_Avoid_: Role hierarchy, above the bot, for the check itself
+
 ## Chats
 
 **Guild chat**:

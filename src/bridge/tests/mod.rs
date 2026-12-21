@@ -20,6 +20,7 @@ mod banned_joins;
 mod bans;
 mod blank_marks;
 mod boop;
+mod bot_reach;
 mod chat_authors;
 mod chat_look_replies;
 mod chat_looks;

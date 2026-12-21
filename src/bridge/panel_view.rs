@@ -265,7 +265,7 @@ impl Core {
         if self.settings.auto_ranks() {
             lines.extend(self.out_of_reach(&self.auto_ranks.rules));
         }
-        for role in self.access().roles_above_bot() {
+        for role in self.bot_reach().synced_roles_out_of_reach() {
             let warning = self.mark(Mark::Warning);
             lines.push(notice(
                 &warning,
