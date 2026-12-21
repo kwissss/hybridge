@@ -99,7 +99,7 @@ On the Limits page of `/config`, admins can make a kick, a ban, or a demotion wa
 
 1. In the [Discord Developer Portal](https://discord.com/developers/applications), click "New Application". In the dialog, type a name for the application, accept the terms, and click "Create".
 2. On the Bot page, click "Reset Token". Copy the token into `HYBRIDGE__DISCORD__TOKEN`, because Discord shows the token only once.
-3. Make the application private, so that only you can add the bot to a server. Hybridge registers its commands in each server that the bot joins. Until setup, the first server where `/config` opens becomes the bridge's server. Discord does not let an application with an install link become private, so start on the Installation page:
+3. Make the application private, so that only you can add the bot to a server. Until Hybridge knows the bridge's server, each server that the bot is in gets the commands, and the first server where `/config` opens becomes the bridge's server. After that, only the bridge's server has the commands. Discord does not let an application with an install link become private, so start on the Installation page:
    1. Turn off "User Install".
    2. Set "Install Link" to "None".
    3. On the Bot page, turn off "Public Bot".
