@@ -204,16 +204,6 @@ impl Effects {
                 )
                 .await;
             }
-            Action::RemoveReaction {
-                channel,
-                message,
-                emoji,
-            } => {
-                self.post(
-                    |poster| async move { poster.remove_reaction(channel, message, emoji).await },
-                )
-                .await;
-            }
             Action::Alert {
                 channel,
                 card,

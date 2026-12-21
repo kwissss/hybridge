@@ -1,11 +1,12 @@
 use std::time::{Duration, Instant};
 
-use super::chat_line::{Invitation, Rejection};
+use super::chat_line::Invitation;
 use super::commands::guild;
 use super::commands::moderation::invitation_alert;
 use super::directory::valid_player_name;
 use super::discord_text::OutsideText;
 use super::member_list::ListWanted;
+use super::rejections::Rejection;
 use super::{
     AccountState, Action, AlertKind, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, YELLOW, alert,
 };
@@ -328,7 +329,11 @@ impl Core {
                     ),
                 )]
             }
-            Rejection::Repeat | Rejection::TooFast | Rejection::Message => vec![],
+            Rejection::Repeat
+            | Rejection::TooFast
+            | Rejection::TooMany
+            | Rejection::Spam
+            | Rejection::Message => vec![],
         }
     }
 

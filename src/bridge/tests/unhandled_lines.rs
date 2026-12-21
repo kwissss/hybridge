@@ -51,6 +51,8 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
             vec![],
         ),
         ("captured: repeated message rejection", REPEAT, vec![]),
+        ("captured: too many commands", TOO_MANY, vec![]),
+        ("captured: excessive spam", SPAM, vec![]),
         ("captured: Limbo greeting", LIMBO_GREETING[0], vec![]),
         ("captured: Limbo hint", LIMBO_GREETING[1], vec![]),
         ("blank line", "  ", vec![]),

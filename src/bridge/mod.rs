@@ -95,6 +95,7 @@ mod purge_page;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
+mod rejections;
 mod requester;
 mod role_queue;
 mod role_sync_pages;
@@ -147,7 +148,7 @@ use cards::{GREEN, RED, YELLOW, alert, notice, notification};
 pub use cards::{head, unix};
 use chat_authors::ChatAuthors;
 pub use chat_line::Chat;
-use chat_line::{ChatLine, Rejection};
+use chat_line::ChatLine;
 pub use chat_look::{ChatColor, ChatLook, HeadSize, PlayerPost};
 pub use chat_posts::{AsPlayer, ChatEmbed, ChatPost, RelayedLines};
 use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
@@ -216,6 +217,7 @@ pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
 use rank_limits::RankWaits;
+use rejections::Rejection;
 use requester::{CommandAnswer, Requester};
 pub use role_queue::ROLE_QUEUE;
 use role_queue::RoleQueue;
@@ -250,8 +252,10 @@ const ONLINE_LINE: &str = "gc Bridge is online.";
 const ONLINE: &str = "Bridge is online.";
 const OFFLINE: &str = "Bridge is offline.";
 
-// Hypixel publishes no chat rate limit, so this is a cautious guess.
-pub const SEND_INTERVAL: Duration = Duration::from_secs(1);
+// Hypixel publishes no rate limit. Measured live for a VIP+ account: commands go through 0.25 s
+// apart and are refused at about 8 in a second, and about 10 chat lines in 2.5 s are refused as
+// spam, while 20 chat lines 0.5 s apart all went through.
+pub const SEND_INTERVAL: Duration = Duration::from_millis(500);
 
 pub struct Core {
     settings: Settings,
@@ -467,7 +471,6 @@ impl Core {
         self.member_list_tick(now);
         self.speak_check_tick(now);
         actions.extend(self.send_next(now));
-        actions.extend(self.send_queue.waiting());
         actions.extend(self.redraw_changed_panels(now));
         let mut actions = self.queue_role_jobs(actions);
         self.address(&mut actions, now);

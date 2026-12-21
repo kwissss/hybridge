@@ -6,12 +6,9 @@ fn a_message_queued_in_an_outage_fails_after_15_seconds_and_never_goes() {
     let at = |secs| now + Duration::from_secs(secs);
     let one = NonZeroU64::new(1).unwrap();
     core.handle(Event::Disconnected(Side::Minecraft), now);
-    assert_eq!(core.handle(discord_with_id(1, "one"), now), [waiting(one)]);
+    assert_eq!(core.handle(discord_with_id(1, "one"), now), []);
     assert_eq!(core.handle(Event::Tick, at(14)), []);
-    assert_eq!(
-        core.handle(Event::Tick, at(15)),
-        [rejected(one), not_waiting(one)]
-    );
+    assert_eq!(core.handle(Event::Tick, at(15)), [rejected(one)]);
     let back = core.handle(Event::Connected(Side::Minecraft), at(16));
     let sent = sends_over_time(&mut core, back, at(16));
     assert!(!sent.contains(&gc("Alice: one")), "{sent:?}");
@@ -30,17 +27,16 @@ fn a_message_that_goes_out_within_15_seconds_is_sent() {
         actions.extend(echoed(&mut core, tick, at(secs)));
     }
     assert!(actions.contains(&gc("Alice: one")), "{actions:?}");
-    assert!(actions.contains(&not_waiting(one)), "{actions:?}");
     assert!(!actions.contains(&rejected(one)), "{actions:?}");
 }
 
 // Hypixel answers each line 200 ms after it went out, and the core gets a tick every 100 ms. The
-// lines go a second apart, so 15 of 20 messages written at once go out in time.
+// lines go half a second apart, so 30 of 40 messages written at once go out in time.
 #[test]
 fn a_long_queue_sends_the_lines_in_time_and_drops_the_rest() {
     let (mut core, now) = settled_core();
     let at = |ms| now + Duration::from_millis(ms);
-    let ids: Vec<NonZeroU64> = (1..=20).map(|id| NonZeroU64::new(id).unwrap()).collect();
+    let ids: Vec<NonZeroU64> = (1..=40).map(|id| NonZeroU64::new(id).unwrap()).collect();
     let mut events: Vec<(u64, Event)> = (ids.iter())
         .map(|id| (0, discord_with_id(id.get(), &format!("m{id}"))))
         .collect();
@@ -61,7 +57,7 @@ fn a_long_queue_sends_the_lines_in_time_and_drops_the_rest() {
     for (index, id) in ids.iter().enumerate() {
         let sent = actions.contains(&gc(&format!("Alice: m{id}")));
         let failed = actions.contains(&rejected(*id));
-        assert_eq!((sent, failed), (index < 15, index >= 15), "m{id}");
+        assert_eq!((sent, failed), (index < 30, index >= 30), "m{id}");
     }
 }
 
@@ -102,13 +98,13 @@ fn the_online_line_goes_however_long_it_waited() {
     );
 }
 
-// The reply goes out 14 seconds after the command, and Hypixel calls it a repeat. The marked
+// The reply goes out 14.5 seconds after the command, and Hypixel calls it a repeat. The marked
 // reply would go 15 seconds after the command, too late.
 #[test]
 fn a_reply_that_goes_again_as_a_repeat_keeps_its_age() {
     let (mut core, now) = settled_core_with(knows_steve());
     let at = |ms| now + Duration::from_millis(ms);
-    let mut events: Vec<(u64, Event)> = (1..=14)
+    let mut events: Vec<(u64, Event)> = (1..=29)
         .map(|id| (0, discord_with_id(id, &format!("m{id}"))))
         .collect();
     events.push((0, line("Guild > [VIP] Steve [Member]: !status")));
@@ -131,5 +127,5 @@ fn a_reply_that_goes_again_as_a_repeat_keeps_its_age() {
             events.insert(place, (ms + 200, answer));
         }
     }
-    assert_eq!(replies, [14_000]);
+    assert_eq!(replies, [14_500]);
 }

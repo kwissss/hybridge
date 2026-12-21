@@ -497,7 +497,6 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::SendInGame(_)
         | Action::PrepareWebhook(_)
         | Action::AddReaction { .. }
-        | Action::RemoveReaction { .. }
         | Action::Save(_)
         | Action::LinkNotice { .. }
         | Action::FindMember { .. }

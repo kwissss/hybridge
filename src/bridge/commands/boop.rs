@@ -65,7 +65,7 @@ impl GuildCommand for Boop {
 }
 
 // Hypixel's refusals of a boop, and the plain words for each.
-const REFUSALS: [(&str, &str); 4] = [
+const REFUSALS: [(&str, &str); 6] = [
     (
         "That player is not online!",
         "{player} is not online. Boop them when they are.",
@@ -81,6 +81,14 @@ const REFUSALS: [(&str, &str); 4] = [
     (
         "You are sending commands too fast!",
         "Hypixel got commands too fast. Try again in a few seconds.",
+    ),
+    (
+        "You are sending too many commands!",
+        "Hypixel got commands too fast. Try again in a few seconds.",
+    ),
+    (
+        "Blocked excessive spam!",
+        "Hypixel got messages too fast. Try again in a few seconds.",
     ),
 ];
 

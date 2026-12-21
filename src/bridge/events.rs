@@ -357,11 +357,6 @@ pub enum Action {
         message: NonZeroU64,
         emoji: ReactionEmoji,
     },
-    RemoveReaction {
-        channel: NonZeroU64,
-        message: NonZeroU64,
-        emoji: &'static str,
-    },
     // Posted in the log channel, and logged. Without a log channel, only logged.
     Alert {
         channel: Option<NonZeroU64>,

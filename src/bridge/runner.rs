@@ -129,7 +129,7 @@ struct Entry {
     sent: Option<Instant>,
     // When the send queue first got the line, which a second try keeps.
     written: Option<Instant>,
-    // Hypixel refused the line as too fast once, so a second refusal fails it.
+    // Hypixel refused the line for speed once, so a second refusal fails it.
     retried: bool,
 }
 
@@ -380,7 +380,7 @@ impl Core {
     }
 
     // The refusal is the command's alone. As a rejection, it would fail the line in flight.
-    pub(super) fn in_flight_too_fast(
+    pub(super) fn in_flight_refusal(
         &mut self,
         line: &ClassifiedLine,
         now: Instant,

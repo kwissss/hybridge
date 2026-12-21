@@ -11,14 +11,13 @@ fn sent(kind: &'static str, queued: Option<Instant>) -> Option<SentLine> {
 fn a_waiting_discord_message_names_the_event_that_queued_it() {
     let (mut core, now) = ready_core();
     let at = |ms| now + Duration::from_millis(ms);
-    let two = NonZeroU64::new(2).unwrap();
     let (actions, note) = core.handle_traced(discord_with_id(1, "one"), at(0));
     assert_eq!(actions, [gc("Alice: one")]);
     assert_eq!(note.sent, sent("gc", None));
     core.handle(discord_with_id(2, "two"), at(10));
-    core.handle(echo("Alice: one"), at(500));
-    let (actions, note) = core.handle_traced(Event::Tick, at(1000));
-    assert_eq!(actions, [gc("Alice: two"), not_waiting(two)]);
+    core.handle(echo("Alice: one"), at(300));
+    let (actions, note) = core.handle_traced(Event::Tick, at(500));
+    assert_eq!(actions, [gc("Alice: two")]);
     assert_eq!(note.sent, sent("gc", Some(at(10))));
 }
 
