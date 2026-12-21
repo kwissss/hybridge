@@ -30,6 +30,12 @@ fn a_message_that_goes_out_within_15_seconds_is_sent() {
     assert!(!actions.contains(&rejected(one)), "{actions:?}");
 }
 
+// Hypixel answers a line 200 ms after it went out at `ms`, after the events due by then.
+fn answer_later(events: &mut Vec<(u64, Event)>, ms: u64, answer: Event) {
+    let place = events.partition_point(|(due, _)| *due <= ms + 200);
+    events.insert(place, (ms + 200, answer));
+}
+
 // Hypixel answers each line 200 ms after it went out, and the core gets a tick every 100 ms. The
 // lines go half a second apart, so 30 of 40 messages written at once go out in time.
 #[test]
@@ -49,8 +55,7 @@ fn a_long_queue_sends_the_lines_in_time_and_drops_the_rest() {
             let Action::SendInGame(text) = action else {
                 continue;
             };
-            let place = events.partition_point(|(due, _)| *due <= ms + 200);
-            events.insert(place, (ms + 200, echo(text.strip_prefix("gc ").unwrap())));
+            answer_later(&mut events, ms, echo(text.strip_prefix("gc ").unwrap()));
         }
         actions.extend(handled);
     }
@@ -85,8 +90,7 @@ fn the_online_line_goes_however_long_it_waited() {
                 } else {
                     echo(chat)
                 };
-                let place = events.partition_point(|(due, _)| *due <= ms + 200);
-                events.insert(place, (ms + 200, answer));
+                answer_later(&mut events, ms, answer);
             }
             sent.push(text);
         }
@@ -123,8 +127,7 @@ fn a_reply_that_goes_again_as_a_repeat_keeps_its_age() {
             } else {
                 echo(text.strip_prefix("gc ").unwrap())
             };
-            let place = events.partition_point(|(due, _)| *due <= ms + 200);
-            events.insert(place, (ms + 200, answer));
+            answer_later(&mut events, ms, answer);
         }
     }
     assert_eq!(replies, [14_500]);
