@@ -69,7 +69,7 @@ pub(super) fn request_post(player: &str, facts: &[&str], note: &str, accept: boo
 }
 
 // The player directory knows Steve, so his request needs no Mojang.
-fn without_key() -> (Settings, Kept) {
+pub(super) fn without_key() -> (Settings, Kept) {
     (
         settings().with_lookups(false),
         Kept {
@@ -251,7 +251,7 @@ fn a_level_that_cannot_be_found_says_why_on_the_card() {
     );
 }
 
-fn request_posted(core: &mut Core, now: Instant) -> Vec<Action> {
+pub(super) fn request_posted(core: &mut Core, now: Instant) -> Vec<Action> {
     let post = core.handle(line(REQUEST), now);
     core.handle(posted(&post, Some(CARD)), now)
 }
@@ -281,7 +281,7 @@ fn ended_at(message: MessageRef, header: &str, color: u32) -> Action {
     }
 }
 
-fn edits(actions: Vec<Action>) -> Vec<Action> {
+pub(super) fn edits(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()
         .filter(|action| matches!(action, Action::EditMessage { .. }))

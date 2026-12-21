@@ -267,6 +267,24 @@ impl Core {
         vec![self.save_approvals()]
     }
 
+    // Nobody can answer the request now, so it ends after its 24 hours, as usual.
+    pub(in crate::bridge) fn approval_posts_deleted(
+        &mut self,
+        messages: &[NonZeroU64],
+    ) -> Vec<Action> {
+        let mut forgot = false;
+        for (_, _, post) in self.moderation.approvals.values_mut() {
+            if post.is_some_and(|post| messages.contains(&post.message)) {
+                *post = None;
+                forgot = true;
+            }
+        }
+        if !forgot {
+            return vec![];
+        }
+        vec![self.save_approvals()]
+    }
+
     fn save_approvals(&self) -> Action {
         let mut pending: Vec<PendingApproval> = self
             .moderation

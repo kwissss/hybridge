@@ -278,6 +278,24 @@ impl Core {
         vec![Action::alert(AlertKind::OfferDmFailed, alert(text, RED))]
     }
 
+    pub(super) fn offer_dms_deleted(
+        &mut self,
+        messages: &[NonZeroU64],
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut forgot = false;
+        for offer in &mut self.waitlist.offers {
+            if offer.dm.is_some_and(|dm| messages.contains(&dm.message)) {
+                offer.dm = None;
+                forgot = true;
+            }
+        }
+        if !forgot {
+            return vec![];
+        }
+        vec![self.save_waitlist(now)]
+    }
+
     pub(super) fn offer_pressed(
         &mut self,
         press: Press,

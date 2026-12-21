@@ -420,7 +420,7 @@ The queue of linked players who wait for a free slot in a full guild. Players jo
 _Avoid_: Queue list, application list
 
 **Sign-up message**:
-The card with the Join and Leave buttons of the waitlist, and a bar with the number of players who wait. The bridge keeps it up to date.
+The card with the Join and Leave buttons of the waitlist, and a bar with the number of players who wait. The bridge keeps it up to date, and posts it again when someone deletes it.
 _Avoid_: Waitlist panel, queue message
 
 **Offer**:

@@ -82,6 +82,8 @@ pub enum Event {
     },
     // Discord refused the webhook of the post, which needs Manage Webhooks.
     WebhookRefused(PostTag),
+    // Discord deleted these messages, or it no longer has the message of an edit.
+    MessagesDeleted(Vec<NonZeroU64>),
     // The outcome of a write to the database: each failure, and the first success after one.
     Written(Result<(), String>),
     // The application's emojis at the start, or None when Discord did not list them.

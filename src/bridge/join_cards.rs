@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW};
@@ -205,6 +206,13 @@ impl Core {
             }
             None => posted.retain(|card| card.tag != tag),
         }
+    }
+
+    pub(super) fn join_cards_deleted(&mut self, messages: &[NonZeroU64]) {
+        self.join_cards.posted.retain(|card| {
+            card.message
+                .is_none_or(|message| !messages.contains(&message.message))
+        });
     }
 
     pub(super) fn join_request_joined(&mut self, uuid: PlayerUuid) -> Vec<Action> {

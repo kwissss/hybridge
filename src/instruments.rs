@@ -163,6 +163,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::ServerMembers(_) => "server_members",
         Event::Posted { .. } => "posted",
         Event::WebhookRefused(_) => "webhook_refused",
+        Event::MessagesDeleted(_) => "messages_deleted",
         Event::Written(_) => "written",
         Event::HeadEmojis(_) => "head_emojis",
         Event::HeadEmojiUploaded { .. } => "head_emoji_uploaded",

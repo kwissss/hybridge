@@ -6,7 +6,7 @@ use super::panel::{PANEL, member_press, panel_of, panel_press, text};
 use super::*;
 
 pub(super) const SIGN_UP_CHANNEL: u64 = 50;
-const SIGN_UP_MESSAGE: u64 = 60;
+pub(super) const SIGN_UP_MESSAGE: u64 = 60;
 
 pub(super) fn sign_up_ref() -> MessageRef {
     MessageRef {
@@ -83,7 +83,7 @@ pub(super) fn state(queue: &[u64], sign_up: Option<MessageRef>) -> WaitlistState
     }
 }
 
-fn saved(queue: &[u64], sign_up: Option<MessageRef>) -> Action {
+pub(super) fn saved(queue: &[u64], sign_up: Option<MessageRef>) -> Action {
     Action::Save(Part::Waitlist(state(queue, sign_up)))
 }
 
@@ -207,7 +207,7 @@ fn no_sign_up_message_goes_to_a_channel_the_bot_cannot_post_in() {
     assert_eq!(core.handle(sign_up_access(false), now), []);
 }
 
-fn sign_up_access(can_post: bool) -> Event {
+pub(super) fn sign_up_access(can_post: bool) -> Event {
     bot_access(BotAccess {
         channels: [(id(SIGN_UP_CHANNEL), can_post)].into(),
         ..BotAccess::default()
