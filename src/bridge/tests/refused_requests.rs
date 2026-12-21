@@ -1,14 +1,5 @@
 use super::*;
 
-fn in_guild_channel(permissions: &[(ChannelPermission, bool)]) -> Event {
-    bot_access(BotAccess {
-        channel_permissions: (permissions.iter())
-            .map(|&(permission, granted)| ((GUILD_CHANNEL, permission), granted))
-            .collect(),
-        ..BotAccess::default()
-    })
-}
-
 fn reactions(actions: Vec<Action>) -> Vec<Action> {
     (actions.into_iter())
         .filter(|action| matches!(action, Action::AddReaction { .. }))
@@ -49,12 +40,23 @@ fn a_reaction_goes_only_where_the_bot_may_react() {
     }
 }
 
-// The card of a reply, or of a post in its place, in the guild channel.
+// A reply, or a post in its place, in the guild channel: a card, or the link notice where the
+// member takes no DM.
 fn answers(actions: Vec<Action>) -> Vec<(&'static str, NonZeroU64)> {
     (actions.into_iter())
         .filter_map(|action| match action {
-            Action::Reply { channel, .. } => Some(("reply", channel)),
-            Action::PostCard { channel, .. } => Some(("post", channel)),
+            Action::Reply { channel, .. }
+            | Action::LinkNotice {
+                channel,
+                message: Some(_),
+                ..
+            } => Some(("reply", channel)),
+            Action::PostCard { channel, .. }
+            | Action::LinkNotice {
+                channel,
+                message: None,
+                ..
+            } => Some(("post", channel)),
             _ => None,
         })
         .collect()
@@ -64,13 +66,19 @@ fn answers(actions: Vec<Action>) -> Vec<(&'static str, NonZeroU64)> {
 fn a_reply_without_read_message_history_goes_as_a_post() {
     let cases = [(true, "reply"), (false, "post")];
     for (history, expected) in cases {
-        let (mut core, now) = connected_core();
+        let (mut core, now) = super::auto_links::core_with_auto_link();
         core.handle(
             in_guild_channel(&[(ChannelPermission::ReadMessageHistory, history)]),
             now,
         );
-        let actions = core.handle(discord("Alice", "!unlink"), now);
-        assert_eq!(answers(actions), [(expected, GUILD_CHANNEL)], "{history}");
+        // A muted member's message gets the mute reply and the notice of the auto-link.
+        core.handle(line("[MVP++] Boss has muted [MVP+] PolarBlunk for 1h"), now);
+        let actions = core.handle(discord("Alice", "hi"), now);
+        assert_eq!(
+            answers(actions),
+            [(expected, GUILD_CHANNEL); 2],
+            "{history}"
+        );
     }
 }
 

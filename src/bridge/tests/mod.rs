@@ -207,6 +207,16 @@ fn bot_access(mut access: BotAccess) -> Event {
     access_on(SERVER, access)
 }
 
+// The bot's access with these permissions in the guild channel.
+fn in_guild_channel(permissions: &[(ChannelPermission, bool)]) -> Event {
+    bot_access(BotAccess {
+        channel_permissions: (permissions.iter())
+            .map(|&(permission, granted)| ((GUILD_CHANNEL, permission), granted))
+            .collect(),
+        ..BotAccess::default()
+    })
+}
+
 fn unix_time(seconds: u64) -> SystemTime {
     std::time::UNIX_EPOCH + Duration::from_secs(seconds)
 }

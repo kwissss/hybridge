@@ -567,11 +567,7 @@ fn a_large_head_shows_only_where_the_bot_may_attach_files() {
     for (granted, head) in cases {
         let mut core = looked(look().with_card_head(HeadSize::Large));
         core.handle(
-            bot_access(BotAccess {
-                channel_permissions: [((GUILD_CHANNEL, ChannelPermission::AttachFiles), granted)]
-                    .into(),
-                ..BotAccess::default()
-            }),
+            in_guild_channel(&[(ChannelPermission::AttachFiles, granted)]),
             Instant::now(),
         );
         assert_eq!(

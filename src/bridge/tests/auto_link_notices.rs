@@ -205,21 +205,3 @@ fn a_refused_dm_whose_notice_reached_the_channel_sends_the_next_notice_to_the_ch
         Some((false, Some(MESSAGE_ID)))
     );
 }
-
-#[test]
-fn the_notice_goes_as_a_post_where_the_bot_lacks_read_message_history() {
-    let (mut core, now) = core_with_auto_link();
-    core.handle(
-        bot_access(BotAccess {
-            channel_permissions: [(
-                (GUILD_CHANNEL, ChannelPermission::ReadMessageHistory),
-                false,
-            )]
-            .into(),
-            ..BotAccess::default()
-        }),
-        now,
-    );
-    let actions = core.handle(discord("Alice", "hi"), now);
-    assert_eq!(notice_dm_and_message(&actions), Some((true, None)));
-}
