@@ -504,12 +504,14 @@ pub enum AccountState {
     OutsideGuild,
 }
 
-// Why the bridge stops: a signal, or the part of the bridge that stopped.
+// Why the bridge stops: a signal, the part of the bridge that stopped, or a stuck core.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum StopReason {
     Sigterm,
     Sigint,
     Core,
+    // The core finished no event for longer than the liveness probe allows.
+    CoreStalled,
     DiscordGateway,
     MinecraftThread,
     TokenRefresh,
@@ -527,6 +529,7 @@ impl StopReason {
             StopReason::Sigterm => "sigterm",
             StopReason::Sigint => "sigint",
             StopReason::Core => "core",
+            StopReason::CoreStalled => "core_stalled",
             StopReason::DiscordGateway => "discord_gateway",
             StopReason::MinecraftThread => "minecraft_thread",
             StopReason::TokenRefresh => "token_refresh",
