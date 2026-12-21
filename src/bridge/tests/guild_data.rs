@@ -5,6 +5,9 @@ use super::members_page::{
 use super::panel::member_press;
 use super::*;
 
+// Hypixel's answer about Notch, who is in no guild.
+const HYPIXEL_NO_GUILD: &str = include_str!("fixtures/hypixel_no_guild.json");
+
 #[test]
 fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
     let (mut core, later) = opened_with_key();
@@ -82,6 +85,61 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
          ⚫ Bob\n\
          ⚫ Steve · seen <t:1690000000:R>\n\
          -# The Hypixel API didn't answer, so the guild data is missing."
+    );
+}
+
+#[test]
+fn an_answer_without_a_guild_shows_the_game_data_with_its_own_note() {
+    let (mut core, later) = opened_with_key();
+    let answer = core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_NO_GUILD),
+        later + Duration::from_secs(2),
+    );
+    assert_eq!(
+        edited(&answer),
+        "## Member list\n3 members · 1 online now\n\
+         **Guild Master**\n\
+         🟢 TIDEWATERRRRRRRR\n\
+         **Member**\n\
+         ⚫ Bob\n\
+         ⚫ Steve · seen <t:1690000000:R>\n\
+         -# Hypixel shows the bridge account in no guild, so the guild data is missing."
+    );
+}
+
+#[test]
+fn a_body_that_does_not_parse_shows_that_the_api_did_not_answer() {
+    let (mut core, later) = opened_with_key();
+    let answer = core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), "<html>Bad Gateway</html>"),
+        later + Duration::from_secs(2),
+    );
+    let shown = edited(&answer);
+    assert!(
+        shown.ends_with("\n-# The Hypixel API didn't answer, so the guild data is missing."),
+        "{shown}"
+    );
+}
+
+#[test]
+fn an_opening_within_an_hour_uses_the_cached_answer_without_a_guild() {
+    let (mut core, later) = opened_with_key();
+    core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_NO_GUILD),
+        later,
+    );
+    guild_info_sent(&mut core, later);
+    let again = later + Duration::from_secs(59 * 60);
+    let opened = officer_opens(&mut core, again);
+    assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
+    sends_over_time(&mut core, opened, again);
+    let listed = feed(&mut core, steve_offline(), again + Duration::from_secs(6));
+    let shown = edited(&listed);
+    assert!(
+        shown.ends_with(
+            "\n-# Hypixel shows the bridge account in no guild, so the guild data is missing."
+        ),
+        "{shown}"
     );
 }
 

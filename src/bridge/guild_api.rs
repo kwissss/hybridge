@@ -46,13 +46,17 @@ pub struct ApiGuild {
     pub ranks: Vec<Rank>,
 }
 
-// None for an answer without a guild, such as for a player outside every guild.
-pub fn guild_of(body: &str) -> Option<ApiGuild> {
-    let json: Value = serde_json::from_str(body).ok()?;
+// Ok(None) for an answer without a guild, such as for a player outside every guild, and Err for
+// a body that is not an answer.
+pub fn guild_of(body: &str) -> Result<Option<ApiGuild>, ()> {
+    let json: Value = serde_json::from_str(body).map_err(|_| ())?;
     if json["success"] != Value::Bool(true) {
-        return None;
+        return Err(());
     }
-    let members = json["guild"]["members"].as_array()?;
+    if json["guild"].is_null() {
+        return Ok(None);
+    }
+    let members = json["guild"]["members"].as_array().ok_or(())?;
     let mut ranks: Vec<(u64, Rank)> = json["guild"]["ranks"]
         .as_array()
         .into_iter()
@@ -82,8 +86,8 @@ pub fn guild_of(body: &str) -> Option<ApiGuild> {
             ))
         })
         .collect();
-    Some(ApiGuild {
+    Ok(Some(ApiGuild {
         members,
         ranks: ranks.into_iter().map(|(_, rank)| rank).collect(),
-    })
+    }))
 }
