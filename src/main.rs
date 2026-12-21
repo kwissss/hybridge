@@ -51,6 +51,7 @@ async fn main() -> ExitCode {
         .expect("no other crypto provider is installed");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let stdout = tracing::subscriber::set_default(telemetry::stdout());
+    telemetry::log_panics();
     if !args.is_empty() {
         error!(
             ?args,
