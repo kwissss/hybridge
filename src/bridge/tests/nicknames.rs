@@ -332,3 +332,37 @@ fn a_rename_waits_for_the_bot_access() {
         [nickname(ALEX_MEMBER, Some("Alex"))]
     );
 }
+
+const BOT_ROLE: u64 = 20;
+const BESIDE_BOT: u64 = 21;
+
+// Discord refuses to rename a member whose highest role is at the bot's highest role's position
+// too, so a role beside the bot's holds each rename for a read of the roles.
+#[test]
+fn a_role_beside_the_bots_highest_role_holds_the_rename_for_a_read() {
+    let (mut core, now) = connected_core_with(nickname_settings(&[]));
+    core.handle(
+        bot_access(BotAccess {
+            manage_roles: true,
+            manage_nicknames: true,
+            top_role: 20,
+            role_positions: [(id(OTHER), 5), (id(BOT_ROLE), 20), (id(BESIDE_BOT), 20)].into(),
+            ..BotAccess::default()
+        }),
+        now,
+    );
+    assert_eq!(
+        read_members(&mut core, now),
+        [
+            nickname(STEVE_MEMBER, None),
+            read_roles(STEVE_MEMBER),
+            nickname(ALEX_MEMBER, None),
+            read_roles(ALEX_MEMBER),
+        ]
+    );
+    assert_eq!(core.handle(has_roles(ALEX_MEMBER, &[BESIDE_BOT]), now), []);
+    assert_eq!(
+        core.handle(has_roles(STEVE_MEMBER, &[OTHER]), now),
+        [nickname(STEVE_MEMBER, Some("Steve"))]
+    );
+}
