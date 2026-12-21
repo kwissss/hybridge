@@ -25,10 +25,10 @@ run = "cargo fmt --check"
 run = "cargo clippy --locked --all-targets -- -D warnings"
 
 [tasks.test]
-run = "cargo nextest run --locked"
+run = "cargo nextest run --locked --status-level fail --final-status-level fail"
 
 [tasks.deny]
-run = "cargo deny --locked check"
+run = "cargo deny --locked check --hide-inclusion-graph"
 
 [tasks.actionlint]
 run = "actionlint"
