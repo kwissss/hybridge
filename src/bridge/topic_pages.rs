@@ -12,15 +12,12 @@ const OPEN: &str = "Open";
 
 pub(super) static MEMBERS: Page = Page {
     summary: Some(Summary {
-        text: |core, level| {
+        text: |_, level| {
             let pages = match level {
                 Level::Admin => "Joining, bans, purge, ranks, roles",
                 _ => "Member list, joining, bans",
             };
-            format!(
-                "### {}\u{2002}Members\n{pages}",
-                core.mark(Mark::PageMembers)
-            )
+            format!("Members\n{pages}")
         },
         button: OPEN,
     }),
@@ -32,35 +29,27 @@ pub(super) static MEMBERS: Page = Page {
     ..Page::new(
         "members_topic",
         Level::Officer,
-        Blocks::Topic(|core| {
-            format!(
-                "## {}\u{2002}Members\nThe guild's members, and what they get on Discord.",
-                core.mark(Mark::PageMembers)
-            )
-        }),
+        Mark::PageMembers,
+        Blocks::Topic("Members\nThe guild's members, and what they get on Discord."),
     )
 };
 
 pub(super) static CHAT: Page = Page {
     summary: Some(Summary {
-        text: |core, level| {
+        text: |_, level| {
             let pages = match level {
                 Level::Admin => "Channels, messages, chat look, MOTD, news",
                 _ => "The guild's MOTD",
             };
-            format!("### {}\u{2002}Chat\n{pages}", core.mark(Mark::PageChat))
+            format!("Chat\n{pages}")
         },
         button: OPEN,
     }),
     ..Page::new(
         "chat_topic",
         Level::Officer,
-        Blocks::Topic(|core| {
-            format!(
-                "## {}\u{2002}Chat\nWhat goes between the game and Discord, and where.",
-                core.mark(Mark::PageChat)
-            )
-        }),
+        Mark::PageChat,
+        Blocks::Topic("Chat\nWhat goes between the game and Discord, and where."),
     )
 };
 
@@ -68,8 +57,7 @@ pub(super) static BRIDGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {}\u{2002}Bridge\nAccount: {} · API key: {}",
-                core.mark(Mark::PageBridge),
+                "Bridge\nAccount: {} · API key: {}",
                 core.account_name(),
                 core.key_status(),
             )
@@ -79,29 +67,21 @@ pub(super) static BRIDGE: Page = Page {
     ..Page::new(
         "bridge_topic",
         Level::Admin,
+        Mark::PageBridge,
         Blocks::Own(|core, panel, _| core.bridge_page(panel)),
     )
 };
 
 pub(super) static STAFF: Page = Page {
     summary: Some(Summary {
-        text: |core, _| {
-            format!(
-                "### {}\u{2002}Staff\nOfficer and admin roles, command permissions, and limits",
-                core.mark(Mark::PageStaff)
-            )
-        },
+        text: |_, _| "Staff\nOfficer and admin roles, command permissions, and limits".into(),
         button: OPEN,
     }),
     ..Page::new(
         "staff",
         Level::Admin,
-        Blocks::Topic(|core| {
-            format!(
-                "## {}\u{2002}Staff\nWho can moderate, and how much.",
-                core.mark(Mark::PageStaff)
-            )
-        }),
+        Mark::PageStaff,
+        Blocks::Topic("Staff\nWho can moderate, and how much."),
     )
 };
 
@@ -119,7 +99,8 @@ impl Core {
             .filter(|&sub| self.opens(sub, level, self.panel_roles(panel)))
             .filter_map(|sub| Some((sub, sub.page().summary.as_ref()?)))
             .map(|(sub, summary)| {
-                let mut text = (summary.text)(self, level);
+                let mut text =
+                    format!("### {}", self.page_title(sub, &(summary.text)(self, level)));
                 let closed = self.page_closed(sub);
                 if let Some(why) = closed {
                     text.push('\n');
@@ -134,6 +115,17 @@ impl Core {
                 }
             })
             .collect()
+    }
+
+    // The page's mark, then its title, as each section that opens the page and each topic page's
+    // heading start. A topic page's mark stands apart by an en space.
+    pub(super) fn page_title(&self, area: Area, title: &str) -> String {
+        let space = if area.parent() == Area::Overview {
+            '\u{2002}'
+        } else {
+            ' '
+        };
+        format!("{}{space}{title}", self.mark(area.page().mark))
     }
 
     // Why the page can't open now. Discord shows no tooltip on a disabled button, so its
@@ -170,8 +162,8 @@ impl Core {
         };
         let mut parts = Parts::from(vec![
             Block::Text(format!(
-                "## {}\u{2002}Bridge\n{account}",
-                self.mark(Mark::PageBridge)
+                "## {}\n{account}",
+                self.page_title(Area::BridgeTopic, "Bridge")
             )),
             Block::Divider { big: false },
             Block::Text(format!(

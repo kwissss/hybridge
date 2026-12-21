@@ -7,7 +7,7 @@ use super::components::Parts;
 use super::panel_view::PanelButton;
 use super::setting::{KEYS, Key};
 use super::{
-    Action, Core, PanelResponse, Rank, Recommended, access_page, auto_ranks_page, bans_page,
+    Action, Core, Mark, PanelResponse, Rank, Recommended, access_page, auto_ranks_page, bans_page,
     joining_page, link_members_page, members_page, motd_page, nicknames_page, panel_view,
     permissions_page, purge_page, role_sync_pages, settings_pages, topic_pages,
 };
@@ -17,6 +17,8 @@ use super::{
 pub(super) struct Page {
     pub(super) name: &'static str,
     pub(super) level: Level,
+    // The mark before the page's title in its section and, on a topic page, in its heading.
+    pub(super) mark: Mark,
     pub(super) summary: Option<Summary>,
     pub(super) blocks: Blocks,
     pub(super) opened: fn(&mut Core, NonZeroU64, Instant) -> Vec<Action>,
@@ -37,10 +39,11 @@ pub(super) struct Page {
 
 impl Page {
     // A page without a section on the page above it, controls of its own, or hooks.
-    pub(super) const fn new(name: &'static str, level: Level, blocks: Blocks) -> Page {
+    pub(super) const fn new(name: &'static str, level: Level, mark: Mark, blocks: Blocks) -> Page {
         Page {
             name,
             level,
+            mark,
             summary: None,
             blocks,
             opened: |_, _, _| Vec::new(),
@@ -58,11 +61,12 @@ pub(super) enum Blocks {
     // A heading over the page's settings, which the setting table draws.
     Settings(&'static str),
     // A heading over a section for each page below it that the member can open.
-    Topic(fn(&Core) -> String),
+    Topic(&'static str),
     Own(fn(&Core, NonZeroU64, Level) -> Parts<'_>),
 }
 
-// The page's section on the page above it, and the label of its button.
+// The page's section on the page above it: its text after the page mark, and the label of its
+// button.
 pub(super) struct Summary {
     pub(super) text: fn(&Core, Level) -> String,
     pub(super) button: &'static str,

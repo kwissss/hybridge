@@ -22,7 +22,7 @@ pub(super) static PAGE: Page = Page {
                 0 => "No player is banned".into(),
                 count => plural(count as u64, "banned player"),
             };
-            format!("### {} Bans\n{banned}", core.mark(Mark::PageBans))
+            format!("Bans\n{banned}")
         },
         button: "Edit",
     }),
@@ -36,6 +36,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "bans",
         Level::Officer,
+        Mark::PageBans,
         Blocks::Own(|core, panel, _| core.bans_page(panel)),
     )
 };

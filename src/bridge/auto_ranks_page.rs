@@ -20,8 +20,7 @@ pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "### {} Automatic ranks\nDaily promotions {}",
-                core.mark(Mark::PageAutoRanks),
+                "Automatic ranks\nDaily promotions {}",
                 core.shown(Key::AutoRanks)
             )
         },
@@ -35,6 +34,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "auto_ranks",
         Level::Admin,
+        Mark::PageAutoRanks,
         Blocks::Own(|core, panel, _| core.auto_ranks_page(panel)),
     )
 };

@@ -15,10 +15,7 @@ pub(super) static PAGE: Page = Page {
                 0 => "No role has permissions yet".into(),
                 count => format!("Set for {}", plural(count as u64, "role")),
             };
-            format!(
-                "### {} Command permissions\n{roles}",
-                core.mark(Mark::PagePermissions)
-            )
+            format!("Command permissions\n{roles}")
         },
         button: "Edit",
     }),
@@ -26,6 +23,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "permissions",
         Level::Admin,
+        Mark::PagePermissions,
         Blocks::Own(|core, panel, _| core.permissions_page(panel).into()),
     )
 };

@@ -159,3 +159,70 @@ fn each_section_that_opens_a_page_shows_the_pages_mark() {
         }
     }
 }
+
+#[test]
+fn every_section_that_opens_a_page_starts_with_that_pages_mark() {
+    let (mut core, now) = ranked_core_with(settings());
+    list_marks(&mut core, now);
+    let page_marks = [
+        ("members_topic", "page_members"),
+        ("chat_topic", "page_chat"),
+        ("staff", "page_staff"),
+        ("bridge_topic", "page_bridge"),
+        ("members", "page_member_list"),
+        ("link_members", "link"),
+        ("joining", "page_joining"),
+        ("bans", "page_bans"),
+        ("purge", "page_purge"),
+        ("auto_ranks", "page_auto_ranks"),
+        ("roles", "page_role_sync"),
+        ("rank_roles", "page_rank_roles"),
+        ("nicknames", "page_nicknames"),
+        ("access", "page_access"),
+        ("permissions", "page_permissions"),
+        ("limits", "page_limits"),
+        ("channels", "page_channels"),
+        ("messages", "page_messages"),
+        ("chat_look", "page_chat_look"),
+        ("notifications", "page_notifications"),
+        ("motd", "page_motd"),
+        ("news", "page_news"),
+    ];
+    let mut panels = vec![open(&mut core, now)];
+    for (page, _) in page_marks {
+        panels.push(
+            panel_of(&core.handle(panel_press(&format!("area:{page}"), &[], "b1"), now)).clone(),
+        );
+    }
+    let area_id = format!("cfg:{}:area:", super::panel::PANEL);
+    let mut opened = Vec::new();
+    for block in panels.iter().flat_map(|panel| &panel.blocks) {
+        let Block::Section { text, button } = block else {
+            continue;
+        };
+        let Some(page) = button.id.strip_prefix(&area_id) else {
+            continue;
+        };
+        let (_, mark) = page_marks
+            .iter()
+            .find(|(name, _)| *name == page)
+            .unwrap_or_else(|| panic!("no mark for {page}"));
+        let (_, id) = [&MARKS[..], &PAGE_MARKS]
+            .concat()
+            .into_iter()
+            .find(|(name, _)| name == mark)
+            .unwrap();
+        let title = text.strip_prefix("### ").unwrap_or(text);
+        assert!(
+            title.starts_with(&format!("<:{mark}:{id}>")),
+            "{page}\n{text}"
+        );
+        opened.push(page.to_string());
+    }
+    for (page, _) in page_marks {
+        assert!(
+            opened.iter().any(|name| name == page),
+            "no section opens {page}"
+        );
+    }
+}

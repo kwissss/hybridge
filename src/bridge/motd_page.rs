@@ -13,12 +13,7 @@ use super::{Core, FormField, Mark, MotdSchedule, PanelButton, PanelResponse};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
-        text: |core, _| {
-            format!(
-                "### {} MOTD\nThe guild's message of the day",
-                core.mark(Mark::PageMotd)
-            )
-        },
+        text: |_, _| "MOTD\nThe guild's message of the day".into(),
         button: "Edit",
     }),
     opened: |core, _, _| {
@@ -31,6 +26,7 @@ pub(super) static PAGE: Page = Page {
     ..Page::new(
         "motd",
         Level::Officer,
+        Mark::PageMotd,
         Blocks::Own(|core, panel, _| core.motd_page(panel).into()),
     )
 };
