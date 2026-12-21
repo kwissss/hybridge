@@ -375,7 +375,10 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_limits() {
         bot_access(BotAccess {
             icon: Some("https://cdn.discordapp.com/icons/40/a.png".into()),
             channels: closed.iter().map(|&channel| (channel, false)).collect(),
-            webhooks: closed.iter().map(|&channel| (channel, false)).collect(),
+            channel_permissions: closed
+                .iter()
+                .map(|&channel| ((channel, ChannelPermission::ManageWebhooks), false))
+                .collect(),
             ..BotAccess::default()
         }),
         now,

@@ -61,7 +61,7 @@ fn the_overview_names_the_features_that_lack_a_bot_permission() {
             role_positions: [(NonZeroU64::new(31).unwrap(), 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
             icon: None,
-            webhooks: HashMap::new(),
+            channel_permissions: HashMap::new(),
         }),
         now,
     );
@@ -88,7 +88,7 @@ fn the_overview_warns_about_a_join_role_above_the_bot_and_the_members_topic_show
             role_positions: [(join, 9)].into(),
             channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, true)].into(),
             icon: None,
-            webhooks: HashMap::new(),
+            channel_permissions: HashMap::new(),
         }),
         now,
     );

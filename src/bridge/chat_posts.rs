@@ -324,13 +324,15 @@ impl Core {
         let channel = line.channel;
         let alerted = self.chat_posts.refused(channel, now);
         self.chat_posts.refused.insert(channel, now);
-        line.look = line.look.instead_of_webhook();
+        line.look = self.postable_look(channel, line.look.instead_of_webhook());
+        let instead = line.look.shape.plural();
         let mut actions = vec![self.post_chat(line)];
         if !alerted {
             let text = format!(
                 "Hybridge needs the Manage Webhooks permission in <#{channel}> to post chat lines \
-                 as the player, so it posts them as embeds for now. Give the bot Manage Webhooks \
-                 in that channel, or pick another chat look on the Chat look page of /config."
+                 as the player, so it posts them as {instead} for now. Give the bot Manage \
+                 Webhooks in that channel, or pick another chat look on the Chat look page of \
+                 /config."
             );
             actions.push(Action::alert(AlertKind::WebhookRefused, alert(text, RED)));
         }

@@ -4,6 +4,7 @@ use std::time::Instant;
 use super::Core;
 use super::chat_authors::Author;
 use super::disabled::Feature;
+use super::discord_access::ChannelPermission;
 use super::setting::{Key, Settings};
 
 // How relayed lines from the game look in Discord.
@@ -104,6 +105,15 @@ impl Shape {
             _ => true,
         }
     }
+
+    // What the posts of this shape are, as an alert names them.
+    pub(super) fn plural(self) -> &'static str {
+        match self {
+            Shape::Card { .. } => "cards",
+            Shape::Embed { .. } => "embeds",
+            Shape::AsPlayer { .. } => "posts as the player",
+        }
+    }
 }
 
 impl Settings {
@@ -128,6 +138,17 @@ impl Look {
     pub(super) fn instead_of_webhook(self) -> Look {
         Look {
             shape: INSTEAD_OF_WEBHOOK,
+            ..self
+        }
+    }
+
+    fn as_card(self) -> Look {
+        let Shape::Embed { head, time } = self.shape else {
+            return self;
+        };
+        let head = if head { HeadSize::Small } else { HeadSize::Off };
+        Look {
+            shape: Shape::Card { head, time },
             ..self
         }
     }
@@ -183,10 +204,20 @@ impl Core {
             || !self.can_run(Feature::ChatLook)
             || lower.contains("discord")
             || lower.contains("clyde");
-        if look.as_player() && refused {
+        let look = if look.as_player() && refused {
             look.instead_of_webhook()
         } else {
             look
+        };
+        self.postable_look(channel, look)
+    }
+
+    // Discord refuses an embed from a bot without Embed Links in the channel, but not a card.
+    pub(super) fn postable_look(&self, channel: NonZeroU64, look: Look) -> Look {
+        if self.access().has_in(channel, ChannelPermission::EmbedLinks) {
+            look
+        } else {
+            look.as_card()
         }
     }
 }

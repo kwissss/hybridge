@@ -115,6 +115,7 @@ Waitlist is off until the bot can view and post in #channel.
 Role sync is off until the bot has Manage Roles.
 Nickname sync is off until the bot has Manage Nicknames.
 Posting as the player is off until the bot has Manage Webhooks in #channel.
+The embed look is off until the bot has Embed Links in #channel.
 Auto-accept is off until the bridge account's rank has Invite members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
 Waitlist is off until the bridge account's rank has Invite members. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.
 Automatic ranks are off until the bridge account's rank has Change ranks. The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it.

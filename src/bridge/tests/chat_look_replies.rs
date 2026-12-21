@@ -261,7 +261,7 @@ fn manage_webhooks(granted: bool) -> Event {
     bot_access(BotAccess {
         manage_roles: true,
         manage_nicknames: true,
-        webhooks: [(GUILD_CHANNEL, granted)].into(),
+        channel_permissions: [((GUILD_CHANNEL, ChannelPermission::ManageWebhooks), granted)].into(),
         ..BotAccess::default()
     })
 }
