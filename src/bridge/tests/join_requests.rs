@@ -256,7 +256,7 @@ pub(super) fn request_posted(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(posted(&post, Some(CARD)), now)
 }
 
-const CARD: MessageRef = MessageRef {
+pub(super) const CARD: MessageRef = MessageRef {
     channel: OFFICER_CHANNEL,
     message: NonZeroU64::new(70).unwrap(),
 };

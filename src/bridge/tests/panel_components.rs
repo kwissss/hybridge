@@ -11,6 +11,8 @@ fn id(n: u64) -> NonZeroU64 {
     NonZeroU64::new(n).unwrap()
 }
 
+const WAITLIST_CHANNEL: NonZeroU64 = NonZeroU64::new(46).unwrap();
+
 // The Discord server has an icon, which the overview shows in a thumbnail.
 fn with_icon(core: &mut Core, now: Instant) {
     core.handle(
@@ -155,7 +157,7 @@ fn configured() -> (Settings, Kept) {
         .with_rank_roles(rank_roles)
         .with_sync_nicknames(true)
         .with_auto_link(true)
-        .with_waitlist_channel(Some(id(46)))
+        .with_waitlist_channel(Some(WAITLIST_CHANNEL))
         .with_auto_accept(true)
         .with_welcome(true)
         .with_auto_ranks(true)
@@ -377,7 +379,7 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_limits() {
             channels: closed
                 .iter()
                 .map(|&channel| (channel, false))
-                .chain([(NonZeroU64::new(46).unwrap(), true)])
+                .chain([(WAITLIST_CHANNEL, true)])
                 .collect(),
             channel_permissions: closed
                 .iter()

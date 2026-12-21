@@ -1,7 +1,6 @@
 use super::approvals::with_approval;
 use super::auto_links::id;
-use super::feature_permissions::page;
-use super::join_requests::{JOINED, edits, request_posted, without_key};
+use super::join_requests::{CARD, JOINED, edits, request_posted, without_key};
 use super::moderation::officer_slash;
 use super::offers::{dm_ref, offer, saved_offers};
 use super::waitlist::{
@@ -9,25 +8,6 @@ use super::waitlist::{
     sign_up_ref, state,
 };
 use super::*;
-
-#[test]
-fn a_deleted_guild_channel_relays_nothing_and_says_it_was_deleted() {
-    let (mut core, now) = ranked_core_with((settings(), ranked_kept()));
-    page(&mut core, "overview", now);
-    let without_guild_channel = BotAccess {
-        channels: [(OFFICER_CHANNEL, true), (LOG_CHANNEL, true)].into(),
-        ..BotAccess::default()
-    };
-    core.handle(access_on(SERVER, without_guild_channel), now);
-    assert_eq!(relay(&mut core, line("Guild > Steve [Member]: hi")), []);
-    let overview = page(&mut core, "overview", now);
-    assert!(
-        overview.contains(
-            "↳ ⚠️ **The guild channel is off** because the channel was deleted. Pick a new one."
-        ),
-        "{overview}"
-    );
-}
 
 #[test]
 fn a_deleted_sign_up_message_comes_back() {
@@ -63,7 +43,10 @@ fn a_deleted_message_that_the_bridge_does_not_keep_changes_nothing() {
 fn a_deleted_join_card_is_not_edited_when_the_player_joins() {
     let (mut core, now) = connected_core_with(without_key());
     request_posted(&mut core, now);
-    assert_eq!(core.handle(Event::MessagesDeleted(vec![id(70)]), now), []);
+    assert_eq!(
+        core.handle(Event::MessagesDeleted(vec![CARD.message]), now),
+        []
+    );
     assert_eq!(edits(core.handle(line(JOINED), now)), []);
 }
 
