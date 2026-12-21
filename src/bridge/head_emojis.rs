@@ -258,20 +258,9 @@ impl Core {
     ) -> Vec<Action> {
         let mut out = Vec::new();
         let mut blocked = Vec::new();
-        for mut held in std::mem::take(&mut self.head_emojis.held) {
+        for held in std::mem::take(&mut self.head_emojis.held) {
             let late = stopping || now >= held.until;
-            if !blocked.contains(&held.place) {
-                if self.ready(&mut held.action, held.waits, late, now, &mut out) {
-                    out.push(held.action);
-                    continue;
-                }
-                if let Some(uuid) = self.blank_head_for(&held.action, held.waits) {
-                    out.push(self.post_blank(held.action, uuid));
-                    continue;
-                }
-            }
-            blocked.push(held.place);
-            self.head_emojis.held.push_back(held);
+            self.place_held(held, late, now, &mut blocked, &mut out);
         }
         for mut action in actions {
             let waits = card_of(&mut action).and_then(|card| card.waits.take());
@@ -281,25 +270,37 @@ impl Core {
                 out.push(action);
                 continue;
             };
-            if !blocked.contains(&place) {
-                if self.ready(&mut action, waits, stopping, now, &mut out) {
-                    out.push(action);
-                    continue;
-                }
-                if let Some(uuid) = self.blank_head_for(&action, waits) {
-                    out.push(self.post_blank(action, uuid));
-                    continue;
-                }
-            }
-            blocked.push(place);
-            self.head_emojis.held.push_back(Held {
+            let held = Held {
                 place,
                 action,
                 waits,
                 until: now + WAIT,
-            });
+            };
+            self.place_held(held, stopping, now, &mut blocked, &mut out);
         }
         out
+    }
+
+    fn place_held(
+        &mut self,
+        mut held: Held,
+        late: bool,
+        now: Instant,
+        blocked: &mut Vec<Place>,
+        out: &mut Vec<Action>,
+    ) {
+        if !blocked.contains(&held.place) {
+            if self.ready(&mut held.action, held.waits, late, now, out) {
+                out.push(held.action);
+                return;
+            }
+            let Some(action) = self.post_blank(held.action, held.waits, out) else {
+                return;
+            };
+            held.action = action;
+        }
+        blocked.push(held.place);
+        self.head_emojis.held.push_back(held);
     }
 
     // Places the head emoji in the action's card or leaves it out, and says whether the action

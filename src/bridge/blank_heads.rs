@@ -20,29 +20,18 @@ pub(super) struct BlankHeads {
 
 impl Core {
     // A card post to a channel whose head is uploading goes out at once with the blank mark, so
-    // the posts behind it do not wait. Without the blank mark, the post waits for its head.
-    pub(super) fn blank_head_for(
-        &self,
-        action: &Action,
+    // the posts behind it do not wait. Without the blank mark, the post waits for its head, and
+    // the action comes back. The edit needs the message ID, so the post becomes a tagged post.
+    pub(super) fn post_blank(
+        &mut self,
+        action: Action,
         waits: Option<HeadWait>,
-    ) -> Option<PlayerUuid> {
-        let Some(HeadWait::Emoji(uuid)) = waits else {
-            return None;
-        };
-        let card_post = matches!(
-            action,
-            Action::PostCard { .. }
-                | Action::PostChat(ChatPost {
-                    lines: RelayedLines::Card(_),
-                    ..
-                })
-        );
-        (card_post && !self.mark(Mark::Blank).is_empty()).then_some(uuid)
-    }
-
-    // The edit needs the message ID, so the post becomes a tagged post.
-    pub(super) fn post_blank(&mut self, action: Action, uuid: PlayerUuid) -> Action {
+        out: &mut Vec<Action>,
+    ) -> Option<Action> {
         let blank = self.mark(Mark::Blank);
+        let (Some(HeadWait::Emoji(uuid)), false) = (waits, blank.is_empty()) else {
+            return Some(action);
+        };
         let blanked = |mut card: Card| {
             let before = card.clone();
             put_head(&mut card, &blank);
@@ -67,10 +56,11 @@ impl Core {
                 };
                 (Post::Chat(post), before)
             }
-            other => return other,
+            other => return Some(other),
         };
         let owner = Owner::BlankHead(BlankPost { uuid, card });
-        self.posts.post(owner, post).1
+        out.push(self.posts.post(owner, post).1);
+        None
     }
 
     // The upload can answer before or after Discord names the message.
