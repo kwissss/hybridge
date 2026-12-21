@@ -9,12 +9,33 @@ use crate::bridge::{Ban, Recommended};
 fn the_microsoft_token_is_replaced_and_kept() {
     let folder = Folder::new("token");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.microsoft_token(), None);
+    assert_eq!(store.microsoft_token().unwrap(), None);
     store.save_microsoft_token("first");
     store.save_microsoft_token("second");
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.microsoft_token().as_deref(), Some("second"));
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("second"));
+}
+
+// A failed read that looked like no token would start a new login although a good token is
+// stored.
+#[test]
+fn a_failed_read_of_the_microsoft_token_is_no_missing_token() {
+    let folder = Folder::new("unreadable-token");
+    drop(Store::open(&folder.database()).unwrap());
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .execute_batch("DROP TABLE microsoft_token")
+        .unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()).unwrap().microsoft_token() else {
+        panic!("the Microsoft token read as missing");
+    };
+    assert_eq!(
+        err.to_string(),
+        "cannot read the Microsoft token from /config/hybridge.db: no such table: \
+         microsoft_token. Start again, or restore the file from a backup if the error stays"
+    );
 }
 
 #[test]
@@ -100,11 +121,14 @@ fn a_refreshed_token_replaces_only_the_token_it_came_from() {
     let store = Store::open(&folder.database()).unwrap();
     store.save_microsoft_token("old");
     store.replace_microsoft_token("old", "refreshed");
-    assert_eq!(store.microsoft_token().as_deref(), Some("refreshed"));
+    assert_eq!(
+        store.microsoft_token().unwrap().as_deref(),
+        Some("refreshed")
+    );
     // A /logout between the read and the refresh cleared the token.
     store.clear_microsoft_token();
     store.replace_microsoft_token("refreshed", "late");
-    assert_eq!(store.microsoft_token(), None);
+    assert_eq!(store.microsoft_token().unwrap(), None);
 }
 
 #[test]
