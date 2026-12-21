@@ -181,8 +181,10 @@ impl Store {
             .open(path)
             .map_err(OpenError::File)?;
         let mut connection = Connection::open(path)?;
-        migrate(&mut connection, path)?;
+        // A damaged file stops the start before a migration writes to it or copies it. A
+        // migration runs in a transaction, so it leaves a sound file sound.
         check(&connection)?;
+        migrate(&mut connection, path)?;
 
         Ok(Self {
             connection: Arc::new(Mutex::new(connection)),
