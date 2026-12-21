@@ -12,7 +12,7 @@ pub(super) const NO_LONGER_MANAGED: &str = "Role sync no longer manages this rol
 const LIMIT: usize = 512;
 const SEPARATOR: &str = "; ";
 
-pub(super) fn of_member(name: &ShownName, membership: Membership, rank: Option<&Rank>) -> String {
+pub(super) fn membership(name: &ShownName, membership: Membership, rank: Option<&Rank>) -> String {
     let plain = name.plain();
     match (membership, rank) {
         (Membership::In, Some(rank)) => format!("{plain} is {} in the guild", rank.as_str()),

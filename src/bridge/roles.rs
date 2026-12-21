@@ -242,7 +242,7 @@ impl Core {
         }
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
         let (nickname, read_roles) = self.link_rename(link);
-        let reason = sync_reasons::of_member(&self.link_name(link), membership, rank.as_ref());
+        let reason = sync_reasons::membership(&self.link_name(link), membership, rank.as_ref());
         let mut actions = vec![Action::SyncRoles {
             channel: None,
             member: link.discord,
