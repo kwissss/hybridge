@@ -2,7 +2,7 @@ use std::fs::OpenOptions;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, ErrorCode};
 
 use super::{DATABASE, MIGRATIONS};
 
@@ -113,7 +113,8 @@ fn back_up(connection: &Connection, path: &Path, version: usize) -> Result<(), O
 
 // integrity_check, unlike quick_check, also finds an index whose entries no longer match its
 // table, and a broken UNIQUE constraint. It takes milliseconds at the size of this database. It
-// lists the damage it finds, or fails when the damage stops it.
+// lists the damage it finds, or fails when the damage stops it. Another error, such as a file
+// that is no database or a lock past the busy timeout, says nothing about damage.
 pub(super) fn check(connection: &Connection) -> Result<(), OpenError> {
     let found = connection
         .prepare("PRAGMA integrity_check")
@@ -122,7 +123,10 @@ pub(super) fn check(connection: &Connection) -> Result<(), OpenError> {
                 .query_map([], |row| row.get(0))?
                 .collect::<rusqlite::Result<Vec<String>>>()
         })
-        .map_err(|err| OpenError::Damaged(err.to_string()))?;
+        .map_err(|err| match err.sqlite_error_code() {
+            Some(ErrorCode::DatabaseCorrupt) => OpenError::Damaged(err.to_string()),
+            _ => OpenError::Sqlite(err),
+        })?;
     if found == ["ok"] {
         return Ok(());
     }

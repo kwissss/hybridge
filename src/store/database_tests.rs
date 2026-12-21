@@ -313,6 +313,21 @@ fn a_damaged_database_stops_the_start() {
     );
 }
 
+// The integrity check runs first, so its SQLite error must not read as damage.
+#[test]
+fn a_file_that_is_no_database_cannot_open() {
+    let folder = Folder::new("no-database");
+    std::fs::write(folder.database(), "not a database ".repeat(100)).unwrap();
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a file that is no database opened");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert_eq!(
+        err.to_string(),
+        "cannot open /config/hybridge.db: file is not a database"
+    );
+}
+
 // Every page stays whole and in use, which quick_check accepts: only the index content no
 // longer matches its table.
 #[test]
