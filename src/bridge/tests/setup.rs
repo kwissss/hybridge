@@ -466,7 +466,12 @@ fn the_status_card_names_the_current_problems() {
     let now = Instant::now();
     core.handle(
         bot_access(BotAccess {
-            channels: [(GUILD_CHANNEL, true), (OFFICER_CHANNEL, false)].into(),
+            channels: [
+                (GUILD_CHANNEL, true),
+                (OFFICER_CHANNEL, false),
+                (NonZeroU64::new(555).unwrap(), true),
+            ]
+            .into(),
             ..BotAccess::default()
         }),
         now,

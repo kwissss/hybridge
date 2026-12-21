@@ -294,6 +294,9 @@ impl Core {
 
     fn disabled_until(&self, row: &Row) -> Option<String> {
         match &row.need {
+            Need::Post(Some(channel)) if self.access().deleted(*channel) => {
+                Some("because the channel was deleted. Pick a new one.".into())
+            }
             Need::Post(channel) => {
                 channel.map(|channel| format!("until the bot can view and post in <#{channel}>."))
             }

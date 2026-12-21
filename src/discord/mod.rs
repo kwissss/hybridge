@@ -55,7 +55,8 @@ pub async fn run_gateway(
         .resource_types(panel::CACHED)
         .build();
     // Discord sends MEMBER_UPDATE for the bot's own member without the GUILD_MEMBERS intent.
-    // It and GUILD_UPDATE keep the cache behind the bot's access current.
+    // It, GUILD_UPDATE, and the thread events keep the cache behind the bot's access current, so
+    // a thread that is a bridge channel does not count as deleted.
     let wanted = EventTypeFlags::READY
         | EventTypeFlags::RESUMED
         | EventTypeFlags::MESSAGE_CREATE
@@ -66,6 +67,10 @@ pub async fn run_gateway(
         | EventTypeFlags::CHANNEL_CREATE
         | EventTypeFlags::CHANNEL_UPDATE
         | EventTypeFlags::CHANNEL_DELETE
+        | EventTypeFlags::THREAD_CREATE
+        | EventTypeFlags::THREAD_UPDATE
+        | EventTypeFlags::THREAD_DELETE
+        | EventTypeFlags::THREAD_LIST_SYNC
         | EventTypeFlags::ROLE_CREATE
         | EventTypeFlags::ROLE_UPDATE
         | EventTypeFlags::ROLE_DELETE
@@ -214,6 +219,10 @@ fn access_changed(event: &GatewayEvent, bot: Id<UserMarker>) -> Option<Id<GuildM
         GatewayEvent::ChannelCreate(channel) => channel.guild_id,
         GatewayEvent::ChannelUpdate(channel) => channel.guild_id,
         GatewayEvent::ChannelDelete(channel) => channel.guild_id,
+        GatewayEvent::ThreadCreate(thread) => thread.guild_id,
+        GatewayEvent::ThreadUpdate(thread) => thread.guild_id,
+        GatewayEvent::ThreadDelete(thread) => Some(thread.guild_id),
+        GatewayEvent::ThreadListSync(sync) => Some(sync.guild_id),
         GatewayEvent::RoleCreate(role) => Some(role.guild_id),
         GatewayEvent::RoleUpdate(role) => Some(role.guild_id),
         GatewayEvent::RoleDelete(role) => Some(role.guild_id),
