@@ -170,7 +170,13 @@ impl Core {
     // A join role goes to a member in the guild only once, and leaves with them.
     fn link_sync(&mut self, link: &Link, dropped: &[NonZeroU64]) -> Vec<Action> {
         let roles = self.can_run(Feature::RoleSync);
-        let dropped = if roles { dropped } else { &[] };
+        let dropped: Vec<NonZeroU64> = match roles {
+            // Discord refuses a role at or above the bot's.
+            true => (dropped.iter().copied())
+                .filter(|role| !self.access().above_bot(&[*role]))
+                .collect(),
+            false => Vec::new(),
+        };
         if !self.settings.role_sync_on() {
             return (!dropped.is_empty())
                 .then(|| Action::SyncRoles {
