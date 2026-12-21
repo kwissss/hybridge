@@ -172,7 +172,7 @@ impl Core {
             let mut days = Vec::new();
             for (uuid, member) in &guild.members {
                 actions.extend(self.joined_on(*uuid, member.joined));
-                actions.extend(self.find_name(*uuid, now));
+                self.find_name(*uuid);
                 days.extend(member.days.iter().map(|(day, experience)| ExperienceDay {
                     uuid: *uuid,
                     day: day.clone(),

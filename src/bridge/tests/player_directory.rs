@@ -245,10 +245,7 @@ fn uuid_of_name(name: &str) -> Fetch {
 #[test]
 fn chat_authors_go_before_the_member_list_s_lookups_in_the_order_they_wrote() {
     let (mut core, listed, found) = unknown_members_listed();
-    let first: Vec<Fetch> = ["member000", "member001", "member002", "member003"]
-        .map(uuid_of_name)
-        .into();
-    assert_eq!(found, first);
+    assert_eq!(found.len(), 4, "{found:?}");
     let steve = core.handle(chat_from("Steve"), listed);
     assert_eq!(fetches(&steve), [&uuid_of_name("steve")]);
     for player in ["Alex", "Bob"] {
@@ -261,8 +258,8 @@ fn chat_authors_go_before_the_member_list_s_lookups_in_the_order_they_wrote() {
         [
             &uuid_of_name("alex"),
             &uuid_of_name("bob"),
-            &uuid_of_name("member004"),
-            &uuid_of_name("member005"),
+            &Fetch::UuidsOfNames(names_of(40..50)),
+            &Fetch::UuidsOfNames(names_of(50..60)),
         ]
     );
 }
@@ -278,10 +275,14 @@ fn a_chat_author_whose_name_waits_in_the_member_list_s_lookups_goes_first_once()
         let actions = core.handle(Event::Tick, at);
         let found = fetches(&actions);
         assert!(found.len() <= 4, "{found:?}");
-        sent.extend(found.into_iter().cloned());
+        sent.extend(found.into_iter().flat_map(|fetch| match fetch {
+            Fetch::UuidsOfNames(names) => names.clone(),
+            other => panic!("{other:?}"),
+        }));
     }
-    assert_eq!(sent.len(), 120, "{sent:?}");
-    assert!(!sent.contains(&uuid_of_name("member100")), "{sent:?}");
+    // The first 40 went out with the list.
+    assert_eq!(sent.len(), 84, "{sent:?}");
+    assert!(!sent.iter().any(|name| name == "member100"), "{sent:?}");
 }
 
 #[test]
@@ -421,4 +422,86 @@ fn a_stale_name_that_nothing_shows_goes_at_the_start() {
         removed: vec![BOB],
     }));
     assert!(started.contains(&saved), "{started:?}");
+}
+
+fn names_of(range: std::ops::Range<usize>) -> Vec<String> {
+    range.map(|index| format!("member{index:03}")).collect()
+}
+
+fn written_names(actions: &[Action]) -> Vec<&str> {
+    let mut names: Vec<&str> = (actions.iter())
+        .filter_map(|action| match action {
+            Action::Save(Part::PlayerNames(changes)) => Some(&changes.written),
+            _ => None,
+        })
+        .flatten()
+        .map(|answer| answer.name.as_str())
+        .collect();
+    names.sort_unstable();
+    names
+}
+
+// Mojang's bulk answer leaves out a name that no player has, and its order is not the order of
+// the request, as a live request on 2026-12-21 showed.
+#[test]
+fn the_member_list_s_names_go_to_mojang_ten_to_a_request_and_a_name_left_out_has_no_player() {
+    let (mut core, listed, found) = unknown_members_listed();
+    let requests: Vec<Fetch> = [0..10, 10..20, 20..30, 30..40]
+        .map(|range| Fetch::UuidsOfNames(names_of(range)))
+        .into();
+    assert_eq!(found, requests);
+    let ban = officer_slash("ban", &["Member005", "spam"], "t1");
+    assert_eq!(fetches(&core.handle(ban, listed)), Vec::<&Fetch>::new());
+    let body = r#"[ {
+  "id" : "00000000000000000000000000000009",
+  "name" : "Member009"
+}, {
+  "id" : "00000000000000000000000000000000",
+  "name" : "Member000"
+}, {
+  "id" : "00000000000000000000000000000001",
+  "name" : "Member001"
+}, {
+  "id" : "00000000000000000000000000000002",
+  "name" : "Member002"
+}, {
+  "id" : "00000000000000000000000000000003",
+  "name" : "Member003"
+}, {
+  "id" : "00000000000000000000000000000004",
+  "name" : "Member004"
+}, {
+  "id" : "00000000000000000000000000000006",
+  "name" : "Member006"
+}, {
+  "id" : "00000000000000000000000000000007",
+  "name" : "Member007"
+}, {
+  "id" : "00000000000000000000000000000008",
+  "name" : "Member008"
+} ]"#;
+    let answered = core.handle(fetched(requests[0].clone(), body), listed);
+    assert_eq!(
+        written_names(&answered),
+        [
+            "Member000",
+            "Member001",
+            "Member002",
+            "Member003",
+            "Member004",
+            "Member006",
+            "Member007",
+            "Member008",
+            "Member009"
+        ]
+    );
+    assert!(
+        answered.contains(&super::moderation::result(
+            super::moderation::slash_interaction("t1"),
+            "Ban",
+            "No player is named Member005.",
+            RED
+        )),
+        "{answered:?}"
+    );
 }

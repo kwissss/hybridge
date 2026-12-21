@@ -184,7 +184,10 @@ fn online_dots_in_the_member_list_set_the_last_seen_times_in_one_save() {
     let actions = feed(&mut core, list, later);
     // The online dots wait for the names that the directory does not know.
     assert!(
-        actions.contains(&Action::Fetch(Fetch::UuidOfName("bob".into()))),
+        actions.contains(&Action::Fetch(Fetch::UuidsOfNames(vec![
+            "bob".into(),
+            "steve".into()
+        ]))),
         "{actions:?}"
     );
     assert_eq!(last_seen_saves(actions), []);

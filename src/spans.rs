@@ -230,6 +230,7 @@ fn action_span(action: &Action) -> Option<Span> {
 fn fetch_fields(fetch: &Fetch) -> Fields {
     let (kind, player) = match fetch {
         Fetch::UuidOfName(_) => ("uuid_of_name", None),
+        Fetch::UuidsOfNames(_) => ("uuids_of_names", None),
         Fetch::NameOfUuid(uuid) => ("name_of_uuid", Some(uuid)),
         Fetch::Profiles(uuid) => ("profiles", Some(uuid)),
         Fetch::Player(uuid) => ("player", Some(uuid)),
