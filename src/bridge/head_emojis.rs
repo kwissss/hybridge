@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::blank_marks::BlankMarked;
+use super::emoji_slots::Room;
 use super::head_names::{HeadName, emoji_name, head_of};
 use super::{
     Action, Art, Card, CardHead, ChatPost, Core, Part, PlayerUuid, Post, RelayedLines, Response,
@@ -402,9 +403,13 @@ impl Core {
             return Ready::Without;
         }
         if !listed.uploading.contains(&uuid) {
-            let Some(replaces) = listed.room().replaces() else {
-                listed.failed.insert(uuid);
-                return Ready::Without;
+            let replaces = match listed.room() {
+                Room::Free => None,
+                Room::Replacing(head) => Some(head),
+                Room::Full => {
+                    listed.failed.insert(uuid);
+                    return Ready::Without;
+                }
             };
             listed.uploading.insert(uuid);
             out.push(Action::UploadHeadEmoji {

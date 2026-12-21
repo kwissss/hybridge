@@ -16,17 +16,6 @@ pub(super) enum Room {
     Full,
 }
 
-impl Room {
-    // The emoji that an upload here replaces, if any, or None when the app is full.
-    pub(super) fn replaces(self) -> Option<Option<NonZeroU64>> {
-        match self {
-            Room::Free => Some(None),
-            Room::Replacing(head) => Some(Some(head)),
-            Room::Full => None,
-        }
-    }
-}
-
 // The places of the app's emojis, which the heads and the marks share.
 impl Core {
     // A mark of other art goes before the built art takes its name, so it frees its own place.
