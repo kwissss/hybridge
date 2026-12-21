@@ -159,8 +159,11 @@ impl Core {
         run.current = None;
         if !std::mem::take(&mut run.stale) {
             match outcome {
+                // The Nicknames page lists the members whom Discord refused to rename. The roles
+                // go before the rename, so a role sync counts the member as synced, and a
+                // nickname sync leaves them out of its count.
                 SyncOutcome::Done => run.done += 1,
-                // The Nicknames page lists the members whom Discord refused to rename.
+                SyncOutcome::NicknameRefused if run.kind == RunKind::Roles => run.done += 1,
                 SyncOutcome::NicknameRefused => run.total -= 1,
                 failed => run.failed.push((member, failed)),
             }
