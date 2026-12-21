@@ -5,6 +5,7 @@ use super::answer_style::plural;
 use super::cards::{GREEN, YELLOW};
 use super::panel_pages::{Answer, Area};
 use super::panel_view::{Block, Style, page_button};
+use super::sync_reasons;
 use super::{Action, Card, Core, SyncOutcome};
 
 // A summary names at most this many members for each reason, so it fits in a card.
@@ -129,15 +130,19 @@ impl Core {
         };
         match kind {
             RunKind::Roles => self.sync_links(&[link], dropped),
-            RunKind::Nicknames => vec![Action::SyncRoles {
-                channel: None,
-                member,
-                add: Vec::new(),
-                remove: Vec::new(),
-                nickname: Some(self.link_name(&link).plain().to_string()),
-                roles_out_of_reach: Vec::new(),
-                in_run: false,
-            }],
+            RunKind::Nicknames => {
+                let name = self.link_name(&link);
+                vec![Action::SyncRoles {
+                    channel: None,
+                    member,
+                    add: Vec::new(),
+                    remove: Vec::new(),
+                    nickname: Some(name.plain().to_string()),
+                    roles_out_of_reach: Vec::new(),
+                    in_run: false,
+                    reason: sync_reasons::linked(&name),
+                }]
+            }
         }
     }
 
@@ -191,7 +196,7 @@ impl Core {
             waiting.members.extend(
                 not_reached
                     .into_iter()
-                    .map(|member| (member, dropped.clone())),
+                    .map(|member| (member, dropped.clone(), None)),
             );
             return vec![self.save_waiting_removals()];
         }

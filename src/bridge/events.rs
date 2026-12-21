@@ -50,8 +50,14 @@ pub enum Event {
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
-    // Discord took neither the DM nor the reply in the channel, for the notice about this link.
-    DirectMessageFailed(Link),
+    // Discord did not take the DM of the notice about this link. `refused` says that Discord
+    // refused it, so the member takes no DMs from the bot, and `in_channel` that the notice went
+    // to the channel instead.
+    DirectMessageFailed {
+        link: Link,
+        refused: bool,
+        in_channel: bool,
+    },
     // The answer to a search for the Discord member with this username.
     MemberFound {
         username: String,
@@ -384,14 +390,15 @@ pub enum Action {
     // A part of the kept state changed, so the store gets all of it.
     Save(Part),
     // The notice about an auto-link: a DM in the panel layout that makes no sound, with a line
-    // under the box. Without DMs from the bot, the member gets the box as a reply to their
-    // message, which everyone in the channel sees.
+    // under the box. Without DMs from the bot, or without `dm`, the member gets the box in the
+    // channel, which everyone there sees: as a reply to `message`, or else as a post.
     LinkNotice {
         link: Link,
         panel: Panel,
         below: Option<String>,
+        dm: bool,
         channel: NonZeroU64,
-        message: NonZeroU64,
+        message: Option<NonZeroU64>,
     },
     // Looks for the Discord member with this username. The guild channel finds the server.
     FindMember {
@@ -400,7 +407,8 @@ pub enum Action {
     },
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
     // unless the member has a role in `roles_out_of_reach`. The guild channel finds the Discord server.
-    // In a sync run, Event::MemberSynced answers.
+    // In a sync run, Event::MemberSynced answers. Discord's audit log shows `reason` beside
+    // each change.
     SyncRoles {
         channel: Option<NonZeroU64>,
         member: NonZeroU64,
@@ -409,6 +417,7 @@ pub enum Action {
         nickname: Option<String>,
         roles_out_of_reach: Vec<NonZeroU64>,
         in_run: bool,
+        reason: String,
     },
     // Reads the names and roles of these members on the Discord server, after the role syncs
     // before it. Event::Nicknames answers. The guild channel finds the Discord server.

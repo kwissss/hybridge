@@ -6,19 +6,21 @@ use std::sync::atomic::Ordering::Relaxed;
 
 use tokio::sync::Mutex;
 use twilight_http::Client;
-use twilight_http::error::{Error, ErrorType};
+use twilight_http::error::Error;
+use twilight_http::request::AuditLogReason;
 use twilight_model::channel::message::component::Component;
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
-use super::http::send;
+use super::http::{send, status};
 use super::retries::retried;
 use crate::bridge::AsPlayer;
 use crate::telemetry;
 
 // Discord refuses a webhook name with "discord" in it.
 const NAME: &str = "Hybridge";
+const REASON: &str = "Posts chat as the player";
 
 pub enum Sent {
     Posted(NonZeroU64),
@@ -42,13 +44,6 @@ pub struct Webhooks {
     client: Arc<Client>,
     // The lock also keeps two posts from making two webhooks in one channel.
     known: Mutex<HashMap<NonZeroU64, Webhook>>,
-}
-
-fn status(err: &Error) -> Option<u16> {
-    match err.kind() {
-        ErrorType::Response { status, .. } => Some(status.get()),
-        _ => None,
-    }
 }
 
 impl Webhooks {
@@ -153,7 +148,8 @@ impl Webhooks {
         if let Some(webhook) = owned {
             return Ok(webhook);
         }
-        let created = send(&self.client, self.client.create_webhook(channel, NAME)).await?;
+        let create = self.client.create_webhook(channel, NAME).reason(REASON);
+        let created = send(&self.client, create).await?;
         let created = created.model().await?;
         let token = created.token.ok_or("the new webhook has no token")?;
         Ok((created.id, token))

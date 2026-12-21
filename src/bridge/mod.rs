@@ -119,6 +119,7 @@ mod shown_guild;
 mod shown_name;
 mod stops;
 mod suggestions;
+mod sync_reasons;
 mod sync_runs;
 mod to_discord;
 mod to_game;
@@ -126,6 +127,7 @@ mod topic_pages;
 mod trace_note;
 mod unhandled;
 mod waitlist;
+mod within_access;
 mod writes;
 
 use std::collections::HashMap;
@@ -483,6 +485,7 @@ impl Core {
         let mut actions = self.queue_role_jobs(actions);
         self.address(&mut actions, now);
         let mut actions = self.place_head_emojis(actions, stopping, now);
+        actions = self.within_access(actions);
         routes::answer_unanswered(&mut actions, pressed);
         (actions, std::mem::take(&mut self.trace))
     }
@@ -507,7 +510,9 @@ impl Core {
                 | Action::ReadNicknames { channel, .. }
                 | Action::ReadServerMembers { channel }
                 | Action::FindMember { channel, .. } => {
-                    *channel = self.settings.guild_channel();
+                    // Discord refuses to show a deleted channel, so the adapter gets none.
+                    let guild = self.settings.guild_channel();
+                    *channel = guild.filter(|&guild| !self.access().deleted(guild));
                 }
                 _ => {}
             }

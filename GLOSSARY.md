@@ -13,7 +13,7 @@ The Discord community that the guild uses. It contains the channels that the bri
 _Avoid_: Guild, Discord guild
 
 **Bot access**:
-What the bot may do on the bridge's Discord server: the channels where it can view and post, Manage Roles, Manage Nicknames, Manage Webhooks and Embed Links in each bridge channel, and the synced roles above the bot's role. The Discord adapter sends the access of a server after each change there. The access of another server changes nothing. Until the adapter tells, everything counts as allowed. After that, a channel that the access does not list was deleted.
+What the bot may do on the bridge's Discord server: the channels where it can view and post, Manage Roles and Manage Nicknames, the permissions in each bridge channel that `ChannelPermission` lists (Manage Webhooks, Embed Links, Add Reactions, Read Message History, and Attach Files), and the synced roles above the bot's role. The Discord adapter sends the access of a server after each change there. The access of another server changes nothing. Until the adapter tells, everything counts as allowed. After that, a channel that the access does not list was deleted.
 _Avoid_: Bot permissions
 
 **Bot reach**:
@@ -342,6 +342,10 @@ _Avoid_: Completion, hint
 **Audit entry**:
 A record in Discord of one moderation command: who ran it, what it did, and how Hypixel replied. It has a title, such as "Member kicked", labeled facts, such as the player, who ran it, and the reason, and a footer with the player's UUID and the time, beside the player's head. A setting change on the panel has an audit entry too, beside the avatar of the admin who changed it. An audit entry has no buttons.
 _Avoid_: Mod log, action log
+
+**Audit log reason**:
+The short plain text that Discord's own audit log shows beside a change that the bot made on the Discord server, such as a synced role or nickname, or a new webhook. The core picks the reason of each role sync, such as "Steve is Officer in the guild" or "Unlinked from Steve". A sync that joins a waiting sync of the same member adds its reason after the earlier ones, and the earliest give way to stay within the 512 characters that Discord takes. It is not an audit entry, which the bridge posts itself.
+_Avoid_: Audit entry, for this text
 
 **Join request**:
 A player's request to join the guild, which an officer accepts in the game or on Discord.

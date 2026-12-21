@@ -12,7 +12,7 @@ use crate::bridge::{
     PanelResponse, Post, Relayed, RelayedLines, Response, ServerMemberRead, Side,
 };
 use crate::discord::members::MemberFinder;
-use crate::discord::panel::PanelPoster;
+use crate::discord::panel::{Dm, PanelPoster};
 use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
 use crate::heads::Head;
@@ -335,18 +335,37 @@ impl Effects {
                 link,
                 panel,
                 below,
+                dm,
                 channel,
                 message,
             } => {
-                let failed = Event::DirectMessageFailed(link.clone());
+                let failed = Event::DirectMessageFailed {
+                    link: link.clone(),
+                    refused: false,
+                    in_channel: false,
+                };
                 let owed = Owed::new(self.priority.clone(), failed);
                 let panel_poster = self.panel_poster.clone();
                 self.queue(async move {
-                    let sent = panel_poster
-                        .direct_message(link.discord, &panel, below.as_deref())
-                        .await;
-                    let failed = !sent && !panel_poster.reply(channel, message, &panel).await;
-                    owed.pay(failed.then_some(Event::DirectMessageFailed(link)));
+                    let mut refused = false;
+                    if dm {
+                        let to = link.discord;
+                        match panel_poster
+                            .direct_message(to, &panel, below.as_deref())
+                            .await
+                        {
+                            Dm::Sent => return owed.pay(None),
+                            Dm::Refused => refused = true,
+                            Dm::Failed => {}
+                        }
+                    }
+                    let in_channel = panel_poster.reply(channel, message, &panel).await;
+                    let failed = Event::DirectMessageFailed {
+                        link,
+                        refused,
+                        in_channel,
+                    };
+                    owed.pay((refused || !in_channel).then_some(failed));
                 })
                 .await;
             }
@@ -377,6 +396,7 @@ impl Effects {
                 nickname,
                 roles_out_of_reach,
                 in_run,
+                reason,
             } => {
                 let job = RoleJob::Sync {
                     channel,
@@ -386,6 +406,7 @@ impl Effects {
                     nickname,
                     roles_out_of_reach,
                     in_run,
+                    reason,
                 };
                 self.role_job(job);
             }

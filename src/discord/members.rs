@@ -2,10 +2,9 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use twilight_http::Client;
-use twilight_http::error::ErrorType;
 
 use super::avatar;
-use super::http::send;
+use super::http::{send, status};
 use super::role_sync::{CallError, ServerCache};
 use crate::bridge::{MemberSearch, ServerMember, ServerMemberRead};
 use crate::telemetry;
@@ -64,38 +63,39 @@ impl MemberFinder {
     // Discord lists the members by ID, a page at a time, and only for a bot with the Server
     // Members intent.
     pub async fn read_all(&self, channel: Option<NonZeroU64>) -> ServerMemberRead {
-        let read = async {
-            let server = self.servers.of(&self.client, channel).await?;
-            let mut found = Vec::new();
-            let mut after = None;
-            loop {
-                let mut request = self.client.guild_members(server).limit(PAGE);
-                if let Some(after) = after {
-                    request = request.after(after);
-                }
-                let page = match send(&self.client, request).await {
-                    Err(err) if matches!(err.kind(), ErrorType::Response { status, .. } if status.get() == 403) => {
-                        return Ok(None);
+        let read =
+            async {
+                let server = self.servers.of(&self.client, channel).await?;
+                let mut found = Vec::new();
+                let mut after = None;
+                loop {
+                    let mut request = self.client.guild_members(server).limit(PAGE);
+                    if let Some(after) = after {
+                        request = request.after(after);
                     }
-                    response => response?.models().await?,
-                };
-                let full = page.len() == usize::from(PAGE);
-                after = page.last().map(|member| member.user.id);
-                found.extend(page.into_iter().filter(|member| !member.user.bot).map(|member| {
-                    ServerMember {
-                        discord: member.user.id.into_nonzero(),
-                        avatar: avatar(&member.user),
-                        username: member.user.name,
-                        display_name: member.user.global_name,
-                        nickname: member.nick,
+                    let page = match send(&self.client, request).await {
+                        Err(err) if status(&err) == Some(403) => {
+                            return Ok(None);
+                        }
+                        response => response?.models().await?,
+                    };
+                    let full = page.len() == usize::from(PAGE);
+                    after = page.last().map(|member| member.user.id);
+                    found.extend(page.into_iter().filter(|member| !member.user.bot).map(
+                        |member| ServerMember {
+                            discord: member.user.id.into_nonzero(),
+                            avatar: avatar(&member.user),
+                            username: member.user.name,
+                            display_name: member.user.global_name,
+                            nickname: member.nick,
+                        },
+                    ));
+                    if !full {
+                        return Ok::<_, CallError>(Some(found));
                     }
-                }));
-                if !full {
-                    return Ok::<_, CallError>(Some(found));
                 }
             }
-        }
-        .await;
+            .await;
         match read {
             Ok(Some(found)) => ServerMemberRead::Members(found),
             Ok(None) => {

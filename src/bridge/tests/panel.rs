@@ -425,6 +425,7 @@ fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
             nickname: None,
             roles_out_of_reach: Vec::new(),
             in_run: true,
+            reason: "Linked to 8667ba71b85a4004af54457a9734eed7 in Minecraft".into(),
         }),
         "{actions:?}"
     );

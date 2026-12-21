@@ -112,8 +112,8 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
     let waiting = WaitingRemovals {
         dropped: vec![member(2), member(1)],
         members: vec![
-            (member(2), vec![member(2), member(1)]),
-            (member(1), vec![member(1)]),
+            (member(2), vec![member(2), member(1)], Some(uuid(2))),
+            (member(1), vec![member(1)], None),
         ],
     };
     let rules: Vec<RankRule> = ["Member", "Elite"]

@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use super::http::send;
+use super::http::{send, status};
 use crate::bridge::{Event, MemberRoles, NamedMember, NicknameRead, ROLE_QUEUE, SyncOutcome};
 use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::{Mutex, mpsc};
@@ -10,6 +10,7 @@ use tracing::{Instrument, info};
 use twilight_http::Client;
 use twilight_http::api_error::{ApiError, GeneralApiError};
 use twilight_http::error::{Error, ErrorType};
+use twilight_http::request::AuditLogReason;
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 
@@ -36,6 +37,7 @@ impl RoleSyncer {
         add: &[NonZeroU64],
         remove: &[NonZeroU64],
         rename: Option<(&str, &[NonZeroU64])>,
+        reason: &str,
     ) -> SyncOutcome {
         if add.is_empty() && remove.is_empty() && rename.is_none() {
             return SyncOutcome::Done;
@@ -72,7 +74,8 @@ impl RoleSyncer {
             let result = send(
                 &self.client,
                 self.client
-                    .add_guild_member_role(server, user, Id::from(role)),
+                    .add_guild_member_role(server, user, Id::from(role))
+                    .reason(reason),
             )
             .await;
             if let Err(err) = result {
@@ -87,7 +90,8 @@ impl RoleSyncer {
             let result = send(
                 &self.client,
                 self.client
-                    .remove_guild_member_role(server, user, Id::from(role)),
+                    .remove_guild_member_role(server, user, Id::from(role))
+                    .reason(reason),
             )
             .await;
             if let Err(err) = result {
@@ -109,11 +113,14 @@ impl RoleSyncer {
                 &self.client,
                 self.client
                     .update_guild_member(server, user)
-                    .nick(Some(nickname)),
+                    .nick(Some(nickname))
+                    .reason(reason),
             )
             .await;
             match result {
-                Err(err) if refused(&err) => {
+                // Discord refuses to rename the server owner and a member whose highest role is
+                // above the bot's.
+                Err(err) if status(&err) == Some(403) => {
                     info!(error = %err, "Discord refuses to rename a member, so nickname sync skips them");
                     return SyncOutcome::NicknameRefused;
                 }
@@ -233,12 +240,6 @@ pub fn changes<'a>(
     }
 }
 
-// Discord answers 403 for the server owner and for a member whose highest role is above the
-// bot's.
-fn refused(err: &Error) -> bool {
-    matches!(err.kind(), ErrorType::Response { status, .. } if status.get() == 403)
-}
-
 // Discord's code for a member who is not on the server.
 const UNKNOWN_MEMBER: u64 = 10007;
 
@@ -294,6 +295,7 @@ pub enum RoleJob {
         nickname: Option<String>,
         roles_out_of_reach: Vec<NonZeroU64>,
         in_run: bool,
+        reason: String,
     },
     ReadRoles {
         channel: Option<NonZeroU64>,
@@ -361,11 +363,14 @@ async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
             nickname,
             roles_out_of_reach,
             in_run,
+            reason,
         } => {
             let rename = nickname
                 .as_deref()
                 .map(|nickname| (nickname, &roles_out_of_reach[..]));
-            let outcome = syncer.sync(channel, member, &add, &remove, rename).await;
+            let outcome = syncer
+                .sync(channel, member, &add, &remove, rename, &reason)
+                .await;
             match (in_run, outcome) {
                 (true, outcome) => Some(Event::MemberSynced { member, outcome }),
                 (false, SyncOutcome::NicknameRefused) => Some(Event::NicknameRefused(member)),

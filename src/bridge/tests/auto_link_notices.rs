@@ -24,8 +24,9 @@ fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
         below: Some(
             "-# Sent because of your message in https://discord.com/channels/77/42/1000".into(),
         ),
+        dm: true,
         channel: GUILD_CHANNEL,
-        message: MESSAGE_ID,
+        message: Some(MESSAGE_ID),
     };
     let first = without_sends(core.handle(discord("Alice", "hi"), now));
     assert!(first.contains(&notice), "{first:?}");
@@ -108,7 +109,14 @@ fn a_notice_that_discord_refused_waits_for_the_next_message() {
     let (mut core, now) = core_with_auto_link();
     core.handle(discord("Alice", "hi"), now);
     assert_eq!(
-        core.handle(Event::DirectMessageFailed(link(9, "PolarBlunk")), now),
+        core.handle(
+            Event::DirectMessageFailed {
+                link: link(9, "PolarBlunk"),
+                refused: false,
+                in_channel: false,
+            },
+            now
+        ),
         [Action::Save(Part::LinkNotices(vec![link(9, "PolarBlunk")]))]
     );
     let again = core.handle(discord("Alice", "hi again"), now);
@@ -127,7 +135,14 @@ fn a_refused_notice_about_a_replaced_link_is_not_kept() {
     // An admin linked the member to Steve while Discord refused the notice.
     core.handle(forcelink_steve(), now);
     assert_eq!(
-        core.handle(Event::DirectMessageFailed(link(9, "PolarBlunk")), now),
+        core.handle(
+            Event::DirectMessageFailed {
+                link: link(9, "PolarBlunk"),
+                refused: false,
+                in_channel: false,
+            },
+            now
+        ),
         []
     );
 }
@@ -138,4 +153,55 @@ fn forcelink_steve() -> Event {
         slash.arguments = vec!["9".into(), "Steve".into()];
     }
     event
+}
+
+fn notice_dm_and_message(actions: &[Action]) -> Option<(bool, Option<NonZeroU64>)> {
+    actions.iter().find_map(|action| match action {
+        Action::LinkNotice { dm, message, .. } => Some((*dm, *message)),
+        _ => None,
+    })
+}
+
+// Discord refuses each DM to a member who takes none from the bot, so the next try goes to the
+// channel only.
+#[test]
+fn a_member_whose_dms_discord_refused_hears_about_the_auto_link_in_the_channel() {
+    let (mut core, now) = core_with_auto_link();
+    let first = core.handle(discord("Alice", "hi"), now);
+    assert_eq!(
+        notice_dm_and_message(&first),
+        Some((true, Some(MESSAGE_ID)))
+    );
+    let refused = Event::DirectMessageFailed {
+        link: link(9, "PolarBlunk"),
+        refused: true,
+        in_channel: false,
+    };
+    core.handle(refused, now);
+    let again = core.handle(discord("Alice", "hi again"), now);
+    assert_eq!(
+        notice_dm_and_message(&again),
+        Some((false, Some(MESSAGE_ID)))
+    );
+}
+
+#[test]
+fn a_refused_dm_whose_notice_reached_the_channel_sends_the_next_notice_to_the_channel() {
+    let (mut core, now) = core_with_auto_link();
+    core.handle(discord("Alice", "hi"), now);
+    let refused = Event::DirectMessageFailed {
+        link: link(9, "PolarBlunk"),
+        refused: true,
+        in_channel: true,
+    };
+    assert_eq!(core.handle(refused, now), []);
+    core.handle(slash("unlink", 9, "t1"), now);
+    // Steve's profile names kwis. too, so the next check links the member to Steve.
+    core.handle(fetched(Fetch::Player(STEVE), HYPIXEL_PLAYER), now);
+    core.handle(found("kwis.", Some(9)), now);
+    let again = core.handle(discord("Alice", "hi again"), now);
+    assert_eq!(
+        notice_dm_and_message(&again),
+        Some((false, Some(MESSAGE_ID)))
+    );
 }

@@ -12,7 +12,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
 use super::application::Application;
-use super::http::{send, send_counted};
+use super::http::{send, send_counted, status};
 use super::panel_components::{components, form_data, panel_data, text};
 use crate::bridge::{
     BotAccess, ChannelPermission, Event, Interaction, Panel, PanelResponse, component_count,
@@ -76,12 +76,18 @@ pub fn server_access(
     Some(access(guild, permissions, cache, bot))
 }
 
-const CHANNEL_PERMISSIONS: [(ChannelPermission, Permissions); 2] = [
+const CHANNEL_PERMISSIONS: [(ChannelPermission, Permissions); 5] = [
     (
         ChannelPermission::ManageWebhooks,
         Permissions::MANAGE_WEBHOOKS,
     ),
     (ChannelPermission::EmbedLinks, Permissions::EMBED_LINKS),
+    (ChannelPermission::AddReactions, Permissions::ADD_REACTIONS),
+    (
+        ChannelPermission::ReadMessageHistory,
+        Permissions::READ_MESSAGE_HISTORY,
+    ),
+    (ChannelPermission::AttachFiles, Permissions::ATTACH_FILES),
 ];
 
 fn granted(permissions: Permissions, wanted: Permissions) -> bool {
@@ -145,6 +151,12 @@ fn access(
     access
 }
 
+pub enum Dm {
+    Sent,
+    Refused,
+    Failed,
+}
+
 // Panels need no heads, so they get a poster of their own.
 pub struct PanelPoster {
     client: Arc<Client>,
@@ -204,13 +216,14 @@ impl PanelPoster {
         }
     }
 
-    // A member who blocks DMs from server members makes this fail, so the caller falls back.
+    // A member who blocks DMs from server members makes Discord refuse this, so the caller falls
+    // back.
     pub async fn direct_message(
         &self,
         member: NonZeroU64,
         panel: &Panel,
         below: Option<&str>,
-    ) -> bool {
+    ) -> Dm {
         let counted = component_count(panel) + usize::from(below.is_some());
         let mut components = components(panel);
         components.extend(below.map(text));
@@ -235,24 +248,38 @@ impl PanelPoster {
             Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
         }
         .await;
-        sent.inspect_err(|err| telemetry::warn_failed!(err, "cannot send a DM"))
-            .is_ok()
+        match sent {
+            Ok(()) => Dm::Sent,
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot send a DM");
+                if err.downcast_ref::<twilight_http::Error>().and_then(status) == Some(403) {
+                    Dm::Refused
+                } else {
+                    Dm::Failed
+                }
+            }
+        }
     }
 
-    pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, panel: &Panel) -> bool {
+    pub async fn reply(
+        &self,
+        channel: NonZeroU64,
+        message: Option<NonZeroU64>,
+        panel: &Panel,
+    ) -> bool {
         let components = components(panel);
-        let result = send_counted(
-            &self.client,
-            self.client
-                .create_message(Id::from(channel))
-                // twilight checks the components against the flags set before them.
-                .flags(MessageFlags::IS_COMPONENTS_V2)
-                .components(&components)
-                .allowed_mentions(Some(&AllowedMentions::default()))
-                .reply(Id::from(message)),
-            Some(component_count(panel)),
-        )
-        .await;
+        let no_pings = AllowedMentions::default();
+        let mut request = self
+            .client
+            .create_message(Id::from(channel))
+            // twilight checks the components against the flags set before them.
+            .flags(MessageFlags::IS_COMPONENTS_V2)
+            .components(&components)
+            .allowed_mentions(Some(&no_pings));
+        if let Some(message) = message {
+            request = request.reply(Id::from(message));
+        }
+        let result = send_counted(&self.client, request, Some(component_count(panel))).await;
         result
             .inspect_err(|err| {
                 warn!(error = %err, "cannot reply with a panel");

@@ -102,7 +102,7 @@ pub(super) enum HeadWait {
 
 // Where a post goes, so posts to one place keep their order.
 #[derive(Clone, Copy, PartialEq)]
-enum Place {
+pub(super) enum Place {
     Channel(NonZeroU64),
     Dm(NonZeroU64),
 }
@@ -440,7 +440,7 @@ pub(super) fn put_head(card: &mut Card, emoji: &str) {
     first.insert_str(at, &format!("{emoji}{HEAD_GAP}"));
 }
 
-fn place_of(action: &Action) -> Option<Place> {
+pub(super) fn place_of(action: &Action) -> Option<Place> {
     match action {
         Action::PostCard { channel, .. }
         | Action::Reply { channel, .. }
@@ -467,7 +467,7 @@ fn place_of(action: &Action) -> Option<Place> {
 }
 
 // Every card that leaves the core passes here, so a new action names its card or says it has none.
-fn card_of(action: &mut Action) -> Option<&mut Card> {
+pub(super) fn card_of(action: &mut Action) -> Option<&mut Card> {
     match action {
         Action::PostCard { card, .. }
         | Action::Reply { card, .. }

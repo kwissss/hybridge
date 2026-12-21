@@ -30,6 +30,10 @@ fn synced(member: u64) -> Action {
         nickname: None,
         roles_out_of_reach: Vec::new(),
         in_run: true,
+        reason: format!(
+            "Linked to {} in Minecraft",
+            ["Steve", "Alex", "Bob"][member as usize - 7]
+        ),
     }
 }
 
@@ -172,6 +176,7 @@ fn members_not_reached_lose_the_dropped_role_at_the_next_sync() {
                 nickname: None,
                 roles_out_of_reach: Vec::new(),
                 in_run: false,
+                reason: "Role sync no longer manages this role".into(),
             }),
             "{member}: {next:?}"
         );

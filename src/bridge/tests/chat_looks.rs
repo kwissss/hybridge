@@ -559,3 +559,24 @@ fn the_chat_look_page_shows_the_settings_that_change_the_post() {
         }
     }
 }
+
+// Discord refuses a file from a bot without Attach Files, and the large head is a file.
+#[test]
+fn a_large_head_shows_only_where_the_bot_may_attach_files() {
+    let cases = [(true, Some(CardHead::Thumbnail(STEVE))), (false, None)];
+    for (granted, head) in cases {
+        let mut core = looked(look().with_card_head(HeadSize::Large));
+        core.handle(
+            in_guild_channel(&[(ChannelPermission::AttachFiles, granted)]),
+            Instant::now(),
+        );
+        assert_eq!(
+            untagged(relay(&mut core, steve_says("hi"))),
+            [post(
+                card(&["**Steve**", "hi", "-# SWEAT"], head, Some(AQUA)),
+                1
+            )],
+            "{granted}"
+        );
+    }
+}

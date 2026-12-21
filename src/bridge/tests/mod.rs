@@ -124,6 +124,7 @@ mod rank_limits;
 mod rank_picker;
 mod rank_reach;
 mod recommended;
+mod refused_requests;
 mod relay_counts;
 pub(crate) mod render_samples;
 
@@ -141,6 +142,7 @@ mod skyblock_lookups;
 mod starting_cores;
 mod stop_alerts;
 mod suggestions;
+mod sync_reasons;
 mod sync_runs;
 mod to_discord;
 mod to_game;
@@ -203,6 +205,16 @@ fn bot_access(mut access: BotAccess) -> Event {
         access.channels.entry(channel).or_insert(true);
     }
     access_on(SERVER, access)
+}
+
+// The bot's access with these permissions in the guild channel.
+fn in_guild_channel(permissions: &[(ChannelPermission, bool)]) -> Event {
+    bot_access(BotAccess {
+        channel_permissions: (permissions.iter())
+            .map(|&(permission, granted)| ((GUILD_CHANNEL, permission), granted))
+            .collect(),
+        ..BotAccess::default()
+    })
 }
 
 fn unix_time(seconds: u64) -> SystemTime {

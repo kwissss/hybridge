@@ -86,8 +86,34 @@ fn a_later_sync_of_a_waiting_member_joins_the_waiting_sync() {
     assert_eq!(jobs.len(), 45);
     assert_eq!(
         jobs[44],
-        sync(&[VERIFIED, MEMBER, EVENTS, JOIN, PLAIN], &[OFFICER])
+        sync(
+            &[VERIFIED, MEMBER, EVENTS, JOIN, PLAIN],
+            &[OFFICER],
+            "Steve is Officer in the guild; Steve is Member in the guild"
+        )
     );
+}
+
+// Discord takes at most 512 characters in an audit log reason, so the earliest reasons of a
+// waiting sync give way to the latest.
+#[test]
+fn a_waiting_sync_keeps_its_latest_reasons_within_512_characters() {
+    let (mut core, now) = core_with_many_links(|settings| settings);
+    read_members(&mut core, now);
+    for n in 1..=20 {
+        let promoted = format!("[VIP] Steve was promoted from Member to Rank{n:02}");
+        core.handle(line(&promoted), now);
+    }
+    let jobs = released(&mut core, 60, now);
+    let Some(Action::SyncRoles { reason, .. }) = jobs.last() else {
+        panic!("{jobs:?}");
+    };
+    assert!(reason.chars().count() <= 512, "{reason}");
+    assert!(
+        reason.ends_with("Steve is Rank19 in the guild; Steve is Rank20 in the guild"),
+        "{reason}"
+    );
+    assert!(!reason.contains("Rank01"), "{reason}");
 }
 
 // With an exempt role, each sync of a link comes with a read of the member's roles. Steve's
