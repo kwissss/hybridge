@@ -509,7 +509,9 @@ impl Core {
                 | Action::ReadNicknames { channel, .. }
                 | Action::ReadServerMembers { channel }
                 | Action::FindMember { channel, .. } => {
-                    *channel = self.settings.guild_channel();
+                    // Discord refuses to show a deleted channel, so the adapter gets none.
+                    let guild = self.settings.guild_channel();
+                    *channel = guild.filter(|&guild| !self.access().deleted(guild));
                 }
                 _ => {}
             }

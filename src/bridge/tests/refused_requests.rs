@@ -73,3 +73,37 @@ fn a_reply_without_read_message_history_goes_as_a_post() {
         assert_eq!(answers(actions), [(expected, GUILD_CHANNEL)], "{history}");
     }
 }
+
+// The adapter finds the server through the guild channel, and Discord refuses to show a deleted
+// channel, so a sync then goes without it.
+#[test]
+fn a_sync_after_the_guild_channel_was_deleted_names_no_channel() {
+    let (settings, kept) = super::roles::synced_settings();
+    let (mut core, now) = core_with_bot_access((
+        settings,
+        Kept {
+            bridge_server: Some(SERVER),
+            ..kept
+        },
+    ));
+    core.handle(
+        access_on(
+            SERVER,
+            BotAccess {
+                manage_roles: true,
+                manage_nicknames: true,
+                channels: [(OFFICER_CHANNEL, true), (LOG_CHANNEL, true)].into(),
+                ..BotAccess::default()
+            },
+        ),
+        now,
+    );
+    let actions = super::roles::read_members(&mut core, now);
+    let channels: Vec<Option<NonZeroU64>> = (actions.iter())
+        .filter_map(|action| match action {
+            Action::SyncRoles { channel, .. } => Some(*channel),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(channels, [None]);
+}
