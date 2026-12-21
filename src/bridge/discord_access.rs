@@ -85,8 +85,7 @@ impl<'a> Access<'a> {
             .is_none_or(|bot| bot.channels.get(&channel) == Some(&true))
     }
 
-    // The adapter lists every channel and thread of the server, so a channel that it leaves out
-    // was deleted.
+    // The adapter lists every channel of the server, so a channel that it leaves out was deleted.
     pub(super) fn deleted(&self, channel: NonZeroU64) -> bool {
         self.bot
             .is_some_and(|bot| !bot.channels.contains_key(&channel))

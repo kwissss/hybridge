@@ -13,7 +13,7 @@ The Discord community that the guild uses. It contains the channels that the bri
 _Avoid_: Guild, Discord guild
 
 **Bot access**:
-What the bot may do on the bridge's Discord server: the channels where it can view and post, Manage Roles, Manage Nicknames, Manage Webhooks and Embed Links in each bridge channel, and the synced roles above the bot's role. The Discord adapter sends the access of a server after each change there. The access of another server changes nothing. Until the adapter tells, everything counts as allowed. After that, a channel that the access does not list, as a channel or a thread, was deleted.
+What the bot may do on the bridge's Discord server: the channels where it can view and post, Manage Roles, Manage Nicknames, Manage Webhooks and Embed Links in each bridge channel, and the synced roles above the bot's role. The Discord adapter sends the access of a server after each change there. The access of another server changes nothing. Until the adapter tells, everything counts as allowed. After that, a channel that the access does not list was deleted.
 _Avoid_: Bot permissions
 
 **Bot reach**:
