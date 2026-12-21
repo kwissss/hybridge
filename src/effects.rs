@@ -7,7 +7,7 @@ use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, ChatPost, Event, Fetched, HeadUpload, Interaction, MemberSearch, MessageRef,
+    Action, AlertKind, ChatPost, Event, Fetched, HeadUpload, MemberSearch, MessageRef,
     PanelResponse, Post, Relayed, Response, ServerMemberRead, Side,
 };
 use crate::discord::members::MemberFinder;
@@ -19,6 +19,7 @@ use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
 use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
 
+mod edits;
 mod queue;
 
 use queue::Owed;
@@ -64,54 +65,6 @@ impl Effects {
         F: Future<Output = ()> + Send + 'static,
     {
         self.queue(job(self.poster.clone())).await
-    }
-
-    // An interaction's first answer goes out at once on its own task, because Discord drops it
-    // after 3 seconds, and a slow one must not hold up the core loop. Each later edit with the
-    // interaction's token waits in the queue of edits behind the first answer.
-    fn answer(
-        &self,
-        first: impl Future<Output = ()> + Send + 'static,
-        then: impl Future<Output = ()> + Send + 'static,
-    ) {
-        let answered = tokio::spawn(first.in_current_span());
-        self.edit(async move {
-            let _ = answered.await;
-            then.await;
-        });
-    }
-
-    fn update(&self, interaction: Interaction, edit: impl Future<Output = ()> + Send + 'static) {
-        let poster = self.poster.clone();
-        // Discord shows no loading state for a deferred update, so the message keeps its old
-        // content until the edit.
-        self.answer(
-            async move { poster.respond(interaction, Response::Unchanged).await },
-            edit,
-        );
-    }
-
-    // Discord applies overlapping requests in any order. So an answer that replaces a message
-    // carries the new content only while no edit waits or runs, and later edits wait behind it in
-    // the queue of edits. Otherwise it is a deferred update and its content waits in the queue of
-    // edits, so the edits of one message keep their order. Only the core loop adds edits, so none
-    // comes in between the check and the answer.
-    fn edits_pending(&self) -> bool {
-        self.pending_edits.load(Ordering::Acquire) > 0
-    }
-
-    fn edit(&self, job: impl Future<Output = ()> + Send + 'static) {
-        self.pending_edits.fetch_add(1, Ordering::Relaxed);
-        // A lost or dropped job drops its guard too.
-        let pending = PendingEdit(self.pending_edits.clone());
-        let job = async move {
-            job.await;
-            drop(pending);
-        };
-        if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
-            telemetry::warn_failed!("the queue of interaction edits is full", "an edit is lost");
-            self.instruments.dropped(Queue::Edits);
-        }
     }
 
     // The core waits for the answer, so a panic in the work answers with the failed form.
@@ -467,14 +420,6 @@ impl Effects {
             telemetry::warn_failed!("the queue to Minecraft is full", "a line is lost");
             self.instruments.dropped(Queue::ToMinecraft);
         }
-    }
-}
-
-struct PendingEdit(Arc<AtomicUsize>);
-
-impl Drop for PendingEdit {
-    fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::Release);
     }
 }
 
