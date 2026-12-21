@@ -19,6 +19,11 @@
   ],
   packageRules: [
     {
+      description: "Hybridge's own image: the release pins its digest into the packaged chart, and the repo copies keep the tag.",
+      matchPackageNames: ["ghcr.io/kwissss/hybridge"],
+      enabled: false,
+    },
+    {
       description: "Auto-merge only after a release is 3 days old, so a compromised release has time to be found and pulled.",
       matchUpdateTypes: ["patch", "digest"],
       automerge: true,
