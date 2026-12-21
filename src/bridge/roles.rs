@@ -340,16 +340,15 @@ impl Core {
         let Some(link) = self.links.of_discord(member) else {
             return Vec::new();
         };
+        vec![self.sync_nickname(member, link)]
+    }
+
+    // A sync of the member's nickname to the linked name, with no role change.
+    pub(super) fn sync_nickname(&self, member: NonZeroU64, link: &Link) -> Action {
         let name = self.link_name(link);
         let nickname = Some(name.plain().to_string());
         let reason = sync_reasons::linked(&name);
-        vec![Action::sync_roles(
-            member,
-            Vec::new(),
-            Vec::new(),
-            nickname,
-            reason,
-        )]
+        Action::sync_roles(member, Vec::new(), Vec::new(), nickname, reason)
     }
 
     pub(super) fn nickname_refused(&mut self, member: NonZeroU64) {

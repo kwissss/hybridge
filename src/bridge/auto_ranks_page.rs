@@ -5,11 +5,10 @@ use super::Press;
 use super::auto_ranks::{Judgement, Preview, Promotion, RankRule, has_conditions};
 
 use super::commands::Level;
-use super::components::{Paging, Parts};
+use super::components::{Paging, Parts, missing_list_line};
 use super::guild_data::old_guild_data_note;
 use super::guild_ranks::Rank;
 use super::hypixel_answers::Asked;
-use super::member_list::missing_list_line;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
 use super::rank_picker::{RANKS_OFFLINE, READING_RANKS};

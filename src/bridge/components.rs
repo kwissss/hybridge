@@ -259,3 +259,8 @@ pub(super) fn grouped(groups: &[(String, Vec<String>)], used: usize) -> String {
     }
     text
 }
+
+// The grey line that says why a page that needs the member list can't show it.
+pub(super) fn missing_list_line(why: &str) -> String {
+    format!("-# {why}")
+}

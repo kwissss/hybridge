@@ -13,7 +13,18 @@ pub(super) enum Room {
     // The least recently used head, which is deleted first.
     Replacing(NonZeroU64),
     // Without the list, or when only other emojis and heads that get a new face fill the app.
-    None,
+    Full,
+}
+
+impl Room {
+    // The emoji that an upload here replaces, if any, or None when the app is full.
+    pub(super) fn replaces(self) -> Option<Option<NonZeroU64>> {
+        match self {
+            Room::Free => Some(None),
+            Room::Replacing(head) => Some(Some(head)),
+            Room::Full => None,
+        }
+    }
 }
 
 // The places of the app's emojis, which the heads and the marks share.
@@ -30,10 +41,10 @@ impl Core {
     // room for it.
     pub(super) fn room_for_mark(&mut self) -> Room {
         let Some(listed) = self.head_emojis.listed.as_mut() else {
-            return Room::None;
+            return Room::Full;
         };
         let room = listed.room();
-        if room != Room::None {
+        if room != Room::Full {
             listed.marks_uploading += 1;
         }
         room
@@ -56,7 +67,7 @@ impl Listed {
         let oldest = self
             .least_used()
             .and_then(|oldest| self.heads.remove(&oldest));
-        oldest.map_or(Room::None, |emoji| Room::Replacing(emoji.id))
+        oldest.map_or(Room::Full, |emoji| Room::Replacing(emoji.id))
     }
 
     // A head that makes room for a check still counts until the answer, with its check.

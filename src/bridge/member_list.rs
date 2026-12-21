@@ -452,8 +452,3 @@ impl Core {
         members
     }
 }
-
-// The grey line that says why a page that needs the member list can't show it.
-pub(super) fn missing_list_line(why: &str) -> String {
-    format!("-# {why}")
-}

@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 
-use super::emoji_slots::Room;
 use super::{Action, Art, Core, HeadEmoji, Part};
 
 // The art of each image in assets/emojis, by its name, which build.rs makes.
@@ -139,10 +138,8 @@ impl Core {
                     });
                 }
                 None => {
-                    let replaces = match self.room_for_mark() {
-                        Room::Free => None,
-                        Room::Replacing(head) => Some(head),
-                        Room::None => continue,
+                    let Some(replaces) = self.room_for_mark().replaces() else {
+                        continue;
                     };
                     actions.push(Action::UploadMark { mark, replaces });
                 }

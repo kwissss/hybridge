@@ -1,9 +1,8 @@
 use std::num::NonZeroU64;
 
 use super::Core;
-use super::components::BUTTONS_IN_A_ROW;
+use super::components::{BUTTONS_IN_A_ROW, missing_list_line};
 use super::guild_ranks::Rank;
-use super::member_list::missing_list_line;
 use super::panel_pages::Area;
 use super::panel_view::{Block, Style, page_button};
 

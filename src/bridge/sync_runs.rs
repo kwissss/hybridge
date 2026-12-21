@@ -5,7 +5,6 @@ use super::answer_style::plural;
 use super::cards::{GREEN, YELLOW};
 use super::panel_pages::{Answer, Area};
 use super::panel_view::{Block, Style, page_button};
-use super::sync_reasons;
 use super::{Action, Card, Core, SyncOutcome};
 
 // A summary names at most this many members for each reason, so it fits in a card.
@@ -159,18 +158,7 @@ impl Core {
         };
         match kind {
             RunKind::Roles => self.sync_links(&[link], dropped),
-            RunKind::Nicknames => {
-                let name = self.link_name(&link);
-                let nickname = Some(name.plain().to_string());
-                let reason = sync_reasons::linked(&name);
-                vec![Action::sync_roles(
-                    member,
-                    Vec::new(),
-                    Vec::new(),
-                    nickname,
-                    reason,
-                )]
-            }
+            RunKind::Nicknames => vec![self.sync_nickname(member, &link)],
         }
     }
 
@@ -292,15 +280,15 @@ impl Core {
             ));
         }
         if run.not_reached > 0 {
-            let old = words.kept;
             let keep = if run.not_reached == 1 {
                 "keeps"
             } else {
                 "keep"
             };
             lines.push(format!(
-                "-# {} not reached {keep} their old {old} until the next sync.",
-                plural(run.not_reached as u64, "member")
+                "-# {} not reached {keep} their old {} until the next sync.",
+                plural(run.not_reached as u64, "member"),
+                words.kept
             ));
         }
         lines.join("\n")

@@ -2,8 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::commands::Level;
-use super::components::Parts;
-use super::member_list::missing_list_line;
+use super::components::{Parts, missing_list_line};
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::setting::Key;

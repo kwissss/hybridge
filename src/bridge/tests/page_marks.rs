@@ -160,36 +160,37 @@ fn each_section_that_opens_a_page_shows_the_pages_mark() {
     }
 }
 
+// A page added without a mark, or without its section in the test above, fails here.
 #[test]
-fn every_section_that_opens_a_page_starts_with_that_pages_mark() {
+fn every_page_opens_from_a_section_whose_mark_a_test_checks() {
     let (mut core, now) = ranked_core_with(settings());
     list_marks(&mut core, now);
-    let page_marks = [
-        ("members_topic", "page_members"),
-        ("chat_topic", "page_chat"),
-        ("staff", "page_staff"),
-        ("bridge_topic", "page_bridge"),
-        ("members", "page_member_list"),
-        ("link_members", "link"),
-        ("joining", "page_joining"),
-        ("bans", "page_bans"),
-        ("purge", "page_purge"),
-        ("auto_ranks", "page_auto_ranks"),
-        ("roles", "page_role_sync"),
-        ("rank_roles", "page_rank_roles"),
-        ("nicknames", "page_nicknames"),
-        ("access", "page_access"),
-        ("permissions", "page_permissions"),
-        ("limits", "page_limits"),
-        ("channels", "page_channels"),
-        ("messages", "page_messages"),
-        ("chat_look", "page_chat_look"),
-        ("notifications", "page_notifications"),
-        ("motd", "page_motd"),
-        ("news", "page_news"),
+    let pages = [
+        "members_topic",
+        "chat_topic",
+        "staff",
+        "bridge_topic",
+        "members",
+        "link_members",
+        "joining",
+        "bans",
+        "purge",
+        "auto_ranks",
+        "roles",
+        "rank_roles",
+        "nicknames",
+        "access",
+        "permissions",
+        "limits",
+        "channels",
+        "messages",
+        "chat_look",
+        "notifications",
+        "motd",
+        "news",
     ];
     let mut panels = vec![open(&mut core, now)];
-    for (page, _) in page_marks {
+    for page in pages {
         panels.push(
             panel_of(&core.handle(panel_press(&format!("area:{page}"), &[], "b1"), now)).clone(),
         );
@@ -203,26 +204,14 @@ fn every_section_that_opens_a_page_starts_with_that_pages_mark() {
         let Some(page) = button.id.strip_prefix(&area_id) else {
             continue;
         };
-        let (_, mark) = page_marks
-            .iter()
-            .find(|(name, _)| *name == page)
-            .unwrap_or_else(|| panic!("no mark for {page}"));
-        let (_, id) = [&MARKS[..], &PAGE_MARKS]
-            .concat()
-            .into_iter()
-            .find(|(name, _)| name == mark)
-            .unwrap();
-        let title = text.strip_prefix("### ").unwrap_or(text);
-        assert!(
-            title.starts_with(&format!("<:{mark}:{id}>")),
-            "{page}\n{text}"
-        );
-        opened.push(page.to_string());
+        assert!(pages.contains(&page), "no test checks the mark of {page}");
+        if page == "link_members" {
+            let section = "### <:link:7000011> Link members\n";
+            assert!(text.starts_with(section), "{text}");
+        }
+        opened.push(page);
     }
-    for (page, _) in page_marks {
-        assert!(
-            opened.iter().any(|name| name == page),
-            "no section opens {page}"
-        );
+    for page in pages {
+        assert!(opened.contains(&page), "no section opens {page}");
     }
 }
