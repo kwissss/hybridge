@@ -139,6 +139,7 @@ mod suggestions;
 mod sync_runs;
 mod to_discord;
 mod to_game;
+mod too_fast;
 mod unhandled_lines;
 mod unlinks;
 mod waitlist;
@@ -521,11 +522,10 @@ fn rejected(id: NonZeroU64) -> Action {
     }
 }
 
-const REJECTIONS: [&str; 8] = [
+const REJECTIONS: [&str; 7] = [
     "You cannot say the same message twice!",
     "Advertising is against the rules. You will receive a punishment on the server if you attempt to advertise.",
     "We blocked your comment \"hi\" because it is not allowed!",
-    "You are sending commands too fast! Please slow down.",
     "You don't have access to the officer chat!",
     "Your mute will expire in 6d 23h 59m",
     "You're currently guild muted for 59m 59s!",

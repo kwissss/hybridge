@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::cards::{RED, YELLOW, alert, login_prompt};
-use super::chat_line::ClassifiedLine;
+use super::chat_line::{ChatLine, ClassifiedLine, Rejection};
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::stops;
@@ -17,6 +17,11 @@ impl Core {
                     return vec![];
                 };
                 if self.motd.login_line(&line) {
+                    return vec![];
+                }
+                if line.chat == Some(ChatLine::Rejected(Rejection::TooFast))
+                    && self.retry_too_fast(now)
+                {
                     return vec![];
                 }
                 if let Some(actions) = self.in_flight_line(&line, now) {

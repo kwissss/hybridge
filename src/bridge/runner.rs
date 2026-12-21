@@ -273,16 +273,37 @@ impl Runner {
 
     // Ahead of the lines that wait, so its reply comes before theirs.
     fn push_first(&mut self, line: String, queued: LineId, work: Work) {
-        let unsent = (self.entries.iter())
-            .position(|entry| entry.sent.is_none())
-            .unwrap_or(self.entries.len());
-        let entry = Entry {
+        self.insert_unsent(Entry {
             line,
             queued,
             work,
             sent: None,
-        };
+        });
+    }
+
+    fn insert_unsent(&mut self, entry: Entry) {
+        let unsent = (self.entries.iter())
+            .position(|entry| entry.sent.is_none())
+            .unwrap_or(self.entries.len());
         self.entries.insert(unsent, entry);
+    }
+
+    pub(super) fn oldest_sent(&self) -> Option<LineId> {
+        let oldest = self.entries.iter().find(|entry| entry.sent.is_some());
+        oldest.map(|entry| entry.queued)
+    }
+
+    // The line goes again after the lines that went before it.
+    pub(super) fn resend(&mut self, queued: LineId) {
+        let Some(index) = self.entries.iter().position(|entry| entry.queued == queued) else {
+            return;
+        };
+        let mut entry = self
+            .entries
+            .remove(index)
+            .expect("the index is in the entries");
+        entry.sent = None;
+        self.insert_unsent(entry);
     }
 }
 

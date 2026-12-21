@@ -237,8 +237,15 @@ fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
         sent.contains(&Action::SendInGame("g members".into())),
         "{sent:?}"
     );
-    let later = due + Duration::from_secs(1);
-    let refused = core.handle(line("You are sending commands too fast!"), later);
+    let too_fast = || line("You are sending commands too fast!");
+    // The first refusal as too fast only sends the line again.
+    core.handle(too_fast(), due + Duration::from_secs(1));
+    let later = due + Duration::from_secs(3);
+    assert_eq!(
+        sends(core.handle(Event::Tick, later)),
+        [Action::SendInGame("g members".into())]
+    );
+    let refused = core.handle(too_fast(), later);
     assert!(
         !refused
             .iter()
