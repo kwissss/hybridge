@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use super::cards::RED;
 use super::chat_line::Notification;
 use super::directory::Player;
+use super::discord_text::OutsideText;
 use super::shown_name::ShownName;
 use super::{Action, Card, Core, Part, PlayerUuid};
 
@@ -107,7 +108,11 @@ impl Core {
         (now < *until).then(|| (self.link_name(link), *until - now))
     }
 
-    pub(super) fn muted_notice(name: &ShownName, display: &str, left_for: Duration) -> Card {
+    pub(super) fn muted_notice(
+        name: &ShownName,
+        display: &OutsideText,
+        left_for: Duration,
+    ) -> Card {
         let text = format!(
             "{display}, {name} is muted in guild chat for {} more, so this message didn't reach the game.",
             left(left_for)

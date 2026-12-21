@@ -197,3 +197,17 @@ fn a_mute_with_a_length_that_hypixel_never_writes_blocks_nothing() {
     core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1d 1h"), now);
     assert!(blocked(&core.handle(discord("Alice", "hi"), now)));
 }
+
+#[test]
+fn the_mute_notice_escapes_the_members_display_name() {
+    let (mut core, now) = connected_core_with(linked_settings());
+    core.handle(line("[MVP++] Boss has muted [VIP] Steve for 1h"), now);
+    let actions = core.handle(discord("*Al_ice* <@&5>", "hi"), now);
+    let text = "\\*Al\\_ice\\* \\<\\@&5>, Steve is muted in guild chat for 1h 0m more, so this message didn't reach the game.";
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::Reply { card, .. } if card.sections == [text])),
+        "{actions:?}"
+    );
+}
