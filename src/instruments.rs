@@ -14,6 +14,7 @@ pub struct Instruments {
     relayed: Counter<u64>,
     dropped: Counter<u64>,
     last_game_line: Gauge<u64>,
+    last_keepalive: Gauge<u64>,
     event_duration: Histogram<f64>,
 }
 
@@ -49,6 +50,11 @@ impl Instruments {
             last_game_line: meter
                 .u64_gauge("hybridge.minecraft.last_line.timestamp")
                 .with_description("Unix time of the last line from the game")
+                .with_unit("s")
+                .build(),
+            last_keepalive: meter
+                .u64_gauge("hybridge.minecraft.last_keepalive.timestamp")
+                .with_description("Unix time of the last keepalive from Hypixel, or of the connect")
                 .with_unit("s")
                 .build(),
             event_duration: meter
@@ -110,6 +116,11 @@ impl Instruments {
         self.last_game_line.record(unix.as_secs(), &[]);
     }
 
+    pub fn keepalive(&self, at: SystemTime) {
+        let unix = at.duration_since(UNIX_EPOCH).unwrap_or_default();
+        self.last_keepalive.record(unix.as_secs(), &[]);
+    }
+
     pub fn event(&self, name: &'static str, duration: Duration) {
         self.event_duration
             .record(duration.as_secs_f64(), &[KeyValue::new("event", name)]);
@@ -140,6 +151,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Closed(_) => "closed",
         Event::BridgeAccount { .. } => "bridge_account",
         Event::Tick => "tick",
+        Event::KeepAlive => "keep_alive",
         Event::ShuttingDown(_) => "shutting_down",
         Event::Problem(_) => "problem",
         Event::LoginPrompt(_) => "login_prompt",
@@ -210,6 +222,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::ForgetSettings(_) => "forget_settings",
         Action::RecordChange(_) => "record_change",
         Action::ReconnectMinecraft => "reconnect_minecraft",
+        Action::Stop(_) => "stop",
         Action::Logout => "logout",
         Action::Fetch(_) => "fetch",
     }

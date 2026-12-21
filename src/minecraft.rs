@@ -1,9 +1,13 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use azalea::app::{App, Plugin, PluginGroup};
 use azalea::auto_reconnect::AutoReconnectDelay;
+use azalea::bot::DefaultBotPlugins;
+use azalea::ecs::schedule::{Schedules, SingleThreadedExecutor};
 use azalea::prelude::*;
-use azalea::{ClientBuilder, Event as GameEvent, FormattedText};
+use azalea::task_pool::{TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
+use azalea::{ClientBuilder, DefaultPlugins, Event as GameEvent, FormattedText, NoState};
 use tokio::sync::mpsc;
 use tracing::{debug, error, info, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
@@ -26,7 +30,8 @@ const FORCED_DELAY: Duration = Duration::from_secs(1);
 pub enum ToMinecraft {
     // The span of the action stays open until the line goes out.
     Send(Traced<String>),
-    Reconnect,
+    // With the time it was asked, because the client reads it only on a game tick.
+    Reconnect(Instant),
 }
 
 #[derive(Default)]
@@ -100,7 +105,7 @@ pub async fn run(
             failures: std::mem::take(&mut carried_failures),
             ..Session::default()
         }));
-        let client = ClientBuilder::new()
+        let client = client_builder()
             .set_handler(handle)
             .reconnect_after(FIRST_DELAY)
             .set_state(State {
@@ -152,6 +157,44 @@ pub async fn run(
         info!("logged out of Minecraft, starting a new login");
         let _ = events.send(Event::Disconnected(Side::Minecraft)).await;
     }
+}
+
+// azalea runs its schedules 80 times a second, also in Limbo. The multi-threaded executor wakes
+// the threads of its pool for each run, which costs more than the systems themselves, most of all
+// on an older CPU, so the systems run on azalea's own thread.
+struct SingleThreadedSchedules;
+
+impl Plugin for SingleThreadedSchedules {
+    fn build(&self, _app: &mut App) {}
+
+    // The other plugins add their schedules in build, so they all exist here.
+    fn cleanup(&self, app: &mut App) {
+        let mut schedules = app.world_mut().resource_mut::<Schedules>();
+        for (_, schedule) in schedules.iter_mut() {
+            schedule.set_executor(SingleThreadedExecutor::new());
+        }
+    }
+}
+
+fn client_builder() -> ClientBuilder<NoState, ()> {
+    let one = TaskPoolThreadAssignmentPolicy {
+        min_threads: 1,
+        max_threads: 1,
+        percent: 0.0,
+    };
+    // With the systems on azalea's thread, the pools hardly run, so each needs one thread.
+    let pools = TaskPoolPlugin {
+        task_pool_options: TaskPoolOptions {
+            io: one.clone(),
+            async_compute: one.clone(),
+            compute: one,
+            ..TaskPoolOptions::default()
+        },
+    };
+    ClientBuilder::new_without_plugins()
+        .add_plugins(DefaultPlugins.set(pools))
+        .add_plugins(DefaultBotPlugins)
+        .add_plugins(SingleThreadedSchedules)
 }
 
 // azalea reads the delay when the disconnect happens, so it is set ahead of time.
@@ -216,7 +259,13 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                             session.last_command = Some(Instant::now());
                             client.write_command_packet(&command);
                         }),
-                        ToMinecraft::Reconnect => {
+                        // A session that logged in after the ask is new already.
+                        ToMinecraft::Reconnect(asked)
+                            if session.since.is_some_and(|since| since > asked) =>
+                        {
+                            info!("dropping a reconnect from before this session");
+                        }
+                        ToMinecraft::Reconnect(_) => {
                             info!("starting a new Minecraft session");
                             session.forced = true;
                             set_reconnect_delay(&client, FORCED_DELAY);
@@ -267,6 +316,7 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 }
                 Event::Disconnected(Side::Minecraft)
             }
+            GameEvent::KeepAlive(_) => Event::KeepAlive,
             GameEvent::ConnectionFailed(err) => {
                 warn!(error = %err, "cannot connect to Minecraft");
                 session.failures += 1;

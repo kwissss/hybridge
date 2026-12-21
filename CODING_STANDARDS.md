@@ -67,7 +67,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: judgment
 - The first migration after the starting schema comes with tests through `Store::open` on a real database at the old version: the copy exists, has mode 0600, and holds the old contents, and a failed copy stops the start. It also comes with a test with two pending entries where the second fails: the database keeps its old version and contents. Commit 3f7ee42 has such tests to adapt
   - Check: judgment
-- Once Hybridge runs in a real guild, an entry of the schema list never changes. Each schema change is a new entry that brings an existing database forward, with a test that opens a database made by the earlier entries. Until then, an entry changes in place, and no guild runs Hybridge yet. See `docs/standards/code.md`, Database
+- An entry of the schema list never changes. Each schema change is a new entry that brings an existing database forward, with a test that opens a database made by the earlier entries. See `docs/standards/code.md`, Database
   - Check: The schema snapshot in `src/store/schema_tests.rs` fails on any change to a fresh database's schema; judgment for the rest
 - An in-game answer has no `: ` unless it takes the shape of a Pridge rule
   - Check: `game_answers_hold_no_colon_with_a_space`, `mise run test`

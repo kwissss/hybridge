@@ -2,6 +2,8 @@ use std::time::{Duration, Instant};
 
 use super::bridge_account::Probe;
 use super::discord_text::OutsideText;
+use super::silence_watch::{Silence, SilenceWatch};
+use super::stops::StopReason;
 
 use super::{
     Action, AlertKind, Card, Core, GREEN, Mark, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice,
@@ -35,6 +37,7 @@ pub(super) struct Connections {
     discord_down_alerted: bool,
     // The last notice that members saw in the guild channel said the bridge is online.
     announced_online: bool,
+    silence: SilenceWatch,
     // The sides that were up since the start. The first connect of each waits for the other,
     // and both get one alert.
     came_up: Vec<Side>,
@@ -47,6 +50,10 @@ impl Connections {
 
     pub(super) fn discord(&self) -> bool {
         self.discord
+    }
+
+    pub(super) fn keepalive(&mut self, now: Instant) {
+        self.silence.keepalive(now);
     }
 
     pub(super) fn ready(&self) -> bool {
@@ -80,6 +87,9 @@ impl Connections {
             return None;
         }
         *connection = up;
+        if side == Side::Minecraft {
+            self.silence.reset();
+        }
         let name = match side {
             Side::Minecraft => "Hypixel",
             Side::Discord => "Discord",
@@ -240,6 +250,16 @@ impl Core {
             actions.extend(self.notice(text, color));
         }
         actions.extend(transition.alert);
+        match self.connections.silence.check(now) {
+            Some(Silence::Reconnect) => {
+                let text = "Hypixel stopped answering, so the bridge is reconnecting.";
+                let card = alert(text.into(), YELLOW);
+                actions.push(Action::alert(AlertKind::MinecraftSilent, card));
+                actions.push(Action::ReconnectMinecraft);
+            }
+            Some(Silence::Stop) => actions.push(Action::Stop(StopReason::MinecraftStuck)),
+            None => {}
+        }
         actions
     }
 

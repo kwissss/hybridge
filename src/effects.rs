@@ -1,6 +1,6 @@
-use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::Instant;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
@@ -8,23 +8,24 @@ use tracing::{Instrument, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, Card, ChatPost, Event, Fetched, HeadUpload, MemberSearch, MessageRef,
-    PanelResponse, Post, Relayed, RelayedLines, Response, ServerMemberRead, Side,
+    Action, AlertKind, ChatPost, Event, Fetched, HeadUpload, MemberSearch, MessageRef,
+    PanelResponse, Post, Relayed, Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
 use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
-use crate::heads::Head;
 use crate::instruments::{Instruments, Queue};
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
 use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
 
 mod edits;
+mod posts;
 mod queue;
 
-use queue::{Ahead, Owed};
+use posts::card_of;
+use queue::Owed;
 pub use queue::{PostJob, spawn_queue};
 
 pub struct Effects {
@@ -43,50 +44,12 @@ pub struct Effects {
     pub role_jobs: mpsc::Sender<Traced<RoleJob>>,
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
     pub logout: mpsc::Sender<()>,
+    pub stop: mpsc::Sender<StopReason>,
     pub instruments: Instruments,
     pub stopping: bool,
 }
 
 impl Effects {
-    // Discord needs an interaction reply within 3 seconds, so the core loop never waits for
-    // room in the post queue. On a stop, the stop's own posts go out ahead of the queue, each on a
-    // task of its own, so a panic ends only its post and the rest of the stop goes on.
-    async fn queue(&self, job: impl Future<Output = ()> + Send + 'static) {
-        if self.stopping {
-            let _ = tokio::spawn(job.in_current_span()).await;
-            return;
-        }
-        if let Err(TrySendError::Full(_)) = self.posts.try_send(Box::pin(job.in_current_span())) {
-            telemetry::warn_failed!("the queue of Discord posts is full", "a post is lost");
-            self.instruments.dropped(Queue::Posts);
-        }
-    }
-
-    async fn post<F>(&self, job: impl FnOnce(Arc<Poster>) -> F)
-    where
-        F: Future<Output = ()> + Send + 'static,
-    {
-        self.queue(job(self.poster.clone())).await
-    }
-
-    async fn post_card(&self, channel: NonZeroU64, card: Card) {
-        let head = self.head(Some(&card));
-        self.post(|poster| async move {
-            poster.post_card(channel, &card, head.await).await;
-        })
-        .await;
-    }
-
-    fn head(&self, card: Option<&Card>) -> impl Future<Output = Head> + Send + use<> {
-        let drawing = card.map(|card| Ahead::start(self.poster.head(card)));
-        async move {
-            match drawing {
-                Some(drawing) => drawing.take().await.unwrap_or(Head::Missing),
-                None => Head::Missing,
-            }
-        }
-    }
-
     // The core waits for the answer, so a panic in the work answers with the failed form.
     fn reply(&self, failed: Event, work: impl Future<Output = Event> + Send + 'static) {
         let priority = self.priority.clone();
@@ -195,7 +158,11 @@ impl Effects {
             Action::Logout => {
                 let _ = self.logout.try_send(());
             }
-            Action::ReconnectMinecraft => self.to_game(ToMinecraft::Reconnect),
+            Action::ReconnectMinecraft => self.to_game(ToMinecraft::Reconnect(Instant::now())),
+            // A full queue holds a stop already.
+            Action::Stop(reason) => {
+                let _ = self.stop.try_send(reason);
+            }
             // A slow API must not hold up the relay, so each fetch runs on its own.
             Action::Fetch(fetch) => {
                 let api = self.api.clone();
@@ -476,14 +443,6 @@ impl Effects {
             telemetry::warn_failed!("the queue to Minecraft is full", "a line is lost");
             self.instruments.dropped(Queue::ToMinecraft);
         }
-    }
-}
-
-// A post as the player has no head file, so only the card look draws one.
-fn card_of(lines: &RelayedLines) -> Option<&Card> {
-    match lines {
-        RelayedLines::Card(card) => Some(card),
-        _ => None,
     }
 }
 

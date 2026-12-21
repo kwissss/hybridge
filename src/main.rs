@@ -30,7 +30,7 @@ use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, error, info, info_span, warn};
 
 use crate::api::Api;
-use crate::bridge::{Core, Event, Key, SettingValue, Settings, StopReason};
+use crate::bridge::{Core, Event, Key, SettingValue, Settings, Side, StopReason};
 use crate::config::{Config, HEALTH_PORT};
 use crate::discord::application::Application;
 use crate::discord::members::MemberFinder;
@@ -43,7 +43,8 @@ use crate::liveness::Heartbeat;
 use crate::store::Store;
 use crate::telemetry::Telemetry;
 
-#[tokio::main]
+// The bridge waits most of the time, and each worker of a runtime wakes up on its own.
+#[tokio::main(worker_threads = 2)]
 async fn main() -> ExitCode {
     // rustls asks for the provider before the first ClientConfig, which the OTLP exporter builds.
     rustls::crypto::aws_lc_rs::default_provider()
@@ -120,6 +121,7 @@ async fn main() -> ExitCode {
     // tick, so only a long disconnect fills the queue.
     let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
     let (logout, logout_rx) = mpsc::channel(1);
+    let (stop_requests, mut stop_rx) = mpsc::channel(1);
     let token = config.discord.token.value.expose().to_string();
     let api_key = config
         .hypixel
@@ -171,6 +173,7 @@ async fn main() -> ExitCode {
         // The sender drops when the thread ends, also by a panic, and so wakes main.
         let _alive = minecraft_alive;
         tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
             .enable_all()
             .build()
             .expect("building the Minecraft runtime")
@@ -196,6 +199,7 @@ async fn main() -> ExitCode {
         role_jobs,
         store_jobs,
         logout,
+        stop: stop_requests,
         instruments,
         stopping: false,
     };
@@ -256,6 +260,10 @@ async fn main() -> ExitCode {
         } => {
             error!(part = part.name(), "a part of the bridge stopped, so the process exits");
             (part, ExitCode::FAILURE)
+        }
+        Some(reason) = stop_rx.recv() => {
+            error!(reason = reason.name(), "the core asked for a stop, so the process exits");
+            (reason, ExitCode::FAILURE)
         }
         stall = core_stall(&heartbeat) => {
             error!("the core finished no event for a minute, so the process exits");
@@ -360,9 +368,15 @@ async fn run_core(
         let stop = matches!(event, Event::ShuttingDown(_));
         effects.stopping = stop;
         match event {
+            // The alert on a silent connection also covers one that never sends a keepalive.
+            Event::Connected(Side::Minecraft) => {
+                effects.instruments.connection(Side::Minecraft, true);
+                effects.instruments.keepalive(SystemTime::now());
+            }
             Event::Connected(side) => effects.instruments.connection(side, true),
             Event::Disconnected(side) => effects.instruments.connection(side, false),
             Event::ChatLine(_) => effects.instruments.game_line(SystemTime::now()),
+            Event::KeepAlive => effects.instruments.keepalive(SystemTime::now()),
             _ => {}
         }
         let name = instruments::event_name(&event);

@@ -28,7 +28,7 @@ tests:
       - equal:
           path: spec.groups[0].rules[0].annotations.summary
           value: Hybridge has been disconnected from {{ $labels.side }} for 10 minutes.
-  - it: alerts on lost jobs and on a game connection without lines
+  - it: alerts on lost jobs and on a game connection without keepalives
     set:
       monitoring.prometheusRule.enabled: true
     asserts:
@@ -49,9 +49,9 @@ tests:
           content:
             alert: HybridgeGameSilent
             expr: >-
-              time() - hybridge_minecraft_last_line_timestamp_seconds{namespace="bridge", job="hybridge"} > 25200
+              time() - hybridge_minecraft_last_keepalive_timestamp_seconds{namespace="bridge", job="hybridge"} > 300
               and ignoring(side) hybridge_connected{namespace="bridge", job="hybridge", side="minecraft"} == 1
             labels:
               severity: warning
             annotations:
-              summary: Hybridge is connected to Minecraft, but no line came from the game for 7 hours.
+              summary: Hybridge is connected to Minecraft, but Hypixel sent no keepalive for 5 minutes.
