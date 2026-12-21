@@ -294,7 +294,7 @@ impl Core {
                 out.push(held.action);
                 return;
             }
-            let Some(action) = self.post_blank(held.action, held.waits, out) else {
+            let Some(action) = self.post_with_blank_mark(held.action, held.waits, out) else {
                 return;
             };
             held.action = action;

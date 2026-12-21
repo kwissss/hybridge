@@ -78,7 +78,7 @@ fn a_post_whose_head_is_uploading_goes_out_at_once_with_the_blank_emoji() {
 }
 
 #[test]
-fn a_later_post_to_the_channel_is_not_held_behind_a_blank_head() {
+fn a_later_post_to_the_channel_is_not_held_behind_a_blank_mark() {
     let (mut core, now) = blank_core();
     core.handle(says("Steve", "hi"), now);
     let alex = chat_card(format!("{}**Alex**", head(ALEX, 78)), "hello");

@@ -129,7 +129,7 @@ impl Core {
             }
             Event::HeadEmojiUploaded { uuid, upload } => {
                 let mut actions = self.head_emoji_uploaded(uuid, upload, now);
-                actions.extend(self.blank_heads_uploaded(uuid, now));
+                actions.extend(self.fill_blank_marks(uuid, now));
                 actions
             }
             Event::MarkUploaded { mark, emoji } => self.mark_uploaded(mark, emoji),

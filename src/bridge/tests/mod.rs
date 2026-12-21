@@ -17,7 +17,7 @@ mod auto_rank_runs;
 mod auto_ranks;
 mod banned_joins;
 mod bans;
-mod blank_heads;
+mod blank_marks;
 mod boop;
 mod chat_authors;
 mod chat_look_replies;

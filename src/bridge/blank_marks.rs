@@ -7,22 +7,22 @@ use super::{Action, Card, ChatPost, Core, MessageRef, PlayerUuid, Post, RelayedL
 
 // A post that went out with the blank mark in its head's place, with its card as it was
 // before the mark went in.
-pub(super) struct BlankPost {
+pub(super) struct BlankMarkPost {
     uuid: PlayerUuid,
     card: Card,
 }
 
 #[derive(Default)]
-pub(super) struct BlankHeads {
+pub(super) struct BlankMarks {
     // Posts whose head is still uploading.
-    posted: Vec<(MessageRef, BlankPost)>,
+    posted: Vec<(MessageRef, BlankMarkPost)>,
 }
 
 impl Core {
     // A card post to a channel whose head is uploading goes out at once with the blank mark, so
     // the posts behind it do not wait. Without the blank mark, the post waits for its head, and
     // the action comes back. The edit needs the message ID, so the post becomes a tagged post.
-    pub(super) fn post_blank(
+    pub(super) fn post_with_blank_mark(
         &mut self,
         action: Action,
         waits: Option<HeadWait>,
@@ -58,15 +58,15 @@ impl Core {
             }
             other => return Some(other),
         };
-        let owner = Owner::BlankHead(BlankPost { uuid, card });
+        let owner = Owner::BlankMark(BlankMarkPost { uuid, card });
         out.push(self.posts.post(owner, post).1);
         None
     }
 
     // The upload can answer before or after Discord names the message.
-    pub(super) fn blank_head_posted(
+    pub(super) fn blank_mark_posted(
         &mut self,
-        post: BlankPost,
+        post: BlankMarkPost,
         message: Option<MessageRef>,
         now: Instant,
     ) -> Vec<Action> {
@@ -76,18 +76,23 @@ impl Core {
         self.head_edit(message, post, now)
     }
 
-    pub(super) fn blank_heads_uploaded(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
-        let (done, waiting): (Vec<_>, Vec<_>) = std::mem::take(&mut self.blank_heads.posted)
+    pub(super) fn fill_blank_marks(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        let (done, waiting): (Vec<_>, Vec<_>) = std::mem::take(&mut self.blank_marks.posted)
             .into_iter()
             .partition(|(_, post)| post.uuid == uuid);
-        self.blank_heads.posted = waiting;
+        self.blank_marks.posted = waiting;
         done.into_iter()
             .flat_map(|(message, post)| self.head_edit(message, post, now))
             .collect()
     }
 
     // After a failed upload, the post keeps the blank mark.
-    fn head_edit(&mut self, message: MessageRef, mut post: BlankPost, now: Instant) -> Vec<Action> {
+    fn head_edit(
+        &mut self,
+        message: MessageRef,
+        mut post: BlankMarkPost,
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
         match self.head_for(Some(HeadWait::Emoji(post.uuid)), now, &mut actions) {
             Ready::Head(head) => {
@@ -98,7 +103,7 @@ impl Core {
                     enabled: true,
                 });
             }
-            Ready::Waiting => self.blank_heads.posted.push((message, post)),
+            Ready::Waiting => self.blank_marks.posted.push((message, post)),
             Ready::Without => {}
         }
         actions
