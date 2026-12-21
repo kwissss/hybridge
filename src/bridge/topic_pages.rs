@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use super::{Core, Mark};
 
 use super::commands::Level;
-use super::components::Parts;
+use super::components::{Parts, missing_list_line};
 use super::member_list::ListWanted;
 use super::panel_pages::{AREAS, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, PanelButton, Style, button};
@@ -99,37 +99,54 @@ impl Core {
             .filter(|&sub| self.opens(sub, level, self.panel_roles(panel)))
             .filter_map(|sub| Some((sub, sub.page().summary.as_ref()?)))
             .map(|(sub, summary)| {
-                let mut text =
-                    format!("### {}", self.page_title(sub, &(summary.text)(self, level)));
-                let closed = self.page_closed(sub);
-                if let Some(why) = closed {
-                    text.push('\n');
-                    text.push_str(why);
-                }
-                Block::Section {
-                    text: subtext_under_heading(&text),
-                    button: PanelButton {
-                        disabled: closed.is_some(),
-                        ..button(panel, Control::Area(sub), summary.button, Style::Secondary)
-                    },
-                }
+                let text = subtext_under_heading(&format!(
+                    "### {}",
+                    self.with_page_mark(sub, &(summary.text)(self, level))
+                ));
+                self.section_opening(panel, sub, text, summary.button)
             })
             .collect()
     }
 
-    // The page's mark, then its title, as each section that opens the page and each topic page's
+    // A section with the button that opens the page. Discord shows no tooltip on a disabled
+    // button, so the section of a page that can't open now says why.
+    pub(super) fn section_opening(
+        &self,
+        panel: NonZeroU64,
+        area: Area,
+        mut text: String,
+        label: &str,
+    ) -> Block {
+        let closed = self.page_closed(area);
+        if let Some(why) = closed {
+            text.push('\n');
+            text.push_str(&missing_list_line(why));
+        }
+        Block::Section {
+            text,
+            button: PanelButton {
+                disabled: closed.is_some(),
+                ..button(panel, Control::Area(area), label, Style::Secondary)
+            },
+        }
+    }
+
+    // The page's mark, then the text, as each section that opens the page and each topic page's
     // heading start. A topic page's mark stands apart by an en space.
-    pub(super) fn page_title(&self, area: Area, title: &str) -> String {
+    pub(super) fn with_page_mark(&self, area: Area, text: &str) -> String {
         let space = if area.parent() == Area::Overview {
             '\u{2002}'
         } else {
             ' '
         };
-        format!("{}{space}{title}", self.mark(area.page().mark))
+        format!("{}{space}{text}", self.mark(area.page().mark))
     }
 
-    // Why the page can't open now. Discord shows no tooltip on a disabled button, so its
-    // section says why.
+    pub(super) fn page_heading(&self, area: Area, title: &str) -> String {
+        format!("## {}", self.with_page_mark(area, title))
+    }
+
+    // Why the page can't open now.
     pub(super) fn page_closed(&self, area: Area) -> Option<&'static str> {
         area.page()
             .needs_member_list
@@ -162,8 +179,8 @@ impl Core {
         };
         let mut parts = Parts::from(vec![
             Block::Text(format!(
-                "## {}\n{account}",
-                self.page_title(Area::BridgeTopic, "Bridge")
+                "{}\n{account}",
+                self.page_heading(Area::BridgeTopic, "Bridge")
             )),
             Block::Divider { big: false },
             Block::Text(format!(

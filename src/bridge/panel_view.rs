@@ -157,7 +157,7 @@ impl Core {
             }
             Blocks::Topic(heading) => {
                 let mut parts = Parts::from(vec![
-                    Block::Text(format!("## {}", self.page_title(area, heading))),
+                    Block::Text(self.page_heading(area, heading)),
                     Block::Divider { big: false },
                 ]);
                 parts.extend(self.sub_page_sections(panel, area, level));

@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::commands::Level;
-use super::components::{Parts, missing_list_line};
+use super::components::Parts;
 use super::panel_pages::{Area, Blocks, Control, Page, Summary};
-use super::panel_view::{Block, PanelButton, Style, button};
+use super::panel_view::{Block, Style, button};
 use super::setting::Key;
 use super::settings_pages::EDIT;
 use super::{Action, Core, Mark};
@@ -30,7 +30,7 @@ pub(super) static ROLES: Page = Page {
             parts.extend([
                 rank_roles_section(core, panel),
                 Block::Section {
-                    text: core.page_title(
+                    text: core.with_page_mark(
                         Area::Nicknames,
                         "**Nicknames**\nNicknames become Minecraft names.",
                     ),
@@ -48,27 +48,15 @@ pub(super) static ROLES: Page = Page {
 };
 
 fn rank_roles_section(core: &Core, panel: NonZeroU64) -> Block {
-    let mut text = core.page_title(
+    core.section_opening(
+        panel,
         Area::RankRoles,
-        "**Rank roles**\nEach guild rank gets its own role.",
-    );
-    let closed = core.page_closed(Area::RankRoles);
-    if let Some(why) = closed {
-        text.push('\n');
-        text.push_str(&missing_list_line(why));
-    }
-    Block::Section {
-        text,
-        button: PanelButton {
-            disabled: closed.is_some(),
-            ..button(
-                panel,
-                Control::Area(Area::RankRoles),
-                EDIT,
-                Style::Secondary,
-            )
-        },
-    }
+        core.with_page_mark(
+            Area::RankRoles,
+            "**Rank roles**\nEach guild rank gets its own role.",
+        ),
+        EDIT,
+    )
 }
 
 pub(super) static RANK_ROLES: Page = Page {

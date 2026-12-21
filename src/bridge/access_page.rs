@@ -27,7 +27,7 @@ pub(super) static PAGE: Page = Page {
             ]);
             parts.settings(core.setting_fields(panel, Area::Access));
             parts.push(Block::Section {
-                text: core.page_title(
+                text: core.with_page_mark(
                     Area::Permissions,
                     "**Command permissions**\nTurns single commands on or off for a role.",
                 ),

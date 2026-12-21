@@ -160,58 +160,116 @@ fn each_section_that_opens_a_page_shows_the_pages_mark() {
     }
 }
 
-// A page added without a mark, or without its section in the test above, fails here.
+// Walks the panel from the overview through each section that opens a page, so a page that opens
+// from a section missing here fails.
 #[test]
-fn every_page_opens_from_a_section_whose_mark_a_test_checks() {
+fn every_section_that_opens_a_page_starts_with_the_pages_mark_and_name() {
     let (mut core, now) = ranked_core_with(settings());
     list_marks(&mut core, now);
-    let pages = [
-        "members_topic",
-        "chat_topic",
-        "staff",
-        "bridge_topic",
-        "members",
-        "link_members",
-        "joining",
-        "bans",
-        "purge",
-        "auto_ranks",
-        "roles",
-        "rank_roles",
-        "nicknames",
-        "access",
-        "permissions",
-        "limits",
-        "channels",
-        "messages",
-        "chat_look",
-        "notifications",
-        "motd",
-        "news",
+    let starts: [(&str, &[(&str, &str)]); 6] = [
+        (
+            "overview",
+            &[
+                (
+                    "members_topic",
+                    "### <:page_members:7000017>\u{2002}Members\n",
+                ),
+                ("chat_topic", "### <:page_chat:7000018>\u{2002}Chat\n"),
+                ("staff", "### <:page_staff:7000019>\u{2002}Staff\n"),
+                ("bridge_topic", "### <:page_bridge:7000020>\u{2002}Bridge\n"),
+            ],
+        ),
+        (
+            "members_topic",
+            &[
+                ("members", "### <:page_member_list:7000021> Member list\n"),
+                ("link_members", "### <:link:7000011> Link members\n"),
+                ("joining", "### <:page_joining:7000022> Joining\n"),
+                ("bans", "### <:page_bans:7000023> Bans\n"),
+                ("purge", "### <:page_purge:7000024> Purge\n"),
+                (
+                    "auto_ranks",
+                    "### <:page_auto_ranks:7000025> Automatic ranks\n",
+                ),
+                ("roles", "### <:page_role_sync:7000026> Role sync\n"),
+            ],
+        ),
+        (
+            "roles",
+            &[
+                ("rank_roles", "<:page_rank_roles:7000027> **Rank roles**\n"),
+                ("nicknames", "<:page_nicknames:7000028> **Nicknames**\n"),
+            ],
+        ),
+        (
+            "staff",
+            &[
+                ("access", "### <:page_access:7000029> Access\n"),
+                (
+                    "permissions",
+                    "### <:page_permissions:7000030> Command permissions\n",
+                ),
+                ("limits", "### <:page_limits:7000031> Limits\n"),
+            ],
+        ),
+        (
+            "access",
+            &[(
+                "permissions",
+                "<:page_permissions:7000030> **Command permissions**\n",
+            )],
+        ),
+        (
+            "chat_topic",
+            &[
+                ("channels", "### <:page_channels:7000032> Channels\n"),
+                ("messages", "### <:page_messages:7000033> Messages\n"),
+                ("chat_look", "### <:page_chat_look:7000034> Chat look\n"),
+                (
+                    "notifications",
+                    "### <:page_notifications:7000035> Guild notifications\n",
+                ),
+                ("motd", "### <:page_motd:7000036> MOTD\n"),
+                ("news", "### <:page_news:7000037> Hypixel news\n"),
+            ],
+        ),
     ];
-    let mut panels = vec![open(&mut core, now)];
-    for page in pages {
-        panels.push(
-            panel_of(&core.handle(panel_press(&format!("area:{page}"), &[], "b1"), now)).clone(),
-        );
-    }
     let area_id = format!("cfg:{}:area:", super::panel::PANEL);
-    let mut opened = Vec::new();
-    for block in panels.iter().flat_map(|panel| &panel.blocks) {
-        let Block::Section { text, button } = block else {
-            continue;
-        };
-        let Some(page) = button.id.strip_prefix(&area_id) else {
-            continue;
-        };
-        assert!(pages.contains(&page), "no test checks the mark of {page}");
-        if page == "link_members" {
-            let section = "### <:link:7000011> Link members\n";
-            assert!(text.starts_with(section), "{text}");
+    let mut to_visit = vec![("overview".to_string(), open(&mut core, now))];
+    let mut visited = vec!["overview".to_string()];
+    let mut found = Vec::new();
+    while let Some((page, panel)) = to_visit.pop() {
+        for block in &panel.blocks {
+            let Block::Section { text, button } = block else {
+                continue;
+            };
+            let Some(opened) = button.id.strip_prefix(&area_id) else {
+                continue;
+            };
+            let start = starts
+                .iter()
+                .filter(|(on, _)| *on == page)
+                .flat_map(|(_, sections)| sections.iter())
+                .find(|(opens, _)| *opens == opened)
+                .map(|(_, start)| start);
+            let Some(start) = start else {
+                panic!("no start is written for the section on {page} that opens {opened}");
+            };
+            assert!(text.starts_with(start), "{start}\n{text}");
+            found.push(format!("{page} {opened}"));
+            if !visited.iter().any(|seen| seen == opened) {
+                visited.push(opened.to_string());
+                let shown = core.handle(panel_press(&format!("area:{opened}"), &[], "b1"), now);
+                to_visit.push((opened.to_string(), panel_of(&shown).clone()));
+            }
         }
-        opened.push(page);
     }
-    for page in pages {
-        assert!(opened.contains(&page), "no section opens {page}");
+    for (on, sections) in starts {
+        for (opens, _) in sections {
+            assert!(
+                found.contains(&format!("{on} {opens}")),
+                "no section on {on} opens {opens}"
+            );
+        }
     }
 }
