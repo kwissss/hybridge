@@ -97,14 +97,15 @@ On the Limits page of `/config`, admins can make a kick, a ban, or a demotion wa
 
 ### Discord bot
 
-1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications/select/bot) and copy the bot token.
-2. On the Bot page, turn off Public Bot, so that only you can add the bot to a server. Hybridge registers its commands in each server that the bot joins, and until setup, the first server where `/config` opens becomes the bridge's server.
-3. Under "Privileged Gateway Intents", turn on the Message Content intent. For auto-links and the Link members page, also turn on the Server Members intent.
-4. Invite the bot to your server with the OAuth2 scope `bot`.
-5. In the bridge channels, let it view the channel, send messages, read the message history, and add reactions. For the chat look that posts as the player, also give it Manage Webhooks there. Without it, Hybridge posts the lines as embeds and sends an alert.
-6. For the role sync, give it Manage Roles and Manage Nicknames, and move its role above the synced roles.
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), click "New Application", give it a name, accept the terms, and click "Create".
+2. On the Bot page, click "Reset Token" and copy the token into `HYBRIDGE__DISCORD__TOKEN`. Discord shows the token only once.
+3. Make the application private, so that only you can add the bot to a server. On the Installation page, turn off "User Install" and set "Install Link" to "None". Then turn off "Public Bot" on the Bot page. Discord does not let an application with an install link become private. Hybridge registers its commands in each server that the bot joins, and until setup, the first server where `/config` opens becomes the bridge's server.
+4. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. The suggestions of the Link members page also need the Server Members intent. Auto-links, the role sync, and the nicknames work without it.
+5. On the OAuth2 page, under "OAuth2 URL Generator", tick the scope `bot`. Under "Bot Permissions", tick View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939609152&integration_type=0&scope=bot`. Open it and add the bot to your server. The scope `bot` also lets Hybridge create its slash commands.
+6. If a bridge channel is private, add the bot's role to that channel and allow View Channel. The other permissions come from the role.
+7. For the role sync, move the bot's role above the roles that Hybridge gives and takes.
 
-When the bot lacks a permission or a channel that a feature needs, `/config` shows the feature as disabled until the bot has it.
+Manage Webhooks is for the chat look that posts as the player. Without it, Hybridge posts the lines as embeds and sends an alert. Without Embed Links, Hybridge posts cards instead of embeds. When the bot lacks a permission or a channel that a feature needs, `/config` shows the feature as disabled until the bot has it.
 
 ### Hypixel API key
 
