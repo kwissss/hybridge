@@ -43,15 +43,15 @@ struct Line {
     // The chat of a relayed message, on its last part only, so the message counts once.
     relayed: Option<Chat>,
     // The time of the event that first queued the line, which a second try keeps.
-    queued: Option<Instant>,
+    written: Option<Instant>,
     // Hypixel refused it for speed once, so a second refusal fails it.
     retried: bool,
 }
 
 impl Line {
     fn late(&self, now: Instant) -> bool {
-        self.queued
-            .is_some_and(|queued| now.duration_since(queued) >= LINE_AGE_LIMIT)
+        self.written
+            .is_some_and(|written| now.duration_since(written) >= LINE_AGE_LIMIT)
     }
 }
 
@@ -65,7 +65,7 @@ struct InFlight {
 pub(super) struct Sent {
     pub(super) kind: &'static str,
     pub(super) line: String,
-    pub(super) queued: Option<Instant>,
+    pub(super) written: Option<Instant>,
 }
 
 pub(super) struct Rejected {
@@ -109,7 +109,7 @@ impl SendQueue {
             last_part: true,
             reply: false,
             relayed: None,
-            queued: self.event,
+            written: self.event,
             retried: false,
         }
     }
@@ -250,7 +250,7 @@ impl SendQueue {
         let sent = Sent {
             kind: line.kind,
             line: line.text.clone(),
-            queued: line.queued,
+            written: line.written,
         };
         self.in_flight = Some(InFlight { line, answer_due });
         Some(sent)
@@ -278,7 +278,7 @@ impl SendQueue {
         self.forget(id);
         let line = Line {
             id,
-            queued: retry.written,
+            written: retry.written,
             retried: true,
             ..self.line(retry.kind, Sort::Other, retry.line)
         };
@@ -307,7 +307,7 @@ impl SendQueue {
             self.repeat_marks += 1;
             let marked = in_game::with_mark(&line.text, &format!(" - {}", self.repeat_marks));
             let repeat = Line {
-                queued: line.queued,
+                written: line.written,
                 ..self.line(line.kind, line.sort, marked)
             };
             self.push_front(repeat);
@@ -432,11 +432,11 @@ impl Core {
         let Some(sent) = self.send_queue.next(now) else {
             return actions;
         };
-        self.runner.sent(&sent.line, sent.queued, now);
+        self.runner.sent(&sent.line, sent.written, now);
         self.trace.sent = Some(SentLine {
             kind: sent.kind,
             // Only when an earlier event queued the line.
-            queued: sent.queued.filter(|&queued| queued != now),
+            queued: sent.written.filter(|&written| written != now),
         });
         actions.push(Action::SendInGame(in_game::game_safe(&sent.line)));
         actions
