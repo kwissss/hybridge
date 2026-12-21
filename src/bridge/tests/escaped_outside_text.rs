@@ -7,7 +7,8 @@ use super::*;
 
 const GUILD: &str = "_Ember_Fall_";
 
-// The captured online list, with a guild name and a second rank that Discord would format.
+// The captured online list, with a guild name and a second rank that Discord would format, and
+// its counts with Steve.
 fn online_list(guild: &str, rank: &str) -> Vec<String> {
     let mut lines: Vec<String> = ONLINE_LIST[..5]
         .iter()
@@ -18,7 +19,11 @@ fn online_list(guild: &str, rank: &str) -> Vec<String> {
         format!("                             -- {rank} --"),
         "[MVP] Steve ●  ".into(),
     ]);
-    lines.extend(ONLINE_LIST[5..].iter().map(|text| text.to_string()));
+    lines.extend(ONLINE_LIST[5..].iter().map(|text| match *text {
+        "Total Members: 1" => "Total Members: 2".into(),
+        "Online Members: 1" => "Online Members: 2".into(),
+        _ => text.to_string(),
+    }));
     lines
 }
 

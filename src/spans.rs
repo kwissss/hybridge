@@ -184,6 +184,7 @@ fn action_span(action: &Action) -> Option<Span> {
         Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::LogUnhandled { .. }
+            | Action::LogCutList(_)
             | Action::SetReadiness(_)
     ) {
         return None;

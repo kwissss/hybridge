@@ -83,6 +83,35 @@ fn a_private_message_with_dots_adds_nobody_to_the_member_list() {
     );
 }
 
+// A dot that lost its color shows fewer online names than the online count, so the old list
+// with its online names stays.
+#[test]
+fn a_member_list_whose_online_dots_do_not_add_up_keeps_the_old_one() {
+    let (mut core, now) = steve_known();
+    let later = read_list(&mut core, four_members(), now) + Duration::from_secs(60);
+    let opened = super::members_page::officer_opens(&mut core, later);
+    assert_eq!(
+        sends_over_time(&mut core, opened, later),
+        [Action::SendInGame("g members".into())]
+    );
+    let mut list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+        line("                             -- Officer --"),
+        line("[VIP] Steve ●  "),
+        line("                             -- Member --"),
+        listed("[MVP+] Alex ●  Bob ●  ", &[false, false]),
+    ]);
+    let count = list.len() - 2;
+    list[count] = line("Online Members: 2");
+    feed(&mut core, list, later + Duration::from_secs(6));
+    let actions = core.handle(slash("list", 9, "t1"), later + Duration::from_secs(6));
+    assert_eq!(
+        card_of(&actions).sections[0],
+        "## Guild Members\n4 members, 2 online."
+    );
+}
+
 // The login's read of the member list is on its way.
 #[test]
 fn list_before_the_first_member_list_waits_for_it() {

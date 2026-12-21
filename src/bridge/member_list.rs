@@ -88,6 +88,8 @@ pub(super) struct MemberList {
     known: bool,
     ranks: GuildRanks,
     reading: bool,
+    // A cut list was logged since the last full list, so its retries log nothing.
+    cut_logged: bool,
     // When the last full list came.
     read_at: Option<Instant>,
     next_refresh: Option<Instant>,
@@ -206,6 +208,16 @@ impl Core {
             actions.extend(self.member_list_failed(now));
             return actions;
         }
+        if !shown.adds_up(answer.online()) {
+            let mut actions = Vec::new();
+            if !self.member_list.cut_logged {
+                self.member_list.cut_logged = true;
+                let lines = answer.lines().into_iter().map(String::from).collect();
+                actions.push(Action::LogCutList(lines));
+            }
+            actions.extend(self.member_list_failed(now));
+            return actions;
+        }
         self.shown_guild.listed(&shown);
         let mut members = HashMap::new();
         let mut pending = HashMap::new();
@@ -241,6 +253,7 @@ impl Core {
         list.left.clear();
         list.ranks.listed(ranks);
         list.known = true;
+        list.cut_logged = false;
         list.reading = false;
         list.read_at = Some(now);
         let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();

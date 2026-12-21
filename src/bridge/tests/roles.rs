@@ -268,6 +268,85 @@ fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
     );
 }
 
+// The read 6 hours after the first list goes out. The time returned is when Hypixel answers.
+fn second_read_sent(core: &mut Core, now: Instant) -> Instant {
+    guild_info_sent(core, now);
+    let due = now + Duration::from_secs(6 * 3600 - 3);
+    let mut sent = sends(core.handle(Event::Tick, due));
+    sent.extend(sends(
+        core.handle(Event::Tick, due + Duration::from_secs(1)),
+    ));
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    due + Duration::from_secs(1)
+}
+
+// A member line that no longer parses, or that the framing dropped, leaves fewer names than
+// the total. Such a list would look like a guild without Steve and take his roles.
+#[test]
+fn a_member_list_with_a_member_line_missing_keeps_the_old_one_and_tries_again() {
+    let (mut core, now) = core_with_member_list();
+    let answered = second_read_sent(&mut core, now);
+    let cut: Vec<&str> = MEMBERS
+        .into_iter()
+        .filter(|text| *text != "[VIP] Steve ●  ")
+        .collect();
+    let actions: Vec<Action> = (cut.iter())
+        .flat_map(|text| core.handle(line(text), answered))
+        .collect();
+    let logged = [
+        "Guild Name: Quiet Harbor Lanterns",
+        "-- Guild Master --",
+        "[VIP+] TIDEWATERRRRRRRR ●",
+        "-- Officer --",
+        "Total Members: 2",
+        "Online Members: 1",
+    ];
+    assert_eq!(
+        without_sends(without_saves(actions)),
+        [Action::LogCutList(logged.map(String::from).into())]
+    );
+    // Steve is still known as an officer, so his demotion still syncs.
+    let demoted = core.handle(
+        line("[VIP] Steve was demoted from Officer to Member"),
+        answered,
+    );
+    assert_eq!(demoted[0], sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER]));
+    let retry = answered + Duration::from_secs(60);
+    let mut sent = sends(core.handle(Event::Tick, retry));
+    sent.extend(sends(
+        core.handle(Event::Tick, retry + Duration::from_secs(1)),
+    ));
+    assert!(
+        sent.contains(&Action::SendInGame("g members".into())),
+        "{sent:?}"
+    );
+    // The same cut list again logs nothing more.
+    let again: Vec<Action> = (cut.iter())
+        .flat_map(|text| core.handle(line(text), retry + Duration::from_secs(2)))
+        .collect();
+    assert_eq!(without_sends(without_saves(again)), []);
+}
+
+#[test]
+fn a_whole_member_list_replaces_the_old_one() {
+    let (mut core, now) = core_with_member_list();
+    let answered = second_read_sent(&mut core, now);
+    let demoted = MEMBERS.map(|text| match text {
+        "                             -- Officer --" => "                             -- Member --",
+        _ => text,
+    });
+    let actions: Vec<Action> = (demoted.iter())
+        .flat_map(|text| core.handle(line(text), answered))
+        .collect();
+    assert_eq!(
+        without_sends(without_saves(actions)),
+        [sync(&[VERIFIED, MEMBER, PLAIN], &[OFFICER])]
+    );
+}
+
 #[test]
 fn a_replaced_link_takes_the_roles_of_the_old_member() {
     let (mut core, now) = core_with_member_list();

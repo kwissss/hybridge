@@ -223,7 +223,7 @@ fn the_checklist_names_the_guild_and_the_rank_of_the_bridge_account() {
     assert_eq!(
         top(&open(&mut core, now)),
         "## Quiet Harbor Lanterns\n\
-        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
+        -# Hybridge settings · Level 0 · 2/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         ### Setup · 2 of 3 done\n\
         ✅ Logged in as **TIDEWATERRRRRRRR**\n\
@@ -252,7 +252,7 @@ fn once_the_required_steps_are_done_the_checklist_gives_way_to_the_status() {
     assert_eq!(
         top(&open(&mut core, now)),
         "## Quiet Harbor Lanterns\n\
-        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
+        -# Hybridge settings · Level 0 · 2/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
         -# 🟢 Guild chat goes to <#42>\n\
@@ -283,7 +283,7 @@ fn the_overview_turns_yellow_while_it_does_not_relay() {
     assert_eq!(
         top(&shown),
         "## Quiet Harbor Lanterns\n\
-        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
+        -# Hybridge settings · Level 0 · 2/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         🔴 Not connected to Hypixel\n\
         🔴 Guild chat is off: not connected to Hypixel\n\
@@ -315,7 +315,7 @@ fn a_guild_channel_that_the_bot_cannot_use_keeps_its_setup_step_open() {
     assert_eq!(
         top(&open(&mut core, now)),
         "## Quiet Harbor Lanterns\n\
-        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
+        -# Hybridge settings · Level 0 · 2/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         ### Setup · 2 of 3 done\n\
         ✅ Logged in as **TIDEWATERRRRRRRR**\n\
@@ -363,7 +363,7 @@ fn the_overview_lists_what_needs_attention_in_yellow() {
     assert_eq!(
         top(&shown),
         "## Quiet Harbor Lanterns\n\
-        -# Hybridge settings · Level 0 · 4/125 members · 2 online · since <t:1795898220:D>\n\
+        -# Hybridge settings · Level 0 · 2/125 members · 2 online · since <t:1795898220:D>\n\
         ---\n\
         -# 🟢 Connected to Hypixel as TIDEWATERRRRRRRR\n\
         -# 🟢 Guild chat goes to <#42>\n\

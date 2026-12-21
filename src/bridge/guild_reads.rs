@@ -121,6 +121,16 @@ impl GuildList {
         }
         list
     }
+
+    // A line that no longer parses, or that the framing dropped, leaves fewer names than the
+    // counts. The online count is checked only against a list with online dots.
+    pub(super) fn adds_up(&self, online: &[String]) -> bool {
+        let groups = self.groups.iter().map(|(_, names)| names.len());
+        let listed = self.unranked.len() + groups.sum::<usize>();
+        let total = self.total.is_some_and(|total| total as usize == listed);
+        let shown = |count: u32| count as usize == online.len();
+        total && (online.is_empty() || self.online.is_none_or(shown))
+    }
 }
 
 // A read's answer as it comes in. Hypixel frames it with boundaries, which arrive one by one or
