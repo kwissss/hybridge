@@ -41,8 +41,8 @@ Every queue between the parts has a size and a defined behavior when it is full.
 ## Database
 
 - The schema is the list of entries in `MIGRATIONS` in `src/store.rs`. `migrate` in `src/store/migration.rs` applies the entries that a database does not have yet, in order, and SQLite's `user_version` holds the number of entries that the database has.
-- Before the first release, no guild has a database that must keep working. A schema change then edits an entry in place, and no entry converts old data.
-- After the first release, a guild's database exists, and the entries are frozen. An entry that a release shipped never changes, because a database that already ran it would stay on the old schema at the same version. Every schema change is a new entry at the end of the list, which brings an existing database forward, for example with a new table, a new column, or a copy of a table's rows into a new shape.
+- Before Hybridge runs in a real guild, no guild has a database that must keep working, even after a release. A schema change then edits an entry in place, and no entry converts old data. As of 2026-12-21, no guild runs Hybridge. When the first guild runs it, the maintainer changes this line.
+- Once Hybridge runs in a real guild, that guild's database exists, and the entries are frozen. An entry that a running guild has never changes, because a database that already ran it would stay on the old schema at the same version. Every schema change is a new entry at the end of the list, which brings an existing database forward, for example with a new table, a new column, or a copy of a table's rows into a new shape.
 - Each new entry comes with a test that makes a database with the entries before it, opens it with `Store::open`, and checks that the stored values come through the change. The first new entry also comes with the tests of the copy that `Store::open` makes before a migration, from the rule in `CODING_STANDARDS.md`.
 
 ## Discord text
