@@ -231,7 +231,7 @@ fn forward(events: &mpsc::Sender<Event>, event: Event, instruments: &Instruments
     }
 }
 
-pub(crate) fn discord_message(
+pub(super) fn discord_message(
     message: Message,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
