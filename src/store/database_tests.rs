@@ -208,6 +208,7 @@ fn a_failed_read_stops_the_start() {
         "rank_rules",
         "rank_run",
         "invites",
+        "skyblock_levels",
         "skyblock_version",
         "been_in_guild",
         "bridge_server",

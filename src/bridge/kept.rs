@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Ban, Change, Departure, Downtime, HeadArt, InactivityNotice, Invite, JoinDate, LimitUse, Link,
-    MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal,
-    RolePermissions, Seen, SeenChanges, WaitingRemovals, WaitlistState,
+    Ban, Change, Departure, Downtime, HeadArt, InactivityNotice, Invite, JoinDate, LevelChanges,
+    LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended,
+    Refusal, RolePermissions, Seen, SeenChanges, SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -71,6 +71,9 @@ kept_state! {
     RankRules rank_rules: Vec<RankRule>,
     // The start of the last daily run of automatic ranks.
     LastRankRun last_rank_run: Option<SystemTime>,
+    // A row for each guild member whom a level rule covers, so a save holds only the changed
+    // rows.
+    SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => LevelChanges,
     // The officers' invites that Hypixel took, with the time left.
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.

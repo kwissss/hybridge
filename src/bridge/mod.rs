@@ -132,6 +132,7 @@ pub use anniversaries::JoinDate;
 use anniversaries::JoinDates;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
+pub use auto_rank_levels::{LevelChanges, SkyBlockLevel};
 use auto_ranks::AutoRanks;
 pub use auto_ranks::RankRule;
 pub use bans::Ban;
@@ -330,6 +331,7 @@ impl Core {
             waiting_role_removals,
             rank_rules,
             last_rank_run,
+            skyblock_levels,
             invites,
             skyblock_version,
             been_in_guild,
@@ -383,7 +385,7 @@ impl Core {
             lookup_commands: LookupCommands::default(),
             guild_data: GuildData::default(),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),

@@ -1,7 +1,9 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{POLARBLUNK, STEVE, player_uuid};
-use crate::bridge::{Departure, JoinDate, Kick, PlayerName, SeenChanges};
+use crate::bridge::{
+    Departure, JoinDate, Kick, LevelChanges, PlayerName, SeenChanges, SkyBlockLevel,
+};
 
 #[test]
 fn last_seen_survives_a_restart() {
@@ -37,6 +39,47 @@ fn last_seen_survives_a_restart() {
     assert_eq!(
         kept(&store).last_seen,
         [seen(POLARBLUNK, 1_700_000_100), seen(STEVE, 1_700_000_200)]
+    );
+}
+
+#[test]
+fn skyblock_levels_survive_a_restart_with_their_times() {
+    let folder = Folder::new("skyblock-levels");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).skyblock_levels, []);
+    let level = |uuid: PlayerUuid, level: u64, at: u64| SkyBlockLevel {
+        uuid,
+        level,
+        at: UNIX_EPOCH + Duration::from_secs(at),
+    };
+    let other = player_uuid("0123456789abcdef0123456789abcdef");
+    let changes = |written: Vec<SkyBlockLevel>, removed: Vec<PlayerUuid>| {
+        Part::SkyBlockLevels(LevelChanges { written, removed })
+    };
+    save(
+        &store,
+        changes(
+            vec![
+                level(STEVE, 120, 1_700_000_000),
+                level(POLARBLUNK, 0, 1_700_000_100),
+                level(other, 450, 1_700_000_050),
+            ],
+            vec![],
+        ),
+    );
+    // A save changes only the rows that it names.
+    save(
+        &store,
+        changes(vec![level(STEVE, 121, 1_700_086_400)], vec![other]),
+    );
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        kept(&store).skyblock_levels,
+        [
+            level(POLARBLUNK, 0, 1_700_000_100),
+            level(STEVE, 121, 1_700_086_400)
+        ]
     );
 }
 

@@ -332,3 +332,141 @@ fn confirmed_rules_start_a_run_at_once_while_automatic_ranks_are_on() {
         "{confirmed:?}"
     );
 }
+
+// A level counts for a day from Hypixel's answer, also across a restart.
+#[test]
+fn levels_kept_across_a_restart_spare_the_run_their_fetches_for_a_day() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, None, Some(200)),
+    ];
+    let kept_from = |at: SystemTime| {
+        let (settings, kept) = on(rules.clone());
+        let level = |uuid, level| SkyBlockLevel { uuid, level, at };
+        let skyblock_levels = vec![level(ALEX, 234), level(BOB, 12)];
+        (
+            settings,
+            Kept {
+                skyblock_levels,
+                ..kept
+            },
+        )
+    };
+    let (mut core, now, started) = logged_in(kept_from(wall(2) - DAY + Duration::from_secs(60)));
+    let (later, listed) = read(&mut core, started, now);
+    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
+    assert_eq!(
+        sends_over_time(&mut core, listed, later),
+        [Action::SendInGame("g setrank Alex Elite".into())]
+    );
+    let (mut core, now, started) = logged_in(kept_from(wall(2) - DAY));
+    let (_, listed) = read(&mut core, started, now);
+    let mut asked = fetches(&listed);
+    asked.sort_by_key(|fetch| format!("{fetch:?}"));
+    assert_eq!(asked, [&Fetch::Profiles(ALEX), &Fetch::Profiles(BOB)]);
+}
+
+#[test]
+fn each_level_from_hypixel_saves_its_row_and_a_failed_answer_saves_none() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, None, Some(200)),
+    ];
+    let (mut core, now, started) = logged_in(on(rules));
+    let (later, _) = read(&mut core, started, now);
+    let answered = core.handle(
+        fetched(Fetch::Profiles(ALEX), &profile(ALEX, 23_456)),
+        later,
+    );
+    let saved = |uuid, level| {
+        Action::Save(Part::SkyBlockLevels(LevelChanges {
+            written: vec![SkyBlockLevel {
+                uuid,
+                level,
+                at: wall(10),
+            }],
+            removed: vec![],
+        }))
+    };
+    assert!(answered.contains(&saved(ALEX, 234)), "{answered:?}");
+    let failed = core.handle(
+        fetched_with_limit(Fetch::Profiles(BOB), 500, "", None),
+        later,
+    );
+    let saves = |actions: &[Action]| {
+        actions
+            .iter()
+            .filter(|action| matches!(action, Action::Save(Part::SkyBlockLevels(_))))
+            .count()
+    };
+    assert_eq!(saves(&failed), 0, "{failed:?}");
+}
+
+fn forgotten(actions: &[Action]) -> Vec<&Action> {
+    actions
+        .iter()
+        .filter(|action| matches!(action, Action::Save(Part::SkyBlockLevels(_))))
+        .collect()
+}
+
+fn removed(uuid: PlayerUuid) -> Action {
+    Action::Save(Part::SkyBlockLevels(LevelChanges {
+        written: vec![],
+        removed: vec![uuid],
+    }))
+}
+
+#[test]
+fn a_member_who_leaves_the_guild_loses_their_level() {
+    let cases = [
+        ("left", "[MVP+] Alex left the guild!"),
+        (
+            "kicked",
+            "[MVP+] Alex was kicked from the guild by [VIP] Steve!",
+        ),
+    ];
+    for (name, text) in cases {
+        let level = |uuid| SkyBlockLevel {
+            uuid,
+            level: 234,
+            at: wall(0),
+        };
+        let kept = Kept {
+            skyblock_levels: vec![level(ALEX), level(BOB)],
+            ..members(vec![])
+        };
+        let (mut core, now) = connected_core_with((settings(), kept));
+        let left = core.handle(line(text), now);
+        assert_eq!(forgotten(&left), [&removed(ALEX)], "{name}");
+    }
+}
+
+#[test]
+fn a_member_list_without_a_member_forgets_their_level() {
+    let gone = player_uuid("0123456789abcdef0123456789abcdef");
+    let start = || {
+        let (settings, kept) = on(vec![]);
+        let level = |uuid| SkyBlockLevel {
+            uuid,
+            level: 234,
+            at: wall(0),
+        };
+        let skyblock_levels = vec![level(ALEX), level(gone)];
+        (
+            settings,
+            Kept {
+                skyblock_levels,
+                ..kept
+            },
+        )
+    };
+    let (_, _, listed) = logged_in(start());
+    assert_eq!(forgotten(&listed), [&removed(gone)]);
+    // A pending name may be the member's new name, so the level stays until its lookup.
+    let (mut core, now) = connected_core_with(start());
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
+    let listed = feed(&mut core, list_with_dave(), now);
+    assert_eq!(forgotten(&listed), Vec::<&Action>::new());
+    let found = core.handle(fetched(Fetch::UuidOfName("dave".into()), MOJANG_DAVE), now);
+    assert_eq!(forgotten(&found), [&removed(gone)]);
+}

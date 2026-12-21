@@ -8,7 +8,7 @@ use super::commands::guild::SETRANK;
 use super::disabled::{Feature, notice};
 use super::guild_ranks::{Place, Rank};
 use super::shown_name::ShownName;
-use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid};
+use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
 
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
 // As long as the lookups keep the guild data, so a fresh read would ask Hypixel nothing new.
@@ -100,10 +100,17 @@ pub(super) struct AutoRanks {
 }
 
 impl AutoRanks {
-    pub(super) fn new(rules: Vec<RankRule>, last_run: Option<SystemTime>) -> Self {
+    pub(super) fn new(
+        rules: Vec<RankRule>,
+        last_run: Option<SystemTime>,
+        levels: Vec<SkyBlockLevel>,
+    ) -> Self {
         AutoRanks {
             rules,
             last_run,
+            levels: (levels.into_iter())
+                .map(|row| (row.uuid, (row.level, row.at)))
+                .collect(),
             ..AutoRanks::default()
         }
     }
