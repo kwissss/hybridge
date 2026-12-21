@@ -133,6 +133,33 @@ fn an_answer_without_a_guild_shows_the_game_data_with_its_own_note() {
 }
 
 #[test]
+fn a_failed_read_after_an_answer_without_a_guild_keeps_its_note() {
+    let (mut core, later) = opened_with_key();
+    core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_NO_GUILD),
+        later,
+    );
+    guild_info_sent(&mut core, later);
+    let again = later + Duration::from_secs(61 * 60);
+    let opened = officer_opens(&mut core, again);
+    assert_eq!(fetches(&opened), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
+    let mut actions = opened;
+    actions.extend(core.handle(
+        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
+        again,
+    ));
+    sends_over_time(&mut core, actions, again);
+    let listed = feed(&mut core, steve_offline(), again + Duration::from_secs(6));
+    let shown = edited(&listed);
+    assert!(
+        shown.ends_with(
+            "\n-# Hypixel shows the bridge account in no guild, so the guild data is missing."
+        ),
+        "{shown}"
+    );
+}
+
+#[test]
 fn a_body_that_does_not_parse_shows_that_the_api_did_not_answer() {
     let (mut core, later) = opened_with_key();
     let answer = core.handle(
