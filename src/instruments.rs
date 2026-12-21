@@ -100,6 +100,7 @@ impl Instruments {
             Queue::Posts => "posts",
             Queue::Edits => "edits",
             Queue::ToMinecraft => "to_minecraft",
+            Queue::RoleSync => "role_sync",
         };
         self.dropped.add(1, &[KeyValue::new("queue", queue)]);
     }
@@ -120,6 +121,7 @@ pub enum Queue {
     Posts,
     Edits,
     ToMinecraft,
+    RoleSync,
 }
 
 pub fn side_name(side: Side) -> &'static str {
@@ -156,6 +158,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::MemberRoles { .. } => "member_roles",
         Event::NicknameRefused(_) => "nickname_refused",
         Event::MemberSynced { .. } => "member_synced",
+        Event::RoleJobDone => "role_job_done",
         Event::Nicknames(_) => "nicknames",
         Event::ServerMembers(_) => "server_members",
         Event::Posted { .. } => "posted",

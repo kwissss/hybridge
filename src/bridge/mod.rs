@@ -95,6 +95,7 @@ mod rank_limits;
 mod rank_picker;
 mod rank_reach;
 mod requester;
+mod role_queue;
 mod role_sync_pages;
 mod roles;
 mod routes;
@@ -213,6 +214,7 @@ use posts::Posts;
 pub use posts::{Post, PostTag};
 use rank_limits::RankWaits;
 use requester::{CommandAnswer, Requester};
+pub use role_queue::ROLE_QUEUE;
 use roles::RoleSync;
 pub use roles::WaitingRemovals;
 use runner::Runner;
@@ -274,6 +276,7 @@ pub struct Core {
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
+    role_queue: role_queue::RoleQueue,
     mutes: Mutes,
     moderation: Moderation,
     panels: Panels,
@@ -349,6 +352,7 @@ impl Core {
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::new(given_join_roles, waiting_role_removals),
+            role_queue: role_queue::RoleQueue::default(),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             // The variable's server leaves the kept one as it is.
@@ -457,6 +461,7 @@ impl Core {
         actions.extend(self.send_next(now));
         actions.extend(self.send_queue.waiting());
         actions.extend(self.redraw_changed_panels(now));
+        let mut actions = self.queue_role_jobs(actions);
         self.address(&mut actions, now);
         let mut actions = self.place_head_emojis(actions, stopping, now);
         routes::answer_unanswered(&mut actions, pressed);

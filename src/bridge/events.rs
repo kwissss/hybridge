@@ -73,6 +73,8 @@ pub enum Event {
         member: NonZeroU64,
         outcome: SyncOutcome,
     },
+    // The role worker finished a job, so the role sync queue has room for one more.
+    RoleJobDone,
     // The message of the post with this tag, or None when Discord refused it.
     Posted {
         tag: PostTag,

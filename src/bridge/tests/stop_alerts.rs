@@ -20,7 +20,7 @@ fn the_stopping_alert_names_a_failed_part() {
         (StopReason::Core, failed("the core stopped")),
         (
             StopReason::CoreStalled,
-            failed("the core was stuck for 5 minutes"),
+            failed("the core was stuck for a minute"),
         ),
         (
             StopReason::DiscordGateway,

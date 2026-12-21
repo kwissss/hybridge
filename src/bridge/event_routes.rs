@@ -102,6 +102,10 @@ impl Core {
                 vec![]
             }
             Event::MemberSynced { member, outcome } => self.member_synced(member, outcome),
+            Event::RoleJobDone => {
+                self.role_job_done();
+                vec![]
+            }
             Event::Nicknames(read) => {
                 self.nicknames_read(read);
                 vec![]

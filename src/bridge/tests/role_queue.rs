@@ -1,0 +1,119 @@
+use super::auto_links::link;
+use super::roles::{
+    EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, read_members, role, sync, synced_settings,
+};
+use super::*;
+
+// The role sync queue between the core and the role worker holds 256 jobs.
+const QUEUE: usize = 256;
+
+fn role_jobs(actions: Vec<Action>) -> Vec<Action> {
+    (actions.into_iter())
+        .filter(|action| {
+            matches!(
+                action,
+                Action::SyncRoles { .. }
+                    | Action::ReadMemberRoles { .. }
+                    | Action::ReadNicknames { .. }
+            )
+        })
+        .collect()
+}
+
+fn member_of(action: &Action) -> u64 {
+    match action {
+        Action::SyncRoles { member, .. } => member.get(),
+        other => panic!("not a role sync: {other:?}"),
+    }
+}
+
+// 300 linked players outside the guild, with Discord IDs 1001 to 1300, and Steve's link last,
+// so one member list syncs more members than the queue holds.
+fn core_with_many_links(change: impl FnOnce(Settings) -> Settings) -> (Core, Instant) {
+    connected_core_with({
+        let (settings, kept) = synced_settings();
+        let mut links: Vec<Link> = (1..=300)
+            .map(|n| link(1000 + n, &format!("p{n}")))
+            .collect();
+        links.push(link(7, "Steve"));
+        (change(settings), Kept { links, ..kept })
+    })
+}
+
+#[test]
+fn a_full_role_queue_holds_the_rest_in_the_core_and_a_chat_line_still_relays() {
+    let (mut core, now) = core_with_many_links(|settings| settings);
+    let synced = role_jobs(read_members(&mut core, now));
+    assert_eq!(synced.len(), QUEUE);
+    assert_eq!(member_of(&synced[0]), 1001);
+    assert_eq!(member_of(&synced[QUEUE - 1]), 1256);
+
+    let relayed = core.handle(line("Guild > [VIP] Steve: hello"), now);
+    assert!(
+        matches!(
+            relayed.as_slice(),
+            [Action::PostChat(ChatPost { channel, .. })] if *channel == GUILD_CHANNEL
+        ),
+        "{relayed:?}"
+    );
+
+    // Each finished job makes room for one more.
+    let next = role_jobs(core.handle(Event::RoleJobDone, now));
+    assert_eq!(next.iter().map(member_of).collect::<Vec<_>>(), [1257]);
+    let rest: Vec<u64> = (0..50)
+        .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
+        .map(|action| member_of(&action))
+        .collect();
+    let mut expected: Vec<u64> = (1258..=1300).collect();
+    expected.push(7);
+    assert_eq!(rest, expected);
+}
+
+// A later sync of a member whose sync still waits joins it, so the queue in the core holds at
+// most one sync for each member. The join roles that the first sync gives stay in it.
+#[test]
+fn a_later_sync_of_a_waiting_member_joins_the_waiting_sync() {
+    let (mut core, now) =
+        core_with_many_links(|settings| settings.with_join_roles(vec![role(EVENTS), role(JOIN)]));
+    read_members(&mut core, now);
+    let actions = core.handle(line("[VIP] Steve was demoted from Officer to Member"), now);
+    assert_eq!(role_jobs(actions), []);
+    let released: Vec<Action> = (0..60)
+        .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
+        .collect();
+    assert_eq!(released.len(), 45);
+    assert_eq!(
+        released[44],
+        sync(&[VERIFIED, MEMBER, EVENTS, JOIN, PLAIN], &[OFFICER])
+    );
+}
+
+// With an exempt role, each sync of a link comes with a read of the member's roles. Steve's
+// rank changes while his sync and read wait add no job.
+#[test]
+fn a_member_waits_with_at_most_one_sync_and_one_read() {
+    let (mut core, now) =
+        core_with_many_links(|settings| settings.with_nickname_exempt_roles(vec![role(EVENTS)]));
+    assert_eq!(role_jobs(read_members(&mut core, now)).len(), QUEUE);
+    for _ in 0..5 {
+        for change in [
+            "demoted from Officer to Member",
+            "promoted from Member to Officer",
+        ] {
+            let actions = core.handle(line(&format!("[VIP] Steve was {change}")), now);
+            assert_eq!(role_jobs(actions), []);
+        }
+    }
+    let released: Vec<Action> = (0..1000)
+        .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
+        .collect();
+    // 301 links with 2 jobs each, of which 256 went at once.
+    assert_eq!(released.len(), 346);
+    assert_eq!(
+        released.last(),
+        Some(&Action::ReadMemberRoles {
+            channel: Some(GUILD_CHANNEL),
+            member: role(7),
+        })
+    );
+}

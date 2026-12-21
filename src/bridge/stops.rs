@@ -14,7 +14,7 @@ pub(super) fn stopping(reason: StopReason) -> Action {
             );
         }
         StopReason::Core => "the core stopped",
-        StopReason::CoreStalled => "the core was stuck for 5 minutes",
+        StopReason::CoreStalled => "the core was stuck for a minute",
         StopReason::DiscordGateway => "the connection to Discord stopped",
         StopReason::MinecraftThread => "the Minecraft thread stopped",
         StopReason::TokenRefresh => "the Microsoft login refresh stopped",

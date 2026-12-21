@@ -121,6 +121,7 @@ mod relay_counts;
 pub(crate) mod render_samples;
 mod restarts;
 mod returning_players;
+mod role_queue;
 mod roles;
 mod setting_entries;
 mod setting_forms;
