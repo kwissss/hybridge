@@ -119,7 +119,6 @@ pub struct NamedMember {
     // The name that the server shows: the nickname, else the display name, else the username.
     pub name: String,
     pub roles: Vec<NonZeroU64>,
-    pub owner: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

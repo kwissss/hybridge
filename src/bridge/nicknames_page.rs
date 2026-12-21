@@ -99,7 +99,7 @@ impl Core {
                 renames.exempt += 1;
             } else if found.name == name.plain() {
                 renames.named_right += 1;
-            } else if !reach.can_rename(link.discord, Some(found.into())) {
+            } else if !reach.can_rename(link.discord, Some(&found.roles)) {
                 renames.refused += 1;
             } else {
                 let row = format!("{} → {name}", OutsideText::from(found.name.as_str()));

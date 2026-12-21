@@ -29,22 +29,21 @@ fn six_links() -> (Settings, Kept) {
     )
 }
 
-fn named(member: u64, name: &str, roles: &[u64], owner: bool) -> NamedMember {
+fn named(member: u64, name: &str, roles: &[u64]) -> NamedMember {
     NamedMember {
         member: id(member),
         name: name.into(),
         roles: roles.iter().map(|&role| id(role)).collect(),
-        owner,
     }
 }
 
 pub(super) fn read_answered() -> Event {
     Event::Nicknames(NicknameRead::Members(vec![
-        named(7, "steve_the_builder", &[], false),
-        named(8, "Alex", &[], false),
-        named(9, "bobby", &[EXEMPT], false),
-        named(10, "carl", &[ABOVE_BOT], false),
-        named(11, "dave", &[], true),
+        named(7, "steve_the_builder", &[]),
+        named(8, "Alex", &[]),
+        named(9, "bobby", &[EXEMPT]),
+        named(10, "carl", &[ABOVE_BOT]),
+        named(11, "dave", &[]),
     ]))
 }
 
@@ -54,6 +53,7 @@ pub(super) fn nickname_core() -> (Core, Instant) {
         bot_access(BotAccess {
             manage_roles: true,
             manage_nicknames: true,
+            owner: Some(id(11)),
             top_role: 20,
             role_positions: HashMap::from([(id(EXEMPT), 5), (id(ABOVE_BOT), 30)]),
             ..BotAccess::default()
@@ -233,9 +233,7 @@ fn the_preview_shows_20_members_on_each_page() {
     open(&mut core, now);
     core.handle(panel_press("area:nicknames", &[], "b0"), now);
     turn_on(&mut core, now);
-    let members = (100..125)
-        .map(|member| named(member, "old", &[], false))
-        .collect();
+    let members = (100..125).map(|member| named(member, "old", &[])).collect();
     let first = text(edit_of(
         &core.handle(Event::Nicknames(NicknameRead::Members(members)), now),
     ));

@@ -228,11 +228,14 @@ impl Core {
             }
         }
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
+        let reach = self.bot_reach();
         let renamed = self.settings.sync_nicknames()
             && self.can_run(Feature::NicknameSync)
-            && self.bot_reach().can_rename(link.discord, None);
-        // An exempt role can come with this sync, so the roles are read after it.
-        let read_roles = renamed && !self.settings.nickname_exempt_roles().is_empty();
+            && reach.can_rename(link.discord, None);
+        // An exempt role or a role above the bot's can come with this sync, so the roles are
+        // read after it.
+        let read_roles = renamed
+            && (!self.settings.nickname_exempt_roles().is_empty() || reach.roles_above_bot());
         let nickname = (renamed && !read_roles).then(|| self.link_name(link).plain().to_string());
         let mut actions = vec![Action::SyncRoles {
             channel: None,
@@ -260,6 +263,7 @@ impl Core {
         if !self.settings.sync_nicknames()
             || !self.can_run(Feature::NicknameSync)
             || roles.iter().any(|role| exempt.contains(role))
+            || !self.bot_reach().can_rename(member, Some(&roles))
         {
             return Vec::new();
         }

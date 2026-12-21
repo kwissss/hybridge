@@ -14,6 +14,7 @@ const OTHER_SERVER: &str = "This bridge belongs to another Discord server.";
 pub struct BotAccess {
     pub manage_roles: bool,
     pub manage_nicknames: bool,
+    pub owner: Option<NonZeroU64>,
     pub top_role: i64,
     pub role_positions: HashMap<NonZeroU64, i64>,
     // Whether the bot can view and post in each channel of the server.

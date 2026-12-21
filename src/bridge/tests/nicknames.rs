@@ -224,3 +224,87 @@ fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
         [in_run(nickname(ALEX_MEMBER, Some("Alex")))]
     );
 }
+
+const ABOVE_BOT: u64 = 40;
+
+// Steve owns the server, and the bot's highest role is below ABOVE_BOT.
+fn steve_owns_the_server(manage_nicknames: bool) -> Event {
+    bot_access(BotAccess {
+        manage_roles: true,
+        manage_nicknames,
+        owner: Some(id(STEVE_MEMBER)),
+        top_role: 20,
+        role_positions: [(id(OTHER), 5), (id(ABOVE_BOT), 30)].into(),
+        ..BotAccess::default()
+    })
+}
+
+// Discord refuses to rename the server owner and a member with a role above the bot's, so the
+// first sync after a start sends neither a rename.
+#[test]
+fn the_owner_and_a_member_above_the_bot_get_no_rename() {
+    let (mut core, now) = connected_core_with(nickname_settings(&[]));
+    core.handle(steve_owns_the_server(true), now);
+    assert_eq!(
+        read_members(&mut core, now),
+        [
+            nickname(STEVE_MEMBER, None),
+            nickname(ALEX_MEMBER, None),
+            read_roles(ALEX_MEMBER),
+        ]
+    );
+    assert_eq!(
+        core.handle(has_roles(ALEX_MEMBER, &[OTHER, ABOVE_BOT]), now),
+        []
+    );
+    assert_eq!(
+        core.handle(has_roles(ALEX_MEMBER, &[OTHER]), now),
+        [nickname(ALEX_MEMBER, Some("Alex"))]
+    );
+}
+
+// The Nicknames page lists the members whom the bot can't rename, so the summary leaves them out.
+#[test]
+fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
+    let (mut core, now) = connected_core_with(nickname_settings(&[]));
+    core.handle(steve_owns_the_server(false), now);
+    read_members(&mut core, now);
+    let run = core.handle(steve_owns_the_server(true), now);
+    let syncs = |actions: Vec<Action>| -> Vec<Action> {
+        (actions.into_iter())
+            .filter(|action| {
+                matches!(
+                    action,
+                    Action::SyncRoles { .. } | Action::ReadMemberRoles { .. }
+                )
+            })
+            .collect()
+    };
+    assert_eq!(syncs(run), [in_run(nickname(STEVE_MEMBER, None))]);
+    let steve = Event::MemberSynced {
+        member: id(STEVE_MEMBER),
+        outcome: SyncOutcome::Done,
+    };
+    assert_eq!(
+        syncs(core.handle(steve, now)),
+        [in_run(nickname(ALEX_MEMBER, None)), read_roles(ALEX_MEMBER)]
+    );
+    let alex = Event::MemberSynced {
+        member: id(ALEX_MEMBER),
+        outcome: SyncOutcome::Done,
+    };
+    let ended = core.handle(alex, now);
+    let entry = ended
+        .iter()
+        .find_map(|action| match action {
+            Action::Audit { card, .. } => card.sections.first().cloned(),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{ended:?}"));
+    // The entry's last line is its time.
+    assert_eq!(
+        entry.rsplit_once('\n').map(|(text, _)| text),
+        Some("**Role sync**\nSynced the roles of 2 members.")
+    );
+    assert_eq!(core.handle(has_roles(ALEX_MEMBER, &[ABOVE_BOT]), now), []);
+}

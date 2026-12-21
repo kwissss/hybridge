@@ -1,7 +1,7 @@
 use super::own_permissions::read_sent;
 use super::roles::{
     EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, account_lookup, bot_role_at, manage_roles,
-    read_members, role, sync, synced_settings,
+    read_members, role, sync, sync_before_read, synced_settings,
 };
 use super::*;
 
@@ -81,7 +81,10 @@ fn a_join_role_above_the_bot_is_given_once_the_bot_moves_above_it() {
     core.handle(bot_role_at(20, &[(JOIN, 25)]), now);
     let actions = read_members(&mut core, now);
     assert!(
-        actions.contains(&sync(&[VERIFIED, MEMBER, OFFICER, EVENTS], &[PLAIN])),
+        actions.contains(&sync_before_read(
+            &[VERIFIED, MEMBER, OFFICER, EVENTS],
+            &[PLAIN]
+        )),
         "{actions:?}"
     );
     assert!(actions.contains(&given(&[EVENTS])), "{actions:?}");

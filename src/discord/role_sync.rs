@@ -155,11 +155,6 @@ impl RoleSyncer {
     ) -> NicknameRead {
         let read = async {
             let server = self.servers.of(&self.client, channel).await?;
-            let owner = send(&self.client, self.client.guild(server))
-                .await?
-                .model()
-                .await?
-                .owner_id;
             let mut found = Vec::new();
             for &member in members {
                 let response = match send(
@@ -174,7 +169,6 @@ impl RoleSyncer {
                 let read = response.model().await?;
                 found.push(NamedMember {
                     member,
-                    owner: read.user.id == owner,
                     name: read
                         .nick
                         .or(read.user.global_name)

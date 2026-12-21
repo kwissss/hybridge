@@ -160,6 +160,8 @@ impl Core {
         if !std::mem::take(&mut run.stale) {
             match outcome {
                 SyncOutcome::Done => run.done += 1,
+                // The Nicknames page lists the members whom Discord refused to rename.
+                SyncOutcome::NicknameRefused => run.total -= 1,
                 failed => run.failed.push((member, failed)),
             }
         }
@@ -245,11 +247,6 @@ impl Core {
                     .map(|(member, _)| *member),
             )
         };
-        if let Some(names) = failed(SyncOutcome::NicknameRefused) {
-            lines.push(format!(
-                "-# Discord refused to rename {names}. They own the server or have a role above the bot's."
-            ));
-        }
         if let Some(names) = failed(SyncOutcome::NotOnServer) {
             lines.push(format!("-# Not on the Discord server: {names}."));
         }

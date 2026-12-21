@@ -40,6 +40,15 @@ pub(super) fn sync(add: &[u64], remove: &[u64]) -> Action {
     }
 }
 
+// While a role is above the bot's, the rename waits for a read of the member's roles.
+pub(super) fn sync_before_read(add: &[u64], remove: &[u64]) -> Action {
+    let mut action = sync(add, remove);
+    if let Action::SyncRoles { nickname, .. } = &mut action {
+        *nickname = None;
+    }
+    action
+}
+
 pub(super) fn account_lookup() -> Action {
     Action::Fetch(Fetch::UuidOfName("tidewaterrrrrrrr".into()))
 }
@@ -528,7 +537,7 @@ fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
     core.handle(bot_role_at(20, &POSITIONS), now);
     let actions = without_sends(without_saves(read_members(&mut core, now)));
     assert!(
-        actions.contains(&sync(&[VERIFIED, MEMBER], &[])),
+        actions.contains(&sync_before_read(&[VERIFIED, MEMBER], &[])),
         "{actions:?}"
     );
     let moved: Vec<Action> = core
@@ -561,5 +570,8 @@ fn a_dropped_role_above_the_bot_stays() {
         .into_iter()
         .filter(|action| matches!(action, Action::SyncRoles { .. }))
         .collect();
-    assert_eq!(syncs, [in_run(sync(&[MEMBER, OFFICER], &[PLAIN]))]);
+    assert_eq!(
+        syncs,
+        [in_run(sync_before_read(&[MEMBER, OFFICER], &[PLAIN]))]
+    );
 }

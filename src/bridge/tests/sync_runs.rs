@@ -129,8 +129,9 @@ fn the_summary_names_the_members_that_failed_and_why() {
     core.handle(answer(7, SyncOutcome::NicknameRefused), now);
     core.handle(answer(8, SyncOutcome::NotOnServer), now);
     let (last, shown) = answered(&mut core, answer(9, SyncOutcome::Failed), seconds(now, 3));
+    // The Nicknames page lists the members whom Discord refused to rename, so the summary
+    // leaves Steve out.
     let summary = "Synced the roles of 0 members.\n\
-         -# Discord refused to rename Steve. They own the server or have a role above the bot's.\n\
          -# Not on the Discord server: Alex.\n\
          -# Discord didn't take the changes for Bob. The next sync tries again.";
     assert_eq!(entries(&last), [format!("**Role sync**\n{summary}")]);

@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 
 use super::discord_access::BotAccess;
 use super::setting::Settings;
-use super::{Action, Core, NamedMember};
+use super::{Action, Core};
 
 // What Discord lets the bot change on the bridge's server. Discord refuses a role at or above
 // the bot's highest role, and a rename of the server owner or of a member with such a role.
@@ -12,22 +12,6 @@ pub(super) struct BotReach<'a> {
     bot: Option<&'a BotAccess>,
     // The members whom Discord refused to rename since the start.
     refused: &'a [NonZeroU64],
-}
-
-// What a read of a Discord member shows about whether the bot can rename them.
-#[derive(Clone, Copy)]
-pub(super) struct ServerMember<'a> {
-    pub(super) owner: bool,
-    pub(super) roles: &'a [NonZeroU64],
-}
-
-impl<'a> From<&'a NamedMember> for ServerMember<'a> {
-    fn from(read: &'a NamedMember) -> Self {
-        Self {
-            owner: read.owner,
-            roles: &read.roles,
-        }
-    }
 }
 
 impl BotReach<'_> {
@@ -48,12 +32,22 @@ impl BotReach<'_> {
             .collect()
     }
 
-    // `read` is what a read of the member showed, if the caller has one.
-    pub(super) fn can_rename(&self, member: NonZeroU64, read: Option<ServerMember<'_>>) -> bool {
+    // Whether a member can have a role that keeps the bot from renaming them. The bot's own
+    // highest role is at its top position, and only the bot has it.
+    pub(super) fn roles_above_bot(&self) -> bool {
+        self.bot.is_some_and(|bot| {
+            bot.role_positions
+                .values()
+                .any(|&position| position > bot.top_role)
+        })
+    }
+
+    // `roles` are the member's roles from a read, if the caller has one. Without them, only a
+    // read can tell that a role of the member is above the bot's.
+    pub(super) fn can_rename(&self, member: NonZeroU64, roles: Option<&[NonZeroU64]>) -> bool {
         !self.refused.contains(&member)
-            && read.is_none_or(|read| {
-                !read.owner && read.roles.iter().all(|&role| self.can_change(role))
-            })
+            && self.bot.is_none_or(|bot| bot.owner != Some(member))
+            && roles.is_none_or(|roles| roles.iter().all(|&role| self.can_change(role)))
     }
 }
 
