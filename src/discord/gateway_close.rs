@@ -10,7 +10,12 @@ pub(super) fn fatal_close(frame: Option<&CloseFrame<'_>>) -> String {
         Ok(CloseCode::AuthenticationFailed) => {
             format!("Discord refused the bot token (close code {code}), check the Discord token")
         }
-        Ok(CloseCode::InvalidIntents | CloseCode::DisallowedIntents) => format!(
+        // Hybridge builds the intents, so no portal switch fixes an invalid value.
+        Ok(CloseCode::InvalidIntents) => format!(
+            "Hybridge sent Discord intents that are not valid (close code {code}). This is a bug \
+            in Hybridge."
+        ),
+        Ok(CloseCode::DisallowedIntents) => format!(
             "Discord refused the bot's intents (close code {code}). On the Bot page of the \
             Discord Developer Portal, under \"Privileged Gateway Intents\", turn on the Message \
             Content intent."
@@ -42,9 +47,8 @@ mod tests {
             ),
             (
                 Some(frame(4013, "Invalid intent(s).")),
-                "Discord refused the bot's intents (close code 4013). On the Bot page of the \
-                Discord Developer Portal, under \"Privileged Gateway Intents\", turn on the \
-                Message Content intent.",
+                "Hybridge sent Discord intents that are not valid (close code 4013). This is a \
+                bug in Hybridge.",
             ),
             (Some(frame(4014, "Disallowed intent(s).")), intents),
             (
