@@ -10,6 +10,7 @@ mod auto_ranks_page;
 mod bans;
 mod bans_page;
 mod blank_marks;
+mod bot_reach;
 mod bridge_account;
 mod calendar;
 mod cards;
@@ -476,6 +477,7 @@ impl Core {
         // The names that the event looks up in the background wait until now, so they go out
         // together.
         actions.extend(self.fetch_tick(now));
+        let actions = self.within_reach(actions);
         let mut actions = self.queue_role_jobs(actions);
         self.address(&mut actions, now);
         let mut actions = self.place_head_emojis(actions, stopping, now);
