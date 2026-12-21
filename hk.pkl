@@ -11,8 +11,11 @@ steps {
   ["shellcheck"] = Builtins.shellcheck
   ["shfmt"] = Builtins.shfmt
   // oxfmt skips the paths in .oxfmtrc.json also when hk names them: Helm templates are not
-  // plain YAML, and helm-docs writes the chart README.
-  ["oxfmt"] = Builtins.oxfmt
+  // plain YAML, and helm-docs writes the chart README. The builtin's check_diff runs
+  // `oxfmt --stdin-filepath`, which only the npm build of oxfmt has, not the aqua binary.
+  ["oxfmt"] = (Builtins.oxfmt) {
+    check_diff = null
+  }
   ["typos"] = Builtins.typos
   ["ruff"] = Builtins.ruff
   ["ruff-format"] = Builtins.ruff_format
