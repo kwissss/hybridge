@@ -19,9 +19,6 @@ impl Store {
                 let experience = i64::try_from(row.experience).unwrap_or(i64::MAX);
                 upsert.execute((row.uuid, row.day.as_str(), experience))?;
             }
-            Ok(())
-        })?;
-        self.write("the guild experience", |transaction| {
             transaction.execute(
                 "DELETE FROM guild_experience WHERE day < date(?1, 'unixepoch', '-365 days')",
                 [unix(now)],
