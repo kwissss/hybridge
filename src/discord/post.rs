@@ -158,11 +158,19 @@ impl Poster {
         }
     }
 
-    pub(super) async fn head(&self, card: &Card) -> Head {
-        match &card.head {
-            Some(CardHead::Thumbnail(uuid)) => self.heads.of(*uuid).await,
-            Some(CardHead::Picture(url)) => Head::Url(url.clone()),
-            None => Head::Missing,
+    // Owns what it needs, so the download can start before the post's turn in the queue.
+    pub fn head(&self, card: &Card) -> impl Future<Output = Head> + Send + use<> {
+        let heads = self.heads.clone();
+        let head = match &card.head {
+            Some(CardHead::Thumbnail(uuid)) => Ok(*uuid),
+            Some(CardHead::Picture(url)) => Err(Head::Url(url.clone())),
+            None => Err(Head::Missing),
+        };
+        async move {
+            match head {
+                Ok(uuid) => heads.of(uuid).await,
+                Err(head) => head,
+            }
         }
     }
 
@@ -177,7 +185,7 @@ impl Poster {
     }
 
     // The embed and card looks post as the bot, and a post as the player goes through the webhook.
-    pub async fn post_lines(&self, channel: NonZeroU64, lines: &RelayedLines) -> Sent {
+    pub async fn post_lines(&self, channel: NonZeroU64, lines: &RelayedLines, head: Head) -> Sent {
         let posted = match lines {
             RelayedLines::Embeds(embeds) => {
                 let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
@@ -186,7 +194,7 @@ impl Poster {
                     None => None,
                 }
             }
-            RelayedLines::Card(card) => self.post_card(channel, card).await,
+            RelayedLines::Card(card) => self.post_card(channel, card, head).await,
             RelayedLines::PlayerCard { player, card } => {
                 let components = card::components(card, &Head::Missing, true);
                 return self
@@ -223,22 +231,29 @@ impl Poster {
         }
     }
 
-    pub async fn post_card(&self, channel: NonZeroU64, card: &Card) -> Option<NonZeroU64> {
-        self.send_card(channel, card, None).await
+    pub async fn post_card(
+        &self,
+        channel: NonZeroU64,
+        card: &Card,
+        head: Head,
+    ) -> Option<NonZeroU64> {
+        self.send_card(channel, card, head, None).await
     }
 
     // A Discord reply to the message, which the bridge does not need to find again.
-    pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, card: &Card) {
-        self.send_card(channel, card, Some(message)).await;
+    pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, card: &Card, head: Head) {
+        self.send_card(channel, card, head, Some(message)).await;
     }
 
     async fn send_card(
         &self,
         channel: NonZeroU64,
         card: &Card,
+        head: Head,
         reply: Option<NonZeroU64>,
     ) -> Option<NonZeroU64> {
-        let (components, attachments) = self.draw(card, true).await;
+        let components = card::components(card, &head, true);
+        let attachments = card::attachments(head);
         let posted = create_message(
             &self.client,
             channel,
@@ -252,7 +267,12 @@ impl Poster {
     }
 
     // A member who blocks DMs from server members makes this fail.
-    pub async fn direct_message(&self, member: NonZeroU64, card: &Card) -> Option<MessageRef> {
+    pub async fn direct_message(
+        &self,
+        member: NonZeroU64,
+        card: &Card,
+        head: Head,
+    ) -> Option<MessageRef> {
         let channel = async {
             let channel = send(
                 &self.client,
@@ -268,12 +288,13 @@ impl Poster {
             })
             .ok()?
             .into_nonzero();
-        let message = self.post_card(channel, card).await?;
+        let message = self.post_card(channel, card, head).await?;
         Some(MessageRef { channel, message })
     }
 
-    pub async fn edit_card(&self, message: MessageRef, card: &Card, enabled: bool) {
-        let (components, attachments) = self.draw(card, enabled).await;
+    pub async fn edit_card(&self, message: MessageRef, card: &Card, enabled: bool, head: Head) {
+        let components = card::components(card, &head, enabled);
+        let attachments = card::attachments(head);
         let no_pings = AllowedMentions::default();
         // The new head replaces the old file, and without one the old file stays unseen.
         let mut request = self

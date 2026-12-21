@@ -2,6 +2,7 @@ use std::pin::Pin;
 
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
+use tracing::Instrument;
 
 use crate::bridge::Event;
 use crate::telemetry::Linked;
@@ -48,5 +49,58 @@ impl Drop for Owed {
         if let Some(failed) = self.failed.take() {
             let _ = self.priority.send(failed);
         }
+    }
+}
+
+// Work that a queued job needs, such as the head of its card. It runs on a task of its own from the
+// moment the job enters the queue, so the queue waits for it only when the job's turn comes first.
+pub(super) struct Ahead<T>(JoinHandle<T>);
+
+impl<T: Send + 'static> Ahead<T> {
+    pub(super) fn start(work: impl Future<Output = T> + Send + 'static) -> Self {
+        Self(tokio::spawn(work.in_current_span()))
+    }
+
+    // None when the work panicked.
+    pub(super) async fn take(self) -> Option<T> {
+        self.0.await.ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use tokio::sync::oneshot;
+
+    use super::{Ahead, spawn_queue};
+
+    #[tokio::test]
+    async fn a_card_job_has_its_head_drawn_while_the_posts_ahead_run() {
+        let (jobs, worker) = spawn_queue();
+        let (release, held) = oneshot::channel::<()>();
+        let _ = jobs
+            .send(Box::pin(async {
+                let _ = held.await;
+            }))
+            .await;
+        let (drawn, was_drawn) = oneshot::channel();
+        let head = Ahead::start(async move {
+            let _ = drawn.send(());
+            "head"
+        });
+        let (posted, was_posted) = oneshot::channel();
+        let _ = jobs
+            .send(Box::pin(async move {
+                let _ = posted.send(head.take().await);
+            }))
+            .await;
+        // Only a failed test waits this long.
+        let drawn = tokio::time::timeout(Duration::from_secs(5), was_drawn).await;
+        assert!(drawn.is_ok(), "the head waited for the post ahead");
+        let _ = release.send(());
+        assert_eq!(was_posted.await.ok(), Some(Some("head")));
+        drop(jobs);
+        let _ = worker.await;
     }
 }
