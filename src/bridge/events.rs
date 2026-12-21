@@ -576,6 +576,7 @@ pub enum AlertKind {
     SignUpNotPosted,
     Speaking,
     Stopping,
+    UnexpectedStop,
     WebhookRefused,
 }
 
@@ -612,6 +613,7 @@ impl AlertKind {
             AlertKind::SignUpNotPosted => "sign_up_not_posted",
             AlertKind::Speaking => "speaking",
             AlertKind::Stopping => "stopping",
+            AlertKind::UnexpectedStop => "unexpected_stop",
             AlertKind::WebhookRefused => "webhook_refused",
         }
     }
