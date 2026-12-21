@@ -29,7 +29,7 @@ pub struct AutoLinks {
     refusals: Vec<Refusal>,
     // The members whose DMs Discord refused since the start, who get their notices in the
     // channel.
-    closed_dms: HashSet<NonZeroU64>,
+    refused_dms: HashSet<NonZeroU64>,
 }
 
 // A removed link, which auto-link does not make again while the player's profile names the
@@ -307,7 +307,7 @@ impl Core {
                     blocks: vec![Block::Text(text), Block::Buttons(vec![unlink])],
                 },
                 below,
-                dm: !self.auto_links.closed_dms.contains(&member),
+                dm: !self.auto_links.refused_dms.contains(&member),
                 channel: origin.channel,
                 message: Some(origin.message),
             });
@@ -318,9 +318,9 @@ impl Core {
 
 impl Core {
     // The notice waits for the member's next message again, unless the link changed since.
-    pub(super) fn link_notice_failed(&mut self, link: Link, closed: bool) -> Vec<Action> {
-        if closed {
-            self.auto_links.closed_dms.insert(link.discord);
+    pub(super) fn link_notice_failed(&mut self, link: Link, refused: bool) -> Vec<Action> {
+        if refused {
+            self.auto_links.refused_dms.insert(link.discord);
         }
         let notices = &mut self.auto_links.notices;
         if self.links.of_discord(link.discord) != Some(&link)

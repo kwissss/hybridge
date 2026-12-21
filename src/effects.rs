@@ -341,7 +341,7 @@ impl Effects {
             } => {
                 let failed = Event::DirectMessageFailed {
                     link: link.clone(),
-                    closed: false,
+                    refused: false,
                 };
                 let owed = Owed::new(self.priority.clone(), failed);
                 let panel_poster = self.panel_poster.clone();
@@ -357,8 +357,8 @@ impl Effects {
                     }
                     let failed = sent != Some(Dm::Sent)
                         && !panel_poster.reply(channel, message, &panel).await;
-                    let closed = sent == Some(Dm::Refused);
-                    owed.pay(failed.then_some(Event::DirectMessageFailed { link, closed }));
+                    let refused = sent == Some(Dm::Refused);
+                    owed.pay(failed.then_some(Event::DirectMessageFailed { link, refused }));
                 })
                 .await;
             }

@@ -112,7 +112,7 @@ fn a_notice_that_discord_refused_waits_for_the_next_message() {
         core.handle(
             Event::DirectMessageFailed {
                 link: link(9, "PolarBlunk"),
-                closed: false,
+                refused: false,
             },
             now
         ),
@@ -137,7 +137,7 @@ fn a_refused_notice_about_a_replaced_link_is_not_kept() {
         core.handle(
             Event::DirectMessageFailed {
                 link: link(9, "PolarBlunk"),
-                closed: false,
+                refused: false,
             },
             now
         ),
@@ -172,7 +172,7 @@ fn a_member_whose_dms_discord_refused_hears_about_the_auto_link_in_the_channel()
     );
     let refused = Event::DirectMessageFailed {
         link: link(9, "PolarBlunk"),
-        closed: true,
+        refused: true,
     };
     core.handle(refused, now);
     let again = core.handle(discord("Alice", "hi again"), now);

@@ -100,7 +100,7 @@ impl Core {
             }
             Event::DiscordMessage(message) => self.discord_message(*message, now),
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
-            Event::DirectMessageFailed { link, closed } => self.link_notice_failed(link, closed),
+            Event::DirectMessageFailed { link, refused } => self.link_notice_failed(link, refused),
             Event::MemberRoles { member, roles } => self.member_roles_read(member, roles),
             Event::NicknameRefused(member) => {
                 self.nickname_refused(member);
