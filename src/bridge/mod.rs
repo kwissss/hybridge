@@ -216,6 +216,7 @@ pub use posts::{Post, PostTag};
 use rank_limits::RankWaits;
 use requester::{CommandAnswer, Requester};
 pub use role_queue::ROLE_QUEUE;
+use role_queue::RoleQueue;
 use roles::RoleSync;
 pub use roles::WaitingRemovals;
 use runner::Runner;
@@ -277,7 +278,7 @@ pub struct Core {
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
-    role_queue: role_queue::RoleQueue,
+    role_queue: RoleQueue,
     mutes: Mutes,
     moderation: Moderation,
     panels: Panels,
@@ -354,7 +355,7 @@ impl Core {
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::new(given_join_roles, waiting_role_removals),
-            role_queue: role_queue::RoleQueue::default(),
+            role_queue: RoleQueue::default(),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             // The variable's server leaves the kept one as it is.
