@@ -124,6 +124,7 @@ mod rank_limits;
 mod rank_picker;
 mod rank_reach;
 mod recommended;
+mod refused_requests;
 mod relay_counts;
 pub(crate) mod render_samples;
 

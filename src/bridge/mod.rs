@@ -126,6 +126,7 @@ mod topic_pages;
 mod trace_note;
 mod unhandled;
 mod waitlist;
+mod within_access;
 mod writes;
 
 use std::collections::HashMap;
@@ -483,6 +484,7 @@ impl Core {
         let mut actions = self.queue_role_jobs(actions);
         self.address(&mut actions, now);
         let mut actions = self.place_head_emojis(actions, stopping, now);
+        actions = self.within_access(actions);
         routes::answer_unanswered(&mut actions, pressed);
         (actions, std::mem::take(&mut self.trace))
     }
