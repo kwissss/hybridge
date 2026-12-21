@@ -13,17 +13,17 @@ pub(super) fn stopping(reason: StopReason) -> Action {
                 alert("Hybridge is stopping.".into(), RED),
             );
         }
-        StopReason::Core => "the bridge's main task stopped",
+        StopReason::Core => "the bridge's main task crashed",
         StopReason::CoreStalled => "the bridge's main task was stuck for a minute",
-        StopReason::DiscordGateway => "the connection to Discord stopped",
-        StopReason::MinecraftThread => "the connection to Hypixel stopped",
-        StopReason::TokenRefresh => "the refresh of the bridge account's login stopped",
-        StopReason::DiscordPosts => "posting to Discord stopped",
-        StopReason::DiscordEdits => "editing messages on Discord stopped",
-        StopReason::RoleSync => "role sync stopped",
-        StopReason::DatabaseWriter => "saving to the database stopped",
-        StopReason::HealthServer => "the health check server stopped",
-        StopReason::MetricsServer => "the metrics server stopped",
+        StopReason::DiscordGateway => "Discord closed the connection for good",
+        StopReason::MinecraftThread => "the Hypixel client crashed",
+        StopReason::TokenRefresh => "the refresh of the bridge account's login crashed",
+        StopReason::DiscordPosts => "posting to Discord crashed",
+        StopReason::DiscordEdits => "editing messages on Discord crashed",
+        StopReason::RoleSync => "role sync crashed",
+        StopReason::DatabaseWriter => "saving to the database crashed",
+        StopReason::HealthServer => "the health check server failed",
+        StopReason::MetricsServer => "the metrics server failed",
     };
     let text = format!("Hybridge is stopping, because {why}.");
     Action::alert(AlertKind::Stopping, alert(text, RED))

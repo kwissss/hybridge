@@ -17,43 +17,43 @@ fn the_stopping_alert_names_a_failed_part() {
     let reasons = [
         (StopReason::Sigterm, signal()),
         (StopReason::Sigint, signal()),
-        (StopReason::Core, failed("the bridge's main task stopped")),
+        (StopReason::Core, failed("the bridge's main task crashed")),
         (
             StopReason::CoreStalled,
             failed("the bridge's main task was stuck for a minute"),
         ),
         (
             StopReason::DiscordGateway,
-            failed("the connection to Discord stopped"),
+            failed("Discord closed the connection for good"),
         ),
         (
             StopReason::MinecraftThread,
-            failed("the connection to Hypixel stopped"),
+            failed("the Hypixel client crashed"),
         ),
         (
             StopReason::TokenRefresh,
-            failed("the refresh of the bridge account's login stopped"),
+            failed("the refresh of the bridge account's login crashed"),
         ),
         (
             StopReason::DiscordPosts,
-            failed("posting to Discord stopped"),
+            failed("posting to Discord crashed"),
         ),
         (
             StopReason::DiscordEdits,
-            failed("editing messages on Discord stopped"),
+            failed("editing messages on Discord crashed"),
         ),
-        (StopReason::RoleSync, failed("role sync stopped")),
+        (StopReason::RoleSync, failed("role sync crashed")),
         (
             StopReason::DatabaseWriter,
-            failed("saving to the database stopped"),
+            failed("saving to the database crashed"),
         ),
         (
             StopReason::HealthServer,
-            failed("the health check server stopped"),
+            failed("the health check server failed"),
         ),
         (
             StopReason::MetricsServer,
-            failed("the metrics server stopped"),
+            failed("the metrics server failed"),
         ),
     ];
     for (reason, expected) in reasons {
