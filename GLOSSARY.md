@@ -179,7 +179,7 @@ Text that the bridge did not write: a player's name, a guild's name, a guild ran
 _Avoid_: Untrusted text, user input
 
 **Guild experience**:
-The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page. Each read of the guild data saves each member's experience of each day, by the date as Hypixel gives it, and a later read overwrites a day that changed, because today's experience still grows. Each save drops the days older than 365 days. A member's days stay after the member left the guild, because members sometimes leave for a short time and come back. Nothing reads the days before the last 7 yet. In the code, a member's experience of one day is an `ExperienceDay`.
+The experience that a guild member earns for the guild by playing on Hypixel. The Hypixel API keeps each member's guild experience for the last 7 days, and officers see it on the Members page. Each read of the guild data saves each member's experience of each day, by the date as Hypixel gives it, and a later read overwrites a day that changed, because today's experience still grows. Each save drops the days older than 365 days. A member's days stay after the member left the guild, because members sometimes leave for a short time and come back. Nothing reads the days before the last 7 yet. In the code, a member's experience of one day is an `ExperienceDay`, and the date of a day is a `Day`.
 _Avoid_: GEXP, GXP
 
 **Guild data**:

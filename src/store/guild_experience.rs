@@ -4,7 +4,7 @@ use super::{ReadError, Store, time, unix};
 use crate::bridge::ExperienceDay;
 
 impl Store {
-    // Hypixel's days are dates such as 2026-12-21, so they compare as text.
+    // A Day has the form of SQLite's date(), such as 2026-12-21, so the days compare as text.
     pub(super) fn save_guild_experience(
         &self,
         days: &[ExperienceDay],

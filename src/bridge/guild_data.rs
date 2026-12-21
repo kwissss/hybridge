@@ -1,17 +1,17 @@
 use std::time::{Instant, SystemTime};
 
 use super::auto_ranks::DAY;
-use super::guild_api::{ApiGuild, ApiMember};
+use super::guild_api::{ApiGuild, ApiMember, Day};
 use super::lookups::Question;
 use super::member_list::ListWanted;
 use super::{Action, Core, Part, PlayerUuid};
 
-// A guild member's guild experience of one day, by the date as Hypixel gives it. Hypixel keeps
-// a day for 7 days, and the store keeps it for a year.
+// A guild member's guild experience of one day. Hypixel keeps a day for 7 days, and the store
+// keeps it for a year.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ExperienceDay {
     pub uuid: PlayerUuid,
-    pub day: String,
+    pub day: Day,
     pub experience: u64,
 }
 

@@ -121,7 +121,7 @@ mod recommended;
 mod relay_counts;
 pub(crate) mod render_samples;
 
-pub(crate) use guild_experience::saved_days;
+pub(crate) use guild_experience::{day, saved_days};
 mod restarts;
 mod returning_players;
 mod roles;

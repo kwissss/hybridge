@@ -1,9 +1,7 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::tests::{POLARBLUNK, STEVE, player_uuid, saved_days};
-use crate::bridge::{
-    Departure, ExperienceDay, JoinDate, Kick, PlayerName, RowChanges, SkyBlockLevel,
-};
+use crate::bridge::tests::{POLARBLUNK, STEVE, day, player_uuid, saved_days};
+use crate::bridge::{Departure, JoinDate, Kick, PlayerName, RowChanges, SkyBlockLevel};
 
 #[test]
 fn last_seen_survives_a_restart() {
@@ -197,11 +195,6 @@ fn guild_experience_keeps_365_days_and_the_days_of_members_who_left() {
     let folder = Folder::new("guild-experience");
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(saved_days(&folder.database()), []);
-    let day = |uuid: PlayerUuid, day: &str, experience: u64| ExperienceDay {
-        uuid,
-        day: day.into(),
-        experience,
-    };
     save(
         &store,
         Part::GuildExperience(vec![

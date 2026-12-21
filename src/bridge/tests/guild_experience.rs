@@ -3,6 +3,7 @@ use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, fetches, officer_opens}
 use super::player_directory::guild_with;
 use super::restarts::Folder;
 use super::*;
+use crate::bridge::guild_api::Day;
 use crate::store::Store;
 use std::path::Path;
 
@@ -18,10 +19,10 @@ fn at(later: Instant, seconds: u64) -> Instant {
     later - Duration::from_secs(4) + Duration::from_secs(seconds)
 }
 
-fn day(uuid: PlayerUuid, day: &str, experience: u64) -> ExperienceDay {
+pub(crate) fn day(uuid: PlayerUuid, day: &str, experience: u64) -> ExperienceDay {
     ExperienceDay {
         uuid,
-        day: day.into(),
+        day: Day::parse(day).unwrap(),
         experience,
     }
 }
@@ -180,4 +181,23 @@ fn every_read_of_the_guild_data_saves_each_members_days() {
             "{read:?}"
         );
     }
+}
+
+// The store compares days as text, which holds only for Hypixel's form 2026-12-17.
+#[test]
+fn a_day_of_another_form_is_not_saved() {
+    let (mut core, later, started) = logged_in((settings(), Kept::default()));
+    assert!(guild_read(&started), "{started:?}");
+    let guild = format!(
+        r#"{{"success":true,"guild":{{"members":[{{"uuid":"{STEVE}","joined":1680000000000,"expHistory":{{"2026-12-17":5,"2026-12-1x":6,"17-12-2026":7,"2026-12-170":8,"":9}}}}]}}}}"#
+    );
+    let read = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), later);
+    assert!(
+        read.contains(&Action::Save(Part::GuildExperience(vec![day(
+            STEVE,
+            "2026-12-17",
+            5
+        )]))),
+        "{read:?}"
+    );
 }
