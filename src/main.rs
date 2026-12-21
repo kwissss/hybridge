@@ -51,7 +51,6 @@ async fn main() -> ExitCode {
         .expect("no other crypto provider is installed");
     let args: Vec<String> = std::env::args().skip(1).collect();
     let stdout = tracing::subscriber::set_default(telemetry::stdout());
-    telemetry::log_panics();
     if !args.is_empty() {
         error!(
             ?args,
@@ -99,6 +98,8 @@ async fn main() -> ExitCode {
         }
     };
     drop(stdout);
+    // A panic on another thread logs only through the global subscriber, which init sets.
+    telemetry::log_panics();
     info!(version = env!("CARGO_PKG_VERSION"), "starting Hybridge");
     log_config(&config);
     if config.setting(Key::GuildChannel).0 == &SettingValue::Channel(None) {
