@@ -5,6 +5,7 @@ use super::cards::{GREEN, RED, YELLOW, alert, unix};
 use super::chat_line::{self, Notification};
 use super::commands::Definition;
 use super::commands::guild::INVITE;
+use super::deleted_messages::forget_deleted;
 use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::guild_info::GuildInfoRead;
@@ -283,14 +284,8 @@ impl Core {
         messages: &[NonZeroU64],
         now: Instant,
     ) -> Vec<Action> {
-        let mut forgot = false;
-        for offer in &mut self.waitlist.offers {
-            if offer.dm.is_some_and(|dm| messages.contains(&dm.message)) {
-                offer.dm = None;
-                forgot = true;
-            }
-        }
-        if !forgot {
+        let dms = self.waitlist.offers.iter_mut().map(|offer| &mut offer.dm);
+        if !forget_deleted(dms, messages) {
             return vec![];
         }
         vec![self.save_waitlist(now)]

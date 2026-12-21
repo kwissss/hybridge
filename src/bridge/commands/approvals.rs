@@ -6,6 +6,7 @@ use super::{Definition, Level, audit_entry, failure_card, find};
 use crate::bridge::audit_entries::moderation_entry;
 use crate::bridge::cards::{RED, YELLOW, unix};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::deleted_messages::forget_deleted;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::officer_actions::{Lookup, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
@@ -272,14 +273,8 @@ impl Core {
         &mut self,
         messages: &[NonZeroU64],
     ) -> Vec<Action> {
-        let mut forgot = false;
-        for (_, _, post) in self.moderation.approvals.values_mut() {
-            if post.is_some_and(|post| messages.contains(&post.message)) {
-                *post = None;
-                forgot = true;
-            }
-        }
-        if !forgot {
+        let posts = self.moderation.approvals.values_mut();
+        if !forget_deleted(posts.map(|(_, _, post)| post), messages) {
             return vec![];
         }
         vec![self.save_approvals()]
