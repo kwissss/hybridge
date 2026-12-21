@@ -13,15 +13,15 @@ pub(super) fn stopping(reason: StopReason) -> Action {
                 alert("Hybridge is stopping.".into(), YELLOW),
             );
         }
-        StopReason::Core => "the core stopped",
-        StopReason::CoreStalled => "the core was stuck for a minute",
+        StopReason::Core => "the bridge's main task stopped",
+        StopReason::CoreStalled => "the bridge's main task was stuck for a minute",
         StopReason::DiscordGateway => "the connection to Discord stopped",
-        StopReason::MinecraftThread => "the Minecraft thread stopped",
-        StopReason::TokenRefresh => "the Microsoft login refresh stopped",
-        StopReason::DiscordPosts => "the queue of Discord posts stopped",
-        StopReason::DiscordEdits => "the queue of Discord edits stopped",
-        StopReason::RoleSync => "the queue of role changes stopped",
-        StopReason::DatabaseWriter => "the database writer stopped",
+        StopReason::MinecraftThread => "the connection to Hypixel stopped",
+        StopReason::TokenRefresh => "the refresh of the bridge account's login stopped",
+        StopReason::DiscordPosts => "posting to Discord stopped",
+        StopReason::DiscordEdits => "editing messages on Discord stopped",
+        StopReason::RoleSync => "role sync stopped",
+        StopReason::DatabaseWriter => "saving to the database stopped",
         StopReason::HealthServer => "the health check server stopped",
         StopReason::MetricsServer => "the metrics server stopped",
     };
