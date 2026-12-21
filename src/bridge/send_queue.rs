@@ -14,10 +14,6 @@ const WAITING: &str = "⏳";
 // answer at all.
 const ANSWER_WAIT: Duration = Duration::from_secs(3);
 
-// After Hypixel refuses a line as too fast, the lines go further apart for a while.
-const SLOWED_INTERVAL: Duration = Duration::from_secs(2);
-const SLOWED_FOR: Duration = Duration::from_secs(60);
-
 // Guild chat is instant messaging, so a chat line or a guild command that someone waits for
 // never goes after this long in the queue.
 const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
@@ -82,7 +78,6 @@ pub(super) struct LineId(u64);
 pub(super) struct SendQueue {
     lines: VecDeque<Line>,
     last_send: Option<Instant>,
-    slowed_until: Option<Instant>,
     in_flight: Option<InFlight>,
     waiting: HashSet<MessageRef>,
     just_queued: Option<MessageRef>,
@@ -242,7 +237,7 @@ impl SendQueue {
     pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
         if self
             .last_send
-            .is_some_and(|last| now.duration_since(last) < self.interval(now))
+            .is_some_and(|last| now.duration_since(last) < SEND_INTERVAL)
             || self
                 .in_flight
                 .as_ref()
@@ -272,18 +267,9 @@ impl SendQueue {
         Some(sent)
     }
 
-    fn interval(&self, now: Instant) -> Duration {
-        if self.slowed_until.is_some_and(|until| now < until) {
-            SLOWED_INTERVAL
-        } else {
-            SEND_INTERVAL
-        }
-    }
-
     // The line in flight goes again first, once, unless the refusal belongs to an older guild
     // command.
-    fn too_fast(&mut self, oldest_command: Option<LineId>, now: Instant) -> Option<LineId> {
-        self.slowed_until = Some(now + SLOWED_FOR);
+    fn too_fast(&mut self, oldest_command: Option<LineId>) -> Option<LineId> {
         let InFlight { mut line, .. } = self.in_flight.take_if(|sent| {
             !sent.line.retried && oldest_command.is_none_or(|id| id == sent.line.id)
         })?;
@@ -414,9 +400,9 @@ impl Core {
 
     // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
     // its answer, or else to the last line. False when that line went twice already.
-    pub(super) fn retry_too_fast(&mut self, now: Instant) -> bool {
+    pub(super) fn retry_too_fast(&mut self) -> bool {
         let oldest_command = self.runner.oldest_sent();
-        let Some(id) = self.send_queue.too_fast(oldest_command, now) else {
+        let Some(id) = self.send_queue.too_fast(oldest_command) else {
             return false;
         };
         self.runner.resend(id);

@@ -20,7 +20,7 @@ impl Core {
                     return vec![];
                 }
                 if line.chat == Some(ChatLine::Rejected(Rejection::TooFast))
-                    && self.retry_too_fast(now)
+                    && self.retry_too_fast()
                 {
                     return vec![];
                 }
