@@ -32,6 +32,7 @@ pub enum ChannelPermission {
     EmbedLinks,
     AddReactions,
     ReadMessageHistory,
+    AttachFiles,
 }
 
 impl ChannelPermission {
@@ -41,6 +42,7 @@ impl ChannelPermission {
             ChannelPermission::EmbedLinks => "Embed Links",
             ChannelPermission::AddReactions => "Add Reactions",
             ChannelPermission::ReadMessageHistory => "Read Message History",
+            ChannelPermission::AttachFiles => "Attach Files",
         }
     }
 }

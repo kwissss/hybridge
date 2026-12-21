@@ -76,7 +76,7 @@ pub fn server_access(
     Some(access(guild, permissions, cache, bot))
 }
 
-const CHANNEL_PERMISSIONS: [(ChannelPermission, Permissions); 4] = [
+const CHANNEL_PERMISSIONS: [(ChannelPermission, Permissions); 5] = [
     (
         ChannelPermission::ManageWebhooks,
         Permissions::MANAGE_WEBHOOKS,
@@ -87,6 +87,7 @@ const CHANNEL_PERMISSIONS: [(ChannelPermission, Permissions); 4] = [
         ChannelPermission::ReadMessageHistory,
         Permissions::READ_MESSAGE_HISTORY,
     ),
+    (ChannelPermission::AttachFiles, Permissions::ATTACH_FILES),
 ];
 
 fn granted(permissions: Permissions, wanted: Permissions) -> bool {
