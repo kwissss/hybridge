@@ -1,4 +1,6 @@
-use super::cards::{RED, YELLOW, alert};
+use std::time::SystemTime;
+
+use super::cards::{RED, YELLOW, alert, unix};
 use super::{Action, AlertKind, StopReason};
 
 // A signal is the usual stop, so only a failure gets a reason. A stalled or stopped core posts
@@ -25,4 +27,12 @@ pub(super) fn stopping(reason: StopReason) -> Action {
     };
     let text = format!("Hybridge is stopping, because {why}.");
     Action::alert(AlertKind::Stopping, alert(text, RED))
+}
+
+pub(super) fn unexpected_stop(alive: SystemTime) -> Action {
+    let text = format!(
+        "Hybridge restarted after an unexpected stop. It was last alive at <t:{}:f>.",
+        unix(alive)
+    );
+    Action::alert(AlertKind::UnexpectedStop, alert(text, RED))
 }

@@ -77,6 +77,7 @@ fn a_restart_ends_each_kept_request() {
             Action::Save(Part::Downtimes(vec![Downtime {
                 since: wall(0),
                 until: None,
+                clean_stop: false,
             }])),
         ]
     );

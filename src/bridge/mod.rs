@@ -424,7 +424,7 @@ impl Core {
         let mut actions = Vec::new();
         if first {
             actions.extend(self.forget_unused_names());
-            self.start_downtime(now);
+            actions.extend(self.start_downtime(now));
         }
         actions.extend(self.fetch_tick(now));
         // A refusal from a day ago goes before the event, such as a panel, can show it.
