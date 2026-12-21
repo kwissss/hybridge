@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -66,6 +67,14 @@ impl Effects {
         F: Future<Output = ()> + Send + 'static,
     {
         self.queue(job(self.poster.clone())).await
+    }
+
+    async fn post_card(&self, channel: NonZeroU64, card: Card) {
+        let head = self.head(Some(&card));
+        self.post(|poster| async move {
+            poster.post_card(channel, &card, head.await).await;
+        })
+        .await;
     }
 
     fn head(&self, card: Option<&Card>) -> impl Future<Output = Head> + Send + use<> {
@@ -148,13 +157,7 @@ impl Effects {
                 })
                 .await;
             }
-            Action::PostCard { channel, card } => {
-                let head = self.head(Some(&card));
-                self.post(|poster| async move {
-                    poster.post_card(channel, &card, head.await).await;
-                })
-                .await;
-            }
+            Action::PostCard { channel, card } => self.post_card(channel, card).await,
             Action::Reply {
                 channel,
                 message,
@@ -224,11 +227,7 @@ impl Effects {
                     _ => warn!(alert, "alert"),
                 }
                 if let Some(channel) = channel {
-                    let head = self.head(Some(&card));
-                    self.post(|poster| async move {
-                        poster.post_card(channel, &card, head.await).await;
-                    })
-                    .await;
+                    self.post_card(channel, card).await;
                 }
             }
             // The owner of a lost post acts as on a failed one.
@@ -391,11 +390,7 @@ impl Effects {
             Action::Audit { channel, card } => {
                 info!(text = card.sections.join("\n"), "audit entry");
                 if let Some(channel) = channel {
-                    let head = self.head(Some(&card));
-                    self.post(|poster| async move {
-                        poster.post_card(channel, &card, head.await).await;
-                    })
-                    .await;
+                    self.post_card(channel, card).await;
                 }
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
