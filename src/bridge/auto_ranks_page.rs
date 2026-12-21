@@ -6,6 +6,7 @@ use super::auto_ranks::{Judgement, Preview, Promotion, RankRule, has_conditions}
 
 use super::commands::Level;
 use super::components::{Paging, Parts};
+use super::guild_data::old_guild_data;
 use super::guild_ranks::Rank;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
@@ -449,6 +450,9 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -
     lines.extend(paging.line());
     if let Some(waiting) = judgement.waiting {
         lines.push(format!("-# {waiting}"));
+    }
+    if let Some(at) = judgement.old_guild_data {
+        lines.push(format!("-# {}", old_guild_data(at)));
     }
     match judgement.unknown.len() {
         0 => {}

@@ -6,6 +6,7 @@ use super::audit_entries::OwnAudited;
 use super::cards::{YELLOW, alert};
 use super::commands::guild::SETRANK;
 use super::disabled::{Feature, notice};
+use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
@@ -72,6 +73,8 @@ pub(super) struct Judgement {
     pub(super) unknown: Vec<String>,
     // The members whom a days rule could move but who have no join date.
     pub(super) no_join_date: usize,
+    // When the last good read of the guild data was, while the reads since failed.
+    pub(super) old_guild_data: Option<SystemTime>,
 }
 
 impl Judgement {
@@ -188,7 +191,13 @@ impl Core {
             return judgement;
         }
         if experience_rule {
-            judgement.waiting = self.guild_data.state().waiting();
+            let state = self.guild_data.state();
+            judgement.waiting = state.waiting_for_run(now);
+            if let GuildDataState::Old(at) = state
+                && judgement.waiting.is_none()
+            {
+                judgement.old_guild_data = Some(self.wall_time(at));
+            }
         }
         let wall = self.wall_time(now);
         let ranks = self.guild_ranks();
@@ -274,9 +283,8 @@ impl Core {
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
-            let fresh = self.guild_data.last().is_some_and(|read| {
-                read.guild.is_ok() && now.duration_since(read.at) < GUILD_FRESH
-            });
+            let fresh = (self.guild_data.last())
+                .is_some_and(|read| now.duration_since(read.at) < GUILD_FRESH);
             if !fresh {
                 actions.extend(self.read_guild_data(true, now));
             }

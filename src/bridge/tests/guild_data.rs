@@ -86,6 +86,31 @@ fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
 }
 
 #[test]
+fn a_failed_read_after_a_good_one_keeps_the_good_data_with_a_note() {
+    let (mut core, later) = opened_with_key();
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
+    guild_info_sent(&mut core, later);
+    let again = later + Duration::from_secs(61 * 60);
+    let opened = officer_opens(&mut core, again);
+    assert_eq!(fetches(&opened), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
+    sends_over_time(&mut core, opened, again);
+    feed(&mut core, steve_offline(), again + Duration::from_secs(6));
+    let answer = core.handle(
+        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
+        again + Duration::from_secs(8),
+    );
+    assert_eq!(
+        edited(&answer),
+        "## Member list\n2 members · 1 online now\n\
+         **Guild Master**\n\
+         🟢 TIDEWATERRRRRRRR · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
+         **Member**\n\
+         ⚫ Steve · seen <t:1690000000:R> · 12,345 guild experience in 7 days · joined <t:1700000000:D>\n\
+         -# The Hypixel API didn't answer, so the guild data is from <t:1700000008:R>."
+    );
+}
+
+#[test]
 fn the_members_page_and_automatic_ranks_wait_for_the_guild_data_with_the_same_words() {
     let reading = "-# Still reading the guild data from the Hypixel API.";
     let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
@@ -114,4 +139,44 @@ fn the_members_page_and_automatic_ranks_wait_for_the_guild_data_with_the_same_wo
     feed(&mut core, super::auto_ranks::ranked_list(), later);
     let shown = super::auto_ranks::preview(&mut core, later);
     assert!(shown.contains(reading), "{shown}");
+}
+
+#[test]
+fn the_automatic_ranks_preview_shows_old_guild_data_with_a_note() {
+    let rules = vec![
+        super::auto_ranks::rule("Member", None, None, None),
+        super::auto_ranks::rule("Elite", Some(50_000), None, None),
+    ];
+    let (mut core, now) = ready_core_with((settings(), super::auto_ranks::members(rules)));
+    let open = |core: &mut Core, now| {
+        let opened = core.handle(
+            member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+            now,
+        );
+        sends_over_time(core, opened, now);
+        feed(
+            core,
+            super::auto_ranks::ranked_list(),
+            now + Duration::from_secs(6),
+        );
+    };
+    open(&mut core, now);
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    let guild = super::auto_ranks::guild();
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), now);
+    let again = now + Duration::from_secs(61 * 60);
+    open(&mut core, again);
+    let later = again + Duration::from_secs(6);
+    core.handle(
+        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
+        later,
+    );
+    let shown = super::auto_ranks::preview(&mut core, later);
+    assert!(shown.contains("Alex · Member → Elite"), "{shown}");
+    assert!(
+        shown.contains(
+            "-# The Hypixel API didn't answer, so the guild data is from <t:1700000002:R>."
+        ),
+        "{shown}"
+    );
 }

@@ -7,7 +7,7 @@ use super::cards::unix;
 use super::commands::{Level, valid_player_name};
 use super::components::{MENU_OPTIONS, Paging, Parts};
 use super::discord_text::OutsideText;
-use super::guild_data::GuildDataState;
+use super::guild_data::{GuildDataState, old_guild_data};
 use super::last_seen::Presence;
 use super::member_card::ShownCard;
 use super::member_list::{ListWanted, Member};
@@ -175,7 +175,9 @@ impl Core {
             lines.push(row.clone());
         }
         let state = self.guild_data.state();
-        if state != GuildDataState::Unread
+        if let GuildDataState::Old(at) = state {
+            lines.push(format!("-# {}", old_guild_data(self.wall_time(at))));
+        } else if state != GuildDataState::Unread
             && let Some(why) = state.waiting()
         {
             lines.push(format!("-# {why}"));

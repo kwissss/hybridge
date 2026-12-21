@@ -74,7 +74,11 @@ impl Core {
         if reach.account().is_none() {
             return Err(RANK_UNKNOWN.into());
         }
-        let state = self.guild_data.state();
+        // A purge kicks, so it takes only guild data from the last read.
+        let state = match self.guild_data.state() {
+            GuildDataState::Old(_) => GuildDataState::Failed,
+            state => state,
+        };
         if min_experience.or(new_member_days).is_some()
             && let Some(why) = state.waiting()
         {

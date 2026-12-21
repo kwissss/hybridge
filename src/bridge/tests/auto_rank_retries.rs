@@ -2,6 +2,7 @@ use super::auto_rank_runs::{logged_in, on, read};
 use super::auto_ranks::{guild, profile, ranked_list, rule};
 use super::lookups::{deferred, edited, failed as lookup_failed, level_slash};
 use super::members_page::{BRIDGE_ACCOUNT, feed, fetches};
+use super::panel::member_press;
 use super::*;
 
 // Nobody waits for a level, so a short failure of Hypixel gets more tries.
@@ -151,4 +152,61 @@ fn a_run_that_misses_data_runs_again_after_an_hour_with_one_alert() {
     let (_, failed) = bob_fails(&mut core, again + Duration::from_secs(12));
     actions.extend(failed);
     assert_eq!(skips(&actions), 0, "{actions:?}");
+}
+
+// Hypixel keeps guild experience for 7 days, so the run takes the last good read for a day.
+#[test]
+fn the_run_takes_guild_data_up_to_a_day_old_when_its_read_fails() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), None, None),
+    ];
+    let skipped = alert(
+        AlertKind::AutoRanksSkipped,
+        "Automatic ranks skipped this run. The Hypixel API didn't answer, so the guild data is \
+         missing. It tries again in an hour.",
+        YELLOW,
+    );
+    for (hours, promoted) in [(2, true), (25, false)] {
+        let (settings, kept) = on(rules.clone());
+        let due = Duration::from_secs(hours * 3600);
+        let kept = Kept {
+            last_rank_run: Some(wall(2) + due - Duration::from_secs(86_400)),
+            ..kept
+        };
+        let (mut core, now, started) = logged_in((settings, kept));
+        assert_eq!(fetches(&started), Vec::<&Fetch>::new());
+        let opened = core.handle(
+            member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+            now,
+        );
+        read(&mut core, opened, now);
+        let run = now + due + Duration::from_secs(60);
+        let mut actions = core.handle(Event::Tick, run);
+        assert!(
+            fetches(&actions).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)),
+            "{hours}"
+        );
+        let failed = || fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 503, "", None);
+        actions.extend(core.handle(failed(), run));
+        sends_over_time(&mut core, actions, run);
+        feed(&mut core, ranked_list(), run + Duration::from_secs(6));
+        let mut at = run;
+        let mut actions = vec![];
+        for wait in [30, 120, 300] {
+            at += Duration::from_secs(wait);
+            actions.extend(core.handle(Event::Tick, at));
+            actions.extend(core.handle(failed(), at));
+        }
+        assert_eq!(
+            actions.contains(&skipped),
+            !promoted,
+            "{hours}: {actions:?}"
+        );
+        let sent = sends_over_time(&mut core, actions, at);
+        match promoted {
+            true => assert_eq!(sent, [Action::SendInGame("g setrank Alex Elite".into())]),
+            false => assert_eq!(sent, []),
+        }
+    }
 }
