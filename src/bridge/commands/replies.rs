@@ -1,5 +1,5 @@
 use super::guild::Reply;
-use crate::bridge::chat_line;
+use crate::bridge::rejections;
 use crate::bridge::runner::ReplyLine;
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
@@ -59,7 +59,7 @@ pub(in crate::bridge) fn rejects(line: &str) -> bool {
     COMMAND_REJECTIONS
         .iter()
         .any(|rejection| line.contains(rejection))
-        || chat_line::rejection(line).is_some()
+        || rejections::rejection(line).is_some()
 }
 
 // The reply among the parts of a chat line, and whether the command succeeded.

@@ -253,7 +253,7 @@ pub struct FormField {
     pub required: bool,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Button {
     pub id: String,
     pub label: &'static str,
@@ -356,11 +356,6 @@ pub enum Action {
         channel: NonZeroU64,
         message: NonZeroU64,
         emoji: ReactionEmoji,
-    },
-    RemoveReaction {
-        channel: NonZeroU64,
-        message: NonZeroU64,
-        emoji: &'static str,
     },
     // Posted in the log channel, and logged. Without a log channel, only logged.
     Alert {

@@ -92,7 +92,6 @@ fn game_answers_hold_no_colon_with_a_space() {
 fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
     let (mut core, now) = settled_core_with(knows_steve());
     let at = |s| now + Duration::from_secs(s);
-    let repeat = "You cannot say the same message twice!";
     core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     feed_online_list(&mut core, now);
     let reply = "gc 1 of 1 online. List sent to Discord.";
@@ -100,12 +99,12 @@ fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
         sends(core.handle(Event::Tick, at(1))),
         [Action::SendInGame(reply.into())]
     );
-    core.handle(line(repeat), at(1));
+    core.handle(line(REPEAT), at(1));
     assert_eq!(
         sends(core.handle(Event::Tick, at(2))),
         [Action::SendInGame(format!("{reply} - 1"))]
     );
-    core.handle(line(repeat), at(2));
+    core.handle(line(REPEAT), at(2));
     assert_eq!(sends(core.handle(Event::Tick, at(3))), []);
 }
 

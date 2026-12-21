@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::blank_marks::BlankMarked;
 use super::head_names::{emoji_name, head_of};
 use super::{
     Action, Card, CardHead, ChatPost, Core, Part, PlayerUuid, Post, RelayedLines, Response,
@@ -106,8 +107,9 @@ enum Place {
     Dm(NonZeroU64),
 }
 
-enum Ready {
-    Head(String, NonZeroU64),
+pub(super) enum Ready {
+    // The head emoji as a card's text shows it.
+    Head(String),
     Without,
     Waiting,
 }
@@ -246,7 +248,8 @@ impl Core {
     }
 
     // A post, DM, or relayed card goes out once its player's head emoji is in its text, or
-    // without the head when there is none. A reply to an interaction has a deadline, so it
+    // without the head when there is none. A card post to a channel goes with the blank mark
+    // while its head uploads. A reply to an interaction has a deadline, so it
     // only takes a head that exists.
     pub(super) fn place_head_emojis(
         &mut self,
@@ -256,16 +259,9 @@ impl Core {
     ) -> Vec<Action> {
         let mut out = Vec::new();
         let mut blocked = Vec::new();
-        for mut held in std::mem::take(&mut self.head_emojis.held) {
+        for held in std::mem::take(&mut self.head_emojis.held) {
             let late = stopping || now >= held.until;
-            if !blocked.contains(&held.place)
-                && self.ready(&mut held.action, held.waits, late, now, &mut out)
-            {
-                out.push(held.action);
-                continue;
-            }
-            blocked.push(held.place);
-            self.head_emojis.held.push_back(held);
+            self.place_held(held, late, now, &mut blocked, &mut out);
         }
         for mut action in actions {
             let waits = card_of(&mut action).and_then(|card| card.waits.take());
@@ -275,20 +271,40 @@ impl Core {
                 out.push(action);
                 continue;
             };
-            if !blocked.contains(&place) && self.ready(&mut action, waits, stopping, now, &mut out)
-            {
-                out.push(action);
-                continue;
-            }
-            blocked.push(place);
-            self.head_emojis.held.push_back(Held {
+            let held = Held {
                 place,
                 action,
                 waits,
                 until: now + WAIT,
-            });
+            };
+            self.place_held(held, stopping, now, &mut blocked, &mut out);
         }
         out
+    }
+
+    fn place_held(
+        &mut self,
+        mut held: Held,
+        late: bool,
+        now: Instant,
+        blocked: &mut Vec<Place>,
+        out: &mut Vec<Action>,
+    ) {
+        if !blocked.contains(&held.place) {
+            if self.ready(&mut held.action, held.waits, late, now, out) {
+                out.push(held.action);
+                return;
+            }
+            match self.post_with_blank_mark(held.action, held.waits) {
+                BlankMarked::Posted(post) => {
+                    out.push(post);
+                    return;
+                }
+                BlankMarked::Waits(action) => held.action = action,
+            }
+        }
+        blocked.push(held.place);
+        self.head_emojis.held.push_back(held);
     }
 
     // Places the head emoji in the action's card or leaves it out, and says whether the action
@@ -305,14 +321,19 @@ impl Core {
             return true;
         };
         match self.head_for(waits, now, out) {
-            Ready::Head(name, id) => put_head(card, &name, id),
+            Ready::Head(head) => put_head(card, &head),
             Ready::Waiting => return late,
             Ready::Without => {}
         }
         true
     }
 
-    fn head_for(&mut self, waits: Option<HeadWait>, now: Instant, out: &mut Vec<Action>) -> Ready {
+    pub(super) fn head_for(
+        &mut self,
+        waits: Option<HeadWait>,
+        now: Instant,
+        out: &mut Vec<Action>,
+    ) -> Ready {
         // A notification card waits for its lookup, which also gives sections such as
         // "Invited by", with or without the list of emojis, and a card of the card look with the
         // large head waits for the UUID of its thumbnail.
@@ -341,7 +362,8 @@ impl Core {
             if listed.uploading.contains(&uuid) {
                 return Ready::Waiting;
             }
-            let head = Ready::Head(emoji_name(uuid, emoji.second_name), emoji.id);
+            let name = emoji_name(uuid, emoji.second_name);
+            let head = Ready::Head(format!("<:{name}:{}>", emoji.id));
             if wall
                 .duration_since(emoji.checked)
                 .is_ok_and(|age| age < FRESH)
@@ -405,7 +427,7 @@ fn made(id: NonZeroU64) -> SystemTime {
 }
 
 // A heading keeps its marks at the start of the line, so the head goes after them.
-fn put_head(card: &mut Card, name: &str, id: NonZeroU64) {
+pub(super) fn put_head(card: &mut Card, emoji: &str) {
     let Some(first) = card.sections.first_mut() else {
         return;
     };
@@ -415,7 +437,7 @@ fn put_head(card: &mut Card, name: &str, id: NonZeroU64) {
     } else {
         0
     };
-    first.insert_str(at, &format!("<:{name}:{id}>{HEAD_GAP}"));
+    first.insert_str(at, &format!("{emoji}{HEAD_GAP}"));
 }
 
 fn place_of(action: &Action) -> Option<Place> {
@@ -479,7 +501,6 @@ fn card_of(action: &mut Action) -> Option<&mut Card> {
         | Action::SendInGame(_)
         | Action::PrepareWebhook(_)
         | Action::AddReaction { .. }
-        | Action::RemoveReaction { .. }
         | Action::Save(_)
         | Action::LinkNotice { .. }
         | Action::FindMember { .. }

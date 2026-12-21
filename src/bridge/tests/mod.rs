@@ -4,6 +4,7 @@ mod account_standing;
 mod accounts;
 mod action_filters;
 mod anniversaries;
+mod answer_waits;
 mod any_game_line;
 mod approvals;
 mod auto_accept;
@@ -16,6 +17,7 @@ mod auto_rank_runs;
 mod auto_ranks;
 mod banned_joins;
 mod bans;
+mod blank_marks;
 mod boop;
 mod chat_authors;
 mod chat_look_replies;
@@ -63,6 +65,7 @@ mod joining_page;
 mod kick_and_ban_approvals;
 mod kicks;
 mod last_seen;
+mod late_lines;
 mod line_kinds;
 mod link_members;
 mod link_review;
@@ -137,6 +140,7 @@ mod suggestions;
 mod sync_runs;
 mod to_discord;
 mod to_game;
+mod too_fast;
 mod unhandled_lines;
 mod unlinks;
 mod waitlist;
@@ -149,8 +153,8 @@ use std::time::SystemTime;
 
 use crate::config::Source;
 use action_filters::{
-    posted, sends, sends_over_time, tag_of, untagged, untagged_post, without_alerts,
-    without_last_seen, without_saves, without_sends,
+    echoed, echoed_parts, posted, sends, sends_over_time, tag_of, untagged, untagged_post,
+    without_alerts, without_last_seen, without_saves, without_sends,
 };
 use discord_inputs::{
     discord, discord_with_id, interaction, message, slash, slash_in, slash_with_roles, user,
@@ -464,6 +468,12 @@ fn gc(text: &str) -> Action {
     Action::SendInGame(format!("gc {text}"))
 }
 
+// The game shows each line of the bridge account in guild chat, which tells that the line went
+// out and lets the next line go.
+fn echo(text: &str) -> Event {
+    line(&format!("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: {text}"))
+}
+
 fn limbo() -> Action {
     Action::SendInGame("limbo".into())
 }
@@ -489,22 +499,6 @@ const PRIDGE_VECTORS: [(&str, &str); 5] = [
     ),
 ];
 
-fn waiting(id: NonZeroU64) -> Action {
-    Action::AddReaction {
-        channel: GUILD_CHANNEL,
-        message: id,
-        emoji: ReactionEmoji::Unicode("⏳"),
-    }
-}
-
-fn not_waiting(id: NonZeroU64) -> Action {
-    Action::RemoveReaction {
-        channel: GUILD_CHANNEL,
-        message: id,
-        emoji: "⏳",
-    }
-}
-
 fn rejected(id: NonZeroU64) -> Action {
     Action::AddReaction {
         channel: GUILD_CHANNEL,
@@ -513,11 +507,16 @@ fn rejected(id: NonZeroU64) -> Action {
     }
 }
 
-const REJECTIONS: [&str; 8] = [
-    "You cannot say the same message twice!",
+// Hypixel's refusals of a line, as captured.
+const REPEAT: &str = "You cannot say the same message twice!";
+const TOO_FAST: &str = "You are sending commands too fast! Please slow down.";
+const TOO_MANY: &str = "You are sending too many commands! Please try again in a few seconds.";
+const SPAM: &str = "Blocked excessive spam!";
+
+const REJECTIONS: [&str; 7] = [
+    REPEAT,
     "Advertising is against the rules. You will receive a punishment on the server if you attempt to advertise.",
     "We blocked your comment \"hi\" because it is not allowed!",
-    "You are sending commands too fast! Please slow down.",
     "You don't have access to the officer chat!",
     "Your mute will expire in 6d 23h 59m",
     "You're currently guild muted for 59m 59s!",

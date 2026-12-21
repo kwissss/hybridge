@@ -179,7 +179,6 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::PrepareWebhook(_) => "prepare_webhook",
         Action::Reply { .. } => "reply",
         Action::AddReaction { .. } => "add_reaction",
-        Action::RemoveReaction { .. } => "remove_reaction",
         Action::Alert { .. } => "alert",
         Action::Audit { .. } => "audit",
         Action::Save(part) => part.name(),

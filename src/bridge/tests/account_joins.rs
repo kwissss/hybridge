@@ -80,11 +80,22 @@ fn the_accounts_own_join_checks_at_once_that_it_can_speak() {
 #[test]
 fn the_accounts_own_join_checks_that_it_can_speak_ahead_of_waiting_messages() {
     let (mut core, now) = ready_core();
+    let at = |seconds| now + Duration::from_secs(seconds);
     core.handle(discord("Alice", "hi"), now);
     core.handle(discord("Alice", "there"), now);
-    let joined = core.handle(line(ACCOUNT_JOINED), now);
+    core.handle(echo("Alice: hi"), now);
+    let mut sent = sends(core.handle(line(ACCOUNT_JOINED), now));
+    let steps = [
+        (Event::Tick, 1),
+        (Event::Tick, 2),
+        (echo("Bridge is online."), 2),
+        (Event::Tick, 3),
+    ];
+    for (event, second) in steps {
+        sent.extend(sends(core.handle(event, at(second))));
+    }
     assert_eq!(
-        sends_over_time(&mut core, joined, now),
+        sent,
         [
             Action::SendInGame("g members".into()),
             online_line(),

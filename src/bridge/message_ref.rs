@@ -24,12 +24,4 @@ impl MessageRef {
             emoji,
         }
     }
-
-    pub(super) fn unreact(self, emoji: &'static str) -> Action {
-        Action::RemoveReaction {
-            channel: self.channel,
-            message: self.message,
-            emoji,
-        }
-    }
 }

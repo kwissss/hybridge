@@ -225,7 +225,8 @@ fn the_game_gets_the_online_count_and_where_the_list_went() {
         if let Event::SlashCommand(slash) = &mut event {
             slash.channel = GUILD_CHANNEL;
         }
-        let mut actions = core.handle(event, now);
+        let actions = core.handle(event, now);
+        let mut actions = echoed(&mut core, actions, now);
         actions.extend(feed(&mut core, now + Duration::from_secs(1)));
         let sent = sends_over_time(&mut core, actions, now + Duration::from_secs(1));
         assert!(sent.contains(&gc(expected)), "{rank} {count}: {sent:?}");
@@ -260,7 +261,8 @@ fn the_prefix_from_a_bridge_channel_gets_the_list_card_as_a_reply() {
     ];
     for (content, expected, card) in cases {
         let (mut core, now) = settled_core();
-        let mut actions = core.handle(discord("Alice", content), now);
+        let actions = core.handle(discord("Alice", content), now);
+        let mut actions = echoed(&mut core, actions, now);
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
         actions.extend(feed(&mut core, now + Duration::from_secs(1)));
         let replies: Vec<&Action> = actions

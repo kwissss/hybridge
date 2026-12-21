@@ -170,11 +170,7 @@ fn of_the_answers_to_the_online_line_only_a_mute_sets_the_account_state() {
     let echo = "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Bridge is online.";
     let cases = [
         ("echo", echo, None),
-        (
-            "repeat after a quick restart",
-            "You cannot say the same message twice!",
-            None,
-        ),
+        ("repeat after a quick restart", REPEAT, None),
         (
             "mute",
             "Your mute will expire in 6d 23h 59m",
@@ -236,8 +232,7 @@ fn shutdown_marks_queued_messages_as_not_sent() {
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
-            rejected(two),
-            not_waiting(two)
+            rejected(two)
         ]
     );
 }

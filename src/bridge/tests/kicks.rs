@@ -181,6 +181,7 @@ fn a_confirmed_kick_of_the_bridge_account_is_refused() {
 
 const STOPPED: &str = "The bridge stopped before Hypixel answered.";
 const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
+const TOOK_TOO_LONG: &str = "The bridge took too long to send it. Try again.";
 
 // A confirmed kick of Steve that goes out at once, or that waits behind a chat line that went
 // out at the same time.
@@ -215,30 +216,58 @@ fn a_stop_answers_a_kick_that_went_out_or_waits() {
 }
 
 #[test]
-fn a_queued_kick_fails_once_an_outage_outlasts_the_grace() {
+fn a_queued_kick_fails_after_15_seconds_in_an_outage() {
     let (mut core, now) = confirmed_kick(true);
     let at = |seconds| now + Duration::from_secs(seconds);
     let mut early = core.handle(Event::Disconnected(Side::Minecraft), now);
-    early.extend(core.handle(Event::Tick, at(59)));
-    let [answer, _] = failed_kick(NOT_CONNECTED, 63);
+    early.extend(core.handle(Event::Tick, at(14)));
+    let [answer, _] = failed_kick(NOT_CONNECTED, 17);
     assert!(!early.contains(&answer), "{early:?}");
-    let actions = core.handle(Event::Tick, at(60));
-    for expected in failed_kick(NOT_CONNECTED, 63) {
+    let actions = core.handle(Event::Tick, at(15));
+    for expected in failed_kick(NOT_CONNECTED, 18) {
         assert!(actions.contains(&expected), "{actions:?}");
     }
-    let back = core.handle(Event::Connected(Side::Minecraft), at(61));
-    let sent = sends_over_time(&mut core, back, at(61));
+    let back = core.handle(Event::Connected(Side::Minecraft), at(16));
+    let sent = sends_over_time(&mut core, back, at(16));
+    let kick = Action::SendInGame("g kick Steve spam".into());
+    assert!(!sent.contains(&kick), "{sent:?}");
+}
+
+// Hypixel answers none of the lines ahead of the kick, so each holds the next for 3 seconds.
+#[test]
+fn a_queued_kick_that_waits_15_seconds_while_connected_fails() {
+    let (mut core, now) = ranked_core_with(ranked_kept());
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(officer_slash("kick", &["Steve", "spam"], "t1"), now);
+    core.handle(press("confirm:600", "b1"), now);
+    for id in 1..=6 {
+        core.handle(discord_with_id(id, "chat"), now);
+    }
+    core.handle(submit("Steve"), now);
+    let mut early = Vec::new();
+    for second in 1..=14 {
+        early.extend(core.handle(Event::Tick, at(second)));
+    }
+    let [answer, _] = failed_kick(TOOK_TOO_LONG, 17);
+    assert!(!early.contains(&answer), "{early:?}");
+    let actions = core.handle(Event::Tick, at(15));
+    for expected in failed_kick(TOOK_TOO_LONG, 18) {
+        assert!(actions.contains(&expected), "{actions:?}");
+    }
+    let sent = sends_over_time(&mut core, actions, at(15));
     let kick = Action::SendInGame("g kick Steve spam".into());
     assert!(!sent.contains(&kick), "{sent:?}");
 }
 
 #[test]
-fn a_queued_kick_goes_out_after_a_reconnect_within_the_grace() {
+fn a_queued_kick_goes_out_after_a_quick_reconnect() {
     let (mut core, now) = confirmed_kick(true);
     let at = |seconds| now + Duration::from_secs(seconds);
     core.handle(Event::Disconnected(Side::Minecraft), now);
-    let back = core.handle(Event::Connected(Side::Minecraft), at(59));
-    let sent = sends_over_time(&mut core, back, at(59));
+    let mut sent = sends(core.handle(Event::Connected(Side::Minecraft), at(5)));
+    for second in 6..=20 {
+        sent.extend(sends(core.handle(Event::Tick, at(second))));
+    }
     let kick = Action::SendInGame("g kick Steve spam".into());
     assert!(sent.contains(&kick), "{sent:?}");
     let later = core.handle(Event::Tick, at(120));

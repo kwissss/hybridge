@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::blank_marks::BlankMarkPost;
 use super::chat_posts::ChatPost;
 use super::chat_posts::LinePost;
 use super::{Action, Card, Core, MessageRef};
@@ -29,6 +30,7 @@ pub(super) enum Owner {
     Offer(NonZeroU64),
     LoginNotice,
     Chat(LinePost),
+    BlankMark(BlankMarkPost),
 }
 
 enum Waiting {
@@ -111,6 +113,9 @@ impl Core {
             (Waiting::Owner(Owner::Chat(line)), message) => {
                 self.chat_posted(line, message);
                 vec![]
+            }
+            (Waiting::Owner(Owner::BlankMark(post)), message) => {
+                self.blank_mark_posted(post, message, now)
             }
         }
     }

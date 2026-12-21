@@ -170,13 +170,15 @@ fn leave_waiting_through_an_outage_says_the_bridge_is_not_connected() {
     core.handle(admin_slash("leave", &[]), at(10));
     core.handle(Event::Disconnected(Side::Minecraft), at(10));
     let text = "The bridge is not connected to Hypixel.";
-    let actions = core.handle(Event::Tick, at(70));
+    let early = core.handle(Event::Tick, at(24));
+    assert!(sends(early).is_empty());
+    let actions = core.handle(Event::Tick, at(25));
     for expected in [
         Action::EditResponse {
             interaction: slash_interaction("t1"),
             card: answer("Leave", text, RED),
         },
-        audit_at("Leave", "/leave", text, RED, 72),
+        audit_at("Leave", "/leave", text, RED, 27),
     ] {
         assert!(actions.contains(&expected), "{actions:?}");
     }

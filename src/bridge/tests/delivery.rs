@@ -12,24 +12,29 @@ fn member_list_packet() -> Event {
 }
 
 #[test]
-fn send_queue_keeps_a_second_between_commands() {
-    let mut core = core_from(settings());
+fn send_queue_keeps_half_a_second_between_lines() {
+    let mut core = core_from((settings(), guild_data_read()));
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
-    let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
+    let relayed = || vec![Action::RelayedToGame(Chat::Guild)];
     let steps = [
+        (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-        (discord_with_id(1, "one"), 10, vec![waiting(one)]),
-        (discord_with_id(2, "two"), 20, vec![waiting(two)]),
+        (discord_with_id(1, "one"), 10, vec![]),
+        (discord_with_id(2, "two"), 20, vec![]),
+        (Event::Tick, 499, vec![]),
+        (Event::Tick, 500, vec![online_line()]),
+        (echo("Bridge is online."), 600, vec![]),
         (Event::Tick, 999, vec![]),
-        (Event::Tick, 1000, vec![online_line()]),
+        (Event::Tick, 1000, vec![members()]),
+        (Event::Tick, 1499, vec![]),
+        (Event::Tick, 1500, vec![gc("Alice: one")]),
+        (echo("Alice: one"), 1600, relayed()),
         (Event::Tick, 1999, vec![]),
-        (Event::Tick, 2000, vec![members()]),
-        (Event::Tick, 2500, vec![]),
-        (Event::Tick, 3100, vec![gc("Alice: one"), not_waiting(one)]),
-        (Event::Tick, 4100, vec![gc("Alice: two"), not_waiting(two)]),
-        (Event::Tick, 6000, vec![]),
-        (discord_with_id(3, "three"), 6000, vec![gc("Alice: three")]),
+        (Event::Tick, 2000, vec![gc("Alice: two")]),
+        (echo("Alice: two"), 2100, relayed()),
+        (Event::Tick, 3000, vec![]),
+        (discord_with_id(3, "three"), 3000, vec![gc("Alice: three")]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
@@ -45,16 +50,22 @@ fn send_queue_waits_for_minecraft() {
     let mut core = core_from(settings());
     let start = Instant::now();
     let at = |ms| start + Duration::from_millis(ms);
-    let [one, two] = [1, 2].map(|id| NonZeroU64::new(id).unwrap());
+    let one = NonZeroU64::new(1).unwrap();
     let steps = [
-        (discord_with_id(1, "one"), 0, vec![waiting(one)]),
+        (discord_with_id(1, "one"), 0, vec![]),
         (Event::Tick, 2000, vec![]),
         (Event::Connected(Side::Minecraft), 3000, vec![limbo()]),
         (Event::Tick, 4000, vec![online_line()]),
+        (line(REPEAT), 4000, vec![]),
         (Event::Tick, 5000, vec![members()]),
-        (Event::Tick, 6000, vec![gc("Alice: one"), not_waiting(one)]),
-        (Event::Disconnected(Side::Minecraft), 6100, vec![]),
-        (discord_with_id(2, "two"), 7000, vec![waiting(two)]),
+        (Event::Tick, 6000, vec![gc("Alice: one")]),
+        // Hypixel answers no line of a lost connection.
+        (
+            Event::Disconnected(Side::Minecraft),
+            6100,
+            vec![rejected(one)],
+        ),
+        (discord_with_id(2, "two"), 7000, vec![]),
         (Event::Tick, 8000, vec![]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
@@ -66,34 +77,28 @@ fn send_queue_waits_for_minecraft() {
     }
 }
 
+// Each reaction is a Discord call in the post queue, so only a failure gets one.
 #[test]
-fn waiting_messages_get_an_hourglass() {
-    let (mut core, now) = connected_core();
+fn a_queued_message_gets_no_reaction_while_it_waits_or_when_it_goes_out() {
+    let (mut core, now) = ready_core();
     let at = |ms| now + Duration::from_millis(ms);
-    let two = NonZeroU64::new(2).unwrap();
+    let a = "a".repeat(240);
+    let b = "b".repeat(20);
     let steps = [
         (discord_with_id(1, "one"), 0, vec![gc("Alice: one")]),
-        (discord_with_id(2, "two"), 10, vec![waiting(two)]),
-        (Event::Tick, 1000, vec![gc("Alice: two"), not_waiting(two)]),
+        (discord_with_id(2, &format!("{a} {b}")), 10, vec![]),
+        (
+            echo("Alice: one"),
+            300,
+            vec![Action::RelayedToGame(Chat::Guild)],
+        ),
+        (Event::Tick, 500, vec![gc(&format!("Alice: {a} ➩"))]),
+        (echo(&format!("Alice: {a} ➩")), 600, vec![]),
+        (Event::Tick, 1000, vec![gc(&format!("➩{b}"))]),
     ];
     for (step, (event, ms, expected)) in steps.into_iter().enumerate() {
         assert_eq!(core.handle(event, at(ms)), expected, "step {step}");
     }
-}
-
-#[test]
-fn hourglass_stays_until_the_last_part_is_sent() {
-    let (mut core, now) = connected_core();
-    let a = "a".repeat(240);
-    let b = "b".repeat(20);
-    assert_eq!(
-        core.handle(discord("Alice", &format!("{a} {b}")), now),
-        [gc(&format!("Alice: {a} ➩")), waiting(MESSAGE_ID)]
-    );
-    assert_eq!(
-        core.handle(Event::Tick, now + Duration::from_secs(1)),
-        [gc(&format!("➩{b}")), not_waiting(MESSAGE_ID)]
-    );
 }
 
 #[test]
@@ -168,10 +173,7 @@ fn a_rejected_part_drops_the_rest_of_the_message() {
     let (mut core, now) = settled_core();
     let content = format!("{} {}", "a".repeat(240), "b".repeat(20));
     core.handle(discord("Alice", &content), now);
-    assert_eq!(
-        core.handle(line("You cannot say the same message twice!"), now),
-        [rejected(MESSAGE_ID), not_waiting(MESSAGE_ID)]
-    );
+    assert_eq!(core.handle(line(REPEAT), now), [rejected(MESSAGE_ID)]);
     assert_eq!(core.handle(Event::Tick, now + Duration::from_secs(1)), []);
 }
 
@@ -181,12 +183,12 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     let start = Instant::now();
     let at = |s| start + Duration::from_secs(s);
     let two = NonZeroU64::new(2).unwrap();
-    let repeat = "You cannot say the same message twice!";
     let steps = [
         (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-        (line(repeat), 0, vec![]),
+        (line(REPEAT), 0, vec![]),
         (Event::Tick, 1, vec![online_line()]),
+        (echo("Bridge is online."), 1, vec![]),
         (Event::Tick, 2, vec![members()]),
         (
             member_list_packet(),
@@ -203,10 +205,10 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
             5,
             vec![Action::RelayedToGame(Chat::Guild)],
         ),
-        (line(repeat), 5, vec![]),
+        (line(REPEAT), 5, vec![]),
         (discord_with_id(2, "two"), 6, vec![gc("Alice: two")]),
-        (line(repeat), 6, vec![rejected(two)]),
-        (line(repeat), 6, vec![]),
+        (line(REPEAT), 6, vec![rejected(two)]),
+        (line(REPEAT), 6, vec![]),
         (Event::Tick, 7, vec![]),
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
@@ -320,6 +322,7 @@ fn a_muted_bridge_account_raises_one_alert() {
         (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
         (Event::Tick, 1, vec![online_line()]),
+        (echo("Bridge is online."), 1, vec![]),
         (Event::Tick, 2, vec![members()]),
         (
             member_list_packet(),
@@ -426,10 +429,7 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
 fn a_repeat_of_a_discord_message_is_only_a_rejection() {
     let (mut core, now) = settled_core();
     core.handle(discord("Alice", "hi"), now);
-    assert_eq!(
-        core.handle(line("You cannot say the same message twice!"), now),
-        [rejected(MESSAGE_ID)]
-    );
+    assert_eq!(core.handle(line(REPEAT), now), [rejected(MESSAGE_ID)]);
 }
 
 // Only the member list shows whether the account is in a guild.

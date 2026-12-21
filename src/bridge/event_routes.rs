@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::cards::{RED, YELLOW, alert, login_prompt};
-use super::chat_line::ClassifiedLine;
+use super::chat_line::{ChatLine, ClassifiedLine};
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::stops;
@@ -18,6 +18,11 @@ impl Core {
                 };
                 if self.motd.login_line(&line) {
                     return vec![];
+                }
+                if let Some(ChatLine::Rejected(rejection)) = line.chat
+                    && rejection.for_speed()
+                {
+                    return self.refused_for_speed(rejection, now);
                 }
                 if let Some(actions) = self.in_flight_line(&line, now) {
                     return actions;
@@ -123,7 +128,9 @@ impl Core {
                 actions
             }
             Event::HeadEmojiUploaded { uuid, upload } => {
-                self.head_emoji_uploaded(uuid, upload, now)
+                let mut actions = self.head_emoji_uploaded(uuid, upload, now);
+                actions.extend(self.fill_blank_marks(uuid, now));
+                actions
             }
             Event::MarkUploaded { mark, emoji } => self.mark_uploaded(mark, emoji),
         }

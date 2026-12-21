@@ -223,15 +223,11 @@ fn long_messages_split_into_parts() {
         ),
     ];
     for (name, content, [first, second]) in cases {
-        let (mut core, now) = connected_core();
+        let (mut core, now) = ready_core();
+        let actions = core.handle(discord("Alice", &content), now);
         assert_eq!(
-            sends(core.handle(discord("Alice", &content), now)),
-            [gc(&first)],
-            "{name}"
-        );
-        assert_eq!(
-            sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
-            [gc(&second)],
+            echoed_parts(&mut core, actions, now),
+            [gc(&first), gc(&second)],
             "{name}"
         );
     }
@@ -242,16 +238,11 @@ fn long_messages_split_into_parts() {
 // whole message at a part that starts with the marker but does not end with it.
 #[test]
 fn middle_parts_carry_the_marker_at_both_ends() {
-    let (mut core, now) = connected_core();
+    let (mut core, now) = ready_core();
     let content = "e".repeat(600);
-    let mut sent = sends(core.handle(discord("Alice", &content), now));
-    for second in 1..=2 {
-        sent.extend(sends(
-            core.handle(Event::Tick, now + Duration::from_secs(second)),
-        ));
-    }
+    let actions = core.handle(discord("Alice", &content), now);
     assert_eq!(
-        sent,
+        echoed_parts(&mut core, actions, now),
         [
             gc(&format!("Alice: {}➩", "e".repeat(242))),
             gc(&format!("➩{}➩", "e".repeat(246))),
@@ -262,15 +253,15 @@ fn middle_parts_carry_the_marker_at_both_ends() {
 
 #[test]
 fn line_budget_counts_bytes() {
-    let (mut core, now) = connected_core();
+    let (mut core, now) = ready_core();
     let content = "é".repeat(125);
+    let actions = core.handle(discord("Alice", &content), now);
     assert_eq!(
-        sends(core.handle(discord("Alice", &content), now)),
-        [gc(&format!("Alice: {}➩", "é".repeat(121)))]
-    );
-    assert_eq!(
-        sends(core.handle(Event::Tick, now + Duration::from_secs(1))),
-        [gc(&format!("➩{}", "é".repeat(4)))]
+        echoed_parts(&mut core, actions, now),
+        [
+            gc(&format!("Alice: {}➩", "é".repeat(121))),
+            gc(&format!("➩{}", "é".repeat(4))),
+        ]
     );
 }
 

@@ -173,21 +173,25 @@ fn bridgey_listed() -> Vec<Event> {
 }
 
 // Live after a restart: the run before had said the online line two minutes earlier, so
-// Hypixel refused it as a repeat, after the member list.
+// Hypixel refused it as a repeat, more than a second after it went out. The member list waits
+// for that answer.
 #[test]
 fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_and_guild_info_are_read_right_after()
  {
     let mut core = core_from(settings());
     let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
     let mut sent = sends(core.handle(Event::Connected(Side::Minecraft), start));
     core.handle(account_login("Bridgey"), start);
     for text in LIMBO_GREETING {
         core.handle(line(text), start);
     }
-    for second in 1..=2 {
-        sent.extend(sends(
-            core.handle(Event::Tick, start + Duration::from_secs(second)),
-        ));
+    for (event, ms) in [
+        (Event::Tick, 1000),
+        (Event::Tick, 2000),
+        (line(REPEAT), 2500),
+    ] {
+        sent.extend(sends(core.handle(event, at(ms))));
     }
     assert_eq!(
         sent,
@@ -202,7 +206,6 @@ fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_and_guild_inf
     for event in bridgey_listed() {
         actions.extend(core.handle(event, now));
     }
-    actions.extend(core.handle(line("You cannot say the same message twice!"), now));
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [
@@ -219,9 +222,9 @@ fn the_motd_at_login_is_not_the_member_list() {
     let start = Instant::now();
     core.handle(Event::Connected(Side::Minecraft), start);
     core.handle(account_login("Bridgey"), start);
-    for second in 1..=2 {
-        core.handle(Event::Tick, start + Duration::from_secs(second));
-    }
+    core.handle(Event::Tick, start + Duration::from_secs(1));
+    core.handle(line(REPEAT), start + Duration::from_secs(1));
+    core.handle(Event::Tick, start + Duration::from_secs(2));
     let now = start + Duration::from_secs(3);
     let mut actions = Vec::new();
     for text in LOGIN_MOTD {

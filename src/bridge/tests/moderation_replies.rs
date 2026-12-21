@@ -97,6 +97,7 @@ fn hypixel_has_ten_seconds_after_the_send() {
     core.handle(discord("Bob", "hi"), now);
     core.handle(officer_slash("unmute", &["Steve"], "t1"), now);
     core.handle(officer_slash("unmute", &["Alex"], "t2"), now);
+    core.handle(echo("Bob: hi"), now);
     core.handle(Event::Tick, now + Duration::from_secs(1));
     core.handle(Event::Tick, now + Duration::from_secs(2));
     assert_eq!(
@@ -190,25 +191,4 @@ fn hypixels_refusals_come_back_to_the_officer() {
             "{label}"
         );
     }
-}
-
-#[test]
-fn a_line_that_rejects_any_send_also_rejects_the_command() {
-    let (mut core, now) = settled_core();
-    core.handle(officer_slash("unmute", &["Steve"], "t1"), now);
-    let rejection = "You are sending commands too fast!";
-    assert_eq!(
-        core.handle(line(rejection), now)[..2],
-        [
-            result(slash_interaction("t1"), "Unmute", rejection, RED),
-            entry_at(
-                "Unmute",
-                rejection,
-                RED,
-                None,
-                &[("Player", "Steve"), ("By", "<@7>")],
-                3
-            ),
-        ]
-    );
 }

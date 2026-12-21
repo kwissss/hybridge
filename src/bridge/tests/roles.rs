@@ -237,8 +237,14 @@ fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
         sent.contains(&Action::SendInGame("g members".into())),
         "{sent:?}"
     );
-    let later = due + Duration::from_secs(1);
-    let refused = core.handle(line("You are sending commands too fast!"), later);
+    let too_fast = || line(TOO_FAST);
+    // The first refusal as too fast only sends the line again.
+    assert_eq!(
+        sends(core.handle(too_fast(), due + Duration::from_secs(1))),
+        [Action::SendInGame("g members".into())]
+    );
+    let later = due + Duration::from_secs(2);
+    let refused = core.handle(too_fast(), later);
     assert!(
         !refused
             .iter()
@@ -306,9 +312,16 @@ fn a_reconnect_reads_the_member_list_again() {
     core.handle(Event::Disconnected(Side::Minecraft), later);
     core.handle(Event::Connected(Side::Minecraft), later);
     let mut sent = Vec::new();
-    for second in 0..4 {
+    let steps = [
+        (Event::Tick, 0),
+        (Event::Tick, 1),
+        (line(REPEAT), 1),
+        (Event::Tick, 2),
+        (Event::Tick, 3),
+    ];
+    for (event, second) in steps {
         sent.extend(sends(
-            core.handle(Event::Tick, later + Duration::from_secs(second)),
+            core.handle(event, later + Duration::from_secs(second)),
         ));
     }
     assert!(

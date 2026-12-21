@@ -2,11 +2,12 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use super::chat_line::{self, Notification, Rejection};
+use super::chat_line::Notification;
 use super::directory::{Announcement, Missing, Player, Waiting};
 use super::discord_text::OutsideText;
 use super::guild_ranks::{GuildRanks, Place, Rank};
 use super::guild_reads::{Answer, GuildRead};
+use super::rejections::{self, Rejection};
 use super::shown_name::ShownName;
 use super::{Action, Core, PlayerUuid};
 
@@ -198,7 +199,7 @@ impl Core {
         if shown.total.is_none() {
             let mut actions = Vec::new();
             if let [reply] = answer.lines().as_slice()
-                && chat_line::rejection(reply) == Some(Rejection::OutsideGuild)
+                && rejections::rejection(reply) == Some(Rejection::OutsideGuild)
             {
                 actions = self.account_listed(false, &OutsideText::from(*reply), now);
             }

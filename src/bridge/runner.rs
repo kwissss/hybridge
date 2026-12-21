@@ -10,12 +10,15 @@ use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Framed, GuildRead};
 use super::send_queue::LineId;
-use super::{Action, Core};
+use super::{Action, Core, Rejection};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
 const STOPPED: &str = "The bridge stopped before Hypixel answered.";
+const TOOK_TOO_LONG: &str = "The bridge took too long to send it. Try again.";
+const COMMANDS_TOO_FAST: &str = "Hypixel got commands too fast. Try again in a few seconds.";
+const MESSAGES_TOO_FAST: &str = "Hypixel got messages too fast. Try again in a few seconds.";
 
 // A guild command in flight that waits for one reply to its game line, such as a kick, a boop,
 // or a MOTD step. It knows how it reads Hypixel's reply, the guild permission that a refusal
@@ -126,6 +129,17 @@ struct Entry {
     work: Work,
     // Set once the line goes out, so time in the send queue does not count.
     sent: Option<Instant>,
+    // When the send queue first got the line, which a second try keeps.
+    written: Option<Instant>,
+    // Hypixel refused the line for speed once, so a second refusal fails it.
+    retried: bool,
+}
+
+// A guild command's line that goes again.
+pub(super) struct Retry {
+    pub(super) kind: &'static str,
+    pub(super) line: String,
+    pub(super) written: Option<Instant>,
 }
 
 // What a guild command in flight waits for.
@@ -143,6 +157,13 @@ enum Work {
 }
 
 impl Work {
+    fn kind(&self) -> &'static str {
+        match self {
+            Work::Command { command, .. } => command.kind(),
+            Work::Read { read, .. } => read.kind(),
+        }
+    }
+
     // Some(true) once the line ended the wait.
     fn read(&mut self, line: &ReplyLine) -> Option<bool> {
         match self {
@@ -166,8 +187,8 @@ impl Work {
         matches!(self, Work::Read { .. })
     }
 
-    // Whether a long outage fails the entry while its line waits. A read that only feeds the
-    // bridge waits for the connection instead.
+    // Whether the entry fails once its line waited too long. A read that only feeds the bridge
+    // waits for the connection instead.
     fn asked(&self) -> bool {
         match self {
             Work::Command { .. } => true,
@@ -175,10 +196,11 @@ impl Work {
         }
     }
 
-    fn fail_unsent(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+    // A read that only feeds the bridge takes what it read so far, as when its wait runs out.
+    fn fail_with(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
         match self {
-            Work::Read { read, .. } => read.failed(core, reason, now),
-            command => command.fail(reason).settle(core, now).0,
+            Work::Read { read, .. } if read.asked() => read.failed(core, reason, now),
+            work => work.fail(reason).settle(core, now).0,
         }
     }
 
@@ -214,13 +236,14 @@ struct Taken {
 }
 
 impl Runner {
-    pub(super) fn sent(&mut self, line: &str, now: Instant) {
+    pub(super) fn sent(&mut self, line: &str, written: Option<Instant>, now: Instant) {
         if let Some(entry) = self
             .entries
             .iter_mut()
             .find(|entry| entry.sent.is_none() && entry.line == line)
         {
             entry.sent = Some(now);
+            entry.written = written;
         }
     }
 
@@ -254,10 +277,12 @@ impl Runner {
     }
 
     // The guild commands and the reads that someone waits for, whose lines did not go out.
-    fn unsent_asked(&mut self) -> VecDeque<Entry> {
+    fn unsent_asked(&mut self, lines: &[LineId]) -> VecDeque<Entry> {
         let (unsent, rest) = std::mem::take(&mut self.entries)
             .into_iter()
-            .partition(|entry| entry.sent.is_none() && entry.work.asked());
+            .partition(|entry| {
+                entry.sent.is_none() && entry.work.asked() && lines.contains(&entry.queued)
+            });
         self.entries = rest;
         unsent
     }
@@ -268,21 +293,60 @@ impl Runner {
             queued,
             work,
             sent: None,
+            written: None,
+            retried: false,
         });
     }
 
     // Ahead of the lines that wait, so its reply comes before theirs.
     fn push_first(&mut self, line: String, queued: LineId, work: Work) {
-        let unsent = (self.entries.iter())
-            .position(|entry| entry.sent.is_none())
-            .unwrap_or(self.entries.len());
-        let entry = Entry {
+        self.insert_unsent(Entry {
             line,
             queued,
             work,
             sent: None,
-        };
+            written: None,
+            retried: false,
+        });
+    }
+
+    fn insert_unsent(&mut self, entry: Entry) {
+        let unsent = (self.entries.iter())
+            .position(|entry| entry.sent.is_none())
+            .unwrap_or(self.entries.len());
         self.entries.insert(unsent, entry);
+    }
+
+    // Oldest first, with the time that each line went out.
+    pub(super) fn went_out(&self) -> impl Iterator<Item = (LineId, Instant)> {
+        (self.entries.iter()).filter_map(|entry| Some((entry.queued, entry.sent?)))
+    }
+
+    fn take(&mut self, queued: LineId) -> Option<Entry> {
+        let index = self
+            .entries
+            .iter()
+            .position(|entry| entry.queued == queued)?;
+        self.entries.remove(index)
+    }
+
+    // The line goes again after the lines that went before it. None when it went twice already.
+    pub(super) fn retry(&mut self, queued: LineId) -> Option<Retry> {
+        let index =
+            (self.entries.iter()).position(|entry| entry.queued == queued && !entry.retried)?;
+        let mut entry = self
+            .entries
+            .remove(index)
+            .expect("the index is in the entries");
+        entry.sent = None;
+        entry.retried = true;
+        let retry = Retry {
+            kind: entry.work.kind(),
+            line: entry.line.clone(),
+            written: entry.written,
+        };
+        self.insert_unsent(entry);
+        Some(retry)
     }
 }
 
@@ -348,6 +412,25 @@ impl Core {
         Some(actions)
     }
 
+    // The command's own kind may not read a refusal, such as `g online`, so the refusal fails it
+    // here, and no later command takes it.
+    pub(super) fn in_flight_refused_twice(
+        &mut self,
+        queued: LineId,
+        rejection: Rejection,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some(entry) = self.runner.take(queued) else {
+            return Vec::new();
+        };
+        self.trace.ended.extend(entry.sent);
+        let reason = match rejection {
+            Rejection::Spam => MESSAGES_TOO_FAST,
+            _ => COMMANDS_TOO_FAST,
+        };
+        entry.work.fail_with(self, reason, now)
+    }
+
     pub(super) fn in_flight_expired(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for (sent, work) in self.runner.expired(now) {
@@ -363,14 +446,19 @@ impl Core {
         self.fail_in_flight(entries, STOPPED, now)
     }
 
-    // After an outage longer than a planned reconnect, a command that still waits could run
-    // hours later, when its officer gave up or did it by hand. A command that went out gets its
-    // own timeout.
-    pub(super) fn in_flight_disconnected(&mut self, now: Instant) -> Vec<Action> {
+    // A command whose line waited too long could run when its officer gave up or did it by hand.
+    // A command that went out gets its own timeout.
+    pub(super) fn in_flight_late(&mut self, now: Instant) -> Vec<Action> {
+        let late = self.send_queue.late(now);
+        let reason = if self.connections.minecraft() {
+            TOOK_TOO_LONG
+        } else {
+            NOT_CONNECTED
+        };
         let mut actions = Vec::new();
-        for entry in self.runner.unsent_asked() {
+        for entry in self.runner.unsent_asked(&late) {
             self.send_queue.remove(entry.queued);
-            actions.extend(entry.work.fail_unsent(self, NOT_CONNECTED, now));
+            actions.extend(entry.work.fail_with(self, reason, now));
         }
         actions
     }

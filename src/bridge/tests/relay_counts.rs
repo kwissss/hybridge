@@ -20,11 +20,6 @@ fn to_game(actions: Vec<Action>) -> Vec<Chat> {
         .collect()
 }
 
-// The game shows each line of the bridge account in chat, which tells that the line went out.
-fn echo(text: &str) -> Event {
-    line(&format!("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: {text}"))
-}
-
 #[test]
 fn chat_lines_count_when_their_post_goes_to_discord() {
     let cases = [

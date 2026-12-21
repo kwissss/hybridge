@@ -30,21 +30,9 @@ fn text_that_hypixel_blocks_or_rewrites_goes_in_a_form_it_lets_through() {
 
 #[test]
 fn a_long_message_reaches_the_game_in_four_parts_at_most() {
-    let (mut core, now) = connected_core();
+    let (mut core, now) = ready_core();
     let content = "word ".repeat(400);
-    let mut actions = core.handle(discord_with_id(1, content.trim()), now);
-    for second in 1..=8 {
-        actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
-    }
-    let sent: Vec<String> = actions
-        .iter()
-        .filter_map(|action| match action {
-            Action::SendInGame(text) => Some(text.clone()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(sent.len(), 4, "{sent:?}");
-    assert!(sent[3].ends_with('…'), "{}", sent[3]);
+    let actions = core.handle(discord_with_id(1, content.trim()), now);
     assert!(
         actions.contains(&Action::AddReaction {
             channel: GUILD_CHANNEL,
@@ -53,6 +41,15 @@ fn a_long_message_reaches_the_game_in_four_parts_at_most() {
         }),
         "{actions:?}"
     );
+    let sent: Vec<String> = echoed_parts(&mut core, actions, now)
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::SendInGame(text) => Some(text),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(sent.len(), 4, "{sent:?}");
+    assert!(sent[3].ends_with('…'), "{}", sent[3]);
 }
 
 #[test]
