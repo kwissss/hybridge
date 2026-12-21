@@ -157,8 +157,8 @@ pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
 use departures::Departures;
 pub use departures::{Departure, Kick};
-pub use directory::PlayerName;
 use directory::{Directory, Player};
+pub use directory::{PlayerName, PlayerNameChanges};
 pub use discord_access::BotAccess;
 use discord_access::DiscordAccess;
 pub use events::{
@@ -422,7 +422,7 @@ impl Core {
         self.directory_tick(now);
         let mut actions = Vec::new();
         if first {
-            self.forget_unused_names();
+            actions.extend(self.forget_unused_names());
             self.start_downtime(now);
         }
         actions.extend(self.fetch_tick(now));

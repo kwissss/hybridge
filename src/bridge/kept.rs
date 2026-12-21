@@ -3,8 +3,9 @@ use std::time::{Duration, SystemTime};
 
 use super::{
     Ban, Change, Departure, Downtime, HeadArt, InactivityNotice, Invite, JoinDate, LevelChanges,
-    LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended,
-    Refusal, RolePermissions, Seen, SeenChanges, SkyBlockLevel, WaitingRemovals, WaitlistState,
+    LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerNameChanges, PlayerUuid,
+    RankRule, Recommended, Refusal, RolePermissions, Seen, SeenChanges, SkyBlockLevel,
+    WaitingRemovals, WaitlistState,
 };
 
 // One line gives a table both its field and its part, so the store cannot load a table that
@@ -61,8 +62,9 @@ kept_state! {
     JoinDates join_dates: Vec<JoinDate>,
     Departures departures: Vec<Departure>,
     PendingApprovals pending_approvals: Vec<PendingApproval>,
-    // Mojang's answers for the player directory.
-    PlayerNames player_names: Vec<PlayerName>,
+    // Mojang's answers for the player directory. The table has a row for each name of the last
+    // 14 days and each player that the bridge shows, so a save holds only the changed rows.
+    PlayerNames player_names: Vec<PlayerName> => PlayerNameChanges,
     RolePermissions role_permissions: Vec<RolePermissions>,
     // Each join role that the bridge gave a linked member, by the member's UUID.
     GivenJoinRoles given_join_roles: Vec<(PlayerUuid, NonZeroU64)>,

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::accounts::{forcelink, unlink_slash};
 use super::auto_links::mojang;
-use super::auto_links::{directory_knows, link};
+use super::auto_links::{directory_knows, link, uuid_for};
 use super::moderation::{deferred_privately, officer_slash, result, slash_interaction};
 use super::roles::{
     MEMBER, OFFICER, PLAIN, VERIFIED, manage_roles, read_members, role, synced_settings,
@@ -110,9 +110,10 @@ fn removals_before_a_restart(folder: &Folder) -> (Settings, Kept) {
         super::panel::panel_press("set:discord.verified_role", &[], "b1"),
         now,
     ));
-    actions.push(Action::Save(Part::PlayerNames(directory_knows(&[
-        "Steve", "Alex",
-    ]))));
+    actions.push(Action::Save(Part::PlayerNames(PlayerNameChanges {
+        written: directory_knows(&["Steve", "Alex"]),
+        removed: vec![],
+    })));
     let database = folder.0.join("hybridge.db");
     let store = Store::open(&database).unwrap();
     for action in actions {
@@ -293,4 +294,63 @@ fn a_button_from_before_a_restart_reaches_its_feature() {
             "{id}"
         );
     }
+}
+
+// A save holds only the changed names, so the store ends with the directory's names: a new
+// answer, a new name, and no forgotten name.
+#[test]
+fn the_player_directory_survives_a_restart() {
+    let folder = Folder::new("directory");
+    let database = folder.0.join("hybridge.db");
+    let named = |name: &str, at: SystemTime| PlayerName {
+        uuid: uuid_for(name),
+        name: name.into(),
+        at,
+    };
+    let old = wall(0) - Duration::from_secs(100 * 86_400);
+    let store = Store::open(&database).unwrap();
+    let earlier = PlayerNameChanges {
+        written: vec![
+            named("Steve", wall(0)),
+            named("Alex", old),
+            named("Bob", old),
+        ],
+        removed: vec![],
+    };
+    store.save(&Part::PlayerNames(earlier), wall(0)).unwrap();
+    // Alex's link keeps his stale name, and nothing keeps Bob's.
+    let kept = Kept {
+        links: vec![link(8, "Alex")],
+        ..store.kept(wall(0)).unwrap()
+    };
+    let mut core = Core::new(settings(), kept);
+    let now = Instant::now();
+    let mut actions = core.handle(Event::Tick, now);
+    actions.extend(core.handle(mojang("Carl"), now + Duration::from_secs(2)));
+    let steve = uuid_for("Steve");
+    let renamed = format!(r#"{{"id":"{steve}","name":"Stevie"}}"#);
+    actions.extend(core.handle(
+        fetched(Fetch::NameOfUuid(steve), &renamed),
+        now + Duration::from_secs(4),
+    ));
+    for action in actions {
+        if let Action::Save(part) = action {
+            store.save(&part, wall(4)).unwrap();
+        }
+    }
+    drop(store);
+
+    let store = Store::open(&database).unwrap();
+    assert_eq!(
+        store.kept(wall(5)).unwrap().player_names,
+        [
+            named("Alex", old),
+            named("Carl", wall(2)),
+            PlayerName {
+                uuid: steve,
+                name: "Stevie".into(),
+                at: wall(4),
+            },
+        ]
+    );
 }

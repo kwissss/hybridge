@@ -275,7 +275,7 @@ impl Store {
             Part::JoinDates(dates) => self.save_join_dates(dates),
             Part::Departures(departures) => self.save_departures(departures),
             Part::PendingApprovals(pending) => self.save_pending_approvals(pending),
-            Part::PlayerNames(answers) => self.save_player_names(answers),
+            Part::PlayerNames(changes) => self.save_player_names(changes),
             Part::RolePermissions(rows) => self.save_role_permissions(rows),
             Part::GivenJoinRoles(given) => self.save_given_join_roles(given),
             Part::WaitingRoleRemovals(waiting) => self.save_waiting_role_removals(waiting),

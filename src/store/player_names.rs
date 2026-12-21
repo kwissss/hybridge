@@ -1,7 +1,7 @@
 use rusqlite::params;
 
 use super::{ReadError, Store, player_uuid, time, unix};
-use crate::bridge::PlayerName;
+use crate::bridge::{PlayerName, PlayerNameChanges};
 
 impl Store {
     pub(super) fn player_names(&self) -> Result<Vec<PlayerName>, ReadError> {
@@ -16,14 +16,18 @@ impl Store {
         )
     }
 
-    pub(super) fn save_player_names(&self, answers: &[PlayerName]) -> rusqlite::Result<()> {
+    pub(super) fn save_player_names(&self, changes: &PlayerNameChanges) -> rusqlite::Result<()> {
         self.write("the player names", |transaction| {
-            transaction.execute("DELETE FROM player_names", [])?;
-            let mut insert = transaction.prepare(
-                "INSERT OR REPLACE INTO player_names (uuid, name, at) VALUES (?1, ?2, ?3)",
+            let mut upsert = transaction.prepare(
+                "INSERT INTO player_names (uuid, name, at) VALUES (?1, ?2, ?3) \
+                 ON CONFLICT (uuid) DO UPDATE SET name = excluded.name, at = excluded.at",
             )?;
-            for answer in answers {
-                insert.execute(params![answer.uuid, answer.name, unix(answer.at)])?;
+            for answer in &changes.written {
+                upsert.execute(params![answer.uuid, answer.name, unix(answer.at)])?;
+            }
+            let mut delete = transaction.prepare("DELETE FROM player_names WHERE uuid = ?1")?;
+            for uuid in &changes.removed {
+                delete.execute([uuid])?;
             }
             Ok(())
         })

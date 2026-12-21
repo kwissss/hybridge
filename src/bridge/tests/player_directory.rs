@@ -46,7 +46,10 @@ fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
         now,
     );
     assert!(
-        answered.contains(&Action::Save(Part::PlayerNames(vec![steve_named(wall(2))]))),
+        answered.contains(&Action::Save(Part::PlayerNames(PlayerNameChanges {
+            written: vec![steve_named(wall(2))],
+            removed: vec![],
+        }))),
         "{answered:?}"
     );
     let (mut core, now) = ready_core_with(Kept {
@@ -61,6 +64,30 @@ fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
         ),
         "{actions:?}"
     );
+}
+
+#[test]
+fn one_mojang_answer_saves_one_row() {
+    let (mut core, now) = ready_core_with(Kept {
+        player_names: super::auto_links::directory_knows(&["Alex", "Bob"]),
+        ..Kept::default()
+    });
+    ban_steve(&mut core, now);
+    let answered = core.handle(
+        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+        now,
+    );
+    let saved: Vec<&PlayerNameChanges> = (answered.iter())
+        .filter_map(|action| match action {
+            Action::Save(Part::PlayerNames(changes)) => Some(changes),
+            _ => None,
+        })
+        .collect();
+    let steve = PlayerNameChanges {
+        written: vec![steve_named(wall(2))],
+        removed: vec![],
+    };
+    assert_eq!(saved, [&steve]);
 }
 
 // The member list shows a new name, so a guild member's name needs no fresh answer.
@@ -104,7 +131,7 @@ fn mojang_names_a_member_from_the_guild_data_whom_the_bridge_never_saw() {
     assert!(
         named.iter().any(|action| matches!(
             action,
-            Action::Save(Part::PlayerNames(answers)) if answers.contains(&PlayerName {
+            Action::Save(Part::PlayerNames(answers)) if answers.written.contains(&PlayerName {
                 uuid: BOB,
                 name: "Bob".into(),
                 at: wall(12),
@@ -378,7 +405,7 @@ fn a_stale_name_that_nothing_shows_goes_at_the_start() {
         at: old,
         kick: Some(Kick::Game { by: Some(kicker) }),
     };
-    let (mut core, now) = ready_core_with(without_key(Kept {
+    let mut core = core_from(without_key(Kept {
         bans: vec![ban_of(banned)],
         departures: vec![kick],
         player_names: vec![
@@ -388,15 +415,10 @@ fn a_stale_name_that_nothing_shows_goes_at_the_start() {
         ],
         ..Kept::default()
     }));
-    ban_steve(&mut core, now);
-    let answered = core.handle(
-        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
-        now,
-    );
-    let saved = Action::Save(Part::PlayerNames(vec![
-        steve_named(wall(2)),
-        named(kicker, "Boss"),
-        named(banned, "Banned"),
-    ]));
-    assert!(answered.contains(&saved), "{answered:?}");
+    let started = core.handle(Event::Tick, Instant::now());
+    let saved = Action::Save(Part::PlayerNames(PlayerNameChanges {
+        written: vec![],
+        removed: vec![BOB],
+    }));
+    assert!(started.contains(&saved), "{started:?}");
 }
