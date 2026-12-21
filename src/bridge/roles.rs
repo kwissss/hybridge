@@ -267,7 +267,7 @@ impl Core {
         if !reach.can_rename(link.discord, None) {
             return (None, false);
         }
-        if !self.settings.nickname_exempt_roles().is_empty() || reach.roles_above_bot() {
+        if !self.settings.nickname_exempt_roles().is_empty() || reach.renames_out_of_reach() {
             return (None, true);
         }
         (Some(self.link_name(link).plain().to_string()), false)

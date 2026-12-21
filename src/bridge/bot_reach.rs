@@ -53,7 +53,7 @@ impl BotReach<'_> {
     // Whether a member can have a role that keeps the bot from renaming them: one at or above
     // the bot's highest role. The bot's own highest role is at its top position, and only the
     // bot has it, so a role at that position keeps a rename out of reach only beside another.
-    pub(super) fn roles_above_bot(&self) -> bool {
+    pub(super) fn renames_out_of_reach(&self) -> bool {
         self.bot.is_some_and(|bot| {
             let positions = || bot.role_positions.values().copied();
             positions().any(|position| position > bot.top_role)
