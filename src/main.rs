@@ -258,7 +258,7 @@ async fn main() -> ExitCode {
             (part, ExitCode::FAILURE)
         }
         stall = core_stall(&heartbeat) => {
-            error!("the core finished no event for 5 minutes, so the process exits");
+            error!("the core finished no event for a minute, so the process exits");
             (stall, ExitCode::FAILURE)
         }
         signal = shutdown_signal() => (signal, ExitCode::SUCCESS),

@@ -3,9 +3,9 @@ use std::time::{Duration, Instant};
 
 use crate::bridge::StopReason;
 
-// The core beats at least every 100 ms tick. It also waits for room in the role sync queue,
-// which Discord's rate limits can hold up for minutes when all links sync again.
-const STALL: Duration = Duration::from_secs(300);
+// The core beats at least every 100 ms tick. It waits only for room in the queue of store
+// writes, and a write takes milliseconds, so a minute without a beat is a stall.
+const STALL: Duration = Duration::from_secs(60);
 
 // When the core last finished an event, so that the liveness probe catches a stuck core.
 pub struct Heartbeat {
@@ -56,16 +56,16 @@ mod tests {
     }
 
     #[test]
-    fn the_core_is_live_until_it_misses_five_minutes_of_beats() {
+    fn the_core_is_live_until_it_misses_a_minute_of_beats() {
         let start = Instant::now();
         let heartbeat = Heartbeat::new(start);
         let beat = start + Duration::from_secs(600);
         heartbeat.beat(beat);
         let cases = [
             (Duration::ZERO, true),
-            (Duration::from_secs(299), true),
-            (Duration::from_secs(300), true),
-            (Duration::from_secs(301), false),
+            (Duration::from_secs(59), true),
+            (Duration::from_secs(60), true),
+            (Duration::from_secs(61), false),
             (Duration::from_secs(3600), false),
         ];
         for (since, live) in cases {
@@ -77,19 +77,19 @@ mod tests {
     fn a_beat_after_a_stall_makes_the_core_live_again() {
         let start = Instant::now();
         let heartbeat = Heartbeat::new(start);
-        let stalled = start + Duration::from_secs(400);
+        let stalled = start + Duration::from_secs(100);
         assert!(!heartbeat.live(stalled));
         heartbeat.beat(stalled);
         assert!(heartbeat.live(stalled + Duration::from_secs(1)));
     }
 
     #[test]
-    fn a_heartbeat_older_than_five_minutes_stops_the_bridge() {
+    fn a_heartbeat_older_than_a_minute_stops_the_bridge() {
         let start = Instant::now();
         let heartbeat = Heartbeat::new(start);
         let cases = [
-            (Duration::from_secs(300), None),
-            (Duration::from_secs(301), Some(StopReason::CoreStalled)),
+            (Duration::from_secs(60), None),
+            (Duration::from_secs(61), Some(StopReason::CoreStalled)),
         ];
         for (since, stop) in cases {
             assert_eq!(heartbeat.stall(start + since), stop, "{since:?}");
