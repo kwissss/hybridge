@@ -53,24 +53,43 @@ fn each_refusal_of_a_boop_answers_in_plain_words() {
     }
 }
 
-// Hypixel's limit is short-lived, so the boop goes again once first.
+// Hypixel's limits are short-lived, so the boop goes again once first.
 #[test]
-fn a_boop_refused_as_too_fast_twice_answers_in_plain_words() {
-    let (mut core, now) = settled_core_with(knows_steve());
-    core.handle(line("Guild > [VIP] Steve [Member]: !boop alex"), now);
-    assert_eq!(sends(core.handle(line(TOO_FAST), now)), []);
-    let later = now + Duration::from_secs(2);
-    assert_eq!(
-        sends(core.handle(Event::Tick, later)),
-        [Action::SendInGame("boop alex".into())]
-    );
-    let actions = core.handle(line(TOO_FAST), later);
-    assert_eq!(
-        sends_over_time(&mut core, actions, later),
-        [gc(
-            "Hypixel got commands too fast. Try again in a few seconds."
-        )]
-    );
+fn a_boop_refused_for_speed_twice_answers_in_plain_words() {
+    let cases = [
+        (
+            "captured: too fast",
+            TOO_FAST,
+            "Hypixel got commands too fast. Try again in a few seconds.",
+        ),
+        (
+            "captured: too many commands",
+            TOO_MANY,
+            "Hypixel got commands too fast. Try again in a few seconds.",
+        ),
+        (
+            "captured: excessive spam",
+            SPAM,
+            "Hypixel got messages too fast. Try again in a few seconds.",
+        ),
+    ];
+    for (label, refusal, answer) in cases {
+        let (mut core, now) = settled_core_with(knows_steve());
+        core.handle(line("Guild > [VIP] Steve [Member]: !boop alex"), now);
+        assert_eq!(sends(core.handle(line(refusal), now)), [], "{label}");
+        let later = now + Duration::from_secs(2);
+        assert_eq!(
+            sends(core.handle(Event::Tick, later)),
+            [Action::SendInGame("boop alex".into())],
+            "{label}"
+        );
+        let actions = core.handle(line(refusal), later);
+        assert_eq!(
+            sends_over_time(&mut core, actions, later),
+            [gc(answer)],
+            "{label}"
+        );
+    }
 }
 
 pub(super) fn slash_boop(player: &str) -> Event {

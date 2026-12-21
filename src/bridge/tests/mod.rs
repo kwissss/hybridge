@@ -510,6 +510,8 @@ fn rejected(id: NonZeroU64) -> Action {
 // Hypixel's refusals of a line, as captured.
 const REPEAT: &str = "You cannot say the same message twice!";
 const TOO_FAST: &str = "You are sending commands too fast! Please slow down.";
+const TOO_MANY: &str = "You are sending too many commands! Please try again in a few seconds.";
+const SPAM: &str = "Blocked excessive spam!";
 
 const REJECTIONS: [&str; 7] = [
     REPEAT,

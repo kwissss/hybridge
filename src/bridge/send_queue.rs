@@ -45,7 +45,7 @@ struct Line {
     relayed: Option<Chat>,
     // The time of the event that first queued the line, which a second try keeps.
     queued: Option<Instant>,
-    // Hypixel refused it as too fast once, so a second refusal fails it.
+    // Hypixel refused it for speed once, so a second refusal fails it.
     retried: bool,
 }
 
@@ -268,7 +268,7 @@ impl SendQueue {
     }
 
     // The line in flight goes again first, once.
-    fn too_fast(&mut self) -> bool {
+    fn short_lived_refusal(&mut self) -> bool {
         let Some(InFlight { mut line, .. }) = self.in_flight.take_if(|sent| !sent.line.retried)
         else {
             return false;
@@ -409,9 +409,13 @@ impl Core {
 
     // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
     // its answer, or else to the last line. None when it fails the last line as a rejection.
-    pub(super) fn too_fast(&mut self, line: &ClassifiedLine, now: Instant) -> Option<Vec<Action>> {
+    pub(super) fn short_lived_refusal(
+        &mut self,
+        line: &ClassifiedLine,
+        now: Instant,
+    ) -> Option<Vec<Action>> {
         let Some(command) = self.runner.oldest_sent() else {
-            return self.send_queue.too_fast().then(Vec::new);
+            return self.send_queue.short_lived_refusal().then(Vec::new);
         };
         match self.runner.retry(command) {
             Some(retry) => {
@@ -420,7 +424,7 @@ impl Core {
             }
             None => {
                 self.send_queue.forget(command);
-                Some(self.in_flight_too_fast(line, now).unwrap_or_default())
+                Some(self.in_flight_refusal(line, now).unwrap_or_default())
             }
         }
     }

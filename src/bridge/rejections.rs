@@ -2,8 +2,11 @@
 pub enum Rejection {
     // The account can speak, but Hypixel refuses the same message twice.
     Repeat,
-    // A short-lived refusal of a line that came too soon after the last ones.
+    // Short-lived refusals of a line that came too soon after the last ones: more than about 8
+    // commands in a second, about 20 commands in 3 seconds, or about 10 chat lines in 2.5 seconds.
     TooFast,
+    TooMany,
+    Spam,
     Message,
     Muted,
     OutsideGuild,
@@ -12,11 +15,13 @@ pub enum Rejection {
 }
 
 // Hypixel's replies to a message that it does not deliver.
-const REJECTIONS: [(&str, Rejection); 9] = [
+const REJECTIONS: [(&str, Rejection); 11] = [
     ("You cannot say the same message twice!", Rejection::Repeat),
     ("Advertising is against the rules.", Rejection::Message),
     ("We blocked your comment \"", Rejection::Message),
     ("You are sending commands too fast!", Rejection::TooFast),
+    ("You are sending too many commands!", Rejection::TooMany),
+    ("Blocked excessive spam!", Rejection::Spam),
     (
         "You don't have access to the officer chat!",
         Rejection::Message,
@@ -32,6 +37,15 @@ const REJECTIONS: [(&str, Rejection); 9] = [
         Rejection::GuildChatOff,
     ),
 ];
+
+impl Rejection {
+    pub fn short_lived(self) -> bool {
+        matches!(
+            self,
+            Rejection::TooFast | Rejection::TooMany | Rejection::Spam
+        )
+    }
+}
 
 // Hypixel frames some replies in the same chat packet.
 pub fn rejection(line: &str) -> Option<Rejection> {

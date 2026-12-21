@@ -329,7 +329,11 @@ impl Core {
                     ),
                 )]
             }
-            Rejection::Repeat | Rejection::TooFast | Rejection::Message => vec![],
+            Rejection::Repeat
+            | Rejection::TooFast
+            | Rejection::TooMany
+            | Rejection::Spam
+            | Rejection::Message => vec![],
         }
     }
 

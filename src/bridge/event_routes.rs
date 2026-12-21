@@ -4,7 +4,6 @@ use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::{ChatLine, ClassifiedLine};
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
-use super::rejections::Rejection;
 use super::stops;
 use super::{Action, AlertKind, Card, ChatText, Core, Event, Mark, OFFLINE, Response, commands};
 
@@ -20,8 +19,9 @@ impl Core {
                 if self.motd.login_line(&line) {
                     return vec![];
                 }
-                if line.chat == Some(ChatLine::Rejected(Rejection::TooFast))
-                    && let Some(actions) = self.too_fast(&line, now)
+                if let Some(ChatLine::Rejected(rejection)) = line.chat
+                    && rejection.short_lived()
+                    && let Some(actions) = self.short_lived_refusal(&line, now)
                 {
                     return actions;
                 }
