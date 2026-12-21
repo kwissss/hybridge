@@ -115,13 +115,14 @@ impl Core {
             .guild_data
             .read_at
             .is_none_or(|at| wall.duration_since(at).unwrap_or_default() > DAY);
-        if !due || !self.bridge_account.in_guild() || self.guild_data_account().is_none() {
+        if !due || !self.bridge_account.in_guild() || self.account_uuid_with_lookups_on().is_none()
+        {
             return vec![];
         }
         self.ask_guild_data(now)
     }
 
-    fn guild_data_account(&self) -> Option<PlayerUuid> {
+    fn account_uuid_with_lookups_on(&self) -> Option<PlayerUuid> {
         self.bridge_account
             .uuid()
             .filter(|_| self.settings.lookups())
@@ -137,7 +138,7 @@ impl Core {
     // The Members page shows the member list that the bridge keeps, so it reads only the guild
     // data.
     pub(super) fn ask_guild_data(&mut self, now: Instant) -> Vec<Action> {
-        let Some(uuid) = self.guild_data_account() else {
+        let Some(uuid) = self.account_uuid_with_lookups_on() else {
             self.guild_data.last = None;
             self.guild_data.asking = false;
             return vec![];
