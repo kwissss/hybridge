@@ -132,6 +132,7 @@ pub use anniversaries::JoinDate;
 use anniversaries::JoinDates;
 use auto_link::AutoLinks;
 pub use auto_link::Refusal;
+pub use auto_rank_levels::SkyBlockLevel;
 use auto_ranks::AutoRanks;
 pub use auto_ranks::RankRule;
 pub use bans::Ban;
@@ -181,9 +182,9 @@ pub use invites::Invite;
 use invites::Invites;
 use join_cards::JoinCards;
 use joining::Joining;
-pub use kept::{Kept, Part};
+pub use kept::{Kept, Part, RowChanges};
 use last_seen::LastSeen;
-pub use last_seen::{Downtime, Seen, SeenChanges};
+pub use last_seen::{Downtime, Seen};
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use link_suggestions::ProfileNames;
@@ -330,6 +331,7 @@ impl Core {
             waiting_role_removals,
             rank_rules,
             last_rank_run,
+            skyblock_levels,
             invites,
             skyblock_version,
             been_in_guild,
@@ -383,7 +385,7 @@ impl Core {
             lookup_commands: LookupCommands::default(),
             guild_data: GuildData::default(),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),
@@ -420,7 +422,7 @@ impl Core {
         self.directory_tick(now);
         let mut actions = Vec::new();
         if first {
-            self.forget_unused_names();
+            actions.extend(self.forget_unused_names());
             self.start_downtime(now);
         }
         actions.extend(self.fetch_tick(now));

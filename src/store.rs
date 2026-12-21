@@ -1,16 +1,16 @@
-use std::fs::OpenOptions;
+use std::fs::{OpenOptions, Permissions};
 use std::num::NonZeroU64;
-use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, OptionalExtension, ToSql, params};
+use rusqlite::{Connection, OptionalExtension, Params, ToSql};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, Seen, SeenChanges};
+use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, RowChanges, Seen};
 use crate::telemetry::{self, Linked, Traced};
 
 mod approvals;
@@ -32,6 +32,7 @@ mod player_names;
 mod rank_rules;
 mod recommended_pressed;
 mod settings;
+mod skyblock_levels;
 mod skyblock_version;
 mod waitlist;
 
@@ -155,6 +156,7 @@ const MIGRATIONS: &[&str] = &["
         until INTEGER NOT NULL,
         place INTEGER NOT NULL
     ) STRICT;
+    CREATE TABLE skyblock_levels (uuid TEXT NOT NULL PRIMARY KEY, level INTEGER NOT NULL, at INTEGER NOT NULL) STRICT;
     CREATE TABLE skyblock_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
     CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
     CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT;
@@ -171,16 +173,31 @@ pub struct Store {
 impl Store {
     pub fn open(path: &Path) -> Result<Self, OpenError> {
         // The database holds a refresh token, so only the bridge user may read it. SQLite
-        // gives its journal the same mode.
-        OpenOptions::new()
+        // gives its journal the same mode. The mode applies only to a new file, so a file
+        // restored or copied in with a wider mode is narrowed.
+        let file = OpenOptions::new()
             .create(true)
             .append(true)
             .mode(0o600)
             .open(path)
             .map_err(OpenError::File)?;
+        let mode = file
+            .metadata()
+            .map_err(OpenError::File)?
+            .permissions()
+            .mode();
+        // The mask covers setuid, setgid, the sticky bit, the owner's execute bit, and any
+        // access of the group and others.
+        if mode & 0o7177 != 0
+            && let Err(err) = file.set_permissions(Permissions::from_mode(0o600))
+        {
+            warn!(error = %err, "cannot make the database readable by its owner only");
+        }
         let mut connection = Connection::open(path)?;
-        migrate(&mut connection, path)?;
+        // A damaged file stops the start before a migration writes to it or copies it. A
+        // migration runs in a transaction, so it leaves a sound file sound.
         check(&connection)?;
+        migrate(&mut connection, path)?;
 
         Ok(Self {
             connection: Arc::new(Mutex::new(connection)),
@@ -205,21 +222,15 @@ impl Store {
         )
     }
 
-    fn save_last_seen(&self, changes: &SeenChanges) -> rusqlite::Result<()> {
-        self.write("the last seen times", |transaction| {
-            let mut upsert = transaction.prepare(
-                "INSERT INTO last_seen (uuid, at) VALUES (?1, ?2) \
-                 ON CONFLICT (uuid) DO UPDATE SET at = excluded.at",
-            )?;
-            for seen in &changes.written {
-                upsert.execute(params![seen.uuid, unix(seen.at)])?;
-            }
-            let mut delete = transaction.prepare("DELETE FROM last_seen WHERE uuid = ?1")?;
-            for uuid in &changes.removed {
-                delete.execute([uuid])?;
-            }
-            Ok(())
-        })
+    fn save_last_seen(&self, changes: &RowChanges<Seen>) -> rusqlite::Result<()> {
+        self.save_rows(
+            "the last seen times",
+            "last_seen",
+            "INSERT INTO last_seen (uuid, at) VALUES (?1, ?2) \
+             ON CONFLICT (uuid) DO UPDATE SET at = excluded.at",
+            changes,
+            |seen| (seen.uuid, unix(seen.at)),
+        )
     }
 
     // Mutes, waitlist offers, and invites count their time left from now.
@@ -245,6 +256,7 @@ impl Store {
             waiting_role_removals: self.waiting_role_removals()?,
             rank_rules: self.rank_rules()?,
             last_rank_run: self.last_rank_run()?,
+            skyblock_levels: self.skyblock_levels()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
             been_in_guild: self.been_in_guild()?,
@@ -272,12 +284,13 @@ impl Store {
             Part::JoinDates(dates) => self.save_join_dates(dates),
             Part::Departures(departures) => self.save_departures(departures),
             Part::PendingApprovals(pending) => self.save_pending_approvals(pending),
-            Part::PlayerNames(answers) => self.save_player_names(answers),
+            Part::PlayerNames(changes) => self.save_player_names(changes),
             Part::RolePermissions(rows) => self.save_role_permissions(rows),
             Part::GivenJoinRoles(given) => self.save_given_join_roles(given),
             Part::WaitingRoleRemovals(waiting) => self.save_waiting_role_removals(waiting),
             Part::RankRules(rules) => self.save_rank_rules(rules),
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
+            Part::SkyBlockLevels(changes) => self.save_skyblock_levels(changes),
             Part::Invites(invites) => self.save_invites(invites, now),
             Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
             Part::BeenInGuild(been) => self.save_been_in_guild(*been),
@@ -338,6 +351,29 @@ impl Store {
                 telemetry::failed_write(what);
             })
     }
+
+    // The table keys its rows by the player's UUID in its uuid column.
+    fn save_rows<'a, T, P: Params>(
+        &self,
+        what: &'static str,
+        table: &str,
+        upsert: &str,
+        changes: &'a RowChanges<T>,
+        values: impl Fn(&'a T) -> P,
+    ) -> rusqlite::Result<()> {
+        self.write(what, |transaction| {
+            let mut upsert = transaction.prepare(upsert)?;
+            for row in &changes.written {
+                upsert.execute(values(row))?;
+            }
+            let mut delete =
+                transaction.prepare(&format!("DELETE FROM {table} WHERE uuid = ?1"))?;
+            for uuid in &changes.removed {
+                delete.execute([uuid])?;
+            }
+            Ok(())
+        })
+    }
 }
 
 // A save deletes the whole table and writes the core's state, so the start stops on a failed
@@ -346,6 +382,13 @@ impl Store {
 pub struct ReadError {
     what: &'static str,
     err: rusqlite::Error,
+}
+
+impl ReadError {
+    // The error alone, for a caller that retries and so cannot tell the admin to start again.
+    pub fn cause(&self) -> &rusqlite::Error {
+        &self.err
+    }
 }
 
 impl std::fmt::Display for ReadError {
@@ -410,7 +453,7 @@ pub fn spawn(
         let mut failing = false;
         while let Some(Traced { job, span }) = queue.recv().await {
             let (store, job_span) = (store.clone(), span.clone());
-            let Ok(written) = tokio::task::spawn_blocking(move || {
+            let written = tokio::task::spawn_blocking(move || {
                 job_span.in_scope(|| match job {
                     StoreJob::Setting(change) => store.change_setting(&change),
                     StoreJob::Forget(keys) => store.forget_settings(&keys),
@@ -419,12 +462,11 @@ pub fn spawn(
                 })
             })
             .await
-            else {
-                continue;
-            };
+            .map_err(|panicked| panicked.to_string())
+            .and_then(|written| written.map_err(|err| err.to_string()));
             if written.is_err() || failing {
                 failing = written.is_err();
-                let written = Event::Written(written.map_err(|err| err.to_string()));
+                let written = Event::Written(written);
                 span.in_scope(|| {
                     let _ = priority.send(written);
                 });

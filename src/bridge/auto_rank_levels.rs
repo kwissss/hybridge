@@ -1,9 +1,19 @@
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use super::auto_ranks::{DAY, Judgement, RankRule};
 use super::commands::level::skyblock_level;
 use super::lookups::{Profile, Question};
-use super::{Action, Core, PlayerUuid};
+use super::member_list::Membership;
+use super::{Action, Core, Part, PlayerUuid, RowChanges};
+
+// A guild member's SkyBlock level, with the time of Hypixel's answer. The profile stays out of
+// the store, which keeps no Hypixel payloads.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SkyBlockLevel {
+    pub uuid: PlayerUuid,
+    pub level: u64,
+    pub at: SystemTime,
+}
 
 impl Core {
     // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet.
@@ -16,7 +26,7 @@ impl Core {
             let fresh = ranks
                 .levels
                 .get(&uuid)
-                .is_some_and(|(_, at)| wall.duration_since(*at).unwrap_or_default() < DAY);
+                .is_some_and(|row| wall.duration_since(row.at).unwrap_or_default() < DAY);
             if fresh || ranks.fetching.contains(&uuid) || ranks.tried.contains(&uuid) {
                 continue;
             }
@@ -38,17 +48,25 @@ impl Core {
         uuid: PlayerUuid,
         profile: &Result<Option<Profile>, String>,
         now: Instant,
-    ) {
+    ) -> Vec<Action> {
         if !self.auto_ranks.fetching.remove(&uuid) {
-            return;
+            return vec![];
         }
         let level = match profile {
             Ok(Some(profile)) => skyblock_level(&profile.member),
             Ok(None) => 0,
-            Err(_) => return,
+            Err(_) => return vec![],
         };
-        let wall = self.wall_time(now);
-        self.auto_ranks.levels.insert(uuid, (level, wall));
+        let row = SkyBlockLevel {
+            uuid,
+            level,
+            at: self.wall_time(now),
+        };
+        self.auto_ranks.levels.insert(uuid, row.clone());
+        vec![Action::Save(Part::SkyBlockLevels(RowChanges {
+            written: vec![row],
+            removed: vec![],
+        }))]
     }
 
     // A new member's level is ready for the next run.
@@ -62,5 +80,25 @@ impl Core {
             return vec![];
         }
         self.fetch_level(uuid, now)
+    }
+
+    // A level stays while its member's membership is not known yet.
+    pub(super) fn levels_outside(&mut self) -> Vec<Action> {
+        let gone: Vec<PlayerUuid> = (self.auto_ranks.levels.keys().copied())
+            .filter(|uuid| self.membership(*uuid) == Membership::Outside)
+            .collect();
+        self.levels_removed(gone)
+    }
+
+    pub(super) fn level_left(&mut self, uuid: PlayerUuid) -> Vec<Action> {
+        self.levels_removed(vec![uuid])
+    }
+
+    fn levels_removed(&mut self, uuids: Vec<PlayerUuid>) -> Vec<Action> {
+        let removed = uuids
+            .into_iter()
+            .filter(|uuid| self.auto_ranks.levels.remove(uuid).is_some())
+            .collect();
+        RowChanges::removed(removed, Part::SkyBlockLevels)
     }
 }

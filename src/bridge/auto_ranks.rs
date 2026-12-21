@@ -8,7 +8,7 @@ use super::commands::guild::SETRANK;
 use super::disabled::{Feature, notice};
 use super::guild_ranks::{Place, Rank};
 use super::shown_name::ShownName;
-use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid};
+use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
 
 pub(super) const DAY: Duration = Duration::from_secs(86_400);
 // As long as the lookups keep the guild data, so a fresh read would ask Hypixel nothing new.
@@ -91,8 +91,8 @@ pub(super) struct Preview {
 pub(super) struct AutoRanks {
     pub(super) rules: Vec<RankRule>,
     last_run: Option<SystemTime>,
-    // Each member's SkyBlock level by UUID, with the time of Hypixel's answer.
-    pub(super) levels: HashMap<PlayerUuid, (u64, SystemTime)>,
+    // Each member's SkyBlock level by UUID.
+    pub(super) levels: HashMap<PlayerUuid, SkyBlockLevel>,
     pub(super) fetching: HashSet<PlayerUuid>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
@@ -100,17 +100,22 @@ pub(super) struct AutoRanks {
 }
 
 impl AutoRanks {
-    pub(super) fn new(rules: Vec<RankRule>, last_run: Option<SystemTime>) -> Self {
+    pub(super) fn new(
+        rules: Vec<RankRule>,
+        last_run: Option<SystemTime>,
+        levels: Vec<SkyBlockLevel>,
+    ) -> Self {
         AutoRanks {
             rules,
             last_run,
+            levels: (levels.into_iter()).map(|row| (row.uuid, row)).collect(),
             ..AutoRanks::default()
         }
     }
 
     fn level(&self, uuid: PlayerUuid) -> Option<u64> {
-        let (level, _) = self.levels.get(&uuid)?;
-        (!self.fetching.contains(&uuid)).then_some(*level)
+        let row = self.levels.get(&uuid)?;
+        (!self.fetching.contains(&uuid)).then_some(row.level)
     }
 
     pub(super) fn retry_levels(&mut self) {

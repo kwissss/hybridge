@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::discord_text::OutsideText;
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::shown_name::ShownName;
-use super::{Action, Core, Part, PlayerUuid};
+use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -146,12 +146,6 @@ impl Directory {
     fn fresh(&self, answer: &PlayerName) -> bool {
         self.fresh_since.is_none_or(|since| answer.at >= since)
     }
-
-    fn saved(&self) -> Action {
-        let mut names: Vec<PlayerName> = self.names.values().cloned().collect();
-        names.sort_by_key(|answer| answer.uuid);
-        Action::Save(Part::PlayerNames(names))
-    }
 }
 
 // Only such a name goes into a URL or a guild command.
@@ -260,7 +254,7 @@ impl Core {
     // At the start, a stale name that no link, ban, kick, or last seen time shows goes, so the
     // names do not grow without end. A page that still needs a name gets it back through
     // find_name.
-    pub(super) fn forget_unused_names(&mut self) {
+    pub(super) fn forget_unused_names(&mut self) -> Vec<Action> {
         let shown: HashSet<PlayerUuid> = (self.links.links.iter())
             .chain(&self.auto_links.notices)
             .map(|link| link.uuid)
@@ -270,9 +264,13 @@ impl Core {
             .collect();
         let directory = &mut self.directory;
         let fresh_since = directory.fresh_since;
-        directory.names.retain(|uuid, answer| {
-            shown.contains(uuid) || fresh_since.is_none_or(|since| answer.at >= since)
-        });
+        let removed = (directory.names)
+            .extract_if(|uuid, answer| {
+                !shown.contains(uuid) && fresh_since.is_some_and(|since| answer.at < since)
+            })
+            .map(|(uuid, _)| uuid)
+            .collect();
+        RowChanges::removed(removed, Part::PlayerNames)
     }
 
     // A new name for the UUID of a guild member is a name change, wherever Mojang gave it.
@@ -291,8 +289,11 @@ impl Core {
                 name: name.clone(),
                 at: self.wall_time(now),
             };
-            let before = self.directory.names.insert(*uuid, answer);
-            actions.push(self.directory.saved());
+            let before = self.directory.names.insert(*uuid, answer.clone());
+            actions.push(Action::Save(Part::PlayerNames(RowChanges {
+                written: vec![answer],
+                removed: vec![],
+            })));
             if let Some(before) = before.filter(|before| !before.name.eq_ignore_ascii_case(name)) {
                 if self.last_seen.has(*uuid) {
                     actions.extend(self.name_changed(*uuid, &before.name, name));

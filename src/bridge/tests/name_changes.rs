@@ -134,7 +134,7 @@ fn an_unlinked_members_name_change_has_no_notice() {
     let actions = list_then_mojang(&mut core, now);
     assert!(
         actions.iter().any(
-            |action| matches!(action, Action::Save(Part::PlayerNames(names)) if names[0].name == "Steve")
+            |action| matches!(action, Action::Save(Part::PlayerNames(names)) if names.written[0].name == "Steve")
         ),
         "{actions:?}"
     );

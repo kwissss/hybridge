@@ -11,7 +11,7 @@ use tracing::instrument::Instrumented;
 use tracing::{Instrument, Span, info, info_span, warn};
 
 use crate::bridge::Event;
-use crate::store::Store;
+use crate::store::{DATABASE, Store};
 use crate::telemetry::LOGIN_CODE;
 
 // azalea refreshes the Microsoft token only in memory, so the cache needs its own refresh.
@@ -152,7 +152,9 @@ pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
     let http = login_client();
     loop {
         tokio::time::sleep(TOKEN_REFRESH_INTERVAL).await;
-        let Some(stored) = blocking(&store, Store::microsoft_token).await else {
+        let Ok(Some(stored)) = blocking(&store, Store::microsoft_token).await.inspect_err(
+            |err| warn!(error = %err, "cannot read the Microsoft token to refresh it"),
+        ) else {
             continue;
         };
         let Some(cached) = parse_token_cache(&stored).filter(ExpiringValue::is_expired) else {
@@ -192,7 +194,7 @@ async fn microsoft_token(
     events: &mpsc::Sender<Event>,
     store: &Store,
 ) -> Result<ExpiringValue<AccessTokenResponse>, LoginError> {
-    if let Some(cached) = read_token_cache(store).await {
+    if let Some(cached) = read_token_cache(store).await? {
         if !cached.is_expired() {
             return Ok(cached);
         }
@@ -244,8 +246,25 @@ fn microsoft_failed(step: &'static str, err: GetMicrosoftAuthTokenError) -> Logi
     }
 }
 
-async fn read_token_cache(store: &Store) -> Option<ExpiringValue<AccessTokenResponse>> {
-    parse_token_cache(&blocking(store, Store::microsoft_token).await?)
+// A failed read is no missing token: a new login would ask the admins for a code although a
+// good token is stored, so the login fails and the next try reads the token again.
+async fn read_token_cache(
+    store: &Store,
+) -> Result<Option<ExpiringValue<AccessTokenResponse>>, LoginError> {
+    let stored = blocking(store, Store::microsoft_token)
+        .await
+        .map_err(|err| token_read_failed(err.cause()))?;
+    Ok(stored.as_deref().and_then(parse_token_cache))
+}
+
+pub(crate) fn token_read_failed(err: &rusqlite::Error) -> LoginError {
+    LoginError::Failed {
+        step: "read_microsoft_token",
+        problem: format!(
+            "Hybridge can't read the Microsoft token from {DATABASE}: {err}. It tries again soon, \
+             and if this keeps happening, restore the file from a backup."
+        ),
+    }
 }
 
 fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>> {
@@ -278,7 +297,7 @@ fn token_json(token: &ExpiringValue<AccessTokenResponse>) -> String {
 mod tests {
     use azalea::auth::GetMicrosoftAuthTokenError;
 
-    use super::{LoginError, auth_token_failed};
+    use super::{LoginError, auth_token_failed, token_read_failed};
 
     #[test]
     fn a_timed_out_wait_for_the_login_means_the_code_expired() {
@@ -300,6 +319,26 @@ mod tests {
         assert_eq!(
             problem,
             "The Microsoft login failed: EOF while parsing a value at line 1 column 0"
+        );
+    }
+
+    // The login loop tries again after its backoff, so the admin only acts on a read that keeps
+    // failing.
+    #[test]
+    fn a_failed_token_read_says_that_the_login_tries_again() {
+        let err = rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(1),
+            Some("no such table: microsoft_token".into()),
+        );
+        let LoginError::Failed { step, problem } = token_read_failed(&err) else {
+            panic!("a failed read is no expired code");
+        };
+        assert_eq!(step, "read_microsoft_token");
+        assert_eq!(
+            problem,
+            "Hybridge can't read the Microsoft token from /config/hybridge.db: no such table: \
+             microsoft_token. It tries again soon, and if this keeps happening, restore the file \
+             from a backup."
         );
     }
 }

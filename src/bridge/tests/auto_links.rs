@@ -45,11 +45,14 @@ pub(super) fn uuid_for(player: &str) -> PlayerUuid {
 
 // The player directory stores Mojang's answer for Steve, 2 seconds after the wall clock started.
 pub(super) fn steve_stored() -> Action {
-    Action::Save(Part::PlayerNames(vec![PlayerName {
-        uuid: STEVE,
-        name: "Steve".into(),
-        at: wall(2),
-    }]))
+    Action::Save(Part::PlayerNames(RowChanges {
+        written: vec![PlayerName {
+            uuid: STEVE,
+            name: "Steve".into(),
+            at: wall(2),
+        }],
+        removed: vec![],
+    }))
 }
 
 // Mojang's answer for the player, with the UUID of uuid_for.

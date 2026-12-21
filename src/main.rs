@@ -98,6 +98,8 @@ async fn main() -> ExitCode {
         }
     };
     drop(stdout);
+    // A panic on another thread logs only through the global subscriber, which init sets.
+    telemetry::log_panics();
     info!(version = env!("CARGO_PKG_VERSION"), "starting Hybridge");
     log_config(&config);
     if config.setting(Key::GuildChannel).0 == &SettingValue::Channel(None) {

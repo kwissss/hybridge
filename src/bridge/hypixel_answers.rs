@@ -42,7 +42,7 @@ impl Core {
                         needed(&profile, &player).map(|found| skyblock_level(&found.member));
                     actions.extend(self.join_request(&player, check, Some(level), now));
                 }
-                self.rank_level_found(uuid, &profile, now);
+                actions.extend(self.rank_level_found(uuid, &profile, now));
                 actions
             }
             Answer::DiscordName(uuid, named) => {

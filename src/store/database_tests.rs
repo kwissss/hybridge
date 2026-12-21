@@ -1,5 +1,7 @@
 use std::os::unix::fs::PermissionsExt;
 
+use rusqlite::params;
+
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{STEVE, player_uuid};
@@ -9,12 +11,33 @@ use crate::bridge::{Ban, Recommended};
 fn the_microsoft_token_is_replaced_and_kept() {
     let folder = Folder::new("token");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.microsoft_token(), None);
+    assert_eq!(store.microsoft_token().unwrap(), None);
     store.save_microsoft_token("first");
     store.save_microsoft_token("second");
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(store.microsoft_token().as_deref(), Some("second"));
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("second"));
+}
+
+// A failed read that looked like no token would start a new login although a good token is
+// stored.
+#[test]
+fn a_failed_read_of_the_microsoft_token_is_no_missing_token() {
+    let folder = Folder::new("unreadable-token");
+    drop(Store::open(&folder.database()).unwrap());
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .execute_batch("DROP TABLE microsoft_token")
+        .unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()).unwrap().microsoft_token() else {
+        panic!("the Microsoft token read as missing");
+    };
+    assert_eq!(
+        err.to_string(),
+        "cannot read the Microsoft token from /config/hybridge.db: no such table: \
+         microsoft_token. Start again, or restore the file from a backup if the error stays"
+    );
 }
 
 #[test]
@@ -100,11 +123,14 @@ fn a_refreshed_token_replaces_only_the_token_it_came_from() {
     let store = Store::open(&folder.database()).unwrap();
     store.save_microsoft_token("old");
     store.replace_microsoft_token("old", "refreshed");
-    assert_eq!(store.microsoft_token().as_deref(), Some("refreshed"));
+    assert_eq!(
+        store.microsoft_token().unwrap().as_deref(),
+        Some("refreshed")
+    );
     // A /logout between the read and the refresh cleared the token.
     store.clear_microsoft_token();
     store.replace_microsoft_token("refreshed", "late");
-    assert_eq!(store.microsoft_token(), None);
+    assert_eq!(store.microsoft_token().unwrap(), None);
 }
 
 #[test]
@@ -153,6 +179,23 @@ fn only_the_bridge_user_can_read_the_database() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn a_database_that_others_can_read_becomes_private() {
+    let folder = Folder::new("restored-mode");
+    drop(Store::open(&folder.database()).unwrap());
+    let mode = |folder: &Folder| {
+        std::fs::metadata(folder.database())
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777
+    };
+    std::fs::set_permissions(folder.database(), std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(mode(&folder), 0o644);
+    drop(Store::open(&folder.database()).unwrap());
+    assert_eq!(mode(&folder), 0o600);
 }
 
 #[test]
@@ -208,6 +251,7 @@ fn a_failed_read_stops_the_start() {
         "rank_rules",
         "rank_run",
         "invites",
+        "skyblock_levels",
         "skyblock_version",
         "been_in_guild",
         "bridge_server",
@@ -271,6 +315,21 @@ fn a_damaged_database_stops_the_start() {
     );
 }
 
+// The integrity check runs first, so its SQLite error must not read as damage.
+#[test]
+fn a_file_that_is_no_database_cannot_open() {
+    let folder = Folder::new("no-database");
+    std::fs::write(folder.database(), "not a database ".repeat(100)).unwrap();
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a file that is no database opened");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert_eq!(
+        err.to_string(),
+        "cannot open /config/hybridge.db: file is not a database"
+    );
+}
+
 // Every page stays whole and in use, which quick_check accepts: only the index content no
 // longer matches its table.
 #[test]
@@ -326,6 +385,59 @@ fn an_index_that_does_not_match_its_table_stops_the_start() {
          sqlite_autoindex_recommended_pressed_1; row 1 missing from index \
          sqlite_autoindex_settings_1. Restore it from a backup"
     );
+}
+
+// MIGRATIONS has one entry, so the only older schema version is 0, which gets no copy. The
+// migration still must not write to the damaged file.
+#[test]
+fn a_damaged_database_at_an_older_version_stops_the_start_unchanged() {
+    let folder = Folder::new("damaged-older");
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TABLE notes (text TEXT PRIMARY KEY);
+             CREATE TABLE tags (text TEXT PRIMARY KEY);
+             INSERT INTO notes VALUES ('a');
+             INSERT INTO tags VALUES ('b');",
+        )
+        .unwrap();
+    // The two key indexes trade their pages, which leaves every page whole for the migration.
+    let root = |index: &str| -> i64 {
+        connection
+            .query_row(
+                "SELECT rootpage FROM sqlite_schema WHERE name = ?1",
+                [index],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let notes = root("sqlite_autoindex_notes_1");
+    let tags = root("sqlite_autoindex_tags_1");
+    connection
+        .pragma_update(None, "writable_schema", true)
+        .unwrap();
+    let swap = "UPDATE sqlite_schema SET rootpage = ?1 WHERE name = ?2";
+    connection
+        .execute(swap, params![tags, "sqlite_autoindex_notes_1"])
+        .unwrap();
+    connection
+        .execute(swap, params![notes, "sqlite_autoindex_tags_1"])
+        .unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("a damaged database opened");
+    };
+    assert!(matches!(err, OpenError::Damaged(_)), "{err}");
+    assert_eq!(backups(&folder), Vec::<String>::new());
+    let connection = Connection::open(folder.database()).unwrap();
+    let version: i64 = connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 0);
+    let tables: i64 = connection
+        .query_row("SELECT count(*) FROM sqlite_schema", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(tables, 4);
 }
 
 fn application_id(folder: &Folder) -> i64 {

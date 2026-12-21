@@ -1,7 +1,7 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{POLARBLUNK, STEVE, player_uuid};
-use crate::bridge::{Departure, JoinDate, Kick, PlayerName, SeenChanges};
+use crate::bridge::{Departure, JoinDate, Kick, PlayerName, RowChanges, SkyBlockLevel};
 
 #[test]
 fn last_seen_survives_a_restart() {
@@ -14,7 +14,7 @@ fn last_seen_survives_a_restart() {
     };
     let other = player_uuid("0123456789abcdef0123456789abcdef");
     let changes = |written: Vec<Seen>, removed: Vec<PlayerUuid>| {
-        Part::LastSeen(SeenChanges { written, removed })
+        Part::LastSeen(RowChanges { written, removed })
     };
     save(
         &store,
@@ -41,6 +41,47 @@ fn last_seen_survives_a_restart() {
 }
 
 #[test]
+fn skyblock_levels_survive_a_restart_with_their_times() {
+    let folder = Folder::new("skyblock-levels");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).skyblock_levels, []);
+    let level = |uuid: PlayerUuid, level: u64, at: u64| SkyBlockLevel {
+        uuid,
+        level,
+        at: UNIX_EPOCH + Duration::from_secs(at),
+    };
+    let other = player_uuid("0123456789abcdef0123456789abcdef");
+    let changes = |written: Vec<SkyBlockLevel>, removed: Vec<PlayerUuid>| {
+        Part::SkyBlockLevels(RowChanges { written, removed })
+    };
+    save(
+        &store,
+        changes(
+            vec![
+                level(STEVE, 120, 1_700_000_000),
+                level(POLARBLUNK, 0, 1_700_000_100),
+                level(other, 450, 1_700_000_050),
+            ],
+            vec![],
+        ),
+    );
+    // A save changes only the rows that it names.
+    save(
+        &store,
+        changes(vec![level(STEVE, 121, 1_700_086_400)], vec![other]),
+    );
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        kept(&store).skyblock_levels,
+        [
+            level(POLARBLUNK, 0, 1_700_000_100),
+            level(STEVE, 121, 1_700_086_400)
+        ]
+    );
+}
+
+#[test]
 fn player_names_survive_a_restart() {
     let folder = Folder::new("player-names");
     let store = Store::open(&folder.database()).unwrap();
@@ -51,27 +92,32 @@ fn player_names_survive_a_restart() {
         at: UNIX_EPOCH + Duration::from_secs(at),
     };
     let other = player_uuid("0123456789abcdef0123456789abcdef");
+    let changes = |written: Vec<PlayerName>, removed: Vec<PlayerUuid>| {
+        Part::PlayerNames(RowChanges { written, removed })
+    };
     save(
         &store,
-        Part::PlayerNames(vec![
-            named(STEVE, "Steve", 1_700_000_000),
-            named(POLARBLUNK, "PolarBlunk", 1_700_000_100),
-        ]),
+        changes(
+            vec![
+                named(STEVE, "Steve", 1_700_000_000),
+                named(POLARBLUNK, "PolarBlunk", 1_700_000_100),
+                named(other, "Other", 1_700_000_050),
+            ],
+            vec![],
+        ),
     );
+    // A save changes only the rows that it names.
     save(
         &store,
-        Part::PlayerNames(vec![
-            named(STEVE, "Alex", 1_700_000_200),
-            named(other, "POLARBLUNK", 1_700_000_300),
-        ]),
+        changes(vec![named(STEVE, "Alex", 1_700_000_200)], vec![other]),
     );
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(
         kept(&store).player_names,
         [
-            named(STEVE, "Alex", 1_700_000_200),
-            named(other, "POLARBLUNK", 1_700_000_300)
+            named(POLARBLUNK, "PolarBlunk", 1_700_000_100),
+            named(STEVE, "Alex", 1_700_000_200)
         ]
     );
 }
