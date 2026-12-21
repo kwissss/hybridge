@@ -172,7 +172,7 @@ pub use events::{
     AccountState, Action, AlertKind, Attachment, Autocomplete, BridgePost, Button, ChatText,
     DiscordMessage, DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles,
     MemberSearch, MentionNames, NamedMember, NicknameRead, PanelResponse, PostedEmbed, Press,
-    PressKind, Relayed, Reply, Response, Side, SlashCommand, StopReason, SyncOutcome,
+    PressKind, Relayed, Reply, Response, Side, SlashCommand, SyncOutcome,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
@@ -230,6 +230,7 @@ use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use setup::Recommended;
 use shown_guild::ShownGuild;
+pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
 use waitlist::Waitlist;

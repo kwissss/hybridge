@@ -4,7 +4,7 @@ use std::num::NonZeroU64;
 use super::link_suggestions::ServerMemberRead;
 use super::{
     BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload, Link, Mark,
-    MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
+    MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji, StopReason,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -502,45 +502,6 @@ pub enum AccountState {
     Speaking,
     Muted,
     OutsideGuild,
-}
-
-// Why the bridge stops: a signal, the part of the bridge that stopped, or a stuck core.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum StopReason {
-    Sigterm,
-    Sigint,
-    Core,
-    // The core finished no event for longer than the liveness probe allows.
-    CoreStalled,
-    DiscordGateway,
-    MinecraftThread,
-    TokenRefresh,
-    DiscordPosts,
-    DiscordEdits,
-    RoleSync,
-    DatabaseWriter,
-    HealthServer,
-    MetricsServer,
-}
-
-impl StopReason {
-    pub fn name(self) -> &'static str {
-        match self {
-            StopReason::Sigterm => "sigterm",
-            StopReason::Sigint => "sigint",
-            StopReason::Core => "core",
-            StopReason::CoreStalled => "core_stalled",
-            StopReason::DiscordGateway => "discord_gateway",
-            StopReason::MinecraftThread => "minecraft_thread",
-            StopReason::TokenRefresh => "token_refresh",
-            StopReason::DiscordPosts => "discord_posts",
-            StopReason::DiscordEdits => "discord_edits",
-            StopReason::RoleSync => "role_sync",
-            StopReason::DatabaseWriter => "database_writer",
-            StopReason::HealthServer => "health_server",
-            StopReason::MetricsServer => "metrics_server",
-        }
-    }
 }
 
 // What an alert is about, which names it on its span.
