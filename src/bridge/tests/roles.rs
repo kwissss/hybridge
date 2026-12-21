@@ -414,29 +414,33 @@ fn a_role_dropped_without_manage_roles_leaves_once_the_bot_gets_it() {
     );
 }
 
-// The bot's highest role at `top_role`, against the officer role at 25 and the plain member role
-// at 30.
-fn bot_below(top_role: i64) -> Event {
+// The bot with Manage Roles and its highest role at `top_role`, against roles at these
+// positions.
+pub(super) fn bot_role_at(top_role: i64, positions: &[(u64, i64)]) -> Event {
     bot_access(BotAccess {
         manage_roles: true,
         manage_nicknames: true,
         top_role,
-        role_positions: [(role(VERIFIED), 5), (role(OFFICER), 25), (role(PLAIN), 30)].into(),
+        role_positions: (positions.iter())
+            .map(|&(id, position)| (role(id), position))
+            .collect(),
         ..BotAccess::default()
     })
 }
 
+const POSITIONS: [(u64, i64); 3] = [(VERIFIED, 5), (OFFICER, 25), (PLAIN, 30)];
+
 #[test]
 fn a_role_above_the_bot_waits_until_the_bot_moves_above_it() {
     let (mut core, now) = connected_core_with(synced_settings());
-    core.handle(bot_below(20), now);
+    core.handle(bot_role_at(20, &POSITIONS), now);
     let actions = without_sends(without_saves(read_members(&mut core, now)));
     assert!(
         actions.contains(&sync(&[VERIFIED, MEMBER], &[])),
         "{actions:?}"
     );
     let moved: Vec<Action> = core
-        .handle(bot_below(40), now)
+        .handle(bot_role_at(40, &POSITIONS), now)
         .into_iter()
         .filter(|action| matches!(action, Action::SyncRoles { .. }))
         .collect();
