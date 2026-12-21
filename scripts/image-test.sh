@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-image=hybridge:test
-name=hybridge-image-test
+image=${1:-hybridge:test}
+name=image-test-${image//[^a-zA-Z0-9_.-]/-}
 
 user=$(docker image inspect "$image" --format '{{.Config.User}}')
 if [ "$user" != 65532:65532 ]; then
@@ -33,16 +33,19 @@ trap cleanup EXIT
 docker run -d --name "$name" \
 	--user 12345:12345 --read-only --cap-drop ALL --security-opt no-new-privileges \
 	--tmpfs /config:uid=12345,gid=12345,mode=0700 \
-	-e HYBRIDGE__DISCORD__TOKEN=test -e HYBRIDGE__DISCORD__GUILD_CHANNEL=1 -p 18080:8080 -p 19090:9090 "$image"
-curl -fsS --retry 10 --retry-all-errors --retry-delay 1 localhost:18080/healthz/liveness
+	-e HYBRIDGE__DISCORD__TOKEN=test -e HYBRIDGE__DISCORD__GUILD_CHANNEL=1 -p 127.0.0.1::8080 -p 127.0.0.1::9090 "$image"
+# Docker picks free host ports, so image tests in other worktrees can run at the same time.
+health=$(docker port "$name" 8080/tcp | head -n 1)
+metrics_port=$(docker port "$name" 9090/tcp | head -n 1)
+curl -fsS --retry 10 --retry-all-errors --retry-delay 1 "$health/healthz/liveness"
 echo
-readiness=$(curl -s -o /dev/null -w '%{http_code}' localhost:18080/healthz/readiness)
+readiness=$(curl -s -o /dev/null -w '%{http_code}' "$health/healthz/readiness")
 if [ "$readiness" != 503 ]; then
 	echo "readiness returned $readiness, want 503" >&2
 	exit 1
 fi
 
-metrics=$(curl -fsS -w '\n%{content_type}' localhost:19090/metrics)
+metrics=$(curl -fsS -w '\n%{content_type}' "$metrics_port/metrics")
 case "$(tail -n 1 <<<"$metrics")" in
 "text/plain; version=0.0.4"*) ;;
 *)

@@ -71,7 +71,8 @@ run = "scripts/coverage.sh"
 
 [tasks.image-test]
 description = "Build the image and start it as another UID with a read-only root filesystem"
-run = ["docker build -t hybridge:test .", "scripts/image-test.sh"]
+# One tag per worktree, so that parallel runs in other worktrees do not test each other's build.
+run = 'tag="hybridge:test-$(printf %s "$PWD" | sha256sum | cut -c1-12)" && docker build -t "$tag" . && scripts/image-test.sh "$tag"'
 
 [tasks.ci]
 description = "Run the checks of CI before a push, except the kind install, which runs only in CI"
