@@ -416,6 +416,7 @@ fn a_timed_ban_ends_with_one_audit_entry() {
     ended.push(Action::Save(Part::Downtimes(vec![Downtime {
         since: wall(0),
         until: None,
+        clean_stop: false,
     }])));
     assert_eq!(core.handle(Event::Tick, Instant::now()), ended);
 }

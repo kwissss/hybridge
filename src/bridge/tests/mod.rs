@@ -129,6 +129,7 @@ mod settings;
 mod setup;
 mod skyblock_lookups;
 mod starting_cores;
+mod stop_alerts;
 mod suggestions;
 mod sync_runs;
 mod to_discord;

@@ -161,6 +161,7 @@ fn a_stop_begins_a_downtime_that_the_next_start_ends() {
     let open = Downtime {
         since: wall(2),
         until: None,
+        clean_stop: true,
     };
     let stopped = core.handle(Event::ShuttingDown(StopReason::Sigterm), now);
     assert!(
@@ -171,6 +172,7 @@ fn a_stop_begins_a_downtime_that_the_next_start_ends() {
     let old = Downtime {
         since: unix_time(1_680_000_000),
         until: Some(unix_time(1_680_100_000)),
+        clean_stop: true,
     };
     let mut core = core_from((
         settings().with_wall_start(start),
@@ -182,10 +184,12 @@ fn a_stop_begins_a_downtime_that_the_next_start_ends() {
     let closed = Downtime {
         since: wall(2),
         until: Some(start),
+        clean_stop: true,
     };
     let alive = Downtime {
         since: start,
         until: None,
+        clean_stop: false,
     };
     assert_eq!(
         core.handle(Event::Tick, now),
@@ -204,6 +208,7 @@ fn a_running_bridge_saves_when_it_was_last_alive() {
     let alive = Downtime {
         since: wall(302),
         until: None,
+        clean_stop: false,
     };
     let actions = core.handle(Event::Tick, now + Duration::from_secs(300));
     assert!(
@@ -224,6 +229,7 @@ fn a_stop_saves_the_downtime_before_its_posts() {
         Some(&Action::Save(Part::Downtimes(vec![Downtime {
             since: wall(2),
             until: None,
+            clean_stop: true,
         }]))),
         "{stopped:?}"
     );

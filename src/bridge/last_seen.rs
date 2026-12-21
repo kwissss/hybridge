@@ -4,6 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::chat_line::Notification;
 use super::directory::{Announcement, Player, Waiting};
 use super::member_list::Membership;
+use super::stops;
 use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
 // When a guild member was last in the game. The UUID keeps it across name changes.
@@ -22,6 +23,8 @@ const ALIVE: Duration = Duration::from_secs(5 * 60);
 pub struct Downtime {
     pub since: SystemTime,
     pub until: Option<SystemTime>,
+    // It began with a stop that the bridge saw, not with a crash or a kill.
+    pub clean_stop: bool,
 }
 
 // A guild member in the game now, or the last time that the bridge saw them.
@@ -61,10 +64,14 @@ impl LastSeen {
     }
 
     // The closed downtimes, and an open one since the time that the bridge was alive.
-    fn alive(&mut self, since: SystemTime, now: Instant) -> Action {
+    fn alive(&mut self, since: SystemTime, clean_stop: bool, now: Instant) -> Action {
         self.alive_saved = Some(now);
         let mut downtimes = self.downtimes.clone();
-        downtimes.push(Downtime { since, until: None });
+        downtimes.push(Downtime {
+            since,
+            until: None,
+            clean_stop,
+        });
         Action::Save(Part::Downtimes(downtimes))
     }
 
@@ -178,20 +185,24 @@ impl Core {
     }
 
     // The open downtime ends at the start, and the first alive_tick saves the change. A
-    // downtime that ended before every last seen time can change no member's time away.
-    pub(super) fn start_downtime(&mut self, now: Instant) {
+    // downtime that ended before every last seen time can change no member's time away. An open
+    // downtime without a clean stop began when the last run was last alive.
+    pub(super) fn start_downtime(&mut self, now: Instant) -> Option<Action> {
         let wall = self.wall_time(now);
         let seen = &mut self.last_seen;
+        let mut crashed = None;
         if let Some(open) = seen
             .downtimes
             .iter_mut()
             .find(|downtime| downtime.until.is_none())
         {
             open.until = Some(wall);
+            crashed = (!open.clean_stop).then_some(open.since);
         }
         let oldest = seen.rows.values().map(|row| row.at).min();
         (seen.downtimes)
             .retain(|downtime| oldest.is_some_and(|oldest| downtime.until >= Some(oldest)));
+        crashed.map(stops::unexpected_stop)
     }
 
     pub(super) fn alive_tick(&mut self, now: Instant) -> Vec<Action> {
@@ -199,12 +210,12 @@ impl Core {
             return vec![];
         }
         let wall = self.wall_time(now);
-        vec![self.last_seen.alive(wall, now)]
+        vec![self.last_seen.alive(wall, false, now)]
     }
 
     pub(super) fn stop_downtime(&mut self, now: Instant) -> Action {
         let since = self.wall_time(now);
-        self.last_seen.alive(since, now)
+        self.last_seen.alive(since, true, now)
     }
 
     // The time since `at` while the bridge ran, which is how long the bridge knows a member was
