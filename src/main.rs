@@ -151,6 +151,7 @@ async fn main() -> ExitCode {
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     let shutdown = events.clone();
     let instruments = Instruments::new();
+    let ready = application.clone();
     let gateway = tokio::spawn(discord::run_gateway(
         token,
         application,
@@ -201,14 +202,13 @@ async fn main() -> ExitCode {
     let _ = shutdown.send(Event::CheckKey).await;
     // The core learns which heads exist, so it uploads only new ones.
     let (head_poster, heads_listed) = (effects.poster.clone(), effects.priority.clone());
-    // The span is the parent of the first request for the application ID too.
-    let listing = info_span!("list_head_emojis");
-    tokio::spawn(
-        async move {
-            let _ = heads_listed.send(Event::HeadEmojis(head_poster.head_emojis().await));
-        }
-        .instrument(listing),
-    );
+    // It waits for the ID from READY, so it makes no call for the ID ahead of READY.
+    tokio::spawn(async move {
+        ready.ready().await;
+        let listing = info_span!("list_head_emojis");
+        let listed = head_poster.head_emojis().instrument(listing).await;
+        let _ = heads_listed.send(Event::HeadEmojis(listed));
+    });
     let mut core_task = tokio::spawn(run_core(
         core,
         events_rx,
