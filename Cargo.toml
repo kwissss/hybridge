@@ -61,6 +61,7 @@ twilight-model = "0.18.0"
 [lints.clippy]
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
+option_option = "warn"
 
 [dev-dependencies]
 insta = { version = "1.49.0", features = ["json"] }

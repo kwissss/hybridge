@@ -72,11 +72,15 @@ fn list(text: &str) -> Vec<String> {
         .collect()
 }
 
-fn off_or<T>(text: &str, number: impl Fn(&str) -> Option<T>) -> Option<Option<T>> {
+fn off_or<T>(
+    text: &str,
+    number: impl Fn(&str) -> Option<T>,
+    unreadable: &str,
+) -> Result<Option<T>, String> {
     if text.eq_ignore_ascii_case("off") {
-        Some(None)
+        Ok(None)
     } else {
-        number(text).map(Some)
+        number(text).map(Some).ok_or_else(|| unreadable.into())
     }
 }
 
@@ -147,19 +151,13 @@ impl SettingKind {
                     .ok_or_else(|| durations::UNREADABLE.into());
             }
             SettingKind::Limit => {
-                return off_or(text, |number| number.parse().ok())
-                    .map(SettingValue::Limit)
-                    .ok_or_else(|| LIMIT.into());
+                return off_or(text, |number| number.parse().ok(), LIMIT).map(SettingValue::Limit);
             }
             SettingKind::Condition => {
-                return off_or(text, above_zero)
-                    .map(SettingValue::Condition)
-                    .ok_or_else(|| CONDITION.into());
+                return off_or(text, above_zero, CONDITION).map(SettingValue::Condition);
             }
             SettingKind::Experience => {
-                return off_or(text, above_zero)
-                    .map(SettingValue::Experience)
-                    .ok_or_else(|| CONDITION.into());
+                return off_or(text, above_zero, CONDITION).map(SettingValue::Experience);
             }
         };
         value.ok_or_else(|| self.expected().into())
