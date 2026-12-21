@@ -43,7 +43,8 @@ use crate::liveness::Heartbeat;
 use crate::store::Store;
 use crate::telemetry::Telemetry;
 
-#[tokio::main]
+// The bridge waits most of the time, and each worker of a runtime wakes up on its own.
+#[tokio::main(worker_threads = 2)]
 async fn main() -> ExitCode {
     // rustls asks for the provider before the first ClientConfig, which the OTLP exporter builds.
     rustls::crypto::aws_lc_rs::default_provider()
@@ -172,6 +173,7 @@ async fn main() -> ExitCode {
         // The sender drops when the thread ends, also by a panic, and so wakes main.
         let _alive = minecraft_alive;
         tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
             .enable_all()
             .build()
             .expect("building the Minecraft runtime")
