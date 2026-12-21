@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.1.1](https://github.com/kwissss/hybridge/compare/0.1.0...0.1.1) (2026-12-21)
+
+
+### Features
+
+* **auto-ranks:** keep SkyBlock levels across restarts, and fix the store ([#214](https://github.com/kwissss/hybridge/issues/214)) ([fefaf74](https://github.com/kwissss/hybridge/commit/fefaf74caf42080e063211b96c5d1ae9c1632825))
+* **guild-data:** keep daily guild experience, and run schema entries in one transaction ([#217](https://github.com/kwissss/hybridge/issues/217)) ([35fdf9c](https://github.com/kwissss/hybridge/commit/35fdf9ca6caf60ff96a38da353fceb6e26ffee75))
+* report and recover from core stops and stalls ([#218](https://github.com/kwissss/hybridge/issues/218)) ([c2919b3](https://github.com/kwissss/hybridge/commit/c2919b3ddb3785b9dfe6a301c42fd698b7410964))
+
+
+### Bug Fixes
+
+* **discord:** follow Discord's request rules, give audit log reasons, and reply to a muted member once per period ([#240](https://github.com/kwissss/hybridge/issues/240)) ([53831bf](https://github.com/kwissss/hybridge/commit/53831bfde6755db4c50311fca3a778eb3a6d8f5f))
+* **discord:** match the setup steps to the portal, and post cards without Embed Links ([#234](https://github.com/kwissss/hybridge/issues/234)) ([a602349](https://github.com/kwissss/hybridge/commit/a602349aabb33a2e2c1aee3bca3e04f2ef47da4d))
+* **discord:** name a fatal close's cause, take the app ID from READY, and register commands in the bridge's server only ([#239](https://github.com/kwissss/hybridge/issues/239)) ([e251b5b](https://github.com/kwissss/hybridge/commit/e251b5b32c25747a38d3013612afd3e6bda96ce4))
+* hold up under short Hypixel and Mojang failures and unexpected answers ([#235](https://github.com/kwissss/hybridge/issues/235)) ([008c90b](https://github.com/kwissss/hybridge/commit/008c90b7e160a282b3df793809f38d906cd1983a))
+* **hooks:** run oxfmt without its stdin diff in the pre-commit hook ([19f8fc0](https://github.com/kwissss/hybridge/commit/19f8fc0f6d556cebae4c5531901a7229665b742f))
+* **role-sync:** one gate for what the bot may change, and notice deleted channels, messages, and roles ([#236](https://github.com/kwissss/hybridge/issues/236)) ([1a5cdae](https://github.com/kwissss/hybridge/commit/1a5cdae08c4e866ac1f39daa8a383072fa095bdf))
+* **store:** run the full integrity check at the start ([#181](https://github.com/kwissss/hybridge/issues/181)) ([6603f3b](https://github.com/kwissss/hybridge/commit/6603f3b6e47d76712b2b1fcbf2d21b65fd44abf7))
+
+
+### Performance Improvements
+
+* relay chat faster, and fail stale lines fast ([#223](https://github.com/kwissss/hybridge/issues/223)) ([9cb4bf2](https://github.com/kwissss/hybridge/commit/9cb4bf2599fa0aacfd286a9e7dab571b337c71dd))
+
 ## 0.1.0 (2026-12-20)
 
 
