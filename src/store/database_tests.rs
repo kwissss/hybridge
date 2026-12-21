@@ -480,3 +480,40 @@ fn a_database_of_another_program_stops_the_start() {
         .unwrap();
     assert_eq!(tables, 1);
 }
+
+// MIGRATIONS has one entry, so no database can have two pending entries. A table that the
+// entry creates late makes the entry fail after it has set the application ID and made tables.
+#[test]
+fn a_failed_migration_leaves_the_database_at_its_old_version() {
+    let folder = Folder::new("failed-migration");
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .execute_batch(
+            "CREATE TABLE head_art (art TEXT);
+             INSERT INTO head_art VALUES ('kept');",
+        )
+        .unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("the migration ran over a table that it creates");
+    };
+    assert!(matches!(err, OpenError::Sqlite(_)), "{err}");
+    assert_eq!(application_id(&folder), 0);
+    let connection = Connection::open(folder.database()).unwrap();
+    let version: i64 = connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 0);
+    let tables: Vec<String> = connection
+        .prepare("SELECT name FROM sqlite_schema")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(tables, ["head_art"]);
+    let art: String = connection
+        .query_row("SELECT art FROM head_art", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(art, "kept");
+}

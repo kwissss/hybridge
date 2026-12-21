@@ -1,6 +1,6 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::tests::{POLARBLUNK, STEVE, player_uuid};
+use crate::bridge::tests::{POLARBLUNK, STEVE, day, player_uuid, saved_days};
 use crate::bridge::{Departure, JoinDate, Kick, PlayerName, RowChanges, SkyBlockLevel};
 
 #[test]
@@ -186,4 +186,38 @@ fn departures_keep_every_row_across_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).departures, rows);
+}
+
+// A save deletes the days more than 365 days before its time, and keeps the days of a member
+// whom it does not name, such as one who left the guild.
+#[test]
+fn guild_experience_keeps_365_days_and_the_days_of_members_who_left() {
+    let folder = Folder::new("guild-experience");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(saved_days(&folder.database()), []);
+    save(
+        &store,
+        Part::GuildExperience(vec![
+            day(STEVE, "2025-12-20", 10),
+            day(STEVE, "2025-12-21", 20),
+            day(POLARBLUNK, "2025-12-21", 30),
+        ]),
+    );
+    // 2026-12-21 12:00 UTC.
+    let now = UNIX_EPOCH + Duration::from_secs(1_797_854_400);
+    store
+        .save(
+            &Part::GuildExperience(vec![day(STEVE, "2026-12-21", 40)]),
+            now,
+        )
+        .unwrap();
+    drop(store);
+    assert_eq!(
+        saved_days(&folder.database()),
+        [
+            day(POLARBLUNK, "2025-12-21", 30),
+            day(STEVE, "2025-12-21", 20),
+            day(STEVE, "2026-12-21", 40),
+        ]
+    );
 }
