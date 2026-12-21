@@ -50,10 +50,12 @@ pub enum Mark {
     PageMotd,
     PageNews,
     PageHypixel,
+    // A fully transparent emoji, which holds the place of a head emoji that is still on the way.
+    Blank,
 }
 
 impl Mark {
-    pub const ALL: [Mark; 38] = [
+    pub const ALL: [Mark; 39] = [
         Mark::SetupDone,
         Mark::SetupToDo,
         Mark::SetupNext,
@@ -92,6 +94,7 @@ impl Mark {
         Mark::PageMotd,
         Mark::PageNews,
         Mark::PageHypixel,
+        Mark::Blank,
     ];
 
     // A head emoji's name is a UUID, so these names never take a head's place.
@@ -135,6 +138,7 @@ impl Mark {
             Mark::PageMotd => "page_motd",
             Mark::PageNews => "page_news",
             Mark::PageHypixel => "page_hypixel",
+            Mark::Blank => "blank",
         }
     }
 
@@ -177,6 +181,8 @@ impl Mark {
             Mark::PageMotd => "📝",
             Mark::PageNews => "📰",
             Mark::PageHypixel => "🔑",
+            // A post waits for its head while the app lacks the blank mark, so this never shows.
+            Mark::Blank => "",
         }
     }
 }
