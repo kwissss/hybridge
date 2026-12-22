@@ -62,6 +62,10 @@ impl Core {
             return vec![];
         };
         view.preview = Some(NicknamePreview::default());
+        if self.server_left() {
+            self.nicknames_read(NicknameRead::Failed);
+            return vec![];
+        }
         vec![Action::ReadNicknames {
             server: None,
             members: self.links.all().iter().map(|link| link.discord).collect(),

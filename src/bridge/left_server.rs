@@ -1,7 +1,8 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::{Action, Core, Part};
+use super::link_suggestions::ServerMemberRead;
+use super::{Action, Core, NicknameRead, Part};
 
 // The bridge's server after the bot was removed from it. The bridge keeps the server and its
 // settings until the bot is back there, or until the first /config on another server.
@@ -27,6 +28,9 @@ impl Core {
             return vec![];
         }
         self.discord_access.left = bridge;
+        // A read that waits in the role sync queue does not leave now, so no answer comes.
+        self.nicknames_read(NicknameRead::Failed);
+        self.server_members_read(ServerMemberRead::Failed);
         let mut actions = self.cut_sync_run();
         // Discord names the bot's servers at each start, and no other server can take over from a
         // variable's.
