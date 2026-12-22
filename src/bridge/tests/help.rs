@@ -28,10 +28,10 @@ fn help_on_discord_lists_every_command_by_level_privately() {
     assert!(
         text.starts_with(
             "**For members**\n\
-             `/level <player>` (`!lvl`) · Show a player's SkyBlock level\n\
-             `/skills <player> [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
-             `/catacombs <player> [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
-             `/slayer <player> [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
+             `/level [player]` (`!lvl`) · Show a player's SkyBlock level\n\
+             `/skills [player] [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
+             `/catacombs [player] [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
+             `/slayer [player] [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
              `/online [rank] [count]` · List the guild members who are online\n\
              `/list` · List every guild member by rank\n\
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\

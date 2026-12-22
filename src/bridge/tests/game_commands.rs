@@ -194,7 +194,9 @@ fn prefix_level_from_discord_needs_a_player_name() {
         sends_over_time(&mut core, actions, now),
         [
             gc("Alice: !level"),
-            gc("Name a player, for example !level PolarBlunk."),
+            gc(
+                "Name a player, for example /level PolarBlunk, or link your Minecraft account with /link."
+            ),
         ]
     );
 }
@@ -202,24 +204,30 @@ fn prefix_level_from_discord_needs_a_player_name() {
 // Other bots use the prefix too, so a name that the bridge does not know gets no answer.
 #[test]
 fn short_names_from_a_bridge_channel_run_their_commands() {
+    let hint = |command: &str| {
+        format!(
+            "Name a player, for example /{command} PolarBlunk, or link your Minecraft account with /link."
+        )
+    };
     let cases = [
-        ("!lvl", Some("!level")),
-        ("!skill", Some("!skills")),
-        ("!sa", Some("!skills")),
-        ("!CATA", Some("!catacombs")),
-        ("!dungeons", Some("!catacombs")),
-        ("!slayers", Some("!slayer")),
-        ("!bp", Some("!boop")),
+        ("!lvl", Some(hint("level"))),
+        ("!skill", Some(hint("skills"))),
+        ("!sa", Some(hint("skills"))),
+        ("!CATA", Some(hint("catacombs"))),
+        ("!dungeons", Some(hint("catacombs"))),
+        ("!slayers", Some(hint("slayer"))),
+        (
+            "!bp",
+            Some("Name a player, for example !boop PolarBlunk.".into()),
+        ),
         ("!slayerz", None),
     ];
-    for (command, runs) in cases {
+    for (command, answer) in cases {
         let (mut core, now) = settled_core();
         let actions = core.handle(discord("Alice", command), now);
         let mut expected = vec![gc(&format!("Alice: {command}"))];
-        if let Some(runs) = runs {
-            expected.push(gc(&format!(
-                "Name a player, for example {runs} PolarBlunk."
-            )));
+        if let Some(answer) = answer {
+            expected.push(gc(&answer));
         }
         assert_eq!(
             sends_over_time(&mut core, actions, now),
