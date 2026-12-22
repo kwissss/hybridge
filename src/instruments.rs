@@ -187,7 +187,6 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::CheckKey => "check_key",
         Event::DirectMessageFailed { .. } => "direct_message_failed",
         Event::MemberFound { .. } => "member_found",
-        Event::NicknameRefused(_) => "nickname_refused",
         Event::MemberSynced { .. } => "member_synced",
         Event::RoleJobDone => "role_job_done",
         Event::Nicknames(_) => "nicknames",

@@ -235,6 +235,7 @@ fn each_alert_kind_logs_at_its_level() {
         (AlertKind::Problem, AlertLevel::Error),
         (AlertKind::Reconnecting, AlertLevel::Info),
         (AlertKind::ReconnectsStopped, AlertLevel::Error),
+        (AlertKind::RoleNotTaken, AlertLevel::Warn),
         (AlertKind::SignUpNotPosted, AlertLevel::Error),
         (AlertKind::Speaking, AlertLevel::Info),
         (AlertKind::Stopping, AlertLevel::Info),

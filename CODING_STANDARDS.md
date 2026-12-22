@@ -67,6 +67,8 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: `scripts/command-names.py` in `mise run lint`, the `hk` pre-commit hook, CI: a comparison with one command needs a reviewed entry with its reason
 - An answer from the cache changes no state a second time, and a request that any member can cause has a limit that holds after a failure too. See `docs/standards/requests.md`, Requests
   - Check: judgment
+- Kept state that depends on a request changes when the answer comes. Work that must survive is saved before the request and cleared by its confirmation. The adapter reports each failure that the core has to act on. See `docs/standards/requests.md`, Requests
+  - Check: judgment
 - A Discord client keeps twilight's rate limiter, and the code holds no Discord rate limit
   - Check: judgment
 - No request goes to Discord that Discord would refuse, and a refused request does not go again for each event

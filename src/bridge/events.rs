@@ -74,15 +74,13 @@ pub enum Event {
         username: String,
         search: MemberSearch,
     },
-    // Discord refused to change this member's nickname, as it does for the server owner and
-    // for a member whose highest role is above the bot's.
-    NicknameRefused(NonZeroU64),
     // The answer to a read of the linked members' nicknames.
     Nicknames(NicknameRead),
     ServerMembers(ServerMemberRead),
-    // What Discord did with the role sync of this member in a sync run.
+    // What Discord did with a role sync of this member. `in_run` is the one of its action.
     MemberSynced {
         member: NonZeroU64,
+        in_run: bool,
         outcome: SyncOutcome,
     },
     // The role worker finished a job, so the role sync queue has room for one more.
@@ -145,17 +143,56 @@ pub struct NamedMember {
     pub roles: Vec<NonZeroU64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum SyncOutcome {
+    NotOnServer,
+    // Each role of the action's `add` and `remove`, with what Discord did.
+    Answered {
+        given: Vec<(NonZeroU64, RoleResult)>,
+        taken: Vec<(NonZeroU64, RoleResult)>,
+        nickname: NicknameResult,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RoleResult {
+    // Discord changed the role, or the member was already as the sync wants.
+    Done,
+    // Discord answered with a 403.
+    Refused,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum NicknameResult {
+    // Also for a sync without a nickname.
     Done,
     // Discord refused the nickname, as it does for the server owner and for a member whose
     // highest role is above the bot's.
-    NicknameRefused,
+    Refused,
     // The member has a role in `roles_keeping_name`, so the sync left the nickname as it is.
-    NameKept,
-    NotOnServer,
-    // Discord refused or failed a role or the nickname for another reason.
+    Kept,
     Failed,
+}
+
+impl SyncOutcome {
+    // The answer to a sync that ended before Discord answered any of its changes.
+    pub fn failed(add: &[NonZeroU64], remove: &[NonZeroU64], renames: bool) -> SyncOutcome {
+        let failed = |roles: &[NonZeroU64]| {
+            (roles.iter())
+                .map(|&role| (role, RoleResult::Failed))
+                .collect()
+        };
+        SyncOutcome::Answered {
+            given: failed(add),
+            taken: failed(remove),
+            nickname: if renames {
+                NicknameResult::Failed
+            } else {
+                NicknameResult::Done
+            },
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -420,8 +457,7 @@ pub enum Action {
     // unless the member has a role in `roles_keeping_name` after the role changes. Those are the
     // roles at or above the bot's highest role, whose holders Discord refuses to rename, and the
     // nickname exempt roles.
-    // In a sync run, Event::MemberSynced answers. Discord's audit log shows `reason` beside
-    // each change.
+    // Event::MemberSynced answers. Discord's audit log shows `reason` beside each change.
     SyncRoles {
         server: Option<NonZeroU64>,
         member: NonZeroU64,

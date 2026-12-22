@@ -150,13 +150,7 @@ fn rename_saves_the_setting_and_renames_one_member_at_a_time() {
     );
     let shown = text(panel_of(&actions));
     assert!(shown.contains("Renaming members… 0 of 1 done."), "{shown}");
-    let done = core.handle(
-        Event::MemberSynced {
-            member: id(7),
-            outcome: SyncOutcome::Done,
-        },
-        now,
-    );
+    let done = core.handle(super::renamed(id(7), true, NicknameResult::Done), now);
     let entry = done
         .iter()
         .find_map(|action| match action {
@@ -325,9 +319,6 @@ fn a_rename_of_many_members_ends_when_the_bot_loses_manage_nicknames() {
         ..BotAccess::default()
     });
     core.handle(without, now);
-    let alex = Event::MemberSynced {
-        member: id(8),
-        outcome: SyncOutcome::Done,
-    };
+    let alex = super::renamed(id(8), true, NicknameResult::Done);
     assert_eq!(renamed(&core.handle(alex, now)), Vec::<u64>::new());
 }

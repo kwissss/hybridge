@@ -328,7 +328,8 @@ async fn stop(
         }
     })
     .await;
-    // A role removal after /unlink is saved nowhere else, so the queue empties first.
+    // A role change that is still in the queue would wait for the next start, so the
+    // queue empties first.
     // With the telemetry flush, a stop can take 32 seconds, so the grace period of the
     // container runtime must be longer.
     if !role_worker.is_finished() {

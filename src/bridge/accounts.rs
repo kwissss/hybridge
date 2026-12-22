@@ -63,17 +63,14 @@ impl Links {
     }
 
     // One Discord member has one Minecraft account, and the other way round.
-    // The links it replaces, whose members lose what only a link gives.
+    // The links it replaces, the member's own link to another player too.
     pub(super) fn set(&mut self, link: Link) -> Vec<Link> {
         let (kept, replaced) = std::mem::take(&mut self.links)
             .into_iter()
             .partition(|other| other.discord != link.discord && other.uuid != link.uuid);
         self.links = kept;
         self.links.push(link.clone());
-        replaced
-            .into_iter()
-            .filter(|old: &Link| old.discord != link.discord)
-            .collect()
+        replaced.into_iter().filter(|old| *old != link).collect()
     }
 }
 
@@ -189,20 +186,21 @@ impl Core {
                 return self.answer(requester, CommandAnswer::on_discord(card).private(), now);
             }
         };
-        let before = self.links.of_discord(member).cloned();
         let link = Link {
             discord: member,
             uuid,
         };
         let replaced = self.links.set(link.clone());
         let mut text = format!("<@{member}> is linked to {player}.");
-        if let Some(before) = before.filter(|before| before.uuid != link.uuid) {
+        let (own, others): (Vec<&Link>, Vec<&Link>) =
+            replaced.iter().partition(|old| old.discord == member);
+        for old in own {
             text.push_str(&format!(
                 " It replaces their link to {}.",
-                self.link_name(&before)
+                self.link_name(old)
             ));
         }
-        for old in &replaced {
+        for old in others {
             text.push_str(&format!(
                 " It replaces the link of <@{}> to {}.",
                 old.discord,
@@ -211,17 +209,14 @@ impl Core {
         }
         let answer = CommandAnswer::on_discord(Card::titled(title, &text, GREEN)).private();
         let mut actions = self.answer(requester, answer, now);
-        actions.extend([
-            self.save_links(),
-            Action::audit(commands::audit_entry(
-                title,
-                admin,
-                &format!("/forcelink <@{member}> {player}"),
-                &text,
-                GREEN,
-            )),
-        ]);
         actions.extend(self.relinked(&replaced, &link));
+        actions.push(Action::audit(commands::audit_entry(
+            title,
+            admin,
+            &format!("/forcelink <@{member}> {player}"),
+            &text,
+            GREEN,
+        )));
         actions
     }
 
@@ -265,15 +260,40 @@ impl Core {
     }
 
     pub(super) fn relinked(&mut self, replaced: &[Link], link: &Link) -> Vec<Action> {
-        let mut actions: Vec<Action> = replaced.iter().flat_map(|old| self.unsync(old)).collect();
+        let mut ended = Vec::new();
+        for old in replaced {
+            ended.extend(if old.discord == link.discord {
+                self.join_roles_leave(old)
+            } else {
+                self.unsync(old)
+            });
+        }
+        let mut actions = self.with_links_saved(ended);
         actions.extend(self.sync_link(link));
         actions
     }
 
     pub(super) fn remove_link(&mut self, link: &Link) -> Vec<Action> {
         self.links.links.retain(|other| other != link);
-        let mut actions = vec![self.save_links(), self.refuse_auto_link(link)];
-        actions.extend(self.unsync(link));
+        let mut ended = vec![self.refuse_auto_link(link)];
+        ended.extend(self.unsync(link));
+        self.with_links_saved(ended)
+    }
+
+    // The leaving roles are saved first, then the given join roles, then the links. After a crash
+    // before the last save, the old link still has the leaving roles, and the next sync takes them
+    // or gives them again. With the links first, no sync would cover a member whose link
+    // is gone, and the next member who links the old player would get no join role.
+    fn with_links_saved(&self, ended: Vec<Action>) -> Vec<Action> {
+        let (mut actions, rest): (Vec<Action>, Vec<Action>) =
+            (ended.into_iter()).partition(|action| {
+                matches!(
+                    action,
+                    Action::Save(Part::WaitingRoleRemovals(_) | Part::GivenJoinRoles(_))
+                )
+            });
+        actions.push(self.save_links());
+        actions.extend(rest);
         actions
     }
 

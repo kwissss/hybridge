@@ -2,7 +2,9 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use super::http::{send, status};
-use crate::bridge::{Event, NamedMember, NicknameRead, ROLE_QUEUE, SyncOutcome};
+use crate::bridge::{
+    Event, NamedMember, NicknameRead, NicknameResult, ROLE_QUEUE, RoleResult, SyncOutcome,
+};
 use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -24,8 +26,8 @@ impl RoleSyncer {
         Self { client }
     }
 
-    // A role the bot may not give only fails that one call. A member who left fails them all.
-    // One read of the member leaves out the calls that would change nothing.
+    // A role that Discord does not change only fails that one call. A member who left fails them
+    // all. One read of the member leaves out the calls that would change nothing.
     pub async fn sync(
         &self,
         server: Option<NonZeroU64>,
@@ -36,13 +38,14 @@ impl RoleSyncer {
         reason: &str,
     ) -> SyncOutcome {
         if add.is_empty() && remove.is_empty() && rename.is_none() {
-            return SyncOutcome::Done;
+            return role_answer(add, remove, &[], NicknameResult::Done);
         }
+        let failed = || SyncOutcome::failed(add, remove, rename.is_some());
         let server = match known_server(server) {
             Ok(server) => server,
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot find the Discord server for the role sync");
-                return SyncOutcome::Failed;
+                return failed();
             }
         };
         let user = Id::from(member);
@@ -55,18 +58,14 @@ impl RoleSyncer {
             Ok(found) => found,
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot read a member for the role sync");
-                return SyncOutcome::Failed;
+                return failed();
             }
         };
         let roles: Vec<NonZeroU64> = found.roles.into_iter().map(Id::into_nonzero).collect();
-        let Changes {
-            add,
-            remove,
-            nickname,
-            mut name_kept,
-        } = changes(&roles, found.nick.as_deref(), add, remove, rename);
-        let mut outcome = SyncOutcome::Done;
-        for role in add {
+        let calls = changes(&roles, found.nick.as_deref(), add, remove, rename);
+        let mut name_kept = calls.name_kept;
+        let mut unchanged = Vec::new();
+        for role in calls.add {
             let result = send(
                 &self.client,
                 self.client
@@ -79,10 +78,10 @@ impl RoleSyncer {
                     return SyncOutcome::NotOnServer;
                 }
                 telemetry::warn_failed!(err, %role, "cannot give a synced role");
-                outcome = SyncOutcome::Failed;
+                unchanged.push((role, role_failure(status(&err))));
             }
         }
-        for role in remove {
+        for role in calls.remove {
             let result = send(
                 &self.client,
                 self.client
@@ -97,16 +96,13 @@ impl RoleSyncer {
                 telemetry::warn_failed!(err, %role, "cannot take a synced role");
                 // The member still has the role, so it still keeps their name.
                 name_kept |= rename.is_some_and(|(_, keeping)| keeping.contains(&role));
-                outcome = SyncOutcome::Failed;
+                unchanged.push((role, role_failure(status(&err))));
             }
         }
+        let mut renamed = NicknameResult::Done;
         if name_kept {
-            return match outcome {
-                SyncOutcome::Done => SyncOutcome::NameKept,
-                failed => failed,
-            };
-        }
-        if let Some(nickname) = nickname {
+            renamed = NicknameResult::Kept;
+        } else if let Some(nickname) = calls.nickname {
             let result = send(
                 &self.client,
                 self.client
@@ -120,17 +116,52 @@ impl RoleSyncer {
                 // above the bot's.
                 Err(err) if status(&err) == Some(403) => {
                     info!(error = %err, "Discord refuses to rename a member, so nickname sync skips them");
-                    return SyncOutcome::NicknameRefused;
+                    renamed = NicknameResult::Refused;
                 }
                 Err(err) if not_on_server(&err) => return SyncOutcome::NotOnServer,
                 Err(err) => {
                     telemetry::warn_failed!(err, "cannot set a synced nickname");
-                    outcome = SyncOutcome::Failed;
+                    renamed = NicknameResult::Failed;
                 }
                 Ok(_) => {}
             }
         }
-        outcome
+        role_answer(add, remove, &unchanged, renamed)
+    }
+}
+
+// What a failed role call means, from the status of Discord's answer, if one came.
+pub fn role_failure(status: Option<u16>) -> RoleResult {
+    if status == Some(403) {
+        RoleResult::Refused
+    } else {
+        RoleResult::Failed
+    }
+}
+
+// The answer for each role that the sync asked for. A role without a failed call is as the sync
+// wants it, also when the member needed no call.
+pub fn role_answer(
+    add: &[NonZeroU64],
+    remove: &[NonZeroU64],
+    unchanged: &[(NonZeroU64, RoleResult)],
+    nickname: NicknameResult,
+) -> SyncOutcome {
+    let answers = |roles: &[NonZeroU64]| {
+        (roles.iter())
+            .map(|&role| {
+                let failure = unchanged.iter().find(|(failed, _)| *failed == role);
+                (
+                    role,
+                    failure.map_or(RoleResult::Done, |(_, result)| *result),
+                )
+            })
+            .collect()
+    };
+    SyncOutcome::Answered {
+        given: answers(add),
+        taken: answers(remove),
+        nickname,
     }
 }
 
@@ -259,19 +290,22 @@ pub enum RoleJob {
 }
 
 impl RoleJob {
-    // The answer of a job that panicked, which the core waits for as for any answer.
-    fn failed(&self) -> Option<Event> {
-        match *self {
+    // The answer of a job that panicked or was lost, which the core waits for as for any answer.
+    pub fn failed(&self) -> Event {
+        match self {
             RoleJob::Sync {
                 member,
-                in_run: true,
+                add,
+                remove,
+                nickname,
+                in_run,
                 ..
-            } => Some(Event::MemberSynced {
-                member,
-                outcome: SyncOutcome::Failed,
-            }),
-            RoleJob::Sync { .. } => None,
-            RoleJob::ReadNicknames { .. } => Some(Event::Nicknames(NicknameRead::Failed)),
+            } => Event::MemberSynced {
+                member: *member,
+                in_run: *in_run,
+                outcome: SyncOutcome::failed(add, remove, nickname.is_some()),
+            },
+            RoleJob::ReadNicknames { .. } => Event::Nicknames(NicknameRead::Failed),
         }
     }
 }
@@ -291,16 +325,15 @@ pub fn spawn(
             let failed = job.failed();
             let syncer = syncer.clone();
             let run = async move { run(&syncer, job).await }.instrument(span.clone());
-            if let Some(event) = tokio::spawn(run).await.unwrap_or(failed) {
-                span.in_scope(|| priority.send(event));
-            }
+            let event = tokio::spawn(run).await.unwrap_or(failed);
+            span.in_scope(|| priority.send(event));
             span.in_scope(|| priority.send(Event::RoleJobDone));
         }
     });
     (jobs, worker)
 }
 
-async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
+async fn run(syncer: &RoleSyncer, job: RoleJob) -> Event {
     match job {
         RoleJob::Sync {
             server,
@@ -318,14 +351,14 @@ async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
             let outcome = syncer
                 .sync(server, member, &add, &remove, rename, &reason)
                 .await;
-            match (in_run, outcome) {
-                (true, outcome) => Some(Event::MemberSynced { member, outcome }),
-                (false, SyncOutcome::NicknameRefused) => Some(Event::NicknameRefused(member)),
-                (false, _) => None,
+            Event::MemberSynced {
+                member,
+                in_run,
+                outcome,
             }
         }
-        RoleJob::ReadNicknames { server, members } => Some(Event::Nicknames(
-            syncer.read_nicknames(server, &members).await,
-        )),
+        RoleJob::ReadNicknames { server, members } => {
+            Event::Nicknames(syncer.read_nicknames(server, &members).await)
+        }
     }
 }

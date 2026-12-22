@@ -6,9 +6,10 @@ use super::cards::{GREEN, YELLOW};
 use super::disabled::Feature;
 use super::panel_pages::{Answer, Area};
 use super::panel_view::{Block, Style, page_button};
-use super::{Action, Card, Core, SyncOutcome};
+use super::role_answers::roles_with;
+use super::{Action, Card, Core, NicknameResult, RoleResult, SyncOutcome};
 
-// A summary names at most this many members for each reason, so it fits in a card.
+// A summary names at most this many members and roles for each reason, so it fits in a card.
 const NAMED: usize = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -60,14 +61,52 @@ pub(super) struct SyncRun {
     dropped: Vec<NonZeroU64>,
     total: usize,
     done: usize,
-    failed: Vec<(NonZeroU64, SyncOutcome)>,
+    failed: Vec<(NonZeroU64, Failure)>,
     not_reached: usize,
     stopped: bool,
+}
+
+// Why the run did not sync a member as it should.
+enum Failure {
+    NotOnServer,
+    Roles {
+        refused: Vec<NonZeroU64>,
+        // Something failed for another reason than a refusal.
+        failed: bool,
+    },
+}
+
+impl Failure {
+    // A refused nickname is no failure: the Nicknames page lists the members whom Discord
+    // refuses to rename.
+    fn of(outcome: &SyncOutcome) -> Option<Failure> {
+        let SyncOutcome::Answered {
+            given,
+            taken,
+            nickname,
+        } = outcome
+        else {
+            return Some(Failure::NotOnServer);
+        };
+        let refused = roles_with(RoleResult::Refused, given.iter().chain(taken));
+        let failed = !roles_with(RoleResult::Failed, given.iter().chain(taken)).is_empty()
+            || *nickname == NicknameResult::Failed;
+        (failed || !refused.is_empty()).then_some(Failure::Roles { refused, failed })
+    }
 }
 
 impl SyncRun {
     pub(super) fn running(&self) -> bool {
         self.current.is_some() || !self.to_sync.is_empty()
+    }
+
+    // A run that started over leaves out the answer to the job of the run before.
+    fn counts(&self, member: NonZeroU64) -> bool {
+        self.current == Some(member) && !self.stale
+    }
+
+    fn forget_managed(&mut self, managed: &[NonZeroU64]) {
+        self.dropped.retain(|role| !managed.contains(role));
     }
 }
 
@@ -83,13 +122,13 @@ impl Core {
         if members.is_empty() {
             return vec![];
         }
-        let mut actions = Vec::new();
+        let mut actions: Vec<Action> = self.replaced_run_refusals().into_iter().collect();
+        let mut to_save = false;
         let mut run = match self.role_sync.run.take().filter(SyncRun::running) {
             // A nicknames run removes no role, so the roles that the replaced run would drop
             // wait for the next role sync.
             Some(run) if kind == RunKind::Nicknames && !run.dropped.is_empty() => {
-                self.waiting_removals.keep_dropped(&run.dropped);
-                actions.push(self.save_waiting_removals());
+                to_save = self.waiting_removals.keep_dropped(&run.dropped);
                 SyncRun {
                     stale: run.current.is_some(),
                     current: run.current,
@@ -109,6 +148,16 @@ impl Core {
                 run.dropped.push(*role);
             }
         }
+        // An admin can set a dropped role again while the run goes on.
+        let managed: Vec<NonZeroU64> = self.settings.managed_roles().collect();
+        run.forget_managed(&managed);
+        to_save |= self.waiting_removals.forget_dropped(&managed);
+        // A crash gives no time to save, so the roles wait from before the first job until the
+        // run ends.
+        to_save |= self.waiting_removals.keep_dropped(&run.dropped);
+        if to_save {
+            actions.push(self.save_waiting_removals());
+        }
         run.total = members.len();
         run.to_sync = members.into();
         self.role_sync.run = Some(run);
@@ -116,15 +165,31 @@ impl Core {
         actions
     }
 
+    // The new run sends no refused role again, so only the summary of the replaced run names it.
+    fn replaced_run_refusals(&mut self) -> Option<Action> {
+        let refused = |failure: &Failure| matches!(failure, Failure::Roles { refused, .. } if !refused.is_empty());
+        let run = (self.role_sync.run.as_mut())
+            .filter(|run| run.running() && run.failed.iter().any(|(_, why)| refused(why)))?;
+        run.stopped = true;
+        let run = self.role_sync.run.as_ref()?;
+        Some(self.summary_entry(run))
+    }
+
     fn sync_next(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
+        let mut kept = false;
         loop {
             let Some(run) = self.role_sync.run.as_mut() else {
                 return actions;
             };
-            if run.current.is_some() {
+            let going = run.current.is_some();
+            if kept && (going || run.to_sync.is_empty()) {
+                actions.push(self.save_waiting_removals());
+            }
+            if going {
                 return actions;
             }
+            let run = self.role_sync.run.as_mut().expect("the run is still there");
             let Some(member) = run.to_sync.pop_front() else {
                 actions.extend(self.sync_run_ended());
                 return actions;
@@ -142,7 +207,12 @@ impl Core {
                     run.current = Some(member);
                 }
                 // Nothing to sync, such as for a member who unlinked since the start.
-                None => run.total -= 1,
+                None => {
+                    run.total -= 1;
+                    if self.links.of_discord(member).is_some() && !dropped.is_empty() {
+                        kept |= (self.waiting_removals).keep_member_roles(member, &dropped, None);
+                    }
+                }
             }
             actions.extend(sync);
         }
@@ -158,7 +228,10 @@ impl Core {
             return vec![];
         };
         match kind {
-            RunKind::Roles => self.sync_links(&[link], dropped),
+            RunKind::Roles => {
+                self.waiting_removals.try_member_again(member);
+                self.sync_links(&[link], dropped)
+            }
             // Every link syncs again once the bot has the permission back.
             RunKind::Nicknames if !self.can_run(Feature::NicknameSync) => vec![],
             RunKind::Nicknames => vec![self.sync_nickname(member, &link)],
@@ -168,11 +241,8 @@ impl Core {
     pub(super) fn member_synced(
         &mut self,
         member: NonZeroU64,
-        outcome: SyncOutcome,
+        outcome: &SyncOutcome,
     ) -> Vec<Action> {
-        if outcome == SyncOutcome::NicknameRefused {
-            self.nickname_refused(member);
-        }
         let Some(run) = self
             .role_sync
             .run
@@ -183,37 +253,64 @@ impl Core {
         };
         run.current = None;
         if !std::mem::take(&mut run.stale) {
-            match outcome {
-                // The Nicknames page lists the members whom Discord refuses to rename. The roles
-                // go before the rename, so a role sync counts the member as synced, and a
-                // nickname sync leaves them out of its count.
-                SyncOutcome::Done => run.done += 1,
-                SyncOutcome::NicknameRefused | SyncOutcome::NameKept
-                    if run.kind == RunKind::Roles =>
-                {
-                    run.done += 1
+            let renamed = !matches!(
+                outcome,
+                SyncOutcome::Answered {
+                    nickname: NicknameResult::Refused | NicknameResult::Kept,
+                    ..
                 }
-                SyncOutcome::NicknameRefused | SyncOutcome::NameKept => run.total -= 1,
-                failed => run.failed.push((member, failed)),
+            );
+            // A member who keeps their nickname counts as synced in a role sync, and a nickname
+            // sync leaves them out of its count.
+            match Failure::of(outcome) {
+                Some(failure) => run.failed.push((member, failure)),
+                None if renamed || run.kind == RunKind::Roles => run.done += 1,
+                None => run.total -= 1,
             }
         }
         self.sync_next()
     }
 
+    // The dropped roles that Discord did not take from this member become leaving roles of their
+    // own, because the end of the run clears the roles that it drops. The answer leaves out a role
+    // that the bot could not change.
+    pub(super) fn keep_dropped_not_taken(&mut self, member: NonZeroU64, taken: &[NonZeroU64]) {
+        let Some(run) = self.role_sync.run.as_ref().filter(|run| run.counts(member)) else {
+            return;
+        };
+        let Some(link) = self.links.of_discord(member) else {
+            return;
+        };
+        let reach = self.bot_reach();
+        let kept: Vec<NonZeroU64> = (run.dropped.iter().copied())
+            .filter(|role| !taken.contains(role) && !reach.deleted(*role))
+            .filter(|&role| {
+                // A join role that no answer counts as given yet is still the bridge's to take.
+                self.link_gives(link, role) != Some(true)
+                    || (self.gives_as_join_role(link, role)
+                        && !self.role_sync.given.contains(&(link.uuid, role)))
+            })
+            .collect();
+        (self.waiting_removals).keep_member_roles(member, &kept, None);
+    }
+
     // The roles that the run would drop wait for the next sync, as the members not reached do.
+    // The member in flight keeps theirs until the answer.
     fn stop_sync_run(&mut self) -> Vec<Action> {
         let Some(run) = self.role_sync.run.as_mut().filter(|run| run.running()) else {
             return vec![];
         };
         run.stopped = true;
         run.not_reached += run.to_sync.len();
-        let not_reached: Vec<NonZeroU64> = run.to_sync.drain(..).collect();
-        if !run.dropped.is_empty() {
-            let dropped = run.dropped.clone();
+        let mut keeping: Vec<NonZeroU64> = run.to_sync.drain(..).collect();
+        keeping.extend(run.current);
+        // An admin can drop one of these roles again before the run ends, so the end clears none.
+        let dropped = std::mem::take(&mut run.dropped);
+        if !dropped.is_empty() {
             self.waiting_removals.forget_dropped(&dropped);
-            for member in not_reached {
+            for member in keeping {
                 self.waiting_removals
-                    .keep_member_roles(member, dropped.clone(), None);
+                    .keep_member_roles(member, &dropped, None);
             }
             return vec![self.save_waiting_removals()];
         }
@@ -244,10 +341,18 @@ impl Core {
         if self.waiting_removals.forget_dropped(&run.dropped) {
             actions.push(self.save_waiting_removals());
         }
+        let Some(run) = &self.role_sync.run else {
+            return actions;
+        };
         if run.total == 0 {
             self.role_sync.run = None;
             return actions;
         }
+        actions.push(self.summary_entry(run));
+        actions
+    }
+
+    fn summary_entry(&self, run: &SyncRun) -> Action {
         let color = if run.failed.is_empty() && !run.stopped {
             GREEN
         } else {
@@ -255,15 +360,7 @@ impl Core {
         };
         let title = run.kind.words().title;
         let summary = self.sync_summary(run);
-        actions.push(Action::audit(Card::entry(
-            color,
-            None,
-            title,
-            &summary,
-            &[],
-            "",
-        )));
-        actions
+        Action::audit(Card::entry(color, None, title, &summary, &[], ""))
     }
 
     fn sync_summary(&self, run: &SyncRun) -> String {
@@ -274,18 +371,36 @@ impl Core {
             first = format!("Stopped. {first}");
         }
         let mut lines = vec![first];
-        let failed = |outcome| {
+        let failed = |wanted: fn(&Failure) -> bool| {
             self.synced_names(
                 run.failed
                     .iter()
-                    .filter(|(_, failed)| *failed == outcome)
+                    .filter(|(_, failure)| wanted(failure))
                     .map(|(member, _)| *member),
             )
         };
-        if let Some(names) = failed(SyncOutcome::NotOnServer) {
+        if let Some(names) = failed(|failure| matches!(failure, Failure::NotOnServer)) {
             lines.push(format!("-# Not on the Discord server: {names}."));
         }
-        if let Some(names) = failed(SyncOutcome::Failed) {
+        if let Some(names) = failed(
+            |failure| matches!(failure, Failure::Roles { refused, .. } if !refused.is_empty()),
+        ) {
+            let mut roles: Vec<NonZeroU64> = Vec::new();
+            for (_, failure) in &run.failed {
+                if let Failure::Roles { refused, .. } = failure {
+                    roles.extend(refused);
+                }
+            }
+            roles.sort_unstable();
+            roles.dedup();
+            let roles = first_named(roles.iter().map(|role| format!("<@&{role}>")).collect());
+            lines.push(format!(
+                "-# Discord refused to change {roles} for {names}. Change their roles by hand."
+            ));
+        }
+        if let Some(names) =
+            failed(|failure| matches!(failure, Failure::Roles { failed: true, .. }))
+        {
             lines.push(format!(
                 "-# Discord didn't take the changes for {names}. The next sync tries again."
             ));
@@ -315,11 +430,7 @@ impl Core {
         if names.is_empty() {
             return None;
         }
-        let mut text = names[..names.len().min(NAMED)].join(", ");
-        if names.len() > NAMED {
-            text.push_str(&format!(", and {} more", names.len() - NAMED));
-        }
-        Some(text)
+        Some(first_named(names))
     }
 
     pub(super) fn sync_run_blocks(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
@@ -346,6 +457,20 @@ impl Core {
                 Style::Danger,
             )]),
         ]
+    }
+
+    // An admin can drop a role again after setting it during a run, so the end of the run must not
+    // clear it.
+    pub(super) fn run_keeps_managed_roles(&mut self) {
+        let managed: Vec<NonZeroU64> = self.settings.managed_roles().collect();
+        if let Some(run) = self.role_sync.run.as_mut() {
+            run.forget_managed(&managed);
+        }
+    }
+
+    // Whether the running run counts this member's answer, so its summary names a refusal.
+    pub(super) fn run_counts(&self, member: NonZeroU64) -> bool {
+        (self.role_sync.run.as_ref()).is_some_and(|run| run.counts(member))
     }
 
     // The roles that the running role sync removes, which a new run carries over.
@@ -376,6 +501,14 @@ impl Core {
     pub(super) fn forget_ended_sync_run(&mut self) {
         self.role_sync.run.take_if(|run| !run.running());
     }
+}
+
+fn first_named(names: Vec<String>) -> String {
+    let mut text = names[..names.len().min(NAMED)].join(", ");
+    if names.len() > NAMED {
+        text.push_str(&format!(", and {} more", names.len() - NAMED));
+    }
+    text
 }
 
 impl SyncRun {

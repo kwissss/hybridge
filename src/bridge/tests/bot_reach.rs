@@ -47,28 +47,28 @@ fn a_waiting_removal_above_the_bot_stays_until_the_bot_moves_above_it() {
     let (mut core, now) = connected_core_with(synced_settings());
     core.handle(manage_roles(false), now);
     core.handle(unlink_slash(7, "", &[]), now);
-    let granted = core.handle(bot_role_at(20, &POSITIONS), now);
-    assert!(
-        granted.contains(&Action::Save(Part::WaitingRoleRemovals(WaitingRemovals {
-            dropped: Vec::new(),
-            members: vec![(role(7), vec![role(OFFICER), role(PLAIN)], Some(STEVE))],
-        }))),
-        "{granted:?}"
-    );
+    let granted = role_syncs(core.handle(bot_role_at(20, &POSITIONS), now));
     assert_eq!(
-        role_syncs(granted),
+        granted,
         [steve_loses(&[VERIFIED, MEMBER], "Unlinked from Steve")]
     );
-    let moved = core.handle(bot_role_at(40, &POSITIONS), now);
-    assert!(
-        moved.contains(&Action::Save(Part::WaitingRoleRemovals(
-            WaitingRemovals::default()
-        ))),
-        "{moved:?}"
+    assert_eq!(
+        core.handle(confirmed(&granted[0]), now),
+        [Action::Save(Part::WaitingRoleRemovals(WaitingRemovals {
+            dropped: Vec::new(),
+            members: vec![(role(7), vec![role(OFFICER), role(PLAIN)], Some(STEVE))],
+        }))]
+    );
+    let moved = role_syncs(core.handle(bot_role_at(40, &POSITIONS), now));
+    assert_eq!(
+        moved,
+        [steve_loses(&[OFFICER, PLAIN], "Unlinked from Steve")]
     );
     assert_eq!(
-        role_syncs(moved),
-        [steve_loses(&[OFFICER, PLAIN], "Unlinked from Steve")]
+        core.handle(confirmed(&moved[0]), now),
+        [Action::Save(Part::WaitingRoleRemovals(
+            WaitingRemovals::default()
+        ))]
     );
 }
 
@@ -111,10 +111,12 @@ fn a_waiting_removal_forgets_a_deleted_role() {
     core.handle(unlink_slash(7, "", &[]), now);
     let without_member = [(VERIFIED, 5), (OFFICER, 25), (PLAIN, 30)];
     let granted = core.handle(bot_role_at(40, &without_member), now);
+    let left = [VERIFIED, OFFICER, PLAIN].map(role).to_vec();
     assert!(
-        granted.contains(&Action::Save(Part::WaitingRoleRemovals(
-            WaitingRemovals::default()
-        ))),
+        granted.contains(&Action::Save(Part::WaitingRoleRemovals(WaitingRemovals {
+            dropped: Vec::new(),
+            members: vec![(role(7), left, Some(STEVE))],
+        }))),
         "{granted:?}"
     );
     assert_eq!(
