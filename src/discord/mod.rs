@@ -232,10 +232,23 @@ fn forward(events: &mpsc::Sender<Event>, event: Event, instruments: &Instruments
 }
 
 pub(super) fn discord_message(
-    message: Message,
+    mut message: Message,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
 ) -> DiscordMessage {
+    // Discord leaves a forward's own content empty and sends one snapshot with it.
+    let snapshot = (message.content.is_empty())
+        .then(|| message.message_snapshots.pop())
+        .flatten();
+    let forwarded = snapshot.is_some();
+    if let Some(snapshot) = snapshot {
+        let original = snapshot.message;
+        message.content = original.content;
+        message.attachments = original.attachments;
+        message.sticker_items = original.sticker_items;
+        message.mentions = original.mentions;
+        message.mention_roles = original.mention_roles;
+    }
     let users = message.mentions.iter().map(|mention| {
         let nick = mention
             .member
@@ -248,6 +261,10 @@ pub(super) fn discord_message(
     });
     let roles = message.mention_roles.iter().filter_map(|&id| {
         let role = cache.role(id)?;
+        // A forward can come from another server.
+        if Some(role.guild_id()) != message.guild_id {
+            return None;
+        }
         Some((id.get(), role.resource().name.clone()))
     });
     // A message lists no channel mentions, so the names come from the <#id> tokens.
@@ -301,8 +318,13 @@ pub(super) fn discord_message(
         ),
         roles: guild_member_roles(message.member.as_ref()),
         content: message.content,
+        forwarded,
         reply_to,
-        sticker: !message.sticker_items.is_empty(),
+        stickers: message
+            .sticker_items
+            .into_iter()
+            .map(|sticker| sticker.name)
+            .collect(),
         attachments: message
             .attachments
             .into_iter()
