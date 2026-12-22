@@ -23,6 +23,9 @@ steps {
   ["file-size"] = new Step {
     check = "mise run file-size HEAD"
   }
+  ["schema-entries"] = new Step {
+    check = "mise run schema-entries"
+  }
   ["docs-names"] = new Step {
     check = "mise run docs-names"
   }
