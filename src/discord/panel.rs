@@ -39,13 +39,15 @@ pub fn manages_server(member: Option<&PartialMember>) -> bool {
 }
 
 // The bot's access in the server of a slash command or a press goes first, so the core's answer,
-// such as a panel's warnings, is current.
+// such as a panel's warnings, is current. The cache holds no server with an outage or that the bot
+// left, and an access without its channels would count them all as deleted.
 pub fn access_event(
     interaction: &DiscordInteraction,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
 ) -> Option<Event> {
     let server = interaction.guild_id?;
+    cache.guild(server)?;
     Some(Event::BotAccess {
         server: server.into_nonzero(),
         access: bot_access(server, interaction, cache, own_id),

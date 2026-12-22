@@ -65,11 +65,13 @@ On the first start, press Log in on the first page of `/config`. Hybridge answer
 
 The Discord server where `/config` first opens becomes the bridge's server. Hybridge refuses `/config`, slash commands, and buttons from any other server.
 
-When the bot is removed from the bridge's server, Hybridge forgets that server. It also clears each channel and role setting that `/config` set, the role permissions, and the waitlist's sign-up message, because they belong to the old server. The next `/config` in any server makes that server the bridge's server. A server that Discord marks as unavailable during an outage stays the bridge's server.
+When the bot is removed from the bridge's server, Hybridge keeps that server and its settings. Until the bot is back, Hybridge relays nothing to or from Discord, posts nothing there, and changes no roles or nicknames. Once you invite the bot to the same server again, everything works as before, without `/config`. An outage of a Discord server doesn't count as a removal.
 
-To move the bridge to another server, an admin presses **Move to another server** on the Bridge page of `/config`, and then **Move**. Hybridge forgets the server and clears the same settings as for a removal, and the sign-up message shows that the waitlist is closed. The next `/config` in any server makes that server the bridge's server. If the variable `HYBRIDGE__DISCORD__GUILD_CHANNEL` sets the guild channel, the bridge stays on that channel's server, so the Bridge page has no **Move to another server**.
+While the bot is not in the bridge's server, the first `/config` in another server moves the bridge there. Hybridge then clears each channel and role setting that `/config` set, the role permissions, and the waitlist's sign-up message, because they belong to the old server.
 
-The variable `HYBRIDGE__DISCORD__SERVER` can name the bridge's server by its ID instead. Then the variable always wins: Hybridge ignores the server that it stored and stores none, the Bridge page has no **Move to another server**, and a removal from a server clears nothing.
+To move the bridge to another server, an admin presses **Move to another server** on the Bridge page of `/config`, and then **Move**. Hybridge forgets the server and clears those same settings at once, and the sign-up message shows that the waitlist is closed. The next `/config` in any server makes that server the bridge's server. If the variable `HYBRIDGE__DISCORD__GUILD_CHANNEL` sets the guild channel, the bridge stays on that channel's server, so the Bridge page has no **Move to another server**.
+
+The variable `HYBRIDGE__DISCORD__SERVER` can name the bridge's server by its ID instead. Then the variable always wins: Hybridge ignores the server that it stored and stores none, the Bridge page has no **Move to another server**, and no other server can take over after a removal.
 
 Until setup is done, the first page of `/config` shows a checklist, and the log channel gets a status card.
 
@@ -99,7 +101,7 @@ On the Limits page of `/config`, admins can make a kick, a ban, or a demotion wa
 
 1. In the [Discord Developer Portal](https://discord.com/developers/applications), click "New Application". In the dialog, type a name for the application, accept the terms, and click "Create".
 2. On the Bot page, click "Reset Token". Copy the token into `HYBRIDGE__DISCORD__TOKEN`, because Discord shows the token only once.
-3. Make the application private, so that only you can add the bot to a server. Until Hybridge knows the bridge's server, each server that the bot is in gets the commands, and the first server where `/config` opens becomes the bridge's server. After that, only the bridge's server has the commands. Discord does not let an application with an install link become private, so start on the Installation page:
+3. Make the application private, so that only you can add the bot to a server. Until Hybridge knows the bridge's server, each server that the bot is in gets the commands, and the first server where `/config` opens becomes the bridge's server. After that, only the bridge's server has the commands, unless the bot is removed from it. Discord does not let an application with an install link become private, so start on the Installation page:
    1. Turn off "User Install".
    2. Set "Install Link" to "None".
    3. On the Bot page, turn off "Public Bot".

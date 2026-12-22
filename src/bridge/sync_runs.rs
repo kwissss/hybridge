@@ -220,6 +220,22 @@ impl Core {
         vec![]
     }
 
+    // The answer to a sync in flight can be missing once the bot left the server, so the run ends
+    // without it.
+    pub(super) fn cut_sync_run(&mut self) -> Vec<Action> {
+        let Some(run) = self.role_sync.run.as_mut().filter(|run| run.running()) else {
+            return vec![];
+        };
+        if let Some(member) = run.current.take()
+            && !std::mem::take(&mut run.stale)
+        {
+            run.to_sync.push_front(member);
+        }
+        let mut actions = self.stop_sync_run();
+        actions.extend(self.sync_run_ended());
+        actions
+    }
+
     fn sync_run_ended(&mut self) -> Vec<Action> {
         let Some(run) = &self.role_sync.run else {
             return vec![];

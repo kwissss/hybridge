@@ -9,7 +9,7 @@ use super::*;
 // The role sync queue between the core and the role worker holds 256 jobs.
 const QUEUE: usize = 256;
 
-fn role_jobs(actions: Vec<Action>) -> Vec<Action> {
+pub(super) fn role_jobs(actions: Vec<Action>) -> Vec<Action> {
     (actions.into_iter())
         .filter(|action| {
             matches!(
@@ -21,13 +21,13 @@ fn role_jobs(actions: Vec<Action>) -> Vec<Action> {
 }
 
 // The role jobs that leave the core as this many jobs finish.
-fn released(core: &mut Core, done: usize, now: Instant) -> Vec<Action> {
+pub(super) fn released(core: &mut Core, done: usize, now: Instant) -> Vec<Action> {
     (0..done)
         .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
         .collect()
 }
 
-fn waiting_removals(actions: Vec<Action>) -> Vec<WaitingRemovals> {
+pub(super) fn waiting_removals(actions: Vec<Action>) -> Vec<WaitingRemovals> {
     (actions.into_iter())
         .filter_map(|action| match action {
             Action::Save(Part::WaitingRoleRemovals(waiting)) => Some(waiting),
@@ -45,7 +45,7 @@ fn member_of(action: &Action) -> u64 {
 
 // 300 linked players outside the guild, with Discord IDs 1001 to 1300, and Steve's link last,
 // so one member list syncs more members than the queue holds.
-fn core_with_many_links(change: impl FnOnce(Settings) -> Settings) -> (Core, Instant) {
+pub(super) fn core_with_many_links(change: impl FnOnce(Settings) -> Settings) -> (Core, Instant) {
     core_with_bot_access({
         let (settings, kept) = synced_settings();
         let mut links: Vec<Link> = (1..=300)

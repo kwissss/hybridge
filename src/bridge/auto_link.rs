@@ -99,6 +99,7 @@ impl Core {
         self.settings.auto_link()
             && self.settings.lookups()
             && (self.bridge_server().is_some() || self.settings.guild_channel().is_some())
+            && !self.server_left()
     }
 
     // Players by UUID, in the order given.
@@ -174,10 +175,11 @@ impl Core {
         named: Option<String>,
         now: Instant,
     ) -> Vec<Action> {
-        self.auto_links.checked.insert(uuid, now);
+        // The next member list after auto-link is on again checks the player.
         if !self.auto_link_on() {
             return self.auto_link_next(now);
         }
+        self.auto_links.checked.insert(uuid, now);
         let username = named.as_deref().and_then(discord_username);
         let mut actions = Vec::new();
         if let Some(refusal) = self.auto_links.refusal(uuid)
@@ -216,12 +218,12 @@ impl Core {
         let (uuid, searched) = (*uuid, searched.clone());
         // The next member list checks the player again, with the refusal as it was.
         let member = match search {
-            MemberSearch::Failed => {
+            MemberSearch::Member(member) if !self.server_left() => Some(member),
+            MemberSearch::NoMember if !self.server_left() => None,
+            _ => {
                 self.auto_links.checked.remove(&uuid);
                 return self.auto_link_next(now);
             }
-            MemberSearch::Member(member) => Some(member),
-            MemberSearch::NoMember => None,
         };
         let mut actions = Vec::new();
         // The first check after an unlink learns which name the refusal is about.

@@ -182,6 +182,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Press(_) => "press",
         Event::BotAccess { .. } => "bot_access",
         Event::RemovedFromServer(_) => "removed_from_server",
+        Event::Servers(_) => "servers",
         Event::Fetched(_) => "fetched",
         Event::CheckKey => "check_key",
         Event::DirectMessageFailed { .. } => "direct_message_failed",

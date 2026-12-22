@@ -127,10 +127,10 @@ fn removal_from_the_bridge_server_gives_the_commands_back_to_every_server() {
         command_changes(core.handle(Event::RemovedFromServer(SERVER), now)),
         [shown(OTHER_SERVER)]
     );
-    // The bot may join the server again later.
+    // The bot is back, so its server alone has the commands again.
     assert_eq!(
         command_changes(core.handle(seen(SERVER), now)),
-        [shown(SERVER)]
+        [shown(SERVER), hidden(OTHER_SERVER)]
     );
 }
 
