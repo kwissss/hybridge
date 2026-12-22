@@ -154,6 +154,7 @@ impl Core {
             Event::WebhooksFull(tag) => self.post_refused(tag, WebhookRefusal::ChannelFull, now),
             Event::MessagesDeleted(messages) => self.messages_deleted(&messages, now),
             Event::Written(result) => self.written(result),
+            Event::BackedUp(result) => self.backed_up(result),
             Event::HeadEmojis(emojis) => {
                 let mut actions = self.head_emojis_listed(emojis.as_deref());
                 actions.extend(self.marks_listed(emojis.as_deref()));

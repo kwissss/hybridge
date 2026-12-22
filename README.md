@@ -203,6 +203,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                |
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
+| `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                            |
 
 For login notices, `grouped` gathers the notices in one post, and `latest` posts each notice and deletes the member's previous one from the last hour. `on` posts and keeps all of them, and `off` posts none.
 
@@ -226,6 +227,10 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 
 ### Backup and restore
 
+Hybridge backs up its database once a day, at midnight UTC, or at the start when the day has no backup yet. The backups are in the folder `backups` beside the database, with the date in the name, for example `/config/backups/hybridge-2026-12-24.db`. Hybridge keeps the last 7 and deletes an older one only after a new backup is written. The variable `HYBRIDGE__BACKUPS__KEEP` changes how many it keeps, and `0` turns the backups off and deletes nothing. If a backup fails, Hybridge posts an alert in the log channel, tries again the next day or after a restart, and posts another alert when a backup works again.
+
+These backups help when the database is damaged or a change went wrong. They are on the same volume as the database, so they are lost with the volume or the host. Copy the database or a backup to another host too, with the steps below.
+
 Before a start changes the schema of an existing database, Hybridge writes a copy of it next to the database, named after the old schema version, for example `hybridge.db.v3.bak`. To go back to the older Hybridge, restore that copy. If Hybridge cannot write the copy, it does not start and does not change the database.
 
 The image has no shell and no `sqlite3`, so a helper container does the work. Keep each copy private, because it holds the Microsoft refresh token.
@@ -245,6 +250,8 @@ docker run --rm -v hybridge_config:/config -v "$PWD":/backup alpine \
 docker compose start
 ```
 
+To restore one of the daily backups, run the same steps with the backup's path on the volume, for example `cp /config/backups/hybridge-2026-12-24.db /config/hybridge.db` instead of `cp /backup/hybridge.db /config/hybridge.db`.
+
 On Kubernetes, stop Hybridge for the copy, because the PVC can usually be mounted on one node only. Run `kubectl scale deployment/<fullname> --replicas=0`, or `statefulset/<fullname>` with `controller.type: statefulset`. Then start a helper pod on the PVC. The PVC is `<fullname>`, `data-<fullname>-0` for a StatefulSet, or `persistence.existingClaim`.
 
 ```yaml
@@ -263,7 +270,7 @@ spec:
       persistentVolumeClaim: { claimName: <pvc> }
 ```
 
-To back up, run `kubectl exec hybridge-backup -- sqlite3 /config/hybridge.db ".backup /tmp/hybridge.db"`, then `kubectl cp hybridge-backup:/tmp/hybridge.db hybridge.db`, then `chmod 600 hybridge.db`. Do not copy `hybridge.db` alone: if Hybridge stopped in the middle of a write, the rest of that write is in `hybridge.db-journal`, and `sqlite3` takes it into account. To restore, run `kubectl exec hybridge-backup -- rm -f /config/hybridge.db-journal`, then `kubectl cp hybridge.db hybridge-backup:/config/hybridge.db`, then `kubectl exec hybridge-backup -- sh -c 'chown 65532:65532 /config/hybridge.db && chmod 600 /config/hybridge.db'`. Then delete the pod and scale Hybridge back to 1.
+To back up, run `kubectl exec hybridge-backup -- sqlite3 /config/hybridge.db ".backup /tmp/hybridge.db"`, then `kubectl cp hybridge-backup:/tmp/hybridge.db hybridge.db`, then `chmod 600 hybridge.db`. Do not copy `hybridge.db` alone: if Hybridge stopped in the middle of a write, the rest of that write is in `hybridge.db-journal`, and `sqlite3` takes it into account. To restore, run `kubectl exec hybridge-backup -- rm -f /config/hybridge.db-journal`, then `kubectl cp hybridge.db hybridge-backup:/config/hybridge.db`, then `kubectl exec hybridge-backup -- sh -c 'chown 65532:65532 /config/hybridge.db && chmod 600 /config/hybridge.db'`. To restore one of the daily backups, run `kubectl exec hybridge-backup -- cp /config/backups/hybridge-2026-12-24.db /config/hybridge.db` instead of the `kubectl cp`. Then delete the pod and scale Hybridge back to 1.
 
 ### OpenTelemetry
 
@@ -291,6 +298,7 @@ An event that Hybridge handles, such as a chat line or a slash command, starts a
 | `hybridge_bridge_account_muted`                       | gauge     | 1 while Hypixel reports the bridge account as muted                                                                                                                                                                                       |
 | `hybridge_bridge_account_in_guild`                    | gauge     | 0 while Hypixel reports the bridge account outside a guild                                                                                                                                                                                |
 | `hybridge_database_failed_writes_total`               | counter   | the writes to the database that failed, for each `what`, such as `bans` or `a setting`                                                                                                                                                    |
+| `hybridge_database_failed_backups_total`              | counter   | the daily backups of the database that failed                                                                                                                                                                                             |
 | `hybridge_queue_dropped_total`                        | counter   | the jobs that Hybridge lost because their queue was full, for each `queue`: `core_events` for the Discord events to the core, `posts` and `edits` for Discord, `role_sync` for the role sync, or `to_minecraft` for the lines to the game |
 | `hybridge_minecraft_last_line_timestamp_seconds`      | gauge     | the Unix time of the last line from the game                                                                                                                                                                                              |
 | `hybridge_minecraft_last_keepalive_timestamp_seconds` | gauge     | the Unix time of the last keepalive from Hypixel, or of the last connect to Hypixel if no keepalive came since                                                                                                                            |

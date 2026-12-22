@@ -93,23 +93,27 @@ pub(super) fn migrate(connection: &mut Connection, path: &Path) -> Result<(), Op
     Ok(())
 }
 
-// VACUUM INTO writes a consistent copy of a live database, but only into a missing or empty
-// file. SQLite would create the file readable by all, so it gets the empty file with the
-// database's mode. A copy from an earlier try at the same version is replaced.
+// A copy from an earlier try at the same version is replaced.
 fn back_up(connection: &Connection, path: &Path, version: usize) -> Result<(), OpenError> {
     let mut backup = path.as_os_str().to_owned();
     backup.push(format!(".v{version}.bak"));
-    let failed = |err| OpenError::Backup { version, err };
+    copy(connection, Path::new(&backup)).map_err(|err| OpenError::Backup { version, err })
+}
+
+// VACUUM INTO writes a consistent copy of a live database, but only into a missing or empty
+// file. SQLite would create the file readable by all, so it gets the empty file with the
+// database's mode.
+pub(super) fn copy(
+    connection: &Connection,
+    to: &Path,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     OpenOptions::new()
         .write(true)
         .create(true)
         .truncate(true)
         .mode(0o600)
-        .open(&backup)
-        .map_err(|err| failed(Box::new(err)))?;
-    connection
-        .execute("VACUUM INTO ?1", [backup.to_string_lossy()])
-        .map_err(|err| failed(Box::new(err)))?;
+        .open(to)?;
+    connection.execute("VACUUM INTO ?1", [to.to_string_lossy()])?;
     Ok(())
 }
 

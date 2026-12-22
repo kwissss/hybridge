@@ -117,6 +117,10 @@ _Avoid_: Feature flag
 What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals.
 _Avoid_: Restored state, persisted state, saved data
 
+**Backup**:
+A copy of the whole database that the bridge writes once a day into the `backups` folder beside it. The copy that a start makes before it changes the schema is no backup, because the bridge never deletes it.
+_Avoid_: Snapshot, dump, export
+
 **Page**:
 One screen of the `/config` panel, such as Channels or MOTD. A topic page (Members, Chat, Staff, or Bridge) holds a section for each of its sub-pages, a guild page is one that officers can use, and only admins use the settings pages. In the code, a page is an `Area`, and its `Page` describes it.
 _Avoid_: Tab, screen

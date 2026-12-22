@@ -104,6 +104,8 @@ pub enum Event {
     MessagesDeleted(Vec<NonZeroU64>),
     // The outcome of a write to the database: each failure, and the first success after one.
     Written(Result<(), String>),
+    // The outcome of each Action::BackUp.
+    BackedUp(Result<(), String>),
     // The application's emojis at the start, or None when Discord did not list them.
     HeadEmojis(Option<Vec<HeadEmoji>>),
     HeadEmojiUploaded {
@@ -511,6 +513,12 @@ pub enum Action {
     ForgetSettings(Vec<&'static str>),
     // The change history's row of a change of kept state, which saves with Action::Save.
     RecordChange(Change),
+    // Writes the scheduled backup of this day, such as 2026-12-24, and then deletes the oldest
+    // ones until this many are left. Event::BackedUp answers.
+    BackUp {
+        day: String,
+        keep: u32,
+    },
     ReconnectMinecraft,
     // The process exits, so the container runtime starts it again.
     Stop(StopReason),

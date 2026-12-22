@@ -66,6 +66,7 @@ impl Action {
             | Action::SaveSetting(_)
             | Action::ForgetSettings(_)
             | Action::RecordChange(_)
+            | Action::BackUp { .. }
             | Action::ReconnectMinecraft
             | Action::Stop(_)
             | Action::Logout
@@ -116,6 +117,7 @@ impl Action {
             | Action::SaveSetting(_)
             | Action::ForgetSettings(_)
             | Action::RecordChange(_)
+            | Action::BackUp { .. }
             | Action::ReconnectMinecraft
             | Action::Stop(_)
             | Action::Logout

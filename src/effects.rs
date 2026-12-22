@@ -106,6 +106,12 @@ impl Effects {
                     .send(Traced::current(StoreJob::History(change)))
                     .await;
             }
+            Action::BackUp { day, keep } => {
+                let _ = self
+                    .store_jobs
+                    .send(Traced::current(StoreJob::BackUp { day, keep }))
+                    .await;
+            }
             Action::PostChat(ChatPost {
                 channel,
                 lines,
