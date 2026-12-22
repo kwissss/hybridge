@@ -1,5 +1,7 @@
 use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_of, panel_press, rows, text};
+use super::role_queue::waiting_removals;
+use super::roles::manage_roles;
 use super::*;
 
 const OLD_ROLE: u64 = 31;
@@ -226,4 +228,123 @@ fn without_manage_roles_a_role_change_starts_no_sync_run() {
             .any(|entry| entry.contains("Synced the roles")),
         "{entries:?}"
     );
+}
+
+fn dropped(roles: &[u64]) -> WaitingRemovals {
+    WaitingRemovals {
+        dropped: roles.iter().map(|&role| id(role)).collect(),
+        members: Vec::new(),
+    }
+}
+
+fn takes(actions: &[Action], role: u64) -> Vec<u64> {
+    syncs(actions)
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::SyncRoles { member, remove, .. } if remove.contains(&id(role)) => {
+                Some(member.get())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+// A crash gives the bridge no time to save, so the dropped role is saved before any member
+// loses it.
+#[test]
+fn a_run_saves_its_dropped_role_before_the_first_role_job_and_clears_it_at_the_end() {
+    let (mut core, now, started) = new_verified_role();
+    let saved = Action::Save(Part::WaitingRoleRemovals(dropped(&[OLD_ROLE])));
+    let place = |wanted: &Action| started.iter().position(|action| action == wanted);
+    let (save, job) = (place(&saved), place(&synced(7)));
+    assert!(save.is_some() && save < job, "{started:?}");
+    let mut during = core.handle(answer(7, SyncOutcome::Done), now);
+    during.extend(core.handle(answer(8, SyncOutcome::Done), now));
+    assert_eq!(waiting_removals(during), []);
+    let ended = core.handle(answer(9, SyncOutcome::Done), now);
+    assert_eq!(waiting_removals(ended), [WaitingRemovals::default()]);
+}
+
+#[test]
+fn a_restart_during_a_run_takes_the_dropped_role_at_the_first_full_sync() {
+    let (_, _, started) = new_verified_role();
+    let [saved] = &waiting_removals(started)[..] else {
+        panic!("no single save of the dropped role");
+    };
+    let (settings, kept) = three_links();
+    let (mut core, now) = connected_core_with((
+        settings.with_verified_role(Some(id(NEW_ROLE))),
+        Kept {
+            waiting_role_removals: saved.clone(),
+            ..kept
+        },
+    ));
+    let mut actions = core.handle(manage_roles(true), now);
+    for member in [7, 8, 9] {
+        actions.extend(core.handle(answer(member, SyncOutcome::Done), now));
+    }
+    assert_eq!(takes(&actions, OLD_ROLE), [7, 8, 9]);
+    assert_eq!(waiting_removals(actions), [WaitingRemovals::default()]);
+}
+
+#[test]
+fn an_access_or_a_member_list_during_a_run_sends_no_dropped_role_again() {
+    let (mut core, now, started) = new_verified_role();
+    assert_eq!(takes(&started, OLD_ROLE), [7]);
+    let mut during = core.handle(manage_roles(true), now);
+    during.extend(super::roles::read_members(&mut core, now));
+    assert_eq!(takes(&during, OLD_ROLE), [0; 0]);
+    assert_eq!(waiting_removals(during), []);
+    let next = core.handle(answer(7, SyncOutcome::Done), now);
+    assert_eq!(takes(&next, OLD_ROLE), [8]);
+}
+
+#[test]
+fn a_run_that_starts_over_saves_only_newly_dropped_roles() {
+    let (mut core, now, _) = new_verified_role();
+    let none = core.handle(panel_press("set:discord.join_roles", &["5"], "b2"), now);
+    assert_eq!(waiting_removals(none), []);
+    let more = core.handle(panel_press("set:discord.verified_role", &["33"], "b3"), now);
+    assert_eq!(waiting_removals(more), [dropped(&[OLD_ROLE, NEW_ROLE])]);
+}
+
+#[test]
+fn a_run_that_drops_no_role_saves_no_waiting_removal() {
+    let (mut core, now) = core_with_bot_access(three_links());
+    open(&mut core, now);
+    let mut actions = core.handle(panel_press("set:discord.join_roles", &["5"], "b1"), now);
+    assert_eq!(syncs(&actions).len(), 1, "{actions:?}");
+    for member in [7, 8, 9] {
+        actions.extend(core.handle(answer(member, SyncOutcome::Done), now));
+    }
+    assert_eq!(waiting_removals(actions), []);
+}
+
+// The bridge has read no member list, so it does not know yet who should have the role.
+#[test]
+fn a_dropped_role_that_the_admin_sets_again_during_the_run_stays() {
+    let (settings, kept) = three_links();
+    let settings = settings
+        .with_verified_role(None)
+        .with_guild_member_roles(vec![id(OLD_ROLE)]);
+    let (mut core, now) = core_with_bot_access((settings, kept));
+    open(&mut core, now);
+    let set = |role: u64, press: &str| {
+        panel_press(
+            "set:discord.guild_member_roles",
+            &[&role.to_string()],
+            press,
+        )
+    };
+    let started = core.handle(set(NEW_ROLE, "b1"), now);
+    assert_eq!(takes(&started, OLD_ROLE), [7]);
+    let again = core.handle(set(OLD_ROLE, "b2"), now);
+    assert_eq!(takes(&again, OLD_ROLE), [0; 0]);
+    let mut later = Vec::new();
+    for member in [7, 7, 8, 9] {
+        later.extend(core.handle(answer(member, SyncOutcome::Done), now));
+    }
+    assert_eq!(takes(&later, NEW_ROLE), [7, 8, 9]);
+    assert_eq!(takes(&later, OLD_ROLE), [0; 0]);
+    assert_eq!(waiting_removals(again), [dropped(&[NEW_ROLE])]);
 }

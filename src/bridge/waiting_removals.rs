@@ -3,9 +3,9 @@ use std::num::NonZeroU64;
 use super::disabled::Feature;
 use super::{Action, Core, Part, PlayerUuid, sync_reasons};
 
-// The roles that wait for Manage Roles to leave: those of unlinked members, those that the
-// bridge no longer manages, and those that a stopped sync run did not take from the members that
-// it did not reach.
+// The roles that wait to leave: those of unlinked members and those that the bridge no longer
+// manages, until the bot has Manage Roles, those that a running sync run takes, until it ends, and
+// those that a stopped sync run did not take from the members that it did not reach.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct WaitingRemovals {
     // The roles that the bridge no longer manages, which leave the linked members only.
@@ -35,12 +35,15 @@ impl WaitingRemovalState {
         self.kept.members.push((member, roles, unlinked));
     }
 
-    pub(super) fn keep_dropped(&mut self, dropped: &[NonZeroU64]) {
+    // Whether one of the roles did not wait before.
+    pub(super) fn keep_dropped(&mut self, dropped: &[NonZeroU64]) -> bool {
+        let before = self.kept.dropped.len();
         for role in dropped {
             if !self.kept.dropped.contains(role) {
                 self.kept.dropped.push(*role);
             }
         }
+        self.kept.dropped.len() != before
     }
 
     // Whether one of the roles waited.

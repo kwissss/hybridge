@@ -489,7 +489,7 @@ The Discord roles and nickname that follow a link: the verified role, the guild 
 _Avoid_: Verify, for the link itself
 
 **Sync run**:
-The role sync or nickname sync of many linked members at once, one member at a time. A sync of one member, such as after a new link, is no run. In the code, the roles that wait until the bot can take them are `WaitingRemovals`.
+The role sync or nickname sync of many linked members at once, one member at a time. A sync of one member, such as after a new link, is no run. In the code, the roles that wait to leave members are `WaitingRemovals`.
 _Avoid_: Bulk sync, batch
 
 **Nickname preview**:

@@ -83,13 +83,12 @@ impl Core {
         if members.is_empty() {
             return vec![];
         }
-        let mut actions = Vec::new();
+        let mut to_save = false;
         let mut run = match self.role_sync.run.take().filter(SyncRun::running) {
             // A nicknames run removes no role, so the roles that the replaced run would drop
             // wait for the next role sync.
             Some(run) if kind == RunKind::Nicknames && !run.dropped.is_empty() => {
-                self.waiting_removals.keep_dropped(&run.dropped);
-                actions.push(self.save_waiting_removals());
+                to_save = self.waiting_removals.keep_dropped(&run.dropped);
                 SyncRun {
                     stale: run.current.is_some(),
                     current: run.current,
@@ -108,6 +107,17 @@ impl Core {
             if !run.dropped.contains(role) {
                 run.dropped.push(*role);
             }
+        }
+        // An admin can set a dropped role again while the run goes on.
+        let managed: Vec<NonZeroU64> = self.settings.managed_roles().collect();
+        run.dropped.retain(|role| !managed.contains(role));
+        to_save |= self.waiting_removals.forget_dropped(&managed);
+        // A crash gives no time to save, so the roles wait from before the first job until the
+        // run ends.
+        to_save |= self.waiting_removals.keep_dropped(&run.dropped);
+        let mut actions = Vec::new();
+        if to_save {
+            actions.push(self.save_waiting_removals());
         }
         run.total = members.len();
         run.to_sync = members.into();
