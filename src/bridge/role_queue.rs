@@ -26,50 +26,10 @@ impl Core {
         self.role_queue.queued = self.role_queue.queued.saturating_sub(1);
     }
 
-    // A role job keeps its place among the actions while the queue has room and no job waits
-    // before it. The jobs that waited go out after the event's actions. The bot's role and
-    // permissions can change while a job waits, so it passes `within_reach` again, and a job that
-    // does not go takes no place in the queue.
-    pub(super) fn queue_role_jobs(&mut self, actions: Vec<Action>) -> Vec<Action> {
-        let queue = &mut self.role_queue;
-        let mut out = Vec::with_capacity(actions.len());
-        for action in actions {
-            if !is_role_job(&action) {
-                out.push(action);
-            } else if queue.waiting.is_empty() && queue.queued < ROLE_QUEUE {
-                queue.queued += 1;
-                out.push(action);
-            } else {
-                queue.wait(action);
-            }
-        }
-        let mut kept = false;
-        while self.role_queue.queued < ROLE_QUEUE
-            && let Some(job) = self.role_queue.waiting.pop_front()
-        {
-            kept |= self.keep_removals(&job);
-            if let Some(job) = self.within_reach(vec![job]).pop() {
-                self.role_queue.queued += 1;
-                out.push(job);
-            }
-        }
-        if kept {
-            out.push(self.save_waiting_removals());
-        }
-        let RoleQueue {
-            waiting, unlinked, ..
-        } = &mut self.role_queue;
-        unlinked.retain(|unlinked, _| {
-            (waiting.iter())
-                .any(|job| matches!(job, Action::SyncRoles { member, .. } if member == unlinked))
-        });
-        out
-    }
-
     // Without Manage Roles, the removals of a waiting sync wait for it, as new ones do. Once the
     // bot has it, a linked member syncs again, which takes the managed roles, so only the other
     // roles wait, such as the join roles of a member who left the guild.
-    fn keep_removals(&mut self, job: &Action) -> bool {
+    pub(super) fn keep_removals(&mut self, job: &Action) -> bool {
         let Action::SyncRoles { member, remove, .. } = job else {
             return false;
         };
@@ -93,6 +53,45 @@ impl Core {
 }
 
 impl RoleQueue {
+    // A role job keeps its place among the actions while the queue has room and no job waits
+    // before it. The other role jobs wait.
+    pub(super) fn admit(&mut self, actions: Vec<Action>) -> Vec<Action> {
+        let mut out = Vec::with_capacity(actions.len());
+        for action in actions {
+            if !is_role_job(&action) {
+                out.push(action);
+            } else if self.waiting.is_empty() && self.queued < ROLE_QUEUE {
+                self.queued += 1;
+                out.push(action);
+            } else {
+                self.wait(action);
+            }
+        }
+        out
+    }
+
+    // The oldest waiting job while the queue has room. The job takes its place in the queue only
+    // with `job_sent`, because the check of the bot's reach can leave nothing of it.
+    pub(super) fn next_waiting(&mut self) -> Option<Action> {
+        (self.queued < ROLE_QUEUE)
+            .then(|| self.waiting.pop_front())
+            .flatten()
+    }
+
+    pub(super) fn job_sent(&mut self) {
+        self.queued += 1;
+    }
+
+    pub(super) fn forget_sent_unlinks(&mut self) {
+        let Self {
+            waiting, unlinked, ..
+        } = self;
+        unlinked.retain(|unlinked, _| {
+            (waiting.iter())
+                .any(|job| matches!(job, Action::SyncRoles { member, .. } if member == unlinked))
+        });
+    }
+
     // A later sync of a member joins the member's waiting sync, with the later sync's roles
     // winning, as if both ran one after the other, and with both reasons. A read reads after the
     // role syncs before it, so a repeated read moves to the end.

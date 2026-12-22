@@ -229,7 +229,11 @@ _Avoid_: Settings log
 
 **Send queue**:
 The Discord messages that wait, in order, to go into the game from the bridge account. After a line in guild chat or officer chat, the next line waits until Hypixel shows the line back or rejects it, for at most 3 seconds. A Discord message whose line gets neither answer, or whose line was on its way when the connection to Hypixel was lost, fails as a rejected one does: it gets the error mark, and its later parts never go. A line that Hypixel refuses for speed, as sent too fast, as too many commands, or as spam, goes again first, once, and a second refusal fails it. A line in guild chat or officer chat that did not go out within 15 seconds after it was written never goes, and its Discord message gets the error mark. A guild command, or a read that someone waits for, fails after the same 15 seconds: it says that the bridge is not connected to Hypixel while the connection is down, and that the bridge took too long otherwise. Other lines, such as the member list read and the online line, which no person waits for, wait for the connection.
-_Avoid_: Outbox, buffer
+_Avoid_: Outbox (that finishes the actions of an event), buffer
+
+**Outbox**:
+The last part of the core that the actions of an event pass before they leave it. It takes out what Discord would refuse, holds back a role job while the role sync queue is full and a post while its head is on the way, gives each alert and audit entry its channel, and answers a press that no feature answered.
+_Avoid_: Send queue (that holds the messages that go into the game), post queue (that is outside the core)
 
 **Echo**:
 A line in guild chat or officer chat that the bridge account wrote itself, as Hypixel shows it back.

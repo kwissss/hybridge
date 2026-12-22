@@ -1,5 +1,6 @@
 mod access_page;
 mod accounts;
+mod action_contents;
 mod alert_kinds;
 mod anniversaries;
 mod answer_style;
@@ -85,6 +86,7 @@ mod offers;
 mod officer_action_gates;
 mod officer_actions;
 mod officer_replies;
+mod outbox;
 mod page_view;
 mod panel;
 mod panel_pages;
@@ -486,42 +488,8 @@ impl Core {
         // The names that the event looks up in the background wait until now, so they go out
         // together.
         actions.extend(self.fetch_tick(now));
-        let actions = self.within_reach(actions);
-        let mut actions = self.queue_role_jobs(actions);
-        self.address(&mut actions, now);
-        let mut actions = self.place_head_emojis(actions, stopping, now);
-        actions = self.within_access(actions);
-        routes::answer_unanswered(&mut actions, pressed);
+        let actions = self.finish_actions(actions, pressed, stopping, now);
         (actions, std::mem::take(&mut self.trace))
-    }
-
-    // The core knows the channels, so it addresses what the adapter posts for it, and it
-    // stamps the time on the footer of each audit entry.
-    fn address(&self, actions: &mut [Action], now: Instant) {
-        for action in actions {
-            match action {
-                Action::Alert { channel, .. } => {
-                    *channel = self.access().log_channel();
-                }
-                // The entry of a move already names the old server's log channel.
-                Action::Audit { channel, card } => {
-                    if channel.is_none() {
-                        *channel = self.access().log_channel();
-                    }
-                    card.stamp(self.wall_time(now));
-                }
-                Action::SyncRoles { channel, .. }
-                | Action::ReadMemberRoles { channel, .. }
-                | Action::ReadNicknames { channel, .. }
-                | Action::ReadServerMembers { channel }
-                | Action::FindMember { channel, .. } => {
-                    // Discord refuses to show a deleted channel, so the adapter gets none.
-                    let guild = self.settings.guild_channel();
-                    *channel = guild.filter(|&guild| !self.access().deleted(guild));
-                }
-                _ => {}
-            }
-        }
     }
 
     fn chat_of(&self, channel: NonZeroU64) -> Option<Chat> {
