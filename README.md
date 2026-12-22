@@ -98,7 +98,7 @@ On the Limits page of `/config`, admins can make a kick, a ban, or a demotion wa
    1. Turn off "User Install".
    2. Set "Install Link" to "None".
    3. On the Bot page, turn off "Public Bot".
-4. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. If you want suggestions on the Link members page, also turn on the Server Members intent. Auto-links, role sync, and nickname sync work without it.
+4. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. If you want the Link members page to also suggest server members with the same name as the player, turn on the Server Members intent too. Auto-links, role sync, and nickname sync work without it.
 5. On the OAuth2 page, under "OAuth2 URL Generator", tick the scope `bot`. This scope also lets Hybridge create its slash commands. Under "Bot Permissions", tick View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Attach Files, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939641920&integration_type=0&scope=bot`.
 6. Open the generated URL. Add the bot to your server.
 7. If a bridge channel is private, add the bot's role to that channel and allow View Channel. The other permissions come from the role.

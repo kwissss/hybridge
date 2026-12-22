@@ -79,6 +79,7 @@ mod member_card;
 mod member_card_control;
 mod member_facts;
 mod member_list;
+mod member_searches;
 mod members_page;
 mod message_ref;
 mod motd;
@@ -224,6 +225,7 @@ pub use lost_messages::{LostMessage, LostReason};
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
+use member_searches::MemberSearches;
 pub use message_ref::MessageRef;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -308,6 +310,7 @@ pub struct Core {
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
+    member_searches: MemberSearches,
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
@@ -392,6 +395,7 @@ impl Core {
             links: Links::new(links),
             auto_links: AutoLinks::new(link_notices, link_refusals),
             profile_names: ProfileNames::default(),
+            member_searches: MemberSearches::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::new(given_join_roles),

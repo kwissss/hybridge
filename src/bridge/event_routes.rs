@@ -122,7 +122,12 @@ impl Core {
                 self.end_groups_before(message);
                 vec![]
             }
-            Event::MemberFound { username, search } => self.member_found(&username, search, now),
+            Event::MemberFound { username, search } => {
+                // First, because auto-link then stops waiting for this answer.
+                let mut actions = self.member_searched(&username, &search, now);
+                actions.extend(self.member_found(&username, search, now));
+                actions
+            }
             Event::DirectMessageFailed {
                 link,
                 refused,
@@ -141,10 +146,7 @@ impl Core {
                 self.nicknames_read(read);
                 vec![]
             }
-            Event::ServerMembers(read) => {
-                self.server_members_read(read);
-                vec![]
-            }
+            Event::ServerMembers(read) => self.server_members_read(read, now),
             Event::Posted { tag, message } => self.posted(tag, message, now),
             Event::CommandsFailed { server, shown } => {
                 self.commands_failed(server, shown);

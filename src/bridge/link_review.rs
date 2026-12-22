@@ -113,6 +113,11 @@ impl Core {
         let suggestion = suggestions.iter().find(|s| s.uuid == uuid);
         let candidates: &[Candidate] = suggestion.map_or(&[], |s| s.candidates.as_slice());
         match candidates {
+            [] if suggestion.is_some_and(|s| s.search_failed) => blocks.push(Block::Text(
+                "Discord didn't answer the search for their account. Pick their Discord member, \
+                 or skip."
+                    .into(),
+            )),
             [] => blocks.push(Block::Text(
                 "No suggestion. Pick their Discord member, or skip.".into(),
             )),

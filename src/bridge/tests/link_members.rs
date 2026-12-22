@@ -74,7 +74,12 @@ fn unlisted_core(guild: &Guild, known: &[&str]) -> (Core, Instant) {
 }
 
 // Hypixel answers each read of a profile, which starts the next one.
-fn answer_profiles(core: &mut Core, mut actions: Vec<Action>, guild: &Guild, now: Instant) {
+pub(super) fn answer_profiles(
+    core: &mut Core,
+    mut actions: Vec<Action>,
+    guild: &Guild,
+    now: Instant,
+) {
     while let Some(uuid) = actions.iter().find_map(|action| match action {
         Action::Fetch(Fetch::Player(uuid)) => Some(*uuid),
         _ => None,
@@ -115,11 +120,11 @@ pub(super) fn press(core: &mut Core, action: &str, values: &[&str], now: Instant
     )
 }
 
-fn shown(core: &mut Core, action: &str, values: &[&str], now: Instant) -> Panel {
+pub(super) fn shown(core: &mut Core, action: &str, values: &[&str], now: Instant) -> Panel {
     panel_of(&press(core, action, values, now)).clone()
 }
 
-const INTRO: &str = "## Link members\n\
+pub(super) const INTRO: &str = "## Link members\n\
     Link guild members to their Discord accounts. A suggestion comes from the Discord name on \
     the player's Hypixel profile, or from a server member with the same name.";
 
@@ -277,7 +282,7 @@ fn the_page_says_how_far_the_profile_reads_got_and_when_the_intent_is_missing() 
     let shown = text(panel_of(&press(&mut core, "list", &[], now)));
     assert!(
         shown.contains(
-            "> ⚠️ **Suggestions are off** until the bot has the Server Members intent. Turn it on under Bot in the Discord Developer Portal."
+            "> ⚠️ **Name matches are off** until the bot has the Server Members intent. Turn it on under Bot in the Discord Developer Portal."
         ),
         "{shown}"
     );

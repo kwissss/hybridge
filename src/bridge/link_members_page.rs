@@ -63,6 +63,10 @@ pub(super) enum Shows {
 }
 
 impl LinkMembersView {
+    pub(super) fn lacks_intent(&self) -> bool {
+        self.server == Some(ServerMemberRead::NoIntent)
+    }
+
     pub(super) fn server(&self) -> &[ServerMember] {
         match &self.server {
             Some(ServerMemberRead::Members(members)) => members,
@@ -91,7 +95,7 @@ impl Core {
         self.want_member_list(ListWanted::Recent, now);
         let mut actions = Vec::new();
         if self.server_left() {
-            self.server_members_read(ServerMemberRead::Failed);
+            actions.extend(self.server_members_read(ServerMemberRead::Failed, now));
         } else {
             actions.push(Action::ReadServerMembers { server: None });
         }
@@ -99,13 +103,18 @@ impl Core {
         actions
     }
 
-    pub(super) fn server_members_read(&mut self, read: ServerMemberRead) {
+    pub(super) fn server_members_read(
+        &mut self,
+        read: ServerMemberRead,
+        now: Instant,
+    ) -> Vec<Action> {
         for view in self.panels.views_mut::<LinkMembersView>() {
             if view.server.is_none() {
                 view.server = Some(read.clone());
                 view.suggested.clear();
             }
         }
+        self.next_member_search(now)
     }
 
     pub(super) fn link_view(&self, panel: NonZeroU64) -> Option<&LinkMembersView> {
@@ -182,7 +191,7 @@ impl Core {
             Some(ServerMemberRead::NoIntent) => {
                 let quote = parts.mark_problem_and_quote(&notice(
                     &self.mark(Mark::Warning),
-                    "Suggestions are off",
+                    "Name matches are off",
                     "until the bot has the Server Members intent. Turn it on under Bot in the \
                      Discord Developer Portal.",
                 ));
@@ -220,6 +229,21 @@ impl Core {
                 "-# Reading Hypixel profiles… {done} of {}",
                 unlinked.len()
             ));
+        }
+        if view.lacks_intent() {
+            let named = unlinked
+                .iter()
+                .filter_map(|uuid| self.profile_names.named(uuid));
+            if let Some((done, all)) = self.member_searches.progress(named) {
+                lines.push(format!(
+                    "-# Looking for their Discord accounts… {done} of {all}"
+                ));
+            }
+        }
+        if suggestions.iter().any(|s| s.search_failed) {
+            lines.push(
+                "Open the page again in a few minutes to look for their Discord accounts.".into(),
+            );
         }
         if reading_list {
             lines.push(READING_LIST.into());
@@ -259,6 +283,9 @@ impl Core {
             .map(|suggestion| {
                 let player = self.shown_name(&suggestion.uuid);
                 let mut row = match suggestion.candidates.as_slice() {
+                    [] if suggestion.search_failed => {
+                        format!("{player} · Discord didn't answer")
+                    }
                     [] => format!("{player} · no suggestion"),
                     [only] => format!(
                         "{player} → <@{}> · {}",

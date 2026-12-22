@@ -1,3 +1,4 @@
+use super::link_members::server_member;
 use super::*;
 
 // Recorded from the Mojang and Hypixel APIs on 2026-11-29. The player names kwis. as its
@@ -106,7 +107,7 @@ pub(super) fn found(username: &str, member: Option<u64>) -> Event {
     Event::MemberFound {
         username: username.into(),
         search: member.map_or(MemberSearch::NoMember, |member| {
-            MemberSearch::Member(id(member))
+            MemberSearch::Member(server_member(member, username, None, None))
         }),
     }
 }
