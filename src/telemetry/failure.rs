@@ -15,18 +15,27 @@ pub(crate) const FULL_ERROR: &str = "hybridge::full_error";
 
 // Also for an error answer without JSON, such as a gateway's HTML page, because twilight keeps no
 // HTTP status for it.
-const NOT_THE_JSON: &str = "the answer is not the expected JSON";
+pub(crate) const NOT_THE_JSON: &str = "the answer is not the expected JSON";
 
 // The text for an error in the exports, in its log line and in the error status. The Display of an error can hold a
 // message or a name: twilight's appends the body of Discord's answer, and reqwest's the URL. So each
 // kind of error says here what the exports name, and only a line on stdout holds the error's own text.
 pub trait StatusText {
     fn status_text(&self) -> String;
+
+    // Whether the error's own text can quote a secret, such as a token. Then it is on no output.
+    fn quotes_a_secret(&self) -> bool {
+        false
+    }
 }
 
 impl<T: StatusText> StatusText for &T {
     fn status_text(&self) -> String {
         (*self).status_text()
+    }
+
+    fn quotes_a_secret(&self) -> bool {
+        (*self).quotes_a_secret()
     }
 }
 
@@ -79,7 +88,8 @@ impl StatusText for reqwest::Error {
     }
 }
 
-// The gateway's error holds the whole event that it cannot read.
+// The gateway's error holds the whole event that it cannot read, such as an interaction with its
+// token.
 impl StatusText for ReceiveMessageErrorType {
     fn status_text(&self) -> String {
         match self {
@@ -88,11 +98,19 @@ impl StatusText for ReceiveMessageErrorType {
             _ => "cannot read from the gateway".into(),
         }
     }
+
+    fn quotes_a_secret(&self) -> bool {
+        matches!(self, Self::Deserializing { .. })
+    }
 }
 
 impl StatusText for ReceiveMessageError {
     fn status_text(&self) -> String {
         self.kind().status_text()
+    }
+
+    fn quotes_a_secret(&self) -> bool {
+        self.kind().quotes_a_secret()
     }
 }
 
@@ -102,6 +120,10 @@ impl StatusText for RefreshMicrosoftAuthTokenError {
             Self::Http(err) => err.status_text(),
             Self::Json(_) => NOT_THE_JSON.into(),
         }
+    }
+
+    fn quotes_a_secret(&self) -> bool {
+        matches!(self, Self::Json(_))
     }
 }
 
@@ -134,7 +156,7 @@ pub fn failed(err: &impl StatusText) {
 }
 
 // Logs an error at the level, such as warn: a line with the status text for every output, and one
-// with the full text for stdout only, unless the full text says no more. A filter can drop a line
+// with the full text for stdout only, unless the full text says no more or can quote a secret. A filter can drop a line
 // but not a field, so the full text needs its own. A macro, so the first line keeps the caller's
 // module as its target.
 macro_rules! log_error {
@@ -143,7 +165,7 @@ macro_rules! log_error {
         let status = $crate::telemetry::StatusText::status_text(err);
         let full = err.to_string();
         ::tracing::$level!(error = status, $($rest)+);
-        if !status.contains(&full) {
+        if !status.contains(&full) && !$crate::telemetry::StatusText::quotes_a_secret(err) {
             ::tracing::$level!(
                 target: $crate::telemetry::FULL_ERROR,
                 error = full,

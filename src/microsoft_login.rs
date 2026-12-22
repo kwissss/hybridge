@@ -1,9 +1,14 @@
+use std::fmt::Display;
 use std::future::IntoFuture;
 use std::sync::Arc;
 use std::time::Duration;
 
 use azalea::auth::cache::ExpiringValue;
-use azalea::auth::{self, AccessTokenResponse, GetMicrosoftAuthTokenError};
+use azalea::auth::{
+    self, AccessTokenResponse, AuthError, CheckOwnershipError, GetMicrosoftAuthTokenError,
+    GetProfileError, MinecraftAuthError, MinecraftXstsAuthError, RefreshMicrosoftAuthTokenError,
+    XboxLiveAuthError,
+};
 use azalea::prelude::Account;
 use tokio::sync::{Mutex, mpsc, watch};
 use tracing::field::Empty;
@@ -12,7 +17,7 @@ use tracing::{Instrument, Span, info, info_span, warn};
 
 use crate::bridge::Event;
 use crate::store::{DATABASE, Store};
-use crate::telemetry::{self, LOGIN_CODE};
+use crate::telemetry::{self, LOGIN_CODE, NOT_THE_JSON};
 
 // azalea refreshes the Microsoft token only in memory, so the cache needs its own refresh.
 const TOKEN_REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
@@ -102,7 +107,7 @@ async fn log_in(
     })?
     .map_err(|err| LoginError::Failed {
         step,
-        problem: format!("The Minecraft login failed: {err}"),
+        problem: format!("The Minecraft login failed: {}", login_problem(err)),
     })
 }
 
@@ -176,7 +181,8 @@ pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
                     telemetry::log_error!(warn, err, "cannot refresh the cached Microsoft token");
                     ended(Ended::Failed(step));
                     let problem = format!(
-                        "Cannot refresh the cached Microsoft token, so the next start may need a new login: {err}"
+                        "Cannot refresh the cached Microsoft token, so the next start may need a new login: {}",
+                        login_problem(err)
                     );
                     let _ = events.send(Event::Problem(problem)).await;
                 }
@@ -243,10 +249,31 @@ pub(crate) fn auth_token_failed(err: GetMicrosoftAuthTokenError) -> LoginError {
     }
 }
 
+// What an error of azalea's login says. serde_json can quote a part of a token from an answer that
+// it cannot read, so such an error says only that.
+pub(crate) fn login_problem(err: impl Into<AuthError> + Display) -> String {
+    let text = err.to_string();
+    let unreadable = matches!(
+        err.into(),
+        AuthError::GetMicrosoftAuthToken(GetMicrosoftAuthTokenError::Json(_))
+            | AuthError::RefreshMicrosoftAuthToken(RefreshMicrosoftAuthTokenError::Json(_))
+            | AuthError::GetXboxLiveAuth(XboxLiveAuthError::Json(_))
+            | AuthError::GetXboxLiveAuthToken(MinecraftXstsAuthError::Json(_))
+            | AuthError::GetMinecraftAuthToken(MinecraftAuthError::Json(_))
+            | AuthError::CheckOwnership(CheckOwnershipError::Json(_))
+            | AuthError::GetMinecraftProfile(GetProfileError::Json(_))
+    );
+    if unreadable {
+        NOT_THE_JSON.into()
+    } else {
+        text
+    }
+}
+
 fn microsoft_failed(step: &'static str, err: GetMicrosoftAuthTokenError) -> LoginError {
     LoginError::Failed {
         step,
-        problem: format!("The Microsoft login failed: {err}"),
+        problem: format!("The Microsoft login failed: {}", login_problem(err)),
     }
 }
 
@@ -301,9 +328,12 @@ fn token_json(token: &ExpiringValue<AccessTokenResponse>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use azalea::auth::GetMicrosoftAuthTokenError;
+    use azalea::auth::{
+        CheckOwnershipError, GetMicrosoftAuthTokenError, GetProfileError, MinecraftAuthError,
+        MinecraftXstsAuthError, RefreshMicrosoftAuthTokenError, XboxLiveAuthError,
+    };
 
-    use super::{LoginError, auth_token_failed, token_read_failed};
+    use super::{LoginError, auth_token_failed, login_problem, token_read_failed};
 
     #[test]
     fn a_timed_out_wait_for_the_login_means_the_code_expired() {
@@ -324,7 +354,32 @@ mod tests {
         assert_eq!(step, "get_ms_auth_token");
         assert_eq!(
             problem,
-            "The Microsoft login failed: EOF while parsing a value at line 1 column 0"
+            "The Microsoft login failed: the answer is not the expected JSON"
+        );
+    }
+
+    #[test]
+    fn a_login_problem_quotes_no_unreadable_answer() {
+        let unreadable = || serde_json::from_str::<u8>(r#""EwB4SECRET""#).expect_err("a string");
+        let problems = [
+            login_problem(GetMicrosoftAuthTokenError::Json(unreadable())),
+            login_problem(RefreshMicrosoftAuthTokenError::Json(unreadable())),
+            login_problem(XboxLiveAuthError::Json(unreadable())),
+            login_problem(MinecraftXstsAuthError::Json(unreadable())),
+            login_problem(MinecraftAuthError::Json(unreadable())),
+            login_problem(CheckOwnershipError::Json(unreadable())),
+            login_problem(GetProfileError::Json(unreadable())),
+        ];
+        for problem in problems {
+            assert_eq!(problem, "the answer is not the expected JSON");
+        }
+    }
+
+    #[test]
+    fn a_login_problem_keeps_the_text_of_another_error() {
+        assert_eq!(
+            login_problem(XboxLiveAuthError::InvalidExpiryDate("soon".into())),
+            "Invalid expiry date: soon"
         );
     }
 

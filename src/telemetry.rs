@@ -36,7 +36,7 @@ mod root_end;
 #[cfg(test)]
 pub(crate) mod test_spans;
 
-pub(crate) use failure::{FULL_ERROR, StatusText, failed, log_error, warn_failed};
+pub(crate) use failure::{FULL_ERROR, NOT_THE_JSON, StatusText, failed, log_error, warn_failed};
 pub use queued::{Traced, queue_waited, while_queued};
 use root_end::RootEnd;
 

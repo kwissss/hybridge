@@ -96,19 +96,22 @@ where
 #[cfg(test)]
 mod tests {
     use std::error::Error;
+    use std::fmt;
     use std::io::{Read, pipe};
     use std::sync::Arc;
 
+    use azalea::auth::RefreshMicrosoftAuthTokenError;
     use opentelemetry::Context;
     use opentelemetry::trace::TracerProvider;
     use opentelemetry_sdk::trace::{Sampler, SpanData};
     use serde_json::Value;
     use tracing::{info, info_span};
     use tracing_subscriber::EnvFilter;
+    use twilight_gateway::error::ReceiveMessageErrorType;
 
     use crate::microsoft_login::parse_token_cache;
     use crate::telemetry::test_spans::{event_with_an_action, exporter, finished, in_an_action};
-    use crate::telemetry::{HttpRequest, subscriber, warn_failed};
+    use crate::telemetry::{HttpRequest, StatusText, subscriber, warn_failed};
 
     // The JSON lines on stdout and the exported spans of the work.
     fn logged(sampler: Option<Sampler>, work: impl FnOnce()) -> (Vec<Value>, Vec<SpanData>) {
@@ -278,6 +281,46 @@ mod tests {
         assert_eq!(
             failure_lines(|| warn_failed!("the queue is full", "cannot do it")),
             [("the queue is full".into(), true)]
+        );
+    }
+
+    // The Display of twilight's gateway error, which only twilight can make.
+    struct Unreadable(ReceiveMessageErrorType);
+
+    impl fmt::Display for Unreadable {
+        fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            write!(f, "gateway event could not be deserialized: {:?}", self.0)
+        }
+    }
+
+    impl StatusText for Unreadable {
+        fn status_text(&self) -> String {
+            self.0.status_text()
+        }
+
+        fn quotes_a_secret(&self) -> bool {
+            self.0.quotes_a_secret()
+        }
+    }
+
+    // The event can hold the token of an interaction, or a message of a private channel.
+    #[test]
+    fn an_unreadable_gateway_event_is_not_on_stdout() {
+        let event = r#"{"t":"INTERACTION_CREATE","d":{"token":"SECRET"}}"#.into();
+        let err = Unreadable(ReceiveMessageErrorType::Deserializing { event });
+        assert_eq!(
+            failure_lines(|| warn_failed!(err, "cannot do it")),
+            [("a gateway event is not the expected JSON".into(), true)]
+        );
+    }
+
+    #[test]
+    fn an_unreadable_answer_to_a_token_refresh_is_not_on_stdout() {
+        let unreadable = serde_json::from_str::<u8>(r#""EwB4SECRET""#).expect_err("a string");
+        let err = RefreshMicrosoftAuthTokenError::Json(unreadable);
+        assert_eq!(
+            failure_lines(|| warn_failed!(err, "cannot do it")),
+            [("the answer is not the expected JSON".into(), true)]
         );
     }
 
