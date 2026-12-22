@@ -17,7 +17,7 @@ pub(super) fn with_join_roles() -> (Settings, Kept) {
     )
 }
 
-fn added(jobs: &[Action], id: u64) -> bool {
+pub(super) fn added(jobs: &[Action], id: u64) -> bool {
     jobs.iter()
         .any(|job| matches!(job, Action::SyncRoles { add, .. } if add.contains(&role(id))))
 }

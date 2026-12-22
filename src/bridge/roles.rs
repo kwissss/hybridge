@@ -171,7 +171,12 @@ impl Core {
                 }
             }
         }
-        remove.extend(dropped.iter().filter(|role| !add.contains(role)));
+        let leaving = self.removals_with_sync(link.discord);
+        for role in dropped.iter().copied().chain(leaving) {
+            if !add.contains(&role) && !remove.contains(&role) {
+                remove.push(role);
+            }
+        }
         let nickname = self.link_rename(link);
         let reason = sync_reasons::membership(&self.link_name(link), membership, rank.as_ref());
         vec![Action::sync_roles(
@@ -370,6 +375,25 @@ impl Core {
             && before.sync_nicknames() != self.settings.sync_nicknames();
         if !nicknames_only || !dropped.is_empty() {
             actions.extend(self.resync_all(&dropped));
+        }
+        actions
+    }
+
+    // The member of `old` is now linked to another player, and the sync of that link takes the
+    // other synced roles. A removal on its way can still fail, so its role leaves too.
+    pub(super) fn join_roles_leave(&mut self, old: &Link, new: &Link) -> Vec<Action> {
+        let leaving: Vec<NonZeroU64> = (self.settings.join_roles().iter().copied())
+            .filter(|&role| {
+                self.role_sync.given.contains(&(old.uuid, role)) || self.has_join_role(old, role)
+            })
+            .filter(|&role| self.link_gives(new, role) != Some(true))
+            .collect();
+        let mut actions = Vec::new();
+        if (self.waiting_removals).keep_member_roles(old.discord, &leaving, Some(old.uuid)) {
+            actions.push(self.save_waiting_removals());
+        }
+        if self.forget_join_roles(old.uuid) {
+            actions.push(self.save_given_join_roles());
         }
         actions
     }

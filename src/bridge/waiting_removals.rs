@@ -210,6 +210,18 @@ impl Core {
         actions
     }
 
+    // The leaving roles of a linked member that go with the next sync of their link.
+    pub(super) fn removals_with_sync(&self, member: NonZeroU64) -> Vec<NonZeroU64> {
+        if !self.removals_go() {
+            return Vec::new();
+        }
+        (self.waiting_removals.kept.members.iter())
+            .filter(|(of, ..)| *of == member)
+            .flat_map(|(_, roles, _)| roles.iter().copied())
+            .filter(|&role| self.removal_goes(member, role, Try::New))
+            .collect()
+    }
+
     // Before the first role job of a full sync that takes these roles, each linked member gets
     // them as leaving roles of their own, so each answer ends its own.
     pub(super) fn keep_dropped_for_links(&mut self, dropped: &[NonZeroU64]) -> Action {
