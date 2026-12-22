@@ -62,6 +62,11 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("relay.chat_color", "plus"),
         ("hypixel_news.status", "false"),
         ("hypixel_news.skyblock_updates", "false"),
+        ("hypixel_news.new_mayor", "true"),
+        ("hypixel_news.election_opens", "true"),
+        ("hypixel_news.fishing_festival", "true"),
+        ("hypixel_news.spooky_festival", "true"),
+        ("hypixel_news.season_of_jerry", "true"),
     ];
     let mut names: Vec<&str> = rows.iter().map(|(name, _)| *name).collect();
     let mut keys: Vec<&str> = KEYS.iter().map(|key| key.name()).collect();

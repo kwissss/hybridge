@@ -113,10 +113,19 @@ pub(super) static NOTIFICATIONS: Page = Page {
 pub(super) static NEWS: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
+            let events = [
+                core.settings.new_mayor(),
+                core.settings.election_opens(),
+                core.settings.fishing_festival(),
+                core.settings.spooky_festival(),
+                core.settings.season_of_jerry(),
+            ];
             format!(
-                "Hypixel news\nHypixel status {} · SkyBlock updates {}",
+                "Hypixel news\nHypixel status {} · SkyBlock updates {} · {} of {} events on",
                 core.shown(Key::HypixelStatus),
                 core.shown(Key::SkyBlockUpdates),
+                events.iter().filter(|on| **on).count(),
+                events.len(),
             )
         },
         button: EDIT,

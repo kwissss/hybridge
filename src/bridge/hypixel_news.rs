@@ -6,6 +6,8 @@ use serde_json::Value;
 use super::cards::{GREEN, RED, YELLOW, alert};
 use super::discord_text::OutsideText;
 use super::fetch_queue::{ApiResponse, Fetch, Fetched};
+use super::skyblock_election::Election;
+use super::skyblock_events::SkyBlockEvents;
 use super::{Action, Card, Chat, Core, Part};
 
 const READ_INTERVAL: Duration = Duration::from_secs(300);
@@ -19,6 +21,7 @@ pub(super) struct HypixelNews {
     updates: SeenUpdates,
     // Kept across a restart, so a version that came shortly before a start still posts.
     version: Option<String>,
+    pub(super) events: SkyBlockEvents,
 }
 
 // The IDs of the incident updates on the status page at the last read. Unknown until the first
@@ -89,26 +92,30 @@ impl HypixelNews {
             next_read: None,
             updates: SeenUpdates::default(),
             version,
+            events: SkyBlockEvents::default(),
         }
     }
 }
 
 impl Core {
     pub(super) fn news_tick(&mut self, now: Instant) -> Vec<Action> {
+        let mut actions = self.skyblock_events_tick(now);
         // The status setting starts over when it comes back on, as after a restart.
         if !self.settings.hypixel_status() {
             self.news.updates = SeenUpdates::default();
         }
         if self.news.next_read.is_some_and(|at| now < at) {
-            return vec![];
+            return actions;
         }
         self.news.next_read = Some(now + READ_INTERVAL);
-        let mut actions = Vec::new();
         if self.settings.hypixel_status() {
             actions.extend(self.fetch(Fetch::HypixelStatus, now));
         }
         if self.settings.skyblock_updates() {
             actions.extend(self.fetch(Fetch::SkyBlockVersion, now));
+        }
+        if self.settings.new_mayor() || self.settings.election_opens() {
+            actions.extend(self.fetch(Fetch::Election, now));
         }
         actions
     }
@@ -116,13 +123,16 @@ impl Core {
     // The status page and the API are outside the bridge, so a failed read only waits for the
     // next one.
     pub(super) fn news_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
-        let Ok(ApiResponse {
-            status: 200, body, ..
-        }) = fetched.result
-        else {
-            return vec![];
+        let json = match fetched.result {
+            Ok(ApiResponse {
+                status: 200, body, ..
+            }) => serde_json::from_str::<Value>(&body).ok(),
+            _ => None,
         };
-        let Ok(json) = serde_json::from_str::<Value>(&body) else {
+        if fetched.fetch == Fetch::Election {
+            return self.election_read(json.as_ref().and_then(Election::read));
+        }
+        let Some(json) = json else {
             return vec![];
         };
         match fetched.fetch {
@@ -215,7 +225,7 @@ impl Core {
         actions
     }
 
-    fn post_news(&mut self, card: Card) -> Vec<Action> {
+    pub(super) fn post_news(&mut self, card: Card) -> Vec<Action> {
         let Some(channel) = self.settings.guild_channel() else {
             return vec![];
         };
