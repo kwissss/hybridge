@@ -171,3 +171,17 @@ fn the_sign_up_card_shows_the_current_count_once_the_access_comes_back() {
     );
     assert_eq!(edits(core.handle(sign_up_access(true), now)), []);
 }
+
+// The queue can change while the bot has no access, and the access can come back while the bridge
+// is stopped.
+#[test]
+fn the_sign_up_card_is_edited_once_at_the_first_access_after_a_start() {
+    use super::waitlist::{TWO, edited, sign_up_access};
+    let current = || edited(TWO, "2 players are waiting.");
+    let (mut core, now) = connected_core_with(super::offers::queued(&[8, 9]));
+    assert_eq!(edits(core.handle(sign_up_access(true), now)), [current()]);
+    assert_eq!(edits(core.handle(sign_up_access(true), now)), []);
+    let (mut core, now) = connected_core_with(super::offers::queued(&[8, 9]));
+    assert_eq!(edits(core.handle(sign_up_access(false), now)), []);
+    assert_eq!(edits(core.handle(sign_up_access(true), now)), [current()]);
+}

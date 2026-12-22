@@ -263,6 +263,7 @@ impl Core {
         let above = self.bot_reach().synced_roles_out_of_reach();
         let sign_up_reached = self.sign_up_reached();
         self.discord_access.servers.insert(server, access);
+        self.end_group_without_access();
         let commands = &mut self.discord_access.commands;
         if commands.get(&server).is_some_and(|placed| placed.failed) {
             commands.remove(&server);
@@ -274,7 +275,8 @@ impl Core {
         if self.waitlist.sign_up_waits && self.access().known() {
             actions.extend(self.waitlist_moved(now));
         }
-        // The edits of the sign-up card were left out while the bot had no access to it.
+        // The edits of the sign-up card were left out while the bot had no access to it, which can
+        // also be before the last start.
         if !sign_up_reached && self.sign_up_reached() {
             actions.extend(self.sign_up_edit());
         }

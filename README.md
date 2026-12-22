@@ -198,6 +198,8 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
 
+For login notices, `grouped` gathers the notices in one post, and `latest` posts each notice and deletes the member's previous one from the last hour. `on` posts and keeps all of them, and `off` posts none.
+
 Each variable also has a `_FILE` form that reads the value from a file. If a variable is wrong, Hybridge does not start and logs all errors.
 
 ## Operations

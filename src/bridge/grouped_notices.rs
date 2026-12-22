@@ -68,7 +68,7 @@ struct Group {
     // The lines changed before Discord named the message, so it gets an edit then.
     changed: bool,
     // The post passed the outbox, so a post that passes later comes after it.
-    left: bool,
+    sent: bool,
     // The newest message that came to the channel before Discord named the group's.
     newest: Option<NonZeroU64>,
     // It takes no new notice, but the heads and players of its lines can still come.
@@ -142,16 +142,14 @@ impl Core {
                 return actions;
             }
         }
-        for group in groups.iter_mut() {
-            group.ended = true;
-        }
+        self.end_groups();
         let mut group = Group {
             channel,
             tag: PostTag::default(),
             started: now,
             message: None,
             changed: false,
-            left: false,
+            sent: false,
             newest: None,
             ended: false,
             lines: vec![line],
@@ -162,7 +160,7 @@ impl Core {
         };
         let (tag, post) = self.posts.post(Owner::GroupedNotices, post);
         group.tag = tag;
-        groups.push(group);
+        self.grouped_notices.groups.push(group);
         actions.push(post);
         actions
     }
@@ -197,7 +195,7 @@ impl Core {
             if let Some(head) = &head {
                 line.head.clone_from(head);
             }
-            let newest = group
+            let kept = group
                 .lines
                 .iter()
                 .rfind(|line| line.uuid() == Some(uuid))
@@ -205,7 +203,7 @@ impl Core {
             let before = group.lines.len();
             group
                 .lines
-                .retain(|line| line.uuid() != Some(uuid) || Some(line.number) == newest);
+                .retain(|line| line.uuid() != Some(uuid) || Some(line.number) == kept);
             if head.is_some() || group.lines.len() < before {
                 actions.extend(group.edit());
             }
@@ -285,23 +283,33 @@ impl Core {
             if let Action::Post { tag, .. } = action
                 && let Some(group) = groups.iter_mut().find(|group| group.tag == *tag)
             {
-                group.left = true;
+                group.sent = true;
                 continue;
             }
             let Some(Place::Channel(channel)) = action.place() else {
                 continue;
             };
             for group in groups.iter_mut() {
-                group.ended |= group.left && group.channel == channel;
+                group.ended |= group.sent && group.channel == channel;
             }
         }
     }
 
-    // While the gateway is down, and after a connection that Discord did not resume, the bridge
-    // misses messages, so it cannot tell whether a group is still the newest.
+    // While the gateway is down, after a connection that Discord did not resume, and while the bot
+    // is not on the server, the bridge misses messages, so it cannot tell whether a group is still
+    // the newest.
     pub(super) fn end_groups(&mut self) {
         for group in &mut self.grouped_notices.groups {
             group.ended = true;
+        }
+    }
+
+    // Discord sends no message of a channel that the bot cannot view. Only the newest group can
+    // still take a notice.
+    pub(super) fn end_group_without_access(&mut self) {
+        let newest = self.grouped_notices.groups.last();
+        if newest.is_some_and(|group| !self.access().can_post(group.channel)) {
+            self.end_groups();
         }
     }
 
