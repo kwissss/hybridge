@@ -27,6 +27,10 @@ use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::config::Otlp;
 
+mod root_end;
+
+use root_end::RootEnd;
+
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
 pub(crate) const SECONDS: [f64; 14] = [
     0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0,
@@ -132,6 +136,7 @@ fn not_a_login_secret(metadata: &Metadata) -> bool {
 fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Layer<S> {
     tracing_opentelemetry::layer()
         .with_tracer(tracer)
+        .and_then(RootEnd)
         .with_filter(filter_fn(|metadata| {
             not_the_exporter(metadata)
                 && own_span_or_event(metadata)
