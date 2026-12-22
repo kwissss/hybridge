@@ -32,7 +32,7 @@ use crate::config::Otlp;
 mod json_logs;
 mod root_end;
 
-use root_end::RootEnd;
+use root_end::{RootEnd, mark_root};
 
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
 pub(crate) const SECONDS: [f64; 14] = [
@@ -338,12 +338,15 @@ pub enum Outcome {
 
 // tracing-opentelemetry sets a span's error status only for an ERROR event, and a final failure
 // logs at warn. A retried or expected failure, such as a refused nickname, leaves the status.
+// The root span of the trace, such as the event's, takes the same status.
 pub fn failed(err: impl std::fmt::Display) {
-    Span::current().set_status(Status::error(err.to_string()));
+    let status = Status::error(err.to_string());
+    Span::current().set_status(status.clone());
+    mark_root(status);
 }
 
-// A final failure: a warning, and the error status on the current span. A macro, so the warning
-// keeps the caller's module as its target.
+// A final failure: a warning, and the error status on the current span and the root. A macro, so
+// the warning keeps the caller's module as its target.
 macro_rules! warn_failed {
     ($err:expr, $($rest:tt)+) => {{
         let err = &$err;
