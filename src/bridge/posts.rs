@@ -89,7 +89,7 @@ impl Core {
         let Some(waiting) = self.posts.waiting.remove(&tag) else {
             return vec![];
         };
-        match (waiting, message) {
+        let mut actions = match (waiting, message) {
             (Waiting::Ended(card), Some(message)) => vec![Action::EditMessage {
                 message,
                 card,
@@ -117,7 +117,9 @@ impl Core {
             (Waiting::Owner(Owner::BlankMark(post)), message) => {
                 self.blank_mark_posted(post, message, now)
             }
-        }
+        };
+        actions.extend(self.tagged_blank_mark_posted(tag, message, now));
+        actions
     }
 
     // Only a chat post goes through a webhook, which Discord can refuse.

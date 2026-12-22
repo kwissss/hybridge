@@ -202,14 +202,13 @@ impl Core {
         }
         if let Some(emoji) = listed.heads.get_mut(&uuid) {
             emoji.used = Some(now);
-            if listed.uploading.contains(&uuid) {
-                return Ready::Waiting;
-            }
             let name = emoji_name(uuid, emoji.name);
             let head = Ready::Head(format!("<:{name}:{}>", emoji.id));
-            if wall
-                .duration_since(emoji.checked)
-                .is_ok_and(|age| age < FRESH)
+            // The old head shows while its check runs, so no post waits for the check.
+            if listed.uploading.contains(&uuid)
+                || wall
+                    .duration_since(emoji.checked)
+                    .is_ok_and(|age| age < FRESH)
             {
                 return head;
             }
@@ -239,7 +238,7 @@ impl Core {
                 replaces,
                 current_art,
             });
-            return Ready::Waiting;
+            return head;
         }
         if listed.failed.contains(&uuid) {
             return Ready::Without;

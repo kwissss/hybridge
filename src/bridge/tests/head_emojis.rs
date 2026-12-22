@@ -310,22 +310,22 @@ fn a_notice_goes_without_the_head_when_mojang_takes_5_seconds() {
 }
 
 // Steve's head emoji was made a day before the wall clock, so the bridge downloads his face
-// again, and the notice waits for the answer. The new face goes up under the other name before
-// the old emoji goes.
+// again, and the notice shows the old head. The new face goes up under the other name before the
+// old emoji goes.
 #[test]
 fn a_head_emoji_older_than_4_hours_gets_the_new_face_before_the_old_one_goes() {
     let (mut core, now) = heads_core(&[(STEVE.as_str(), DAY_OLD)]);
     assert_eq!(
         handle(&mut core, joined("Steve"), now),
-        [upload_again(STEVE_SECOND, None, None)]
+        [
+            upload_again(STEVE_SECOND, None, None),
+            joined_card(&head(STEVE, DAY_OLD), "Steve"),
+        ]
     );
     let later = now + Duration::from_millis(300);
     assert_eq!(
         handle(&mut core, uploaded(STEVE, Some(UPLOADED)), later),
-        [
-            joined_card(&named_head(STEVE_SECOND, UPLOADED), "Steve"),
-            delete(DAY_OLD),
-        ]
+        [delete(DAY_OLD)]
     );
     assert_eq!(
         handle(&mut core, joined("Steve"), later),
@@ -345,7 +345,10 @@ fn a_head_emoji_is_checked_once_it_is_4_hours_old() {
     let old = now + Duration::from_secs(14_398);
     assert_eq!(
         handle(&mut core, joined("Steve"), old),
-        [upload_again(STEVE_SECOND, None, None)]
+        [
+            upload_again(STEVE_SECOND, None, None),
+            joined_card(&head(STEVE, 77), "Steve"),
+        ]
     );
 }
 
@@ -361,12 +364,12 @@ fn a_face_that_is_the_same_keeps_its_emoji_for_another_4_hours() {
     let (mut core, now) = heads_core_with(&[(STEVE.as_str(), DAY_OLD)], vec![art]);
     assert_eq!(
         handle(&mut core, joined("Steve"), now),
-        [upload_again(STEVE_SECOND, None, Some(OLD_ART))]
+        [
+            upload_again(STEVE_SECOND, None, Some(OLD_ART)),
+            joined_card(&head(STEVE, DAY_OLD), "Steve"),
+        ]
     );
-    assert_eq!(
-        handle(&mut core, checked(STEVE, HeadUpload::Same), now),
-        [joined_card(&head(STEVE, DAY_OLD), "Steve")]
-    );
+    assert_eq!(handle(&mut core, checked(STEVE, HeadUpload::Same), now), []);
     let before = now + Duration::from_secs(14_399);
     assert_eq!(
         handle(&mut core, joined("Steve"), before),
@@ -378,7 +381,10 @@ fn a_face_that_is_the_same_keeps_its_emoji_for_another_4_hours() {
             joined("Steve"),
             now + Duration::from_secs(14_400)
         ),
-        [upload_again(STEVE_SECOND, None, Some(OLD_ART))]
+        [
+            upload_again(STEVE_SECOND, None, Some(OLD_ART)),
+            joined_card(&head(STEVE, DAY_OLD), "Steve"),
+        ]
     );
 }
 
@@ -434,22 +440,24 @@ fn the_art_and_the_time_of_a_check_are_kept() {
 }
 
 // Alex's new face needs a place of its own while his old emoji stays, so Bob's head makes room.
-// Steve's notice waits behind Alex's, and his head takes the place of Alex's old emoji.
+// Steve's head then takes the place of Alex's old emoji.
 #[test]
 fn at_the_limit_a_head_that_is_checked_takes_the_place_of_another_head() {
     let (mut core, now) = at_the_limit(&[(ALEX.as_str(), DAY_OLD), (BOB.as_str(), 2)]);
     let alex_second = "qhugqhugqhugqhugqhugqhugqhugqhug";
     assert_eq!(
         handle(&mut core, joined("Alex"), now),
-        [Action::UploadHeadEmoji {
-            uuid: ALEX,
-            name: alex_second.into(),
-            replaces: Some(emoji_id(2)),
-            current_art: None,
-        }]
+        [
+            Action::UploadHeadEmoji {
+                uuid: ALEX,
+                name: alex_second.into(),
+                replaces: Some(emoji_id(2)),
+                current_art: None,
+            },
+            joined_card(&head(ALEX, DAY_OLD), "Alex"),
+        ]
     );
     let later = now + Duration::from_secs(1);
-    assert_eq!(handle(&mut core, joined("Steve"), later), []);
     let alex = Event::HeadEmojiUploaded {
         uuid: ALEX,
         upload: HeadUpload::Uploaded {
@@ -457,13 +465,10 @@ fn at_the_limit_a_head_that_is_checked_takes_the_place_of_another_head() {
             art: ART.into(),
         },
     };
+    assert_eq!(handle(&mut core, alex, later), [delete(DAY_OLD)]);
     assert_eq!(
-        handle(&mut core, alex, later),
-        [
-            joined_card(&named_head(alex_second, UPLOADED), "Alex"),
-            upload(STEVE, None),
-            delete(DAY_OLD),
-        ]
+        handle(&mut core, joined("Steve"), later),
+        [upload(STEVE, None)]
     );
 }
 
@@ -485,10 +490,7 @@ fn at_the_limit_a_check_that_finds_the_same_face_keeps_the_other_heads() {
 fn after_a_failed_check_the_player_keeps_the_old_head() {
     let (mut core, now) = heads_core(&[(STEVE.as_str(), DAY_OLD)]);
     handle(&mut core, joined("Steve"), now);
-    assert_eq!(
-        handle(&mut core, uploaded(STEVE, None), now),
-        [joined_card(&head(STEVE, DAY_OLD), "Steve")]
-    );
+    assert_eq!(handle(&mut core, uploaded(STEVE, None), now), []);
     assert_eq!(
         handle(&mut core, joined("Steve"), now),
         [joined_card(&head(STEVE, DAY_OLD), "Steve")]
@@ -509,5 +511,20 @@ fn of_two_head_emojis_of_a_player_the_older_one_goes_at_the_start() {
     assert_eq!(
         handle(&mut core, joined("Steve"), now),
         [joined_card(&named_head(STEVE_SECOND, 78), "Steve")]
+    );
+}
+
+// Steve's head emoji is a day old, so his face downloads again, and no post waits for it.
+#[test]
+fn a_post_during_the_check_of_an_old_head_shows_the_old_head_at_once() {
+    let (mut core, now) = heads_core(&[(STEVE.as_str(), DAY_OLD)]);
+    let old = joined_card(&head(STEVE, DAY_OLD), "Steve");
+    assert_eq!(
+        handle(&mut core, joined("Steve"), now),
+        [upload_again(STEVE_SECOND, None, None), old]
+    );
+    assert_eq!(
+        handle(&mut core, joined("Steve"), now),
+        [joined_card(&head(STEVE, DAY_OLD), "Steve")]
     );
 }

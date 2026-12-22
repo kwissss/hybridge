@@ -82,6 +82,7 @@ impl Core {
         match notice.message {
             Some(message) => {
                 state.notices.remove(&previous);
+                self.forget_blank_mark(previous, message);
                 vec![Action::DeleteMessage { message }]
             }
             None => {
@@ -103,6 +104,7 @@ impl Core {
         match message {
             Some(message) if notice.replaced => {
                 notices.remove(&tag);
+                self.forget_blank_mark(tag, message);
                 vec![Action::DeleteMessage { message }]
             }
             Some(message) => {
