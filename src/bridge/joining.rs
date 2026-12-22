@@ -208,7 +208,9 @@ impl Core {
         if !self.bans.kicking.insert(ban.uuid) {
             return None;
         }
-        let line = self.guild_line(&KICK, player, &ban.reason);
+        // The filtered words and the player's name can change after the ban, and the kick must
+        // still go out.
+        let line = in_game::cut_line(self.guild_line(&KICK, player, &ban.reason));
         let kick = OwnAudited {
             definition: &KICK,
             titles: (KICK.title, "Member kicked"),
