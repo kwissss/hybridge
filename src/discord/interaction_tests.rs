@@ -1,10 +1,13 @@
 use std::num::NonZeroU64;
 
 use serde_json::{Value, json};
+use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_model::application::interaction::Interaction as DiscordInteraction;
+use twilight_model::gateway::payload::incoming::{GuildCreate, Ready};
+use twilight_model::id::Id;
 
-use super::{press, slash_command};
-use crate::bridge::{DiscordUser, Interaction, MessageRef, Press, PressKind, SlashCommand};
+use super::{panel, press, slash_command};
+use crate::bridge::{DiscordUser, Event, Interaction, MessageRef, Press, PressKind, SlashCommand};
 
 const SERVER: u64 = 800;
 const CHANNEL: u64 = 42;
@@ -227,4 +230,130 @@ fn a_sent_form_gives_the_typed_texts_in_order() {
 fn a_slash_command_is_no_press() {
     let command = slash(json!([]), Some(("Ali", "0")));
     assert_eq!(press(&command), None);
+}
+
+// The bot's user ID.
+const BOT: u64 = 1;
+
+fn server_created(server: u64) -> GuildCreate {
+    let value = json!({
+        "id": server.to_string(),
+        "name": "Lunar Foxes",
+        "owner_id": "7",
+        "afk_channel_id": null,
+        "afk_timeout": 300,
+        "application_id": null,
+        "banner": null,
+        "channels": [{ "id": CHANNEL.to_string(), "type": 0, "name": "bridge", "permission_overwrites": [] }],
+        "default_message_notifications": 0,
+        "description": null,
+        "discovery_splash": null,
+        "emojis": [],
+        "explicit_content_filter": 0,
+        "features": [],
+        "icon": null,
+        "joined_at": "2024-01-01T00:00:00.000000+00:00",
+        "large": false,
+        "member_count": 1,
+        "members": [{
+            "user": user(BOT, None),
+            "roles": [],
+            "joined_at": "2024-01-01T00:00:00.000000+00:00",
+            "deaf": false,
+            "mute": false,
+            "flags": 0,
+        }],
+        "mfa_level": 0,
+        "nsfw_level": 0,
+        "preferred_locale": "en-US",
+        "premium_progress_bar_enabled": false,
+        "premium_tier": 0,
+        "presences": [],
+        "roles": [{
+            "id": server.to_string(),
+            "name": "@everyone",
+            "color": 0,
+            "colors": { "primary_color": 0, "secondary_color": null, "tertiary_color": null },
+            "hoist": false,
+            "managed": false,
+            "mentionable": false,
+            "permissions": "3072",
+            "position": 0,
+            "flags": 0,
+        }],
+        "rules_channel_id": null,
+        "splash": null,
+        "stage_instances": [],
+        "stickers": [],
+        "system_channel_flags": 0,
+        "system_channel_id": null,
+        "threads": [],
+        "unavailable": false,
+        "vanity_url_code": null,
+        "verification_level": 0,
+        "voice_states": [],
+    });
+    GuildCreate::Available(serde_json::from_value(value).expect("a gateway server"))
+}
+
+// A new gateway connection of a bot that is in these servers.
+fn ready(servers: &[u64]) -> Ready {
+    let servers: Vec<_> = (servers.iter())
+        .map(|server| json!({ "id": server.to_string(), "unavailable": true }))
+        .collect();
+    serde_json::from_value(json!({
+        "application": { "id": "1", "flags": 0 },
+        "guilds": servers,
+        "resume_gateway_url": "wss://gateway.discord.gg",
+        "session_id": "session-1",
+        "user": {
+            "id": BOT.to_string(),
+            "username": "hybridge",
+            "discriminator": "0",
+            "avatar": null,
+            "bot": true,
+            "mfa_enabled": false,
+        },
+        "v": 10,
+    }))
+    .expect("a gateway ready")
+}
+
+fn connected(cache: &DefaultInMemoryCache, servers: &[u64]) {
+    let ready = ready(servers);
+    cache.update(&ready);
+    panel::forget_missing_servers(cache, &ready);
+}
+
+// The channels in the access that a press on SERVER sends ahead.
+fn channels_at_a_press(cache: &DefaultInMemoryCache) -> Option<Vec<NonZeroU64>> {
+    let data = json!({ "custom_id": "confirm:600", "component_type": 2 });
+    let pressed = interaction(3, data, Some(("Ali", "0")));
+    match panel::access_event(&pressed, cache, Some(Id::new(BOT)))? {
+        Event::BotAccess { server, access } => {
+            assert_eq!(server, id(SERVER));
+            Some(access.channels.into_keys().collect())
+        }
+        other => panic!("no access: {other:?}"),
+    }
+}
+
+#[test]
+fn a_press_sends_the_access_only_of_a_server_that_the_cache_holds_in_full() {
+    let cache = DefaultInMemoryCache::builder()
+        .resource_types(panel::CACHED)
+        .build();
+    let known = Some(vec![id(CHANNEL)]);
+    connected(&cache, &[SERVER]);
+    assert_eq!(channels_at_a_press(&cache), None, "before its channels");
+    cache.update(&server_created(SERVER));
+    assert_eq!(channels_at_a_press(&cache), known);
+    connected(&cache, &[SERVER]);
+    assert_eq!(channels_at_a_press(&cache), None, "unavailable");
+    cache.update(&server_created(SERVER));
+    assert_eq!(channels_at_a_press(&cache), known, "available again");
+    connected(&cache, &[900]);
+    assert_eq!(channels_at_a_press(&cache), None, "not listed");
+    cache.update(&server_created(SERVER));
+    assert_eq!(channels_at_a_press(&cache), known, "joined after Ready");
 }
