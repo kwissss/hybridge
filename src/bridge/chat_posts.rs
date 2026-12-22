@@ -354,10 +354,8 @@ impl Core {
                      page of /config."
                 ),
                 WebhookRefusal::ChannelFull => format!(
-                    "<#{channel}> has as many webhooks as Discord allows, so Hybridge can't post \
-                     chat lines as the player there and posts them as {instead} for now. Delete a \
-                     webhook in that channel and wait up to an hour, or pick another chat look on \
-                     the Chat look page of /config."
+                    "<#{channel}> has no room for another webhook, so chat lines show there as \
+                     {instead} for now. Delete a webhook in that channel, then wait up to an hour."
                 ),
             };
             actions.push(Action::alert(AlertKind::WebhookRefused, alert(text, RED)));

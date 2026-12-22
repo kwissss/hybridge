@@ -305,7 +305,7 @@ fn without_manage_webhooks_posts_as_the_player_go_as_embeds_until_the_bot_gets_i
     );
 }
 
-const WEBHOOKS_FULL: &str = "<#42> has as many webhooks as Discord allows, so Hybridge can't post chat lines as the player there and posts them as embeds for now. Delete a webhook in that channel and wait up to an hour, or pick another chat look on the Chat look page of /config.";
+const WEBHOOKS_FULL: &str = "<#42> has no room for another webhook, so chat lines show there as embeds for now. Delete a webhook in that channel, then wait up to an hour.";
 
 fn posted_as_steve(text: &str) -> Action {
     untagged_post(Post::Chat(ChatPost {
