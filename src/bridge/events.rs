@@ -299,8 +299,7 @@ pub struct DiscordMessage {
     // The text, stickers, attachments, and names are those of a message from elsewhere.
     pub forwarded: bool,
     pub reply_to: Option<Reply>,
-    // The names of the stickers.
-    pub stickers: Vec<String>,
+    pub sticker_names: Vec<String>,
     pub attachments: Vec<Attachment>,
     pub names: MentionNames,
     // The Discord server, for a link to the message.

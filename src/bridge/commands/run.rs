@@ -225,7 +225,7 @@ impl Core {
                 content,
                 forwarded: false,
                 reply_to: None,
-                stickers: Vec::new(),
+                sticker_names: Vec::new(),
                 attachments: Vec::new(),
                 names: MentionNames::default(),
                 server: None,

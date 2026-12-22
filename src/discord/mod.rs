@@ -238,7 +238,7 @@ pub(super) fn discord_message(
 ) -> DiscordMessage {
     // Discord leaves a forward's own content empty and sends one snapshot with it.
     let snapshot = (message.content.is_empty())
-        .then(|| message.message_snapshots.pop())
+        .then(|| message.message_snapshots.into_iter().next())
         .flatten();
     let forwarded = snapshot.is_some();
     if let Some(snapshot) = snapshot {
@@ -320,7 +320,7 @@ pub(super) fn discord_message(
         content: message.content,
         forwarded,
         reply_to,
-        stickers: message
+        sticker_names: message
             .sticker_items
             .into_iter()
             .map(|sticker| sticker.name)

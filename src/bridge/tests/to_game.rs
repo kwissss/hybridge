@@ -60,6 +60,16 @@ fn timestamps_and_command_mentions_become_readable() {
         ),
         ("timestamp without a number", "<t:soon:R>", "<t:soon:R>"),
         (
+            "last timestamp with a year of four digits",
+            "<t:253402300799>",
+            "9999-12-31 23:59 UTC",
+        ),
+        (
+            "first timestamp after the year 9999",
+            "<t:253402300800>",
+            "<t:253,402,300,800>",
+        ),
+        (
             "timestamp past every calendar",
             "<t:18446744073709551615>",
             "<t:18,446,744,073,709,551,615>",
@@ -145,7 +155,7 @@ fn stickers_show_their_names() {
         let (mut core, now) =
             connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
-            stickers: stickers.into_iter().map(String::from).collect(),
+            sticker_names: stickers.into_iter().map(String::from).collect(),
             ..message(content)
         }));
         assert_eq!(core.handle(event, now), [gc(expected)], "{name}");
@@ -171,7 +181,7 @@ fn forwarded_messages_start_with_a_mark() {
         (
             "sticker without text",
             DiscordMessage {
-                stickers: vec!["Wave".into()],
+                sticker_names: vec!["Wave".into()],
                 ..message("")
             },
             "Alice: [forwarded] [sticker: Wave]",
@@ -190,6 +200,37 @@ fn forwarded_messages_start_with_a_mark() {
             ..message
         }));
         assert_eq!(core.handle(event, now), [gc(expected)], "{name}");
+    }
+}
+
+#[test]
+fn filtered_words_are_censored_in_forwarded_text_and_sticker_names() {
+    let cases = [
+        (
+            "forwarded text",
+            DiscordMessage {
+                forwarded: true,
+                ..message("a bad raid")
+            },
+            "Alice: [forwarded] a [censored] raid",
+        ),
+        (
+            "sticker name",
+            DiscordMessage {
+                sticker_names: vec!["Bad Cat".into()],
+                ..message("look")
+            },
+            "Alice: look [sticker: [censored] Cat]",
+        ),
+    ];
+    for (name, message, expected) in cases {
+        let (mut core, now) =
+            connected_core_with(settings().with_filtered_words(vec!["bad".into()]));
+        assert_eq!(
+            core.handle(Event::DiscordMessage(Box::new(message)), now),
+            [censored(1000, "🤐"), gc(expected)],
+            "{name}"
+        );
     }
 }
 

@@ -42,7 +42,7 @@ pub(super) fn date(time: SystemTime) -> (u64, u64, u64) {
 }
 
 // The date, hour, and minute, such as 2026-12-24 18:00 UTC.
-pub(super) fn minute(time: SystemTime) -> String {
+pub(super) fn date_and_time(time: SystemTime) -> String {
     let (year, month, day) = date(time);
     let minutes = unix(time) % DAY / 60;
     let (hour, minute) = (minutes / 60, minutes % 60);

@@ -2,6 +2,7 @@ use super::auto_links::{MOJANG_STEVE, link};
 use super::members_page::officer_opens;
 use super::members_page::{feed, list_of, listed};
 use super::panel::{member_press, panel_of, text};
+use super::player_directory::MOJANG_BOB;
 use super::*;
 
 const MEMBER: u64 = 7;
@@ -337,8 +338,7 @@ fn members_named(names: &[&str]) -> Vec<Event> {
 }
 
 fn mojang_names_bob() -> Event {
-    let bob = r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#;
-    fetched(Fetch::UuidOfName("bob".into()), bob)
+    fetched(Fetch::UuidOfName("bob".into()), MOJANG_BOB)
 }
 
 fn mojang_fails(name: &str) -> Event {
@@ -350,7 +350,7 @@ enum Step {
     List(&'static [&'static str]),
     // The bridge account connects again, until the read of the member list goes out.
     Reconnect,
-    Event(Event),
+    On(Event),
 }
 
 fn reconnect(core: &mut Core, now: &mut Instant) -> Vec<Action> {
@@ -375,7 +375,7 @@ fn reconnect(core: &mut Core, now: &mut Instant) -> Vec<Action> {
 // that it shows.
 #[test]
 fn a_linked_member_who_left_loses_the_roles_however_the_wait_for_a_listed_name_ends() {
-    use Step::{Event as On, List, Reconnect};
+    use Step::{List, On, Reconnect};
     let cases = [
         (
             "Mojang knows no player with the name",

@@ -73,28 +73,38 @@ fn a_message_names_no_channel_of_another_server() {
     );
 }
 
-// A forward in the shape that the gateway sends: its own content is empty, and the snapshot
-// holds the message.
-fn forward(snapshot: Value) -> Message {
+// A cache that keeps what the bot's cache keeps.
+fn empty_cache() -> DefaultInMemoryCache {
+    DefaultInMemoryCache::builder()
+        .resource_types(panel::CACHED)
+        .build()
+}
+
+// A forward in the shape that the gateway sends: its own content is empty, and the snapshots
+// hold the message.
+fn forward(snapshots: &[Value]) -> Message {
     let mut value = serde_json::to_value(message("")).expect("a message as JSON");
     value["message_reference"] =
         json!({ "type": 1, "channel_id": "43", "message_id": "400", "guild_id": "900" });
-    let mut fields = json!({
-        "type": 0,
-        "content": "",
-        "embeds": [],
-        "attachments": [],
-        "timestamp": "2026-12-20T00:00:00.000000+00:00",
-        "edited_timestamp": null,
-        "flags": 0,
-        "mentions": [],
-        "mention_roles": [],
-        "components": [],
+    let filled = snapshots.iter().map(|snapshot| {
+        let mut fields = json!({
+            "type": 0,
+            "content": "",
+            "embeds": [],
+            "attachments": [],
+            "timestamp": "2026-12-20T00:00:00.000000+00:00",
+            "edited_timestamp": null,
+            "flags": 0,
+            "mentions": [],
+            "mention_roles": [],
+            "components": [],
+        });
+        for (field, content) in snapshot.as_object().expect("the fields of a snapshot") {
+            fields[field] = content.clone();
+        }
+        json!({ "message": fields })
     });
-    for (field, content) in snapshot.as_object().expect("the fields of a snapshot") {
-        fields[field] = content.clone();
-    }
-    value["message_snapshots"] = json!([{ "message": fields }]);
+    value["message_snapshots"] = filled.collect();
     serde_json::from_value(value).expect("a gateway message")
 }
 
@@ -116,9 +126,7 @@ fn role(id: u64, name: &str) -> Role {
 
 #[test]
 fn a_forward_holds_the_message_that_it_forwards() {
-    let cache = DefaultInMemoryCache::builder()
-        .resource_types(panel::CACHED)
-        .build();
+    let cache = empty_cache();
     cache.update(&ChannelCreate(channel(43, SERVER, "general")));
     for (server, id, name) in [(SERVER, 60, "Raiders"), (900, 61, "Secret")] {
         cache.update(&RoleCreate {
@@ -127,7 +135,7 @@ fn a_forward_holds_the_message_that_it_forwards() {
         });
     }
     let received = discord_message(
-        forward(json!({
+        forward(&[json!({
             "content": "<@8> <@&60> <@&61> raid in <#43>",
             "attachments": [{
                 "id": "300",
@@ -146,7 +154,7 @@ fn a_forward_holds_the_message_that_it_forwards() {
                 "public_flags": 0,
             }],
             "mention_roles": ["60", "61"],
-        })),
+        })]),
         &cache,
         None,
     );
@@ -159,7 +167,7 @@ fn a_forward_holds_the_message_that_it_forwards() {
             content_type: Some("image/png".into()),
         }]
     );
-    assert_eq!(received.stickers, ["Wave"]);
+    assert_eq!(received.sticker_names, ["Wave"]);
     assert_eq!(
         received.names,
         MentionNames {
@@ -171,15 +179,25 @@ fn a_forward_holds_the_message_that_it_forwards() {
 }
 
 #[test]
+fn a_forward_with_two_snapshots_holds_the_first() {
+    let cache = empty_cache();
+    let snapshots = [
+        json!({ "content": "first" }),
+        json!({ "content": "second" }),
+    ];
+    let received = discord_message(forward(&snapshots), &cache, None);
+    assert!(received.forwarded);
+    assert_eq!(received.content, "first");
+}
+
+#[test]
 fn a_message_holds_the_names_of_its_stickers() {
-    let cache = DefaultInMemoryCache::builder()
-        .resource_types(panel::CACHED)
-        .build();
+    let cache = empty_cache();
     let mut value = serde_json::to_value(message("look")).expect("a message as JSON");
     value["sticker_items"] = json!([{ "id": "200", "name": "Wave", "format_type": 1 }]);
     let sticker = serde_json::from_value(value).expect("a gateway message");
     let received = discord_message(sticker, &cache, None);
-    assert_eq!(received.stickers, ["Wave"]);
+    assert_eq!(received.sticker_names, ["Wave"]);
     assert_eq!(received.content, "look");
     assert!(!received.forwarded);
 }
