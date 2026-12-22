@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 
-use super::link_suggestions::ServerMemberRead;
+use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
     Link, LostMessage, Mark, MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
@@ -119,9 +119,9 @@ pub enum Event {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum MemberSearch {
-    Member(NonZeroU64),
+    Member(ServerMember),
     NoMember,
     // Discord did not answer, so the search says nothing about the member.
     Failed,
