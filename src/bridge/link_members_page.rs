@@ -180,7 +180,7 @@ impl Core {
                 "-# Reading the server members from Discord…".into(),
             )),
             Some(ServerMemberRead::NoIntent) => {
-                let quote = parts.problem_quote(&notice(
+                let quote = parts.mark_problem_and_quote(&notice(
                     &self.mark(Mark::Warning),
                     "Suggestions are off",
                     "until the bot has the Server Members intent. Turn it on under Bot in the \

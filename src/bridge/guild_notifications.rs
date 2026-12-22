@@ -128,7 +128,14 @@ impl Core {
         });
         let text = &line.text;
         let listed = found.as_ref().map_err(|unknown| unknown.missing);
-        actions.extend(self.member_list_notification(kind, text, &line.player, listed, now));
+        actions.extend(self.member_list_notification(
+            kind,
+            text,
+            &line.player,
+            listed,
+            line.now,
+            now,
+        ));
         actions.extend(self.mute_notification(kind, text, player, line.now, now));
         actions.extend(self.seen_notification(kind, player, line.at));
         let kick = line
