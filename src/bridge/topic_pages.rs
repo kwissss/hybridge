@@ -132,14 +132,9 @@ impl Core {
     }
 
     // The page's mark, then the text, as each section that opens the page and each topic page's
-    // heading start. A topic page's mark stands apart by an en space.
+    // heading start.
     pub(super) fn with_page_mark(&self, area: Area, text: &str) -> String {
-        let space = if area.parent() == Area::Overview {
-            '\u{2002}'
-        } else {
-            ' '
-        };
-        format!("{}{space}{text}", self.mark(area.page().mark))
+        format!("{}\u{2002}{text}", self.mark(area.page().mark))
     }
 
     pub(super) fn page_heading(&self, area: Area, title: &str) -> String {
@@ -184,7 +179,7 @@ impl Core {
             )),
             Block::Divider { big: false },
             Block::Text(format!(
-                "{} API key: **{}**\n-# Set it with `HYBRIDGE__HYPIXEL__API_KEY` on the host, then restart. It never goes through Discord.",
+                "{}\u{2002}API key: **{}**\n-# Set it with `HYBRIDGE__HYPIXEL__API_KEY` on the host, then restart. It never goes through Discord.",
                 self.mark(Mark::PageHypixel),
                 self.key_status()
             )),
