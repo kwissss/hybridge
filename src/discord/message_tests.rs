@@ -3,9 +3,12 @@ use std::collections::HashMap;
 use serde_json::{Value, json};
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_model::channel::{Channel, Message};
-use twilight_model::gateway::payload::incoming::ChannelCreate;
+use twilight_model::gateway::payload::incoming::{ChannelCreate, RoleCreate};
+use twilight_model::guild::Role;
+use twilight_model::id::Id;
 
 use super::{discord_message, panel};
+use crate::bridge::{Attachment, MentionNames};
 
 const SERVER: u64 = 800;
 
@@ -68,4 +71,115 @@ fn a_message_names_no_channel_of_another_server() {
         received.names.channels,
         HashMap::from([(43, "general".to_string())])
     );
+}
+
+// A forward in the shape that the gateway sends: its own content is empty, and the snapshot
+// holds the message.
+fn forward(snapshot: Value) -> Message {
+    let mut value = serde_json::to_value(message("")).expect("a message as JSON");
+    value["message_reference"] =
+        json!({ "type": 1, "channel_id": "43", "message_id": "400", "guild_id": "900" });
+    let mut fields = json!({
+        "type": 0,
+        "content": "",
+        "embeds": [],
+        "attachments": [],
+        "timestamp": "2026-12-20T00:00:00.000000+00:00",
+        "edited_timestamp": null,
+        "flags": 0,
+        "mentions": [],
+        "mention_roles": [],
+        "components": [],
+    });
+    for (field, content) in snapshot.as_object().expect("the fields of a snapshot") {
+        fields[field] = content.clone();
+    }
+    value["message_snapshots"] = json!([{ "message": fields }]);
+    serde_json::from_value(value).expect("a gateway message")
+}
+
+fn role(id: u64, name: &str) -> Role {
+    serde_json::from_value(json!({
+        "id": id.to_string(),
+        "name": name,
+        "color": 0,
+        "colors": { "primary_color": 0, "secondary_color": null, "tertiary_color": null },
+        "hoist": false,
+        "managed": false,
+        "mentionable": true,
+        "permissions": "0",
+        "position": 1,
+        "flags": 0,
+    }))
+    .expect("a gateway role")
+}
+
+#[test]
+fn a_forward_holds_the_message_that_it_forwards() {
+    let cache = DefaultInMemoryCache::builder()
+        .resource_types(panel::CACHED)
+        .build();
+    cache.update(&ChannelCreate(channel(43, SERVER, "general")));
+    for (server, id, name) in [(SERVER, 60, "Raiders"), (900, 61, "Secret")] {
+        cache.update(&RoleCreate {
+            guild_id: Id::new(server),
+            role: role(id, name),
+        });
+    }
+    let received = discord_message(
+        forward(json!({
+            "content": "<@8> <@&60> <@&61> raid in <#43>",
+            "attachments": [{
+                "id": "300",
+                "filename": "cat.png",
+                "size": 1000,
+                "url": "https://cdn.discordapp.com/attachments/1/2/cat.png",
+                "proxy_url": "https://media.discordapp.net/attachments/1/2/cat.png",
+                "content_type": "image/png",
+            }],
+            "sticker_items": [{ "id": "200", "name": "Wave", "format_type": 1 }],
+            "mentions": [{
+                "id": "8",
+                "username": "bob",
+                "discriminator": "0",
+                "avatar": null,
+                "public_flags": 0,
+            }],
+            "mention_roles": ["60", "61"],
+        })),
+        &cache,
+        None,
+    );
+    assert!(received.forwarded);
+    assert_eq!(received.content, "<@8> <@&60> <@&61> raid in <#43>");
+    assert_eq!(
+        received.attachments,
+        [Attachment {
+            url: "https://cdn.discordapp.com/attachments/1/2/cat.png".into(),
+            content_type: Some("image/png".into()),
+        }]
+    );
+    assert_eq!(received.stickers, ["Wave"]);
+    assert_eq!(
+        received.names,
+        MentionNames {
+            users: HashMap::from([(8, "bob".to_string())]),
+            roles: HashMap::from([(60, "Raiders".to_string())]),
+            channels: HashMap::from([(43, "general".to_string())]),
+        }
+    );
+}
+
+#[test]
+fn a_message_holds_the_names_of_its_stickers() {
+    let cache = DefaultInMemoryCache::builder()
+        .resource_types(panel::CACHED)
+        .build();
+    let mut value = serde_json::to_value(message("look")).expect("a message as JSON");
+    value["sticker_items"] = json!([{ "id": "200", "name": "Wave", "format_type": 1 }]);
+    let sticker = serde_json::from_value(value).expect("a gateway message");
+    let received = discord_message(sticker, &cache, None);
+    assert_eq!(received.stickers, ["Wave"]);
+    assert_eq!(received.content, "look");
+    assert!(!received.forwarded);
 }

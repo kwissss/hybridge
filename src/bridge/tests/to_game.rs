@@ -41,6 +41,48 @@ fn mentions_become_names() {
 }
 
 #[test]
+fn timestamps_and_command_mentions_become_readable() {
+    let cases = [
+        (
+            "timestamp",
+            "raid <t:1618953630>",
+            "raid 2021-04-20 21:20 UTC",
+        ),
+        (
+            "relative timestamp",
+            "ends <t:1700000000:R>!",
+            "ends 2023-11-14 22:13 UTC!",
+        ),
+        (
+            "midnight on a leap day",
+            "<t:1709164800:d>",
+            "2024-02-29 00:00 UTC",
+        ),
+        ("timestamp without a number", "<t:soon:R>", "<t:soon:R>"),
+        (
+            "timestamp past every calendar",
+            "<t:18446744073709551615>",
+            "<t:18,446,744,073,709,551,615>",
+        ),
+        ("command", "use </status:816437322781949972>", "use /status"),
+        (
+            "subcommand",
+            "</foo group bar:123456789012345678> now",
+            "/foo group bar now",
+        ),
+        ("not a command", "a </b> c </b:x>", "a </b> c </b:x>"),
+    ];
+    for (name, content, expected) in cases {
+        let (mut core, now) = connected_core();
+        assert_eq!(
+            core.handle(discord("Alice", content), now),
+            [gc(&format!("Alice: {expected}"))],
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn emoji_become_names() {
     let cases = [
         ("custom emoji", "nice <:pepega:123>", "nice :pepega:"),
@@ -77,16 +119,75 @@ fn emoji_become_names() {
 }
 
 #[test]
-fn stickers_become_a_placeholder() {
+fn stickers_show_their_names() {
     let cases = [
-        ("sticker alone", "", "Alice: [sticker]"),
-        ("sticker with text", "look", "Alice: look [sticker]"),
+        ("sticker alone", "", vec!["Wave"], "Alice: [sticker: Wave]"),
+        (
+            "sticker with text",
+            "look",
+            vec!["Wave"],
+            "Alice: look [sticker: Wave]",
+        ),
+        (
+            "two stickers",
+            "",
+            vec!["Wave", "Hi 👋"],
+            "Alice: [sticker: Wave] [sticker: Hi :wave:]",
+        ),
+        (
+            "a link in a sticker's name",
+            "",
+            vec!["http://a.b"],
+            "Alice: [sticker: [link]",
+        ),
     ];
-    for (name, content, expected) in cases {
-        let (mut core, now) = connected_core();
+    for (name, content, stickers, expected) in cases {
+        let (mut core, now) =
+            connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
-            sticker: true,
+            stickers: stickers.into_iter().map(String::from).collect(),
             ..message(content)
+        }));
+        assert_eq!(core.handle(event, now), [gc(expected)], "{name}");
+    }
+}
+
+#[test]
+fn forwarded_messages_start_with_a_mark() {
+    let image = || Attachment {
+        url: "https://cdn.discordapp.com/a/cat.png".into(),
+        content_type: Some("image/png".into()),
+    };
+    let cases = [
+        ("text", message("raid at 8"), "Alice: [forwarded] raid at 8"),
+        (
+            "attachment without text",
+            DiscordMessage {
+                attachments: vec![image()],
+                ..message("")
+            },
+            "Alice: [forwarded] [image]",
+        ),
+        (
+            "sticker without text",
+            DiscordMessage {
+                stickers: vec!["Wave".into()],
+                ..message("")
+            },
+            "Alice: [forwarded] [sticker: Wave]",
+        ),
+        (
+            "nothing that the game can show, such as a card",
+            message(""),
+            "Alice: [forwarded]",
+        ),
+    ];
+    for (name, message, expected) in cases {
+        let (mut core, now) =
+            connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            forwarded: true,
+            ..message
         }));
         assert_eq!(core.handle(event, now), [gc(expected)], "{name}");
     }
