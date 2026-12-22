@@ -32,6 +32,9 @@ steps {
   ["rank-text"] = new Step {
     check = "scripts/rank-text.py"
   }
+  ["command-names"] = new Step {
+    check = "scripts/command-names.py"
+  }
   ["adapter-results"] = new Step {
     check = "scripts/adapter-results.py"
   }

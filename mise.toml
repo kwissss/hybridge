@@ -44,12 +44,13 @@ description = "Check the format of the files that rustfmt does not cover"
 run = ["oxfmt --check .", "shfmt -d scripts", "ruff format --check scripts"]
 
 [tasks.lint]
-description = "Check spelling, the Python scripts, the Dockerfile, the ranks in Discord text, and the adapter results that turn a failure into None"
+description = "Check spelling, the Python scripts, the Dockerfile, the ranks in Discord text, the rules that go by a command's name, and the adapter results that turn a failure into None"
 run = [
   "typos",
   "ruff check scripts",
   "hadolint Dockerfile",
   "scripts/rank-text.py",
+  "scripts/command-names.py",
   "scripts/adapter-results.py",
 ]
 
@@ -73,6 +74,10 @@ run = "scripts/docs-names.sh"
 description = "Fail when the branch changes or removes a line of an existing test (required: base ref), for a ticket that allows no edit of existing tests"
 run = "scripts/test-edits.py"
 
+[tasks."agents:clean"]
+description = "Remove the worktrees and branches of finished implementer subagents (required: integration branch, finished branches)"
+run = "scripts/agents-clean.sh"
+
 [tasks.coverage]
 description = "Run the tests with branch coverage and write an HTML report on src/bridge, src/config, and src/store (optional: all, for every file)"
 run = "scripts/coverage.sh"
@@ -92,8 +97,8 @@ description = "Check .renovaterc.json5 with the latest Renovate, before a push t
 # With a file argument, the validator checks the file as Renovate's global configuration, not as a repository's.
 run = 'docker run --rm --pull always -v "$PWD:/repo:ro" -w /repo --entrypoint renovate-config-validator ghcr.io/renovatebot/renovate:latest --strict'
 
-[tasks.ci]
-description = "Run the checks of CI before a push, except the kind install, which runs only in CI"
+[tasks."ci:code"]
+description = "Run the checks of mise run ci without the image build, for an implementer whose change does not touch the build"
 depends = [
   "fmt",
   "clippy",
@@ -108,8 +113,11 @@ depends = [
   "schema-entries",
   "docs-names",
   "chart",
-  "image-test",
 ]
+
+[tasks.ci]
+description = "Run the checks of CI before a push, except the kind install, which runs only in CI"
+depends = ["ci:code", "image-test"]
 
 [tasks.kind-test]
 description = "Build the image and install the chart as a Deployment and as a StatefulSet in a kind cluster"

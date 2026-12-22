@@ -59,6 +59,10 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: judgment
 - A card, a page, an alert, or an audit entry takes a `Rank` through `Display`; `as_str()` is for plain text
   - Check: `scripts/rank-text.py` in `mise run lint`, the `hk` pre-commit hook, CI
+- A command keeps its rules in its `Definition`, and no other code decides them by the command's name
+  - Check: `scripts/command-names.py` in `mise run lint`, the `hk` pre-commit hook, CI: a comparison with one command needs a reviewed entry with its reason
+- An answer from the cache changes no state a second time, and a request that any member can cause has a limit that holds after a failure too. See `docs/standards/requests.md`, Requests
+  - Check: judgment
 - A Discord client keeps twilight's rate limiter, and the code holds no Discord rate limit
   - Check: judgment
 - No request goes to Discord that Discord would refuse, and a refused request does not go again for each event
