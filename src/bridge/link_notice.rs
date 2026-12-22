@@ -116,9 +116,10 @@ impl Core {
                         response: PanelResponse::Private(self.private_notice(&link)),
                     },
                 };
-                let delete = (press.message)
-                    .filter(|message| self.access().can_edit_in(message.channel))
-                    .map(|message| Action::DeleteMessage { message });
+                if let Some(reply) = press.message {
+                    self.notice_replies_deleted(&[reply.message]);
+                }
+                let delete = press.message.and_then(|reply| self.delete_reply(reply));
                 std::iter::once(shown).chain(delete).collect()
             }
             (_, Some(card)) => vec![replace(card)],

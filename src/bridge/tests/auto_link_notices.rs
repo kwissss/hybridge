@@ -4,6 +4,11 @@ use super::*;
 
 pub(super) const NOTICE: &str = "### Link\nYou're now linked to **PolarBlunk**, because their Hypixel profile names your Discord account. Not you? Press Unlink.";
 
+const REPLY: MessageRef = MessageRef {
+    channel: GUILD_CHANNEL,
+    message: NonZeroU64::new(1001).unwrap(),
+};
+
 #[test]
 fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
     let (mut core, now) = core_with_auto_link();
@@ -120,7 +125,7 @@ fn a_notice_that_discord_refused_waits_for_the_next_message() {
             Event::DirectMessageFailed {
                 link: link(9, "PolarBlunk"),
                 refused: false,
-                in_channel: false,
+                reply: None,
             },
             now
         ),
@@ -146,7 +151,7 @@ fn a_refused_notice_about_a_replaced_link_is_not_kept() {
             Event::DirectMessageFailed {
                 link: link(9, "PolarBlunk"),
                 refused: false,
-                in_channel: false,
+                reply: None,
             },
             now
         ),
@@ -182,7 +187,7 @@ fn a_member_whose_dms_discord_refused_hears_about_the_auto_link_in_the_channel()
     let refused = Event::DirectMessageFailed {
         link: link(9, "PolarBlunk"),
         refused: true,
-        in_channel: false,
+        reply: None,
     };
     core.handle(refused, now);
     let again = core.handle(discord("Alice", "hi again"), now);
@@ -199,7 +204,7 @@ fn a_refused_dm_whose_notice_reached_the_channel_sends_the_next_notice_to_the_ch
     let refused = Event::DirectMessageFailed {
         link: link(9, "PolarBlunk"),
         refused: true,
-        in_channel: true,
+        reply: Some(REPLY),
     };
     assert_eq!(core.handle(refused, now), []);
     core.handle(slash("unlink", 9, "t1"), now);

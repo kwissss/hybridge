@@ -312,7 +312,7 @@ impl Effects {
                 let failed = Event::DirectMessageFailed {
                     link: link.clone(),
                     refused: false,
-                    in_channel: false,
+                    reply: None,
                 };
                 let owed = Owed::new(self.priority.clone(), failed);
                 let panel_poster = self.panel_poster.clone();
@@ -329,13 +329,16 @@ impl Effects {
                             Dm::Failed => {}
                         }
                     }
-                    let in_channel = panel_poster.reply(channel, message, &channel_panel).await;
+                    let reply = panel_poster.reply(channel, message, &channel_panel).await;
+                    let reply = reply.inspect_err(|err| {
+                        warn!(error = %err, "cannot reply with a link notice");
+                    });
                     let failed = Event::DirectMessageFailed {
                         link,
                         refused,
-                        in_channel,
+                        reply: reply.ok(),
                     };
-                    owed.pay((refused || !in_channel).then_some(failed));
+                    owed.pay(Some(failed));
                 })
                 .await;
             }

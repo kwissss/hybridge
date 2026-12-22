@@ -56,12 +56,12 @@ pub enum Event {
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
     // Discord did not take the DM of the notice about this link. `refused` says that Discord
-    // refused it, so the member takes no DMs from the bot, and `in_channel` that the notice went
-    // to the channel instead.
+    // refused it, so the member takes no DMs from the bot, and `reply` is the message in the
+    // channel that went instead.
     DirectMessageFailed {
         link: Link,
         refused: bool,
-        in_channel: bool,
+        reply: Option<MessageRef>,
     },
     // The answer to a search for the Discord member with this username.
     MemberFound {

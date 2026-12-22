@@ -15,6 +15,16 @@ use super::{
 // gets another look after this long.
 const RECHECK: Duration = Duration::from_secs(24 * 3600);
 
+// The reply in the channel names the member to everyone there, so it goes after this long.
+const REPLY_TIME: Duration = Duration::from_secs(5 * 60);
+
+// The message in the channel in place of a refused DM.
+struct ChannelReply {
+    link: Link,
+    message: MessageRef,
+    due: Instant,
+}
+
 #[derive(Default)]
 pub struct AutoLinks {
     // By UUID, one player at a time, so a full member list never floods the APIs or holds up
@@ -31,6 +41,7 @@ pub struct AutoLinks {
     // The members whose DMs Discord refused since the start, who get their notices in the
     // channel.
     refused_dms: HashSet<NonZeroU64>,
+    replies: Vec<ChannelReply>,
 }
 
 // A removed link, which auto-link does not make again while the player's profile names the
@@ -312,22 +323,60 @@ impl Core {
         &mut self,
         link: Link,
         refused: bool,
-        in_channel: bool,
+        reply: Option<MessageRef>,
+        now: Instant,
     ) -> Vec<Action> {
         if refused {
             self.auto_links.refused_dms.insert(link.discord);
         }
-        if in_channel {
+        if let Some(message) = reply {
+            self.auto_links.replies.push(ChannelReply {
+                link,
+                message,
+                due: now + REPLY_TIME,
+            });
             return vec![];
         }
+        self.keep_notice(link).into_iter().collect()
+    }
+
+    fn keep_notice(&mut self, link: Link) -> Option<Action> {
         let notices = &mut self.auto_links.notices;
         if self.links.of_discord(link.discord) != Some(&link)
             || notices.iter().any(|notice| notice.discord == link.discord)
         {
-            return vec![];
+            return None;
         }
         notices.push(link);
-        vec![Action::Save(Part::LinkNotices(notices.clone()))]
+        Some(Action::Save(Part::LinkNotices(notices.clone())))
+    }
+
+    pub(super) fn expire_notice_replies(&mut self, now: Instant) -> Vec<Action> {
+        let due = (self.auto_links.replies)
+            .extract_if(.., |reply| now >= reply.due)
+            .collect::<Vec<_>>();
+        (due.iter())
+            .filter_map(|reply| self.delete_reply(reply.message))
+            .collect()
+    }
+
+    // The replies are not kept over a restart, so a stop deletes them, and their notices wait for
+    // the members' next messages.
+    pub(super) fn stopping_notice_replies(&mut self) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for ChannelReply { link, message, .. } in std::mem::take(&mut self.auto_links.replies) {
+            actions.extend(self.delete_reply(message));
+            actions.extend(self.keep_notice(link));
+        }
+        actions
+    }
+
+    pub(super) fn delete_reply(&self, message: MessageRef) -> Option<Action> {
+        (self.access().can_edit_in(message.channel)).then_some(Action::DeleteMessage { message })
+    }
+
+    pub(super) fn notice_replies_deleted(&mut self, messages: &[NonZeroU64]) {
+        (self.auto_links.replies).retain(|reply| !messages.contains(&reply.message.message));
     }
 
     // A removed link stays removed until the player's profile names another Discord account.

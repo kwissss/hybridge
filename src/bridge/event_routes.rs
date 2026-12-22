@@ -100,6 +100,7 @@ impl Core {
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
                 actions.extend(self.in_flight_stopped(now));
+                actions.extend(self.stopping_notice_replies());
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error));
                 if self.connections.ready() {
@@ -122,8 +123,8 @@ impl Core {
             Event::DirectMessageFailed {
                 link,
                 refused,
-                in_channel,
-            } => self.link_notice_failed(link, refused, in_channel),
+                reply,
+            } => self.link_notice_failed(link, refused, reply, now),
             Event::MemberRoles { member, roles } => self.member_roles_read(member, roles),
             Event::NicknameRefused(member) => {
                 self.nickname_refused(member);

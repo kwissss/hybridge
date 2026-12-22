@@ -459,7 +459,7 @@ The pairing of one Discord member with one Minecraft account, which the member p
 _Avoid_: Connection
 
 **Auto-link**:
-A link that the bridge makes without the member, because the player is in the guild and their Hypixel profile names the member's Discord username. It never replaces a link, and the member hears about it the next time they speak in a bridge channel. That notice is private: a DM, or when Discord refuses the DM, a short reply in the channel whose Show button gives the notice to the member only. The notice has two buttons: Keep link closes it, and Unlink removes the link.
+A link that the bridge makes without the member, because the player is in the guild and their Hypixel profile names the member's Discord username. It never replaces a link, and the member hears about it the next time they speak in a bridge channel. That notice is private: a DM, or when Discord refuses the DM, a short reply in the channel whose Show button gives the notice to the member only. The reply goes when the member presses Show, or after 5 minutes. The notice has two buttons: Keep link closes it, and Unlink removes the link.
 _Avoid_: Auto-verify
 
 **Link members**:

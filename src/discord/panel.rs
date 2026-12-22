@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use tracing::{debug, warn};
+use tracing::debug;
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_http::Client;
 use twilight_model::application::interaction::Interaction as DiscordInteraction;
@@ -17,7 +17,8 @@ use super::application::Application;
 use super::http::{send, send_counted, status};
 use super::panel_components::{components, form_data, panel_data, text};
 use crate::bridge::{
-    BotAccess, ChannelPermission, Event, Interaction, Panel, PanelResponse, component_count,
+    BotAccess, ChannelPermission, Event, Interaction, MessageRef, Panel, PanelResponse,
+    component_count,
 };
 use crate::telemetry;
 
@@ -276,7 +277,7 @@ impl PanelPoster {
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
         panel: &Panel,
-    ) -> bool {
+    ) -> Result<MessageRef, Box<dyn std::error::Error + Send + Sync>> {
         let components = components(panel);
         let no_pings = AllowedMentions::default();
         let mut request = self
@@ -290,11 +291,11 @@ impl PanelPoster {
             request = request.reply(Id::from(message));
         }
         let result = send_counted(&self.client, request, Some(component_count(panel))).await;
-        result
-            .inspect_err(|err| {
-                warn!(error = %err, "cannot reply with a panel");
-            })
-            .is_ok()
+        let sent = result?.model().await?;
+        Ok(MessageRef {
+            channel,
+            message: sent.id.into_nonzero(),
+        })
     }
 
     pub async fn edit(&self, interaction: &Interaction, panel: &Panel) {

@@ -50,6 +50,22 @@ fn link_gone() -> (Core, Instant) {
     (core, now)
 }
 
+// Discord refused the DM, so the notice went to the channel.
+fn replied() -> (Core, Instant) {
+    let (mut core, now) = noticed();
+    let refused = Event::DirectMessageFailed {
+        link: link(9, "PolarBlunk"),
+        refused: true,
+        reply: Some(NOTICE_REPLY),
+    };
+    assert_eq!(core.handle(refused, now), []);
+    (core, now)
+}
+
+fn deletes_reply(actions: &[Action]) -> bool {
+    actions.contains(&delete_reply())
+}
+
 fn delete_reply() -> Action {
     Action::DeleteMessage {
         message: NOTICE_REPLY,
@@ -177,4 +193,39 @@ fn unlink_removes_the_link_and_closes_the_notice_also_after_a_restart() {
             "{actions:?}"
         );
     }
+}
+
+#[test]
+fn the_reply_in_the_channel_goes_after_five_minutes() {
+    let (mut core, now) = replied();
+    let before = core.handle(Event::Tick, now + Duration::from_secs(299));
+    assert!(!deletes_reply(&before), "{before:?}");
+    let due = core.handle(Event::Tick, now + Duration::from_secs(300));
+    assert!(deletes_reply(&due), "{due:?}");
+    let after = core.handle(Event::Tick, now + Duration::from_secs(301));
+    assert!(!deletes_reply(&after), "{after:?}");
+}
+
+#[test]
+fn a_reply_that_is_gone_is_not_deleted_again() {
+    let shown = |core: &mut Core, now| press_notice(core, "show", 9, now);
+    let deleted =
+        |core: &mut Core, now| core.handle(Event::MessagesDeleted(vec![NOTICE_REPLY.message]), now);
+    let ways: [fn(&mut Core, Instant) -> Vec<Action>; 2] = [shown, deleted];
+    for gone in ways {
+        let (mut core, now) = replied();
+        gone(&mut core, now);
+        let due = core.handle(Event::Tick, now + Duration::from_secs(300));
+        assert!(!deletes_reply(&due), "{due:?}");
+    }
+}
+
+// The bridge does not know its reply after a restart, so nothing would delete it then.
+#[test]
+fn a_stop_deletes_the_reply_and_keeps_the_notice_for_the_next_message() {
+    let (mut core, now) = replied();
+    let stop = core.handle(Event::ShuttingDown(StopReason::Sigterm), now);
+    assert!(deletes_reply(&stop), "{stop:?}");
+    let kept = Action::Save(Part::LinkNotices(vec![link(9, "PolarBlunk")]));
+    assert!(stop.contains(&kept), "{stop:?}");
 }
