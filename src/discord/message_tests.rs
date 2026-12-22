@@ -73,28 +73,31 @@ fn a_message_names_no_channel_of_another_server() {
     );
 }
 
-// A forward in the shape that the gateway sends: its own content is empty, and the snapshot
-// holds the message.
-fn forward(snapshot: Value) -> Message {
+// A forward in the shape that the gateway sends: its own content is empty, and the snapshots
+// hold the message.
+fn forward(snapshots: &[Value]) -> Message {
     let mut value = serde_json::to_value(message("")).expect("a message as JSON");
     value["message_reference"] =
         json!({ "type": 1, "channel_id": "43", "message_id": "400", "guild_id": "900" });
-    let mut fields = json!({
-        "type": 0,
-        "content": "",
-        "embeds": [],
-        "attachments": [],
-        "timestamp": "2026-12-20T00:00:00.000000+00:00",
-        "edited_timestamp": null,
-        "flags": 0,
-        "mentions": [],
-        "mention_roles": [],
-        "components": [],
+    let filled = snapshots.iter().map(|snapshot| {
+        let mut fields = json!({
+            "type": 0,
+            "content": "",
+            "embeds": [],
+            "attachments": [],
+            "timestamp": "2026-12-20T00:00:00.000000+00:00",
+            "edited_timestamp": null,
+            "flags": 0,
+            "mentions": [],
+            "mention_roles": [],
+            "components": [],
+        });
+        for (field, content) in snapshot.as_object().expect("the fields of a snapshot") {
+            fields[field] = content.clone();
+        }
+        json!({ "message": fields })
     });
-    for (field, content) in snapshot.as_object().expect("the fields of a snapshot") {
-        fields[field] = content.clone();
-    }
-    value["message_snapshots"] = json!([{ "message": fields }]);
+    value["message_snapshots"] = filled.collect();
     serde_json::from_value(value).expect("a gateway message")
 }
 
@@ -127,7 +130,7 @@ fn a_forward_holds_the_message_that_it_forwards() {
         });
     }
     let received = discord_message(
-        forward(json!({
+        forward(&[json!({
             "content": "<@8> <@&60> <@&61> raid in <#43>",
             "attachments": [{
                 "id": "300",
@@ -146,7 +149,7 @@ fn a_forward_holds_the_message_that_it_forwards() {
                 "public_flags": 0,
             }],
             "mention_roles": ["60", "61"],
-        })),
+        })]),
         &cache,
         None,
     );
@@ -168,6 +171,18 @@ fn a_forward_holds_the_message_that_it_forwards() {
             channels: HashMap::from([(43, "general".to_string())]),
         }
     );
+}
+
+#[test]
+fn a_forward_with_two_snapshots_holds_the_first() {
+    let cache = DefaultInMemoryCache::new();
+    let snapshots = [
+        json!({ "content": "first" }),
+        json!({ "content": "second" }),
+    ];
+    let received = discord_message(forward(&snapshots), &cache, None);
+    assert!(received.forwarded);
+    assert_eq!(received.content, "first");
 }
 
 #[test]
