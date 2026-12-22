@@ -165,7 +165,7 @@ impl<'a> Access<'a> {
 impl Core {
     // The bridge's server comes from a variable, or else is where /config was first used.
     // Before that, a guild channel from a variable names it.
-    fn bridge_server(&self) -> Option<NonZeroU64> {
+    pub(super) fn bridge_server(&self) -> Option<NonZeroU64> {
         let access = &self.discord_access;
         self.settings
             .server()

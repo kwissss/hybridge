@@ -6,7 +6,7 @@ use twilight_model::oauth::ApplicationFlags;
 
 use super::avatar;
 use super::http::send;
-use super::role_sync::{CallError, ServerCache};
+use super::role_sync::{CallError, known_server};
 use crate::bridge::{MemberSearch, ServerMember, ServerMemberRead};
 use crate::telemetry;
 
@@ -20,20 +20,16 @@ const PAGE: u16 = 1000;
 // Finds Discord members by username, for auto-links, and lists them for Link members.
 pub struct MemberFinder {
     client: Arc<Client>,
-    servers: ServerCache,
 }
 
 impl MemberFinder {
     pub fn new(client: Arc<Client>) -> Self {
-        Self {
-            client,
-            servers: ServerCache::default(),
-        }
+        Self { client }
     }
 
-    pub async fn find(&self, channel: Option<NonZeroU64>, username: &str) -> MemberSearch {
+    pub async fn find(&self, server: Option<NonZeroU64>, username: &str) -> MemberSearch {
         let members = async {
-            let server = self.servers.of(&self.client, channel).await?;
+            let server = known_server(server)?;
             send(
                 &self.client,
                 self.client
@@ -64,10 +60,10 @@ impl MemberFinder {
     // Reads the flags each time, so that an intent turned on while the bridge runs counts. On
     // 2026-12-22, a bot with the intent had GATEWAY_GUILD_MEMBERS_LIMITED, and a bot without it
     // had neither flag.
-    pub async fn read_all(&self, channel: Option<NonZeroU64>) -> ServerMemberRead {
+    pub async fn read_all(&self, server: Option<NonZeroU64>) -> ServerMemberRead {
         match before_list(self.flags().await) {
             Some(read) => read,
-            None => from_list(self.list(channel).await),
+            None => from_list(self.list(server).await),
         }
     }
 
@@ -79,8 +75,8 @@ impl MemberFinder {
 
     // Discord lists the members by ID, a page at a time, and only for a bot with the Server
     // Members intent.
-    async fn list(&self, channel: Option<NonZeroU64>) -> Result<Vec<ServerMember>, CallError> {
-        let server = self.servers.of(&self.client, channel).await?;
+    async fn list(&self, server: Option<NonZeroU64>) -> Result<Vec<ServerMember>, CallError> {
+        let server = known_server(server)?;
         let mut found = Vec::new();
         let mut after = None;
         loop {

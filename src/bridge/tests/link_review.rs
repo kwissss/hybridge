@@ -85,12 +85,12 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
                 &[("By", "<@7>")]
             ),
             Action::SyncRoles {
-                channel: Some(GUILD_CHANNEL),
+                server: Some(SERVER),
                 member: id(101),
                 add: vec![id(31)],
                 remove: Vec::new(),
                 nickname: None,
-                roles_out_of_reach: Vec::new(),
+                roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Lanternmoth is Member in the guild".into(),
             },

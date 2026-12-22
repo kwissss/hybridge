@@ -59,12 +59,12 @@ fn name_of(member: u64) -> &'static str {
 // The sync of a listed member, which the member list gives.
 fn nickname(member: u64, nickname: Option<&str>) -> Action {
     Action::SyncRoles {
-        channel: Some(GUILD_CHANNEL),
+        server: Some(SERVER),
         member: id(member),
         add: Vec::new(),
         remove: Vec::new(),
         nickname: nickname.map(String::from),
-        roles_out_of_reach: Vec::new(),
+        roles_keeping_name: Vec::new(),
         in_run: false,
         reason: format!("{} is Member in the guild", name_of(member)),
     }
@@ -317,7 +317,7 @@ fn a_rename_waits_for_the_bot_access() {
     let (mut core, now) = connected_core_with(nickname_settings(&[]));
     assert_eq!(
         read_members(&mut core, now),
-        [nickname(STEVE_MEMBER, None), nickname(ALEX_MEMBER, None)]
+        [nickname(STEVE_MEMBER, None), nickname(ALEX_MEMBER, None)].map(without_server)
     );
     let known: Vec<Action> = (core.handle(steve_owns_the_server(true), now).into_iter())
         .filter(|action| matches!(action, Action::SyncRoles { .. }))

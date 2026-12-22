@@ -63,7 +63,7 @@ impl Core {
         };
         view.preview = Some(NicknamePreview::default());
         vec![Action::ReadNicknames {
-            channel: None,
+            server: None,
             members: self.links.all().iter().map(|link| link.discord).collect(),
         }]
     }
