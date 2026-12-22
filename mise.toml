@@ -61,6 +61,10 @@ run = "scripts/chart-check.sh"
 description = "Fail a code file that crosses the size limit in .file-size.json (optional: base ref, default origin/main)"
 run = "scripts/file-size.sh"
 
+[tasks.schema-entries]
+description = "Fail when an entry of MIGRATIONS that a release has is changed, moved, or gone (optional: old ref, default the latest release tag; new ref, default the working tree)"
+run = "scripts/schema-entries.py"
+
 [tasks.docs-names]
 description = "Fail a backticked code name or game command in GLOSSARY.md or docs/standards/ that src/ no longer has"
 run = "scripts/docs-names.sh"
@@ -101,6 +105,7 @@ depends = [
   "format",
   "lint",
   "file-size",
+  "schema-entries",
   "docs-names",
   "chart",
   "image-test",
