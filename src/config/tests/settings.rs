@@ -304,3 +304,64 @@ fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
         );
     }
 }
+
+#[test]
+fn a_stored_value_that_does_not_parse_gives_the_default_and_is_named_once() {
+    type Case<'a> = (
+        &'a str,
+        &'a [(&'a str, &'a str)],
+        &'a [(&'a str, &'a str)],
+        // The key, the value for the log, and the default.
+        &'a [(&'a str, &'a str, &'a str)],
+    );
+    let cases: &[Case] = &[
+        (
+            "a setting of the panel",
+            &[TOKEN],
+            &[("discord.log_channel", "not an id"), ("limits.kicks", "3")],
+            &[("discord.log_channel", "not an id", "none")],
+        ),
+        (
+            "two settings",
+            &[TOKEN],
+            &[("discord.log_channel", "x"), ("limits.kicks", "many")],
+            &[
+                ("discord.log_channel", "x", "none"),
+                ("limits.kicks", "many", "10"),
+            ],
+        ),
+        (
+            "a setting outside the panel",
+            &[TOKEN],
+            &[("metrics.port", "none")],
+            &[("metrics.port", "none", "9090")],
+        ),
+        (
+            "a secret",
+            &[TOKEN],
+            &[("hypixel.api_key", "")],
+            &[("hypixel.api_key", "[hidden]", "none")],
+        ),
+        (
+            "a variable wins",
+            &[TOKEN, ("HYBRIDGE__DISCORD__LOG_CHANNEL", "45")],
+            &[("discord.log_channel", "not an id")],
+            &[],
+        ),
+    ];
+    for (name, env, stored, expected) in cases {
+        let config = with_stored(env, stored);
+        let unreadable: Vec<(&str, &str)> = config
+            .unreadable
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
+            .collect();
+        let named: Vec<(&str, &str)> = expected.iter().map(|row| (row.0, row.1)).collect();
+        assert_eq!(unreadable, named, "{name}");
+        let rows = config.rows();
+        for (key, _, default) in *expected {
+            let row = (key.to_string(), default.to_string(), "default".to_string());
+            assert!(rows.contains(&row), "{name}: {rows:?}");
+        }
+    }
+}
