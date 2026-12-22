@@ -2,17 +2,19 @@ use std::num::NonZeroU64;
 
 use super::disabled::Feature;
 use super::role_queue::Pending;
-use super::{Action, Core, Part, PlayerUuid, sync_reasons};
+use super::{Action, Core, Link, Part, PlayerUuid, sync_reasons};
 
 // The leaving roles: the roles that the bridge must still take from members, kept until Discord
-// confirms that they are gone, they are deleted, or the member is not on the server.
+// confirms that they are gone, they are deleted, a link gives them again, or the member is not on
+// the server.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct WaitingRemovals {
     // The roles that the bridge no longer manages and that must leave every linked member, until
     // a sync run ends. A member who still has one then is in `members`.
     pub dropped: Vec<NonZeroU64>,
     // Each Discord member with the roles that leave them, and the player of the removed link, or
-    // none for the roles that the bridge no longer manages.
+    // none for the roles that the bridge no longer manages and for the join roles of a linked
+    // player who left the guild.
     pub members: Vec<(NonZeroU64, Vec<NonZeroU64>, Option<PlayerUuid>)>,
 }
 
@@ -20,6 +22,10 @@ pub struct WaitingRemovals {
 // which the store reads and writes, so the field here is private.
 pub(super) struct WaitingRemovalState {
     kept: WaitingRemovals,
+    // The waiting removals as the store has them. The join roles of a member who left the guild
+    // become leaving roles without a save, because the given join roles stand for them until
+    // Discord answers.
+    saved: WaitingRemovals,
     // The leaving roles of members that failed, by member and role. They go again only with a
     // full sync.
     failed: Vec<(NonZeroU64, NonZeroU64)>,
@@ -30,6 +36,7 @@ pub(super) struct WaitingRemovalState {
 impl WaitingRemovalState {
     pub(super) fn new(kept: WaitingRemovals) -> Self {
         Self {
+            saved: kept.clone(),
             kept,
             failed: Vec::new(),
             unqueued: Vec::new(),
@@ -61,8 +68,18 @@ impl WaitingRemovalState {
         true
     }
 
-    fn leaves(&self, member: NonZeroU64, role: NonZeroU64) -> bool {
-        (self.kept.members.iter()).any(|(of, roles, _)| *of == member && roles.contains(&role))
+    pub(super) fn unsaved(&self) -> bool {
+        self.kept != self.saved
+    }
+
+    pub(super) fn leaving_roles(&self, member: NonZeroU64) -> impl Iterator<Item = NonZeroU64> {
+        (self.kept.members.iter())
+            .filter(move |(of, ..)| *of == member)
+            .flat_map(|(_, roles, _)| roles.iter().copied())
+    }
+
+    pub(super) fn leaves(&self, member: NonZeroU64, role: NonZeroU64) -> bool {
+        self.leaving_roles(member).any(|leaving| leaving == role)
     }
 
     // Whether one of the roles did not wait before.
@@ -111,6 +128,12 @@ impl WaitingRemovalState {
         }
     }
 
+    // A full sync also takes the roles that failed before. One that has to wait for the member
+    // list goes once the list shows where the player is.
+    pub(super) fn try_failed_again(&mut self) {
+        self.failed.clear();
+    }
+
     // The role sync queue knows the removals of this event now.
     pub(super) fn removals_queued(&mut self) {
         self.unqueued.clear();
@@ -119,18 +142,9 @@ impl WaitingRemovalState {
     // The save, if a removal waited.
     pub(super) fn forget(&mut self) -> Option<Part> {
         let before = std::mem::replace(self, Self::new(WaitingRemovals::default()));
-        (before.kept != WaitingRemovals::default())
+        (before.saved != WaitingRemovals::default())
             .then(|| Part::WaitingRoleRemovals(WaitingRemovals::default()))
     }
-}
-
-// Which leaving roles go.
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum Try {
-    // A full sync also takes the roles that failed before.
-    All,
-    // Only the roles that no request tried yet, such as those that waited for Manage Roles.
-    New,
 }
 
 impl Core {
@@ -139,49 +153,70 @@ impl Core {
         self.access().known() && self.can_run(Feature::RoleSync)
     }
 
-    // Whether a member's leaving role ended without a removal: a deleted role leaves no one, or a
-    // link gives the member the role again.
-    pub(super) fn forget_ended_removals(&mut self) -> bool {
+    // The leaving roles that end without a removal: a deleted role leaves no one, and a link gives
+    // its member the role again. A join role ends only with the sync of its link, one of these,
+    // and while it counts as given. Another one stays until Discord confirms that the sync gave it,
+    // because the member can still have it from an earlier link. The answer holds the join roles
+    // that ended, which the sync gives once more.
+    pub(super) fn end_removals(
+        &mut self,
+        links: &[Link],
+    ) -> (Vec<(NonZeroU64, NonZeroU64)>, Vec<Action>) {
         let reach = self.bot_reach();
-        let ended: Vec<(NonZeroU64, NonZeroU64)> = (self.waiting_removals.kept.members.iter())
-            .flat_map(|(member, roles, _)| roles.iter().map(|role| (*member, *role)))
-            .filter(|&(member, role)| {
-                let link = self.links.of_discord(member);
-                reach.deleted(role)
-                    || link.is_some_and(|link| self.link_gives(link, role) == Some(true))
-            })
-            .collect();
-        (self.waiting_removals).forget_member_roles(|member, role| ended.contains(&(member, role)))
+        let mut again = Vec::new();
+        let mut ended = Vec::new();
+        for (member, roles, _) in &self.waiting_removals.kept.members {
+            let link = self.links.of_discord(*member);
+            for &role in roles {
+                let given = link.filter(|link| self.link_gives(link, role) == Some(true));
+                let ends = match given {
+                    _ if reach.deleted(role) => true,
+                    None => false,
+                    Some(link) if self.gives_as_join_role(link, role) => {
+                        let ends = links.contains(link)
+                            && self.role_sync.given.contains(&(link.uuid, role));
+                        if ends {
+                            again.push((*member, role));
+                        }
+                        ends
+                    }
+                    Some(_) => true,
+                };
+                if ends {
+                    ended.push((*member, role));
+                }
+            }
+        }
+        let forgot = (self.waiting_removals)
+            .forget_member_roles(|member, role| ended.contains(&(member, role)));
+        let mut saves = Vec::new();
+        if forgot && self.waiting_removals.unsaved() {
+            saves.push(self.save_waiting_removals());
+        }
+        (again, saves)
     }
 
     // Before the bridge knows whether a linked member is in the guild, their link may still give
-    // the role, so it waits for the member list.
-    fn removal_goes(&self, member: NonZeroU64, role: NonZeroU64, tries: Try) -> bool {
+    // the role, so it waits for the member list. The sync of a link that gives it ends the removal.
+    fn removal_goes(&self, member: NonZeroU64, role: NonZeroU64) -> bool {
         let waiting = &self.waiting_removals;
         self.bot_reach().can_change_for(member, role)
             && self.role_queue.pending(member, role) != Some(Pending::Take)
             && !waiting.unqueued.contains(&(member, role))
-            && (tries == Try::All || !waiting.failed.contains(&(member, role)))
+            && !waiting.failed.contains(&(member, role))
             && (self.links.of_discord(member))
-                .is_none_or(|link| self.link_gives(link, role).is_some())
+                .is_none_or(|link| self.link_gives(link, role) == Some(false))
     }
 
     // Once the bot has Manage Roles, each member's leaving roles go, and the roles that the
     // bridge no longer manages join `dropped`, which leaves the linked members. A role above the
     // bot's stays until the bot's role moves above it. Discord's answer ends each of them, so a
     // restart before it takes the role again.
-    pub(super) fn take_waiting_removals(
-        &mut self,
-        dropped: &mut Vec<NonZeroU64>,
-        tries: Try,
-    ) -> Vec<Action> {
+    pub(super) fn take_waiting_removals(&mut self, dropped: &mut Vec<NonZeroU64>) -> Vec<Action> {
         if !self.removals_go() {
             return Vec::new();
         }
-        let mut actions = Vec::new();
-        if self.forget_ended_removals() {
-            actions.push(self.save_waiting_removals());
-        }
+        let (_, mut actions) = self.end_removals(&[]);
         let carried = self.run_dropped();
         for &role in &self.waiting_removals.kept.dropped {
             // An admin can set a dropped role again while it waits.
@@ -193,15 +228,19 @@ impl Core {
         let mut unqueued = Vec::new();
         for (member, roles, unlinked) in &self.waiting_removals.kept.members {
             let remove: Vec<NonZeroU64> = (roles.iter().copied())
-                .filter(|&role| self.removal_goes(*member, role, tries))
+                .filter(|&role| self.removal_goes(*member, role))
                 .collect();
             if remove.is_empty() {
                 continue;
             }
             unqueued.extend(remove.iter().map(|role| (*member, *role)));
-            let reason = match unlinked {
-                Some(uuid) => sync_reasons::unlinked(&self.shown_name(uuid)),
-                None => sync_reasons::NO_LONGER_MANAGED.into(),
+            let join_roles = self.settings.join_roles();
+            let link = (self.links.of_discord(*member))
+                .filter(|_| remove.iter().all(|role| join_roles.contains(role)));
+            let reason = match (unlinked, link) {
+                (None, Some(link)) => self.membership_reason(link.uuid),
+                (Some(uuid), _) => sync_reasons::unlinked(&self.shown_name(uuid)),
+                (None, None) => sync_reasons::NO_LONGER_MANAGED.into(),
             };
             let job = Action::sync_roles(*member, Vec::new(), remove, None, reason);
             actions.push(job);
@@ -215,10 +254,8 @@ impl Core {
         if !self.removals_go() {
             return Vec::new();
         }
-        (self.waiting_removals.kept.members.iter())
-            .filter(|(of, ..)| *of == member)
-            .flat_map(|(_, roles, _)| roles.iter().copied())
-            .filter(|&role| self.removal_goes(member, role, Try::New))
+        (self.waiting_removals.leaving_roles(member))
+            .filter(|&role| self.removal_goes(member, role))
             .collect()
     }
 
@@ -236,16 +273,17 @@ impl Core {
     // access, so the removals kept from before the restart go here.
     pub(super) fn send_kept_removals(&mut self) -> Vec<Action> {
         let mut dropped = Vec::new();
-        let mut actions = self.take_waiting_removals(&mut dropped, Try::New);
+        let mut actions = self.take_waiting_removals(&mut dropped);
         if !dropped.is_empty() {
             actions.extend(self.resync_all(&dropped));
         }
         actions
     }
 
-    pub(super) fn save_waiting_removals(&self) -> Action {
+    pub(super) fn save_waiting_removals(&mut self) -> Action {
+        self.waiting_removals.saved = self.waiting_removals.kept.clone();
         Action::Save(Part::WaitingRoleRemovals(
-            self.waiting_removals.kept.clone(),
+            self.waiting_removals.saved.clone(),
         ))
     }
 
@@ -267,11 +305,8 @@ impl Core {
                 !linked || !self.settings.managed_roles().any(|managed| managed == role)
             })
             .collect();
-        if roles.is_empty() {
-            return false;
-        }
         self.waiting_removals
             .keep_member_roles(*member, &roles, None);
-        true
+        self.waiting_removals.unsaved()
     }
 }
