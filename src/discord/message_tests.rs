@@ -162,7 +162,7 @@ fn a_forward_holds_the_message_that_it_forwards() {
             content_type: Some("image/png".into()),
         }]
     );
-    assert_eq!(received.stickers, ["Wave"]);
+    assert_eq!(received.sticker_names, ["Wave"]);
     assert_eq!(
         received.names,
         MentionNames {
@@ -194,7 +194,7 @@ fn a_message_holds_the_names_of_its_stickers() {
     value["sticker_items"] = json!([{ "id": "200", "name": "Wave", "format_type": 1 }]);
     let sticker = serde_json::from_value(value).expect("a gateway message");
     let received = discord_message(sticker, &cache, None);
-    assert_eq!(received.stickers, ["Wave"]);
+    assert_eq!(received.sticker_names, ["Wave"]);
     assert_eq!(received.content, "look");
     assert!(!received.forwarded);
 }

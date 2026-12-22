@@ -155,7 +155,7 @@ fn stickers_show_their_names() {
         let (mut core, now) =
             connected_core_with(settings().with_link_encoder(LinkEncoder::Placeholder));
         let event = Event::DiscordMessage(Box::new(DiscordMessage {
-            stickers: stickers.into_iter().map(String::from).collect(),
+            sticker_names: stickers.into_iter().map(String::from).collect(),
             ..message(content)
         }));
         assert_eq!(core.handle(event, now), [gc(expected)], "{name}");
@@ -181,7 +181,7 @@ fn forwarded_messages_start_with_a_mark() {
         (
             "sticker without text",
             DiscordMessage {
-                stickers: vec!["Wave".into()],
+                sticker_names: vec!["Wave".into()],
                 ..message("")
             },
             "Alice: [forwarded] [sticker: Wave]",
@@ -217,7 +217,7 @@ fn filtered_words_are_censored_in_forwarded_text_and_sticker_names() {
         (
             "sticker name",
             DiscordMessage {
-                stickers: vec!["Bad Cat".into()],
+                sticker_names: vec!["Bad Cat".into()],
                 ..message("look")
             },
             "Alice: look [sticker: [censored] Cat]",

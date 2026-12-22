@@ -320,7 +320,7 @@ pub(super) fn discord_message(
         content: message.content,
         forwarded,
         reply_to,
-        stickers: message
+        sticker_names: message
             .sticker_items
             .into_iter()
             .map(|sticker| sticker.name)

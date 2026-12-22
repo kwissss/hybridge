@@ -134,7 +134,7 @@ pub fn render(
         content.insert_str(0, "[forwarded] ");
     }
     // A server names its stickers, so a name can hold an emoji or a link too.
-    for name in &message.stickers {
+    for name in &message.sticker_names {
         content.push_str(&format!(" [sticker: {name}]"));
     }
     let (text, links) = links::extract(&emoji_names(&content), &message.attachments);
@@ -442,7 +442,9 @@ fn token_replacement(inner: &str, names: &MentionNames) -> Option<String> {
         if seconds > LAST_TIMESTAMP {
             return None;
         }
-        return Some(calendar::minute(UNIX_EPOCH + Duration::from_secs(seconds)));
+        return Some(calendar::date_and_time(
+            UNIX_EPOCH + Duration::from_secs(seconds),
+        ));
     }
     let (prefix, map, id) = if let Some(id) = inner.strip_prefix("@&") {
         ("@", &names.roles, id)
