@@ -1,7 +1,8 @@
 use super::auto_links::{HYPIXEL_PLAYER, core_with_auto_link, found, link, press};
+use super::link_notice_buttons::notice_button;
 use super::*;
 
-const NOTICE: &str = "### Link\nYou're now linked to **PolarBlunk**, because their Hypixel profile names your Discord account. Not you? Press Unlink.";
+pub(super) const NOTICE: &str = "### Link\nYou're now linked to **PolarBlunk**, because their Hypixel profile names your Discord account. Not you? Press Unlink.";
 
 #[test]
 fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
@@ -12,12 +13,18 @@ fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
             color: GREEN,
             blocks: vec![
                 Block::Text(NOTICE.into()),
-                Block::Buttons(vec![PanelButton {
-                    id: "unlink:9".into(),
-                    label: "Unlink".into(),
-                    style: Style::Danger,
-                    disabled: false,
-                }]),
+                Block::Buttons(vec![
+                    notice_button("keep", "Keep link", Style::Success),
+                    notice_button("unlink", "Unlink", Style::Secondary),
+                ]),
+            ],
+        },
+        // Everyone in the channel sees it, so it names neither the player nor the reason.
+        in_channel: Panel {
+            color: GREEN,
+            blocks: vec![
+                Block::Text("<@9>, I have a note for you about your Minecraft account.".into()),
+                Block::Buttons(vec![notice_button("show", "Show", Style::Primary)]),
             ],
         },
         // The test messages come from server 77.
@@ -147,7 +154,7 @@ fn a_refused_notice_about_a_replaced_link_is_not_kept() {
     );
 }
 
-fn forcelink_steve() -> Event {
+pub(super) fn forcelink_steve() -> Event {
     let mut event = slash_with_roles("forcelink", 3, "t9", &[ADMIN_ROLE]);
     if let Event::SlashCommand(slash) = &mut event {
         slash.arguments = vec!["9".into(), "Steve".into()];

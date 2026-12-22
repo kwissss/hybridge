@@ -7,7 +7,9 @@ use twilight_http::Client;
 use twilight_model::application::interaction::Interaction as DiscordInteraction;
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::guild::{PartialMember, Permissions};
-use twilight_model::http::interaction::{InteractionResponse, InteractionResponseType};
+use twilight_model::http::interaction::{
+    InteractionResponse, InteractionResponseData, InteractionResponseType,
+};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
@@ -184,6 +186,14 @@ impl PanelPoster {
             PanelResponse::Update(panel) => (
                 InteractionResponseType::UpdateMessage,
                 panel_data(&panel),
+                Some(component_count(&panel)),
+            ),
+            PanelResponse::Private(panel) => (
+                InteractionResponseType::ChannelMessageWithSource,
+                InteractionResponseData {
+                    flags: Some(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::EPHEMERAL),
+                    ..panel_data(&panel)
+                },
                 Some(component_count(&panel)),
             ),
             PanelResponse::Form { id, title, fields } => (

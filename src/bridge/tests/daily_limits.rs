@@ -68,6 +68,7 @@ fn submit_for(id: u64, value: &str) -> Event {
         interaction: modal_interaction(),
         kind: PressKind::Form,
         control: format!("check:{id}"),
+        message: None,
         values: vec![value.into()],
         bots: Vec::new(),
         user: OFFICER,

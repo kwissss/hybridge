@@ -202,6 +202,8 @@ pub struct Press {
     pub kind: PressKind,
     // The ID of the button, the menu, or the form, as the core wrote it.
     pub control: String,
+    // The message that the control is on. A form can come without one.
+    pub message: Option<MessageRef>,
     // The picked channels, roles, or options, or what the member typed into a form's text
     // fields, in order.
     pub values: Vec<String>,
@@ -258,6 +260,8 @@ pub enum PanelResponse {
     Open(Panel),
     // Replaces the panel of a pressed control.
     Update(Panel),
+    // A panel that only the member who pressed sees.
+    Private(Panel),
     // A form whose text fields hold the current values.
     Form {
         id: String,
@@ -399,11 +403,12 @@ pub enum Action {
     // A part of the kept state changed, so the store gets all of it.
     Save(Part),
     // The notice about an auto-link: a DM in the panel layout that makes no sound, with a line
-    // under the box. Without DMs from the bot, or without `dm`, the member gets the box in the
-    // channel, which everyone there sees: as a reply to `message`, or else as a post.
+    // under the box. Without DMs from the bot, or without `dm`, the channel gets the
+    // `in_channel` box, which everyone there sees: as a reply to `message`, or else as a post.
     LinkNotice {
         link: Link,
         panel: Panel,
+        in_channel: Panel,
         below: Option<String>,
         dm: bool,
         channel: NonZeroU64,

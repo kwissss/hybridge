@@ -413,6 +413,10 @@ pub(crate) fn press(interaction: &DiscordInteraction) -> Option<Press> {
         },
         kind,
         control,
+        message: (interaction.message.as_ref()).map(|message| MessageRef {
+            channel: message.channel_id.into_nonzero(),
+            message: message.id.into_nonzero(),
+        }),
         values,
         bots,
         user: user.id.into_nonzero(),

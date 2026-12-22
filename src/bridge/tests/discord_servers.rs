@@ -157,6 +157,7 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
         interaction: discord_inputs::interaction("b1"),
         kind: PressKind::Control,
         control: "link-code".into(),
+        message: None,
         values: Vec::new(),
         bots: Vec::new(),
         user: NonZeroU64::new(9).unwrap(),

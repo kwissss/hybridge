@@ -303,6 +303,7 @@ impl Effects {
             Action::LinkNotice {
                 link,
                 panel,
+                in_channel: channel_panel,
                 below,
                 dm,
                 channel,
@@ -328,7 +329,7 @@ impl Effects {
                             Dm::Failed => {}
                         }
                     }
-                    let in_channel = panel_poster.reply(channel, message, &panel).await;
+                    let in_channel = panel_poster.reply(channel, message, &channel_panel).await;
                     let failed = Event::DirectMessageFailed {
                         link,
                         refused,

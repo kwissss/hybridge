@@ -72,6 +72,7 @@ mod last_seen;
 mod late_lines;
 mod line_kinds;
 mod link_members;
+mod link_notice_buttons;
 mod link_review;
 mod links;
 mod login_notices;

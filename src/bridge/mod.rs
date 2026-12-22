@@ -64,6 +64,7 @@ mod limits;
 mod line_kinds;
 mod link_codes;
 mod link_members_page;
+mod link_notice;
 mod link_review;
 mod link_suggestions;
 mod links;
