@@ -73,6 +73,13 @@ fn a_message_names_no_channel_of_another_server() {
     );
 }
 
+// A cache that keeps what the bot's cache keeps.
+fn empty_cache() -> DefaultInMemoryCache {
+    DefaultInMemoryCache::builder()
+        .resource_types(panel::CACHED)
+        .build()
+}
+
 // A forward in the shape that the gateway sends: its own content is empty, and the snapshots
 // hold the message.
 fn forward(snapshots: &[Value]) -> Message {
@@ -119,9 +126,7 @@ fn role(id: u64, name: &str) -> Role {
 
 #[test]
 fn a_forward_holds_the_message_that_it_forwards() {
-    let cache = DefaultInMemoryCache::builder()
-        .resource_types(panel::CACHED)
-        .build();
+    let cache = empty_cache();
     cache.update(&ChannelCreate(channel(43, SERVER, "general")));
     for (server, id, name) in [(SERVER, 60, "Raiders"), (900, 61, "Secret")] {
         cache.update(&RoleCreate {
@@ -175,7 +180,7 @@ fn a_forward_holds_the_message_that_it_forwards() {
 
 #[test]
 fn a_forward_with_two_snapshots_holds_the_first() {
-    let cache = DefaultInMemoryCache::new();
+    let cache = empty_cache();
     let snapshots = [
         json!({ "content": "first" }),
         json!({ "content": "second" }),
@@ -187,9 +192,7 @@ fn a_forward_with_two_snapshots_holds_the_first() {
 
 #[test]
 fn a_message_holds_the_names_of_its_stickers() {
-    let cache = DefaultInMemoryCache::builder()
-        .resource_types(panel::CACHED)
-        .build();
+    let cache = empty_cache();
     let mut value = serde_json::to_value(message("look")).expect("a message as JSON");
     value["sticker_items"] = json!([{ "id": "200", "name": "Wave", "format_type": 1 }]);
     let sticker = serde_json::from_value(value).expect("a gateway message");
