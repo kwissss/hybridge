@@ -101,8 +101,7 @@ impl Core {
         }
         let requester = if self.settings.game_commands() {
             Requester::game(line.chat)
-        } else if definition.name == LINK.name {
-            // The code in guild chat proves who owns the Minecraft account, so it works always.
+        } else if definition.always_in_game {
             Requester::unanswered()
         } else {
             return actions;

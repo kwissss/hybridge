@@ -30,6 +30,7 @@ const fn query(
         limit: None,
         approval: None,
         link_hint: false,
+        always_in_game: false,
         grantable: false,
     }
 }

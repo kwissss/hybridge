@@ -24,6 +24,7 @@ pub const SKILLS: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    always_in_game: false,
     grantable: false,
 };
 
@@ -39,6 +40,7 @@ pub const CATACOMBS: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    always_in_game: false,
     grantable: false,
 };
 
@@ -57,6 +59,7 @@ pub const SLAYER: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    always_in_game: false,
     grantable: false,
 };
 
