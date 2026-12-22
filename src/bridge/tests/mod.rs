@@ -101,6 +101,7 @@ mod offers;
 mod officer_actions;
 mod officer_replies;
 mod online;
+mod outbox;
 mod own_permissions;
 mod page_marks;
 mod pages_without_guild;
