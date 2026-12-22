@@ -51,6 +51,8 @@ impl<T: Show> Show for Option<T> {
 
 pub(crate) trait Value: Sized {
     const EXPECTED: &'static str;
+    // A secret's text stays out of the log.
+    const SECRET: bool = false;
     fn parse(text: &str) -> Option<Self>;
 }
 
@@ -63,6 +65,7 @@ impl Value for String {
 
 impl Value for Secret {
     const EXPECTED: &'static str = String::EXPECTED;
+    const SECRET: bool = true;
     fn parse(text: &str) -> Option<Self> {
         String::parse(text).map(Secret)
     }

@@ -8,7 +8,13 @@ impl Core {
         let Some(link) = self.link_of_uuid(uuid).cloned() else {
             return vec![];
         };
-        let mut actions = self.sync_link(&link);
+        // The member list syncs the link once it takes a pending name, right after this. Until
+        // then, the player counts as outside the guild.
+        let mut actions = if self.member_list_pending(new) {
+            Vec::new()
+        } else {
+            self.sync_link(&link)
+        };
         if let Some(channel) = self.settings.officer_channel() {
             let text = format!("{old} is now {new}");
             actions.extend(self.post_card(channel, notification(&text, Some(uuid), YELLOW)));

@@ -17,8 +17,14 @@ impl Core {
     pub(super) fn discord_message(&mut self, message: DiscordMessage, now: Instant) -> Vec<Action> {
         match self.chat_of(message.channel) {
             Some(chat) if !message.author.bot => {
+                // Someone else may have written a forwarded command, so it does not run.
+                let typed = if message.forwarded {
+                    ""
+                } else {
+                    &message.content
+                };
                 // Like its slash command, an officer command never shows in the game.
-                let officer_command = self.prefix_command(&message.content, officer_prefix);
+                let officer_command = self.prefix_command(typed, officer_prefix);
                 if let Some((definition, arguments)) = officer_command {
                     return self.officer_prefix_command(definition, arguments, &message, now);
                 }
@@ -58,7 +64,7 @@ impl Core {
                 }
                 actions.extend(self.link_notice(message.user, message.server, origin));
                 // The command runs after the relayed message, as if it came from the game.
-                let command = self.prefix_command(&message.content, works_in_game);
+                let command = self.prefix_command(typed, works_in_game);
                 // Only a line from the game proves who owns the account, so a link or
                 // unlink attempt on Discord gets a hint, whose buttons do it instead.
                 if let Some((definition, _)) = &command

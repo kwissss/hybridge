@@ -26,37 +26,6 @@ impl Core {
         self.role_queue.queued = self.role_queue.queued.saturating_sub(1);
     }
 
-    // Without Manage Roles, the removals of a waiting sync wait for it, as new ones do. Once the
-    // bot has it, a linked member syncs again, which takes the managed roles, so only the other
-    // roles wait, such as the join roles of a member who left the guild.
-    pub(super) fn keep_removals(&mut self, job: &Action) -> bool {
-        let Action::SyncRoles { member, remove, .. } = job else {
-            return false;
-        };
-        if self.can_run(Feature::RoleSync) {
-            return false;
-        }
-        let linked = self.links.of_discord(*member).is_some();
-        // An unlink after the loss already keeps the member's managed roles.
-        let kept: Vec<NonZeroU64> = (self.role_sync.waiting.members.iter())
-            .filter(|(waiting, ..)| waiting == member)
-            .flat_map(|(_, roles, _)| roles.iter().copied())
-            .collect();
-        let roles: Vec<NonZeroU64> = (remove.iter().copied())
-            .filter(|role| !kept.contains(role))
-            .filter(|&role| {
-                !linked || !self.settings.managed_roles().any(|managed| managed == role)
-            })
-            .collect();
-        if roles.is_empty() {
-            return false;
-        }
-        let unlinked = self.role_queue.unlinked.get(member).copied();
-        let waiting = &mut self.role_sync.waiting.members;
-        waiting.push((*member, roles, unlinked));
-        true
-    }
-
     // A join role counts as given once its sync is made, and it is given only once. So one that
     // the bot can no longer give stops counting, and the next sync that can give it does.
     pub(super) fn forget_lost_join_roles(&mut self, job: &Action) -> bool {

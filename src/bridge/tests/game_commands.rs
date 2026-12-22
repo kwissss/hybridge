@@ -230,6 +230,27 @@ fn short_names_from_a_bridge_channel_run_their_commands() {
 }
 
 #[test]
+fn a_forwarded_command_is_only_text() {
+    for (content, expected) in [
+        ("!status", "Alice: [forwarded] !status"),
+        ("!kick Steve", "Alice: [forwarded] !kick Steve"),
+    ] {
+        let (mut core, now) = settled_core();
+        let event = Event::DiscordMessage(Box::new(DiscordMessage {
+            forwarded: true,
+            roles: vec![NonZeroU64::new(ADMIN_ROLE).unwrap()],
+            ..message(content)
+        }));
+        let actions = core.handle(event, now);
+        assert_eq!(
+            sends_over_time(&mut core, actions, now),
+            [gc(expected)],
+            "{content}"
+        );
+    }
+}
+
+#[test]
 fn prefix_commands_from_discord_respect_the_cooldown_and_a_mute() {
     let (mut core, now) = settled_core();
     let first = core.handle(discord("Alice", "!status"), now);

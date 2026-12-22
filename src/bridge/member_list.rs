@@ -261,8 +261,12 @@ impl Core {
         list.pending = pending;
         list.failed.clear();
         let mut actions = Vec::new();
+        // All names wait before the first lookup, because a name that is not valid has its answer
+        // at once, which would end the wait before the other names join it.
+        for name in &names {
+            self.member_list.finding.push(name, ());
+        }
         for name in names {
-            self.member_list.finding.push(&name, ());
             actions.extend(self.find_uuid_in_background(&name, now));
         }
         let listed = ListAnnouncement::Listed {
@@ -391,6 +395,10 @@ impl Core {
     // Lookups of pending names that have not answered yet.
     pub(super) fn member_list_finding(&self) -> bool {
         !self.member_list.finding.is_empty()
+    }
+
+    pub(super) fn member_list_pending(&self, name: &str) -> bool {
+        (self.member_list.pending).contains_key(&name.to_ascii_lowercase())
     }
 
     pub(super) fn guild_ranks(&self) -> &GuildRanks {

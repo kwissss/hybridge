@@ -342,6 +342,12 @@ fn log_config(config: &Config) {
     for (setting, value, source) in config.rows() {
         info!(setting, value, source, "configuration");
     }
+    for (setting, value) in &config.unreadable {
+        warn!(
+            setting,
+            value, "cannot read the stored setting, so its default applies"
+        );
+    }
 }
 
 async fn run_core(
