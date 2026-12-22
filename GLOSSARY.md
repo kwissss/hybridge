@@ -236,7 +236,7 @@ A card in the guild channel and a line in guild chat about Hypixel itself: an in
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
-A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The bridge computes the days of the festivals from the SkyBlock calendar and reads the mayor, the minister, and their perks from Hypixel's election data.
+A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The bridge computes the days of the festivals from the SkyBlock calendar and reads the mayor, the minister, and their perks from Hypixel's election data. The Fishing Festival is the regular one of Marina's perk, not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
 _Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
 
 **Change history**:

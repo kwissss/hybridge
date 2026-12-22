@@ -22,7 +22,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - A purge kicks the guild members who fail the conditions that an admin sets.
 - Automatic ranks promote guild members once a day by guild experience, days in the guild, or SkyBlock level.
 - Auto-accept, a waitlist for a full guild, and a welcome message handle new players.
-- Hypixel status incidents and new SkyBlock versions show in guild chat and the guild channel, and so can new mayors, elections, and festivals.
+- Hypixel status incidents and new SkyBlock versions show in guild chat and the guild channel, and so can new mayors, elections, and festivals. The Fishing Festival is the regular one of Marina's perk, not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
 - Guild management configures everything on Discord with `/config`.
 
 Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. While `commands.in_game` is `false`, the bridge account answers no command in the game. A link code in guild chat still works then, and only Discord confirms the link. `/list` and the commands that show Hypixel's guild output work as slash commands only.
@@ -232,7 +232,7 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 
 ### Backup and restore
 
-Hybridge backs up its database once a day, at midnight UTC, or at the start when the day has no backup yet. The backups are in the folder `backups` beside the database, with the date in the name, for example `/config/backups/hybridge-2026-12-24.db`. Hybridge keeps the last 7 and deletes an older one only after a new backup is written. The variable `HYBRIDGE__BACKUPS__KEEP` changes how many it keeps, and `0` turns the backups off and deletes nothing. If a backup fails, Hybridge posts an alert in the log channel, tries again the next day or after a restart, and posts another alert when a backup works again.
+Hybridge backs up its database once a day, at midnight UTC, or at the start when the day has no backup yet. The backups are in the folder `backups` beside the database, with the date in the name, for example `/config/backups/hybridge-2026-12-24.db`. Hybridge keeps the last 7 and deletes an older one only after a new backup is written. The variable `HYBRIDGE__BACKUPS__KEEP` changes how many it keeps, and `0` turns the backups off and deletes nothing. If a backup fails, Hybridge posts an alert in the log channel and tries again the next day or after a restart. Another alert says when a backup works again, unless Hybridge restarted in between.
 
 These backups help when the database is damaged or a change went wrong. They are on the same volume as the database, so they are lost with the volume or the host. Copy the database or a backup to another host too, with the steps below.
 
