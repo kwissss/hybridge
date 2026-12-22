@@ -198,7 +198,6 @@ impl Core {
 
     fn offer(&mut self, member: NonZeroU64, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         let player = self.shown_name(&uuid);
-        self.invite_on_own(player.plain(), member);
         let held = Held {
             member,
             uuid,
@@ -220,19 +219,22 @@ impl Core {
         let audit = format!("Offered <@{member}> ({player}) a slot until {ends}.");
         let card = Card::new(GREEN, Some(uuid), sections, offer_buttons());
         self.waitlist.offers.push(held);
+        // After the offer, because a failed invite names its slot.
+        let mut actions = self.invite_on_own(player.plain(), member, now);
         let (_, dm) = self
             .posts
             .post(Owner::Offer(member), Post::Dm { member, card });
-        vec![dm, Action::audit(Card::titled("Waitlist", &audit, GREEN))]
+        actions.extend([dm, Action::audit(Card::titled("Waitlist", &audit, GREEN))]);
+        actions
     }
 
-    pub(super) fn invite_on_own(&mut self, player: &str, member: NonZeroU64) {
+    fn invite_on_own(&mut self, player: &str, member: NonZeroU64, now: Instant) -> Vec<Action> {
         let line = self.guild_line(&INVITE, player, "");
         let invite = OfferInvite {
             player: player.into(),
             member,
         };
-        self.run_in_game(line, invite);
+        self.run_or_fail(line, invite, now)
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
@@ -320,11 +322,11 @@ impl Core {
         };
         let actions = match action {
             "invite" => {
-                self.invite_on_own(player.plain(), member);
+                let failed = self.invite_on_own(player.plain(), member, now);
                 let text = format!(
                     "Hybridge invited {player} again. Accept it in the game within 5 minutes of logging in."
                 );
-                return vec![reply(&text, GREEN)];
+                return [reply(&text, GREEN)].into_iter().chain(failed).collect();
             }
             "later" => {
                 let ended = self.end_offer(index, "they pressed Later");

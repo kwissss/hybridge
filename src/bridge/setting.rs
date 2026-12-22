@@ -1,6 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use super::in_game::GameLine;
 use super::panel_pages::Area;
 use super::setting_choices::{PickOne, picked};
 use super::setting_controls::{Form, short_form};
@@ -12,9 +13,7 @@ use super::setting_spec::Spec;
 pub use super::setting_spec::describe;
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
-use super::{
-    Chat, ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost, Rank, in_game,
-};
+use super::{Chat, ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost, Rank};
 use crate::config::Source;
 
 pub const DEFAULT_PREFIX: &str = "!";
@@ -161,7 +160,7 @@ settings! {
             title: "Welcome message",
             label: "{player} becomes the player's name",
             long: true,
-            max_length: in_game::line_room(Chat::Guild) as u16,
+            max_length: GameLine::room(Chat::Guild.chat_prefix()) as u16,
         }),
         field("Welcome message", "{value}", "Change message");
     // The waitlist is open while it has a channel for its sign-up message.

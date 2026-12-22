@@ -2,9 +2,11 @@ use std::time::Instant;
 
 use super::cards::RED;
 use super::commands::approvals::Approval;
+use super::commands::guild::LineError;
 use super::commands::{self, Definition, Level, audit_entry, failure_card, guild};
 use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
+use super::in_game::GameLine;
 use super::officer_actions::{Asker, Lookup, Officer, OfficerAction, Via, Work};
 use super::officer_replies::Reply;
 use super::shown_name::ShownName;
@@ -97,7 +99,7 @@ impl Core {
         let mut actions = match &action.work {
             Work::InGame(line) | Work::Invite { line, .. } => {
                 let line = line.clone();
-                self.run_guild_command(line, action, reply)
+                self.run_guild_command(line, action, reply, now)
             }
             Work::Ban { .. } => self.run_ban(action, reply, now),
         };
@@ -157,12 +159,16 @@ impl Core {
     ) -> Vec<Action> {
         match found {
             Ok(Player { uuid, name }) => {
-                if let Work::InGame(line) | Work::Invite { line, .. } = &mut action.work {
-                    let second = action.rank.as_ref().map_or("", |asked| &asked.named);
-                    *line = self.guild_line(action.definition, name.plain(), second);
-                }
                 action.spell_player(name.plain().into());
                 action.lookup = Lookup::Found(uuid);
+                if let Work::InGame(line) | Work::Invite { line, .. } = &mut action.work {
+                    let second = action.rank.as_ref().map_or("", |asked| &asked.named);
+                    match self.guild_line(action.definition, name.plain(), second) {
+                        Ok(found) => *line = Ok(found),
+                        // The filtered words can change during the wait.
+                        Err(error) => return self.refused(&action, reply, error.text()),
+                    }
+                }
             }
             Err(Unknown {
                 missing: Missing::Unavailable,
@@ -177,14 +183,15 @@ impl Core {
 
     fn run_guild_command(
         &mut self,
-        line: String,
+        line: Result<GameLine, LineError>,
         mut action: OfficerAction,
         reply: Reply,
+        now: Instant,
     ) -> Vec<Action> {
         let (running, reply) = reply.runs_in_game(&action);
         action.reply = Some(reply);
-        self.run_in_game(line, action);
-        running.into_iter().collect()
+        let failed = self.run_or_fail(line, action, now);
+        running.into_iter().chain(failed).collect()
     }
 
     fn refused_over_limit(
