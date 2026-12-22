@@ -5,7 +5,7 @@ use super::member_list::Membership;
 use super::setting::{KEYS, Key};
 use super::sync_reasons;
 use super::sync_runs::{RunKind, SyncRun};
-use super::{Action, Core, Link, MemberRoles, Part, PlayerUuid, Settings};
+use super::{Action, Core, Link, Part, PlayerUuid, Settings};
 
 // Each role and the nicknames of role sync are off without their setting.
 impl Settings {
@@ -26,8 +26,8 @@ impl Settings {
 }
 
 impl Action {
-    // Core::handle addresses it to the guild channel, the bot reach fills the roles out of reach,
-    // and a sync run marks its own.
+    // Core::handle addresses it to the guild channel, the bot reach fills the roles that keep the
+    // nickname, and a sync run marks its own.
     pub(super) fn sync_roles(
         member: NonZeroU64,
         add: Vec<NonZeroU64>,
@@ -160,45 +160,34 @@ impl Core {
             }
         }
         remove.extend(dropped.iter().filter(|role| !add.contains(role)));
-        let (nickname, read_roles) = self.link_rename(link);
+        let nickname = self.link_rename(link);
         let reason = sync_reasons::membership(&self.link_name(link), membership, rank.as_ref());
-        let mut actions = vec![Action::sync_roles(
+        vec![Action::sync_roles(
             link.discord,
             add,
             remove,
             nickname,
             reason,
-        )];
-        if read_roles {
-            actions.push(Action::ReadMemberRoles {
-                channel: None,
-                member: link.discord,
-            });
-        }
-        actions
+        )]
     }
 
-    // The nickname that a sync of the link sets, and whether the member's roles are read after
-    // the sync, because an exempt role can come with it. Until the bot's access is known, the
-    // rename waits for it.
-    fn link_rename(&mut self, link: &Link) -> (Option<String>, bool) {
+    // The nickname that a sync of the link sets. Until the bot's access is known, the rename waits
+    // for it.
+    fn link_rename(&mut self, link: &Link) -> Option<String> {
         if !self.settings.sync_nicknames() || !self.can_run(Feature::NicknameSync) {
-            return (None, false);
+            return None;
         }
         let reach = self.bot_reach();
         if !reach.known() {
             if !self.role_sync.held_renames.contains(&link.discord) {
                 self.role_sync.held_renames.push(link.discord);
             }
-            return (None, false);
+            return None;
         }
         if !reach.can_rename(link.discord, None) {
-            return (None, false);
+            return None;
         }
-        if !self.settings.nickname_exempt_roles().is_empty() {
-            return (None, true);
-        }
-        (Some(self.link_name(link).plain().to_string()), false)
+        Some(self.link_name(link).plain().to_string())
     }
 
     pub(super) fn send_held_renames(&mut self) -> Vec<Action> {
@@ -211,8 +200,7 @@ impl Core {
             let Some(link) = self.links.of_discord(member).cloned() else {
                 continue;
             };
-            let (nickname, read_roles) = self.link_rename(&link);
-            if let Some(nickname) = nickname {
+            if let Some(nickname) = self.link_rename(&link) {
                 let reason = sync_reasons::linked(&self.link_name(&link));
                 actions.push(Action::sync_roles(
                     member,
@@ -222,33 +210,8 @@ impl Core {
                     reason,
                 ));
             }
-            if read_roles {
-                actions.push(Action::ReadMemberRoles {
-                    channel: None,
-                    member,
-                });
-            }
         }
         actions
-    }
-
-    // A linked member with a nickname sync exempt role keeps the nickname that they have.
-    pub(super) fn member_roles_read(&self, member: NonZeroU64, roles: MemberRoles) -> Vec<Action> {
-        let MemberRoles::Roles(roles) = roles else {
-            return Vec::new();
-        };
-        let exempt = self.settings.nickname_exempt_roles();
-        if !self.settings.sync_nicknames()
-            || !self.can_run(Feature::NicknameSync)
-            || roles.iter().any(|role| exempt.contains(role))
-            || !self.bot_reach().can_rename(member, Some(&roles))
-        {
-            return Vec::new();
-        }
-        let Some(link) = self.links.of_discord(member) else {
-            return Vec::new();
-        };
-        vec![self.sync_nickname(member, link)]
     }
 
     // A sync of the member's nickname to the linked name, with no role change.

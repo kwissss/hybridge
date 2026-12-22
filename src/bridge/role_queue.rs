@@ -10,8 +10,8 @@ use super::{Action, Core, PlayerUuid, sync_reasons};
 pub const ROLE_QUEUE: usize = 256;
 
 // The role jobs that wait in the core for room in the role sync queue, oldest first, and how
-// many jobs the queue holds or runs. A member has at most one waiting sync and one waiting read,
-// so the jobs that wait stay bounded by the links.
+// many jobs the queue holds or runs. A member has at most one waiting sync, and at
+// most one read of the nicknames waits, so the jobs that wait stay bounded by the links.
 #[derive(Default)]
 pub(super) struct RoleQueue {
     waiting: VecDeque<Action>,
@@ -154,7 +154,8 @@ impl RoleQueue {
                 sync_reasons::join(earlier_reason, reason);
             }
             read => {
-                self.waiting.retain(|waiting| !same_read(waiting, &read));
+                self.waiting
+                    .retain(|waiting| !matches!(waiting, Action::ReadNicknames { .. }));
                 self.waiting.push_back(read);
             }
         }
@@ -164,16 +165,6 @@ impl RoleQueue {
 fn is_role_job(action: &Action) -> bool {
     matches!(
         action,
-        Action::SyncRoles { .. } | Action::ReadMemberRoles { .. } | Action::ReadNicknames { .. }
+        Action::SyncRoles { .. } | Action::ReadNicknames { .. }
     )
-}
-
-fn same_read(waiting: &Action, read: &Action) -> bool {
-    match (waiting, read) {
-        (Action::ReadMemberRoles { member, .. }, Action::ReadMemberRoles { member: other, .. }) => {
-            member == other
-        }
-        (Action::ReadNicknames { .. }, Action::ReadNicknames { .. }) => true,
-        _ => false,
-    }
 }

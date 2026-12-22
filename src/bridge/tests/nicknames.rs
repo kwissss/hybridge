@@ -38,18 +38,13 @@ fn nickname_settings(exempt: &[u64]) -> (Settings, Kept) {
     )
 }
 
-// The role syncs and role reads of a read of the member list.
+// The role syncs of a read of the member list.
 fn read_members(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(Event::Tick, now);
     MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))
-        .filter(|action| {
-            matches!(
-                action,
-                Action::SyncRoles { .. } | Action::ReadMemberRoles { .. }
-            )
-        })
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
         .collect()
 }
 
@@ -75,27 +70,13 @@ fn nickname(member: u64, nickname: Option<&str>) -> Action {
     }
 }
 
-// A rename on its own, such as after a read of the member's roles.
+// A rename on its own, such as one that waited for the bot's access.
 fn renamed(member: u64) -> Action {
     let mut action = nickname(member, Some(name_of(member)));
     if let Action::SyncRoles { reason, .. } = &mut action {
         *reason = format!("Linked to {} in Minecraft", name_of(member));
     }
     action
-}
-
-fn read_roles(member: u64) -> Action {
-    Action::ReadMemberRoles {
-        channel: Some(GUILD_CHANNEL),
-        member: id(member),
-    }
-}
-
-fn has_roles(member: u64, roles: &[u64]) -> Event {
-    Event::MemberRoles {
-        member: id(member),
-        roles: MemberRoles::Roles(roles.iter().map(|&role| id(role)).collect()),
-    }
 }
 
 #[test]
@@ -110,38 +91,17 @@ fn without_exempt_roles_every_linked_member_gets_the_minecraft_name() {
     );
 }
 
+// The rename goes with the exempt roles, and the adapter leaves it out for a member with one of
+// them.
 #[test]
 fn a_member_with_an_exempt_role_keeps_their_nickname() {
     let (mut core, now) = core_with_bot_access(nickname_settings(&[EXEMPT]));
     assert_eq!(
         read_members(&mut core, now),
         [
-            nickname(STEVE_MEMBER, None),
-            read_roles(STEVE_MEMBER),
-            nickname(ALEX_MEMBER, None),
-            read_roles(ALEX_MEMBER),
+            keeping_name(nickname(STEVE_MEMBER, Some("Steve")), &[EXEMPT]),
+            keeping_name(nickname(ALEX_MEMBER, Some("Alex")), &[EXEMPT]),
         ]
-    );
-    let exempt = has_roles(STEVE_MEMBER, &[OTHER, EXEMPT]);
-    assert_eq!(core.handle(exempt, now), []);
-    assert_eq!(
-        core.handle(has_roles(ALEX_MEMBER, &[OTHER]), now),
-        [renamed(ALEX_MEMBER)]
-    );
-}
-
-#[test]
-fn a_failed_read_of_the_roles_sets_no_nickname() {
-    let (mut core, now) = core_with_bot_access(nickname_settings(&[EXEMPT]));
-    read_members(&mut core, now);
-    let failed = Event::MemberRoles {
-        member: id(STEVE_MEMBER),
-        roles: MemberRoles::Failed,
-    };
-    assert_eq!(core.handle(failed, now), []);
-    assert_eq!(
-        core.handle(has_roles(STEVE_MEMBER, &[]), now),
-        [renamed(STEVE_MEMBER)]
     );
 }
 
@@ -149,14 +109,13 @@ fn a_failed_read_of_the_roles_sets_no_nickname() {
 fn losing_the_exempt_role_sets_the_minecraft_name_at_the_next_sync() {
     let (mut core, now) = core_with_bot_access(nickname_settings(&[EXEMPT]));
     read_members(&mut core, now);
-    assert_eq!(core.handle(has_roles(STEVE_MEMBER, &[EXEMPT]), now), []);
     let promoted = "[VIP] Steve was promoted from Member to Officer";
     let actions = core.handle(line(promoted), now);
-    assert!(actions.contains(&read_roles(STEVE_MEMBER)), "{actions:?}");
-    assert_eq!(
-        core.handle(has_roles(STEVE_MEMBER, &[OTHER]), now),
-        [renamed(STEVE_MEMBER)]
-    );
+    let mut sync = keeping_name(nickname(STEVE_MEMBER, Some("Steve")), &[EXEMPT]);
+    if let Action::SyncRoles { reason, .. } = &mut sync {
+        *reason = "Steve is Officer in the guild".into();
+    }
+    assert!(actions.contains(&sync), "{actions:?}");
 }
 
 #[test]
@@ -164,21 +123,20 @@ fn a_member_whom_discord_refused_to_rename_is_not_tried_again() {
     for exempt in [&[][..], &[EXEMPT][..]] {
         let (mut core, now) = core_with_bot_access(nickname_settings(exempt));
         read_members(&mut core, now);
-        core.handle(has_roles(STEVE_MEMBER, &[]), now);
         assert_eq!(
             core.handle(Event::NicknameRefused(id(STEVE_MEMBER)), now),
             []
         );
         guild_info_sent(&mut core, now);
         let later = now + Duration::from_secs(6 * 3600);
-        let alex = match exempt.is_empty() {
-            true => vec![nickname(ALEX_MEMBER, Some("Alex"))],
-            false => vec![nickname(ALEX_MEMBER, None), read_roles(ALEX_MEMBER)],
-        };
-        let mut expected = vec![nickname(STEVE_MEMBER, None)];
-        expected.extend(alex);
-        assert_eq!(read_members(&mut core, later), expected, "{exempt:?}");
-        assert_eq!(core.handle(has_roles(STEVE_MEMBER, &[]), later), []);
+        assert_eq!(
+            read_members(&mut core, later),
+            [
+                nickname(STEVE_MEMBER, None),
+                keeping_name(nickname(ALEX_MEMBER, Some("Alex")), exempt),
+            ],
+            "{exempt:?}"
+        );
     }
 }
 
@@ -191,8 +149,25 @@ fn exempt_roles_set_in_the_panel_apply_at_once() {
         super::panel::panel_press("set:discord.nickname_exempt_roles", &["38"], "b1"),
         now,
     );
-    assert!(actions.contains(&read_roles(STEVE_MEMBER)), "{actions:?}");
-    assert_eq!(core.handle(has_roles(STEVE_MEMBER, &[EXEMPT]), now), []);
+    let steve = nickname(STEVE_MEMBER, Some("Steve"));
+    assert!(
+        actions.contains(&in_run(keeping_name(steve, &[EXEMPT]))),
+        "{actions:?}"
+    );
+}
+
+// A role can be exempt and above the bot's highest role at once.
+#[test]
+fn a_rename_names_the_exempt_roles_and_the_roles_above_the_bot_once_each() {
+    let (mut core, now) = connected_core_with(nickname_settings(&[EXEMPT, ABOVE_BOT]));
+    core.handle(steve_owns_the_server(true), now);
+    assert_eq!(
+        read_members(&mut core, now),
+        [
+            nickname(STEVE_MEMBER, None),
+            keeping_name(nickname(ALEX_MEMBER, Some("Alex")), &[EXEMPT, ABOVE_BOT]),
+        ]
+    );
 }
 
 fn manage_nicknames(granted: bool) -> Event {
@@ -290,12 +265,7 @@ fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
     let run = core.handle(steve_owns_the_server(true), now);
     let syncs = |actions: Vec<Action>| -> Vec<Action> {
         (actions.into_iter())
-            .filter(|action| {
-                matches!(
-                    action,
-                    Action::SyncRoles { .. } | Action::ReadMemberRoles { .. }
-                )
-            })
+            .filter(|action| matches!(action, Action::SyncRoles { .. }))
             .collect()
     };
     assert_eq!(syncs(run), [in_run(nickname(STEVE_MEMBER, None))]);
@@ -350,12 +320,7 @@ fn a_rename_waits_for_the_bot_access() {
         [nickname(STEVE_MEMBER, None), nickname(ALEX_MEMBER, None)]
     );
     let known: Vec<Action> = (core.handle(steve_owns_the_server(true), now).into_iter())
-        .filter(|action| {
-            matches!(
-                action,
-                Action::SyncRoles { .. } | Action::ReadMemberRoles { .. }
-            )
-        })
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
         .collect();
     assert_eq!(known, [keeping_name(renamed(ALEX_MEMBER), &[ABOVE_BOT])]);
 }

@@ -69,11 +69,6 @@ pub enum Event {
         username: String,
         search: MemberSearch,
     },
-    // The answer to a read of the roles that this Discord member has now.
-    MemberRoles {
-        member: NonZeroU64,
-        roles: MemberRoles,
-    },
     // Discord refused to change this member's nickname, as it does for the server owner and
     // for a member whose highest role is above the bot's.
     NicknameRefused(NonZeroU64),
@@ -153,13 +148,6 @@ pub enum SyncOutcome {
     NameKept,
     NotOnServer,
     // Discord refused or failed a role or the nickname for another reason.
-    Failed,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum MemberRoles {
-    Roles(Vec<NonZeroU64>),
-    // Discord did not answer, so the read says nothing about the roles.
     Failed,
 }
 
@@ -422,7 +410,9 @@ pub enum Action {
         username: String,
     },
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
-    // unless the member has a role in `roles_out_of_reach`. The guild channel finds the Discord server.
+    // unless the member has a role in `roles_out_of_reach` after the role changes. Those are the
+    // roles at or above the bot's highest role, whose holders Discord refuses to rename, and the
+    // nickname exempt roles. The guild channel finds the Discord server.
     // In a sync run, Event::MemberSynced answers. Discord's audit log shows `reason` beside
     // each change.
     SyncRoles {
@@ -445,12 +435,6 @@ pub enum Action {
     // finds the Discord server.
     ReadServerMembers {
         channel: Option<NonZeroU64>,
-    },
-    // Reads the roles that a member has now, after the role syncs before it. Event::MemberRoles
-    // answers. The guild channel finds the Discord server.
-    ReadMemberRoles {
-        channel: Option<NonZeroU64>,
-        member: NonZeroU64,
     },
     // A post whose message ID the core needs. Event::Posted gives it back with the same tag.
     Post {

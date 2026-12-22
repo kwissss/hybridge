@@ -385,9 +385,6 @@ impl Effects {
                 };
                 self.role_job(job);
             }
-            Action::ReadMemberRoles { channel, member } => {
-                self.role_job(RoleJob::ReadRoles { channel, member });
-            }
             Action::ReadNicknames { channel, members } => {
                 self.role_job(RoleJob::ReadNicknames { channel, members });
             }

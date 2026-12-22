@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use super::http::{send, status};
-use crate::bridge::{Event, MemberRoles, NamedMember, NicknameRead, ROLE_QUEUE, SyncOutcome};
+use crate::bridge::{Event, NamedMember, NicknameRead, ROLE_QUEUE, SyncOutcome};
 use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::{Mutex, mpsc};
 use tokio::task::JoinHandle;
@@ -67,7 +67,7 @@ impl RoleSyncer {
             add,
             remove,
             nickname,
-            name_kept,
+            mut name_kept,
         } = changes(&roles, found.nick.as_deref(), add, remove, rename);
         let mut outcome = SyncOutcome::Done;
         for role in add {
@@ -99,6 +99,8 @@ impl RoleSyncer {
                     return SyncOutcome::NotOnServer;
                 }
                 telemetry::warn_failed!(err, %role, "cannot take a synced role");
+                // The member still has the role, so it still keeps their name.
+                name_kept |= rename.is_some_and(|(_, keeping)| keeping.contains(&role));
                 outcome = SyncOutcome::Failed;
             }
         }
@@ -133,30 +135,6 @@ impl RoleSyncer {
             }
         }
         outcome
-    }
-
-    pub async fn read_roles(&self, channel: Option<NonZeroU64>, member: NonZeroU64) -> MemberRoles {
-        let read = async {
-            let server = self.servers.of(&self.client, channel).await?;
-            send(
-                &self.client,
-                self.client.guild_member(server, Id::from(member)),
-            )
-            .await?
-            .model()
-            .await
-            .map_err(CallError::from)
-        }
-        .await;
-        match read {
-            Ok(found) => {
-                MemberRoles::Roles(found.roles.into_iter().map(Id::into_nonzero).collect())
-            }
-            Err(err) => {
-                telemetry::warn_failed!(err, "cannot read the roles of a linked member");
-                MemberRoles::Failed
-            }
-        }
     }
 }
 
@@ -204,8 +182,8 @@ impl RoleSyncer {
 }
 
 // The calls that a sync needs for a member who has these roles and this nickname. A rename
-// comes with the roles that keep the member's name, because Discord refuses to rename a member
-// with one of them. `name_kept` says that the sync skips the rename for that reason.
+// comes with the roles that keep the member's name, and a member who has one of them after the
+// role changes is not renamed. `name_kept` says that the sync skips the rename for that reason.
 #[derive(Debug, Default, PartialEq)]
 pub struct Changes<'a> {
     pub add: Vec<NonZeroU64>,
@@ -225,8 +203,10 @@ pub fn changes<'a>(
         .map(|(nickname, _)| nickname)
         .filter(|&wanted| nick != Some(wanted));
     let name_kept = nickname.is_some()
-        && rename.is_some_and(|(_, roles_out_of_reach)| {
-            roles.iter().any(|role| roles_out_of_reach.contains(role))
+        && rename.is_some_and(|(_, keeping)| {
+            (roles.iter().filter(|role| !remove.contains(role)))
+                .chain(add)
+                .any(|role| keeping.contains(role))
         });
     Changes {
         add: (add.iter().copied())
@@ -297,10 +277,6 @@ pub enum RoleJob {
         in_run: bool,
         reason: String,
     },
-    ReadRoles {
-        channel: Option<NonZeroU64>,
-        member: NonZeroU64,
-    },
     ReadNicknames {
         channel: Option<NonZeroU64>,
         members: Vec<NonZeroU64>,
@@ -320,10 +296,6 @@ impl RoleJob {
                 outcome: SyncOutcome::Failed,
             }),
             RoleJob::Sync { .. } => None,
-            RoleJob::ReadRoles { member, .. } => Some(Event::MemberRoles {
-                member,
-                roles: MemberRoles::Failed,
-            }),
             RoleJob::ReadNicknames { .. } => Some(Event::Nicknames(NicknameRead::Failed)),
         }
     }
@@ -376,10 +348,6 @@ async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
                 (false, SyncOutcome::NicknameRefused) => Some(Event::NicknameRefused(member)),
                 (false, _) => None,
             }
-        }
-        RoleJob::ReadRoles { channel, member } => {
-            let roles = syncer.read_roles(channel, member).await;
-            Some(Event::MemberRoles { member, roles })
         }
         RoleJob::ReadNicknames { channel, members } => Some(Event::Nicknames(
             syncer.read_nicknames(channel, &members).await,

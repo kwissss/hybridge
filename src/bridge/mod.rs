@@ -185,9 +185,9 @@ use discord_access::DiscordAccess;
 pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ChatText, DiscordMessage,
-    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles, MemberSearch,
-    MentionNames, NamedMember, NicknameRead, PanelResponse, PostedEmbed, Press, PressKind, Relayed,
-    Reply, Response, Side, SlashCommand, SyncOutcome,
+    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
+    NamedMember, NicknameRead, PanelResponse, PostedEmbed, Press, PressKind, Relayed, Reply,
+    Response, Side, SlashCommand, SyncOutcome,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
