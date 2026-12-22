@@ -267,7 +267,10 @@ pub const LINE_LIMIT: usize = 255;
 
 // The rewrite for Hypixel's filters can make a sized reply longer, so the line is cut again.
 pub fn fit_line(prefix: &str, text: &str) -> String {
-    let line = format!("{prefix} {text}");
+    cut_line(format!("{prefix} {text}"))
+}
+
+pub fn cut_line(line: String) -> String {
     if line.len() <= LINE_LIMIT {
         return line;
     }
