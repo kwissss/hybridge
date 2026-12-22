@@ -47,6 +47,8 @@ pub(super) struct Parts<'a> {
     blocks: Vec<Block>,
     // The features whose disabled lines the setting rows show.
     disabled: Vec<Feature>,
+    // Whether the page's own content shows a problem.
+    problem: bool,
     // The list, and its place among the blocks.
     list: Option<(usize, List<'a>)>,
 }
@@ -72,6 +74,7 @@ impl From<Vec<Block>> for Parts<'_> {
         Parts {
             blocks,
             disabled: Vec::new(),
+            problem: false,
             list: None,
         }
     }
@@ -96,6 +99,16 @@ impl<'a> Parts<'a> {
     pub(super) fn list(&mut self, list: List<'a>) {
         debug_assert!(self.list.is_none(), "a page has one list");
         self.list = Some((self.blocks.len(), list));
+    }
+
+    // The quote of a problem that the page shows in its own content, which turns the page yellow.
+    pub(super) fn problem_quote(&mut self, problem: &str) -> String {
+        self.problem = true;
+        format!("> {problem}")
+    }
+
+    pub(super) fn has_problem(&self) -> bool {
+        self.problem
     }
 
     pub(super) fn disabled(&self) -> &[Feature] {
