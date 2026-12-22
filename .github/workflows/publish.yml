@@ -97,8 +97,13 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           printf '%s' "$GHCR_TOKEN" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           chart="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/hybridge"
-          helm push "$RUNNER_TEMP/hybridge-${VERSION}.tgz" "oci://${chart%/hybridge}" 2>&1 | tee "$RUNNER_TEMP/push.txt"
-          digest="$(sed -n 's/^Digest: \(sha256:[a-f0-9]\{64\}\)$/\1/p' "$RUNNER_TEMP/push.txt")"
+          # GHCR can answer "not found" when helm tags the manifest that it pushed a moment before.
+          for wait in 10 20 0; do
+            helm push "$RUNNER_TEMP/hybridge-${VERSION}.tgz" "oci://${chart%/hybridge}" 2>&1 | tee "$RUNNER_TEMP/push.txt"
+            digest="$(sed -n 's/^Digest: \(sha256:[a-f0-9]\{64\}\)$/\1/p' "$RUNNER_TEMP/push.txt")"
+            if [ -n "$digest" ]; then break; fi
+            sleep "$wait"
+          done
           test -n "$digest"
           # The digest, not the tag, so the signature covers the chart that was pushed.
           cosign sign --yes "${chart}@${digest}"
