@@ -3,7 +3,7 @@ use crate::bridge::rejections;
 use crate::bridge::runner::ReplyLine;
 
 // Hypixel's rejections of a guild command. A line that holds a colon is chat.
-const COMMAND_REJECTIONS: [&str; 34] = [
+const COMMAND_REJECTIONS: [&str; 35] = [
     "You must be the Guild Master to use that command",
     "You do not have permission to use this command!",
     "Your guild rank does not have permission to use this!",
@@ -38,6 +38,7 @@ const COMMAND_REJECTIONS: [&str; 34] = [
     "There is no line #",
     "The Guild MOTD can only be 9 lines!",
     "I couldn't find a rank by the name of",
+    "I'm sorry, but you do not have permission to perform this command.",
 ];
 
 // Hypixel's refusals for a guild permission that the bridge account's rank lacks.
