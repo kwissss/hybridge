@@ -88,7 +88,7 @@ impl Core {
             // A nicknames run removes no role, so the roles that the replaced run would drop
             // wait for the next role sync.
             Some(run) if kind == RunKind::Nicknames && !run.dropped.is_empty() => {
-                self.keep_dropped(&run.dropped);
+                self.waiting_removals.keep_dropped(&run.dropped);
                 actions.push(self.save_waiting_removals());
                 SyncRun {
                     stale: run.current.is_some(),
@@ -210,13 +210,11 @@ impl Core {
         let not_reached: Vec<NonZeroU64> = run.to_sync.drain(..).collect();
         if !run.dropped.is_empty() {
             let dropped = run.dropped.clone();
-            let waiting = &mut self.role_sync.waiting;
-            waiting.dropped.retain(|role| !dropped.contains(role));
-            waiting.members.extend(
-                not_reached
-                    .into_iter()
-                    .map(|member| (member, dropped.clone(), None)),
-            );
+            self.waiting_removals.forget_dropped(&dropped);
+            for member in not_reached {
+                self.waiting_removals
+                    .keep_member_roles(member, dropped.clone(), None);
+            }
             return vec![self.save_waiting_removals()];
         }
         vec![]
@@ -227,15 +225,9 @@ impl Core {
             return vec![];
         };
         let mut actions = Vec::new();
-        let dropped = run.dropped.clone();
-        let waiting = &mut self.role_sync.waiting.dropped;
-        if waiting.iter().any(|role| dropped.contains(role)) {
-            waiting.retain(|role| !dropped.contains(role));
+        if self.waiting_removals.forget_dropped(&run.dropped) {
             actions.push(self.save_waiting_removals());
         }
-        let Some(run) = &self.role_sync.run else {
-            return actions;
-        };
         if run.total == 0 {
             self.role_sync.run = None;
             return actions;
