@@ -45,7 +45,10 @@ impl Core {
         {
             self.nickname_refused(member);
         }
-        let not_taken = self.keep_role_refusals(member, outcome);
+        let mut not_taken = self.keep_role_refusals(member, outcome);
+        // An admin can set the role again while its removal is on its way.
+        let link = self.links.of_discord(member);
+        not_taken.retain(|&role| link.is_none_or(|link| self.link_gives(link, role) != Some(true)));
         // The summary of the run names the refused roles.
         if !not_taken.is_empty() && !(in_run && self.run_counts(member)) {
             actions.push(role_not_taken(member, &not_taken));
@@ -101,8 +104,7 @@ impl Core {
             self.keep_dropped_not_taken(member, taken);
         }
         for (role, result) in results {
-            // A run that started over syncs the member again, with the roles that this sync left.
-            let failed = *result == RoleResult::Failed && (!in_run || self.run_counts(member));
+            let failed = *result == RoleResult::Failed;
             (self.waiting_removals).removal_answered(member, *role, failed);
         }
     }

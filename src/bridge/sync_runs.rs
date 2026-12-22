@@ -104,6 +104,10 @@ impl SyncRun {
     fn counts(&self, member: NonZeroU64) -> bool {
         self.current == Some(member) && !self.stale
     }
+
+    fn forget_managed(&mut self, managed: &[NonZeroU64]) {
+        self.dropped.retain(|role| !managed.contains(role));
+    }
 }
 
 impl Core {
@@ -118,6 +122,7 @@ impl Core {
         if members.is_empty() {
             return vec![];
         }
+        let mut actions: Vec<Action> = self.replaced_run_refusals().into_iter().collect();
         let mut to_save = false;
         let mut run = match self.role_sync.run.take().filter(SyncRun::running) {
             // A nicknames run removes no role, so the roles that the replaced run would drop
@@ -145,12 +150,11 @@ impl Core {
         }
         // An admin can set a dropped role again while the run goes on.
         let managed: Vec<NonZeroU64> = self.settings.managed_roles().collect();
-        run.dropped.retain(|role| !managed.contains(role));
+        run.forget_managed(&managed);
         to_save |= self.waiting_removals.forget_dropped(&managed);
         // A crash gives no time to save, so the roles wait from before the first job until the
         // run ends.
         to_save |= self.waiting_removals.keep_dropped(&run.dropped);
-        let mut actions = Vec::new();
         if to_save {
             actions.push(self.save_waiting_removals());
         }
@@ -159,6 +163,16 @@ impl Core {
         self.role_sync.run = Some(run);
         actions.extend(self.sync_next());
         actions
+    }
+
+    // The new run sends no refused role again, so only the summary of the replaced run names it.
+    fn replaced_run_refusals(&mut self) -> Option<Action> {
+        let refused = |failure: &Failure| matches!(failure, Failure::Roles { refused, .. } if !refused.is_empty());
+        let run = (self.role_sync.run.as_mut())
+            .filter(|run| run.running() && run.failed.iter().any(|(_, why)| refused(why)))?;
+        run.stopped = true;
+        let run = self.role_sync.run.as_ref()?;
+        Some(self.summary_entry(run))
     }
 
     fn sync_next(&mut self) -> Vec<Action> {
@@ -214,7 +228,10 @@ impl Core {
             return vec![];
         };
         match kind {
-            RunKind::Roles => self.sync_links(&[link], dropped),
+            RunKind::Roles => {
+                self.waiting_removals.try_member_again(member);
+                self.sync_links(&[link], dropped)
+            }
             // Every link syncs again once the bot has the permission back.
             RunKind::Nicknames if !self.can_run(Feature::NicknameSync) => vec![],
             RunKind::Nicknames => vec![self.sync_nickname(member, &link)],
@@ -331,6 +348,11 @@ impl Core {
             self.role_sync.run = None;
             return actions;
         }
+        actions.push(self.summary_entry(run));
+        actions
+    }
+
+    fn summary_entry(&self, run: &SyncRun) -> Action {
         let color = if run.failed.is_empty() && !run.stopped {
             GREEN
         } else {
@@ -338,15 +360,7 @@ impl Core {
         };
         let title = run.kind.words().title;
         let summary = self.sync_summary(run);
-        actions.push(Action::audit(Card::entry(
-            color,
-            None,
-            title,
-            &summary,
-            &[],
-            "",
-        )));
-        actions
+        Action::audit(Card::entry(color, None, title, &summary, &[], ""))
     }
 
     fn sync_summary(&self, run: &SyncRun) -> String {
@@ -448,10 +462,9 @@ impl Core {
     // An admin can drop a role again after setting it during a run, so the end of the run must not
     // clear it.
     pub(super) fn run_keeps_managed_roles(&mut self) {
-        let settings = &self.settings;
+        let managed: Vec<NonZeroU64> = self.settings.managed_roles().collect();
         if let Some(run) = self.role_sync.run.as_mut() {
-            run.dropped
-                .retain(|role| !settings.managed_roles().any(|managed| managed == *role));
+            run.forget_managed(&managed);
         }
     }
 

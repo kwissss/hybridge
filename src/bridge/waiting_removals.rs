@@ -134,6 +134,11 @@ impl WaitingRemovalState {
         self.failed.clear();
     }
 
+    // A role sync run is a full sync for each member that it reaches.
+    pub(super) fn try_member_again(&mut self, member: NonZeroU64) {
+        self.failed.retain(|&(of, _)| of != member);
+    }
+
     // The role sync queue knows the removals of this event now.
     pub(super) fn removals_queued(&mut self) {
         self.unqueued.clear();

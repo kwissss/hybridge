@@ -168,6 +168,23 @@ fn the_summary_names_a_refused_role_as_refused() {
     );
 }
 
+// The new run sends no request for the refused role, so its own summary cannot name it.
+#[test]
+fn a_run_that_starts_over_names_the_role_that_was_refused_before() {
+    let (mut core, now, _) = new_verified_role();
+    let refused = role_answer(&synced(7), |role| match role {
+        OLD_ROLE => RoleResult::Refused,
+        _ => RoleResult::Done,
+    });
+    core.handle(refused, now);
+    let again = core.handle(panel_press("set:discord.join_roles", &["5"], "b3"), now);
+    assert_eq!(
+        entries(&again)[1..],
+        ["**Role sync**\nStopped. Synced the roles of 0 members.\n\
+          -# Discord refused to change <@&31> for Steve. Change their roles by hand."]
+    );
+}
+
 #[test]
 fn stop_ends_the_run_after_the_member_in_flight() {
     let (mut core, now, _) = new_verified_role();

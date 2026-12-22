@@ -285,6 +285,17 @@ fn a_run_after_a_stop_takes_the_role_that_the_last_answer_failed_to_take() {
     assert_eq!(losing(&[again], VERIFIED), [7]);
 }
 
+// The stopped run no longer reaches Steve, so nothing asks for the role before the next full sync.
+#[test]
+fn a_role_that_failed_after_a_run_started_over_and_stopped_waits_for_a_full_sync() {
+    let (mut core, now, steve) = run_that_drops_a_role();
+    sets_verified_role(&mut core, NEWER_VERIFIED, now);
+    core.handle(panel_press("roles:stop", &[], "b2"), now);
+    core.handle(fails(&steve, VERIFIED), now);
+    let access = role_jobs(core.handle(bot_role_at(20, &POSITIONS), now));
+    assert_eq!(losing(&access, VERIFIED), [8, 9]);
+}
+
 // No member was linked at the first access, so no sync run took the dropped role.
 #[test]
 fn a_dropped_role_that_goes_with_a_member_list_stays_saved_until_the_answer() {

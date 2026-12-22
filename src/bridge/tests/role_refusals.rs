@@ -132,6 +132,22 @@ fn a_refused_removal_of_a_run_that_starts_over_posts_an_alert() {
 }
 
 #[test]
+fn a_refused_removal_of_a_role_that_is_set_again_posts_no_alert() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(bot_role_at(20, &POSITIONS), now);
+    open(&mut core, now);
+    let press = panel_press("set:discord.verified_role", &[], "b1");
+    let run = role_jobs(core.handle(press, now));
+    let verified = VERIFIED.to_string();
+    core.handle(
+        panel_press("set:discord.verified_role", &[&verified], "b2"),
+        now,
+    );
+    let refused = role_answer(&run[0], |_| RoleResult::Refused);
+    assert_eq!(alerts(&core.handle(refused, now)), [] as [&Action; 0]);
+}
+
+#[test]
 fn a_refused_join_role_goes_again_only_after_the_bots_role_moves() {
     let (settings, kept) = synced_settings();
     let settings = settings.with_join_roles(vec![role(JOIN)]);
