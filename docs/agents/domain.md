@@ -4,7 +4,7 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`GLOSSARY.md`** at the repo root says what each term means and which words to avoid. It holds no rules on how a feature behaves: those are in `docs/standards/`, the README, and the comments and tests of the feature's module.
+- **`GLOSSARY.md`** at the repo root says what each term means and which words to avoid. It holds no rules on how a feature behaves: those are in `docs/`, and in the comments and tests of the feature's module.
 - **`docs/adr/`** at the repo root holds the ADRs. Read the ones that touch the area you're about to work in.
 
 ## Use the glossary's vocabulary
