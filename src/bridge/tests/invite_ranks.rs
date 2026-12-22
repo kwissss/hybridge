@@ -360,7 +360,10 @@ fn renamed_player_joins(emojis: Option<Event>) {
     assert_eq!(sections[0][1], "Invited by <@7> as Veteran");
     assert_eq!(
         sends_over_time(&mut core, actions, joined + Duration::from_secs(5)),
-        [Action::SendInGame("g setrank Stevie Veteran".into())]
+        [
+            Action::SendInGame("g setrank Stevie Veteran".into()),
+            Action::SendInGame("g members".into()),
+        ]
     );
 }
 
