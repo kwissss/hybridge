@@ -371,26 +371,37 @@ impl Core {
             .iter()
             .position(|offer| now >= offer.until)
         {
-            let offer = &self.waitlist.offers[index];
-            if let Some(message) = offer.dm {
-                actions.push(Action::EditMessage {
-                    message,
-                    card: offer_card(
-                        offer.uuid,
-                        "The offer ended after 24 hours. Press Join on the sign-up message to wait again.",
-                        RED,
-                        offer_buttons(),
-                    ),
-                    enabled: false,
-                });
-            }
-            actions.push(self.end_offer(index, "24 hours passed"));
+            let text =
+                "The offer ended after 24 hours. Press Join on the sign-up message to wait again.";
+            actions.extend(self.close_offer(index, text, "24 hours passed"));
         }
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
             self.check_slots(now);
         }
         actions
+    }
+
+    // A player has two offers when their link moved to another member after the first one.
+    pub(super) fn end_banned_offers(&mut self, uuid: PlayerUuid) -> Vec<Action> {
+        let mut actions = Vec::new();
+        while let Some(index) = self.offer_of(uuid) {
+            let text = "The offer ended, because you are banned from the guild.";
+            actions.extend(self.close_offer(index, text, "they got banned"));
+        }
+        actions
+    }
+
+    // The offer ends without a press, so its DM changes too.
+    fn close_offer(&mut self, index: usize, text: &str, how: &str) -> Vec<Action> {
+        let offer = &self.waitlist.offers[index];
+        let edit = offer.dm.map(|message| Action::EditMessage {
+            message,
+            card: offer_card(offer.uuid, text, RED, offer_buttons()),
+            enabled: false,
+        });
+        let ended = self.end_offer(index, how);
+        edit.into_iter().chain([ended]).collect()
     }
 
     fn end_offer(&mut self, index: usize, how: &str) -> Action {

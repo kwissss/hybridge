@@ -188,3 +188,146 @@ fn the_offer_follows_its_holder_to_a_new_name() {
     );
     assert!(actions.contains(&ended), "{actions:?}");
 }
+
+fn ban(player: &str) -> Event {
+    super::moderation::officer_slash("ban", &[player, "griefing"], "t1")
+}
+
+fn offer_banned() -> Action {
+    Action::EditMessage {
+        message: dm_ref(),
+        card: offer_card(
+            "The offer ended, because you are banned from the guild.",
+            RED,
+            offer_buttons(),
+        ),
+        enabled: false,
+    }
+}
+
+#[test]
+fn a_ban_ends_the_offer_and_turns_off_its_dm_buttons() {
+    let (mut core, now, dm) = core_with_offer_dm();
+    core.handle(posted(&dm, Some(dm_ref())), now);
+    let banned = core.handle(ban("Steve"), now + Duration::from_secs(5));
+    for expected in [
+        offer_banned(),
+        ended("they got banned"),
+        saved_offers(&[9], vec![]),
+    ] {
+        assert!(banned.contains(&expected), "{expected:?} in {banned:?}");
+    }
+}
+
+#[test]
+fn a_ban_before_discord_named_the_offer_dm_ends_the_offer_without_an_edit() {
+    let (mut core, now, dm) = core_with_offer_dm();
+    let later = now + Duration::from_secs(5);
+    let banned = core.handle(ban("Steve"), later);
+    assert!(banned.contains(&ended("they got banned")), "{banned:?}");
+    assert!(
+        !banned
+            .iter()
+            .any(|action| matches!(action, Action::EditMessage { .. })),
+        "{banned:?}"
+    );
+    assert_eq!(core.handle(posted(&dm, Some(dm_ref())), later), []);
+}
+
+// The link moved from one member to another after the first offer, and later went away.
+#[test]
+fn a_ban_ends_each_offer_of_a_player_whose_link_is_gone() {
+    let (mut core, now) = ready_core_with({
+        let (settings, mut kept) = open_waitlist();
+        kept.links.retain(|link| link.uuid != STEVE);
+        let second = Offer {
+            member: super::auto_links::id(9),
+            ..offer(DAY, None)
+        };
+        kept.waitlist = WaitlistState {
+            offers: vec![offer(DAY, Some(dm_ref())), second],
+            ..state(&[], Some(sign_up_ref()))
+        };
+        (settings, kept)
+    });
+    // An admin's ban needs no member list for the rank limit.
+    let admin = &[ADMIN_ROLE];
+    let banned = core.handle(
+        super::rank_limits::slash_as("ban", &["Steve", "griefing"], admin),
+        now,
+    );
+    let second_ended = audit(
+        "The offer of <@9> (Steve) ended, because they got banned.",
+        YELLOW,
+    );
+    for expected in [
+        offer_banned(),
+        ended("they got banned"),
+        second_ended,
+        saved_offers(&[], vec![]),
+    ] {
+        assert!(banned.contains(&expected), "{expected:?} in {banned:?}");
+    }
+}
+
+#[test]
+fn the_buttons_of_a_banned_players_offer_invite_and_queue_nobody() {
+    for button in ["offer:invite", "offer:later", "offer:decline"] {
+        let (mut core, now) = core_with_offer();
+        let later = now + Duration::from_secs(5);
+        core.handle(ban("Steve"), later);
+        let pressed = core.handle(press(button, 8), later);
+        assert_eq!(pressed, [refused("You have no offer now.")], "{button}");
+        let sent = sends_over_time(&mut core, pressed, later);
+        assert!(
+            !sent.contains(&Action::SendInGame("g invite Steve".into())),
+            "{button}: {sent:?}"
+        );
+    }
+}
+
+#[test]
+fn a_ban_of_the_offer_holder_gives_the_slot_to_the_next_player() {
+    let (mut core, now) = core_with_offer();
+    // Hypixel answers the invite, so the guild info is the next line that waits.
+    core.handle(line(INVITED), now + Duration::from_secs(4));
+    let later = now + Duration::from_secs(5);
+    let banned = core.handle(ban("Steve"), later);
+    let sent = sends_over_time(&mut core, banned, later);
+    assert!(sent.contains(&guild_info_read()), "{sent:?}");
+    let read = now + Duration::from_secs(10);
+    let offered = super::offers::feed(&mut core, super::offers::info("Members: 124/125"), read);
+    assert!(
+        offered.contains(&audit(
+            "Offered <@9> (Alex) a slot until <t:1700086412:f>.",
+            GREEN
+        )),
+        "{offered:?}"
+    );
+}
+
+#[test]
+fn a_ban_of_a_player_without_an_offer_changes_no_offer() {
+    let (mut core, now, dm) = core_with_offer_dm();
+    core.handle(posted(&dm, Some(dm_ref())), now);
+    let later = now + Duration::from_secs(5);
+    let banned = core.handle(ban("Alex"), later);
+    let kept = offer(DAY - Duration::from_secs(5), Some(dm_ref()));
+    assert!(
+        banned.contains(&saved_offers(&[], vec![kept])),
+        "{banned:?}"
+    );
+    assert!(
+        !banned.iter().any(|action| matches!(
+            action,
+            Action::EditMessage { message, .. } if *message == dm_ref()
+        )),
+        "{banned:?}"
+    );
+    assert_eq!(
+        core.handle(press("offer:invite", 8), later)[0],
+        private(
+            "Hybridge invited Steve again. Accept it in the game within 5 minutes of logging in."
+        )
+    );
+}
