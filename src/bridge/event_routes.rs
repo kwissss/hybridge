@@ -128,11 +128,11 @@ impl Core {
                 refused,
                 reply,
             } => self.link_notice_failed(link, refused, reply, now),
-            Event::NicknameRefused(member) => {
-                self.nickname_refused(member);
-                vec![]
-            }
-            Event::MemberSynced { member, outcome } => self.member_synced(member, outcome),
+            Event::MemberSynced {
+                member,
+                in_run,
+                outcome,
+            } => self.role_sync_answered(member, in_run, &outcome),
             Event::RoleJobDone => {
                 self.role_job_done();
                 vec![]

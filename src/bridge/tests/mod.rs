@@ -492,6 +492,51 @@ fn in_run(mut action: Action) -> Action {
     action
 }
 
+// Discord's answer to this role sync, with the result of each role.
+fn role_answer(job: &Action, result: impl Fn(u64) -> RoleResult) -> Event {
+    let Action::SyncRoles {
+        member,
+        add,
+        remove,
+        in_run,
+        ..
+    } = job
+    else {
+        panic!("not a role sync: {job:?}");
+    };
+    let answers = |roles: &[NonZeroU64]| {
+        (roles.iter())
+            .map(|&role| (role, result(role.get())))
+            .collect()
+    };
+    Event::MemberSynced {
+        member: *member,
+        in_run: *in_run,
+        outcome: SyncOutcome::Answered {
+            given: answers(add),
+            taken: answers(remove),
+            nickname: NicknameResult::Done,
+        },
+    }
+}
+
+fn confirmed(job: &Action) -> Event {
+    role_answer(job, |_| RoleResult::Done)
+}
+
+// Discord's answer to a sync of only the nickname.
+fn renamed(member: NonZeroU64, in_run: bool, nickname: NicknameResult) -> Event {
+    Event::MemberSynced {
+        member,
+        in_run,
+        outcome: SyncOutcome::Answered {
+            given: Vec::new(),
+            taken: Vec::new(),
+            nickname,
+        },
+    }
+}
+
 // A role sync that leaves before the core knows the bridge's server.
 fn without_server(mut action: Action) -> Action {
     if let Action::SyncRoles { server, .. } = &mut action {

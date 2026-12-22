@@ -177,13 +177,7 @@ fn role_removals_that_wait_for_manage_roles_go_after_a_restart_once_the_bot_gets
         role_syncs(granted),
         [alex_unsynced(), steve_without_verified()]
     );
-    let synced = core.handle(
-        Event::MemberSynced {
-            member: NonZeroU64::new(7).unwrap(),
-            outcome: SyncOutcome::Done,
-        },
-        now,
-    );
+    let synced = core.handle(confirmed(&steve_without_verified()), now);
     assert!(
         synced.contains(&Action::Save(Part::WaitingRoleRemovals(
             WaitingRemovals::default()

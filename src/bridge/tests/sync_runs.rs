@@ -63,11 +63,9 @@ fn entries(actions: &[Action]) -> Vec<String> {
         .collect()
 }
 
-fn answer(member: u64, outcome: SyncOutcome) -> Event {
-    Event::MemberSynced {
-        member: id(member),
-        outcome,
-    }
+// The answer to the sync that gives the new role and takes the old one.
+fn answer(member: u64, result: RoleResult) -> Event {
+    role_answer(&synced(member), |_| result)
 }
 
 // The admin sets a new verified role on the Role sync page, which starts a sync run.
@@ -109,12 +107,12 @@ fn a_bulk_resync_goes_one_member_at_a_time_and_shows_its_progress() {
     assert!(shown.contains("Syncing roles… 0 of 3 done."), "{shown}");
     assert!(rows(panel_of(&actions)).contains(&vec!["Stop"]), "{shown}");
     assert_eq!(entries(&actions).len(), 1, "only the setting's entry");
-    let (next, shown) = answered(&mut core, answer(7, SyncOutcome::Done), now);
+    let (next, shown) = answered(&mut core, answer(7, RoleResult::Done), now);
     assert_eq!(syncs(&next), [&synced(8)]);
     assert!(text(&shown).contains("Syncing roles… 1 of 3 done."));
-    let next = core.handle(answer(8, SyncOutcome::Done), now);
+    let next = core.handle(answer(8, RoleResult::Done), now);
     assert_eq!(syncs(&next), [&synced(9)]);
-    let (last, shown) = answered(&mut core, answer(9, SyncOutcome::Done), seconds(now, 3));
+    let (last, shown) = answered(&mut core, answer(9, RoleResult::Done), seconds(now, 3));
     assert!(syncs(&last).is_empty());
     assert_eq!(
         entries(&last),
@@ -133,9 +131,14 @@ fn a_bulk_resync_goes_one_member_at_a_time_and_shows_its_progress() {
 #[test]
 fn the_summary_names_the_members_that_failed_and_why() {
     let (mut core, now, _) = new_verified_role();
-    core.handle(answer(7, SyncOutcome::NicknameRefused), now);
-    core.handle(answer(8, SyncOutcome::NotOnServer), now);
-    let (last, shown) = answered(&mut core, answer(9, SyncOutcome::Failed), seconds(now, 3));
+    core.handle(super::renamed(id(7), true, NicknameResult::Refused), now);
+    let alex = Event::MemberSynced {
+        member: id(8),
+        in_run: true,
+        outcome: SyncOutcome::NotOnServer,
+    };
+    core.handle(alex, now);
+    let (last, shown) = answered(&mut core, answer(9, RoleResult::Failed), seconds(now, 3));
     // The roles go before the rename, so Steve counts as synced. The Nicknames page lists the
     // members whom Discord refused to rename, so the summary has no line for him.
     let summary = "Synced the roles of 1 member.\n\
@@ -145,6 +148,26 @@ fn the_summary_names_the_members_that_failed_and_why() {
     assert!(text(&shown).contains(summary), "{}", text(&shown));
 }
 
+// The next sync does not send a refused role again, so the summary does not say so.
+#[test]
+fn the_summary_names_a_refused_role_as_refused() {
+    let (mut core, now, _) = new_verified_role();
+    let refused = |member| {
+        role_answer(&synced(member), |role| match role {
+            OLD_ROLE => RoleResult::Refused,
+            _ => RoleResult::Done,
+        })
+    };
+    core.handle(refused(7), now);
+    core.handle(refused(8), now);
+    let last = core.handle(answer(9, RoleResult::Done), now);
+    assert_eq!(
+        entries(&last),
+        ["**Role sync**\nSynced the roles of 1 member.\n\
+          -# Discord refused to change <@&31> for Steve, Alex."]
+    );
+}
+
 #[test]
 fn stop_ends_the_run_after_the_member_in_flight() {
     let (mut core, now, _) = new_verified_role();
@@ -152,7 +175,7 @@ fn stop_ends_the_run_after_the_member_in_flight() {
     assert!(syncs(&stopped).is_empty());
     let shown = text(panel_of(&stopped));
     assert!(shown.contains("Stopping after **Steve**…"), "{shown}");
-    let last = core.handle(answer(7, SyncOutcome::Done), now);
+    let last = core.handle(answer(7, RoleResult::Done), now);
     assert!(syncs(&last).is_empty());
     let summary = "Stopped. Synced the roles of 1 member.\n\
          -# 2 members not reached keep their old roles until the next sync.";
@@ -165,7 +188,7 @@ fn stop_ends_the_run_after_the_member_in_flight() {
 fn members_not_reached_lose_the_dropped_role_at_the_next_sync() {
     let (mut core, now, _) = new_verified_role();
     core.handle(panel_press("roles:stop", &[], "b2"), now);
-    core.handle(answer(7, SyncOutcome::Done), now);
+    core.handle(answer(7, RoleResult::Done), now);
     core.handle(Event::Tick, now);
     let next = feed_online_list(&mut core, now);
     for member in [8, 9] {
@@ -188,12 +211,12 @@ fn members_not_reached_lose_the_dropped_role_at_the_next_sync() {
 #[test]
 fn a_new_resync_during_a_run_starts_it_over_with_every_member() {
     let (mut core, now, _) = new_verified_role();
-    core.handle(answer(7, SyncOutcome::Done), now);
+    core.handle(answer(7, RoleResult::Done), now);
     let again = core.handle(panel_press("set:discord.join_roles", &["5"], "b3"), now);
     // The member in flight answers first, and counts for nothing.
     assert!(syncs(&again).is_empty());
     assert!(text(panel_of(&again)).contains("Syncing roles… 0 of 3 done."));
-    let next = core.handle(answer(8, SyncOutcome::Done), now);
+    let next = core.handle(answer(8, RoleResult::Done), now);
     let [Action::SyncRoles { member, remove, .. }] = syncs(&next).as_slice() else {
         panic!("{next:?}");
     };
@@ -213,7 +236,7 @@ fn without_manage_roles_a_role_change_starts_no_sync_run() {
         now,
     );
     for member in [7, 8, 9] {
-        actions.extend(core.handle(answer(member, SyncOutcome::Done), now));
+        actions.extend(core.handle(answer(member, RoleResult::Done), now));
     }
     assert!(
         !actions
@@ -258,10 +281,10 @@ fn a_run_saves_its_dropped_role_before_the_first_role_job_and_clears_it_at_the_e
     let place = |wanted: &Action| started.iter().position(|action| action == wanted);
     let (save, job) = (place(&saved), place(&synced(7)));
     assert!(save.is_some() && save < job, "{started:?}");
-    let mut during = core.handle(answer(7, SyncOutcome::Done), now);
-    during.extend(core.handle(answer(8, SyncOutcome::Done), now));
+    let mut during = core.handle(answer(7, RoleResult::Done), now);
+    during.extend(core.handle(answer(8, RoleResult::Done), now));
     assert_eq!(waiting_removals(during), []);
-    let ended = core.handle(answer(9, SyncOutcome::Done), now);
+    let ended = core.handle(answer(9, RoleResult::Done), now);
     assert_eq!(waiting_removals(ended), [WaitingRemovals::default()]);
 }
 
@@ -281,7 +304,7 @@ fn a_restart_during_a_run_takes_the_dropped_role_at_the_first_full_sync() {
     ));
     let mut actions = core.handle(manage_roles(true), now);
     for member in [7, 8, 9] {
-        actions.extend(core.handle(answer(member, SyncOutcome::Done), now));
+        actions.extend(core.handle(answer(member, RoleResult::Done), now));
     }
     assert_eq!(takes(&actions, OLD_ROLE), [7, 8, 9]);
     assert_eq!(waiting_removals(actions), [WaitingRemovals::default()]);
@@ -295,7 +318,7 @@ fn an_access_or_a_member_list_during_a_run_sends_no_dropped_role_again() {
     during.extend(super::roles::read_members(&mut core, now));
     assert_eq!(takes(&during, OLD_ROLE), [0; 0]);
     assert_eq!(waiting_removals(during), []);
-    let next = core.handle(answer(7, SyncOutcome::Done), now);
+    let next = core.handle(answer(7, RoleResult::Done), now);
     assert_eq!(takes(&next, OLD_ROLE), [8]);
 }
 
@@ -315,7 +338,7 @@ fn a_run_that_drops_no_role_saves_no_waiting_removal() {
     let mut actions = core.handle(panel_press("set:discord.join_roles", &["5"], "b1"), now);
     assert_eq!(syncs(&actions).len(), 1, "{actions:?}");
     for member in [7, 8, 9] {
-        actions.extend(core.handle(answer(member, SyncOutcome::Done), now));
+        actions.extend(core.handle(answer(member, RoleResult::Done), now));
     }
     assert_eq!(waiting_removals(actions), []);
 }
@@ -342,7 +365,7 @@ fn a_dropped_role_that_the_admin_sets_again_during_the_run_stays() {
     assert_eq!(takes(&again, OLD_ROLE), [0; 0]);
     let mut later = Vec::new();
     for member in [7, 7, 8, 9] {
-        later.extend(core.handle(answer(member, SyncOutcome::Done), now));
+        later.extend(core.handle(answer(member, RoleResult::Done), now));
     }
     assert_eq!(takes(&later, NEW_ROLE), [7, 8, 9]);
     assert_eq!(takes(&later, OLD_ROLE), [0; 0]);
