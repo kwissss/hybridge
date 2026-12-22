@@ -37,7 +37,13 @@ impl Core {
             return false;
         }
         let linked = self.links.of_discord(*member).is_some();
+        // An unlink after the loss already keeps the member's managed roles.
+        let kept: Vec<NonZeroU64> = (self.role_sync.waiting.members.iter())
+            .filter(|(waiting, ..)| waiting == member)
+            .flat_map(|(_, roles, _)| roles.iter().copied())
+            .collect();
         let roles: Vec<NonZeroU64> = (remove.iter().copied())
+            .filter(|role| !kept.contains(role))
             .filter(|&role| {
                 !linked || !self.settings.managed_roles().any(|managed| managed == role)
             })
@@ -49,6 +55,25 @@ impl Core {
         let waiting = &mut self.role_sync.waiting.members;
         waiting.push((*member, roles, unlinked));
         true
+    }
+
+    // A join role counts as given once its sync is made, and it is given only once. So one that
+    // the bot can no longer give stops counting, and the next sync that can give it does.
+    pub(super) fn forget_lost_join_roles(&mut self, job: &Action) -> bool {
+        let Action::SyncRoles { member, add, .. } = job else {
+            return false;
+        };
+        let Some(uuid) = self.links.of_discord(*member).map(|link| link.uuid) else {
+            return false;
+        };
+        let (roles, reach) = (self.can_run(Feature::RoleSync), self.bot_reach());
+        let lost: Vec<NonZeroU64> = (add.iter().copied())
+            .filter(|&role| !roles || !reach.can_change(role))
+            .collect();
+        let given = &mut self.role_sync.given;
+        let before = given.len();
+        given.retain(|(owner, role)| *owner != uuid || !lost.contains(role));
+        given.len() != before
     }
 }
 

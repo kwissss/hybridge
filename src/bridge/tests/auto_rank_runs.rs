@@ -88,6 +88,29 @@ fn the_daily_run_promotes_with_setrank_and_audits_each_promotion() {
 }
 
 #[test]
+fn a_promotion_to_a_rank_that_no_game_line_can_name_fails_at_once_and_sends_nothing() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Co-Leader", Some(50_000), None, None),
+    ];
+    let list = members_page::list_of(vec![
+        line("                             -- Guild Master --"),
+        members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+        line("                             -- Co-Leader --"),
+        members_page::listed("[VIP] Steve ●  ", &[false]),
+        line("                             -- Member --"),
+        members_page::listed("[MVP+] Alex ●  Bob ●  ", &[false, false]),
+    ]);
+    let (mut core, now, started) = logged_in(on(rules));
+    let (later, ended) = read_list(&mut core, started, now, list);
+    let failed = ended.iter().any(|action| {
+        matches!(action, Action::Audit { card, .. } if card.sections[0].contains("That is not a valid rank name."))
+    });
+    assert!(failed, "{ended:?}");
+    assert_eq!(sends_over_time(&mut core, ended, later), []);
+}
+
+#[test]
 fn automatic_ranks_that_are_off_or_only_a_start_never_run() {
     let rules = vec![
         rule("Member", None, None, None),

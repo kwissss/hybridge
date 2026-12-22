@@ -65,7 +65,7 @@ pub struct WaitingRemovals {
 // Discord refused to rename, until a restart.
 #[derive(Default)]
 pub struct RoleSync {
-    given: Vec<(PlayerUuid, NonZeroU64)>,
+    pub(super) given: Vec<(PlayerUuid, NonZeroU64)>,
     pub(super) refused: Vec<NonZeroU64>,
     // The linked members whose rename waits for the bot's access.
     held_renames: Vec<NonZeroU64>,
@@ -409,7 +409,7 @@ impl Core {
         actions
     }
 
-    fn save_given_join_roles(&self) -> Action {
+    pub(super) fn save_given_join_roles(&self) -> Action {
         Action::Save(Part::GivenJoinRoles(self.role_sync.given.clone()))
     }
 

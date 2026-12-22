@@ -356,7 +356,7 @@ fn invite_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
 
 fn kick_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     let player = player(input)?;
-    GameLine::command(
+    GameLine::free_text(
         &format!("g kick {player}"),
         &input.second,
         input.filtered_words,

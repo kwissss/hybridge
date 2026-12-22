@@ -29,6 +29,15 @@ fn released(core: &mut Core, done: usize, now: Instant) -> Vec<Action> {
         .collect()
 }
 
+fn waiting_removals(actions: Vec<Action>) -> Vec<WaitingRemovals> {
+    (actions.into_iter())
+        .filter_map(|action| match action {
+            Action::Save(Part::WaitingRoleRemovals(waiting)) => Some(waiting),
+            _ => None,
+        })
+        .collect()
+}
+
 fn member_of(action: &Action) -> u64 {
     match action {
         Action::SyncRoles { member, .. } => member.get(),
@@ -190,18 +199,17 @@ fn a_waiting_removal_of_an_unlinked_member_waits_for_manage_roles() {
     let unlinked = core.handle(unlink_slash(7, "", &[]), now);
     assert_eq!(role_jobs(unlinked), []);
     core.handle(manage_roles(false), now);
-    let saved: Vec<Action> = (0..60)
+    let later: Vec<Action> = (0..60)
         .flat_map(|_| core.handle(Event::RoleJobDone, now))
-        .filter(|action| matches!(action, Action::Save(Part::WaitingRoleRemovals(_))))
         .collect();
     // The unlink joined Steve's waiting sync, which removed the Member rank role.
     let roles = [PLAIN, VERIFIED, MEMBER, OFFICER].map(role).to_vec();
     assert_eq!(
-        saved,
-        [Action::Save(Part::WaitingRoleRemovals(WaitingRemovals {
+        waiting_removals(later),
+        [WaitingRemovals {
             dropped: Vec::new(),
             members: vec![(role(7), roles.clone(), Some(STEVE))],
-        }))]
+        }]
     );
 
     let granted = role_jobs(core.handle(manage_roles(true), now));
@@ -230,16 +238,15 @@ fn a_waiting_removal_of_a_join_role_waits_for_manage_roles() {
     let left = core.handle(line("[VIP] Steve left the guild!"), now);
     assert_eq!(role_jobs(left), []);
     core.handle(manage_roles(false), now);
-    let saved: Vec<Action> = (0..60)
+    let later: Vec<Action> = (0..60)
         .flat_map(|_| core.handle(Event::RoleJobDone, now))
-        .filter(|action| matches!(action, Action::Save(Part::WaitingRoleRemovals(_))))
         .collect();
     assert_eq!(
-        saved,
-        [Action::Save(Part::WaitingRoleRemovals(WaitingRemovals {
+        waiting_removals(later),
+        [WaitingRemovals {
             dropped: Vec::new(),
             members: vec![(role(7), vec![role(EVENTS)], None)],
-        }))]
+        }]
     );
 }
 
@@ -282,4 +289,46 @@ fn without_manage_nicknames_a_waiting_sync_renames_nobody() {
             "{job:?}"
         );
     }
+}
+
+// The unlink saved the roles already, and a second removal would name a wrong reason.
+#[test]
+fn an_unlink_after_the_loss_of_manage_roles_saves_the_roles_of_a_waiting_sync_once() {
+    let (mut core, now) = core_with_many_links(|settings| settings);
+    read_members(&mut core, now);
+    core.handle(manage_roles(false), now);
+    let roles = [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec();
+    let unlinked = WaitingRemovals {
+        dropped: Vec::new(),
+        members: vec![(role(7), roles, Some(STEVE))],
+    };
+    let saved = waiting_removals(core.handle(unlink_slash(7, "", &[]), now));
+    assert_eq!(saved, [unlinked]);
+    let later: Vec<Action> = (0..60)
+        .flat_map(|_| core.handle(Event::RoleJobDone, now))
+        .collect();
+    assert_eq!(waiting_removals(later), []);
+}
+
+// The bridge gives a join role only once, so one that never went out must not count as given.
+#[test]
+fn a_join_role_that_a_waiting_sync_could_not_give_goes_with_a_later_sync() {
+    let (mut core, now) =
+        core_with_many_links(|settings| settings.with_join_roles(vec![role(EVENTS)]));
+    read_members(&mut core, now);
+    core.handle(manage_roles(false), now);
+    let saved: Vec<Action> = (0..60)
+        .flat_map(|_| core.handle(Event::RoleJobDone, now))
+        .filter(|action| matches!(action, Action::Save(Part::GivenJoinRoles(_))))
+        .collect();
+    assert_eq!(saved, [Action::Save(Part::GivenJoinRoles(Vec::new()))]);
+    // The queue has room again for the syncs that follow.
+    released(&mut core, QUEUE, now);
+    core.handle(manage_roles(true), now);
+    let promoted = "[VIP] Steve was promoted from Member to Officer";
+    let synced = role_jobs(core.handle(line(promoted), now));
+    assert!(
+        matches!(&synced[..], [Action::SyncRoles { add, .. }] if add.contains(&role(EVENTS))),
+        "{synced:?}"
+    );
 }

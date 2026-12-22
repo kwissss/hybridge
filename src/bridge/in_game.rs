@@ -8,8 +8,8 @@ use super::{BridgePost, DiscordMessage, LinkEncoder, MentionNames, links};
 // the live tests.
 const LINE_LIMIT: usize = 255;
 
-// A line that may go into the game. Only its constructors put a line together, so no line
-// skips the filter or the limit.
+// A line that may go into the game. Only its constructors make one, so whoever makes a line says
+// what its text needs: the filter and the limit for free text, or neither for checked names.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GameLine(String);
 
@@ -20,18 +20,18 @@ impl GameLine {
         Self(cut_line(format!("{} {text}", chat.chat_prefix())))
     }
 
-    // A command with free text at its end, such as a kick's reason.
-    pub fn command(command: &str, text: &str, filtered_words: &[String]) -> Result<Self, TooLong> {
+    // A line with free text at its end, such as a kick's reason.
+    pub fn free_text(start: &str, text: &str, filtered_words: &[String]) -> Result<Self, TooLong> {
         let (text, _) = censor(text, filtered_words);
-        let line = format!("{command} {text}");
+        let line = format!("{start} {text}");
         if line.len() > LINE_LIMIT {
             return Err(TooLong(line));
         }
         Ok(Self(line))
     }
 
-    // A command without free text. The caller checked its names, which the filter must not
-    // rewrite, and they are short enough for any command.
+    // A line without free text. The caller checked its names, which the filter must not rewrite,
+    // and they are short enough for any line.
     pub fn checked(line: String) -> Self {
         Self(line)
     }
@@ -40,9 +40,9 @@ impl GameLine {
         Self(line.into())
     }
 
-    // The bytes left for the text after a command, or a chat command, and its space.
-    pub const fn room(command: &str) -> usize {
-        LINE_LIMIT - command.len() - 1
+    // The bytes left for the text after the start of a line, such as `gc`, and its space.
+    pub const fn room(start: &str) -> usize {
+        LINE_LIMIT - start.len() - 1
     }
 
     // The bytes that a text takes in a chat line before the cut.
@@ -54,9 +54,9 @@ impl GameLine {
         &self.0
     }
 
-    // The text after the command that the line was made with, as the game gets it.
-    pub fn text_after(&self, command: &str) -> &str {
-        &self.0[command.len() + 1..]
+    // The text after the start that the line was made with, as the game gets it.
+    pub fn text_after(&self, start: &str) -> &str {
+        &self.0[start.len() + 1..]
     }
 
     // The line with a mark at its end, cut so that the mark still fits.
@@ -79,7 +79,7 @@ impl GameLine {
     }
 }
 
-// A command whose free text does not fit into one line. The caller refuses it or cuts it.
+// A line whose free text does not fit. The caller refuses it or cuts it.
 #[derive(Debug, Clone)]
 pub struct TooLong(String);
 

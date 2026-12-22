@@ -118,8 +118,9 @@ impl Core {
     // Every role job passes here before it leaves the core, so no feature sends a change that
     // Discord refuses. Discord bans a bot for a while after too many refused requests. A job
     // that this leaves with nothing to change does not go, but a job of a sync run always goes,
-    // because the run waits for its answer. The run counts a refused rename from that answer, so
-    // its rename goes without Manage Nicknames too.
+    // because the run waits for its answer. Its rename goes without Manage Nicknames too, or
+    // the run would count the member as renamed. That is one request at most, because a run has
+    // one member in flight and makes no more renames without the permission.
     pub(super) fn within_reach(&self, actions: Vec<Action>) -> Vec<Action> {
         let reach = self.bot_reach();
         let roles = self.can_run(Feature::RoleSync);
