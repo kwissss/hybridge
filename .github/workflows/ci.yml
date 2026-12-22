@@ -120,6 +120,17 @@ jobs:
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
 
+  schema-entries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The check compares the schema list with the latest release tag.
+          fetch-depth: 0
+      - run: scripts/schema-entries.py
+
   docs-names:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -175,6 +186,7 @@ jobs:
       - shellcheck
       - format-and-lint
       - file-size
+      - schema-entries
       - docs-names
       - chart
       - image
