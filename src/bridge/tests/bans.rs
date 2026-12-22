@@ -4,7 +4,7 @@ use super::moderation::{
     KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
     result, slash_interaction, submit,
 };
-use super::panel::{PANEL, member_press, panel_of, panel_press};
+use super::panel::{PANEL, member_press, panel_of};
 use super::*;
 
 pub(super) fn steve() -> Event {
@@ -131,7 +131,10 @@ fn the_kick_after_a_ban_is_cut_to_one_line_when_the_filter_grows_its_reason_duri
         member_press("open:messages", &[], &[ADMIN_ROLE], false, "p1"),
         now,
     );
-    core.handle(panel_press("text:relay.filtered_words", &["x"], "p2"), now);
+    core.handle(
+        panel::panel_press("text:relay.filtered_words", &["x"], "p2"),
+        now,
+    );
     core.handle(steve(), now);
     members_page::feed(&mut core, steve_a_member(), now);
     let later = guild_info_sent(&mut core, now);
