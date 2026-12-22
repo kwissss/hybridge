@@ -324,15 +324,17 @@ impl Core {
         }
         blocks.extend(self.sub_page_sections(panel, Area::Overview, level));
         blocks.push(Block::Divider { big: true });
+        let mut last_line = format!("-# Hybridge {}", self.settings.version());
         if level == Level::Admin
             && let Some(change) = self.panels.history.first()
         {
-            blocks.push(Block::Text(format!(
-                "-# Last change by <@{}> · <t:{}:R>",
+            last_line.push_str(&format!(
+                " · Last change by <@{}> · <t:{}:R>",
                 change.member,
                 unix(change.at)
-            )));
+            ));
         }
+        blocks.push(Block::Text(last_line));
         blocks
     }
 
