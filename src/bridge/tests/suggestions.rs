@@ -1,4 +1,5 @@
 use super::auto_links::MOJANG_STEVE;
+use super::invite_ranks::{linked_officer, listed_core};
 use super::members_page::{feed, four_members};
 use super::*;
 
@@ -69,6 +70,22 @@ fn the_player_option_of_each_command_on_a_guild_member_suggests_names() {
         let (mut core, now) = ready_core_with(stored(&["Steve", "Alex"]));
         let actions = core.handle(typing(command, option, ""), now);
         assert_eq!(suggestions(actions), names(expected), "/{command} {option}");
+    }
+}
+
+// The bridge account is Staff.
+#[test]
+fn each_rank_option_suggests_the_ranks_below_the_bridge_accounts() {
+    let cases = [
+        ("", &["Officer", "Veteran", "Senior Member", "Member"][..]),
+        ("MEMBER", &["Senior Member", "Member"]),
+    ];
+    for command in ["invite", "setrank"] {
+        for (typed, expected) in cases {
+            let (mut core, now) = listed_core(linked_officer());
+            let actions = core.handle(typing(command, "rank", typed), now);
+            assert_eq!(suggestions(actions), names(expected), "/{command} {typed}");
+        }
     }
 }
 
