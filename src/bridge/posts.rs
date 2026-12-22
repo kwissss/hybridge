@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::blank_marks::BlankMarkPost;
 use super::chat_posts::ChatPost;
-use super::chat_posts::LinePost;
+use super::chat_posts::{LinePost, WebhookRefusal};
 use super::{Action, Card, Core, MessageRef};
 
 // The core makes it, and Event::Posted carries it back with the message ID.
@@ -121,9 +121,14 @@ impl Core {
     }
 
     // Only a chat post goes through a webhook, which Discord can refuse.
-    pub(super) fn post_refused(&mut self, tag: PostTag, now: Instant) -> Vec<Action> {
+    pub(super) fn post_refused(
+        &mut self,
+        tag: PostTag,
+        refusal: WebhookRefusal,
+        now: Instant,
+    ) -> Vec<Action> {
         match self.posts.waiting.remove(&tag) {
-            Some(Waiting::Owner(Owner::Chat(line))) => self.webhook_refused(line, now),
+            Some(Waiting::Owner(Owner::Chat(line))) => self.webhook_refused(line, refusal, now),
             _ => vec![],
         }
     }

@@ -222,6 +222,7 @@ impl Effects {
                                 Some(MessageRef { channel, message })
                             }
                             Sent::Refused => return owed.pay(Some(Event::WebhookRefused(tag))),
+                            Sent::Full => return owed.pay(Some(Event::WebhooksFull(tag))),
                             Sent::Failed => None,
                         },
                         Post::Card { channel, card } => poster

@@ -227,12 +227,20 @@ impl LinePost {
     }
 }
 
+// Why Discord refused the webhook of a channel.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum WebhookRefusal {
+    NoPermission,
+    ChannelFull,
+}
+
 #[derive(Default)]
 pub(super) struct ChatPosts {
     // By the message ID of a post as the player, its author.
     players: VecDeque<(NonZeroU64, Author)>,
-    // When Discord last refused the webhook of each channel.
-    refused: HashMap<NonZeroU64, Instant>,
+    // When Discord last refused the webhook of each channel, and why. A post as the player clears
+    // it.
+    refused: HashMap<NonZeroU64, (Instant, WebhookRefusal)>,
 }
 
 impl ChatPosts {
@@ -249,7 +257,7 @@ impl ChatPosts {
     pub(super) fn refused(&self, channel: NonZeroU64, now: Instant) -> bool {
         self.refused
             .get(&channel)
-            .is_some_and(|&at| now.duration_since(at) < REFUSAL)
+            .is_some_and(|&(at, _)| now.duration_since(at) < REFUSAL)
     }
 }
 
@@ -285,6 +293,7 @@ impl Core {
         let Some(message) = message else {
             return;
         };
+        self.forget_webhook_refusal(message.channel);
         let players = &mut self.chat_posts.players;
         if players.len() == REMEMBERED_POSTS {
             players.pop_front();
@@ -319,21 +328,38 @@ impl Core {
         self.chat_posts.refused.remove(&channel);
     }
 
-    // Without Manage Webhooks, the lines go as embeds, and the alert says once how to fix it.
-    pub(super) fn webhook_refused(&mut self, mut line: LinePost, now: Instant) -> Vec<Action> {
+    // Without a webhook, the lines go as embeds, and the alert says once how to fix it.
+    pub(super) fn webhook_refused(
+        &mut self,
+        mut line: LinePost,
+        refusal: WebhookRefusal,
+        now: Instant,
+    ) -> Vec<Action> {
         let channel = line.channel;
-        let alerted = self.chat_posts.refused(channel, now);
-        self.chat_posts.refused.insert(channel, now);
+        let recent = self.chat_posts.refused(channel, now);
+        let last = self.chat_posts.refused.insert(channel, (now, refusal));
+        let alerted = match refusal {
+            WebhookRefusal::NoPermission => recent,
+            WebhookRefusal::ChannelFull => last.is_some_and(|(_, last)| last == refusal),
+        };
         line.look = self.postable_look(channel, line.look.instead_of_webhook());
         let instead = line.look.shape.plural();
         let mut actions = vec![self.post_chat(line)];
         if !alerted {
-            let text = format!(
-                "Hybridge needs the Manage Webhooks permission in <#{channel}> to post chat lines \
-                 as the player, so it posts them as {instead} for now. Give the bot Manage \
-                 Webhooks in that channel, or pick another chat look on the Chat look page of \
-                 /config."
-            );
+            let text = match refusal {
+                WebhookRefusal::NoPermission => format!(
+                    "Hybridge needs the Manage Webhooks permission in <#{channel}> to post chat \
+                     lines as the player, so it posts them as {instead} for now. Give the bot \
+                     Manage Webhooks in that channel, or pick another chat look on the Chat look \
+                     page of /config."
+                ),
+                WebhookRefusal::ChannelFull => format!(
+                    "<#{channel}> has as many webhooks as Discord allows, so Hybridge can't post \
+                     chat lines as the player there and posts them as {instead} for now. Delete a \
+                     webhook in that channel and wait up to an hour, or pick another chat look on \
+                     the Chat look page of /config."
+                ),
+            };
             actions.push(Action::alert(AlertKind::WebhookRefused, alert(text, RED)));
         }
         actions
