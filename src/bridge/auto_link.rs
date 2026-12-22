@@ -4,10 +4,11 @@ use std::time::{Duration, Instant};
 
 use super::cards::GREEN;
 use super::commands::{self, Level};
+use super::link_notice::{ChannelReply, channel_reply};
 use super::lookups::{KeyState, Question};
 use super::{
-    Action, Block, Card, Core, Link, MemberSearch, MessageRef, Panel, PanelButton, Part,
-    PlayerUuid, Press, Requester, Response, Style,
+    Action, Card, Core, Link, MemberSearch, MessageRef, Part, PlayerUuid, Press, Requester,
+    Response,
 };
 
 // Members set their Discord name on the profile at any time, so a profile without a match
@@ -29,7 +30,8 @@ pub struct AutoLinks {
     refusals: Vec<Refusal>,
     // The members whose DMs Discord refused since the start, who get their notices in the
     // channel.
-    refused_dms: HashSet<NonZeroU64>,
+    pub(super) refused_dms: HashSet<NonZeroU64>,
+    pub(super) replies: Vec<ChannelReply>,
 }
 
 // A removed link, which auto-link does not make again while the player's profile names the
@@ -42,10 +44,10 @@ pub struct Refusal {
     pub named: Option<String>,
 }
 
-// The Unlink button of the notice about an auto-link, with the member of the link.
+// The Unlink button of the notices that version 0.1.3 and older posted, with the member of the link.
 const NOTICE_UNLINK: &str = "unlink:";
 
-pub(super) fn notice_button(id: &str) -> Option<&str> {
+pub(super) fn old_notice_button(id: &str) -> Option<&str> {
     id.strip_prefix(NOTICE_UNLINK)
 }
 
@@ -283,16 +285,6 @@ impl Core {
             self.auto_links.notices.clone(),
         ))];
         if self.links.of_discord(member) == Some(&link) {
-            let player = self.link_name(&link);
-            let text = format!(
-                "### Link\nYou're now linked to **{player}**, because their Hypixel profile names your Discord account. Not you? Press Unlink."
-            );
-            let unlink = PanelButton {
-                id: format!("{NOTICE_UNLINK}{member}"),
-                label: "Unlink".into(),
-                style: Style::Danger,
-                disabled: false,
-            };
             // A DM shows no server, so a link to the member's message says where it comes from.
             let below = server.map(|server| {
                 format!(
@@ -301,11 +293,9 @@ impl Core {
                 )
             });
             actions.push(Action::LinkNotice {
+                panel: self.private_notice(&link),
+                channel_panel: channel_reply(&link),
                 link,
-                panel: Panel {
-                    color: GREEN,
-                    blocks: vec![Block::Text(text), Block::Buttons(vec![unlink])],
-                },
                 below,
                 dm: !self.auto_links.refused_dms.contains(&member),
                 channel: origin.channel,
@@ -317,30 +307,6 @@ impl Core {
 }
 
 impl Core {
-    // A notice that reached no one waits for the member's next message again, unless the link
-    // changed since.
-    pub(super) fn link_notice_failed(
-        &mut self,
-        link: Link,
-        refused: bool,
-        in_channel: bool,
-    ) -> Vec<Action> {
-        if refused {
-            self.auto_links.refused_dms.insert(link.discord);
-        }
-        if in_channel {
-            return vec![];
-        }
-        let notices = &mut self.auto_links.notices;
-        if self.links.of_discord(link.discord) != Some(&link)
-            || notices.iter().any(|notice| notice.discord == link.discord)
-        {
-            return vec![];
-        }
-        notices.push(link);
-        vec![Action::Save(Part::LinkNotices(notices.clone()))]
-    }
-
     // A removed link stays removed until the player's profile names another Discord account.
     pub(super) fn refuse_auto_link(&mut self, link: &Link) -> Action {
         self.auto_links.add_refusal(Refusal {
@@ -350,8 +316,8 @@ impl Core {
         })
     }
 
-    // The auto-link notice is public, so only its member may use its button.
-    pub(super) fn notice_unlink_pressed(
+    // An old notice in a channel is public, so only its member may use its button.
+    pub(super) fn old_notice_pressed(
         &mut self,
         press: Press,
         member: &str,

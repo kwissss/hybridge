@@ -1,12 +1,13 @@
 use std::time::Instant;
 
 use super::accounts::{LINK_CODE_BUTTON, UNLINK_BUTTON};
-use super::auto_link::notice_button;
+use super::auto_link::old_notice_button;
 use super::commands::Level;
 use super::commands::approvals::approval_button;
 use super::commands::confirmations::{check_form, confirmation_button};
 use super::commands::moderation::invitation_button;
 use super::join_cards::accept_button;
+use super::link_notice::NoticeButton;
 use super::offers::offer_button;
 use super::panel::is_panel_control;
 use super::waitlist::sign_up_button;
@@ -36,8 +37,11 @@ impl Core {
             let requester = Requester::press(press.interaction);
             return self.unlink(press.user, Level::Everyone, None, requester, now);
         }
-        if let Some(member) = notice_button(&id) {
-            return self.notice_unlink_pressed(press, member, now);
+        if let Some(pressed) = NoticeButton::parse(&id) {
+            return self.notice_pressed(press, pressed);
+        }
+        if let Some(member) = old_notice_button(&id) {
+            return self.old_notice_pressed(press, member, now);
         }
         if let Some(player) = accept_button(&id) {
             return self.accept_pressed(press, player.into(), now);

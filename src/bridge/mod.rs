@@ -64,6 +64,7 @@ mod limits;
 mod line_kinds;
 mod link_codes;
 mod link_members_page;
+mod link_notice;
 mod link_review;
 mod link_suggestions;
 mod links;
@@ -488,6 +489,7 @@ impl Core {
         actions.extend(self.expire_bans(now));
         actions.extend(self.expire_inactivity_notices(now));
         actions.extend(self.expire_join_requests(now));
+        actions.extend(self.expire_notice_replies(now));
         actions.extend(self.motd_schedule_tick(now));
         actions.extend(self.anniversaries_tick(now));
         actions.extend(self.auto_ranks_tick(now));

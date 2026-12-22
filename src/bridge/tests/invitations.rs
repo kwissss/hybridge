@@ -106,6 +106,7 @@ fn invitation_press(roles: Vec<NonZeroU64>, manager: bool) -> Event {
         },
         kind: PressKind::Control,
         control: "invitation-accept:Steve:Steve:MyGuild".into(),
+        message: None,
         values: Vec::new(),
         bots: Vec::new(),
         user: OFFICER,

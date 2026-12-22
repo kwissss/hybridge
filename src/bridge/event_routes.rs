@@ -94,8 +94,10 @@ impl Core {
                 actions
             }
             Event::ShuttingDown(reason) => {
+                let notice_replies = self.stopping_notice_replies();
                 // The posts wait for Discord, which can take the rest of the stop's time.
                 let mut actions = vec![self.stop_downtime(now)];
+                actions.extend(notice_replies.saves);
                 actions.push(stops::stopping(reason));
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
@@ -105,6 +107,7 @@ impl Core {
                 if self.connections.ready() {
                     actions.extend(self.notice(OFFLINE));
                 }
+                actions.extend(notice_replies.deletes);
                 actions
             }
             Event::DiscordMessage(message) => {
@@ -122,8 +125,8 @@ impl Core {
             Event::DirectMessageFailed {
                 link,
                 refused,
-                in_channel,
-            } => self.link_notice_failed(link, refused, in_channel),
+                reply,
+            } => self.link_notice_failed(link, refused, reply, now),
             Event::MemberRoles { member, roles } => self.member_roles_read(member, roles),
             Event::NicknameRefused(member) => {
                 self.nickname_refused(member);

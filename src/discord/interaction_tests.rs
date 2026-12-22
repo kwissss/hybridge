@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use twilight_model::application::interaction::Interaction as DiscordInteraction;
 
 use super::{press, slash_command};
-use crate::bridge::{DiscordUser, Interaction, Press, PressKind, SlashCommand};
+use crate::bridge::{DiscordUser, Interaction, MessageRef, Press, PressKind, SlashCommand};
 
 const SERVER: u64 = 800;
 const CHANNEL: u64 = 42;
@@ -129,6 +129,7 @@ fn a_button_press_names_its_control_and_the_members_avatar() {
             interaction: discord_interaction(),
             kind: PressKind::Control,
             control: "confirm:600".into(),
+            message: None,
             values: Vec::new(),
             bots: Vec::new(),
             user: id(7),
@@ -137,6 +138,36 @@ fn a_button_press_names_its_control_and_the_members_avatar() {
             roles: vec![id(ROLE)],
             manager: false,
             server: Some(id(SERVER)),
+        })
+    );
+}
+
+#[test]
+fn a_button_press_names_the_message_that_the_button_is_on() {
+    let data = json!({ "custom_id": "confirm:600", "component_type": 2 });
+    let mut pressed = interaction(3, data, Some(("Ali", "0")));
+    let message = json!({
+        "id": "1001",
+        "channel_id": "43",
+        "author": user(1, None),
+        "content": "",
+        "timestamp": "2026-12-21T00:00:00.000000+00:00",
+        "edited_timestamp": null,
+        "tts": false,
+        "mention_everyone": false,
+        "mentions": [],
+        "mention_roles": [],
+        "attachments": [],
+        "embeds": [],
+        "pinned": false,
+        "type": 0,
+    });
+    pressed.message = Some(serde_json::from_value(message).expect("a gateway message"));
+    assert_eq!(
+        press(&pressed).and_then(|press| press.message),
+        Some(MessageRef {
+            channel: id(43),
+            message: id(1001),
         })
     );
 }

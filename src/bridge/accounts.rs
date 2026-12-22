@@ -258,10 +258,7 @@ impl Core {
             let refused = answer("There is no such link.", super::cards::RED);
             return self.answer(requester, refused, now);
         };
-        let removed = answer(
-            &format!("The link to {} is removed.", self.link_name(&link)),
-            GREEN,
-        );
+        let removed = CommandAnswer::on_discord(self.removed_card(&link)).private();
         let mut actions = self.answer(requester, removed, now);
         actions.extend(self.remove_link(&link));
         actions
@@ -306,12 +303,16 @@ impl Core {
             let line = format!("{player} is not linked to Discord.");
             return self.answer(requester, CommandAnswer::new(line, card), now);
         };
-        let text = format!("The link to {} is removed.", self.link_name(&link));
         let line = format!("{player} is no longer linked to Discord.");
-        let answer = CommandAnswer::new(line, Card::titled(title, &text, GREEN));
+        let answer = CommandAnswer::new(line, self.removed_card(&link));
         let mut actions = self.answer(requester, answer, now);
         actions.extend(self.remove_link(&link));
         actions
+    }
+
+    pub(super) fn removed_card(&self, link: &Link) -> Card {
+        let text = format!("The link to {} is removed.", self.link_name(link));
+        Card::titled(commands::link::UNLINK.title, &text, GREEN)
     }
 
     pub(super) fn save_links(&self) -> Action {
