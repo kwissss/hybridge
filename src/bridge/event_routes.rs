@@ -17,6 +17,7 @@ impl Core {
                 let Some(line) = line else {
                     return vec![];
                 };
+                // A line that is no answer goes before `in_flight_line`, or a waiting command takes it.
                 if self.motd.login_line(&line) || watchdog_broadcast(&line) {
                     return vec![];
                 }

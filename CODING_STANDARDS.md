@@ -47,6 +47,10 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: `scripts/adapter-results.py` in `mise run lint`, the `hk` pre-commit hook, CI: an adapter function that returns an `Option` and calls `.ok()` needs a reviewed entry with its reason. Judgment for the rest
 - Code uses the terms of `GLOSSARY.md`
   - Check: judgment
+- A line that Hypixel sends to every player is dropped before a command in flight can take it. See `docs/standards/code.md`, Core and adapters
+  - Check: judgment
+- An alert logs at ERROR for a problem that a person must fix, at WARN for a problem that heals or touches one action, and at INFO for good news. See `docs/standards/code.md`, Core and adapters
+  - Check: `each_alert_kind_logs_at_its_level` makes each new kind take a level. The choice of level is judgment
 - A player is identified by UUID; a name is only shown or parsed. `PlayerUuid` refuses a name where a UUID belongs, but not state that keys or matches a player by name
   - Check: judgment
 - A stored row holds a player's UUID and no name; the shown name comes from the player directory
