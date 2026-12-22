@@ -50,7 +50,6 @@ impl Action {
             | Action::LinkNotice { .. }
             | Action::FindMember { .. }
             | Action::SyncRoles { .. }
-            | Action::ReadMemberRoles { .. }
             | Action::ReadNicknames { .. }
             | Action::ReadServerMembers { .. }
             | Action::UploadHeadEmoji { .. }

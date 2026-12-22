@@ -71,7 +71,6 @@ impl Core {
                     card.stamp(self.wall_time(now));
                 }
                 Action::SyncRoles { channel, .. }
-                | Action::ReadMemberRoles { channel, .. }
                 | Action::ReadNicknames { channel, .. }
                 | Action::ReadServerMembers { channel }
                 | Action::FindMember { channel, .. } => {

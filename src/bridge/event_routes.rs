@@ -127,7 +127,6 @@ impl Core {
                 refused,
                 reply,
             } => self.link_notice_failed(link, refused, reply, now),
-            Event::MemberRoles { member, roles } => self.member_roles_read(member, roles),
             Event::NicknameRefused(member) => {
                 self.nickname_refused(member);
                 vec![]

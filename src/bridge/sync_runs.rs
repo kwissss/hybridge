@@ -339,6 +339,12 @@ impl Core {
             .map_or(&[], |run| run.dropped.as_slice())
     }
 
+    // The preview left out the members with an exempt role, so its renames check none again.
+    pub(super) fn renames_from_preview(&self, member: NonZeroU64) -> bool {
+        (self.role_sync.run.as_ref())
+            .is_some_and(|run| run.kind == RunKind::Nicknames && run.current == Some(member))
+    }
+
     pub(super) fn sync_running(&self) -> bool {
         self.role_sync.run.as_ref().is_some_and(SyncRun::running)
     }

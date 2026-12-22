@@ -146,6 +146,11 @@ impl Core {
                     }
                     if nickname.is_some() {
                         *roles_out_of_reach = reach.roles_out_of_reach();
+                        if !(*in_run && self.renames_from_preview(*member)) {
+                            roles_out_of_reach.extend(self.settings.nickname_exempt_roles());
+                            roles_out_of_reach.sort_unstable();
+                            roles_out_of_reach.dedup();
+                        }
                     }
                     let taken = before != (add.len(), remove.len(), nickname.is_some());
                     if taken
