@@ -6,8 +6,8 @@ use super::replaced_links::last_name;
 use super::role_answers::{added, list_without_steve, removed, saved_join_roles, with_join_roles};
 use super::role_queue::{role_jobs, waiting_removals};
 use super::roles::{
-    EVENTS, JOIN, MEMBER, VERIFIED, bot_role_at, list_again, read_members, role, second_read_sent,
-    synced_settings,
+    EVENTS, JOIN, MEMBER, VERIFIED, bot_role_at, list_again, manage_roles, read_members, role,
+    second_read_sent, synced_settings,
 };
 use super::*;
 
@@ -239,4 +239,24 @@ fn a_role_that_a_later_sync_gives_again_stays_a_leaving_role() {
     let later = second_read_sent(&mut core, now);
     let next = role_jobs(list_again(&mut core, later));
     assert!(removed(&next, MEMBER), "{next:?}");
+}
+
+// The bot loses Manage Roles while Discord is slow to take the join roles of Steve, who joins the
+// guild again and unlinks. Discord then refuses to take them.
+#[test]
+fn an_unlink_takes_the_join_roles_whose_removal_was_still_on_its_way() {
+    let (mut core, now) = core_with_bot_access(with_join_roles());
+    let listed = role_jobs(read_members(&mut core, now));
+    answered(&mut core, listed, now);
+    let left = only(role_jobs(core.handle(line(LEFT), now)));
+    assert!(removed(std::slice::from_ref(&left), EVENTS), "{left:?}");
+    core.handle(manage_roles(false), now);
+    core.handle(line("[VIP] Steve joined the guild!"), now);
+    core.handle(unlink_slash(7, "", &[]), now);
+    core.handle(role_answer(&left, |_| RoleResult::Refused), now);
+    let mut jobs = role_jobs(core.handle(Event::RoleJobDone, now));
+    jobs.extend(role_jobs(core.handle(manage_roles(true), now)));
+    jobs.extend(role_jobs(list_without_steve(&mut core, now)));
+    assert!(removed(&jobs, MEMBER), "{jobs:?}");
+    assert!(removed(&jobs, EVENTS), "{jobs:?}");
 }

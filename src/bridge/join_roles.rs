@@ -29,7 +29,8 @@ impl Core {
     pub(super) fn join_roles_to_take(&self, link: &Link) -> bool {
         (self.settings.join_roles().iter()).any(|&role| {
             self.join_role_ends(link.uuid, role)
-                && self.has_join_role(link, role)
+                && (self.role_sync.given.contains(&(link.uuid, role))
+                    || self.has_join_role(link, role))
                 && !self.waiting_removals.leaves(link.discord, role)
         })
     }
