@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{Definition, GUILD_MEMBER, Level, Query, Run};
+use super::{Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, Query, Run};
 use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
@@ -56,13 +56,35 @@ pub const QUEST: Definition = query(
     "g quest",
 );
 
-pub const TOP: Definition = query(
+const WEEK: &str = "week";
+
+// Only Hypixel's list of today comes from the game, so /top runs the query itself.
+const TOP_TODAY: Definition = query(
     "top",
     "Top Members",
-    "List the members with the most guild experience today",
+    "List the members with the most guild experience, today or in the last 7 days",
     Level::Everyone,
     "g top",
 );
+
+pub const TOP: Definition = Definition {
+    arguments: &[Argument {
+        name: "period",
+        description: "week for the last 7 days. Empty for today",
+        max_length: 5,
+        required: false,
+        kind: Kind::Choice(&["today", WEEK]),
+    }],
+    run: Run::Discord(top),
+    ..TOP_TODAY
+};
+
+fn top(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    if invocation.argument().as_deref() == Some(WEEK) {
+        return core.start_top_week(invocation.requester, now);
+    }
+    core.start_query(&TOP_TODAY, None, invocation.requester, now)
+}
 
 pub const MEMBER: Definition = Definition {
     arguments: &[GUILD_MEMBER],
@@ -103,6 +125,8 @@ struct MemberQuery {
     line: GameLine,
     // The line without the player, such as `g member`.
     kind: &'static str,
+    // The player that the query names, if it takes one.
+    player: Option<String>,
     requester: Requester,
 }
 
@@ -132,7 +156,15 @@ impl GuildRead for MemberQuery {
                 if let Some(learn) = self.learn {
                     learn(core, &lines);
                 }
-                Card::titled(self.definition.title, &shown(&lines), GREEN)
+                let mut text = shown(&lines);
+                // A refusal of one line shows no member.
+                if lines.len() > 1
+                    && let Some(uuid) = self.player.as_ref().and_then(|player| core.uuid_of(player))
+                    && let Some(week) = core.member_facts(uuid).week_experience()
+                {
+                    text.push_str(&format!("\n{week}"));
+                }
+                Card::titled(self.definition.title, &text, GREEN)
             }
             None => Card::titled(self.definition.title, NO_ANSWER, YELLOW),
         };
@@ -195,6 +227,7 @@ impl Core {
         let Run::Query(Query { line: base, learn }) = definition.run else {
             return vec![];
         };
+        let mut asked = None;
         let line = if definition.arguments.is_empty() {
             GameLine::fixed(base)
         } else {
@@ -203,7 +236,9 @@ impl Core {
             if !commands::valid_player_name(&player) {
                 return self.answer(requester, refused("That is not a valid player name."), now);
             }
-            GameLine::checked(format!("{base} {player}"))
+            let line = GameLine::checked(format!("{base} {player}"));
+            asked = Some(player);
+            line
         };
         let (wait, requester) = requester.waits(private(definition));
         self.read_in_game(MemberQuery {
@@ -211,6 +246,7 @@ impl Core {
             learn,
             line,
             kind: base,
+            player: asked,
             requester,
         });
         wait.into_iter().collect()

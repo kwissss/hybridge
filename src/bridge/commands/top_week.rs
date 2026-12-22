@@ -1,0 +1,94 @@
+use std::time::Instant;
+
+use super::{failure_card, queries::TOP};
+use crate::bridge::answer_style::thousands;
+use crate::bridge::cards::{GREEN, unix};
+use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::guild_data::{GuildDataState, old_guild_data_note};
+use crate::bridge::hypixel_answers::Asked;
+use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
+
+const NO_KEY: &str =
+    "The guild experience of 7 days needs a Hypixel API key. Ask an admin to set one.";
+const NOT_IN_GUILD: &str = "The bridge account isn't in a guild.";
+const SHOWN: usize = 10;
+
+impl Core {
+    // The members with the most guild experience in the 7 days of the guild data. The cache of
+    // the lookups decides if the data is too old, as for a page that shows it.
+    pub(super) fn start_top_week(&mut self, requester: Requester, now: Instant) -> Vec<Action> {
+        let missing = if !self.settings.lookups() {
+            Some(NO_KEY)
+        } else if self.bridge_account.uuid().is_none() {
+            Some(NOT_CONNECTED)
+        } else if self.bridge_account.outside_guild() {
+            Some(NOT_IN_GUILD)
+        } else {
+            None
+        };
+        if let Some(text) = missing {
+            let answer = CommandAnswer::on_discord(failure_card(TOP.title, text)).private();
+            return self.answer(requester, answer, now);
+        }
+        let (wait, requester) = requester.waits(false);
+        // Before the read, because a cached answer comes at once.
+        self.top_week_asked.push(requester);
+        let mut actions: Vec<Action> = wait.into_iter().collect();
+        actions.extend(self.ask_guild_data(Asked::BySomebody, now));
+        actions
+    }
+
+    // The read of the guild data ended, also when it failed.
+    pub(in crate::bridge) fn answer_top_week(&mut self, now: Instant) -> Vec<Action> {
+        if self.top_week_asked.is_empty() {
+            return vec![];
+        }
+        let card = self.top_week_card();
+        std::mem::take(&mut self.top_week_asked)
+            .into_iter()
+            .flat_map(|requester| {
+                self.answer(requester, CommandAnswer::on_discord(card.clone()), now)
+            })
+            .collect()
+    }
+
+    fn top_week_card(&self) -> Card {
+        let state = self.guild_data.state();
+        if let Some(why) = state.waiting() {
+            return failure_card(TOP.title, why);
+        }
+        let read = self.guild_data.last();
+        let mut members: Vec<_> = (read.iter())
+            .filter_map(|read| read.guild.as_ref())
+            .flat_map(|guild| &guild.members)
+            .filter(|(_, member)| member.experience > 0)
+            .map(|(uuid, member)| (member.experience, self.shown_name(uuid)))
+            .collect();
+        members.sort_by(|(most, a), (least, b)| {
+            least.cmp(most).then_with(|| a.plain().cmp(b.plain()))
+        });
+        let total: u64 = members.iter().map(|(experience, _)| experience).sum();
+        let mut lines = vec![if total == 0 {
+            "Nobody earned guild experience in 7 days.".into()
+        } else {
+            format!(
+                "The guild earned {} guild experience in 7 days.",
+                thousands(total)
+            )
+        }];
+        for (place, (experience, name)) in (1..=SHOWN).zip(&members) {
+            lines.push(format!("{place}. {name} · {}", thousands(*experience)));
+        }
+        if members.len() > SHOWN {
+            lines.push(format!("and {} more.", members.len() - SHOWN));
+        }
+        lines.extend(read.map(|read| {
+            let at = self.wall_time(read.at);
+            match state {
+                GuildDataState::Old(_) => old_guild_data_note(at),
+                _ => format!("-# The guild data is from <t:{}:R>.", unix(at)),
+            }
+        }));
+        Card::titled(TOP.title, &lines.join("\n"), GREEN)
+    }
+}

@@ -293,6 +293,8 @@ pub struct Core {
     runner: Runner,
     // The members who wait for the `/g online` read in flight, which answers them all.
     online_asked: Vec<Asked>,
+    // The members whose /top week waits for the guild data.
+    top_week_asked: Vec<Requester>,
     started: Option<Instant>,
     // The reply to a confirmed /logout, which gets the login link too.
     logout_reply: Option<officer_replies::Reply>,
@@ -424,6 +426,7 @@ impl Core {
             cooldowns: HashMap::new(),
             runner: Runner::default(),
             online_asked: Vec::new(),
+            top_week_asked: Vec::new(),
             started: None,
             logout_reply: None,
             login_replies: Vec::new(),

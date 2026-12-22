@@ -182,6 +182,11 @@ fn a_list_near_the_text_limit_stays_within_it() {
 }
 
 #[test]
+fn the_top_of_the_week_shows_its_list_and_the_age_of_the_data() {
+    check_card("top_week", &render_samples::top_week());
+}
+
+#[test]
 fn a_join_request_shows_the_head_beside_its_first_section() {
     check_card("join_request", &render_samples::join_request());
 }

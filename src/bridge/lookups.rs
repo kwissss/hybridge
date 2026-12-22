@@ -5,7 +5,8 @@ use serde_json::Value;
 
 use super::PlayerUuid;
 use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
-use super::guild_api::{ApiGuild, guild_of};
+use super::guild_api::guild_of;
+use super::guild_data::GuildRead;
 
 // Hypixel's API policy asks for caching of hours, and a switch to another profile
 // shows after this long.
@@ -31,8 +32,7 @@ pub(super) enum Answer {
     Profile(PlayerUuid, Result<Option<Profile>, String>),
     // None when the Hypixel profile names no Discord account.
     DiscordName(PlayerUuid, Result<Option<String>, String>),
-    // None when the player is in no guild.
-    Guild(Result<Option<ApiGuild>, String>),
+    Guild(Result<GuildRead, String>),
 }
 
 // A player's data on their selected SkyBlock profile.
@@ -74,7 +74,8 @@ impl Question {
         }
     }
 
-    fn answer(self, body: &str) -> Answer {
+    // The API gave the body at this time.
+    fn answer(self, body: &str, at: Instant) -> Answer {
         let text = unavailable(&self.fetch());
         match self {
             Question::Profile(uuid) => Answer::Profile(
@@ -93,7 +94,11 @@ impl Question {
                     .ok_or(text);
                 Answer::DiscordName(uuid, named)
             }
-            Question::Guild(_) => Answer::Guild(guild_of(body).map_err(|()| text)),
+            Question::Guild(_) => Answer::Guild(
+                guild_of(body)
+                    .map(|guild| GuildRead { guild, at })
+                    .map_err(|()| text),
+            ),
         }
     }
 }
@@ -140,9 +145,15 @@ impl<T> Asking<T> {
 #[derive(Default)]
 pub struct Lookups {
     pub key: KeyState,
-    cache: HashMap<Fetch, (Instant, String)>,
+    cache: HashMap<Fetch, Cached>,
     // The fetches on their way, whose answers go to whoever asked.
     waiting: HashSet<Fetch>,
+}
+
+struct Cached {
+    at: Instant,
+    expires: Instant,
+    body: String,
 }
 
 enum Profiles {
@@ -154,10 +165,10 @@ enum Profiles {
 impl Lookups {
     pub fn ask(&mut self, question: Question, now: Instant) -> Vec<Outcome> {
         let fetch = question.fetch();
-        if let Some((expires, body)) = self.cache.get(&fetch)
-            && now < *expires
+        if let Some(cached) = self.cache.get(&fetch)
+            && now < cached.expires
         {
-            return vec![Outcome::Answer(question.answer(body))];
+            return vec![Outcome::Answer(question.answer(&cached.body, cached.at))];
         }
         self.waiting.insert(fetch.clone());
         vec![Outcome::Fetch(fetch)]
@@ -186,10 +197,10 @@ impl Lookups {
         match response.status {
             200 => {
                 self.key = KeyState::Working;
-                self.cache.retain(|_, (expires, _)| now < *expires);
+                self.cache.retain(|_, cached| now < cached.expires);
                 self.keep(&fetch, &response, now);
                 (question.into_iter())
-                    .map(|question| Outcome::Answer(question.answer(&response.body)))
+                    .map(|question| Outcome::Answer(question.answer(&response.body, now)))
                     .collect()
             }
             // One alert for each time the key stops working, not one for each lookup.
@@ -228,8 +239,12 @@ impl Lookups {
             | Fetch::SkyBlockVersion => (Duration::ZERO, false),
         };
         if usable {
-            self.cache
-                .insert(fetch.clone(), (now + ttl, response.body.clone()));
+            let cached = Cached {
+                at: now,
+                expires: now + ttl,
+                body: response.body.clone(),
+            };
+            self.cache.insert(fetch.clone(), cached);
         }
     }
 }

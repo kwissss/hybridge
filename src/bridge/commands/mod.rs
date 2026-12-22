@@ -15,6 +15,7 @@ pub(super) mod queries;
 pub(super) mod replies;
 pub(super) mod run;
 pub(super) mod skyblock;
+mod top_week;
 
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
@@ -179,6 +180,8 @@ pub enum Kind {
     Flag,
     // A Discord member, which comes as their ID. Only slash commands take one.
     Member,
+    // One of these texts, which Discord offers as a menu. Only slash commands take one.
+    Choice(&'static [&'static str]),
     // A player's name as text, for which Discord suggests guild members.
     GuildMember,
     // A guild rank as text, for which Discord suggests the ranks below the bridge account's. It
