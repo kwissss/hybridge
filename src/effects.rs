@@ -333,7 +333,7 @@ impl Effects {
                         .reply(link.discord, channel, message, &channel_panel)
                         .await;
                     let reply = reply.inspect_err(|err| {
-                        warn!(error = %err, "cannot reply with a link notice");
+                        telemetry::warn_failed!(err, "cannot reply with a link notice");
                     });
                     let failed = Event::DirectMessageFailed {
                         link,

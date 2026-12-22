@@ -6,7 +6,7 @@ use axum::Router;
 use axum::http::header;
 use axum::routing::get;
 use opentelemetry::metrics::{Counter, Gauge, Histogram, Meter};
-use opentelemetry::trace::{SpanContext, Status, TraceContextExt, TracerProvider};
+use opentelemetry::trace::{SpanContext, TraceContextExt, TracerProvider};
 use opentelemetry::{KeyValue, global};
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
 use opentelemetry_otlp::{LogExporter, MetricExporter, SpanExporter};
@@ -29,10 +29,14 @@ use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::config::Otlp;
 
+mod failure;
 mod json_logs;
 mod root_end;
+#[cfg(test)]
+pub(crate) mod test_spans;
 
-use root_end::{RootEnd, mark_root};
+pub(crate) use failure::{failed, warn_failed};
+use root_end::RootEnd;
 
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
 pub(crate) const SECONDS: [f64; 14] = [
@@ -336,26 +340,6 @@ pub enum Outcome {
     Failed,
 }
 
-// tracing-opentelemetry sets a span's error status only for an ERROR event, and a final failure
-// logs at warn. A retried or expected failure, such as a refused nickname, leaves the status.
-// The root span of the trace, such as the event's, takes the same status.
-pub fn failed(err: impl std::fmt::Display) {
-    let status = Status::error(err.to_string());
-    Span::current().set_status(status.clone());
-    mark_root(status);
-}
-
-// A final failure: a warning, and the error status on the current span and the root. A macro, so
-// the warning keeps the caller's module as its target.
-macro_rules! warn_failed {
-    ($err:expr, $($rest:tt)+) => {{
-        let err = &$err;
-        ::tracing::warn!(error = %err, $($rest)+);
-        $crate::telemetry::failed(err);
-    }};
-}
-pub(crate) use warn_failed;
-
 // Rust's default hook prints a panic to stderr as plain text, which neither the JSON log nor the
 // log export holds. The hook runs on the panicking thread, so the line keeps the current span.
 pub fn log_panics() {
@@ -422,13 +406,12 @@ pub fn failed_write(what: &'static str) {
 #[cfg(test)]
 mod tests {
     use opentelemetry::KeyValue;
-    use opentelemetry::trace::TracerProvider;
     use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider};
-    use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
     use tracing::{info, info_span, trace};
     use tracing_subscriber::layer::SubscriberExt;
 
-    use super::{HttpRequest, LOGIN_CODE, logs, traces};
+    use super::test_spans::{exporting, finished, in_an_action};
+    use super::{HttpRequest, LOGIN_CODE, logs};
 
     // What the login logs, with the code and a token that no export may hold.
     fn log_the_login() {
@@ -448,15 +431,9 @@ mod tests {
 
     #[test]
     fn the_login_code_and_the_tokens_stay_out_of_the_exported_traces() {
-        let exporter = InMemorySpanExporter::default();
-        let provider = SdkTracerProvider::builder()
-            .with_simple_exporter(exporter.clone())
-            .build();
-        let subscriber = tracing_subscriber::registry().with(traces(provider.tracer("test")));
-        tracing::subscriber::with_default(subscriber, log_the_login);
-        let spans = exporter
-            .get_finished_spans()
-            .expect("the exporter keeps the spans");
+        let (exporter, _guard) = exporting();
+        log_the_login();
+        let spans = finished(&exporter);
         let events: Vec<&str> = spans
             .iter()
             .flat_map(|span| span.events.iter().map(|event| event.name.as_ref()))
@@ -467,24 +444,17 @@ mod tests {
         assert!(!exported.contains("EwB4SECRET"), "{exported}");
     }
 
+    fn keys(attributes: &[KeyValue]) -> Vec<&str> {
+        attributes.iter().map(|own| own.key.as_str()).collect()
+    }
+
     #[test]
     fn an_exported_span_holds_only_its_own_attributes() {
-        let exporter = InMemorySpanExporter::default();
-        let provider = SdkTracerProvider::builder()
-            .with_simple_exporter(exporter.clone())
-            .build();
-        let subscriber = tracing_subscriber::registry().with(traces(provider.tracer("test")));
-        tracing::subscriber::with_default(subscriber, || {
-            HttpRequest::start("discord.com", "GET", "/users/@me".into())
-                .span()
-                .in_scope(|| info!(attempt = 1, "sending"));
-        });
-        let spans = exporter
-            .get_finished_spans()
-            .expect("the exporter keeps the spans");
-        let keys = |attributes: &[KeyValue]| -> Vec<String> {
-            attributes.iter().map(|own| own.key.to_string()).collect()
-        };
+        let (exporter, _guard) = exporting();
+        HttpRequest::start("discord.com", "GET", "/users/@me".into())
+            .span()
+            .in_scope(|| info!(attempt = 1, "sending"));
+        let spans = finished(&exporter);
         assert_eq!(
             keys(&spans[0].attributes),
             ["http.request.method", "server.address", "url.template"]
@@ -494,6 +464,15 @@ mod tests {
             keys(&spans[0].events[0].attributes),
             ["level", "target", "attempt"]
         );
+    }
+
+    #[test]
+    fn an_exported_event_span_does_not_repeat_its_trace_id() {
+        let (exporter, _guard) = exporting();
+        in_an_action(|| {});
+        let spans = finished(&exporter);
+        let event = spans.last().expect("the event span ends last");
+        assert_eq!(keys(&event.attributes), ["hybridge.actions"]);
     }
 
     // The log export takes no level filter of its own, so whatever RUST_LOG enables reaches it.

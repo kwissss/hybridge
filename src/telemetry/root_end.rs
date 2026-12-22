@@ -40,50 +40,19 @@ pub(super) fn mark_root(status: Status) {
 
 #[cfg(test)]
 mod tests {
-    use std::num::NonZeroU64;
-    use std::time::{Instant, SystemTime};
+    use std::time::SystemTime;
 
-    use opentelemetry::trace::{SpanContext, SpanId, Status, TracerProvider};
-    use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
+    use opentelemetry::trace::{SpanId, Status};
+    use opentelemetry_sdk::trace::InMemorySpanExporter;
     use tokio::sync::{mpsc, oneshot};
-    use tracing::subscriber::DefaultGuard;
     use tracing::{Instrument, info, info_span};
-    use tracing_subscriber::layer::SubscriberExt;
 
-    use crate::bridge::{Action, TraceNote};
     use crate::effects::{PostJob, spawn_queue};
-    use crate::spans::Traces;
-    use crate::telemetry::{HttpRequest, Outcome, Traced, traces, warn_failed};
+    use crate::telemetry::test_spans::{exporting, finished, in_an_action, statuses};
+    use crate::telemetry::{HttpRequest, Outcome, Traced, warn_failed};
 
-    fn exporting() -> (InMemorySpanExporter, DefaultGuard) {
-        let exporter = InMemorySpanExporter::default();
-        let provider = SdkTracerProvider::builder()
-            .with_simple_exporter(exporter.clone())
-            .build();
-        let subscriber = tracing_subscriber::registry().with(traces(provider.tracer("test")));
-        (exporter, tracing::subscriber::set_default(subscriber))
-    }
-
-    // Hands an action out the way the core loop does. Both spans are left when it returns.
-    fn hand_out<T>(hand: impl FnOnce() -> T) -> T {
-        let (mut traces, note, now) = (Traces::default(), TraceNote::default(), Instant::now());
-        let event = traces
-            .event("tick", Vec::new(), 1, SpanContext::NONE, &note, now)
-            .expect("an event with an action has a span");
-        event.in_scope(|| {
-            let action = Action::PrepareWebhook(NonZeroU64::MIN);
-            let action = traces
-                .action(&action, &note, now)
-                .expect("the action has a span");
-            action.in_scope(hand)
-        })
-    }
-
-    // The end times of the event's span and of its action's span.
     fn ends(exporter: &InMemorySpanExporter) -> (SystemTime, SystemTime) {
-        let spans = exporter
-            .get_finished_spans()
-            .expect("the exporter keeps the spans");
+        let spans = finished(exporter);
         assert_eq!(spans.len(), 2, "{spans:?}");
         let end = |root: bool| {
             spans
@@ -103,7 +72,7 @@ mod tests {
             let _ = held.await;
             info!("done");
         };
-        let task = hand_out(|| tokio::spawn(work.in_current_span()));
+        let task = in_an_action(|| tokio::spawn(work.in_current_span()));
         let _ = release.send(());
         task.await.expect("the task ends");
         let (event, action) = ends(&exporter);
@@ -119,7 +88,7 @@ mod tests {
             let _ = held.await;
         });
         assert!(jobs.try_send(ahead).is_ok());
-        let queued = hand_out(|| {
+        let queued = in_an_action(|| {
             let job = async { info!("done") }.in_current_span();
             jobs.try_send(Box::pin(job))
         });
@@ -135,24 +104,13 @@ mod tests {
     async fn an_event_ends_no_earlier_than_its_traced_job() {
         let (exporter, _guard) = exporting();
         let (jobs, mut queue) = mpsc::channel(1);
-        let queued = hand_out(|| jobs.try_send(Traced::current("a line")));
+        let queued = in_an_action(|| jobs.try_send(Traced::current("a line")));
         assert!(queued.is_ok());
         let Traced { job, span } = queue.recv().await.expect("the job is in the queue");
         span.in_scope(|| info!(job, "done"));
         drop(span);
         let (event, action) = ends(&exporter);
         assert!(event >= action, "{event:?} is before {action:?}");
-    }
-
-    // The name and the status of each span, in the order in which the spans closed.
-    fn statuses(exporter: &InMemorySpanExporter) -> Vec<(String, Status)> {
-        let spans = exporter
-            .get_finished_spans()
-            .expect("the exporter keeps the spans");
-        spans
-            .into_iter()
-            .map(|span| (span.name.into_owned(), span.status))
-            .collect()
     }
 
     fn request(status: u16) {
@@ -167,7 +125,7 @@ mod tests {
             tokio::task::yield_now().await;
             warn_failed!("response error: status code 500", "cannot post to Discord");
         };
-        let task = hand_out(|| tokio::spawn(work.in_current_span()));
+        let task = in_an_action(|| tokio::spawn(work.in_current_span()));
         task.await.expect("the task ends");
         let failed = Status::error("response error: status code 500");
         assert_eq!(
@@ -183,7 +141,7 @@ mod tests {
     #[test]
     fn a_final_failure_in_the_core_loop_marks_the_event_and_a_later_success_keeps_the_mark() {
         let (exporter, _guard) = exporting();
-        hand_out(|| {
+        in_an_action(|| {
             warn_failed!("the queue of Discord posts is full", "a post is lost");
             request(200);
         });
@@ -214,7 +172,7 @@ mod tests {
     #[test]
     fn a_request_that_succeeds_on_a_retry_leaves_the_event_unset() {
         let (exporter, _guard) = exporting();
-        hand_out(|| {
+        in_an_action(|| {
             request(500);
             request(200);
         });
@@ -232,7 +190,7 @@ mod tests {
     #[test]
     fn an_expected_refusal_leaves_the_event_unset() {
         let (exporter, _guard) = exporting();
-        hand_out(|| {
+        in_an_action(|| {
             request(403);
             info!("Discord refuses to rename a member");
         });

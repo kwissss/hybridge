@@ -47,7 +47,8 @@ struct WithIds<F> {
 impl<F> WithIds<F> {
     // The SDK can log while tracing-opentelemetry holds the lock on the current span's data. The
     // lookup takes the same lock, so it would never return, and a line of the SDK gets no IDs.
-    // A span that the trace export leaves out, such as one of a library, has no context.
+    // A span that the trace export leaves out, such as one of a library, has no context. A span that
+    // the sampler drops has a valid context, but its trace is not exported.
     fn innermost<S, N>(&self, ctx: &FmtContext<'_, S, N>, event: &Event<'_>) -> Option<SpanContext>
     where
         S: Subscriber + for<'a> LookupSpan<'a>,
@@ -60,7 +61,7 @@ impl<F> WithIds<F> {
         ctx.event_scope()?
             .filter_map(|span| get_otel_context(&span.id(), &dispatch))
             .map(|context| context.span().span_context().clone())
-            .find(SpanContext::is_valid)
+            .find(SpanContext::is_sampled)
     }
 }
 
@@ -96,30 +97,25 @@ where
 mod tests {
     use std::io::{Read, pipe};
     use std::sync::Arc;
-    use std::time::Instant;
 
     use opentelemetry::Context;
-    use opentelemetry::trace::{SpanContext, TracerProvider};
-    use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider, SpanData};
+    use opentelemetry::trace::TracerProvider;
+    use opentelemetry_sdk::trace::{Sampler, SpanData};
     use serde_json::Value;
     use tracing::{info, info_span};
     use tracing_subscriber::EnvFilter;
 
-    use super::super::{HttpRequest, subscriber};
-    use crate::bridge::{Action, Fetch, TraceNote};
-    use crate::spans::Traces;
+    use crate::telemetry::test_spans::{event_with_an_action, exporter, finished};
+    use crate::telemetry::{HttpRequest, subscriber};
 
     // The JSON lines on stdout and the exported spans of the work.
-    fn logged(export: bool, work: impl FnOnce()) -> (Vec<Value>, Vec<SpanData>) {
-        let exporter = InMemorySpanExporter::default();
-        let provider = SdkTracerProvider::builder()
-            .with_simple_exporter(exporter.clone())
-            .build();
+    fn logged(sampler: Option<Sampler>, work: impl FnOnce()) -> (Vec<Value>, Vec<SpanData>) {
+        let (exporter, provider) = sampler.map(exporter).unzip();
         let (mut read, write) = pipe().expect("a pipe opens");
         let subscriber = subscriber(
             EnvFilter::new("info"),
             Arc::new(write),
-            export.then(|| provider.tracer("test")),
+            provider.as_ref().map(|provider| provider.tracer("test")),
             None,
         );
         tracing::subscriber::with_default(subscriber, work);
@@ -129,34 +125,27 @@ mod tests {
             .lines()
             .map(|line| serde_json::from_str(line).expect("a line is JSON"))
             .collect();
-        let spans = exporter
-            .get_finished_spans()
-            .expect("the exporter keeps the spans");
-        (lines, spans)
+        let spans = exporter.map(|exporter| finished(&exporter));
+        (lines, spans.unwrap_or_default())
     }
 
     // A line in the span of an event, of its action, and of the action's request.
     fn log_an_event() {
-        let (now, note) = (Instant::now(), TraceNote::default());
-        let mut traces = Traces::default();
-        let event = traces.event("chat_line", Vec::new(), 1, SpanContext::NONE, &note, now);
-        event
-            .expect("an event with an action has a span")
-            .in_scope(|| {
-                info!("in the event");
-                let action = traces.action(&Action::Fetch(Fetch::KeyCheck), &note, now);
-                action.expect("a fetch has a span").in_scope(|| {
-                    info!("in the action");
-                    HttpRequest::start("api.hypixel.net", "GET", "/v2/key".into())
-                        .span()
-                        .in_scope(|| info!("in the request"));
-                });
+        let (event, action) = event_with_an_action();
+        event.in_scope(|| {
+            info!("in the event");
+            action.in_scope(|| {
+                info!("in the action");
+                HttpRequest::start("api.hypixel.net", "GET", "/v2/key".into())
+                    .span()
+                    .in_scope(|| info!("in the request"));
             });
+        });
     }
 
     #[test]
     fn a_line_in_a_trace_has_the_ids_of_its_innermost_span() {
-        let (lines, spans) = logged(true, log_an_event);
+        let (lines, spans) = logged(Some(Sampler::AlwaysOn), log_an_event);
         // A span ends before the span around it.
         let [request, action, event] = &spans[..] else {
             panic!("{spans:?}");
@@ -179,7 +168,6 @@ mod tests {
                 (Some("in the request"), Some(&*trace), Some(&*in_request)),
             ]
         );
-        // The other fields stay.
         assert_eq!(lines[2]["span"]["name"], "request");
         assert_eq!(lines[2]["spans"].as_array().map(Vec::len), Some(3));
         assert_eq!(lines[2]["level"], "INFO");
@@ -187,8 +175,8 @@ mod tests {
 
     #[test]
     fn a_line_outside_a_trace_has_no_ids() {
-        let (outside, _) = logged(true, || info!("outside a span"));
-        let (no_export, _) = logged(false, log_an_event);
+        let (outside, _) = logged(Some(Sampler::AlwaysOn), || info!("outside a span"));
+        let (no_export, _) = logged(None, log_an_event);
         assert_eq!((outside.len(), no_export.len()), (1, 3));
         for line in outside.iter().chain(&no_export) {
             assert_eq!(line.get("trace_id"), None, "{line}");
@@ -200,7 +188,9 @@ mod tests {
     fn a_line_of_the_sdk_about_the_entered_span_does_not_deadlock() {
         // The stack of attached contexts holds 65,535.
         let attached: Vec<_> = (0..65_535).map(|_| Context::new().attach()).collect();
-        let (lines, _) = logged(true, || info_span!("one_too_many").in_scope(|| {}));
+        let (lines, _) = logged(Some(Sampler::AlwaysOn), || {
+            info_span!("one_too_many").in_scope(|| {})
+        });
         assert_eq!(lines[0]["fields"]["name"], "Context.AttachFailed");
         assert_eq!(lines[0]["span"]["name"], "one_too_many");
         assert_eq!(lines[0].get("trace_id"), None);
@@ -208,20 +198,18 @@ mod tests {
     }
 
     #[test]
-    fn an_exported_event_span_does_not_repeat_its_trace_id() {
-        let (_, spans) = logged(true, log_an_event);
-        let event = spans.last().expect("the event span ends last");
-        let keys: Vec<_> = event
-            .attributes
-            .iter()
-            .map(|own| own.key.as_str())
-            .collect();
-        assert_eq!(keys, ["hybridge.actions"]);
+    fn a_line_in_a_dropped_trace_has_no_ids() {
+        let (lines, spans) = logged(Some(Sampler::AlwaysOff), log_an_event);
+        assert_eq!((lines.len(), spans.len()), (3, 0));
+        for line in &lines {
+            assert_eq!(line.get("trace_id"), None, "{line}");
+            assert_eq!(line.get("span_id"), None, "{line}");
+        }
     }
 
     #[test]
     fn a_library_span_gives_no_ids_and_the_filters_hold() {
-        let (lines, spans) = logged(true, || {
+        let (lines, spans) = logged(Some(Sampler::AlwaysOn), || {
             info_span!("own").in_scope(|| {
                 info_span!(target: "azalea_client", "library").in_scope(|| info!("in a library"));
                 info_span!(target: "twilight_http::client", "request", path = "webhooks/1/TOKEN")

@@ -1,6 +1,5 @@
 use std::num::NonZeroU64;
 
-use tracing::warn;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionChoice, CommandOptionChoiceValue, CommandOptionType,
     CommandType,
@@ -14,6 +13,7 @@ use super::http::send;
 use super::post::Poster;
 use super::retries::{Failure, failure, retried};
 use crate::bridge::{Argument, CONFIG, Definition, Kind, all_commands, config_areas};
+use crate::telemetry;
 
 impl Poster {
     // Commands for one server appear at once, unlike global commands. False when the call
@@ -32,7 +32,7 @@ impl Poster {
         let Err(err) = set else {
             return true;
         };
-        warn!(error = %err, shown, "cannot set the slash commands");
+        telemetry::warn_failed!(err, shown, "cannot set the slash commands");
         failure(&err) == Failure::Refused
     }
 }
