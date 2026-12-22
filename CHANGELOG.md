@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.1.4](https://github.com/kwissss/hybridge/compare/0.1.3...0.1.4) (2026-12-22)
+
+
+### Features
+
+* **auto-link:** show the link notice in private, with a button that keeps the link ([#290](https://github.com/kwissss/hybridge/issues/290)) ([ff84eb8](https://github.com/kwissss/hybridge/commit/ff84eb89cf77cc939534ff822bd99a28fca273f8))
+* **login-notices:** gather login notices into one post, and fix posts and edits around it ([#284](https://github.com/kwissss/hybridge/issues/284)) ([e7a6f05](https://github.com/kwissss/hybridge/commit/e7a6f05ad84c2f511057154b0c346b83b5885a95))
+* **notices:** name the new version after an update, and build releases from their tag ([#288](https://github.com/kwissss/hybridge/issues/288)) ([2e2b3f4](https://github.com/kwissss/hybridge/commit/2e2b3f4567e4ffe1be4a2016f12aa4af708f75a6))
+* **role-sync:** run role sync and auto-link without a guild channel ([4fd13e1](https://github.com/kwissss/hybridge/commit/4fd13e1e3e3e6aae9563b2271305edb67dcfc56d))
+* **server:** keep the settings when the bot is removed and comes back ([4fd13e1](https://github.com/kwissss/hybridge/commit/4fd13e1e3e3e6aae9563b2271305edb67dcfc56d))
+
+
+### Bug Fixes
+
+* **auto-link:** forget after a day that Discord refused a member's DM ([4fd13e1](https://github.com/kwissss/hybridge/commit/4fd13e1e3e3e6aae9563b2271305edb67dcfc56d))
+* **link-members:** read from the application's flags whether the bot has the Server Members intent ([4fd13e1](https://github.com/kwissss/hybridge/commit/4fd13e1e3e3e6aae9563b2271305edb67dcfc56d))
+
+
+### Performance Improvements
+
+* **role-sync:** read a member once in each role sync when nickname exempt roles are set ([4fd13e1](https://github.com/kwissss/hybridge/commit/4fd13e1e3e3e6aae9563b2271305edb67dcfc56d))
+
 ## [0.1.3](https://github.com/kwissss/hybridge/compare/0.1.2...0.1.3) (2026-12-22)
 
 
