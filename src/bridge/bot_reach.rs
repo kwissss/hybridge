@@ -1,5 +1,6 @@
 use std::num::NonZeroU64;
 
+use super::disabled::Feature;
 use super::discord_access::BotAccess;
 use super::guild_ranks::Rank;
 use super::setting::Settings;
@@ -117,9 +118,12 @@ impl Core {
     // Every role job passes here before it leaves the core, so no feature sends a change that
     // Discord refuses. Discord bans a bot for a while after too many refused requests. A job
     // that this leaves with nothing to change does not go, but a job of a sync run always goes,
-    // because the run waits for its answer.
+    // because the run waits for its answer. The run counts a refused rename from that answer, so
+    // its rename goes without Manage Nicknames too.
     pub(super) fn within_reach(&self, actions: Vec<Action>) -> Vec<Action> {
         let reach = self.bot_reach();
+        let roles = self.can_run(Feature::RoleSync);
+        let nicknames = self.can_run(Feature::NicknameSync);
         actions
             .into_iter()
             .filter_map(|mut action| {
@@ -134,9 +138,9 @@ impl Core {
                 } = &mut action
                 {
                     let before = (add.len(), remove.len(), nickname.is_some());
-                    add.retain(|&role| reach.can_change(role));
-                    remove.retain(|&role| reach.can_change(role));
-                    if !reach.can_rename(*member, None) {
+                    add.retain(|&role| roles && reach.can_change(role));
+                    remove.retain(|&role| roles && reach.can_change(role));
+                    if !reach.can_rename(*member, None) || !(nicknames || *in_run) {
                         *nickname = None;
                     }
                     if nickname.is_some() {
