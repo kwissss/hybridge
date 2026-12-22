@@ -111,9 +111,10 @@ pub(super) fn found(username: &str, member: Option<u64>) -> Event {
     }
 }
 
+// The search of a core that does not know the bridge's server yet.
 pub(super) fn find(username: &str) -> Action {
     Action::FindMember {
-        channel: Some(GUILD_CHANNEL),
+        server: None,
         username: username.into(),
     }
 }
@@ -186,12 +187,12 @@ fn a_profile_that_names_a_member_links_them() {
         [
             Action::Save(Part::Links(vec![link(9, "PolarBlunk")])),
             Action::SyncRoles {
-                channel: Some(GUILD_CHANNEL),
+                server: None,
                 member: id(9),
                 add: vec![id(VERIFIED)],
                 remove: Vec::new(),
                 nickname: None,
-                roles_out_of_reach: Vec::new(),
+                roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "PolarBlunk is Guild Master in the guild".into(),
             },
@@ -205,6 +206,42 @@ fn a_profile_that_names_a_member_links_them() {
             Action::Fetch(Fetch::Player(STEVE)),
         ]
     );
+}
+
+// The kept server names itself, so auto-link and role sync need no guild channel. Before any
+// server is known, a search would fail, so no profile is read for one.
+#[test]
+fn auto_link_and_role_sync_need_the_bridge_server_and_no_guild_channel() {
+    let start = |bridge_server| {
+        let (settings, kept) = auto_settings();
+        let settings = settings.with_guild_channel(None);
+        (
+            settings,
+            Kept {
+                bridge_server,
+                ..kept
+            },
+        )
+    };
+    let (mut core, now) = core_with_members(start(Some(SERVER)));
+    assert_eq!(
+        core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now),
+        [Action::FindMember {
+            server: Some(SERVER),
+            username: "kwis.".into(),
+        }]
+    );
+    let linked = core.handle(found("kwis.", Some(9)), now);
+    let synced: Vec<_> = (linked.iter())
+        .filter_map(|action| match action {
+            Action::SyncRoles { server, member, .. } => Some((*server, *member)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(synced, [(Some(SERVER), id(9))]);
+
+    let (mut core, now) = connected_core_with(start(None));
+    assert_eq!(members(&mut core, now), []);
 }
 
 #[test]

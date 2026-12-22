@@ -17,7 +17,7 @@ impl Core {
         let actions = self.within_reach(actions);
         let mut actions = self.role_queue.admit(actions);
         actions.extend(self.released_role_jobs());
-        // After the role sync queue, because the guild channel can change while a job waits.
+        // After the role sync queue, because the bridge's server can change while a job waits.
         // Before the held posts, because an alert or an audit entry that waits for a head needs
         // its channel to keep its order there, and an audit entry shows the time of its event.
         self.address(&mut actions, now);
@@ -55,8 +55,8 @@ impl Core {
         released
     }
 
-    // The core knows the channels, so it addresses what the adapter posts for it, and it
-    // stamps the time on the footer of each audit entry.
+    // The core knows the channels and the server, so it addresses what the adapter does for it,
+    // and it stamps the time on the footer of each audit entry.
     fn address(&self, actions: &mut [Action], now: Instant) {
         for action in actions {
             match action {
@@ -70,13 +70,11 @@ impl Core {
                     }
                     card.stamp(self.wall_time(now));
                 }
-                Action::SyncRoles { channel, .. }
-                | Action::ReadNicknames { channel, .. }
-                | Action::ReadServerMembers { channel }
-                | Action::FindMember { channel, .. } => {
-                    // Discord refuses to show a deleted channel, so the adapter gets none.
-                    let guild = self.settings.guild_channel();
-                    *channel = guild.filter(|&guild| !self.access().deleted(guild));
+                Action::SyncRoles { server, .. }
+                | Action::ReadNicknames { server, .. }
+                | Action::ReadServerMembers { server }
+                | Action::FindMember { server, .. } => {
+                    *server = self.bridge_server();
                 }
                 _ => {}
             }

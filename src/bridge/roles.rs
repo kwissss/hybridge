@@ -26,8 +26,8 @@ impl Settings {
 }
 
 impl Action {
-    // Core::handle addresses it to the guild channel, the bot reach fills the roles that keep the
-    // nickname, and a sync run marks its own.
+    // Core::handle names the bridge's server, the bot reach fills the roles that keep the nickname,
+    // and a sync run marks its own.
     pub(super) fn sync_roles(
         member: NonZeroU64,
         add: Vec<NonZeroU64>,
@@ -36,12 +36,12 @@ impl Action {
         reason: String,
     ) -> Action {
         Action::SyncRoles {
-            channel: None,
+            server: None,
             member,
             add,
             remove,
             nickname,
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason,
         }

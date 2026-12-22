@@ -93,11 +93,12 @@ fn discord_username(named: &str) -> Option<String> {
 }
 
 impl Core {
-    // The member search needs the guild channel to find the Discord server.
+    // The member search needs the bridge's server, and a guild channel names it once Discord lists
+    // the channels. Without either, each profile read would be for nothing.
     pub(super) fn auto_link_on(&self) -> bool {
         self.settings.auto_link()
             && self.settings.lookups()
-            && self.settings.guild_channel().is_some()
+            && (self.bridge_server().is_some() || self.settings.guild_channel().is_some())
     }
 
     // Players by UUID, in the order given.
@@ -193,7 +194,7 @@ impl Core {
         };
         self.auto_links.current = Some((uuid, Some(username.clone())));
         actions.push(Action::FindMember {
-            channel: None,
+            server: None,
             username,
         });
         actions

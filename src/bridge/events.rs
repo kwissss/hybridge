@@ -144,7 +144,7 @@ pub enum SyncOutcome {
     // Discord refused the nickname, as it does for the server owner and for a member whose
     // highest role is above the bot's.
     NicknameRefused,
-    // The member has a role in `roles_out_of_reach`, so the sync left the nickname as it is.
+    // The member has a role in `roles_keeping_name`, so the sync left the nickname as it is.
     NameKept,
     NotOnServer,
     // Discord refused or failed a role or the nickname for another reason.
@@ -404,37 +404,36 @@ pub enum Action {
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
     },
-    // Looks for the Discord member with this username. The guild channel finds the server.
+    // Looks for the Discord member with this username on the bridge's Discord server.
     FindMember {
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         username: String,
     },
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
-    // unless the member has a role in `roles_out_of_reach` after the role changes. Those are the
+    // unless the member has a role in `roles_keeping_name` after the role changes. Those are the
     // roles at or above the bot's highest role, whose holders Discord refuses to rename, and the
-    // nickname exempt roles. The guild channel finds the Discord server.
+    // nickname exempt roles.
     // In a sync run, Event::MemberSynced answers. Discord's audit log shows `reason` beside
     // each change.
     SyncRoles {
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         member: NonZeroU64,
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
-        roles_out_of_reach: Vec<NonZeroU64>,
+        roles_keeping_name: Vec<NonZeroU64>,
         in_run: bool,
         reason: String,
     },
     // Reads the names and roles of these members on the Discord server, after the role syncs
-    // before it. Event::Nicknames answers. The guild channel finds the Discord server.
+    // before it. Event::Nicknames answers.
     ReadNicknames {
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         members: Vec<NonZeroU64>,
     },
-    // Reads every member of the Discord server. Event::ServerMembers answers. The guild channel
-    // finds the Discord server.
+    // Reads every member of the bridge's Discord server. Event::ServerMembers answers.
     ReadServerMembers {
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
     },
     // A post whose message ID the core needs. Event::Posted gives it back with the same tag.
     Post {
