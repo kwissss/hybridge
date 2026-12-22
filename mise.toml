@@ -82,6 +82,10 @@ run = "scripts/test-edits.py"
 description = "Remove the worktrees and branches of finished implementer subagents (required: integration branch, finished branches)"
 run = "scripts/agents-clean.sh"
 
+[tasks."agents:worktree"]
+description = "Run a command in a throwaway worktree with a warm build cache, and remove both at its end (required: ref, command)"
+run = "scripts/agents-worktree.sh"
+
 [tasks.coverage]
 description = "Run the tests with branch coverage and write an HTML report on src/bridge, src/config, and src/store (optional: all, for every file)"
 run = "scripts/coverage.sh"
