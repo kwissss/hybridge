@@ -288,6 +288,25 @@ fn the_page_says_how_far_the_profile_reads_got_and_when_the_intent_is_missing() 
 }
 
 #[test]
+fn the_page_is_yellow_only_while_the_bot_lacks_the_server_members_intent() {
+    let reads = [
+        (ServerMemberRead::NoIntent, YELLOW),
+        (ServerMemberRead::Members(each_source().server), BLURPLE),
+        (ServerMemberRead::Failed, BLURPLE),
+    ];
+    for (read, color) in reads {
+        let (mut core, now) = guild_core(&each_source());
+        admin_opens(&mut core, now);
+        core.handle(Event::ServerMembers(read.clone()), now);
+        assert_eq!(
+            shown(&mut core, "list", &[], now).color,
+            color,
+            "after {read:?}"
+        );
+    }
+}
+
+#[test]
 fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
     let (mut core, now) = page_core(&each_source());
     let preview = shown(&mut core, "suggested", &[], now);
