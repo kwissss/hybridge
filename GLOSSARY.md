@@ -60,8 +60,12 @@ A change in the guild that Hypixel announces in chat. Examples are a member who 
 _Avoid_: Guild activity, guild event (events are SkyBlock events, such as the Spooky Festival), guild log
 
 **Login notice**:
-The guild notification of a member who logs in or out, as the bridge posts it on Discord. Its own setting turns it on or off, or keeps only the latest: then a member's new login notice deletes their previous one from the last hour. The bridge finds the previous one by the member's UUID, and forgets it on a restart.
+The guild notification of a member who logs in or out, as the bridge posts it on Discord. It is a line in small text. Its own setting has four choices. Grouped, the default, gathers the notices in one post, the login group. Latest only posts each notice, and a member's new login notice deletes their previous one from the last hour. All posts each notice, and Off posts none. The bridge finds a member's previous notice by their UUID, and forgets it on a restart. A single notice has a green or red bar, and Discord shows its time.
 _Avoid_: Join message, leave message (a join or a leave is of the guild), online notice
+
+**Login group**:
+One card without a color bar that holds up to 20 login notices, one line for each member with the time first. A new notice goes into it by an edit, which does not mark the channel unread, and replaces the member's earlier line. A player without a UUID gets the blank mark in the head's place and keeps every line. The group takes notices while it is the newest message in the notification channel, for up to an hour after its first notice, because Discord limits the edits of older messages. Any other message there ends it, and so do the 21st member, the deletion of its message, a lost connection to Discord, during which the bridge misses messages, and a restart. The next notice then starts a new group. An ended group still gets the heads of its lines. In the code, the groups are the `GroupedNotices`, and a line is a `GroupLine`.
+_Avoid_: Digest, summary
 
 **Officer**:
 A guild member whose guild rank gives access to officer chat. On Discord, a member with a role from the officer roles, who can run the moderation commands that admins leave on for that role and use the guild pages of `/config`.

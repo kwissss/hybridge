@@ -36,7 +36,7 @@ use twilight_model::user::User;
 
 use crate::bridge::{
     Attachment, Autocomplete, BridgePost, DiscordMessage, DiscordUser, Event, Interaction,
-    MentionNames, PostedEmbed, Press, PressKind, Reply, Side, SlashCommand,
+    MentionNames, MessageRef, PostedEmbed, Press, PressKind, Reply, Side, SlashCommand,
 };
 use crate::instruments::{Instruments, Queue};
 use crate::telemetry::Linked;
@@ -164,6 +164,10 @@ pub async fn run_gateway(
             {
                 Event::DiscordMessage(Box::new(discord_message(message.message, &cache, own_id)))
             }
+            Ok(GatewayEvent::MessageCreate(message)) => Event::OtherMessage(MessageRef {
+                channel: message.channel_id.into_nonzero(),
+                message: message.id.into_nonzero(),
+            }),
             Ok(GatewayEvent::MessageDelete(deleted)) => {
                 Event::MessagesDeleted(vec![deleted.id.into_nonzero()])
             }

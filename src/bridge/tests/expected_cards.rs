@@ -175,3 +175,11 @@ pub(super) fn notification(text: &str, color: u32) -> Card {
         buttons: Vec::new(),
     }
 }
+
+// A login notice in small text, such as "Steve joined.", with the name in bold.
+pub(super) fn login_card(head: &str, player: &str, event: &str, color: u32) -> Card {
+    Card {
+        sections: vec![format!("-# {head}**{player}** {event}")],
+        ..notification("", color)
+    }
+}

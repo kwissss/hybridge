@@ -29,6 +29,7 @@ pub(super) enum Owner {
     // By the member who has the offer.
     Offer(NonZeroU64),
     LoginNotice,
+    GroupedNotices,
     Chat(LinePost),
     BlankMark(BlankMarkPost),
 }
@@ -110,6 +111,9 @@ impl Core {
                 self.offer_dm_sent(member, message, now)
             }
             (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
+            (Waiting::Owner(Owner::GroupedNotices), message) => {
+                self.grouped_notices_posted(tag, message)
+            }
             (Waiting::Owner(Owner::Chat(line)), message) => {
                 self.chat_posted(line, message);
                 vec![]

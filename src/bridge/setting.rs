@@ -130,11 +130,11 @@ settings! {
     LinkEncoder link_encoder with_link_encoder: Pick(LinkEncoder) = LinkEncoder::Pridge,
         "relay.link_encoder", "link format", Messages, None,
         field("Links", "How Discord links look in the game.", "Pick one");
-    LoginNotices login_notices with_login_notices: Pick(LoginNotices) = LoginNotices::Latest,
+    LoginNotices login_notices with_login_notices: Pick(LoginNotices) = LoginNotices::Grouped,
         "guild_notifications.logins", "login notices", Notifications, None,
         field(
             "Logins",
-            "Latest only replaces a player's notice from the last hour.",
+            "Grouped fills one post for up to an hour. Latest only replaces a player's notice from the last hour.",
             "Pick one",
         );
     AutoAccept auto_accept with_auto_accept: Flag(bool) = false,

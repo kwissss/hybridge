@@ -207,6 +207,9 @@ fn back_online(account: Option<&OutsideText>, online: &str) -> Card {
 
 impl Core {
     pub(super) fn set_connection(&mut self, side: Side, up: bool, now: Instant) -> Vec<Action> {
+        if side == Side::Discord {
+            self.end_groups();
+        }
         let logout = self.logout_reply.is_some();
         let account = self.bridge_account.name();
         let online = self.mark(Mark::Online);

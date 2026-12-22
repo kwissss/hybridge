@@ -273,7 +273,7 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS"),
-                expected: "on, latest, or off",
+                expected: "on, grouped, latest, or off",
             }],
         ),
         (

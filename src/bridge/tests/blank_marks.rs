@@ -170,13 +170,6 @@ fn latest_core() -> (Core, Instant) {
     (core, now)
 }
 
-fn login_card(head: &str, text: &str, color: u32) -> Card {
-    Card {
-        sections: vec![format!("{head}**{text}**")],
-        ..notification("", color)
-    }
-}
-
 #[test]
 fn a_login_notice_whose_head_is_uploading_goes_out_at_once_and_gets_one_edit() {
     let (mut core, now) = latest_core();
@@ -189,7 +182,7 @@ fn a_login_notice_whose_head_is_uploading_goes_out_at_once_and_gets_one_edit() {
             upload(STEVE),
             untagged_post(Post::Card {
                 channel: GUILD_CHANNEL,
-                card: login_card(&blank, "Steve joined.", GREEN),
+                card: login_card(&blank, "Steve", "joined.", GREEN),
             }),
         ]
     );
@@ -198,7 +191,7 @@ fn a_login_notice_whose_head_is_uploading_goes_out_at_once_and_gets_one_edit() {
         without_saves(core.handle(uploaded(STEVE, Some(UPLOADED)), now)),
         [Action::EditMessage {
             message: message(601),
-            card: login_card(&head(STEVE, UPLOADED), "Steve joined.", GREEN),
+            card: login_card(&head(STEVE, UPLOADED), "Steve", "joined.", GREEN),
             enabled: true,
         }]
     );
@@ -227,7 +220,7 @@ fn a_login_notice_that_a_newer_one_replaced_gets_no_head() {
         without_saves(core.handle(uploaded(STEVE, Some(UPLOADED)), now)),
         [Action::EditMessage {
             message: message(602),
-            card: login_card(&head(STEVE, UPLOADED), "Steve left.", RED),
+            card: login_card(&head(STEVE, UPLOADED), "Steve", "left.", RED),
             enabled: true,
         }]
     );

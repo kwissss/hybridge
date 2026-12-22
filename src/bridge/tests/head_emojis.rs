@@ -113,10 +113,7 @@ fn joined(player: &str) -> Event {
 }
 
 fn joined_card(head: &str, player: &str) -> Action {
-    card_to(
-        GUILD_CHANNEL,
-        notification_text(&format!("{head}**{player} joined.**")),
-    )
+    card_to(GUILD_CHANNEL, login_card(head, player, "joined.", GREEN))
 }
 
 fn notification_text(section: &str) -> Card {

@@ -83,7 +83,7 @@ fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
         (
             "set:guild_notifications.logins",
             &["off"],
-            "Login notices · Chat › Guild notifications\n**Before:** latest only\n**After:** off",
+            "Login notices · Chat › Guild notifications\n**Before:** grouped\n**After:** off",
         ),
         (
             "text:commands.prefix",
