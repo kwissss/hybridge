@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use tracing::debug;
+use tracing::{debug, info};
 use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_http::Client;
 use twilight_model::application::interaction::Interaction as DiscordInteraction;
@@ -282,13 +282,15 @@ impl PanelPoster {
         .await;
         match sent {
             Ok(()) => Dm::Sent,
+            Err(err)
+                if err.downcast_ref::<twilight_http::Error>().and_then(status) == Some(403) =>
+            {
+                info!(error = %err, "Discord refuses a DM to a member, so the notice goes to the channel");
+                Dm::Refused
+            }
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot send a DM");
-                if err.downcast_ref::<twilight_http::Error>().and_then(status) == Some(403) {
-                    Dm::Refused
-                } else {
-                    Dm::Failed
-                }
+                Dm::Failed
             }
         }
     }

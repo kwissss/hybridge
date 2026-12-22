@@ -1,11 +1,13 @@
 use std::os::unix::fs::PermissionsExt;
 
+use opentelemetry::trace::Status;
 use rusqlite::params;
 
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{STEVE, player_uuid};
 use crate::bridge::{Ban, Recommended};
+use crate::telemetry::test_spans::{exporting, in_an_action, statuses};
 
 #[test]
 fn the_microsoft_token_is_replaced_and_kept() {
@@ -221,6 +223,24 @@ fn a_failed_write_reports_its_error_and_keeps_nothing() {
     assert_eq!(kept(&store).bans, []);
     save(&store, Part::Bans(vec![ban.clone()]));
     assert_eq!(kept(&store).bans, [ban]);
+}
+
+#[test]
+fn a_failed_write_marks_its_action_and_the_event() {
+    let folder = Folder::new("no-journal-in-a-trace");
+    let store = Store::open(&folder.database()).unwrap();
+    std::fs::create_dir(folder.0.join("hybridge.db-journal")).unwrap();
+    let (exporter, _guard) = exporting();
+    in_an_action(|| assert!(store.save(&Part::BeenInGuild(true), UNIX_EPOCH).is_err()));
+    // SQLite's code SQLITE_IOERR_READ, with its text.
+    let failed = Status::error("Error code 266: disk I/O error");
+    assert_eq!(
+        statuses(&exporter),
+        [
+            ("prepare_webhook".into(), failed.clone()),
+            ("tick".into(), failed)
+        ]
+    );
 }
 
 // A save deletes the whole table and writes the core's state, so a start without the rows that
