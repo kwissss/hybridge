@@ -29,8 +29,7 @@ impl Core {
     pub(super) fn join_roles_to_take(&self, link: &Link) -> bool {
         (self.settings.join_roles().iter()).any(|&role| {
             self.join_role_ends(link.uuid, role)
-                && (self.role_sync.given.contains(&(link.uuid, role))
-                    || self.has_join_role(link, role))
+                && self.may_have_join_role(link, role)
                 && !self.waiting_removals.leaves(link.discord, role)
         })
     }
@@ -66,6 +65,11 @@ impl Core {
         }
     }
 
+    // A removal on its way can still fail, so the player may keep its role.
+    fn may_have_join_role(&self, link: &Link, role: NonZeroU64) -> bool {
+        self.role_sync.given.contains(&(link.uuid, role)) || self.has_join_role(link, role)
+    }
+
     // No sync takes a role that is no join role anymore, that was deleted, or that is the verified
     // role too, so no answer would end its record.
     fn forget_ended_join_roles(&mut self, uuid: PlayerUuid) {
@@ -92,13 +96,11 @@ impl Core {
     }
 
     // The member of `old` is now linked to another player, and the sync of that link takes the
-    // other synced roles. A removal on its way can still fail, so its role leaves too. A role
-    // that the new link gives stays a leaving role until Discord confirms that its sync gave it.
+    // other synced roles. A role that the new link gives stays a leaving role until
+    // Discord confirms that its sync gave it.
     pub(super) fn join_roles_leave(&mut self, old: &Link) -> Vec<Action> {
         let leaving: Vec<NonZeroU64> = (self.settings.join_roles().iter().copied())
-            .filter(|&role| {
-                self.role_sync.given.contains(&(old.uuid, role)) || self.has_join_role(old, role)
-            })
+            .filter(|&role| self.may_have_join_role(old, role))
             .collect();
         let mut actions = Vec::new();
         (self.waiting_removals).keep_member_roles(old.discord, &leaving, Some(old.uuid));

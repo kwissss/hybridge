@@ -46,11 +46,12 @@ impl Core {
             self.nickname_refused(member);
         }
         let not_taken = self.keep_role_refusals(member, outcome);
-        if in_run {
-            // The summary of the run names the refused roles.
-            actions.extend(self.member_synced(member, outcome));
-        } else if !not_taken.is_empty() {
+        // The summary of the run names the refused roles.
+        if !not_taken.is_empty() && !(in_run && self.run_counts(member)) {
             actions.push(role_not_taken(member, &not_taken));
+        }
+        if in_run {
+            actions.extend(self.member_synced(member, outcome));
         }
         actions
     }
@@ -100,7 +101,8 @@ impl Core {
             self.keep_dropped_not_taken(member, taken);
         }
         for (role, result) in results {
-            let failed = *result == RoleResult::Failed;
+            // A run that started over syncs the member again, with the roles that this sync left.
+            let failed = *result == RoleResult::Failed && (!in_run || self.run_counts(member));
             (self.waiting_removals).removal_answered(member, *role, failed);
         }
     }

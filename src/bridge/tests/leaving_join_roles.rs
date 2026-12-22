@@ -35,7 +35,7 @@ fn with_result(job: &Action, id: u64, result: RoleResult) -> Event {
 }
 
 // Answers the jobs, and each job that an answer sends, and gives all of them back.
-fn answered(core: &mut Core, mut jobs: Vec<Action>, now: Instant) -> Vec<Action> {
+pub(super) fn answered(core: &mut Core, mut jobs: Vec<Action>, now: Instant) -> Vec<Action> {
     let mut done = Vec::new();
     while !jobs.is_empty() {
         let job = jobs.remove(0);

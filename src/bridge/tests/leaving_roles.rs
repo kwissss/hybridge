@@ -1,5 +1,6 @@
 use super::accounts::{forcelink, unlink_slash};
 use super::auto_links::{directory_knows, link};
+use super::leaving_join_roles::answered;
 use super::panel::{open, panel_press};
 use super::role_answers::{added, fails, list_without_steve, removed, with_join_roles};
 use super::role_queue::{role_jobs, saved_removals, waiting_removals};
@@ -10,6 +11,7 @@ use super::roles::{
 use super::*;
 
 const NEW_VERIFIED: u64 = 40;
+const NEWER_VERIFIED: u64 = 41;
 const POSITIONS: [(u64, i64); 4] = [(VERIFIED, 5), (MEMBER, 6), (OFFICER, 7), (PLAIN, 8)];
 
 fn unlinked(roles: &[u64]) -> WaitingRemovals {
@@ -240,6 +242,11 @@ fn a_stopped_run_keeps_the_dropped_role_of_the_member_in_flight() {
     assert_eq!(waiting_removals(answered), [dropped_from(&[8, 9])]);
 }
 
+fn sets_verified_role(core: &mut Core, id: u64, now: Instant) -> Vec<Action> {
+    let press = panel_press("set:discord.verified_role", &[&id.to_string()], "b1");
+    core.handle(press, now)
+}
+
 // An admin sets the old verified role again and replaces it again before the last answer of the
 // stopped run.
 #[test]
@@ -247,14 +254,35 @@ fn the_end_of_a_stopped_run_keeps_a_role_that_was_dropped_again() {
     let (mut core, now, steve) = run_that_drops_a_role();
     core.handle(panel_press("roles:stop", &[], "b2"), now);
     core.handle(manage_roles(false), now);
-    for verified in [VERIFIED, NEW_VERIFIED] {
-        let verified = verified.to_string();
-        let press = panel_press("set:discord.verified_role", &[&verified], "b1");
-        core.handle(press, now);
-    }
+    sets_verified_role(&mut core, VERIFIED, now);
+    sets_verified_role(&mut core, NEW_VERIFIED, now);
     core.handle(confirmed(&steve), now);
     let granted = role_jobs(core.handle(manage_roles(true), now));
     assert_eq!(losing(&granted, VERIFIED), [7]);
+}
+
+// The old verified role is set again while the run passes Alex.
+#[test]
+fn the_end_of_a_run_keeps_a_role_that_was_dropped_again() {
+    let (mut core, now, steve) = run_that_drops_a_role();
+    core.handle(manage_roles(false), now);
+    sets_verified_role(&mut core, VERIFIED, now);
+    let alex = next(&mut core, confirmed(&steve), now);
+    let bob = next(&mut core, confirmed(&alex), now);
+    sets_verified_role(&mut core, NEW_VERIFIED, now);
+    core.handle(confirmed(&bob), now);
+    let granted = role_jobs(core.handle(manage_roles(true), now));
+    let jobs = answered(&mut core, granted, now);
+    assert!(losing(&jobs, VERIFIED).contains(&8), "{jobs:?}");
+}
+
+#[test]
+fn a_run_after_a_stop_takes_the_role_that_the_last_answer_failed_to_take() {
+    let (mut core, now, steve) = run_that_drops_a_role();
+    core.handle(panel_press("roles:stop", &[], "b2"), now);
+    sets_verified_role(&mut core, NEWER_VERIFIED, now);
+    let again = next(&mut core, fails(&steve, VERIFIED), now);
+    assert_eq!(losing(&[again], VERIFIED), [7]);
 }
 
 // No member was linked at the first access, so no sync run took the dropped role.

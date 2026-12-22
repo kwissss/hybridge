@@ -320,6 +320,7 @@ impl Core {
     pub(super) fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
         if !self.can_run(Feature::RoleSync) {
             let mut actions = Vec::new();
+            self.run_keeps_managed_roles();
             if !dropped.is_empty() {
                 self.waiting_removals.keep_dropped(dropped);
                 actions.push(self.save_waiting_removals());

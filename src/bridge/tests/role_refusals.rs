@@ -110,6 +110,27 @@ fn a_refused_removal_in_a_run_posts_no_alert() {
     );
 }
 
+// The new run leaves this answer out of its summary.
+#[test]
+fn a_refused_removal_of_a_run_that_starts_over_posts_an_alert() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(bot_role_at(20, &POSITIONS), now);
+    open(&mut core, now);
+    let press = panel_press("set:discord.verified_role", &[], "b1");
+    let run = role_jobs(core.handle(press, now));
+    core.handle(panel_press("set:discord.join_roles", &["35"], "b2"), now);
+    let refused = role_answer(&run[0], |role| match role {
+        VERIFIED => RoleResult::Refused,
+        _ => RoleResult::Done,
+    });
+    let alert = alert(
+        AlertKind::RoleNotTaken,
+        "Discord refused to take <@&31> from <@7>. Remove it by hand.",
+        YELLOW,
+    );
+    assert_eq!(alerts(&core.handle(refused, now)), [&alert]);
+}
+
 #[test]
 fn a_refused_join_role_goes_again_only_after_the_bots_role_moves() {
     let (settings, kept) = synced_settings();

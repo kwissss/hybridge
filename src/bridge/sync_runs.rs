@@ -99,6 +99,11 @@ impl SyncRun {
     pub(super) fn running(&self) -> bool {
         self.current.is_some() || !self.to_sync.is_empty()
     }
+
+    // A run that started over leaves out the answer to the job of the run before.
+    fn counts(&self, member: NonZeroU64) -> bool {
+        self.current == Some(member) && !self.stale
+    }
 }
 
 impl Core {
@@ -253,9 +258,7 @@ impl Core {
     // own, because the end of the run clears the roles that it drops. The answer leaves out a role
     // that the bot could not change.
     pub(super) fn keep_dropped_not_taken(&mut self, member: NonZeroU64, taken: &[NonZeroU64]) {
-        let Some(run) =
-            (self.role_sync.run.as_ref()).filter(|run| run.current == Some(member) && !run.stale)
-        else {
+        let Some(run) = self.role_sync.run.as_ref().filter(|run| run.counts(member)) else {
             return;
         };
         let Some(link) = self.links.of_discord(member) else {
@@ -440,6 +443,21 @@ impl Core {
                 Style::Danger,
             )]),
         ]
+    }
+
+    // An admin can drop a role again after setting it during a run, so the end of the run must not
+    // clear it.
+    pub(super) fn run_keeps_managed_roles(&mut self) {
+        let settings = &self.settings;
+        if let Some(run) = self.role_sync.run.as_mut() {
+            run.dropped
+                .retain(|role| !settings.managed_roles().any(|managed| managed == *role));
+        }
+    }
+
+    // Whether the running run counts this member's answer, so its summary names a refusal.
+    pub(super) fn run_counts(&self, member: NonZeroU64) -> bool {
+        (self.role_sync.run.as_ref()).is_some_and(|run| run.counts(member))
     }
 
     // The roles that the running role sync removes, which a new run carries over.
