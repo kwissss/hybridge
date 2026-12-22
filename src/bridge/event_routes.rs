@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::{ChatLine, ClassifiedLine};
+use super::chat_posts::WebhookRefusal;
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::stops;
@@ -134,7 +135,8 @@ impl Core {
                 self.commands_failed(server, shown);
                 vec![]
             }
-            Event::WebhookRefused(tag) => self.post_refused(tag, now),
+            Event::WebhookRefused(tag) => self.post_refused(tag, WebhookRefusal::NoPermission, now),
+            Event::WebhooksFull(tag) => self.post_refused(tag, WebhookRefusal::ChannelFull, now),
             Event::MessagesDeleted(messages) => self.messages_deleted(&messages, now),
             Event::Written(result) => self.written(result),
             Event::HeadEmojis(emojis) => {
