@@ -405,12 +405,12 @@ pub enum Action {
     Save(Part),
     // The notice about an auto-link: a DM in the panel layout that makes no sound, with a line
     // under the box. Without DMs from the bot, or without `dm`, the channel gets the
-    // `in_channel` box, which everyone there sees and which pings the member: as a reply to
+    // `channel_panel` box, which everyone there sees and which pings the member: as a reply to
     // `message`, or else as a post.
     LinkNotice {
         link: Link,
         panel: Panel,
-        in_channel: Panel,
+        channel_panel: Panel,
         below: Option<String>,
         dm: bool,
         channel: NonZeroU64,

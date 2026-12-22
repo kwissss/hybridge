@@ -303,7 +303,7 @@ impl Effects {
             Action::LinkNotice {
                 link,
                 panel,
-                in_channel: channel_panel,
+                channel_panel,
                 below,
                 dm,
                 channel,

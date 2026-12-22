@@ -25,7 +25,7 @@ fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
             ],
         },
         // Everyone in the channel sees it, so it names neither the player nor the reason.
-        in_channel: Panel {
+        channel_panel: Panel {
             color: GREEN,
             blocks: vec![
                 Block::Text("<@9>, I have a note for you about your Minecraft account.".into()),

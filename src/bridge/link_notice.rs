@@ -1,13 +1,32 @@
+use std::num::NonZeroU64;
+use std::time::{Duration, Instant};
+
 use super::cards::GREEN;
 use super::commands::{self, failure_card};
 use super::{
-    Action, Block, Card, Core, Link, Panel, PanelButton, PanelResponse, PlayerUuid, Press,
-    Response, Style,
+    Action, Block, Card, Core, Link, MessageRef, Panel, PanelButton, PanelResponse, Part,
+    PlayerUuid, Press, Response, Style,
 };
 
 // The buttons of an auto-link's notice, whose IDs hold the link that the notice is about, so they
 // work after a restart and never act on a later link.
 const PREFIX: &str = "link-notice:";
+
+// The reply in the channel names the member to everyone there, so it goes after this long.
+const REPLY_TIME: Duration = Duration::from_secs(5 * 60);
+
+// The message in the channel in place of a DM that did not go out.
+pub(super) struct ChannelReply {
+    link: Link,
+    message: MessageRef,
+    due: Instant,
+}
+
+#[derive(Default)]
+pub(super) struct StoppingReplies {
+    pub(super) saves: Vec<Action>,
+    pub(super) deletes: Vec<Action>,
+}
 
 pub(super) enum NoticeAction {
     Show,
@@ -89,30 +108,28 @@ impl Core {
         let NoticeButton { action, link } = pressed;
         let title = commands::link::LINK.title;
         let interaction = press.interaction;
+        let private = |card| Action::Respond {
+            interaction: interaction.clone(),
+            response: Response::PrivateCard(card),
+        };
         if link.discord != press.user {
             let text = format!(
                 "This button is for <@{}>. Run /link to see your own link.",
                 link.discord
             );
-            return vec![Action::Respond {
-                interaction,
-                response: Response::PrivateCard(failure_card(title, &text)),
-            }];
+            return vec![private(failure_card(title, &text))];
         }
         let outdated = self.outdated(&link).map(|text| failure_card(title, &text));
         let replace = |card| Action::Respond {
             interaction: interaction.clone(),
             response: Response::UpdateCard(card),
         };
-        match (action, outdated) {
+        let mut actions = match (action, outdated) {
             (NoticeAction::Show, outdated) => {
                 let shown = match outdated {
-                    Some(card) => Action::Respond {
-                        interaction,
-                        response: Response::PrivateCard(card),
-                    },
+                    Some(card) => private(card),
                     None => Action::PanelRespond {
-                        interaction,
+                        interaction: interaction.clone(),
                         response: PanelResponse::Private(self.private_notice(&link)),
                     },
                 };
@@ -132,7 +149,85 @@ impl Core {
                 actions.extend(self.remove_link(&link));
                 actions
             }
+        };
+        actions.extend(self.end_waiting_notice(&link));
+        actions
+    }
+
+    pub(super) fn link_notice_failed(
+        &mut self,
+        link: Link,
+        refused: bool,
+        reply: Option<MessageRef>,
+        now: Instant,
+    ) -> Vec<Action> {
+        if refused {
+            self.auto_links.refused_dms.insert(link.discord);
         }
+        if let Some(message) = reply {
+            self.auto_links.replies.push(ChannelReply {
+                link,
+                message,
+                due: now + REPLY_TIME,
+            });
+            return vec![];
+        }
+        self.notice_waits_again(link).into_iter().collect()
+    }
+
+    // A notice that reached no one waits for the member's next message again, unless the link
+    // changed since.
+    fn notice_waits_again(&mut self, link: Link) -> Option<Action> {
+        let notices = &mut self.auto_links.notices;
+        if self.links.of_discord(link.discord) != Some(&link)
+            || notices.iter().any(|notice| notice.discord == link.discord)
+        {
+            return None;
+        }
+        notices.push(link);
+        Some(Action::Save(Part::LinkNotices(notices.clone())))
+    }
+
+    // A reply that outlived a stop leaves its notice waiting, and a press on it answers both.
+    fn end_waiting_notice(&mut self, link: &Link) -> Option<Action> {
+        let notices = &mut self.auto_links.notices;
+        let at = notices.iter().position(|notice| notice == link)?;
+        notices.remove(at);
+        Some(Action::Save(Part::LinkNotices(notices.clone())))
+    }
+
+    // A reply in a channel that the bot lost goes once the access is back.
+    pub(super) fn expire_notice_replies(&mut self, now: Instant) -> Vec<Action> {
+        let mut deletes = Vec::new();
+        for reply in std::mem::take(&mut self.auto_links.replies) {
+            let delete = (now >= reply.due)
+                .then(|| self.delete_reply(reply.message))
+                .flatten();
+            match delete {
+                Some(delete) => deletes.push(delete),
+                None => self.auto_links.replies.push(reply),
+            }
+        }
+        deletes
+    }
+
+    // The replies are not kept over a restart, so a stop deletes them, and their notices wait for
+    // the members' next messages.
+    pub(super) fn stopping_notice_replies(&mut self) -> StoppingReplies {
+        let mut stopping = StoppingReplies::default();
+        for ChannelReply { link, message, .. } in std::mem::take(&mut self.auto_links.replies) {
+            stopping.deletes.extend(self.delete_reply(message));
+            stopping.saves.extend(self.notice_waits_again(link));
+        }
+        stopping
+    }
+
+    fn delete_reply(&self, message: MessageRef) -> Option<Action> {
+        (self.access().can_edit_in(message.channel)).then_some(Action::DeleteMessage { message })
+    }
+
+    pub(super) fn notice_replies_deleted(&mut self, messages: &[NonZeroU64]) {
+        (self.auto_links.replies).retain(|reply| !messages.contains(&reply.message.message));
     }
 
     // What the notice about this link says once the member has another link or none.
@@ -143,7 +238,7 @@ impl Core {
                 "Your link changed. You're linked to {} now. Run /unlink to remove it.",
                 self.link_name(now)
             )),
-            None => Some("You aren't linked any more. Run /link to link your account.".into()),
+            None => Some("You aren't linked anymore. Run /link to link your account.".into()),
         }
     }
 }

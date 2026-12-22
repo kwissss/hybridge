@@ -7,7 +7,7 @@ const NOTICE_REPLY: MessageRef = MessageRef {
     message: NonZeroU64::new(1001).unwrap(),
 };
 const CHANGED: &str = "Your link changed. You're linked to Steve now. Run /unlink to remove it.";
-const GONE: &str = "You aren't linked any more. Run /link to link your account.";
+const GONE: &str = "You aren't linked anymore. Run /link to link your account.";
 
 // Discord keeps the buttons over a restart, so their IDs stay as they are here.
 fn control(action: &str) -> String {
@@ -137,11 +137,7 @@ fn show_after_the_link_changed_or_went_says_so_and_deletes_the_reply() {
 #[test]
 fn show_deletes_no_reply_where_the_bot_lost_the_channel() {
     let (mut core, now) = noticed();
-    let lost = BotAccess {
-        channels: [(GUILD_CHANNEL, false)].into(),
-        ..BotAccess::default()
-    };
-    core.handle(access_on(SERVER, lost), now);
+    core.handle(access(false), now);
     assert_eq!(press_notice(&mut core, "show", 9, now), [private_notice()]);
 }
 
@@ -220,12 +216,61 @@ fn a_reply_that_is_gone_is_not_deleted_again() {
     }
 }
 
-// The bridge does not know its reply after a restart, so nothing would delete it then.
+fn access(can_post: bool) -> Event {
+    let channels = BotAccess {
+        channels: [(GUILD_CHANNEL, can_post)].into(),
+        ..BotAccess::default()
+    };
+    access_on(SERVER, channels)
+}
+
 #[test]
-fn a_stop_deletes_the_reply_and_keeps_the_notice_for_the_next_message() {
+fn a_reply_that_the_bot_cannot_reach_goes_when_the_access_is_back() {
+    let (mut core, now) = replied();
+    core.handle(access(false), now);
+    let due = now + Duration::from_secs(300);
+    let without = core.handle(Event::Tick, due);
+    assert!(!deletes_reply(&without), "{without:?}");
+    let back = core.handle(access(true), due + Duration::from_secs(60));
+    assert!(deletes_reply(&back), "{back:?}");
+}
+
+// The bridge does not know its reply after a restart, so nothing would delete it then. Discord can
+// take the rest of the stop's time, so the save goes before each post and the delete after them.
+#[test]
+fn a_stop_keeps_the_notice_first_and_deletes_the_reply_last() {
     let (mut core, now) = replied();
     let stop = core.handle(Event::ShuttingDown(StopReason::Sigterm), now);
-    assert!(deletes_reply(&stop), "{stop:?}");
+    let at = |wanted: &dyn Fn(&Action) -> bool| stop.iter().position(wanted).unwrap();
     let kept = Action::Save(Part::LinkNotices(vec![link(9, "PolarBlunk")]));
-    assert!(stop.contains(&kept), "{stop:?}");
+    let save = at(&|action| *action == kept);
+    let alert = at(&|action| matches!(action, Action::Alert { .. }));
+    assert!(save < alert, "{stop:?}");
+    assert_eq!(stop.last(), Some(&delete_reply()), "{stop:?}");
+}
+
+// A delete at the stop can fail, so the old reply and the kept notice both stand after it.
+#[test]
+fn a_button_of_the_old_reply_ends_the_notice_that_waits() {
+    for action in ["show", "keep", "unlink"] {
+        let (mut core, now) = connected_core_with((
+            settings(),
+            Kept {
+                links: vec![link(9, "PolarBlunk")],
+                link_notices: vec![link(9, "PolarBlunk")],
+                player_names: super::auto_links::directory_knows(&["PolarBlunk"]),
+                ..Kept::default()
+            },
+        ));
+        let pressed = press_notice(&mut core, action, 9, now);
+        assert!(
+            pressed.contains(&Action::Save(Part::LinkNotices(Vec::new()))),
+            "{action}: {pressed:?}"
+        );
+        let spoken = core.handle(discord("Alice", "hi"), now);
+        assert!(
+            !(spoken.iter()).any(|action| matches!(action, Action::LinkNotice { .. })),
+            "{action}: {spoken:?}"
+        );
+    }
 }
