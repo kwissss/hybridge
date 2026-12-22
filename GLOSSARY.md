@@ -309,7 +309,7 @@ A message in the log channel that tells staff about the state of the bridge, suc
 _Avoid_: Log message, guild notification
 
 **Unhandled line**:
-A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. A packet of boundaries only does not count, and neither does the MOTD that Hypixel shows the bridge account when it logs in. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
+A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. A packet of boundaries only does not count, and neither do the MOTD that Hypixel shows the bridge account when it logs in and the Watchdog announcement that Hypixel broadcasts to every player. The bridge logs each one once a day with the number of times it came, so operators can send them in as feedback. It keeps at most 1,000 lines, and forgets the oldest first.
 _Avoid_: Unknown message, unparsed line
 
 **Trace note**:
