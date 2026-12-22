@@ -329,7 +329,9 @@ impl Effects {
                             Dm::Failed => {}
                         }
                     }
-                    let reply = panel_poster.reply(channel, message, &channel_panel).await;
+                    let reply = panel_poster
+                        .reply(link.discord, channel, message, &channel_panel)
+                        .await;
                     let reply = reply.inspect_err(|err| {
                         warn!(error = %err, "cannot reply with a link notice");
                     });

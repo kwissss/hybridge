@@ -272,21 +272,26 @@ impl PanelPoster {
         }
     }
 
+    // Only `member` gets a ping, where the panel mentions them.
     pub async fn reply(
         &self,
+        member: NonZeroU64,
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
         panel: &Panel,
     ) -> Result<MessageRef, Box<dyn std::error::Error + Send + Sync>> {
         let components = components(panel);
-        let no_pings = AllowedMentions::default();
+        let mentions = AllowedMentions {
+            users: vec![Id::from(member)],
+            ..AllowedMentions::default()
+        };
         let mut request = self
             .client
             .create_message(Id::from(channel))
             // twilight checks the components against the flags set before them.
             .flags(MessageFlags::IS_COMPONENTS_V2)
             .components(&components)
-            .allowed_mentions(Some(&no_pings));
+            .allowed_mentions(Some(&mentions));
         if let Some(message) = message {
             request = request.reply(Id::from(message));
         }
