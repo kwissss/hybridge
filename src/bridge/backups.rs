@@ -4,20 +4,12 @@ use super::calendar::date;
 use super::cards::{GREEN, RED, alert};
 use super::{Action, AlertKind, Core};
 
+#[derive(Default)]
 pub(super) struct Backups {
-    // The day of the last backup, such as 2026-12-24, also of one that failed, so a full disk
-    // gets one try a day.
+    // The day of the last backup since the start, such as 2026-12-24, also of one that failed, so
+    // a full disk gets one try a day.
     last: Option<String>,
     failing: bool,
-}
-
-impl Backups {
-    pub(super) fn new(last: Option<String>) -> Self {
-        Self {
-            last,
-            failing: false,
-        }
-    }
 }
 
 impl Core {
@@ -46,9 +38,8 @@ impl Core {
                 AlertKind::BackupFailed,
                 alert(
                     format!(
-                        "Today's backup of the database failed. Check the free disk space and the \
-                         permissions of the backups folder beside hybridge.db. The next try is \
-                         tomorrow, or after a restart. The error is `{err}`."
+                        "Today's backup of the database failed with `{err}`. Check the free disk \
+                         space and the permissions of the backups folder."
                     ),
                     RED,
                 ),

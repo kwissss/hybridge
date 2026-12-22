@@ -49,9 +49,6 @@ macro_rules! kept_state {
         #[cfg_attr(test, derive(Default))]
         pub struct Kept {
             $(pub $field: $type,)*
-            // The day of the latest scheduled backup, such as 2026-12-24. The store reads it from
-            // the file's name, so it is no part.
-            pub last_backup: Option<String>,
             // The latest changes on /config, newest first. Action::SaveSetting writes a
             // setting's change with the setting, and Action::RecordChange a change of kept
             // state, so the change history is no part.

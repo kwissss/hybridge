@@ -92,6 +92,7 @@ fn a_failed_search_keeps_the_refusal() {
         [find("kwis.")]
     );
     let failed = Event::MemberFound {
+        server: None,
         username: "kwis.".into(),
         search: MemberSearch::Failed,
     };

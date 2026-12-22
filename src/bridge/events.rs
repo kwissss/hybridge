@@ -67,8 +67,10 @@ pub enum Event {
         refused: bool,
         reply: Option<MessageRef>,
     },
-    // The answer to a search for the Discord member with this username.
+    // The answer to a search for the Discord member with this username. The server is the one that
+    // was searched, or None when the core knew none, and the search then failed.
     MemberFound {
+        server: Option<NonZeroU64>,
         username: String,
         search: MemberSearch,
     },
@@ -513,8 +515,8 @@ pub enum Action {
     ForgetSettings(Vec<&'static str>),
     // The change history's row of a change of kept state, which saves with Action::Save.
     RecordChange(Change),
-    // Writes the scheduled backup of this day, such as 2026-12-24, and then deletes the oldest
-    // ones until this many are left. Event::BackedUp answers.
+    // Writes the scheduled backup of this day, such as 2026-12-24, unless the day has one, and
+    // then deletes others until this many are left. Event::BackedUp answers.
     BackUp {
         day: String,
         keep: u32,

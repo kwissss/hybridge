@@ -122,7 +122,15 @@ impl Core {
                 self.end_groups_before(message);
                 vec![]
             }
-            Event::MemberFound { username, search } => {
+            // After a move to another server, a late answer is about the members of the old one, and
+            // `forget_server` ended the searches there.
+            Event::MemberFound {
+                server: Some(server),
+                ..
+            } if self.is_other_server(server) => vec![],
+            Event::MemberFound {
+                username, search, ..
+            } => {
                 // First, because auto-link then stops waiting for this answer.
                 let mut actions = self.member_searched(&username, &search, now);
                 actions.extend(self.member_found(&username, search, now));

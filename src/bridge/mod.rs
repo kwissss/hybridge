@@ -395,7 +395,6 @@ impl Core {
             recommended_pressed,
             mark_art,
             head_art,
-            last_backup,
             history,
         } = kept;
         Self {
@@ -462,7 +461,7 @@ impl Core {
             blank_marks: BlankMarks::default(),
             marks: Marks::new(mark_art),
             writes_failing: false,
-            backups: Backups::new(last_backup),
+            backups: Backups::default(),
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),
         }

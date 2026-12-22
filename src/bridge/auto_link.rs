@@ -67,6 +67,14 @@ impl AutoLinks {
         matches!(&self.current, Some((_, Some(searched))) if searched == username)
     }
 
+    // The search was on a server that is no longer the bridge's, so the next member list checks the
+    // player again.
+    pub(super) fn forget_search(&mut self) {
+        if let Some((uuid, _)) = self.current.take_if(|(_, searched)| searched.is_some()) {
+            self.checked.remove(&uuid);
+        }
+    }
+
     pub(super) fn refusal(&mut self, uuid: PlayerUuid) -> Option<&mut Refusal> {
         self.refusals
             .iter_mut()

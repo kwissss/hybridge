@@ -20,7 +20,7 @@ use crate::config::Source;
 pub const DEFAULT_PREFIX: &str = "!";
 
 const LIMITS: &str = "### Daily limits\nHow many times one officer can do each per day.";
-const EVENTS: &str = "### SkyBlock events\nPosts each one when it starts.";
+const SKYBLOCK_EVENTS: &str = "### SkyBlock events\nPosts each one when it starts.";
 const APPROVALS: &str = "### Approval requests\nNeeds a second officer's OK.";
 
 settings! {
@@ -247,19 +247,19 @@ settings! {
         on_button("SkyBlock updates", "Posts each new SkyBlock version.");
     NewMayor new_mayor with_new_mayor: Flag(bool) = false,
         "hypixel_news.new_mayor", "new mayor news", News, None,
-        on_button("New mayor", "").in_group(EVENTS);
+        on_button("New mayor", "").in_group(SKYBLOCK_EVENTS);
     ElectionOpens election_opens with_election_opens: Flag(bool) = false,
         "hypixel_news.election_opens", "election news", News, None,
-        on_button("Election", "").in_group(EVENTS);
+        on_button("Election", "").in_group(SKYBLOCK_EVENTS);
     FishingFestival fishing_festival with_fishing_festival: Flag(bool) = false,
         "hypixel_news.fishing_festival", "Fishing Festival news", News, None,
-        on_button("Fishing Festival", "").in_group(EVENTS);
+        on_button("Fishing Festival", "").in_group(SKYBLOCK_EVENTS);
     SpookyFestival spooky_festival with_spooky_festival: Flag(bool) = false,
         "hypixel_news.spooky_festival", "Spooky Festival news", News, None,
-        on_button("Spooky Festival", "").in_group(EVENTS);
+        on_button("Spooky Festival", "").in_group(SKYBLOCK_EVENTS);
     SeasonOfJerry season_of_jerry with_season_of_jerry: Flag(bool) = false,
         "hypixel_news.season_of_jerry", "Season of Jerry news", News, None,
-        on_button("Season of Jerry", "").in_group(EVENTS);
+        on_button("Season of Jerry", "").in_group(SKYBLOCK_EVENTS);
 }
 
 // The switch or the pick-one setting that a setting belongs to. The panel draws the setting right

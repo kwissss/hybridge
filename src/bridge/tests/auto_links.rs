@@ -104,7 +104,12 @@ pub(super) fn named(discord: Option<&str>) -> String {
 }
 
 pub(super) fn found(username: &str, member: Option<u64>) -> Event {
+    found_on(None, username, member)
+}
+
+pub(super) fn found_on(server: Option<NonZeroU64>, username: &str, member: Option<u64>) -> Event {
     Event::MemberFound {
+        server,
         username: username.into(),
         search: member.map_or(MemberSearch::NoMember, |member| {
             MemberSearch::Member(server_member(member, username, None, None))
