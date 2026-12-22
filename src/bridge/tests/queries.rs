@@ -2,6 +2,7 @@ use super::account_leaves::{KICKED, LEFT};
 use super::guild_notifications::LEVEL_UP;
 use super::invitations::{INVITATION, OFFLINE_INVITATIONS};
 use super::join_requests::REQUEST;
+use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, fetches};
 use super::moderation::officer_slash;
 use super::*;
 
@@ -407,4 +408,47 @@ fn a_failed_query_leaves_the_same_line_of_another_read_in_its_place() {
     };
     assert!(place("g info") < place("g toggle"), "{sent:?}");
     assert!(place("g info").is_some(), "{sent:?}");
+}
+
+// The output is made up, in the frame of a captured answer.
+#[test]
+fn a_member_query_shows_the_guild_experience_of_the_last_guild_data_and_reads_none() {
+    let output = "-----------------------------------------------------\nSteve\nRank: Member\n-----------------------------------------------------";
+    let asks = |core: &mut Core, player: &str, reply: &str, now: Instant| {
+        let mut member = slash("member", 7, "t1");
+        if let Event::SlashCommand(slash) = &mut member {
+            slash.arguments = vec![player.into()];
+        }
+        let mut actions = core.handle(member, now);
+        actions.extend(core.handle(line(reply), now));
+        assert_eq!(fetches(&actions), Vec::<&Fetch>::new());
+        actions.pop().expect("the query answers")
+    };
+    let (mut core, now) = settled_core_with(Kept {
+        player_names: super::auto_links::directory_knows(&["Steve", "Bob"]),
+        ..guild_data_read()
+    });
+    let without = shown("Guild Member", "```\nSteve\nRank: Member\n```");
+    assert_eq!(asks(&mut core, "steve", output, now), without);
+    let mut week = slash("top", 8, "t2");
+    if let Event::SlashCommand(slash) = &mut week {
+        slash.arguments = vec!["week".into()];
+    }
+    core.handle(week, now);
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), now);
+    let later = |seconds| now + Duration::from_secs(seconds);
+    assert_eq!(
+        asks(&mut core, "steve", output, later(20)),
+        shown(
+            "Guild Member",
+            "```\nSteve\nRank: Member\n```\n12,345 guild experience in 7 days"
+        )
+    );
+    // The guild data does not list Bob, and Hypixel's refusal shows alone.
+    assert_eq!(asks(&mut core, "Bob", output, later(40)), without);
+    let refusal = "Can't find a player by the name of 'Steve'";
+    assert_eq!(
+        asks(&mut core, "Steve", refusal, later(60)),
+        shown("Guild Member", refusal)
+    );
 }

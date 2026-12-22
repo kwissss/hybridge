@@ -21,6 +21,7 @@ pub struct ExperienceDay {
 pub(super) struct GuildRead {
     // None when the bridge account is in no guild.
     pub guild: Option<ApiGuild>,
+    // When the API gave it, also for an answer from the cache.
     pub at: Instant,
 }
 
@@ -137,10 +138,10 @@ impl GuildData {
 
 impl Core {
     // Hypixel's API policy allows guild activity tracking with the guild owner's key at about one
-    // request an hour at most. So only the opening of a page that shows the guild data, the daily
-    // run of automatic ranks, and this read a day after the last one read it, never another
-    // timer. Outside a guild the read would fail and use up the day, so it waits for the member
-    // list to show the account in one.
+    // request an hour at most. So only the opening of a page that shows the guild data, /top
+    // week, the daily run of automatic ranks, and this read a day after the last one read it,
+    // never another timer. Outside a guild the read would fail and use up the day, so it waits
+    // for the member list to show the account in one.
     pub(super) fn guild_data_tick(&mut self, now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
         let due = self
@@ -194,18 +195,14 @@ impl Core {
 
     // The guild data names no member, so the player directory names the members whom the
     // bridge never saw. Today's experience still grows, so a later read overwrites it.
-    pub(super) fn guild_data_read(
-        &mut self,
-        guild: Result<Option<ApiGuild>, String>,
-        now: Instant,
-    ) -> Vec<Action> {
+    pub(super) fn guild_data_read(&mut self, read: Result<GuildRead, String>) -> Vec<Action> {
         let mut actions = Vec::new();
         self.guild_data.asking = false;
-        self.guild_data.failed = guild.is_err();
-        let Ok(guild) = guild else {
+        self.guild_data.failed = read.is_err();
+        let Ok(read) = read else {
             return actions;
         };
-        if let Some(guild) = &guild {
+        if let Some(guild) = &read.guild {
             self.guild_data_ranks(guild.ranks.clone());
             let mut days = Vec::new();
             for (uuid, member) in &guild.members {
@@ -222,7 +219,10 @@ impl Core {
                 actions.push(Action::Save(Part::GuildExperience(days)));
             }
         }
-        self.guild_data.last = Some(GuildRead { guild, at: now });
+        // The cached answer of the kept read would bring back the members who left since.
+        if (self.guild_data.last.as_ref()).is_none_or(|last| last.at != read.at) {
+            self.guild_data.last = Some(read);
+        }
         actions
     }
 

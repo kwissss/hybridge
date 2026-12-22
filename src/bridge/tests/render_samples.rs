@@ -94,6 +94,11 @@ pub(crate) fn long_member_list() -> Card {
     }
 }
 
+// /top week for a guild of 13, which ends in a count of the rest and the age of the guild data.
+pub(crate) fn top_week() -> Card {
+    super::top_week::full_top()
+}
+
 // Steve's join request for the officers, with his head and the Accept and Deny buttons.
 pub(crate) fn join_request() -> Card {
     let (mut core, now) = connected_core_with(settings().with_lookups(false));

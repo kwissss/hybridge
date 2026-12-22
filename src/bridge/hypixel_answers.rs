@@ -79,7 +79,11 @@ impl Core {
                 actions.extend(self.auto_link_answered(uuid, named, now));
                 actions
             }
-            Answer::Guild(guild) => self.guild_data_read(guild, now),
+            Answer::Guild(read) => {
+                let mut actions = self.guild_data_read(read);
+                actions.extend(self.answer_top_week(now));
+                actions
+            }
         }
     }
 }
