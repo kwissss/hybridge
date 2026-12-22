@@ -18,6 +18,7 @@ pub const STATUS: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    always_in_game: false,
     grantable: false,
 };
 
@@ -33,6 +34,7 @@ pub const HELP: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    always_in_game: false,
     grantable: false,
 };
 
@@ -48,6 +50,7 @@ pub const RECONNECT: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    always_in_game: false,
     grantable: false,
 };
 

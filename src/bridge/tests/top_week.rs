@@ -213,6 +213,80 @@ fn a_member_who_left_since_the_read_is_not_on_the_list() {
     assert!(!text.contains("Steve"), "{text}");
 }
 
+// The cached answer still holds the join date from before the member left.
+#[test]
+fn a_cached_answer_keeps_the_new_join_date_of_a_member_who_came_back() {
+    let (mut core, now) = week_core();
+    top(&mut core, "week", "t1", now);
+    guild_answers(&mut core, &guild_with(&[(STEVE, 500)]), now);
+    core.handle(line("[VIP] Steve left the guild!"), now + MINUTE);
+    let back = core.handle(line("[VIP] Steve joined the guild!"), now + 2 * MINUTE);
+    let joined = Action::Save(Part::JoinDates(vec![JoinDate {
+        uuid: STEVE,
+        joined: unix_time(1_700_000_123),
+        celebrated: None,
+    }]));
+    assert!(back.contains(&joined), "{back:?}");
+    let again = top(&mut core, "week", "t2", now + 3 * MINUTE);
+    shown(&again, "t2");
+    let saves: Vec<&Action> = (again.iter())
+        .filter(|action| matches!(action, Action::Save(_)))
+        .collect();
+    assert_eq!(saves, Vec::<&Action>::new());
+}
+
+#[test]
+fn for_5_minutes_after_a_failed_read_the_week_answers_without_a_new_one() {
+    let missing = "The Hypixel API didn't answer, so the guild data is missing.";
+    let old = "The guild earned 500 guild experience in 7 days.\n\
+               1. Steve · 500\n\
+               -# The Hypixel API didn't answer, so the guild data is from <t:1700000003:R>.";
+    for (read_before, text, color) in [(false, missing, RED), (true, old, GREEN)] {
+        let (mut core, mut now) = week_core();
+        if read_before {
+            top(&mut core, "week", "t0", now);
+            guild_answers(&mut core, &guild_with(&[(STEVE, 500)]), now);
+            now += 61 * MINUTE;
+        }
+        top(&mut core, "week", "t1", now);
+        guild_fails(&mut core, now + MINUTE);
+        let soon = now + 6 * MINUTE - Duration::from_secs(10);
+        assert_eq!(
+            without_saves(top(&mut core, "week", "t2", soon)),
+            [Action::Respond {
+                interaction: interaction("t2"),
+                response: Response::Card(answer("Top Members", text, color)),
+            }],
+            "{read_before}"
+        );
+        let later = top(&mut core, "week", "t3", now + 6 * MINUTE);
+        assert_eq!(
+            fetches(&later),
+            [&Fetch::Guild(BRIDGE_ACCOUNT)],
+            "{read_before}"
+        );
+    }
+}
+
+// Another member can ask while the page's read is on its way.
+#[test]
+fn the_week_waits_for_the_read_of_a_page_also_soon_after_a_failed_one() {
+    let (mut core, now) = week_core();
+    top(&mut core, "week", "t1", now);
+    guild_fails(&mut core, now);
+    let opened = officer_opens(&mut core, now + MINUTE);
+    assert!(
+        fetches(&opened).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)),
+        "{opened:?}"
+    );
+    let asked = top(&mut core, "week", "t2", now + MINUTE);
+    assert!(asked.contains(&deferred("t2")), "{asked:?}");
+    assert_eq!(fetches(&asked), Vec::<&Fetch>::new());
+    let answered = guild_answers(&mut core, &guild_with(&[(STEVE, 500)]), now + MINUTE);
+    let text = card_text(&shown(&answered, "t2")).clone();
+    assert!(text.contains("1. Steve · 500"), "{text}");
+}
+
 #[test]
 fn a_failed_read_says_so_or_shows_the_last_good_one_with_a_note() {
     let (mut core, now) = week_core();
@@ -226,7 +300,7 @@ fn a_failed_read_says_so_or_shows_the_last_good_one_with_a_note() {
             RED
         )
     );
-    let later = now + MINUTE;
+    let later = now + 5 * MINUTE;
     top(&mut core, "week", "t2", later);
     guild_answers(&mut core, HYPIXEL_GUILD, later);
     let old = later + 61 * MINUTE;
@@ -238,7 +312,7 @@ fn a_failed_read_says_so_or_shows_the_last_good_one_with_a_note() {
             "Top Members",
             "The guild earned 12,345 guild experience in 7 days.\n\
              1. Steve · 12,345\n\
-             -# The Hypixel API didn't answer, so the guild data is from <t:1700000063:R>.",
+             -# The Hypixel API didn't answer, so the guild data is from <t:1700000303:R>.",
             GREEN
         )
     );
@@ -255,7 +329,7 @@ fn the_week_says_what_it_needs_and_asks_no_api() {
     let (mut core, now) = settled_core_with(settings().with_lookups(false));
     assert_eq!(
         top(&mut core, "week", "t1", now),
-        refused("The guild experience of 7 days needs a Hypixel API key. Ask an admin to set one.")
+        refused("Guild experience in 7 days needs a Hypixel API key. Ask an admin to set one.")
     );
     let mut core = core_from(settings());
     assert_eq!(
