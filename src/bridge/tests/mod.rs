@@ -16,6 +16,7 @@ mod auto_rank_previews;
 mod auto_rank_retries;
 mod auto_rank_runs;
 mod auto_ranks;
+mod backups;
 mod banned_joins;
 mod banned_messages;
 mod bans;

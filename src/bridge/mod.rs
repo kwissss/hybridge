@@ -10,6 +10,7 @@ mod auto_link;
 mod auto_rank_levels;
 mod auto_ranks;
 mod auto_ranks_page;
+mod backups;
 mod bans;
 mod bans_page;
 mod blank_marks;
@@ -161,6 +162,7 @@ pub use auto_link::Refusal;
 pub use auto_rank_levels::SkyBlockLevel;
 use auto_ranks::AutoRanks;
 pub use auto_ranks::RankRule;
+use backups::Backups;
 pub use bans::Ban;
 use bans::Bans;
 use blank_marks::BlankMarks;
@@ -349,6 +351,7 @@ pub struct Core {
     marks: Marks,
     // The last write to the database failed.
     writes_failing: bool,
+    backups: Backups,
     version_notice: VersionNotice,
     game_refusals: GameRefusals,
     // The trace facts of the event that the core handles.
@@ -389,6 +392,7 @@ impl Core {
             recommended_pressed,
             mark_art,
             head_art,
+            last_backup,
             history,
         } = kept;
         Self {
@@ -454,6 +458,7 @@ impl Core {
             blank_marks: BlankMarks::default(),
             marks: Marks::new(mark_art),
             writes_failing: false,
+            backups: Backups::new(last_backup),
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),
         }
@@ -510,6 +515,7 @@ impl Core {
         actions.extend(self.waitlist_tick(now));
         if !stopping {
             actions.extend(self.alive_tick(now));
+            actions.extend(self.backup_tick(now));
         }
         actions.extend(self.close_idle_panels(now));
         self.member_list_tick(now);

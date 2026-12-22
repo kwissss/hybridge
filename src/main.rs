@@ -147,6 +147,7 @@ async fn main() -> ExitCode {
         api_key.is_some(),
         wall_start,
         config.discord.server.value,
+        config.backups.value,
         &config.settings,
     );
     let core = Core::new(settings, kept);

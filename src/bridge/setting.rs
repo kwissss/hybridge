@@ -301,12 +301,14 @@ impl Settings {
         lookups: bool,
         wall_start: SystemTime,
         server: Option<NonZeroU64>,
+        backups: u32,
         values: &[(Key, SettingValue, Source)],
     ) -> Self {
         let mut settings = Settings {
             lookups,
             wall_start,
             server,
+            backups,
             ..Settings::default()
         };
         for (key, value, source) in values {
@@ -326,6 +328,10 @@ impl Settings {
 
     pub fn server(&self) -> Option<NonZeroU64> {
         self.server
+    }
+
+    pub(super) fn backups(&self) -> u32 {
+        self.backups
     }
 
     pub(super) fn version(&self) -> &'static str {
@@ -366,6 +372,11 @@ impl Settings {
 
     pub(super) fn with_wall_start(mut self, wall_start: SystemTime) -> Self {
         self.wall_start = wall_start;
+        self
+    }
+
+    pub(super) fn with_backups(mut self, backups: u32) -> Self {
+        self.backups = backups;
         self
     }
 
