@@ -249,7 +249,7 @@ use shown_guild::ShownGuild;
 pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
-use version_notice::{VERSION, VersionNotice};
+use version_notice::VersionNotice;
 use waiting_removals::WaitingRemovalState;
 pub use waiting_removals::WaitingRemovals;
 use waitlist::Waitlist;
@@ -349,11 +349,6 @@ pub struct Core {
 
 impl Core {
     pub fn new(settings: Settings, kept: Kept) -> Self {
-        Self::with_version(settings, kept, VERSION)
-    }
-
-    // The version of the running build, which a test sets.
-    fn with_version(settings: Settings, kept: Kept, version: &'static str) -> Self {
         let Kept {
             links,
             link_notices,
@@ -415,6 +410,7 @@ impl Core {
             departures: Departures::new(departures),
             notifications: GuildNotifications::default(),
             moderation: Moderation::new(pending_approvals),
+            version_notice: VersionNotice::new(announced_version.as_deref(), settings.version()),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::new(been_in_guild),
@@ -447,7 +443,6 @@ impl Core {
             blank_marks: BlankMarks::default(),
             marks: Marks::new(mark_art),
             writes_failing: false,
-            version_notice: VersionNotice::new(announced_version.as_deref(), version),
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),
         }
