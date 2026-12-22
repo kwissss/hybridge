@@ -1,11 +1,12 @@
 // The cards that the tests expect, and readers of the cards that come back.
 use super::*;
 
-pub(super) fn notice(text: &str, color: u32) -> Action {
-    card_to(
-        GUILD_CHANNEL,
-        Card::new(color, None, vec![text.into()], Vec::new()),
-    )
+pub(super) fn notice(text: &str) -> Action {
+    let card = Card {
+        color: None,
+        ..Card::new(GREEN, None, vec![text.into()], Vec::new())
+    };
+    card_to(GUILD_CHANNEL, card)
 }
 
 pub(super) fn alert(kind: AlertKind, text: &str, color: u32) -> Action {
@@ -173,5 +174,13 @@ pub(super) fn notification(text: &str, color: u32) -> Card {
         waits: None,
         sections: vec![format!("**{}**", text.replace('_', "\\_"))],
         buttons: Vec::new(),
+    }
+}
+
+// A login notice in small text, such as "Steve joined.", with the name in bold.
+pub(super) fn login_card(head: &str, player: &str, event: &str, color: u32) -> Card {
+    Card {
+        sections: vec![format!("-# {head}**{player}** {event}")],
+        ..notification("", color)
     }
 }

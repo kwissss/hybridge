@@ -44,6 +44,7 @@ mod expected_cards;
 mod feature_permissions;
 mod finding_members;
 mod game_commands;
+mod grouped_notices;
 mod guild_data;
 mod guild_experience;
 mod guild_info;
@@ -169,7 +170,7 @@ use discord_inputs::{
 };
 use expected_cards::{
     alert, audited, card_text, card_to, entry, entry_at, entry_refusals, facts_of, facts_section,
-    notice, notification, titled,
+    login_card, notice, notification, titled,
 };
 use starting_cores::{
     Start, account_login, bot_has_role_sync_permissions, connected_core, connected_core_with,

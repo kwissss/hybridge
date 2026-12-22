@@ -296,14 +296,22 @@ impl Core {
 
     pub(super) fn queue_changed(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = vec![self.save_waitlist(now)];
-        if let Some(message) = self.waitlist.sign_up {
-            actions.push(Action::EditMessage {
-                message,
-                card: sign_up_card(self.waitlist.queue.len()),
-                enabled: true,
-            });
-        }
+        actions.extend(self.sign_up_edit());
         actions
+    }
+
+    pub(super) fn sign_up_edit(&self) -> Option<Action> {
+        let message = self.waitlist.sign_up?;
+        Some(Action::EditMessage {
+            message,
+            card: sign_up_card(self.waitlist.queue.len()),
+            enabled: true,
+        })
+    }
+
+    pub(super) fn sign_up_reached(&self) -> bool {
+        self.waitlist_sign_up()
+            .is_none_or(|channel| self.access().can_post_known(channel))
     }
 
     pub(super) fn save_waitlist(&self, now: Instant) -> Action {

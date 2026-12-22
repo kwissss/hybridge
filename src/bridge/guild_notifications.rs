@@ -5,8 +5,10 @@ use super::chat_line::{Notification, Tone};
 use super::commands::moderation::{self, Credit};
 use super::directory::{Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
+use super::grouped_notices::{GroupLine, Who};
 use super::held_posts::HeadWait;
 use super::invites::SentInvite;
+use super::login_notices::login_text;
 use super::{Action, Card, Core, GREEN, LoginNotices, PostTag, RED, notification};
 
 // The guild notifications that wait for the UUID of their player, one lookup for each line.
@@ -33,6 +35,18 @@ pub(super) struct Line {
     held: bool,
     // The login notice of the card, which keeps only the latest.
     notice: Option<PostTag>,
+}
+
+impl Line {
+    fn grouped(&self, who: Who) -> GroupLine {
+        GroupLine::new(self.number, who, &self.player, &self.text, self.at)
+    }
+}
+
+impl Notification {
+    fn is_login_notice(self) -> bool {
+        matches!(self, Notification::LoggedIn | Notification::LoggedOut)
+    }
 }
 
 impl Core {
@@ -62,7 +76,10 @@ impl Core {
         };
         let Some(player) = player else {
             let card = self.notification_card(&line, None, None);
-            return self.post_notification(kind, card, now).1;
+            let Some(channel) = self.notification_channel() else {
+                return vec![];
+            };
+            return self.post_card(channel, card);
         };
         // The bridge account is no member to welcome, to date, or to rank.
         if kind == Notification::JoinedGuild && self.bridge_account_named(&player) {
@@ -73,11 +90,12 @@ impl Core {
         self.slot_freed(kind, now);
         // Made before the lookup, and posted only while it waits.
         let held = self.notification_card(&line, Some(HeadWait::Notification(number)), None);
+        let grouped = line.grouped(Who::Finding);
         self.notifications.finding.push(&player, line);
         let mut actions = self.find_uuid(&player, now);
         let waiting = |line: &Line| line.number == number;
         if self.notifications.finding.find_mut(waiting).is_some() {
-            let (notice, posted) = self.post_notification(kind, held, now);
+            let (notice, posted) = self.post_notification(kind, held, grouped, now);
             actions.extend(posted);
             if let Some(line) = self.notifications.finding.find_mut(waiting) {
                 line.held = true;
@@ -133,12 +151,14 @@ impl Core {
             true => {
                 let invited = invite.as_ref().map(invited_by).into_iter().collect();
                 self.held_card_found(HeadWait::Notification(line.number), head, invited);
+                actions.extend(self.grouped_player_found(line.number, head, now));
                 line.notice
             }
             false => {
                 let card =
                     self.notification_card(&line, head.map(HeadWait::Emoji), invite.as_ref());
-                let (notice, posted) = self.post_notification(kind, card, now);
+                let grouped = line.grouped(head.map_or(Who::Unknown, Who::Player));
+                let (notice, posted) = self.post_notification(kind, card, grouped, now);
                 actions.extend(posted);
                 notice
             }
@@ -154,17 +174,19 @@ impl Core {
         &mut self,
         kind: Notification,
         card: Card,
+        grouped: GroupLine,
         now: Instant,
     ) -> (Option<PostTag>, Vec<Action>) {
         let Some(channel) = self.notification_channel() else {
             return (None, vec![]);
         };
-        if !matches!(kind, Notification::LoggedIn | Notification::LoggedOut) {
+        if !kind.is_login_notice() {
             return (None, self.post_card(channel, card));
         }
         match self.settings.login_notices() {
             LoginNotices::Off => (None, vec![]),
             LoginNotices::On => (None, self.post_card(channel, card)),
+            LoginNotices::Grouped => (None, self.grouped_notice(channel, grouped, now)),
             LoginNotices::Latest => {
                 let (tag, actions) = self.login_notice(channel, card, now);
                 (Some(tag), actions)
@@ -199,10 +221,19 @@ impl Core {
                 sections.extend(invite.map(invited_by));
                 Card::new(GREEN, None, sections, Vec::new())
             }
-            _ => match line.tone {
-                Tone::Good => notification(&text, None, GREEN),
-                Tone::Bad => notification(&text, None, RED),
-            },
+            kind => {
+                let color = match line.tone {
+                    Tone::Good => GREEN,
+                    Tone::Bad => RED,
+                };
+                match kind.is_login_notice() {
+                    true => {
+                        let section = format!("-# {}", login_text(&line.player, &text));
+                        Card::new(color, None, vec![section], Vec::new())
+                    }
+                    false => notification(&text, None, color),
+                }
+            }
         };
         Card { waits, ..card }
     }

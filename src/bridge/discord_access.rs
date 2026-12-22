@@ -113,6 +113,12 @@ impl<'a> Access<'a> {
             .is_some_and(|bot| bot.channels.get(&channel) == Some(&true))
     }
 
+    // The access lists no DM channel, so a card in a DM can always be edited.
+    pub(super) fn can_edit_in(&self, channel: NonZeroU64) -> bool {
+        self.bot
+            .is_none_or(|bot| bot.channels.get(&channel) != Some(&false))
+    }
+
     fn postable(&self, channel: Option<NonZeroU64>) -> Option<NonZeroU64> {
         channel.filter(|&channel| self.can_post(channel))
     }
@@ -255,7 +261,9 @@ impl Core {
     ) -> Vec<Action> {
         let able = self.able();
         let above = self.bot_reach().synced_roles_out_of_reach();
+        let sign_up_reached = self.sign_up_reached();
         self.discord_access.servers.insert(server, access);
+        self.end_group_without_access();
         let commands = &mut self.discord_access.commands;
         if commands.get(&server).is_some_and(|placed| placed.failed) {
             commands.remove(&server);
@@ -266,6 +274,11 @@ impl Core {
         actions.extend(self.send_held_renames());
         if self.waitlist.sign_up_waits && self.access().known() {
             actions.extend(self.waitlist_moved(now));
+        }
+        // The edits of the sign-up card were left out while the bot had no access to it, which can
+        // also be before the last start.
+        if !sign_up_reached && self.sign_up_reached() {
+            actions.extend(self.sign_up_edit());
         }
         actions
     }

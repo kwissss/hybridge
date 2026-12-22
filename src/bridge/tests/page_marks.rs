@@ -109,47 +109,47 @@ fn each_section_that_opens_a_page_shows_the_pages_mark() {
         (
             "members_topic",
             &[
-                "\n### <:page_member_list:7000021> Member list\n",
-                "\n### <:page_joining:7000022> Joining\n",
-                "\n### <:page_bans:7000023> Bans\n",
-                "\n### <:page_purge:7000024> Purge\n",
-                "\n### <:page_auto_ranks:7000025> Automatic ranks\n",
-                "\n### <:page_role_sync:7000026> Role sync\n",
+                "\n### <:page_member_list:7000021>\u{2002}Member list\n",
+                "\n### <:page_joining:7000022>\u{2002}Joining\n",
+                "\n### <:page_bans:7000023>\u{2002}Bans\n",
+                "\n### <:page_purge:7000024>\u{2002}Purge\n",
+                "\n### <:page_auto_ranks:7000025>\u{2002}Automatic ranks\n",
+                "\n### <:page_role_sync:7000026>\u{2002}Role sync\n",
             ][..],
         ),
         (
             "roles",
             &[
-                "\n<:page_rank_roles:7000027> **Rank roles**\n",
-                "\n<:page_nicknames:7000028> **Nicknames**\n",
+                "\n<:page_rank_roles:7000027>\u{2002}**Rank roles**\n",
+                "\n<:page_nicknames:7000028>\u{2002}**Nicknames**\n",
             ],
         ),
         (
             "staff",
             &[
-                "\n### <:page_access:7000029> Access\n",
-                "\n### <:page_permissions:7000030> Command permissions\n",
-                "\n### <:page_limits:7000031> Limits\n",
+                "\n### <:page_access:7000029>\u{2002}Access\n",
+                "\n### <:page_permissions:7000030>\u{2002}Command permissions\n",
+                "\n### <:page_limits:7000031>\u{2002}Limits\n",
             ],
         ),
         (
             "access",
-            &["\n<:page_permissions:7000030> **Command permissions**\n"],
+            &["\n<:page_permissions:7000030>\u{2002}**Command permissions**\n"],
         ),
         (
             "chat_topic",
             &[
-                "\n### <:page_channels:7000032> Channels\n",
-                "\n### <:page_messages:7000033> Messages\n",
-                "\n### <:page_chat_look:7000034> Chat look\n",
-                "\n### <:page_notifications:7000035> Guild notifications\n",
-                "\n### <:page_motd:7000036> MOTD\n",
-                "\n### <:page_news:7000037> Hypixel news\n",
+                "\n### <:page_channels:7000032>\u{2002}Channels\n",
+                "\n### <:page_messages:7000033>\u{2002}Messages\n",
+                "\n### <:page_chat_look:7000034>\u{2002}Chat look\n",
+                "\n### <:page_notifications:7000035>\u{2002}Guild notifications\n",
+                "\n### <:page_motd:7000036>\u{2002}MOTD\n",
+                "\n### <:page_news:7000037>\u{2002}Hypixel news\n",
             ],
         ),
         (
             "bridge_topic",
-            &["\n<:page_hypixel:7000038> API key: **set, checking it with Hypixel**\n"],
+            &["\n<:page_hypixel:7000038>\u{2002}API key: **set, checking it with Hypixel**\n"],
         ),
     ];
     for (page, expected) in sections {
@@ -182,55 +182,67 @@ fn every_section_that_opens_a_page_starts_with_the_pages_mark_and_name() {
         (
             "members_topic",
             &[
-                ("members", "### <:page_member_list:7000021> Member list\n"),
-                ("link_members", "### <:link:7000011> Link members\n"),
-                ("joining", "### <:page_joining:7000022> Joining\n"),
-                ("bans", "### <:page_bans:7000023> Bans\n"),
-                ("purge", "### <:page_purge:7000024> Purge\n"),
+                (
+                    "members",
+                    "### <:page_member_list:7000021>\u{2002}Member list\n",
+                ),
+                ("link_members", "### <:link:7000011>\u{2002}Link members\n"),
+                ("joining", "### <:page_joining:7000022>\u{2002}Joining\n"),
+                ("bans", "### <:page_bans:7000023>\u{2002}Bans\n"),
+                ("purge", "### <:page_purge:7000024>\u{2002}Purge\n"),
                 (
                     "auto_ranks",
-                    "### <:page_auto_ranks:7000025> Automatic ranks\n",
+                    "### <:page_auto_ranks:7000025>\u{2002}Automatic ranks\n",
                 ),
-                ("roles", "### <:page_role_sync:7000026> Role sync\n"),
+                ("roles", "### <:page_role_sync:7000026>\u{2002}Role sync\n"),
             ],
         ),
         (
             "roles",
             &[
-                ("rank_roles", "<:page_rank_roles:7000027> **Rank roles**\n"),
-                ("nicknames", "<:page_nicknames:7000028> **Nicknames**\n"),
+                (
+                    "rank_roles",
+                    "<:page_rank_roles:7000027>\u{2002}**Rank roles**\n",
+                ),
+                (
+                    "nicknames",
+                    "<:page_nicknames:7000028>\u{2002}**Nicknames**\n",
+                ),
             ],
         ),
         (
             "staff",
             &[
-                ("access", "### <:page_access:7000029> Access\n"),
+                ("access", "### <:page_access:7000029>\u{2002}Access\n"),
                 (
                     "permissions",
-                    "### <:page_permissions:7000030> Command permissions\n",
+                    "### <:page_permissions:7000030>\u{2002}Command permissions\n",
                 ),
-                ("limits", "### <:page_limits:7000031> Limits\n"),
+                ("limits", "### <:page_limits:7000031>\u{2002}Limits\n"),
             ],
         ),
         (
             "access",
             &[(
                 "permissions",
-                "<:page_permissions:7000030> **Command permissions**\n",
+                "<:page_permissions:7000030>\u{2002}**Command permissions**\n",
             )],
         ),
         (
             "chat_topic",
             &[
-                ("channels", "### <:page_channels:7000032> Channels\n"),
-                ("messages", "### <:page_messages:7000033> Messages\n"),
-                ("chat_look", "### <:page_chat_look:7000034> Chat look\n"),
+                ("channels", "### <:page_channels:7000032>\u{2002}Channels\n"),
+                ("messages", "### <:page_messages:7000033>\u{2002}Messages\n"),
+                (
+                    "chat_look",
+                    "### <:page_chat_look:7000034>\u{2002}Chat look\n",
+                ),
                 (
                     "notifications",
-                    "### <:page_notifications:7000035> Guild notifications\n",
+                    "### <:page_notifications:7000035>\u{2002}Guild notifications\n",
                 ),
-                ("motd", "### <:page_motd:7000036> MOTD\n"),
-                ("news", "### <:page_news:7000037> Hypixel news\n"),
+                ("motd", "### <:page_motd:7000036>\u{2002}MOTD\n"),
+                ("news", "### <:page_news:7000037>\u{2002}Hypixel news\n"),
             ],
         ),
     ];

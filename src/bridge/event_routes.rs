@@ -2,11 +2,14 @@ use std::time::Instant;
 
 use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::{ChatLine, ClassifiedLine};
+use super::chat_posts::WebhookRefusal;
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::stops;
 use super::unhandled::watchdog_broadcast;
-use super::{Action, AlertKind, Card, ChatText, Core, Event, Mark, OFFLINE, Response, commands};
+use super::{
+    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, OFFLINE, Response, commands,
+};
 
 impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
@@ -100,11 +103,21 @@ impl Core {
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error));
                 if self.connections.ready() {
-                    actions.extend(self.notice(OFFLINE, RED));
+                    actions.extend(self.notice(OFFLINE));
                 }
                 actions
             }
-            Event::DiscordMessage(message) => self.discord_message(*message, now),
+            Event::DiscordMessage(message) => {
+                self.end_groups_before(MessageRef {
+                    channel: message.channel,
+                    message: message.id,
+                });
+                self.discord_message(*message, now)
+            }
+            Event::OtherMessage(message) => {
+                self.end_groups_before(message);
+                vec![]
+            }
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed {
                 link,
@@ -134,7 +147,8 @@ impl Core {
                 self.commands_failed(server, shown);
                 vec![]
             }
-            Event::WebhookRefused(tag) => self.post_refused(tag, now),
+            Event::WebhookRefused(tag) => self.post_refused(tag, WebhookRefusal::NoPermission, now),
+            Event::WebhooksFull(tag) => self.post_refused(tag, WebhookRefusal::ChannelFull, now),
             Event::MessagesDeleted(messages) => self.messages_deleted(&messages, now),
             Event::Written(result) => self.written(result),
             Event::HeadEmojis(emojis) => {
@@ -145,6 +159,7 @@ impl Core {
             Event::HeadEmojiUploaded { uuid, upload } => {
                 let mut actions = self.head_emoji_uploaded(uuid, upload, now);
                 actions.extend(self.fill_blank_marks(uuid, now));
+                actions.extend(self.fill_grouped_heads(uuid, now));
                 actions
             }
             Event::MarkUploaded { mark, emoji } => self.mark_uploaded(mark, emoji),

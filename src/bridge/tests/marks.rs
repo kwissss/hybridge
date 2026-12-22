@@ -385,7 +385,7 @@ fn alerts_and_posts(actions: Vec<Action>) -> Vec<Action> {
 }
 
 #[test]
-fn the_connection_cards_show_the_online_and_disconnected_marks() {
+fn the_connection_cards_show_the_online_and_offline_marks() {
     let mut core = core_from(settings());
     let now = Instant::now();
     list_marks(&mut core, now);
@@ -403,29 +403,13 @@ fn the_connection_cards_show_the_online_and_disconnected_marks() {
                     &[]
                 ),
             },
-            card_to(
-                GUILD_CHANNEL,
-                Card::new(
-                    GREEN,
-                    None,
-                    vec![format!("{ONLINE} Bridge is online.")],
-                    Vec::new()
-                )
-            ),
+            notice(&format!("-# {ONLINE}\u{2002}Bridge is online.")),
         ]
     );
     let offline = alerts_and_posts(core.handle(Event::Disconnected(Side::Minecraft), now));
     assert_eq!(
         offline.last(),
-        Some(&card_to(
-            GUILD_CHANNEL,
-            Card::new(
-                RED,
-                None,
-                vec![format!("{DISCONNECTED} Bridge is offline.")],
-                Vec::new()
-            )
-        )),
+        Some(&notice(&format!("-# {OFFLINE}\u{2002}Bridge is offline."))),
         "{offline:?}"
     );
 }

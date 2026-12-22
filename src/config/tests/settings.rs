@@ -124,7 +124,7 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
             "off",
             "on",
             "off",
-            "latest",
+            "grouped",
         ),
         ("commands.prefix", "+", "?", "+", "?", "!"),
         (
@@ -289,6 +289,7 @@ fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
         ("relay.link_encoder", "pridge"),
         ("relay.link_encoder", "none"),
         ("guild_notifications.logins", "on"),
+        ("guild_notifications.logins", "grouped"),
         ("guild_notifications.logins", "latest"),
         ("guild_notifications.logins", "off"),
     ];

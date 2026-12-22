@@ -30,14 +30,8 @@ fn core_with_held_notice(channel: NonZeroU64) -> (Core, Instant) {
 }
 
 fn notice(channel: NonZeroU64) -> Action {
-    let text = format!("{}**Steve joined.**", head(STEVE, UPLOADED));
-    card_to(
-        channel,
-        Card {
-            sections: vec![text],
-            ..notification("", GREEN)
-        },
-    )
+    let head = head(STEVE, UPLOADED);
+    card_to(channel, login_card(&head, "Steve", "joined.", GREEN))
 }
 
 // The role sync queue holds 256 jobs, and only a finished job makes room in it.

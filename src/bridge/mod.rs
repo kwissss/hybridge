@@ -40,6 +40,7 @@ mod events;
 mod fetch_queue;
 mod game_permissions;
 mod game_text;
+mod grouped_notices;
 mod guild_api;
 mod guild_data;
 mod guild_info;
@@ -157,7 +158,7 @@ use bans::Bans;
 use blank_marks::BlankMarks;
 use bridge_account::BridgeAccount;
 pub use cards::{Card, CardHead};
-use cards::{GREEN, RED, YELLOW, alert, notice, notification};
+use cards::{GREEN, RED, YELLOW, alert, notification, small_lines};
 pub use cards::{head, unix};
 use chat_authors::ChatAuthors;
 pub use chat_line::Chat;
@@ -188,6 +189,7 @@ pub use events::{
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use game_permissions::GameRefusals;
+use grouped_notices::GroupedNotices;
 pub use guild_data::ExperienceDay;
 use guild_data::GuildData;
 use guild_notifications::GuildNotifications;
@@ -318,6 +320,7 @@ pub struct Core {
     join_cards: JoinCards,
     posts: Posts,
     login_notices: LoginNoticeState,
+    grouped_notices: GroupedNotices,
     waitlist: Waitlist,
     inactivity_notices: InactivityNotices,
     limit_uses: LimitUses,
@@ -425,6 +428,7 @@ impl Core {
             join_cards: JoinCards::default(),
             posts: Posts::default(),
             login_notices: LoginNoticeState::default(),
+            grouped_notices: GroupedNotices::default(),
             unhandled: Unhandled::default(),
             news: HypixelNews::new(skyblock_version),
             head_emojis: HeadEmojis::new(head_art),

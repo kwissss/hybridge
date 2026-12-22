@@ -324,16 +324,17 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
         (
             "notifications",
             "guild_notifications.logins",
-            "latest",
+            "grouped",
             &[
                 ("All logins and logouts", "on"),
+                ("Grouped in one post", "grouped"),
                 ("Only each player's latest", "latest"),
                 ("Off", "off"),
             ],
             &[
                 (
                     "on",
-                    "Login notices · Chat › Guild notifications\n**Before:** latest only\n**After:** all",
+                    "Login notices · Chat › Guild notifications\n**Before:** grouped\n**After:** all",
                 ),
                 (
                     "off",
@@ -342,6 +343,10 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
                 (
                     "latest",
                     "Login notices · Chat › Guild notifications\n**Before:** off\n**After:** latest only",
+                ),
+                (
+                    "grouped",
+                    "Login notices · Chat › Guild notifications\n**Before:** latest only\n**After:** grouped",
                 ),
             ],
         ),

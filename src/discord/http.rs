@@ -1,6 +1,7 @@
 use std::future::IntoFuture;
 
 use tracing::{Instrument, debug};
+use twilight_http::api_error::ApiError;
 use twilight_http::error::{Error, ErrorType};
 use twilight_http::request::TryIntoRequest;
 use twilight_http::{Client, Response};
@@ -12,6 +13,17 @@ const HOST: &str = "discord.com";
 pub fn status(err: &Error) -> Option<u16> {
     match err.kind() {
         ErrorType::Response { status, .. } => Some(status.get()),
+        _ => None,
+    }
+}
+
+// Discord's own code of the error, which tells apart errors with the same status.
+pub fn code(err: &Error) -> Option<u64> {
+    match err.kind() {
+        ErrorType::Response {
+            error: ApiError::General(error),
+            ..
+        } => Some(error.code),
         _ => None,
     }
 }

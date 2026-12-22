@@ -202,14 +202,13 @@ impl Core {
         }
         if let Some(emoji) = listed.heads.get_mut(&uuid) {
             emoji.used = Some(now);
-            if listed.uploading.contains(&uuid) {
-                return Ready::Waiting;
-            }
             let name = emoji_name(uuid, emoji.name);
             let head = Ready::Head(format!("<:{name}:{}>", emoji.id));
-            if wall
-                .duration_since(emoji.checked)
-                .is_ok_and(|age| age < FRESH)
+            // The old head shows while its check runs, so no post waits for the check.
+            if listed.uploading.contains(&uuid)
+                || wall
+                    .duration_since(emoji.checked)
+                    .is_ok_and(|age| age < FRESH)
             {
                 return head;
             }
@@ -239,7 +238,7 @@ impl Core {
                 replaces,
                 current_art,
             });
-            return Ready::Waiting;
+            return head;
         }
         if listed.failed.contains(&uuid) {
             return Ready::Without;
@@ -269,12 +268,15 @@ fn made(id: NonZeroU64) -> SystemTime {
     UNIX_EPOCH + DISCORD_EPOCH + Duration::from_millis(id.get() >> 22)
 }
 
-// A heading keeps its marks at the start of the line, so the head goes after them.
+// A heading and small text keep their marks at the start of the line, so the head goes after them.
 pub(super) fn put_head(card: &mut Card, emoji: &str) {
     let Some(first) = card.sections.first_mut() else {
         return;
     };
-    let marks = first.len() - first.trim_start_matches('#').len();
+    let marks = match first.starts_with("-#") {
+        true => 2,
+        false => first.len() - first.trim_start_matches('#').len(),
+    };
     let at = if marks > 0 && first[marks..].starts_with(' ') {
         marks + 1
     } else {

@@ -151,8 +151,17 @@ impl Card {
     }
 }
 
-pub fn notice(text: String, color: u32) -> Card {
-    Card::new(color, None, vec![text], Vec::new())
+// One card without a color bar. Each line brings its own mark for small text, "-# ".
+pub fn small_lines(lines: &[String]) -> Card {
+    Card {
+        color: None,
+        head: None,
+        waits: None,
+        sections: vec![lines.join("\n")],
+        buttons: Vec::new(),
+        footnote: None,
+        spaced: false,
+    }
 }
 
 pub fn notification(text: &str, player: Option<PlayerUuid>, color: u32) -> Card {

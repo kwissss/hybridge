@@ -247,7 +247,7 @@ fn the_access_page_leads_to_the_permissions_page() {
         .collect();
     assert!(
         buttons.contains(&(
-            "🎚️ **Command permissions**\nTurns single commands on or off for a role.".into(),
+            "🎚️\u{2002}**Command permissions**\nTurns single commands on or off for a role.".into(),
             "cfg:900:area:permissions".into()
         )),
         "{buttons:?}"

@@ -104,12 +104,12 @@ On the Limits page of `/config`, admins can make a kick, a ban, or a demotion wa
    2. Set "Install Link" to "None".
    3. On the Bot page, turn off "Public Bot".
 4. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. If you want suggestions on the Link members page, also turn on the Server Members intent. Auto-links, role sync, and nickname sync work without it.
-5. On the OAuth2 page, under "OAuth2 URL Generator", tick the scope `bot`. This scope also lets Hybridge create its slash commands. Under "Bot Permissions", tick View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939609152&integration_type=0&scope=bot`.
+5. On the OAuth2 page, under "OAuth2 URL Generator", tick the scope `bot`. This scope also lets Hybridge create its slash commands. Under "Bot Permissions", tick View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Attach Files, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939641920&integration_type=0&scope=bot`.
 6. Open the generated URL. Add the bot to your server.
 7. If a bridge channel is private, add the bot's role to that channel and allow View Channel. The other permissions come from the role.
 8. For role sync, move the bot's role above the synced roles.
 
-Manage Webhooks is for the chat look that posts as the player. Without it, Hybridge posts the chat lines as embeds and sends an alert. Without Embed Links, Hybridge posts cards instead of embeds. When the bot lacks a permission or a channel that a feature needs, `/config` shows the feature as disabled until the bot has it.
+Manage Webhooks is for the chat look that posts as the player. Without it, Hybridge posts the chat lines as embeds and sends an alert. Without Embed Links, Hybridge posts cards instead of embeds. Without Attach Files, cards leave out the large head. When the bot lacks a permission or a channel that a feature needs, `/config` shows the feature as disabled until the bot has it.
 
 ### Hypixel API key
 
@@ -172,7 +172,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `relay.chat_color`              | `HYBRIDGE__RELAY__CHAT_COLOR`              | `rank`, `plus`, `guild_rank`, or `none`                                               |
 | `relay.link_encoder`            | `HYBRIDGE__RELAY__LINK_ENCODER`            | `pridge` or `none`                                                                    |
 | `relay.filtered_words`          | `HYBRIDGE__RELAY__FILTERED_WORDS`          | none, as `word,two words`                                                             |
-| `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `latest`, `on`, or `off`                                                              |
+| `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `grouped`, `latest`, `on`, or `off`                                                   |
 | `guild_notifications.channel`   | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL`   | the guild channel                                                                     |
 | `joining.auto_accept`           | `HYBRIDGE__JOINING__AUTO_ACCEPT`           | `false`                                                                               |
 | `joining.min_level`             | `HYBRIDGE__JOINING__MIN_LEVEL`             | `0`                                                                                   |
@@ -197,6 +197,8 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
+
+For login notices, `grouped` gathers the notices in one post, and `latest` posts each notice and deletes the member's previous one from the last hour. `on` posts and keeps all of them, and `off` posts none.
 
 Each variable also has a `_FILE` form that reads the value from a file. If a variable is wrong, Hybridge does not start and logs all errors.
 

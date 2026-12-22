@@ -38,6 +38,9 @@ pub enum Event {
     // Nobody logged in with the login code before it expired. A new code follows at once.
     LoginExpired,
     DiscordMessage(Box<DiscordMessage>),
+    // A message that relays nothing, such as the answer to a slash command or the notice of a
+    // pinned message.
+    OtherMessage(MessageRef),
     SlashCommand(SlashCommand),
     Autocomplete(Autocomplete),
     Press(Press),
@@ -96,6 +99,8 @@ pub enum Event {
     },
     // Discord refused the webhook of the post, which needs Manage Webhooks.
     WebhookRefused(PostTag),
+    // The channel of the post has as many webhooks as Discord allows, and none is the bot's.
+    WebhooksFull(PostTag),
     // Discord deleted these messages, or it no longer has the message of an edit.
     MessagesDeleted(Vec<NonZeroU64>),
     // The outcome of a write to the database: each failure, and the first success after one.
