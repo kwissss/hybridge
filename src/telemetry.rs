@@ -1,3 +1,6 @@
+mod json_logs;
+
+use std::io;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -20,6 +23,7 @@ use tracing::field::Empty;
 use tracing::{Metadata, Span, Subscriber, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::filter::filter_fn;
+use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -77,22 +81,27 @@ pub struct Telemetry {
 
 // JSON logs on stdout only, for the time before the configuration says where else to export.
 pub fn stdout() -> impl Subscriber + Send + Sync {
+    subscriber(filter(), io::stdout, None, None)
+}
+
+fn subscriber<W: for<'a> MakeWriter<'a> + Send + Sync + 'static>(
+    filter: EnvFilter,
+    stdout: W,
+    tracer: Option<SdkTracer>,
+    logger: Option<&SdkLoggerProvider>,
+) -> impl Subscriber + Send + Sync {
     tracing_subscriber::registry()
-        .with(filter())
+        .with(filter)
         .with(filter_fn(not_the_rate_limiter))
-        .with(json())
+        .with(json_logs::layer(stdout).with_filter(filter_fn(not_twilight_span)))
+        .with(tracer.map(traces))
+        .with(logger.map(logs))
 }
 
 // At info the SDK only says that the log bridge has no logger name, which the bridge chooses.
 fn filter() -> EnvFilter {
     EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new("info,opentelemetry_sdk=warn"))
-}
-
-fn json<S: Subscriber + for<'a> LookupSpan<'a>>() -> impl Layer<S> {
-    tracing_subscriber::fmt::layer()
-        .json()
-        .with_filter(filter_fn(not_twilight_span))
 }
 
 // twilight's rate limiter logs the raw request path, which holds the webhook or interaction token,
@@ -195,19 +204,10 @@ impl Telemetry {
             let exporter = MetricExporter::builder().with_http().build()?;
             meter = meter.with_reader(PeriodicReader::builder(exporter).build());
         }
-        let traces = tracer
-            .as_ref()
-            .map(|provider| traces(provider.tracer("hybridge")));
-        let logs = logger.as_ref().map(logs);
         let meter = meter.build();
         global::set_meter_provider(meter.clone());
-        tracing_subscriber::registry()
-            .with(filter())
-            .with(filter_fn(not_the_rate_limiter))
-            .with(json())
-            .with(traces)
-            .with(logs)
-            .init();
+        let traces = tracer.as_ref().map(|provider| provider.tracer("hybridge"));
+        subscriber(filter(), io::stdout, traces, logger.as_ref()).init();
         Ok(Self {
             tracer,
             logger,
