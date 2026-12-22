@@ -235,12 +235,12 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     .lock()
                     .expect("no handler panics while it holds the lock");
                 loop {
-                    let (command, span, was_held) = match session.held.take() {
-                        Some((command, span)) => (command, span, true),
+                    let (line, span, was_held) = match session.held.take() {
+                        Some((line, span)) => (line, span, true),
                         None => match to_minecraft.try_recv() {
-                            Ok(ToMinecraft::Send(line)) => {
-                                let (command, span) = line.start(Queue::ToMinecraft);
-                                (command, span, false)
+                            Ok(ToMinecraft::Send(queued)) => {
+                                let (line, span) = queued.start(Queue::ToMinecraft);
+                                (line, span, false)
                             }
                             Ok(ToMinecraft::Reconnect(asked)) => {
                                 queue_waited(Queue::ToMinecraft, asked.elapsed());
@@ -265,15 +265,15 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                         if !was_held {
                             span.add_event("held", Vec::new());
                         }
-                        session.held = Some((command, span));
+                        session.held = Some((line, span));
                         break;
                     }
                     // A command packet carries no signature, so the bridge sends unsigned chat.
                     span.in_scope(|| {
                         info!("sending a command");
-                        debug!(command, "sending a command");
+                        debug!(line, "sending a command");
                         session.last_command = Some(Instant::now());
-                        client.write_command_packet(&command);
+                        client.write_command_packet(&line);
                     });
                 }
                 return;
