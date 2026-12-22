@@ -3,7 +3,7 @@ use std::time::Duration;
 use reqwest::Client;
 use reqwest::header::{CONTENT_TYPE, HeaderMap};
 use reqwest::redirect::Policy;
-use tracing::{Instrument, warn};
+use tracing::Instrument;
 
 use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use crate::telemetry::{self, HttpRequest, Outcome};
@@ -130,7 +130,7 @@ impl Api {
         }
         // The warning goes on the request's span, and the error status on the fetch's own.
         let result = result.map_err(|err| {
-            span.in_scope(|| warn!(error = %err, ?fetch, "a lookup fetch failed"));
+            span.in_scope(|| telemetry::log_error!(warn, err, ?fetch, "a lookup fetch failed"));
             telemetry::failed(&err);
             err.to_string()
         });

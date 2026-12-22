@@ -12,7 +12,7 @@ use tracing::{Instrument, Span, info, info_span, warn};
 
 use crate::bridge::Event;
 use crate::store::{DATABASE, Store};
-use crate::telemetry::LOGIN_CODE;
+use crate::telemetry::{self, LOGIN_CODE};
 
 // azalea refreshes the Microsoft token only in memory, so the cache needs its own refresh.
 const TOKEN_REFRESH_INTERVAL: Duration = Duration::from_secs(3600);
@@ -173,7 +173,7 @@ pub async fn refresh_token_cache(events: mpsc::Sender<Event>, store: Store) {
                     ended(Ended::Refreshed);
                 }
                 Err(err) => {
-                    warn!(error = %err, "cannot refresh the cached Microsoft token");
+                    telemetry::log_error!(warn, err, "cannot refresh the cached Microsoft token");
                     ended(Ended::Failed(step));
                     let problem = format!(
                         "Cannot refresh the cached Microsoft token, so the next start may need a new login: {err}"
@@ -205,7 +205,11 @@ async fn microsoft_token(
                 return Ok(fresh);
             }
             Err(err) => {
-                warn!(error = %err, "cannot refresh the Microsoft token, starting a new login")
+                telemetry::log_error!(
+                    warn,
+                    err,
+                    "cannot refresh the Microsoft token, starting a new login"
+                )
             }
         }
     }
