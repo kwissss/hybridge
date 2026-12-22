@@ -139,7 +139,7 @@ jobs:
         with:
           persist-credentials: false
       - run: scripts/docs-names.sh
-      - run: scripts/glossary-size.sh
+      - run: scripts/glossary.sh
 
   chart:
     runs-on: ubuntu-latest

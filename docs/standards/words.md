@@ -66,7 +66,31 @@ While the bridge account is in a guild whose name the member list gave, the over
 
 ## Problems on the panel
 
-A problem is a sentence that starts with ⚠️ and puts its first words in bold. A page shows it as a block quote, such as "> ⚠️ **Role sync is off** until the bot has Manage Roles." Where a fix exists, the sentence says what to do. Under its title, the overview shows one status line for the connection to Hypixel and one for guild chat. A status line fits on one line of a phone screen. While it works, it is small grey text that starts with 🟢, such as "🟢 Connected to Hypixel as Steve" or "🟢 Guild chat goes to #channel". Otherwise it is normal text that starts with 🔴 and gives the reason, such as "🔴 Not connected to Hypixel" or "🔴 Guild chat is off: " and the reason. Until the required setup steps are done, the setup checklist shows in their place. While there is a problem, the next block lists each problem on its own line under a "**⚠️ NEEDS ATTENTION**" heading. A small divider sets each block apart. A disabled feature's sentence says what is off first, then what it needs, such as "Role sync is off until the bot has Manage Roles." Its page shows the sentence once, with what is off in bold. Only problems are quotes: a setting's description never is. A feature of one setting, such as nickname sync, shows it under that setting, and puts ⚠️ before the setting's title. A feature of the whole page, such as role sync on the Role sync page, shows it right under the page's title and description. So does a feature whose setting the reader does not see, such as the waitlist for an officer. While MOTD changes are off, the MOTD page also greys out its Set or Edit button and its Schedule button. For a permission in the game, the page adds who can grant it: "The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it." The overview and the status card list the same sentences without that addition, each after ↳ under the heading, except MOTD changes while no MOTD is scheduled, because then nothing waits for them, such as "↳ ⚠️ **Role sync is off** until the bot has Manage Roles." A feature that lacks a guild permission has a "Check again" button beside its sentence. The "Bridge status" card in the log channel shows the same status lines, and the same heading over the same sentences. The panel's accent is yellow while its page shows a problem, or while guild chat is off.
+How a problem reads:
+
+- A problem is a sentence that starts with ⚠️ and puts its first words in bold. Where a fix exists, the sentence says what to do.
+- A disabled feature's sentence says what is off first, then what it needs, such as "Role sync is off until the bot has Manage Roles."
+- Only problems are quotes: a setting's description never is.
+- The panel's accent is yellow while its page shows a problem, or while guild chat is off.
+
+On a page:
+
+- A page shows a problem as a block quote, such as "> ⚠️ **Role sync is off** until the bot has Manage Roles."
+- The page of a disabled feature shows its sentence once, with what is off in bold.
+- A feature of one setting, such as nickname sync, shows it under that setting, and puts ⚠️ before the setting's title.
+- A feature of the whole page, such as role sync on the Role sync page, shows it right under the page's title and description. So does a feature whose setting the reader does not see, such as the waitlist for an officer.
+- For a permission in the game, the page adds who can grant it: "The Guild Master can add it to that rank, or a member with Change ranks can move the bridge account to a rank that has it."
+- A feature that lacks a guild permission has a "Check again" button beside its sentence.
+- While MOTD changes are off, the MOTD page also greys out its Set or Edit button and its Schedule button.
+
+On the overview:
+
+- Under its title, the overview shows one status line for the connection to Hypixel and one for guild chat. A status line fits on one line of a phone screen. Until the required setup steps are done, the setup checklist shows in their place.
+- While it works, a status line is small grey text that starts with 🟢, such as "🟢 Connected to Hypixel as Steve" or "🟢 Guild chat goes to #channel".
+- Otherwise it is normal text that starts with 🔴 and gives the reason, such as "🔴 Not connected to Hypixel" or "🔴 Guild chat is off: " and the reason.
+- While there is a problem, the next block lists each problem on its own line under a "**⚠️ NEEDS ATTENTION**" heading. A small divider sets each block apart.
+- The overview and the status card list the same sentences as the pages, without who can grant a permission, each after ↳ under the heading, such as "↳ ⚠️ **Role sync is off** until the bot has Manage Roles." They leave out MOTD changes while no MOTD is scheduled, because then nothing waits for them.
+- The "Bridge status" card in the log channel shows the same status lines, and the same heading over the same sentences.
 
 ## Grey buttons on the member card
 

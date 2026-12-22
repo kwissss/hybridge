@@ -43,8 +43,10 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: `mise run file-size`, the `hk` pre-commit hook, CI
 - A backticked code name or `/g` command in `GLOSSARY.md` and `docs/standards/` exists in `src/`
   - Check: `mise run docs-names`, the `hk` pre-commit hook, CI
-- `GLOSSARY.md` has at most 32 KB
-  - Check: `mise run glossary-size`, the `hk` pre-commit hook, CI
+- `GLOSSARY.md` has at most 32 KB, and an entry has at most three sentences
+  - Check: `mise run glossary`, the `hk` pre-commit hook, CI
+- The README lists exactly the commands and the settings that exist, each setting with its variable
+  - Check: the tests in `src/bridge/tests/readme.rs`, `mise run test`, CI
 - The core does no I/O and reads no clock
   - Check: judgment
 - An adapter result keeps a failed call apart from an empty answer
