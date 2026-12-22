@@ -313,6 +313,30 @@ fn a_lost_gateway_connection_ends_the_group() {
     }
 }
 
+// Discord sends no event for a message in a channel that the bot cannot view, or after it removed
+// the bot from the server.
+#[test]
+fn a_lost_access_to_the_channel_ends_the_group() {
+    let access = |channel, can_post| {
+        bot_access(BotAccess {
+            channels: [(channel, can_post)].into(),
+            ..BotAccess::default()
+        })
+    };
+    let cases = [
+        ("the group's channel", access(GUILD_CHANNEL, false), true),
+        ("another channel", access(OTHER_CHANNEL, false), false),
+        ("the server", Event::RemovedFromServer(SERVER), true),
+    ];
+    for (name, lost, ends) in cases {
+        let (mut core, now) = core_with_group();
+        core.handle(access(GUILD_CHANNEL, true), now);
+        core.handle(lost, now);
+        core.handle(access(GUILD_CHANNEL, true), now);
+        assert_eq!(starts_a_new_post(&mut core, now), ends, "{name}");
+    }
+}
+
 #[test]
 fn a_player_whom_mojang_cannot_name_keeps_each_line_with_the_blank_mark() {
     let (mut core, now) = core_with_group();

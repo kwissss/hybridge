@@ -263,6 +263,7 @@ impl Core {
         let above = self.bot_reach().synced_roles_out_of_reach();
         let sign_up_reached = self.sign_up_reached();
         self.discord_access.servers.insert(server, access);
+        self.end_group_without_access();
         let commands = &mut self.discord_access.commands;
         if commands.get(&server).is_some_and(|placed| placed.failed) {
             commands.remove(&server);

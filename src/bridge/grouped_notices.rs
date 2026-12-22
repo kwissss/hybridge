@@ -297,11 +297,21 @@ impl Core {
         }
     }
 
-    // While the gateway is down, and after a connection that Discord did not resume, the bridge
-    // misses messages, so it cannot tell whether a group is still the newest.
+    // While the gateway is down, after a connection that Discord did not resume, and while the bot
+    // is not on the server, the bridge misses messages, so it cannot tell whether a group is still
+    // the newest.
     pub(super) fn end_groups(&mut self) {
         for group in &mut self.grouped_notices.groups {
             group.ended = true;
+        }
+    }
+
+    // Discord sends no message of a channel that the bot cannot view. Only the newest group can
+    // still take a notice.
+    pub(super) fn end_group_without_access(&mut self) {
+        let newest = self.grouped_notices.groups.last();
+        if newest.is_some_and(|group| !self.access().can_post(group.channel)) {
+            self.end_groups();
         }
     }
 
