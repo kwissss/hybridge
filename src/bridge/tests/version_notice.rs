@@ -328,7 +328,7 @@ fn a_reconnect_before_the_online_line_goes_out_still_names_the_version_once() {
 }
 
 #[test]
-fn a_line_with_the_version_that_hypixel_refuses_for_speed_goes_again_without_it() {
+fn a_line_with_the_version_that_hypixel_refuses_for_speed_goes_again_with_it() {
     let mut core = core_after(Some("0.1.3"), "0.1.4");
     let events = vec![
         (0, Event::Connected(Side::Minecraft)),
@@ -338,6 +338,6 @@ fn a_line_with_the_version_that_hypixel_refuses_for_speed_goes_again_without_it(
     ];
     assert_eq!(
         shown(over_time(&mut core, Instant::now(), events)),
-        [UPDATE_LINE, PLAIN_LINE]
+        [UPDATE_LINE, UPDATE_LINE]
     );
 }

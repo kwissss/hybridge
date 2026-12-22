@@ -83,7 +83,8 @@ struct InFlight {
 pub(super) struct Sent {
     pub(super) kind: &'static str,
     pub(super) line: GameLine,
-    probe: bool,
+    // An online line on its first try, whose text the core sets now. A second try keeps it.
+    new_probe: bool,
     pub(super) written: Option<Instant>,
 }
 
@@ -274,11 +275,17 @@ impl SendQueue {
         let sent = Sent {
             kind: line.kind,
             line: line.text.clone(),
-            probe: line.sort == Sort::Probe,
+            new_probe: line.sort == Sort::Probe && !line.retried,
             written: line.written,
         };
         self.in_flight = Some(InFlight { line, answer_due });
         Some(sent)
+    }
+
+    fn set_text_in_flight(&mut self, text: GameLine) {
+        if let Some(sent) = &mut self.in_flight {
+            sent.line.text = text;
+        }
     }
 
     fn sent_after(&self, at: Instant) -> bool {
@@ -477,8 +484,9 @@ impl Core {
             return actions;
         };
         let mut version_save = None;
-        if sent.probe {
+        if sent.new_probe {
             (sent.line, version_save) = self.online_line_sent();
+            self.send_queue.set_text_in_flight(sent.line.clone());
         }
         self.runner.sent(&sent.line, sent.written, now);
         self.trace.sent = Some(SentLine {
