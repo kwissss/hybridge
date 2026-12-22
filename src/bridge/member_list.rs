@@ -308,10 +308,11 @@ impl Core {
         };
         let mut actions = Vec::new();
         let uuid = player.uuid;
+        // Before the announcement, because its readers look for the player in the list.
+        self.member_list.members.insert(uuid, rank);
         if kind == Notification::JoinedGuild {
             actions.extend(self.list_announced(ListAnnouncement::Joined(uuid), now));
         }
-        self.member_list.members.insert(uuid, rank);
         actions.extend(self.list_announced(ListAnnouncement::Changed(uuid), now));
         actions
     }
