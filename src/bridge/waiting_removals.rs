@@ -103,8 +103,10 @@ impl WaitingRemovalState {
         forgot
     }
 
-    pub(super) fn removal_failed(&mut self, member: NonZeroU64, role: NonZeroU64) {
-        if self.leaves(member, role) && !self.failed.contains(&(member, role)) {
+    // A refused role waits for the end of its refusal instead of a full sync.
+    pub(super) fn removal_answered(&mut self, member: NonZeroU64, role: NonZeroU64, failed: bool) {
+        self.failed.retain(|&removal| removal != (member, role));
+        if failed && self.leaves(member, role) {
             self.failed.push((member, role));
         }
     }
@@ -156,7 +158,7 @@ impl Core {
     // the role, so it waits for the member list.
     fn removal_goes(&self, member: NonZeroU64, role: NonZeroU64, tries: Try) -> bool {
         let waiting = &self.waiting_removals;
-        self.bot_reach().can_change(role)
+        self.bot_reach().can_change_for(member, role)
             && self.role_queue.pending(member, role) != Some(Pending::Take)
             && !waiting.made.contains(&(member, role))
             && (tries == Try::All || !waiting.failed.contains(&(member, role)))

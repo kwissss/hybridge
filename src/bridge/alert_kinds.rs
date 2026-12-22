@@ -43,6 +43,7 @@ alert_kinds! {
     Problem,
     Reconnecting,
     ReconnectsStopped,
+    RoleNotTaken,
     SignUpNotPosted,
     Speaking,
     Stopping,
@@ -84,7 +85,8 @@ impl AlertKind {
             | AlertKind::MinecraftSilent
             | AlertKind::Muted
             | AlertKind::OfferDmFailed
-            | AlertKind::OfferInviteFailed => AlertLevel::Warn,
+            | AlertKind::OfferInviteFailed
+            | AlertKind::RoleNotTaken => AlertLevel::Warn,
             AlertKind::ApiKeyRefused
             | AlertKind::BannedJoinNotKicked
             | AlertKind::DatabaseFailing
@@ -127,6 +129,7 @@ impl AlertKind {
             AlertKind::Problem => "problem",
             AlertKind::Reconnecting => "reconnecting",
             AlertKind::ReconnectsStopped => "reconnects_stopped",
+            AlertKind::RoleNotTaken => "role_not_taken",
             AlertKind::SignUpNotPosted => "sign_up_not_posted",
             AlertKind::Speaking => "speaking",
             AlertKind::Stopping => "stopping",

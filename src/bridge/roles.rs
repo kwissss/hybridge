@@ -57,6 +57,9 @@ impl Action {
 pub struct RoleSync {
     pub(super) given: Vec<(PlayerUuid, NonZeroU64)>,
     pub(super) refused: Vec<NonZeroU64>,
+    // The roles that Discord refused to give to a member or to take from them, by member and
+    // role, until a change that can end the refusal, or a restart.
+    pub(super) refused_roles: Vec<(NonZeroU64, NonZeroU64)>,
     // The linked members whose rename waits for the bot's access.
     held_renames: Vec<NonZeroU64>,
     pub(super) run: Option<SyncRun>,
@@ -373,7 +376,8 @@ impl Core {
 
     // After /unlink, the member keeps no role that only a link gives. No later sync covers a
     // member without a link, so the roles are saved before the first request. The dropped roles
-    // of a sync run go too, because the run skips the member now. The UUID's join roles go too, so a replaced link is unsynced before the new link syncs, which then gets them.
+    // of a sync run go too, because the run skips the member now. The UUID's join roles go too,
+    // so a replaced link is unsynced before the new link syncs, which then gets them.
     pub(super) fn unsync(&mut self, link: &Link) -> Vec<Action> {
         if !self.settings.role_sync_on() && self.waiting_removals.dropped().is_empty() {
             return Vec::new();

@@ -118,8 +118,6 @@ fn a_leaving_role_that_failed_goes_again_at_the_next_full_sync_only() {
     assert_eq!(losing(&jobs, OFFICER), [7]);
 }
 
-// The first member list after the new link has not come, so the bridge cannot tell yet which
-// roles the member gets, and takes none that he may get.
 #[test]
 fn a_new_link_keeps_the_roles_that_it_gives() {
     let (mut core, now) = core_with_bot_access(with_join_roles());
@@ -139,6 +137,8 @@ fn a_new_link_keeps_the_roles_that_it_gives() {
     }
 }
 
+// Until the first member list, the bridge cannot tell which roles the link gives, so it takes
+// none that it may give.
 #[test]
 fn a_leaving_role_of_a_linked_member_waits_for_the_first_member_list() {
     let (settings, kept) = synced_settings();

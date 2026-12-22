@@ -24,6 +24,7 @@ pub(super) struct BotReach<'a> {
     bot: Option<&'a BotAccess>,
     // The members whom Discord refused to rename since the start.
     refused: &'a [NonZeroU64],
+    refused_roles: &'a [(NonZeroU64, NonZeroU64)],
 }
 
 impl BotReach<'_> {
@@ -37,6 +38,11 @@ impl BotReach<'_> {
                 .get(&role)
                 .map_or(!self.deleted(role), |&position| position < bot.top_role)
         })
+    }
+
+    // Without the roles that Discord refused for this member before.
+    pub(super) fn can_change_for(&self, member: NonZeroU64, role: NonZeroU64) -> bool {
+        self.can_change(role) && !self.refused_roles.contains(&(member, role))
     }
 
     // Discord leaves a deleted role out of the server's roles. Every server has the @everyone
@@ -112,6 +118,28 @@ impl Core {
             settings: &self.settings,
             bot: self.access().bot(),
             refused: &self.role_sync.refused,
+            refused_roles: &self.role_sync.refused_roles,
+        }
+    }
+
+    // A refused role goes again only after a change that can end the refusal: of the bot's
+    // permissions, of its highest role, or of the position of that role. The access also comes
+    // before each slash command and press, without a change.
+    pub(super) fn forget_ended_role_refusals(&mut self, before: Option<&BotAccess>) {
+        let mut refused = std::mem::take(&mut self.role_sync.refused_roles);
+        if let (Some(before), Some(now)) = (before, self.access().bot()) {
+            let bot = |access: &BotAccess| {
+                (
+                    access.manage_roles,
+                    access.manage_nicknames,
+                    access.top_role,
+                )
+            };
+            refused.retain(|(_, role)| {
+                bot(before) == bot(now)
+                    && before.role_positions.get(role) == now.role_positions.get(role)
+            });
+            self.role_sync.refused_roles = refused;
         }
     }
 
@@ -139,8 +167,8 @@ impl Core {
                 } = &mut action
                 {
                     let before = (add.len(), remove.len(), nickname.is_some());
-                    add.retain(|&role| roles && reach.can_change(role));
-                    remove.retain(|&role| roles && reach.can_change(role));
+                    add.retain(|&role| roles && reach.can_change_for(*member, role));
+                    remove.retain(|&role| roles && reach.can_change_for(*member, role));
                     if !reach.can_rename(*member, None) || !(nicknames || *in_run) {
                         *nickname = None;
                     }

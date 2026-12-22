@@ -1,7 +1,8 @@
 use std::num::NonZeroU64;
 
+use super::cards::{YELLOW, alert};
 use super::role_queue::Pending;
-use super::{Action, Core, NicknameResult, PlayerUuid, RoleResult, SyncOutcome};
+use super::{Action, AlertKind, Core, NicknameResult, PlayerUuid, RoleResult, SyncOutcome};
 
 // What a role sync changed counts here, once Discord answered it.
 impl Core {
@@ -41,10 +42,34 @@ impl Core {
         {
             self.nickname_refused(member);
         }
+        let not_taken = self.keep_role_refusals(member, outcome);
         if in_run {
+            // The summary of the run names the refused roles.
             actions.extend(self.member_synced(member, outcome));
+        } else if !not_taken.is_empty() {
+            actions.push(role_not_taken(member, &not_taken));
         }
         actions
+    }
+
+    // The roles that Discord refused to take.
+    fn keep_role_refusals(&mut self, member: NonZeroU64, outcome: &SyncOutcome) -> Vec<NonZeroU64> {
+        let SyncOutcome::Answered { given, taken, .. } = outcome else {
+            return Vec::new();
+        };
+        let refused = |results: &[(NonZeroU64, RoleResult)]| -> Vec<NonZeroU64> {
+            (results.iter())
+                .filter(|(_, result)| *result == RoleResult::Refused)
+                .map(|(role, _)| *role)
+                .collect()
+        };
+        let not_taken = refused(taken);
+        for role in refused(given).into_iter().chain(not_taken.iter().copied()) {
+            if !self.role_sync.refused_roles.contains(&(member, role)) {
+                self.role_sync.refused_roles.push((member, role));
+            }
+        }
+        not_taken
     }
 
     // Whether the leaving roles changed.
@@ -67,9 +92,8 @@ impl Core {
             .forget_member_roles(|of, role| of == member && gone.contains(&role));
         let kept = in_run && self.keep_dropped_not_taken(member, taken);
         for (role, result) in results {
-            if *result != RoleResult::Done {
-                self.waiting_removals.removal_failed(member, *role);
-            }
+            let failed = *result == RoleResult::Failed;
+            (self.waiting_removals).removal_answered(member, *role, failed);
         }
         forgot || kept
     }
@@ -97,4 +121,14 @@ impl Core {
         records.extend(new);
         forgot || gave
     }
+}
+
+fn role_not_taken(member: NonZeroU64, roles: &[NonZeroU64]) -> Action {
+    let names: Vec<String> = roles.iter().map(|role| format!("<@&{role}>")).collect();
+    let them = if roles.len() == 1 { "it" } else { "them" };
+    let text = format!(
+        "Discord refused to take {} from <@{member}>. Remove {them} by hand.",
+        names.join(", ")
+    );
+    Action::alert(AlertKind::RoleNotTaken, alert(text, YELLOW))
 }

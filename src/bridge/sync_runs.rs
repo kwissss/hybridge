@@ -167,13 +167,15 @@ impl Core {
             let Some(run) = self.role_sync.run.as_mut() else {
                 return actions;
             };
-            if run.current.is_some() {
+            let going = run.current.is_some();
+            if kept && (going || run.to_sync.is_empty()) {
+                actions.push(self.save_waiting_removals());
+            }
+            if going {
                 return actions;
             }
+            let run = self.role_sync.run.as_mut().expect("the run is still there");
             let Some(member) = run.to_sync.pop_front() else {
-                if kept {
-                    actions.push(self.save_waiting_removals());
-                }
                 actions.extend(self.sync_run_ended());
                 return actions;
             };
