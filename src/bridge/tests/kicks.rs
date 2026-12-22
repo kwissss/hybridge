@@ -1,7 +1,10 @@
+use super::auto_links::steve_stored;
+use super::bans::steve;
 use super::daily_limits::counted;
 use super::moderation::{
     KICKED, modal_interaction, officer_slash, press, result, slash_interaction, submit, updated,
 };
+use super::panel::{member_press, panel_press};
 use super::rank_limits::slash_as;
 use super::*;
 
@@ -147,6 +150,28 @@ fn a_kick_reason_passes_the_filtered_words() {
     assert_eq!(
         sends(core.handle(submit("Steve"), now)),
         [Action::SendInGame("g kick Steve [censored] spam".into())]
+    );
+}
+
+#[test]
+fn a_kick_is_refused_when_the_filter_grows_its_reason_while_it_waits_for_the_player() {
+    let (mut core, now) = ready_core();
+    let reason = ["x"; 50].join(" ");
+    core.handle(officer_slash("kick", &["steve", &reason], "t1"), now);
+    core.handle(
+        member_press("open:messages", &[], &[ADMIN_ROLE], false, "p1"),
+        now,
+    );
+    core.handle(panel_press("text:relay.filtered_words", &["x"], "p2"), now);
+    let text = "The reason is too long.";
+    let facts = [("Player", "Steve"), ("By", "<@7>"), ("Reason", &reason)];
+    assert_eq!(
+        core.handle(steve(), now),
+        [
+            steve_stored(),
+            result(slash_interaction("t1"), "Kick", text, RED),
+            entry("Kick", text, RED, Some(STEVE), &facts),
+        ]
     );
 }
 

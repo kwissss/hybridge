@@ -1,6 +1,7 @@
 use std::time::Instant;
 
-use super::head_emojis::{HeadWait, Ready, put_head};
+use super::head_emojis::{Ready, put_head};
+use super::held_posts::HeadWait;
 use super::marks::Mark;
 use super::posts::Owner;
 use super::{Action, Card, ChatPost, Core, MessageRef, PlayerUuid, Post, RelayedLines};
@@ -100,7 +101,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
-        match self.head_for(Some(HeadWait::Emoji(post.uuid)), now, &mut actions) {
+        match self.head_emoji(post.uuid, now, &mut actions) {
             Ready::Head(head) => {
                 put_head(&mut post.card, &head);
                 actions.push(Action::EditMessage {

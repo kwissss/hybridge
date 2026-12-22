@@ -224,6 +224,29 @@ fn an_invite_without_an_answer_alerts_the_officers() {
     );
 }
 
+#[test]
+fn an_offer_to_a_player_without_a_known_name_alerts_the_officers_and_invites_nobody() {
+    let (settings, mut kept) = queued(&[8]);
+    kept.player_names.retain(|name| name.uuid != STEVE);
+    let (mut core, now) = connected_core_with((settings, kept));
+    core.handle(Event::Connected(Side::Discord), now);
+    feed_online_list(&mut core, now);
+    let offered = feed(&mut core, info("Members: 124/125"), now);
+    let failed = alert(
+        AlertKind::OfferInviteFailed,
+        &format!(
+            "Hybridge couldn't invite {STEVE}, who keeps their waitlist slot until {OFFER_END}. That is not a valid player name."
+        ),
+        RED,
+    );
+    assert!(offered.contains(&failed), "{offered:?}");
+    let sent = sends_over_time(&mut core, offered, now);
+    assert!(
+        !sent.contains(&Action::SendInGame(String::new())),
+        "{sent:?}"
+    );
+}
+
 // The player directory's answer for Steve's name is too old to find his UUID by the name, but
 // the offer holds the UUID, so the DM shows his head and asks Mojang nothing.
 #[test]

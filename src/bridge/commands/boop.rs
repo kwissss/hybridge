@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::{Definition, Invocation, Level, PLAYER, Run, valid_player_name};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::in_game::GameLine;
 use crate::bridge::runner::{GuildCommand, Outcome, ReplyLine};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
@@ -40,7 +41,8 @@ fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         Err(text) => return core.boop_answered(requester, Outcome::Failed(text), now),
     };
     let (wait, requester) = requester.waits(false);
-    core.run_in_game(format!("boop {player}"), Boop { player, requester });
+    let line = GameLine::checked(format!("boop {player}"));
+    core.run_in_game(line, Boop { player, requester });
     wait.into_iter().collect()
 }
 

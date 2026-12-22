@@ -8,10 +8,11 @@ use super::commands::guild::{ACCEPT, KICK};
 use super::directory::{Player, Unknown, Waiting};
 use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
+use super::in_game::GameLine;
 use super::join_cards::JoinCheck;
 use super::lookups::{Asking, Question};
 use super::runner::{EntryCommand, Outcome};
-use super::{Action, AlertKind, Chat, Core, PlayerUuid, in_game};
+use super::{Action, AlertKind, Chat, Core, PlayerUuid};
 
 // The placeholder in the welcome template for the name of the player who joined.
 pub const PLAYER: &str = "{player}";
@@ -27,9 +28,8 @@ pub(super) fn welcome_template(text: &str, filtered_words: &[String]) -> Result<
             "Write the welcome message, with {PLAYER} for the player's name."
         ));
     }
-    let (longest, _) = in_game::censor(&text.replace(PLAYER, LONGEST_NAME), filtered_words);
-    let length = in_game::hypixel_safe(&longest).len();
-    let room = in_game::line_room(Chat::Guild);
+    let length = GameLine::chat_text_length(&text.replace(PLAYER, LONGEST_NAME), filtered_words);
+    let room = GameLine::room(Chat::Guild.chat_prefix());
     if length > room {
         return Err(format!(
             "The welcome message is too long for one line of guild chat. It fits {room} characters with a 16-character name, and this one has {length}. Letters such as é count as more than one."
@@ -172,25 +172,31 @@ impl Core {
             self.welcome(player);
             return actions;
         };
-        actions.extend(self.kick_banned(player, &ban, BannedSeen::Joined));
+        actions.extend(self.kick_banned(player, &ban, BannedSeen::Joined, now));
         actions
     }
 
     // A member list can show a banned player who joined while the bridge was offline.
-    pub(super) fn banned_listed(&mut self, uuids: &[PlayerUuid]) -> Vec<Action> {
+    pub(super) fn banned_listed(&mut self, uuids: &[PlayerUuid], now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for uuid in uuids {
             if let Some(ban) = self.bans.of(*uuid).cloned()
                 && !ban.left_to_officer
             {
                 let player = self.shown_name(uuid).plain().to_string();
-                actions.extend(self.kick_banned(&player, &ban, BannedSeen::Listed));
+                actions.extend(self.kick_banned(&player, &ban, BannedSeen::Listed, now));
             }
         }
         actions
     }
 
-    fn kick_banned(&mut self, player: &str, ban: &Ban, seen: BannedSeen) -> Option<Action> {
+    fn kick_banned(
+        &mut self,
+        player: &str,
+        ban: &Ban,
+        seen: BannedSeen,
+        now: Instant,
+    ) -> Vec<Action> {
         let seen = match seen {
             BannedSeen::Joined => "joined the guild",
             BannedSeen::Listed => "is in the guild",
@@ -200,15 +206,15 @@ impl Core {
                 "{} {seen} but is banned. Hybridge can't kick them until the bridge account's rank has the Kick Members permission. {WHO_GRANTS_IT}",
                 OutsideText::from(player)
             );
-            return Some(Action::alert(
+            return vec![Action::alert(
                 AlertKind::BannedJoinNotKicked,
                 alert(text, RED),
-            ));
+            )];
         }
         if !self.bans.kicking.insert(ban.uuid) {
-            return None;
+            return vec![];
         }
-        let line = self.guild_line(&KICK, player, &ban.reason);
+        let line = self.cut_kick_line(player, &ban.reason);
         let kick = OwnAudited {
             definition: &KICK,
             titles: (KICK.title, "Member kicked"),
@@ -216,21 +222,22 @@ impl Core {
             uuid: Some(ban.uuid),
             reason: format!("Banned: {}", OutsideText::from(&ban.reason)),
         };
-        self.run_in_game(line, BannedKick(kick));
+        let mut actions = self.run_or_fail(line, BannedKick(kick), now);
         let text = format!(
             "{} {seen} but is banned, so Hybridge kicks them. Reason: {}",
             OutsideText::from(player),
             OutsideText::from(&ban.reason)
         );
-        Some(Action::alert(AlertKind::BannedJoinKicked, alert(text, RED)))
+        actions.push(Action::alert(AlertKind::BannedJoinKicked, alert(text, RED)));
+        actions
     }
 
     // The ban check came first, so the player is not banned.
     fn join_unbanned(&mut self, player: &str, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         // The waitlist already let the offer holder in, so auto-accept need not be on.
         if self.offer_of(uuid).is_some() {
-            self.accept_on_own(player, uuid, "Holds an offer from the waitlist.".into());
-            return vec![];
+            let reason = "Holds an offer from the waitlist.".into();
+            return self.accept_on_own(player, uuid, reason, now);
         }
         let queue = self.waitlist.queue.len();
         // Each open offer holds a slot, also when nobody else waits.
@@ -297,11 +304,16 @@ impl Core {
             ),
             None => format!("Linked to <@{member}>, and not banned."),
         };
-        self.accept_on_own(player, uuid, reason);
-        vec![]
+        self.accept_on_own(player, uuid, reason, now)
     }
 
-    fn accept_on_own(&mut self, player: &str, uuid: PlayerUuid, reason: String) {
+    fn accept_on_own(
+        &mut self,
+        player: &str,
+        uuid: PlayerUuid,
+        reason: String,
+        now: Instant,
+    ) -> Vec<Action> {
         let line = self.guild_line(&ACCEPT, player, "");
         let accept = OwnAudited {
             definition: &ACCEPT,
@@ -310,7 +322,7 @@ impl Core {
             uuid: Some(uuid),
             reason,
         };
-        self.run_in_game(line, accept);
+        self.run_or_fail(line, accept, now)
     }
 
     fn not_taken(

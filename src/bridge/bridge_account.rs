@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 use super::chat_line::Invitation;
 use super::commands::guild;
 use super::commands::moderation::invitation_alert;
-use super::directory::valid_player_name;
 use super::discord_text::OutsideText;
+use super::in_game::GameLine;
 use super::member_list::ListWanted;
 use super::rejections::Rejection;
 use super::{
@@ -373,15 +373,15 @@ impl Core {
         let mut actions = Vec::new();
         for invitation in invitations {
             let Invitation { inviter, guild, .. } = invitation;
-            if !valid_player_name(&invitation.accept_as) {
+            let line = self.guild_line(&guild::ACCEPT, &invitation.accept_as, "");
+            let Ok(line) = line else {
                 continue;
-            }
+            };
             match self.bridge_account.invited() {
                 Invited::Ignore => {}
                 Invited::AskAdmins => actions.push(invitation_alert(invitation)),
                 Invited::Accept => {
                     self.bridge_account.accepting = true;
-                    let line = self.guild_line(&guild::ACCEPT, &invitation.accept_as, "");
                     self.send_queue.push(guild::of(&guild::ACCEPT).kind, line);
                     let text = format!(
                         "The bridge account accepts {}'s invitation to join {}.",
@@ -413,10 +413,11 @@ impl Core {
     pub(super) fn probe(&mut self, place: Probe) {
         match place {
             Probe::First if self.send_queue.first() != Some(ONLINE_LINE) => {
-                self.send_queue.push_probe_first(ONLINE_LINE);
+                self.send_queue
+                    .push_probe_first(GameLine::fixed(ONLINE_LINE));
             }
             Probe::Last if self.send_queue.last() != Some(ONLINE_LINE) => {
-                self.send_queue.push_probe(ONLINE_LINE);
+                self.send_queue.push_probe(GameLine::fixed(ONLINE_LINE));
             }
             Probe::First | Probe::Last => {}
         }

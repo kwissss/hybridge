@@ -4,8 +4,105 @@ use super::chat_line::Chat;
 use super::chat_posts::{carded_player, relayed_player, webhook_player};
 use super::{BridgePost, DiscordMessage, LinkEncoder, MentionNames, links};
 
+// Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8. ADR 0003 has
+// the live tests.
+const LINE_LIMIT: usize = 255;
+
+// A line that may go into the game. Only its constructors make one, so whoever makes a line says
+// what its text needs: the filter and the limit for free text, or neither for checked names.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GameLine(String);
+
+impl GameLine {
+    // A line of guild chat or officer chat, cut to fit.
+    pub fn chat(chat: Chat, text: &str, filtered_words: &[String]) -> Self {
+        let text = chat_text(text, filtered_words);
+        Self(cut_line(format!("{} {text}", chat.chat_prefix())))
+    }
+
+    // A line with free text at its end, such as a kick's reason.
+    pub fn free_text(start: &str, text: &str, filtered_words: &[String]) -> Result<Self, TooLong> {
+        let (text, _) = censor(text, filtered_words);
+        let line = format!("{start} {text}");
+        if line.len() > LINE_LIMIT {
+            return Err(TooLong(line));
+        }
+        Ok(Self(line))
+    }
+
+    // A line without free text. The caller checked its names, which the filter must not rewrite,
+    // and they are short enough for any line.
+    pub fn checked(line: String) -> Self {
+        Self(line)
+    }
+
+    pub fn fixed(line: &'static str) -> Self {
+        Self(line.into())
+    }
+
+    // The bytes left for the text after the start of a line, such as `gc`, and its space.
+    pub const fn room(start: &str) -> usize {
+        LINE_LIMIT - start.len() - 1
+    }
+
+    // The bytes that a text takes in a chat line before the cut.
+    pub fn chat_text_length(text: &str, filtered_words: &[String]) -> usize {
+        chat_text(text, filtered_words).len()
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    // The text after the start that the line was made with, as the game gets it.
+    pub fn text_after(&self, start: &str) -> &str {
+        &self.0[start.len() + 1..]
+    }
+
+    // The line with a mark at its end, cut so that the mark still fits.
+    pub fn with_mark(&self, mark: &str) -> Self {
+        let end = self.0.floor_char_boundary(LINE_LIMIT - mark.len());
+        Self(format!("{}{mark}", self.0[..end].trim_end()))
+    }
+
+    // A vanilla server disconnects a client whose chat command holds a section sign or a
+    // control character. A line break becomes a space, so the words around it stay apart.
+    pub fn sent(&self) -> String {
+        self.0
+            .chars()
+            .filter_map(|c| match c {
+                '§' => None,
+                c if c.is_control() => c.is_whitespace().then_some(' '),
+                c => Some(c),
+            })
+            .collect()
+    }
+}
+
+// A line whose free text does not fit. The caller refuses it or cuts it.
+#[derive(Debug, Clone)]
+pub struct TooLong(String);
+
+impl TooLong {
+    pub fn cut(self) -> GameLine {
+        GameLine(cut_line(self.0))
+    }
+}
+
+fn chat_text(text: &str, filtered_words: &[String]) -> String {
+    hypixel_safe(&censor(text, filtered_words).0)
+}
+
+fn cut_line(line: String) -> String {
+    if line.len() <= LINE_LIMIT {
+        return line;
+    }
+    let end = line.floor_char_boundary(LINE_LIMIT - '…'.len_utf8());
+    format!("{}…", &line[..end])
+}
+
 pub struct Rendered {
-    pub lines: Vec<String>,
+    pub lines: Vec<GameLine>,
     pub censored: bool,
     // The message had more parts than the game gets.
     pub cut: bool,
@@ -71,7 +168,7 @@ pub fn render(
             speaker = format!("{speaker} [to] {target}");
         }
     }
-    let room = line_room(chat);
+    let room = GameLine::room(prefix);
     // Without room for its placeholder, a link would vanish without a trace.
     let reserve: usize = links
         .iter()
@@ -106,28 +203,16 @@ pub fn render(
     Rendered {
         lines: parts
             .into_iter()
-            .map(|part| format!("{prefix} {part}"))
+            .map(|part| GameLine(format!("{prefix} {part}")))
             .collect(),
         censored,
         cut,
     }
 }
 
-// A vanilla server disconnects a client whose chat command holds a section sign or a control
-// character. A line break becomes a space, so the words around it stay apart.
-pub fn game_safe(line: &str) -> String {
-    line.chars()
-        .filter_map(|c| match c {
-            '§' => None,
-            c if c.is_control() => c.is_whitespace().then_some(' '),
-            c => Some(c),
-        })
-        .collect()
-}
-
 // Hypixel rewrites "ez" and mutes for a number that looks like an IP address, so such text
 // goes into the game in a form that Hypixel lets through.
-pub fn hypixel_safe(text: &str) -> String {
+fn hypixel_safe(text: &str) -> String {
     break_number_groups(text)
         .split(' ')
         .map(|word| {
@@ -207,7 +292,7 @@ fn break_number_groups(text: &str) -> String {
 
 // Replaces each filtered word or phrase, as whole words in any case, and says
 // whether it replaced anything.
-pub fn censor(text: &str, filtered_words: &[String]) -> (String, bool) {
+fn censor(text: &str, filtered_words: &[String]) -> (String, bool) {
     let words = |text: &str| -> Vec<(usize, usize)> {
         let mut words = Vec::new();
         let mut start = None;
@@ -261,32 +346,7 @@ pub fn censor(text: &str, filtered_words: &[String]) -> (String, bool) {
     (result, hit)
 }
 
-// Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8. ADR 0003 has
-// the live tests.
-pub const LINE_LIMIT: usize = 255;
-
-// The rewrite for Hypixel's filters can make a sized reply longer, so the line is cut again.
-pub fn fit_line(prefix: &str, text: &str) -> String {
-    let line = format!("{prefix} {text}");
-    if line.len() <= LINE_LIMIT {
-        return line;
-    }
-    let end = line.floor_char_boundary(LINE_LIMIT - '…'.len_utf8());
-    format!("{}…", &line[..end])
-}
-
-// The line with a mark at its end, cut so that the mark still fits.
-pub fn with_mark(line: &str, mark: &str) -> String {
-    let end = line.floor_char_boundary(LINE_LIMIT - mark.len());
-    format!("{}{mark}", line[..end].trim_end())
-}
-
 const SPLIT_MARKER: &str = "➩";
-
-// The bytes left for the text after the chat command and its space.
-pub fn line_room(chat: Chat) -> usize {
-    LINE_LIMIT - chat.chat_prefix().len() - 1
-}
 
 // Pridge joins a part that ends with the marker to the next part, and it shows
 // the joined message at a part that starts with the marker but does not end with

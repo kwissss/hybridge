@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::approvals::PendingApproval;
-use super::guild::{self, Credited, Guild, GuildInput, RankChange, Second};
+use super::guild::{self, Credited, Guild, GuildInput, LineError, RankChange, Second};
 use super::guild_command::{officer, plain};
 use crate::bridge::bridge_account::Accept;
 use crate::bridge::cards::{RED, YELLOW};
@@ -12,12 +12,13 @@ use crate::bridge::commands::{self, Definition, Level, ModerationCommand, PLAYER
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_info::GuildInfoRead;
+use crate::bridge::in_game::GameLine;
 use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Via, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
 use crate::bridge::{
     Action, AlertKind, Button, Card, Core, Interaction, Kick, MessageRef, Press, Response,
-    durations, in_game,
+    durations,
 };
 
 const INVITATION_ACCEPT: &str = "invitation-accept:";
@@ -143,16 +144,16 @@ impl Core {
         };
         let line = match (guild.line)(&mut input) {
             Ok(line) => line,
-            Err(problem) => return refuse(self, reply, problem),
+            Err(error) => return refuse(self, reply, error.text()),
         };
         let (player, second) = (input.player, input.second);
-        if line.len() > in_game::LINE_LIMIT {
-            return refuse(self, reply, "The reason is too long.");
-        }
         let question = guild.question.map(|question| question(&player, &second));
         let work = match guild.invites {
-            true => Work::Invite { line, rank: None },
-            false => Work::InGame(line),
+            true => Work::Invite {
+                line: Ok(line),
+                rank: None,
+            },
+            false => Work::InGame(Ok(line)),
         };
         // Hypixel holds an admin to the bridge account's rank, and a mute of everyone acts on
         // guild chat, not on a member.
@@ -312,16 +313,16 @@ impl Core {
             Ok((officer, _)) => officer,
             Err(refused) => return refused,
         };
-        if !commands::valid_player_name(&player) {
+        let Ok(line) = self.guild_line(definition, &player, "") else {
             return vec![];
-        }
+        };
         if !self.connections.minecraft() {
             return refuse(NOT_CONNECTED);
         }
         if let Some(text) = misplaced {
             return refuse(text);
         }
-        let work = Work::InGame(self.guild_line(definition, &player, ""));
+        let work = Work::InGame(Ok(line));
         let action = OfficerAction {
             invitation,
             ..self.asked(definition, &arguments, officer, work)
@@ -331,13 +332,14 @@ impl Core {
         self.pass_gates(action, Reply::New(interaction), now)
     }
 
-    // The game line of a guild command that the bridge runs on its own, for a valid player.
+    // The game line of a guild command that the bridge runs on its own, or builds again after a
+    // wait.
     pub(in crate::bridge) fn guild_line(
         &self,
         definition: &Definition,
         player: &str,
         second: &str,
-    ) -> String {
+    ) -> Result<GameLine, LineError> {
         let mut input = GuildInput {
             player: player.into(),
             second: second.into(),
@@ -345,7 +347,7 @@ impl Core {
             account: None,
             guild: None,
         };
-        (guild::of(definition).line)(&mut input).unwrap_or_default()
+        (guild::of(definition).line)(&mut input)
     }
 }
 

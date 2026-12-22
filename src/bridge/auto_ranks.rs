@@ -351,7 +351,7 @@ impl Core {
                 uuid: Some(promotion.uuid),
                 reason,
             };
-            self.run_in_game(line, promote);
+            actions.extend(self.run_or_fail(line, promote, now));
         }
         actions
     }

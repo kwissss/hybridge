@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 
 use super::answer_style::plural;
 use super::cards::{GREEN, YELLOW};
+use super::disabled::Feature;
 use super::panel_pages::{Answer, Area};
 use super::panel_view::{Block, Style, page_button};
 use super::{Action, Card, Core, SyncOutcome};
@@ -158,6 +159,8 @@ impl Core {
         };
         match kind {
             RunKind::Roles => self.sync_links(&[link], dropped),
+            // Every link syncs again once the bot has the permission back.
+            RunKind::Nicknames if !self.can_run(Feature::NicknameSync) => vec![],
             RunKind::Nicknames => vec![self.sync_nickname(member, &link)],
         }
     }

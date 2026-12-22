@@ -263,6 +263,21 @@ fn the_scheduled_motd_is_written_at_the_start_and_the_motd_from_before_at_the_en
     assert_eq!(sends_over_time(&mut core, vec![], after(end, 10)), []);
 }
 
+// Hypixel closes the connection for a line over 255 bytes. "g motd set 1 " takes 13 of them, and
+// "…" takes 3.
+#[test]
+fn a_motd_line_from_before_that_is_too_long_is_cut_when_the_schedule_ends() {
+    let (mut core, now) = settled_core_with(Kept {
+        motd_schedule: Some(schedule(Some(&[&"a".repeat(243)]))),
+        ..Kept::default()
+    });
+    let end = wall(now, END);
+    core.handle(Event::Tick, end);
+    feed(&mut core, &motd_list(&["Event at 11!"]), end);
+    let (sent, _) = answer_steps(&mut core, &["Set line #1 to 'a'!"], end);
+    assert_eq!(sent, [format!("g motd set 1 {}…", "a".repeat(239))]);
+}
+
 #[test]
 fn a_schedule_without_an_end_is_done_after_the_start() {
     let (mut core, now) = settled_core();

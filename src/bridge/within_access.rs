@@ -1,7 +1,4 @@
-use std::num::NonZeroU64;
-
 use super::discord_access::ChannelPermission::{AddReactions, AttachFiles, ReadMessageHistory};
-use super::head_emojis::{Place, card_of, place_of};
 use super::{Action, CardHead, Core};
 
 impl Core {
@@ -36,9 +33,10 @@ impl Core {
                 _ => Some(action),
             })
             .map(|mut action| {
-                let files =
-                    channel_of(&action).is_none_or(|channel| access.has_in(channel, AttachFiles));
-                if let Some(card) = card_of(&mut action).filter(|_| !files)
+                let files = action
+                    .card_channel()
+                    .is_none_or(|channel| access.has_in(channel, AttachFiles));
+                if let Some(card) = action.card_mut().filter(|_| !files)
                     && matches!(card.head, Some(CardHead::Thumbnail(_)))
                 {
                     card.head = None;
@@ -46,16 +44,5 @@ impl Core {
                 action
             })
             .collect()
-    }
-}
-
-// The channel that a card goes to. A DM is no channel of the server.
-fn channel_of(action: &Action) -> Option<NonZeroU64> {
-    match action {
-        Action::EditMessage { message, .. } => Some(message.channel),
-        action => match place_of(action)? {
-            Place::Channel(channel) => Some(channel),
-            Place::Dm(_) => None,
-        },
     }
 }

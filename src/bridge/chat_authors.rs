@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::commands::link::LINK;
 use super::commands::{Definition, Invocation};
 use super::directory::{Player, Unknown, Waiting};
-use super::head_emojis::HeadWait;
+use super::held_posts::HeadWait;
 use super::{Action, Caller, Card, CardHead, Chat, Core, HeadSize, PlayerUuid};
 
 // The chat lines from the game that wait for the UUID of their author, one lookup for each line.

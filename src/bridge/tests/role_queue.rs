@@ -1,6 +1,8 @@
+use super::accounts::unlink_slash;
 use super::auto_links::link;
 use super::roles::{
-    EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, read_members, role, sync, synced_settings,
+    EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, bot_role_at, manage_roles, read_members, role,
+    sync, synced_settings,
 };
 use super::*;
 
@@ -24,6 +26,15 @@ fn role_jobs(actions: Vec<Action>) -> Vec<Action> {
 fn released(core: &mut Core, done: usize, now: Instant) -> Vec<Action> {
     (0..done)
         .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
+        .collect()
+}
+
+fn waiting_removals(actions: Vec<Action>) -> Vec<WaitingRemovals> {
+    (actions.into_iter())
+        .filter_map(|action| match action {
+            Action::Save(Part::WaitingRoleRemovals(waiting)) => Some(waiting),
+            _ => None,
+        })
         .collect()
 }
 
@@ -141,5 +152,183 @@ fn a_member_waits_with_at_most_one_sync_and_one_read() {
             channel: Some(GUILD_CHANNEL),
             member: role(7),
         })
+    );
+}
+
+// Discord refuses a role at or above the bot's highest role, also when the bot's role moved down
+// while the sync waited.
+#[test]
+fn a_waiting_sync_leaves_the_roles_that_are_now_above_the_bot() {
+    let (mut core, now) = core_with_many_links(|settings| settings);
+    read_members(&mut core, now);
+    let positions = [(VERIFIED, 5), (MEMBER, 6), (OFFICER, 25), (PLAIN, 30)];
+    core.handle(bot_role_at(20, &positions), now);
+    let jobs = released(&mut core, 60, now);
+    assert_eq!(jobs.len(), 45);
+    assert_eq!(
+        jobs[44],
+        keeping_name(
+            sync(&[VERIFIED, MEMBER], &[], "Steve is Officer in the guild"),
+            &[OFFICER, PLAIN]
+        )
+    );
+}
+
+#[test]
+fn without_manage_roles_a_waiting_sync_changes_no_role() {
+    let (mut core, now) = core_with_many_links(|settings| settings);
+    read_members(&mut core, now);
+    core.handle(manage_roles(false), now);
+    let jobs = released(&mut core, 60, now);
+    assert_eq!(jobs.len(), 45);
+    assert_eq!(jobs[44], sync(&[], &[], "Steve is Officer in the guild"));
+    for job in &jobs {
+        assert!(
+            matches!(job, Action::SyncRoles { add, remove, .. } if add.is_empty() && remove.is_empty()),
+            "{job:?}"
+        );
+    }
+}
+
+// The linked members sync again once the bot has Manage Roles, so only the roles of the unlinked
+// member are saved.
+#[test]
+fn a_waiting_removal_of_an_unlinked_member_waits_for_manage_roles() {
+    let (mut core, now) = core_with_many_links(|settings| settings);
+    read_members(&mut core, now);
+    let unlinked = core.handle(unlink_slash(7, "", &[]), now);
+    assert_eq!(role_jobs(unlinked), []);
+    core.handle(manage_roles(false), now);
+    let later: Vec<Action> = (0..60)
+        .flat_map(|_| core.handle(Event::RoleJobDone, now))
+        .collect();
+    // The unlink joined Steve's waiting sync, which removed the Member rank role.
+    let roles = [PLAIN, VERIFIED, MEMBER, OFFICER].map(role).to_vec();
+    assert_eq!(
+        waiting_removals(later),
+        [WaitingRemovals {
+            dropped: Vec::new(),
+            members: vec![(role(7), roles.clone(), Some(STEVE))],
+        }]
+    );
+
+    let granted = role_jobs(core.handle(manage_roles(true), now));
+    assert_eq!(
+        granted[0],
+        Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
+            member: role(7),
+            add: Vec::new(),
+            remove: roles,
+            nickname: None,
+            roles_out_of_reach: Vec::new(),
+            in_run: false,
+            reason: "Unlinked from Steve".into(),
+        }
+    );
+}
+
+// The bridge takes the join roles only once, as the player leaves the guild, so no later sync of
+// the linked member takes them.
+#[test]
+fn a_waiting_removal_of_a_join_role_waits_for_manage_roles() {
+    let (mut core, now) =
+        core_with_many_links(|settings| settings.with_join_roles(vec![role(EVENTS)]));
+    read_members(&mut core, now);
+    let left = core.handle(line("[VIP] Steve left the guild!"), now);
+    assert_eq!(role_jobs(left), []);
+    core.handle(manage_roles(false), now);
+    let later: Vec<Action> = (0..60)
+        .flat_map(|_| core.handle(Event::RoleJobDone, now))
+        .collect();
+    assert_eq!(
+        waiting_removals(later),
+        [WaitingRemovals {
+            dropped: Vec::new(),
+            members: vec![(role(7), vec![role(EVENTS)], None)],
+        }]
+    );
+}
+
+// Without nickname sync, a sync that may change no role has nothing to do. The queue is empty
+// after its 256 jobs finish, so 256 later jobs fit: the first one of the sync run that Manage
+// Roles starts, and the syncs of 255 rank changes.
+#[test]
+fn a_dropped_waiting_sync_takes_no_place_in_the_queue() {
+    let (mut core, now) = core_with_many_links(|settings| settings.with_sync_nicknames(false));
+    assert_eq!(role_jobs(read_members(&mut core, now)).len(), QUEUE);
+    core.handle(manage_roles(false), now);
+    assert_eq!(released(&mut core, QUEUE, now), []);
+    let run = role_jobs(core.handle(manage_roles(true), now));
+    assert_eq!(run.len(), 1);
+    let changes = [
+        "[VIP] Steve was demoted from Officer to Member",
+        "[VIP] Steve was promoted from Member to Officer",
+    ];
+    let later: usize = (changes.into_iter().cycle())
+        .take(QUEUE)
+        .map(|change| role_jobs(core.handle(line(change), now)).len())
+        .sum();
+    assert_eq!(later, QUEUE - 1);
+}
+
+#[test]
+fn without_manage_nicknames_a_waiting_sync_renames_nobody() {
+    let (mut core, now) = core_with_many_links(|settings| settings);
+    read_members(&mut core, now);
+    let without = bot_access(BotAccess {
+        manage_roles: true,
+        ..BotAccess::default()
+    });
+    core.handle(without, now);
+    let jobs = released(&mut core, 60, now);
+    assert_eq!(jobs.len(), 45);
+    for job in &jobs {
+        assert!(
+            matches!(job, Action::SyncRoles { nickname: None, add, .. } if !add.is_empty()),
+            "{job:?}"
+        );
+    }
+}
+
+// The unlink saved the roles already, and a second removal would name a wrong reason.
+#[test]
+fn an_unlink_after_the_loss_of_manage_roles_saves_the_roles_of_a_waiting_sync_once() {
+    let (mut core, now) = core_with_many_links(|settings| settings);
+    read_members(&mut core, now);
+    core.handle(manage_roles(false), now);
+    let roles = [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec();
+    let unlinked = WaitingRemovals {
+        dropped: Vec::new(),
+        members: vec![(role(7), roles, Some(STEVE))],
+    };
+    let saved = waiting_removals(core.handle(unlink_slash(7, "", &[]), now));
+    assert_eq!(saved, [unlinked]);
+    let later: Vec<Action> = (0..60)
+        .flat_map(|_| core.handle(Event::RoleJobDone, now))
+        .collect();
+    assert_eq!(waiting_removals(later), []);
+}
+
+// The bridge gives a join role only once, so one that never went out must not count as given.
+#[test]
+fn a_join_role_that_a_waiting_sync_could_not_give_goes_with_a_later_sync() {
+    let (mut core, now) =
+        core_with_many_links(|settings| settings.with_join_roles(vec![role(EVENTS)]));
+    read_members(&mut core, now);
+    core.handle(manage_roles(false), now);
+    let saved: Vec<Action> = (0..60)
+        .flat_map(|_| core.handle(Event::RoleJobDone, now))
+        .filter(|action| matches!(action, Action::Save(Part::GivenJoinRoles(_))))
+        .collect();
+    assert_eq!(saved, [Action::Save(Part::GivenJoinRoles(Vec::new()))]);
+    // The queue has room again for the syncs that follow.
+    released(&mut core, QUEUE, now);
+    core.handle(manage_roles(true), now);
+    let promoted = "[VIP] Steve was promoted from Member to Officer";
+    let synced = role_jobs(core.handle(line(promoted), now));
+    assert!(
+        matches!(&synced[..], [Action::SyncRoles { add, .. }] if add.contains(&role(EVENTS))),
+        "{synced:?}"
     );
 }

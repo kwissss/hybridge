@@ -6,15 +6,16 @@ use super::audit_entries::moderation_entry;
 use super::cards::{GREEN, YELLOW, unix};
 use super::commands::approvals::Approval;
 use super::commands::bans::BAN;
-use super::commands::guild::{self, RankChange};
+use super::commands::guild::{self, LineError, RankChange};
 use super::commands::{self, Level, failure_card};
 use super::directory::{Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
+use super::in_game::GameLine;
 use super::member_list::Membership;
 use super::officer_actions::{Asker, Lookup, OfficerAction, Work};
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
-use super::{Action, Card, CommandAnswer, Core, Part, PlayerUuid, Requester, durations, in_game};
+use super::{Action, Card, CommandAnswer, Core, Part, PlayerUuid, Requester, durations};
 
 // A player whom the guild keeps out. It follows the UUID, so a new name does not escape it.
 #[derive(Debug, Clone, PartialEq)]
@@ -103,8 +104,8 @@ impl Core {
             text => Some(durations::parse(text).ok_or(durations::UNREADABLE)?),
         };
         // A banned member gets kicked with the reason, so it must fit into the kick.
-        if self.kick_line(player, reason).len() > in_game::LINE_LIMIT {
-            return Err("The reason is too long.".into());
+        if let Err(error) = self.guild_line(&guild::KICK, player, reason) {
+            return Err(error.text().into());
         }
         let action = OfficerAction {
             player: player.into(),
@@ -178,7 +179,7 @@ impl Core {
         if !in_guild {
             actions.extend(self.answer_officer(reply, Card::titled("Ban", &text, GREEN)));
         } else {
-            let line = self.kick_line(&player, &ban.reason);
+            let line = self.cut_kick_line(&player, &ban.reason);
             let level = action.officer.level;
             let officer = action.officer;
             let mut kick = OfficerAction::kick(&player, ban.uuid, &ban.reason, line, officer);
@@ -280,7 +281,10 @@ impl Core {
         actions
     }
 
-    pub(super) fn kick_line(&self, player: &str, reason: &str) -> String {
+    // The kick of a player whose ban stands, or of the purge, which must go out. The filtered
+    // words and the player's name can change after the reason was checked, so it is cut to fit.
+    pub(super) fn cut_kick_line(&self, player: &str, reason: &str) -> Result<GameLine, LineError> {
         self.guild_line(&guild::KICK, player, reason)
+            .or_else(LineError::cut)
     }
 }

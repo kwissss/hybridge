@@ -297,3 +297,37 @@ fn a_rename_during_a_sync_run_is_refused_until_the_run_ends() {
         "{refused:?}"
     );
 }
+
+// Discord refuses each rename without the permission.
+#[test]
+fn a_rename_of_many_members_ends_when_the_bot_loses_manage_nicknames() {
+    let (mut core, now) = nickname_core();
+    turn_on(&mut core, now);
+    let read = NicknameRead::Members(vec![
+        named(7, "steve_the_builder", &[]),
+        named(8, "alex_the_miner", &[]),
+    ]);
+    core.handle(Event::Nicknames(read), now);
+    let renamed = |actions: &[Action]| -> Vec<u64> {
+        (actions.iter())
+            .filter_map(|action| match action {
+                Action::SyncRoles {
+                    member, nickname, ..
+                } => nickname.is_some().then_some(member.get()),
+                _ => None,
+            })
+            .collect()
+    };
+    let started = core.handle(panel_press("nicknames:rename", &[], "b2"), now);
+    assert_eq!(renamed(&started), [8]);
+    let without = bot_access(BotAccess {
+        manage_roles: true,
+        ..BotAccess::default()
+    });
+    core.handle(without, now);
+    let alex = Event::MemberSynced {
+        member: id(8),
+        outcome: SyncOutcome::Done,
+    };
+    assert_eq!(renamed(&core.handle(alex, now)), Vec::<u64>::new());
+}
