@@ -26,6 +26,8 @@ macro_rules! settings {
             server: Option<NonZeroU64>,
             // The version of the running build, which a test sets.
             version: &'static str,
+            // The scheduled backups to keep, or 0 for none.
+            backups: u32,
         }
 
         impl Default for Settings {
@@ -38,6 +40,7 @@ macro_rules! settings {
                     wall_start: UNIX_EPOCH,
                     server: None,
                     version: VERSION,
+                    backups: 0,
                 }
             }
         }
