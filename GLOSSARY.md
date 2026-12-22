@@ -236,7 +236,7 @@ The Discord messages that wait, in order, to go into the game from the bridge ac
 _Avoid_: Outbox (that finishes the actions of an event), buffer
 
 **Lost message**:
-A Discord message that the send queue gave up on, so it did not reach the game. It gets the error mark, one log line, and one count in a metric, each with the same reason: a repeat, a second refusal for speed, another refusal, no answer, too old, a lost connection, or a stop. A message in parts is lost once.
+A Discord message that the send queue gave up on, so it did not reach the game. It gets the error mark, one log line, and one count in a metric, each with the same reason: a repeat, a second refusal for speed, another refusal, no answer, too old, a lost connection, or a stop. A message in parts is lost once. A message that a mute or a ban of its author keeps out never enters the send queue, so it gets only the error mark. A message whose last line is already on its way at a stop does not count as lost, because nobody knows whether it arrived.
 _Avoid_: Dropped message
 
 **Outbox**:

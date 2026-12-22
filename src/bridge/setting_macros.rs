@@ -24,6 +24,8 @@ macro_rules! settings {
             wall_start: SystemTime,
             // The bridge's Discord server from a variable.
             server: Option<NonZeroU64>,
+            // The version of the running build, which a test sets.
+            version: &'static str,
         }
 
         impl Default for Settings {
@@ -35,6 +37,7 @@ macro_rules! settings {
                     lookups: false,
                     wall_start: UNIX_EPOCH,
                     server: None,
+                    version: VERSION,
                 }
             }
         }

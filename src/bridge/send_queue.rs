@@ -6,8 +6,8 @@ use super::chat_look::{LineAuthor, NameColors};
 use super::in_game::GameLine;
 use super::runner::Retry;
 use super::{
-    Action, Chat, Core, LostMessage, LostReason, Mark, MessageRef, NO_RANK_COLOR, ReactionEmoji,
-    Rejection, RelayLine, SEND_INTERVAL, SentLine,
+    Action, Chat, Core, LostMessage, LostReason, Mark, MessageRef, NO_RANK_COLOR, ONLINE_LINE,
+    ReactionEmoji, Rejection, RelayLine, SEND_INTERVAL, SentLine,
 };
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
@@ -83,6 +83,7 @@ struct InFlight {
 pub(super) struct Sent {
     pub(super) kind: &'static str,
     pub(super) line: GameLine,
+    probe: bool,
     pub(super) written: Option<Instant>,
 }
 
@@ -184,13 +185,18 @@ impl SendQueue {
         self.push_front(line)
     }
 
-    pub(super) fn push_probe(&mut self, line: GameLine) {
-        let line = self.line(Chat::Guild.chat_prefix(), Sort::Probe, line);
+    fn probe(&mut self) -> Line {
+        let text = GameLine::fixed(ONLINE_LINE);
+        self.line(Chat::Guild.chat_prefix(), Sort::Probe, text)
+    }
+
+    pub(super) fn push_probe(&mut self) {
+        let line = self.probe();
         self.push_back(line);
     }
 
-    pub(super) fn push_probe_first(&mut self, line: GameLine) {
-        let line = self.line(Chat::Guild.chat_prefix(), Sort::Probe, line);
+    pub(super) fn push_probe_first(&mut self) {
+        let line = self.probe();
         self.push_front(line);
     }
 
@@ -198,12 +204,15 @@ impl SendQueue {
         self.push_first(line, GameLine::fixed(line));
     }
 
-    pub(super) fn first(&self) -> Option<&str> {
-        self.lines.front().map(|line| line.text.as_str())
+    // No chat line waits ahead of the probe.
+    pub(super) fn probe_waits_first(&self) -> bool {
+        (self.lines.iter())
+            .find(|line| line.sort != Sort::Other)
+            .is_some_and(|line| line.sort == Sort::Probe)
     }
 
-    pub(super) fn last(&self) -> Option<&str> {
-        self.lines.back().map(|line| line.text.as_str())
+    pub(super) fn probe_waits_last(&self) -> bool {
+        (self.lines.back()).is_some_and(|line| line.sort == Sort::Probe)
     }
 
     // A message in parts counts once.
@@ -222,7 +231,7 @@ impl SendQueue {
         else {
             return Vec::new();
         };
-        self.drop_message(in_flight.line.origin, LostReason::NoAnswer, error)
+        self.lose_message(in_flight.line.origin, LostReason::NoAnswer, error)
     }
 
     // Hypixel answers no line of a lost connection.
@@ -230,7 +239,7 @@ impl SendQueue {
         let Some(in_flight) = self.in_flight.take_if(|sent| sent.answer_due.is_some()) else {
             return Vec::new();
         };
-        self.drop_message(in_flight.line.origin, LostReason::Disconnected, error)
+        self.lose_message(in_flight.line.origin, LostReason::Disconnected, error)
     }
 
     pub(super) fn late(&self, now: Instant) -> Vec<LineId> {
@@ -265,6 +274,7 @@ impl SendQueue {
         let sent = Sent {
             kind: line.kind,
             line: line.text.clone(),
+            probe: line.sort == Sort::Probe,
             written: line.written,
         };
         self.in_flight = Some(InFlight { line, answer_due });
@@ -281,7 +291,7 @@ impl SendQueue {
             return Vec::new();
         };
         if line.retried {
-            return self.drop_message(line.origin, LostReason::TooFast, error);
+            return self.lose_message(line.origin, LostReason::TooFast, error);
         }
         line.retried = true;
         self.lines.push_front(line);
@@ -336,12 +346,12 @@ impl SendQueue {
             LostReason::Refused
         };
         Rejected {
-            actions: self.drop_message(line.origin, reason, error),
+            actions: self.lose_message(line.origin, reason, error),
         }
     }
 
     // The rest of a failed message never goes.
-    fn drop_message(
+    fn lose_message(
         &mut self,
         origin: Option<Origin>,
         reason: LostReason,
@@ -463,9 +473,13 @@ impl Core {
         if !self.connections.minecraft() {
             return actions;
         }
-        let Some(sent) = self.send_queue.next(now) else {
+        let Some(mut sent) = self.send_queue.next(now) else {
             return actions;
         };
+        let mut version_save = None;
+        if sent.probe {
+            (sent.line, version_save) = self.online_line_sent();
+        }
         self.runner.sent(&sent.line, sent.written, now);
         self.trace.sent = Some(SentLine {
             kind: sent.kind,
@@ -473,7 +487,7 @@ impl Core {
             queued: sent.written.filter(|&written| written != now),
         });
         actions.push(Action::SendInGame(sent.line.sent()));
-        actions.extend(self.line_went_out(&sent.line));
+        actions.extend(version_save);
         actions
     }
 }

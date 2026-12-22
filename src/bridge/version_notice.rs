@@ -1,5 +1,5 @@
 use super::in_game::GameLine;
-use super::{Action, Chat, Core, ONLINE, ONLINE_LINE, Part};
+use super::{Action, Chat, Core, ONLINE, Part};
 
 pub(super) const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -37,7 +37,8 @@ impl VersionNotice {
         self.online(self.notice_due)
     }
 
-    pub(super) fn online_line(&mut self) -> GameLine {
+    // The line that goes out now, so one that waits through a reconnect keeps the version for it.
+    fn online_line(&mut self) -> GameLine {
         let named = std::mem::take(&mut self.line_due);
         GameLine::chat(Chat::Guild, &self.online(named), &[])
     }
@@ -48,11 +49,6 @@ impl VersionNotice {
         std::mem::take(&mut self.unsaved)
             .then(|| Action::Save(Part::AnnouncedVersion(Some(self.version.into()))))
     }
-}
-
-// Whether the text is an online line, with or without the version.
-pub(super) fn is_online_line(line: &str) -> bool {
-    line.starts_with(ONLINE_LINE)
 }
 
 // A text with a part that is no number is no version to compare, so it is never newer.
@@ -73,9 +69,8 @@ impl Core {
         self.version_notice.save()
     }
 
-    pub(super) fn line_went_out(&mut self, line: &GameLine) -> Option<Action> {
-        is_online_line(line.as_str())
-            .then(|| self.version_notice.save())
-            .flatten()
+    pub(super) fn online_line_sent(&mut self) -> (GameLine, Option<Action>) {
+        let line = self.version_notice.online_line();
+        (line, self.version_notice.save())
     }
 }

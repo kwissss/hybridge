@@ -13,6 +13,7 @@ use super::setting_spec::Spec;
 pub use super::setting_spec::describe;
 use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
+use super::version_notice::VERSION;
 use super::{Chat, ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost, Rank};
 use crate::config::Source;
 
@@ -305,6 +306,10 @@ impl Settings {
         self.server
     }
 
+    pub(super) fn version(&self) -> &'static str {
+        self.version
+    }
+
     pub fn set_source(&mut self, key: Key, source: Source) {
         self.sources.retain(|(other, _)| *other != key);
         self.sources.push((key, source));
@@ -339,6 +344,11 @@ impl Settings {
 
     pub(super) fn with_wall_start(mut self, wall_start: SystemTime) -> Self {
         self.wall_start = wall_start;
+        self
+    }
+
+    pub(super) fn with_version(mut self, version: &'static str) -> Self {
+        self.version = version;
         self
     }
 }
