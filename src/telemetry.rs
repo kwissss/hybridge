@@ -1,5 +1,3 @@
-mod json_logs;
-
 use std::io;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -30,6 +28,11 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::config::Otlp;
+
+mod json_logs;
+mod root_end;
+
+use root_end::RootEnd;
 
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
 pub(crate) const SECONDS: [f64; 14] = [
@@ -147,6 +150,7 @@ fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Lay
         .with_threads(false)
         .with_target(false)
         .with_tracked_inactivity(false)
+        .and_then(RootEnd)
         .with_filter(filter_fn(|metadata| {
             not_the_exporter(metadata)
                 && own_span_or_event(metadata)
