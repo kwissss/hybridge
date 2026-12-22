@@ -6,7 +6,6 @@ use super::commands::moderation::invitation_alert;
 use super::discord_text::OutsideText;
 use super::member_list::ListWanted;
 use super::rejections::Rejection;
-use super::version_notice::is_online_line;
 use super::{AccountState, Action, AlertKind, Core, GREEN, Part, PlayerUuid, RED, YELLOW, alert};
 
 // A mute can end without a line in chat, so a muted bridge account writes the online line
@@ -407,17 +406,13 @@ impl Core {
 
     // Hypixel answers the online line with the account's own line or a rejection, so it shows
     // whether the account can speak after the lines before it. One that waits in that place is
-    // enough.
+    // enough. A guild command, such as the member list read, can wait ahead of the first one.
     pub(super) fn probe(&mut self, place: Probe) {
         match place {
-            Probe::First if !self.send_queue.first().is_some_and(is_online_line) => {
-                let line = self.version_notice.online_line();
-                self.send_queue.push_probe_first(line);
+            Probe::First if !self.send_queue.probe_waits_first() => {
+                self.send_queue.push_probe_first();
             }
-            Probe::Last if !self.send_queue.last().is_some_and(is_online_line) => {
-                let line = self.version_notice.online_line();
-                self.send_queue.push_probe(line);
-            }
+            Probe::Last if !self.send_queue.probe_waits_last() => self.send_queue.push_probe(),
             Probe::First | Probe::Last => {}
         }
     }

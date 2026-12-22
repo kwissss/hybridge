@@ -52,10 +52,6 @@ impl GameLine {
         chat_text(text, filtered_words).len()
     }
 
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-
     // The text after the start that the line was made with, as the game gets it.
     pub fn text_after(&self, start: &str) -> &str {
         &self.0[start.len() + 1..]

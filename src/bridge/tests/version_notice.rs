@@ -261,3 +261,83 @@ fn no_second_online_line_waits_behind_the_line_with_the_version() {
     assert_eq!(version_saves(&actions), [&saved("0.1.4")]);
     assert_eq!(shown(actions), [UPDATE_LINE]);
 }
+
+// A Discord member's display name starts their line in the game. It waits first when the account
+// joins a guild.
+#[test]
+fn a_members_line_that_waits_first_does_not_replace_the_online_line() {
+    let (mut core, now) = ready_core();
+    let events = vec![
+        (0, discord("Alice", "hi")),
+        (0, discord("Bridge is online.", "hi")),
+        (0, echo("Alice: hi")),
+        (0, line(ACCOUNT_JOINED)),
+        (1, Event::Tick),
+        (2, Event::Tick),
+        (2, echo("Bridge is online.")),
+        (3, Event::Tick),
+    ];
+    assert_eq!(
+        shown(over_time(&mut core, now, events)),
+        ["gc Alice: hi", PLAIN_LINE, "gc Bridge is online.: hi"]
+    );
+}
+
+// The line waits last when the check whether a muted account can speak again is due.
+#[test]
+fn a_members_line_that_waits_last_does_not_replace_the_speak_check() {
+    let mut core = core_after(Some("0.1.4"), "0.1.4");
+    let mut events = vec![
+        (0, Event::Connected(Side::Minecraft)),
+        (1, Event::Tick),
+        (1, line(MUTED)),
+        (2, Event::Tick),
+        (300, discord_with_id(1, "hi")),
+        (300, discord("Bridge is online.", "hi")),
+    ];
+    events.extend((301..310).map(|second| (second, Event::Tick)));
+    assert_eq!(
+        shown(over_time(&mut core, Instant::now(), events)),
+        [
+            PLAIN_LINE,
+            "gc Alice: hi",
+            "gc Bridge is online.: hi",
+            PLAIN_LINE
+        ]
+    );
+}
+
+#[test]
+fn a_reconnect_before_the_online_line_goes_out_still_names_the_version_once() {
+    let cases = [
+        ("login", vec![]),
+        // The member list read waits ahead of the online line.
+        ("join", vec![(0, you_joined())]),
+    ];
+    for (name, before_the_drop) in cases {
+        let mut core = core_after(Some("0.1.3"), "0.1.4");
+        let mut events = vec![(0, Event::Connected(Side::Minecraft))];
+        events.extend(before_the_drop);
+        events.push((0, Event::Disconnected(Side::Minecraft)));
+        events.push((10, Event::Connected(Side::Minecraft)));
+        events.extend((11..30).map(|second| (second, Event::Tick)));
+        let actions = over_time(&mut core, Instant::now(), events);
+        assert_eq!(version_saves(&actions), [&saved("0.1.4")], "{name}");
+        assert_eq!(shown(actions), [UPDATE_LINE], "{name}");
+    }
+}
+
+#[test]
+fn a_line_with_the_version_that_hypixel_refuses_for_speed_goes_again_without_it() {
+    let mut core = core_after(Some("0.1.3"), "0.1.4");
+    let events = vec![
+        (0, Event::Connected(Side::Minecraft)),
+        (1, Event::Tick),
+        (1, line(TOO_FAST)),
+        (2, Event::Tick),
+    ];
+    assert_eq!(
+        shown(over_time(&mut core, Instant::now(), events)),
+        [UPDATE_LINE, PLAIN_LINE]
+    );
+}
