@@ -60,6 +60,7 @@ mod joining;
 mod joining_page;
 mod kept;
 mod last_seen;
+mod left_server;
 mod limits;
 mod line_kinds;
 mod link_codes;
@@ -185,9 +186,9 @@ use discord_access::DiscordAccess;
 pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ChatText, DiscordMessage,
-    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberRoles, MemberSearch,
-    MentionNames, NamedMember, NicknameRead, PanelResponse, PostedEmbed, Press, PressKind, Relayed,
-    Reply, Response, Side, SlashCommand, SyncOutcome,
+    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
+    NamedMember, NicknameRead, PanelResponse, PostedEmbed, Press, PressKind, Relayed, Reply,
+    Response, Side, SlashCommand, SyncOutcome,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
@@ -378,6 +379,7 @@ impl Core {
             announced_version,
             been_in_guild,
             bridge_server,
+            left_server,
             recommended_pressed,
             mark_art,
             head_art,
@@ -397,6 +399,7 @@ impl Core {
             // The variable's server leaves the kept one as it is.
             discord_access: DiscordAccess::new(
                 bridge_server.filter(|_| settings.server().is_none()),
+                left_server,
             ),
             last_seen: LastSeen::new(last_seen, downtimes),
             directory: Directory::new(player_names),

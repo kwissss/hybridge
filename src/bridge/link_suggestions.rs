@@ -14,7 +14,7 @@ const FRESH: Duration = Duration::from_secs(3600);
 pub enum ServerMemberRead {
     // Every member of the Discord server but the bots.
     Members(Vec<ServerMember>),
-    // Discord refused the read, because the bot lacks the Server Members intent.
+    // The bot lacks the Server Members intent, so Discord was not asked for the members.
     NoIntent,
     // Discord did not answer, so the read says nothing about the members.
     Failed,

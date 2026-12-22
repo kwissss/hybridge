@@ -53,6 +53,9 @@ pub enum Event {
     },
     // The bot is no longer in this Discord server, and not because of an outage there.
     RemovedFromServer(NonZeroU64),
+    // Every Discord server that the bot is in, also one with an outage, sent before each new
+    // connection.
+    Servers(Vec<NonZeroU64>),
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
@@ -68,11 +71,6 @@ pub enum Event {
     MemberFound {
         username: String,
         search: MemberSearch,
-    },
-    // The answer to a read of the roles that this Discord member has now.
-    MemberRoles {
-        member: NonZeroU64,
-        roles: MemberRoles,
     },
     // Discord refused to change this member's nickname, as it does for the server owner and
     // for a member whose highest role is above the bot's.
@@ -149,17 +147,10 @@ pub enum SyncOutcome {
     // Discord refused the nickname, as it does for the server owner and for a member whose
     // highest role is above the bot's.
     NicknameRefused,
-    // The member has a role in `roles_out_of_reach`, so the sync left the nickname as it is.
+    // The member has a role in `roles_keeping_name`, so the sync left the nickname as it is.
     NameKept,
     NotOnServer,
     // Discord refused or failed a role or the nickname for another reason.
-    Failed,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum MemberRoles {
-    Roles(Vec<NonZeroU64>),
-    // Discord did not answer, so the read says nothing about the roles.
     Failed,
 }
 
@@ -416,41 +407,36 @@ pub enum Action {
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
     },
-    // Looks for the Discord member with this username. The guild channel finds the server.
+    // Looks for the Discord member with this username on the bridge's Discord server.
     FindMember {
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         username: String,
     },
     // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
-    // unless the member has a role in `roles_out_of_reach`. The guild channel finds the Discord server.
+    // unless the member has a role in `roles_keeping_name` after the role changes. Those are the
+    // roles at or above the bot's highest role, whose holders Discord refuses to rename, and the
+    // nickname exempt roles.
     // In a sync run, Event::MemberSynced answers. Discord's audit log shows `reason` beside
     // each change.
     SyncRoles {
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         member: NonZeroU64,
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
-        roles_out_of_reach: Vec<NonZeroU64>,
+        roles_keeping_name: Vec<NonZeroU64>,
         in_run: bool,
         reason: String,
     },
     // Reads the names and roles of these members on the Discord server, after the role syncs
-    // before it. Event::Nicknames answers. The guild channel finds the Discord server.
+    // before it. Event::Nicknames answers.
     ReadNicknames {
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         members: Vec<NonZeroU64>,
     },
-    // Reads every member of the Discord server. Event::ServerMembers answers. The guild channel
-    // finds the Discord server.
+    // Reads every member of the bridge's Discord server. Event::ServerMembers answers.
     ReadServerMembers {
-        channel: Option<NonZeroU64>,
-    },
-    // Reads the roles that a member has now, after the role syncs before it. Event::MemberRoles
-    // answers. The guild channel finds the Discord server.
-    ReadMemberRoles {
-        channel: Option<NonZeroU64>,
-        member: NonZeroU64,
+        server: Option<NonZeroU64>,
     },
     // A post whose message ID the core needs. Event::Posted gives it back with the same tag.
     Post {

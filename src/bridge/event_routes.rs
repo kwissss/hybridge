@@ -68,7 +68,8 @@ impl Core {
             }
             Event::Press(press) => self.pressed(press, now),
             Event::BotAccess { server, access } => self.bot_access(server, access, now),
-            Event::RemovedFromServer(server) => self.removed_from_server(server, now),
+            Event::RemovedFromServer(server) => self.removed_from_server(server),
+            Event::Servers(servers) => self.servers_listed(&servers),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups() => {
                 let outcomes = self.lookups.check_key();
@@ -127,7 +128,6 @@ impl Core {
                 refused,
                 reply,
             } => self.link_notice_failed(link, refused, reply, now),
-            Event::MemberRoles { member, roles } => self.member_roles_read(member, roles),
             Event::NicknameRefused(member) => {
                 self.nickname_refused(member);
                 vec![]

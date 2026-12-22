@@ -50,7 +50,6 @@ impl Action {
             | Action::LinkNotice { .. }
             | Action::FindMember { .. }
             | Action::SyncRoles { .. }
-            | Action::ReadMemberRoles { .. }
             | Action::ReadNicknames { .. }
             | Action::ReadServerMembers { .. }
             | Action::UploadHeadEmoji { .. }
@@ -71,6 +70,56 @@ impl Action {
             | Action::Stop(_)
             | Action::Logout
             | Action::Fetch(_) => None,
+        }
+    }
+
+    // Whether Discord refuses the action after the bot was removed from the bridge's server. A DM
+    // needs the server too, because most members share no other server with the bot. A
+    // removal ends the tokens of the interactions there, so Discord refuses the edit of a panel. An
+    // answer can belong to a DM or another server. Every action answers here, so a new one says
+    // which it is.
+    pub(super) fn needs_server(&self) -> bool {
+        match self {
+            Action::PostChat(_)
+            | Action::PostCard { .. }
+            | Action::Post { .. }
+            | Action::PrepareWebhook(_)
+            | Action::Reply { .. }
+            | Action::AddReaction { .. }
+            | Action::LinkNotice { .. }
+            | Action::DirectMessage { .. }
+            | Action::EditMessage { .. }
+            | Action::DeleteMessage { .. }
+            | Action::FindMember { .. }
+            | Action::SyncRoles { .. }
+            | Action::ReadNicknames { .. }
+            | Action::ReadServerMembers { .. }
+            | Action::EditPanel { .. } => true,
+            // Without a channel, it goes to the log only.
+            Action::Alert { channel, .. } | Action::Audit { channel, .. } => channel.is_some(),
+            // It names its own server, and `place_commands` picks only servers that the bot is in.
+            Action::SetCommands { .. }
+            | Action::SetReadiness(_)
+            | Action::SendInGame(_)
+            | Action::Save(_)
+            | Action::UploadHeadEmoji { .. }
+            | Action::DeleteEmoji { .. }
+            | Action::UploadMark { .. }
+            | Action::SetAccountState(_)
+            | Action::RelayedToGame(_)
+            | Action::MessageLost(_)
+            | Action::LogUnhandled { .. }
+            | Action::LogCutList(_)
+            | Action::Respond { .. }
+            | Action::EditResponse { .. }
+            | Action::PanelRespond { .. }
+            | Action::SaveSetting(_)
+            | Action::ForgetSettings(_)
+            | Action::RecordChange(_)
+            | Action::ReconnectMinecraft
+            | Action::Stop(_)
+            | Action::Logout
+            | Action::Fetch(_) => false,
         }
     }
 

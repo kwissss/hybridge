@@ -2,10 +2,11 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use twilight_http::Client;
+use twilight_model::oauth::ApplicationFlags;
 
 use super::avatar;
-use super::http::{send, status};
-use super::role_sync::{CallError, ServerCache};
+use super::http::send;
+use super::role_sync::{CallError, known_server};
 use crate::bridge::{MemberSearch, ServerMember, ServerMemberRead};
 use crate::telemetry;
 
@@ -19,20 +20,16 @@ const PAGE: u16 = 1000;
 // Finds Discord members by username, for auto-links, and lists them for Link members.
 pub struct MemberFinder {
     client: Arc<Client>,
-    servers: ServerCache,
 }
 
 impl MemberFinder {
     pub fn new(client: Arc<Client>) -> Self {
-        Self {
-            client,
-            servers: ServerCache::default(),
-        }
+        Self { client }
     }
 
-    pub async fn find(&self, channel: Option<NonZeroU64>, username: &str) -> MemberSearch {
+    pub async fn find(&self, server: Option<NonZeroU64>, username: &str) -> MemberSearch {
         let members = async {
-            let server = self.servers.of(&self.client, channel).await?;
+            let server = known_server(server)?;
             send(
                 &self.client,
                 self.client
@@ -60,52 +57,79 @@ impl MemberFinder {
             })
     }
 
+    // Reads the flags each time, so that an intent turned on while the bridge runs counts. On
+    // 2026-12-22, a bot with the intent had GATEWAY_GUILD_MEMBERS_LIMITED, and a bot without it
+    // had neither flag.
+    pub async fn read_all(&self, server: Option<NonZeroU64>) -> ServerMemberRead {
+        match before_list(self.flags().await) {
+            Some(read) => read,
+            None => from_list(self.list(server).await),
+        }
+    }
+
+    async fn flags(&self) -> Result<ApplicationFlags, CallError> {
+        let response = send(&self.client, self.client.current_user_application()).await?;
+        let flags = response.model().await?.flags;
+        flags.ok_or_else(|| "Discord sent no flags".into())
+    }
+
     // Discord lists the members by ID, a page at a time, and only for a bot with the Server
     // Members intent.
-    pub async fn read_all(&self, channel: Option<NonZeroU64>) -> ServerMemberRead {
-        let read =
-            async {
-                let server = self.servers.of(&self.client, channel).await?;
-                let mut found = Vec::new();
-                let mut after = None;
-                loop {
-                    let mut request = self.client.guild_members(server).limit(PAGE);
-                    if let Some(after) = after {
-                        request = request.after(after);
-                    }
-                    let page = match send(&self.client, request).await {
-                        Err(err) if status(&err) == Some(403) => {
-                            return Ok(None);
-                        }
-                        response => response?.models().await?,
-                    };
-                    let full = page.len() == usize::from(PAGE);
-                    after = page.last().map(|member| member.user.id);
-                    found.extend(page.into_iter().filter(|member| !member.user.bot).map(
-                        |member| ServerMember {
-                            discord: member.user.id.into_nonzero(),
-                            avatar: avatar(&member.user),
-                            username: member.user.name,
-                            display_name: member.user.global_name,
-                            nickname: member.nick,
-                        },
-                    ));
-                    if !full {
-                        return Ok::<_, CallError>(Some(found));
-                    }
-                }
+    async fn list(&self, server: Option<NonZeroU64>) -> Result<Vec<ServerMember>, CallError> {
+        let server = known_server(server)?;
+        let mut found = Vec::new();
+        let mut after = None;
+        loop {
+            let mut request = self.client.guild_members(server).limit(PAGE);
+            if let Some(after) = after {
+                request = request.after(after);
             }
-            .await;
-        match read {
-            Ok(Some(found)) => ServerMemberRead::Members(found),
-            Ok(None) => {
-                tracing::warn!("cannot list the Discord members without the Server Members intent");
-                ServerMemberRead::NoIntent
+            let page = send(&self.client, request).await?.models().await?;
+            let full = page.len() == usize::from(PAGE);
+            after = page.last().map(|member| member.user.id);
+            found.extend(
+                page.into_iter()
+                    .filter(|member| !member.user.bot)
+                    .map(|member| ServerMember {
+                        discord: member.user.id.into_nonzero(),
+                        avatar: avatar(&member.user),
+                        username: member.user.name,
+                        display_name: member.user.global_name,
+                        nickname: member.nick,
+                    }),
+            );
+            if !full {
+                return Ok(found);
             }
-            Err(err) => {
-                telemetry::warn_failed!(err, "cannot list the Discord members");
-                ServerMemberRead::Failed
-            }
+        }
+    }
+}
+
+// The answer when the application's flags rule out the member list, which Discord would refuse
+// without the intent.
+pub(super) fn before_list(flags: Result<ApplicationFlags, CallError>) -> Option<ServerMemberRead> {
+    let intent =
+        ApplicationFlags::GATEWAY_GUILD_MEMBERS | ApplicationFlags::GATEWAY_GUILD_MEMBERS_LIMITED;
+    match flags {
+        Ok(flags) if flags.intersects(intent) => None,
+        Ok(_) => {
+            tracing::warn!("cannot list the Discord members without the Server Members intent");
+            Some(ServerMemberRead::NoIntent)
+        }
+        Err(err) => {
+            telemetry::warn_failed!(err, "cannot read the Discord application's flags");
+            Some(ServerMemberRead::Failed)
+        }
+    }
+}
+
+// Only a bot with the intent gets here, so a refused list says nothing about the intent.
+pub(super) fn from_list(list: Result<Vec<ServerMember>, CallError>) -> ServerMemberRead {
+    match list {
+        Ok(found) => ServerMemberRead::Members(found),
+        Err(err) => {
+            telemetry::warn_failed!(err, "cannot list the Discord members");
+            ServerMemberRead::Failed
         }
     }
 }

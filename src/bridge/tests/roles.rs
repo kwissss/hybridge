@@ -31,12 +31,12 @@ pub(super) fn synced_settings() -> (Settings, Kept) {
 
 pub(super) fn sync(add: &[u64], remove: &[u64], reason: &str) -> Action {
     Action::SyncRoles {
-        channel: Some(GUILD_CHANNEL),
+        server: Some(SERVER),
         member: role(7),
         add: add.iter().map(|&id| role(id)).collect(),
         remove: remove.iter().map(|&id| role(id)).collect(),
         nickname: Some("Steve".into()),
-        roles_out_of_reach: Vec::new(),
+        roles_keeping_name: Vec::new(),
         in_run: false,
         reason: reason.into(),
     }
@@ -148,12 +148,12 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
     let actions = core.handle(super::auto_links::mojang("Alex"), now);
     assert!(
         actions.contains(&Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: role(8),
             add: [VERIFIED, MEMBER, OFFICER].map(role).to_vec(),
             remove: vec![role(PLAIN)],
             nickname: Some("Alex".into()),
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Alex is Officer in the guild".into(),
         }),
@@ -171,12 +171,12 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     let actions = core.handle(event, now);
     assert!(
         actions.contains(&Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
         }),
@@ -206,12 +206,12 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     let actions = core.handle(super::auto_links::mojang("Alex"), now);
     assert!(
         actions.contains(&Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: role(8),
             add: vec![role(VERIFIED)],
             remove: Vec::new(),
             nickname: Some("Alex".into()),
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Linked to Alex in Minecraft".into(),
         }),
@@ -417,12 +417,12 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
     );
     assert!(
         actions.contains(&Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
             nickname: None,
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
         }),

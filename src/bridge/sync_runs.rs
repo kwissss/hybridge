@@ -220,6 +220,22 @@ impl Core {
         vec![]
     }
 
+    // The answer to a sync in flight can be missing once the bot left the server, so the run ends
+    // without it.
+    pub(super) fn cut_sync_run(&mut self) -> Vec<Action> {
+        let Some(run) = self.role_sync.run.as_mut().filter(|run| run.running()) else {
+            return vec![];
+        };
+        if let Some(member) = run.current.take()
+            && !std::mem::take(&mut run.stale)
+        {
+            run.to_sync.push_front(member);
+        }
+        let mut actions = self.stop_sync_run();
+        actions.extend(self.sync_run_ended());
+        actions
+    }
+
     fn sync_run_ended(&mut self) -> Vec<Action> {
         let Some(run) = &self.role_sync.run else {
             return vec![];
@@ -337,6 +353,12 @@ impl Core {
         (self.role_sync.run.as_ref())
             .filter(|run| run.running())
             .map_or(&[], |run| run.dropped.as_slice())
+    }
+
+    // The preview left out the members with an exempt role, so its renames check none again.
+    pub(super) fn renames_from_preview(&self, member: NonZeroU64) -> bool {
+        (self.role_sync.run.as_ref())
+            .is_some_and(|run| run.kind == RunKind::Nicknames && run.current == Some(member))
     }
 
     pub(super) fn sync_running(&self) -> bool {

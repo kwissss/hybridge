@@ -24,6 +24,7 @@ mod emoji_art;
 mod guild_experience;
 mod inactivity;
 mod join_dates;
+mod left_server;
 mod limits;
 mod links;
 mod microsoft_token;
@@ -175,6 +176,8 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE head_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL, checked INTEGER NOT NULL) STRICT;
 ", "
     CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
+", "
+    CREATE TABLE left_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT;
 "];
 
 #[derive(Clone)]
@@ -275,6 +278,7 @@ impl Store {
             announced_version: self.announced_version()?,
             been_in_guild: self.been_in_guild()?,
             bridge_server: self.bridge_server()?,
+            left_server: self.left_server()?,
             recommended_pressed: self.recommended_pressed()?,
             mark_art: self.mark_art()?,
             head_art: self.head_art()?,
@@ -312,6 +316,7 @@ impl Store {
             Part::AnnouncedVersion(version) => self.save_announced_version(version.as_deref()),
             Part::BeenInGuild(been) => self.save_been_in_guild(*been),
             Part::BridgeServer(server) => self.save_bridge_server(*server),
+            Part::LeftServer(server) => self.save_left_server(*server),
             Part::RecommendedPressed(items) => self.save_recommended_pressed(items),
             Part::MarkArt(marks) => self.save_mark_art(marks),
             Part::HeadArt(heads) => self.save_head_art(heads),

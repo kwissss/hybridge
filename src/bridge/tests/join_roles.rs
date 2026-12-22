@@ -173,24 +173,24 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
         syncs,
         [
             Action::SyncRoles {
-                channel: Some(GUILD_CHANNEL),
+                server: Some(SERVER),
                 member: role(7),
                 add: Vec::new(),
                 remove: [VERIFIED, MEMBER, OFFICER, PLAIN, EVENTS, JOIN]
                     .map(role)
                     .to_vec(),
                 nickname: None,
-                roles_out_of_reach: Vec::new(),
+                roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Unlinked from Steve".into(),
             },
             Action::SyncRoles {
-                channel: Some(GUILD_CHANNEL),
+                server: Some(SERVER),
                 member: role(8),
                 add: [VERIFIED, MEMBER, OFFICER, EVENTS, JOIN].map(role).to_vec(),
                 remove: vec![role(PLAIN)],
                 nickname: Some("Steve".into()),
-                roles_out_of_reach: Vec::new(),
+                roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Steve is Officer in the guild".into(),
             },
@@ -209,14 +209,14 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
     let actions = core.handle(unlink, now);
     assert!(
         actions.contains(&Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: None,
             member: role(7),
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN, EVENTS, JOIN]
                 .map(role)
                 .to_vec(),
             nickname: None,
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
         }),
@@ -270,14 +270,14 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
     assert_eq!(
         syncs,
         [&Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
             remove: [VERIFIED, MEMBER, OFFICER, PLAIN, EVENTS, JOIN]
                 .map(role)
                 .to_vec(),
             nickname: None,
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
         }]

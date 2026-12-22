@@ -238,26 +238,39 @@ fn pinned_core() -> Core {
 }
 
 #[test]
-fn removal_from_the_bridge_server_forgets_the_server() {
+fn removal_from_the_bridge_server_keeps_its_settings_until_config_on_another_server() {
     let mut core = pinned_core();
     let now = Instant::now();
     core.handle(manager_on(SERVER, "t1"), now);
     let actions = core.handle(Event::RemovedFromServer(SERVER), now);
+    // Discord refuses an edit of the panel that was open there.
+    assert_eq!(actions, [Action::Save(Part::LeftServer(Some(SERVER)))]);
+    // A member who cannot open the panel there changes nothing.
+    let by_member = match manager_on(OTHER_SERVER, "t2") {
+        Event::SlashCommand(command) => Event::SlashCommand(SlashCommand {
+            manager: false,
+            ..command
+        }),
+        event => event,
+    };
     assert_eq!(
-        actions,
+        core.handle(by_member, now),
+        panel_refusal("t2", "Only officers can use this page.")
+    );
+    let next = core.handle(manager_on(OTHER_SERVER, "t3"), now);
+    assert!(
+        matches!(next.first(), Some(Action::PanelRespond { .. })),
+        "{next:?}"
+    );
+    assert_eq!(
+        next[1..],
         [
-            Action::Save(Part::BridgeServer(None)),
+            Action::Save(Part::LeftServer(None)),
             Action::ForgetSettings(SERVER_SETTINGS.to_vec()),
             Action::Save(Part::RolePermissions(Vec::new())),
             Action::Save(Part::GivenJoinRoles(Vec::new())),
             Action::Save(Part::Waitlist(WaitlistState::default())),
-            Action::EditPanel {
-                interaction: Interaction {
-                    id: NonZeroU64::new(super::panel::PANEL).unwrap(),
-                    token: "t1".into(),
-                },
-                panel: panel_view::closed(&[]),
-            },
+            Action::Save(Part::BridgeServer(Some(OTHER_SERVER))),
         ]
     );
     // The officer channel from a variable stays, and the guild channel is gone.
@@ -269,10 +282,9 @@ fn removal_from_the_bridge_server_forgets_the_server() {
         relay(&mut core, line("Guild > [VIP] Steve [Member]: hi")),
         []
     );
-    let next = core.handle(manager_on(OTHER_SERVER, "t2"), now);
     assert_eq!(
-        pins(&next),
-        [&Action::Save(Part::BridgeServer(Some(OTHER_SERVER)))]
+        without_saves(core.handle(manager_on(SERVER, "t4"), now)),
+        panel_refusal("t4", OTHER_SERVER_TEXT)
     );
 }
 

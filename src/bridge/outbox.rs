@@ -12,12 +12,14 @@ impl Core {
         stopping: bool,
         now: Instant,
     ) -> Vec<Action> {
+        // First, because a job for a server that the bot left would take a place in the queue.
+        let actions = self.without_left_server(actions, now);
         // Before the role sync queue, because only an answer of the role worker frees a place
         // there, so a job that takes a place and does not go would hold it until a restart.
         let actions = self.within_reach(actions);
         let mut actions = self.role_queue.admit(actions);
         actions.extend(self.released_role_jobs());
-        // After the role sync queue, because the guild channel can change while a job waits.
+        // After the role sync queue, because the bridge's server can change while a job waits.
         // Before the held posts, because an alert or an audit entry that waits for a head needs
         // its channel to keep its order there, and an audit entry shows the time of its event.
         self.address(&mut actions, now);
@@ -25,7 +27,9 @@ impl Core {
         self.end_groups_before_posts(&actions);
         let actions = self.hold_posts(actions, stopping, now);
         // After the held posts, because the bot's access can change while a post waits.
-        let mut actions = self.within_access(actions);
+        let actions = self.within_access(actions);
+        // Again, because the bot can be removed while a post waits.
+        let mut actions = self.without_left_server(actions, now);
         // Last, so it reads the answers that leave.
         routes::answer_unanswered(&mut actions, pressed);
         actions
@@ -40,6 +44,9 @@ impl Core {
         while let Some(job) = self.role_queue.next_waiting() {
             kept |= self.keep_removals(&job);
             forgot |= self.forget_lost_join_roles(&job);
+            if self.server_left() {
+                continue;
+            }
             if let Some(job) = self.within_reach(vec![job]).pop() {
                 self.role_queue.job_sent();
                 released.push(job);
@@ -55,8 +62,8 @@ impl Core {
         released
     }
 
-    // The core knows the channels, so it addresses what the adapter posts for it, and it
-    // stamps the time on the footer of each audit entry.
+    // The core knows the channels and the server, so it addresses what the adapter does for it,
+    // and it stamps the time on the footer of each audit entry.
     fn address(&self, actions: &mut [Action], now: Instant) {
         for action in actions {
             match action {
@@ -70,14 +77,11 @@ impl Core {
                     }
                     card.stamp(self.wall_time(now));
                 }
-                Action::SyncRoles { channel, .. }
-                | Action::ReadMemberRoles { channel, .. }
-                | Action::ReadNicknames { channel, .. }
-                | Action::ReadServerMembers { channel }
-                | Action::FindMember { channel, .. } => {
-                    // Discord refuses to show a deleted channel, so the adapter gets none.
-                    let guild = self.settings.guild_channel();
-                    *channel = guild.filter(|&guild| !self.access().deleted(guild));
+                Action::SyncRoles { server, .. }
+                | Action::ReadNicknames { server, .. }
+                | Action::ReadServerMembers { server }
+                | Action::FindMember { server, .. } => {
+                    *server = self.bridge_server();
                 }
                 _ => {}
             }

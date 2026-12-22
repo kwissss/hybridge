@@ -94,6 +94,9 @@ pub async fn run_gateway(
             Ok(GatewayEvent::Ready(ready)) => {
                 own_id = Some(ready.user.id);
                 application.seed(ready.application.id);
+                panel::forget_missing_servers(&cache, &ready);
+                let servers = ready.guilds.iter().map(|guild| guild.id.into_nonzero());
+                let _ = priority.send(Event::Servers(servers.collect()));
                 let _ = priority.send(Event::Connected(Side::Discord));
                 continue;
             }
@@ -112,7 +115,7 @@ pub async fn run_gateway(
                     continue;
                 };
                 if let Some(access) = panel::access_event(&interaction, &cache, own_id) {
-                    forward(&events, access, &instruments);
+                    let _ = priority.send(access);
                 }
                 Event::SlashCommand(command)
             }
@@ -142,7 +145,7 @@ pub async fn run_gateway(
                     continue;
                 };
                 if let Some(access) = panel::access_event(&interaction, &cache, own_id) {
-                    forward(&events, access, &instruments);
+                    let _ = priority.send(access);
                 }
                 Event::Press(press)
             }
@@ -471,6 +474,8 @@ fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> D
 
 #[cfg(test)]
 mod interaction_tests;
+#[cfg(test)]
+mod members_tests;
 #[cfg(test)]
 mod message_tests;
 #[cfg(test)]

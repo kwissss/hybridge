@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use super::http::{send, status};
-use crate::bridge::{Event, MemberRoles, NamedMember, NicknameRead, ROLE_QUEUE, SyncOutcome};
+use crate::bridge::{Event, NamedMember, NicknameRead, ROLE_QUEUE, SyncOutcome};
 use crate::telemetry::{self, Linked, Traced};
-use tokio::sync::{Mutex, mpsc};
+use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::{Instrument, info};
 use twilight_http::Client;
@@ -17,22 +17,18 @@ use twilight_model::id::marker::GuildMarker;
 // Gives and takes the Discord roles and nicknames that follow the links.
 pub struct RoleSyncer {
     client: Arc<Client>,
-    servers: ServerCache,
 }
 
 impl RoleSyncer {
     pub fn new(client: Arc<Client>) -> Self {
-        Self {
-            client,
-            servers: ServerCache::default(),
-        }
+        Self { client }
     }
 
     // A role the bot may not give only fails that one call. A member who left fails them all.
     // One read of the member leaves out the calls that would change nothing.
     pub async fn sync(
         &self,
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         member: NonZeroU64,
         add: &[NonZeroU64],
         remove: &[NonZeroU64],
@@ -42,7 +38,7 @@ impl RoleSyncer {
         if add.is_empty() && remove.is_empty() && rename.is_none() {
             return SyncOutcome::Done;
         }
-        let server = match self.servers.of(&self.client, channel).await {
+        let server = match known_server(server) {
             Ok(server) => server,
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot find the Discord server for the role sync");
@@ -67,7 +63,7 @@ impl RoleSyncer {
             add,
             remove,
             nickname,
-            name_kept,
+            mut name_kept,
         } = changes(&roles, found.nick.as_deref(), add, remove, rename);
         let mut outcome = SyncOutcome::Done;
         for role in add {
@@ -99,6 +95,8 @@ impl RoleSyncer {
                     return SyncOutcome::NotOnServer;
                 }
                 telemetry::warn_failed!(err, %role, "cannot take a synced role");
+                // The member still has the role, so it still keeps their name.
+                name_kept |= rename.is_some_and(|(_, keeping)| keeping.contains(&role));
                 outcome = SyncOutcome::Failed;
             }
         }
@@ -134,41 +132,17 @@ impl RoleSyncer {
         }
         outcome
     }
-
-    pub async fn read_roles(&self, channel: Option<NonZeroU64>, member: NonZeroU64) -> MemberRoles {
-        let read = async {
-            let server = self.servers.of(&self.client, channel).await?;
-            send(
-                &self.client,
-                self.client.guild_member(server, Id::from(member)),
-            )
-            .await?
-            .model()
-            .await
-            .map_err(CallError::from)
-        }
-        .await;
-        match read {
-            Ok(found) => {
-                MemberRoles::Roles(found.roles.into_iter().map(Id::into_nonzero).collect())
-            }
-            Err(err) => {
-                telemetry::warn_failed!(err, "cannot read the roles of a linked member");
-                MemberRoles::Failed
-            }
-        }
-    }
 }
 
 impl RoleSyncer {
     // A member who is not on the server is left out.
     pub async fn read_nicknames(
         &self,
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         members: &[NonZeroU64],
     ) -> NicknameRead {
         let read = async {
-            let server = self.servers.of(&self.client, channel).await?;
+            let server = known_server(server)?;
             let mut found = Vec::new();
             for &member in members {
                 let response = match send(
@@ -204,8 +178,8 @@ impl RoleSyncer {
 }
 
 // The calls that a sync needs for a member who has these roles and this nickname. A rename
-// comes with the roles that keep the member's name, because Discord refuses to rename a member
-// with one of them. `name_kept` says that the sync skips the rename for that reason.
+// comes with the roles that keep the member's name, and a member who has one of them after the
+// role changes is not renamed. `name_kept` says that the sync skips the rename for that reason.
 #[derive(Debug, Default, PartialEq)]
 pub struct Changes<'a> {
     pub add: Vec<NonZeroU64>,
@@ -225,8 +199,10 @@ pub fn changes<'a>(
         .map(|(nickname, _)| nickname)
         .filter(|&wanted| nick != Some(wanted));
     let name_kept = nickname.is_some()
-        && rename.is_some_and(|(_, roles_out_of_reach)| {
-            roles.iter().any(|role| roles_out_of_reach.contains(role))
+        && rename.is_some_and(|(_, keeping)| {
+            (roles.iter().filter(|role| !remove.contains(role)))
+                .chain(add)
+                .any(|role| keeping.contains(role))
         });
     Changes {
         add: (add.iter().copied())
@@ -258,51 +234,26 @@ fn not_on_server(err: &Error) -> bool {
 
 pub type CallError = Box<dyn std::error::Error + Send + Sync>;
 
-// The server of the guild channel, which calls about members need. An admin can move the
-// guild channel in /config, so the cache holds the channel that it is for.
-#[derive(Default)]
-pub struct ServerCache(Mutex<Option<(NonZeroU64, Id<GuildMarker>)>>);
-
-impl ServerCache {
-    pub async fn of(
-        &self,
-        client: &Client,
-        channel: Option<NonZeroU64>,
-    ) -> Result<Id<GuildMarker>, CallError> {
-        let channel = channel.ok_or("no guild channel is set")?;
-        let mut cached = self.0.lock().await;
-        if let Some((known, server)) = *cached
-            && known == channel
-        {
-            return Ok(server);
-        }
-        let found = send(client, client.channel(Id::from(channel)))
-            .await?
-            .model()
-            .await?;
-        let server = found.guild_id.ok_or("the guild channel is in no server")?;
-        *cached = Some((channel, server));
-        Ok(server)
-    }
+// The core names no server before it knows the bridge's server.
+pub fn known_server(server: Option<NonZeroU64>) -> Result<Id<GuildMarker>, CallError> {
+    server
+        .map(Id::from)
+        .ok_or_else(|| "the bridge's Discord server is not known yet".into())
 }
 
 pub enum RoleJob {
     Sync {
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         member: NonZeroU64,
         add: Vec<NonZeroU64>,
         remove: Vec<NonZeroU64>,
         nickname: Option<String>,
-        roles_out_of_reach: Vec<NonZeroU64>,
+        roles_keeping_name: Vec<NonZeroU64>,
         in_run: bool,
         reason: String,
     },
-    ReadRoles {
-        channel: Option<NonZeroU64>,
-        member: NonZeroU64,
-    },
     ReadNicknames {
-        channel: Option<NonZeroU64>,
+        server: Option<NonZeroU64>,
         members: Vec<NonZeroU64>,
     },
 }
@@ -320,10 +271,6 @@ impl RoleJob {
                 outcome: SyncOutcome::Failed,
             }),
             RoleJob::Sync { .. } => None,
-            RoleJob::ReadRoles { member, .. } => Some(Event::MemberRoles {
-                member,
-                roles: MemberRoles::Failed,
-            }),
             RoleJob::ReadNicknames { .. } => Some(Event::Nicknames(NicknameRead::Failed)),
         }
     }
@@ -356,20 +303,20 @@ pub fn spawn(
 async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
     match job {
         RoleJob::Sync {
-            channel,
+            server,
             member,
             add,
             remove,
             nickname,
-            roles_out_of_reach,
+            roles_keeping_name,
             in_run,
             reason,
         } => {
             let rename = nickname
                 .as_deref()
-                .map(|nickname| (nickname, &roles_out_of_reach[..]));
+                .map(|nickname| (nickname, &roles_keeping_name[..]));
             let outcome = syncer
-                .sync(channel, member, &add, &remove, rename, &reason)
+                .sync(server, member, &add, &remove, rename, &reason)
                 .await;
             match (in_run, outcome) {
                 (true, outcome) => Some(Event::MemberSynced { member, outcome }),
@@ -377,12 +324,8 @@ async fn run(syncer: &RoleSyncer, job: RoleJob) -> Option<Event> {
                 (false, _) => None,
             }
         }
-        RoleJob::ReadRoles { channel, member } => {
-            let roles = syncer.read_roles(channel, member).await;
-            Some(Event::MemberRoles { member, roles })
-        }
-        RoleJob::ReadNicknames { channel, members } => Some(Event::Nicknames(
-            syncer.read_nicknames(channel, &members).await,
+        RoleJob::ReadNicknames { server, members } => Some(Event::Nicknames(
+            syncer.read_nicknames(server, &members).await,
         )),
     }
 }

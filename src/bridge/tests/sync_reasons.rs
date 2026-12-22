@@ -71,22 +71,3 @@ fn a_role_that_role_sync_no_longer_manages_leaves_with_its_own_reason() {
     let cleared = core.handle(panel_press("set:discord.verified_role", &[], "b1"), now);
     assert_eq!(reasons(&cleared), ["Role sync no longer manages this role"]);
 }
-
-#[test]
-fn a_rename_after_a_read_of_the_roles_names_the_link() {
-    const EXEMPT: u64 = 38;
-    let (settings, kept) = synced_settings();
-    let (mut core, now) = core_with_bot_access((
-        settings.with_nickname_exempt_roles(vec![role(EXEMPT)]),
-        kept,
-    ));
-    read_members(&mut core, now);
-    let read = core.handle(
-        Event::MemberRoles {
-            member: role(7),
-            roles: MemberRoles::Roles(vec![role(VERIFIED)]),
-        },
-        now,
-    );
-    assert_eq!(reasons(&read), ["Linked to Steve in Minecraft"]);
-}

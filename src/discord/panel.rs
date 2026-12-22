@@ -6,6 +6,7 @@ use twilight_cache_inmemory::{DefaultInMemoryCache, ResourceType};
 use twilight_http::Client;
 use twilight_model::application::interaction::Interaction as DiscordInteraction;
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
+use twilight_model::gateway::payload::incoming::{GuildDelete, Ready};
 use twilight_model::guild::{PartialMember, Permissions};
 use twilight_model::http::interaction::{
     InteractionResponse, InteractionResponseData, InteractionResponseType,
@@ -39,17 +40,37 @@ pub fn manages_server(member: Option<&PartialMember>) -> bool {
 }
 
 // The bot's access in the server of a slash command or a press goes first, so the core's answer,
-// such as a panel's warnings, is current.
+// such as a panel's warnings, is current. After a Ready, the cache keeps a server without its
+// channels until Discord sends them, or during an outage, and an access without the channels
+// would count them all as deleted.
 pub fn access_event(
     interaction: &DiscordInteraction,
     cache: &DefaultInMemoryCache,
     own_id: Option<Id<UserMarker>>,
 ) -> Option<Event> {
     let server = interaction.guild_id?;
+    if cache.guild(server)?.unavailable() == Some(true) {
+        return None;
+    }
     Some(Event::BotAccess {
         server: server.into_nonzero(),
         access: bot_access(server, interaction, cache, own_id),
     })
+}
+
+// A Ready lists every server that the bot is in, and the cache keeps the others. A press from a
+// server that removed the bot while the gateway was down would send its old access.
+pub fn forget_missing_servers(cache: &DefaultInMemoryCache, ready: &Ready) {
+    let missing: Vec<Id<GuildMarker>> = (cache.iter().guilds())
+        .map(|server| *server.key())
+        .filter(|id| !ready.guilds.iter().any(|listed| listed.id == *id))
+        .collect();
+    for id in missing {
+        cache.update(&GuildDelete {
+            id,
+            unavailable: None,
+        });
+    }
 }
 
 fn bot_access(

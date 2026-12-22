@@ -9,27 +9,25 @@ use super::*;
 // The role sync queue between the core and the role worker holds 256 jobs.
 const QUEUE: usize = 256;
 
-fn role_jobs(actions: Vec<Action>) -> Vec<Action> {
+pub(super) fn role_jobs(actions: Vec<Action>) -> Vec<Action> {
     (actions.into_iter())
         .filter(|action| {
             matches!(
                 action,
-                Action::SyncRoles { .. }
-                    | Action::ReadMemberRoles { .. }
-                    | Action::ReadNicknames { .. }
+                Action::SyncRoles { .. } | Action::ReadNicknames { .. }
             )
         })
         .collect()
 }
 
 // The role jobs that leave the core as this many jobs finish.
-fn released(core: &mut Core, done: usize, now: Instant) -> Vec<Action> {
+pub(super) fn released(core: &mut Core, done: usize, now: Instant) -> Vec<Action> {
     (0..done)
         .flat_map(|_| role_jobs(core.handle(Event::RoleJobDone, now)))
         .collect()
 }
 
-fn waiting_removals(actions: Vec<Action>) -> Vec<WaitingRemovals> {
+pub(super) fn waiting_removals(actions: Vec<Action>) -> Vec<WaitingRemovals> {
     (actions.into_iter())
         .filter_map(|action| match action {
             Action::Save(Part::WaitingRoleRemovals(waiting)) => Some(waiting),
@@ -47,7 +45,7 @@ fn member_of(action: &Action) -> u64 {
 
 // 300 linked players outside the guild, with Discord IDs 1001 to 1300, and Steve's link last,
 // so one member list syncs more members than the queue holds.
-fn core_with_many_links(change: impl FnOnce(Settings) -> Settings) -> (Core, Instant) {
+pub(super) fn core_with_many_links(change: impl FnOnce(Settings) -> Settings) -> (Core, Instant) {
     core_with_bot_access({
         let (settings, kept) = synced_settings();
         let mut links: Vec<Link> = (1..=300)
@@ -127,10 +125,9 @@ fn a_waiting_sync_keeps_its_latest_reasons_within_512_characters() {
     assert!(!reason.contains("Rank01"), "{reason}");
 }
 
-// With an exempt role, each sync of a link comes with a read of the member's roles. Steve's
-// rank changes while his sync and read wait add no job.
+// Steve's rank changes while his sync waits add no job.
 #[test]
-fn a_member_waits_with_at_most_one_sync_and_one_read() {
+fn a_member_waits_with_at_most_one_sync() {
     let (mut core, now) =
         core_with_many_links(|settings| settings.with_nickname_exempt_roles(vec![role(EVENTS)]));
     assert_eq!(role_jobs(read_members(&mut core, now)).len(), QUEUE);
@@ -144,14 +141,34 @@ fn a_member_waits_with_at_most_one_sync_and_one_read() {
         }
     }
     let jobs = released(&mut core, 1000, now);
-    // 301 links with 2 jobs each, of which 256 went at once.
-    assert_eq!(jobs.len(), 346);
+    // 301 links with 1 job each, of which 256 went at once.
+    assert_eq!(jobs.len(), 45);
+    assert_eq!(member_of(&jobs[44]), 7);
+}
+
+#[test]
+fn a_waiting_sync_takes_the_exempt_roles_that_an_admin_sets_meanwhile() {
+    let (mut core, now) = core_with_many_links(|settings| settings);
+    read_members(&mut core, now);
+    super::panel::open(&mut core, now);
+    let exempt = EVENTS.to_string();
+    let press = super::panel::panel_press(
+        "set:discord.nickname_exempt_roles",
+        &[exempt.as_str()],
+        "b1",
+    );
+    core.handle(press, now);
+    let jobs = released(&mut core, 45, now);
     assert_eq!(
-        jobs.last(),
-        Some(&Action::ReadMemberRoles {
-            channel: Some(GUILD_CHANNEL),
-            member: role(7),
-        })
+        jobs[44],
+        keeping_name(
+            sync(
+                &[VERIFIED, MEMBER, OFFICER],
+                &[PLAIN],
+                "Steve is Officer in the guild"
+            ),
+            &[EVENTS]
+        )
     );
 }
 
@@ -216,12 +233,12 @@ fn a_waiting_removal_of_an_unlinked_member_waits_for_manage_roles() {
     assert_eq!(
         granted[0],
         Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
             remove: roles,
             nickname: None,
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
         }

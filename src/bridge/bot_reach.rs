@@ -98,7 +98,7 @@ impl BotReach<'_> {
     }
 
     // `roles` are the member's roles from a read, if the caller has one. Without them, the
-    // adapter checks them against `roles_out_of_reach` before the rename.
+    // adapter checks them against `roles_keeping_name` before the rename.
     pub(super) fn can_rename(&self, member: NonZeroU64, roles: Option<&[NonZeroU64]>) -> bool {
         !self.refused.contains(&member)
             && self.bot.is_some_and(|bot| bot.owner != Some(member))
@@ -133,7 +133,7 @@ impl Core {
                     add,
                     remove,
                     nickname,
-                    roles_out_of_reach,
+                    roles_keeping_name,
                     in_run,
                     ..
                 } = &mut action
@@ -145,7 +145,12 @@ impl Core {
                         *nickname = None;
                     }
                     if nickname.is_some() {
-                        *roles_out_of_reach = reach.roles_out_of_reach();
+                        *roles_keeping_name = reach.roles_out_of_reach();
+                        if !(*in_run && self.renames_from_preview(*member)) {
+                            roles_keeping_name.extend(self.settings.nickname_exempt_roles());
+                            roles_keeping_name.sort_unstable();
+                            roles_keeping_name.dedup();
+                        }
                     }
                     let taken = before != (add.len(), remove.len(), nickname.is_some());
                     if taken

@@ -89,3 +89,39 @@ fn a_role_that_keeps_the_name_holds_back_only_the_rename() {
         }
     );
 }
+
+#[test]
+fn a_member_who_gets_an_exempt_role_in_the_sync_keeps_their_nickname() {
+    assert_eq!(
+        changes(
+            &ids(&[31]),
+            Some("Sir Steve"),
+            &ids(&[38]),
+            &[],
+            Some(("Steve", &ids(&[38])))
+        ),
+        Changes {
+            add: ids(&[38]),
+            name_kept: true,
+            ..Changes::default()
+        }
+    );
+}
+
+#[test]
+fn a_member_who_loses_their_exempt_role_in_the_sync_is_renamed() {
+    assert_eq!(
+        changes(
+            &ids(&[31, 38]),
+            Some("Sir Steve"),
+            &[],
+            &ids(&[38]),
+            Some(("Steve", &ids(&[38])))
+        ),
+        Changes {
+            remove: ids(&[38]),
+            nickname: Some("Steve"),
+            ..Changes::default()
+        }
+    );
+}

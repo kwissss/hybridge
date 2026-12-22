@@ -344,7 +344,7 @@ impl Effects {
                 })
                 .await;
             }
-            Action::FindMember { channel, username } => {
+            Action::FindMember { server, username } => {
                 let finder = self.member_finder.clone();
                 self.reply(
                     Event::MemberFound {
@@ -352,44 +352,41 @@ impl Effects {
                         search: MemberSearch::Failed,
                     },
                     async move {
-                        let search = finder.find(channel, &username).await;
+                        let search = finder.find(server, &username).await;
                         Event::MemberFound { username, search }
                     },
                 );
             }
-            Action::ReadServerMembers { channel } => {
+            Action::ReadServerMembers { server } => {
                 let finder = self.member_finder.clone();
                 self.reply(Event::ServerMembers(ServerMemberRead::Failed), async move {
-                    Event::ServerMembers(finder.read_all(channel).await)
+                    Event::ServerMembers(finder.read_all(server).await)
                 });
             }
             Action::SyncRoles {
-                channel,
+                server,
                 member,
                 add,
                 remove,
                 nickname,
-                roles_out_of_reach,
+                roles_keeping_name,
                 in_run,
                 reason,
             } => {
                 let job = RoleJob::Sync {
-                    channel,
+                    server,
                     member,
                     add,
                     remove,
                     nickname,
-                    roles_out_of_reach,
+                    roles_keeping_name,
                     in_run,
                     reason,
                 };
                 self.role_job(job);
             }
-            Action::ReadMemberRoles { channel, member } => {
-                self.role_job(RoleJob::ReadRoles { channel, member });
-            }
-            Action::ReadNicknames { channel, members } => {
-                self.role_job(RoleJob::ReadNicknames { channel, members });
+            Action::ReadNicknames { server, members } => {
+                self.role_job(RoleJob::ReadNicknames { server, members });
             }
             Action::Audit { channel, card } => {
                 info!(text = card.sections.join("\n"), "audit entry");

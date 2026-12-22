@@ -129,12 +129,12 @@ fn removals_before_a_restart(folder: &Folder) -> (Settings, Kept) {
 
 fn alex_unsynced() -> Action {
     Action::SyncRoles {
-        channel: Some(GUILD_CHANNEL),
+        server: Some(SERVER),
         member: NonZeroU64::new(8).unwrap(),
         add: Vec::new(),
         remove: [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec(),
         nickname: None,
-        roles_out_of_reach: Vec::new(),
+        roles_keeping_name: Vec::new(),
         in_run: false,
         reason: "Unlinked from Alex".into(),
     }
@@ -142,12 +142,12 @@ fn alex_unsynced() -> Action {
 
 fn steve_without_verified() -> Action {
     Action::SyncRoles {
-        channel: Some(GUILD_CHANNEL),
+        server: Some(SERVER),
         member: NonZeroU64::new(7).unwrap(),
         add: Vec::new(),
         remove: vec![role(VERIFIED)],
         nickname: Some("Steve".into()),
-        roles_out_of_reach: Vec::new(),
+        roles_keeping_name: Vec::new(),
         in_run: true,
         reason: "Linked to Steve in Minecraft".into(),
     }

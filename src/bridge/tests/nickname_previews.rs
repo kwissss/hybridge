@@ -93,7 +93,7 @@ fn turning_nickname_sync_on_reads_the_nicknames_first_and_saves_nothing() {
     assert!(!saved(&actions), "{actions:?}");
     assert!(
         actions.contains(&Action::ReadNicknames {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             members: (7..=12).map(id).collect(),
         }),
         "{actions:?}"
@@ -138,12 +138,12 @@ fn rename_saves_the_setting_and_renames_one_member_at_a_time() {
     assert_eq!(
         syncs,
         [&Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: id(7),
             add: Vec::new(),
             remove: Vec::new(),
             nickname: Some("Steve".into()),
-            roles_out_of_reach: vec![id(ABOVE_BOT)],
+            roles_keeping_name: vec![id(ABOVE_BOT)],
             in_run: true,
             reason: "Linked to Steve in Minecraft".into(),
         }]

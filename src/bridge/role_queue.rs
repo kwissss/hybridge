@@ -10,8 +10,8 @@ use super::{Action, Core, PlayerUuid, sync_reasons};
 pub const ROLE_QUEUE: usize = 256;
 
 // The role jobs that wait in the core for room in the role sync queue, oldest first, and how
-// many jobs the queue holds or runs. A member has at most one waiting sync and one waiting read,
-// so the jobs that wait stay bounded by the links.
+// many jobs the queue holds or runs. A member has at most one waiting sync, and at
+// most one read of the nicknames waits, so the jobs that wait stay bounded by the links.
 #[derive(Default)]
 pub(super) struct RoleQueue {
     waiting: VecDeque<Action>,
@@ -92,12 +92,12 @@ impl RoleQueue {
     fn wait(&mut self, job: Action) {
         match job {
             Action::SyncRoles {
-                channel,
+                server,
                 member,
                 add,
                 remove,
                 nickname,
-                roles_out_of_reach,
+                roles_keeping_name,
                 in_run,
                 reason,
             } => {
@@ -107,12 +107,12 @@ impl RoleQueue {
                         add,
                         remove,
                         nickname,
-                        roles_out_of_reach,
+                        roles_keeping_name,
                         in_run,
                         reason,
                         ..
                     } if *waiting_member == member => {
-                        Some((add, remove, nickname, roles_out_of_reach, in_run, reason))
+                        Some((add, remove, nickname, roles_keeping_name, in_run, reason))
                     }
                     _ => None,
                 });
@@ -120,18 +120,18 @@ impl RoleQueue {
                     earlier_add,
                     earlier_remove,
                     earlier_nickname,
-                    earlier_roles_out_of_reach,
+                    earlier_roles_keeping_name,
                     earlier_in_run,
                     earlier_reason,
                 )) = earlier
                 else {
                     self.waiting.push_back(Action::SyncRoles {
-                        channel,
+                        server,
                         member,
                         add,
                         remove,
                         nickname,
-                        roles_out_of_reach,
+                        roles_keeping_name,
                         in_run,
                         reason,
                     });
@@ -148,13 +148,14 @@ impl RoleQueue {
                 }
                 if nickname.is_some() {
                     *earlier_nickname = nickname;
-                    *earlier_roles_out_of_reach = roles_out_of_reach;
+                    *earlier_roles_keeping_name = roles_keeping_name;
                 }
                 *earlier_in_run |= in_run;
                 sync_reasons::join(earlier_reason, reason);
             }
             read => {
-                self.waiting.retain(|waiting| !same_read(waiting, &read));
+                self.waiting
+                    .retain(|waiting| !matches!(waiting, Action::ReadNicknames { .. }));
                 self.waiting.push_back(read);
             }
         }
@@ -164,16 +165,6 @@ impl RoleQueue {
 fn is_role_job(action: &Action) -> bool {
     matches!(
         action,
-        Action::SyncRoles { .. } | Action::ReadMemberRoles { .. } | Action::ReadNicknames { .. }
+        Action::SyncRoles { .. } | Action::ReadNicknames { .. }
     )
-}
-
-fn same_read(waiting: &Action, read: &Action) -> bool {
-    match (waiting, read) {
-        (Action::ReadMemberRoles { member, .. }, Action::ReadMemberRoles { member: other, .. }) => {
-            member == other
-        }
-        (Action::ReadNicknames { .. }, Action::ReadNicknames { .. }) => true,
-        _ => false,
-    }
 }

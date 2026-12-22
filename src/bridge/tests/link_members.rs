@@ -203,7 +203,7 @@ fn the_page_says_how_far_the_profile_reads_got_and_when_the_intent_is_missing() 
     let opened = admin_opens(&mut core, now);
     assert!(
         opened.contains(&Action::ReadServerMembers {
-            channel: Some(GUILD_CHANNEL)
+            server: Some(SERVER)
         }),
         "{opened:?}"
     );
@@ -260,12 +260,12 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
                 &[("By", "<@7>")]
             ),
             Action::SyncRoles {
-                channel: Some(GUILD_CHANNEL),
+                server: Some(SERVER),
                 member: id(101),
                 add: vec![id(VERIFIED)],
                 remove: Vec::new(),
                 nickname: None,
-                roles_out_of_reach: Vec::new(),
+                roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Lanternmoth is Member in the guild".into(),
             },

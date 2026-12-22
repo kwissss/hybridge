@@ -23,12 +23,12 @@ fn three_links() -> (Settings, Kept) {
 
 fn synced(member: u64) -> Action {
     Action::SyncRoles {
-        channel: Some(GUILD_CHANNEL),
+        server: Some(SERVER),
         member: id(member),
         add: vec![id(NEW_ROLE)],
         remove: vec![id(OLD_ROLE)],
         nickname: None,
-        roles_out_of_reach: Vec::new(),
+        roles_keeping_name: Vec::new(),
         in_run: true,
         reason: format!(
             "Linked to {} in Minecraft",
@@ -169,12 +169,12 @@ fn members_not_reached_lose_the_dropped_role_at_the_next_sync() {
     for member in [8, 9] {
         assert!(
             next.contains(&Action::SyncRoles {
-                channel: Some(GUILD_CHANNEL),
+                server: Some(SERVER),
                 member: id(member),
                 add: Vec::new(),
                 remove: vec![id(OLD_ROLE)],
                 nickname: None,
-                roles_out_of_reach: Vec::new(),
+                roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Role sync no longer manages this role".into(),
             }),

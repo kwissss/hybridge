@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
@@ -15,6 +15,10 @@ use super::{
 // gets another look after this long.
 const RECHECK: Duration = Duration::from_secs(24 * 3600);
 
+// Members open their DMs at any time, and Discord does not tell the bot, so a member whose DM
+// Discord refused gets another try after this long.
+const DM_RETRY: Duration = Duration::from_secs(24 * 3600);
+
 #[derive(Default)]
 pub struct AutoLinks {
     // By UUID, one player at a time, so a full member list never floods the APIs or holds up
@@ -28,9 +32,8 @@ pub struct AutoLinks {
     // Auto-links that their members have not heard about yet.
     pub(super) notices: Vec<Link>,
     refusals: Vec<Refusal>,
-    // The members whose DMs Discord refused since the start, who get their notices in the
-    // channel.
-    pub(super) refused_dms: HashSet<NonZeroU64>,
+    // When Discord last refused a DM to each member.
+    pub(super) refused_dms: HashMap<NonZeroU64, Instant>,
     pub(super) replies: Vec<ChannelReply>,
 }
 
@@ -90,11 +93,13 @@ fn discord_username(named: &str) -> Option<String> {
 }
 
 impl Core {
-    // The member search needs the guild channel to find the Discord server.
+    // The member search needs the bridge's server, and a guild channel names it once Discord lists
+    // the channels. Without either, each profile read would be for nothing.
     pub(super) fn auto_link_on(&self) -> bool {
         self.settings.auto_link()
             && self.settings.lookups()
-            && self.settings.guild_channel().is_some()
+            && (self.bridge_server().is_some() || self.settings.guild_channel().is_some())
+            && !self.server_left()
     }
 
     // Players by UUID, in the order given.
@@ -170,10 +175,11 @@ impl Core {
         named: Option<String>,
         now: Instant,
     ) -> Vec<Action> {
-        self.auto_links.checked.insert(uuid, now);
+        // The next member list after auto-link is on again checks the player.
         if !self.auto_link_on() {
             return self.auto_link_next(now);
         }
+        self.auto_links.checked.insert(uuid, now);
         let username = named.as_deref().and_then(discord_username);
         let mut actions = Vec::new();
         if let Some(refusal) = self.auto_links.refusal(uuid)
@@ -190,7 +196,7 @@ impl Core {
         };
         self.auto_links.current = Some((uuid, Some(username.clone())));
         actions.push(Action::FindMember {
-            channel: None,
+            server: None,
             username,
         });
         actions
@@ -210,14 +216,20 @@ impl Core {
             return vec![];
         }
         let (uuid, searched) = (*uuid, searched.clone());
-        // The next member list checks the player again, with the refusal as it was.
+        // An answer from before the removal says nothing about the members after the return.
+        let search = match self.server_left() {
+            true => MemberSearch::Failed,
+            false => search,
+        };
+        // After a failed search, the next member list checks the player again, with the refusal as
+        // it was.
         let member = match search {
+            MemberSearch::Member(member) => Some(member),
+            MemberSearch::NoMember => None,
             MemberSearch::Failed => {
                 self.auto_links.checked.remove(&uuid);
                 return self.auto_link_next(now);
             }
-            MemberSearch::Member(member) => Some(member),
-            MemberSearch::NoMember => None,
         };
         let mut actions = Vec::new();
         // The first check after an unlink learns which name the refusal is about.
@@ -271,6 +283,7 @@ impl Core {
         member: NonZeroU64,
         server: Option<NonZeroU64>,
         origin: MessageRef,
+        now: Instant,
     ) -> Vec<Action> {
         let Some(at) = self
             .auto_links
@@ -292,12 +305,14 @@ impl Core {
                     origin.channel, origin.message
                 )
             });
+            let refused = (self.auto_links.refused_dms.get(&member))
+                .is_some_and(|at| now.duration_since(*at) < DM_RETRY);
             actions.push(Action::LinkNotice {
                 panel: self.private_notice(&link),
                 channel_panel: channel_reply(&link),
                 link,
                 below,
-                dm: !self.auto_links.refused_dms.contains(&member),
+                dm: !refused,
                 channel: origin.channel,
                 message: Some(origin.message),
             });

@@ -165,7 +165,8 @@ impl Core {
     // Each offer holds a slot, so only the slots beyond them go to the queue.
     pub(super) fn slots_read(&mut self, lines: &[&str], now: Instant) -> Vec<Action> {
         self.waitlist.checking = false;
-        let Some(free) = chat_line::free_slots(lines) else {
+        // The offer goes in a DM, and the hourly check reads the slots again.
+        let Some(free) = chat_line::free_slots(lines).filter(|_| !self.server_left()) else {
             return vec![];
         };
         let mut open = free.saturating_sub(self.waitlist.offers.len());

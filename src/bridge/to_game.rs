@@ -61,7 +61,7 @@ impl Core {
                 if rendered.cut {
                     actions.push(origin.react(ReactionEmoji::Unicode(CUT)));
                 }
-                actions.extend(self.link_notice(message.user, message.server, origin));
+                actions.extend(self.link_notice(message.user, message.server, origin, now));
                 // The command runs after the relayed message, as if it came from the game.
                 let command = self.prefix_command(typed, works_in_game);
                 // Only a line from the game proves who owns the account, so a link or
@@ -99,7 +99,7 @@ impl Core {
             actions.push(origin.reply(refusal));
         }
         // The ban or mute can belong to an auto-link that the member has not heard about.
-        actions.extend(self.link_notice(message.user, message.server, origin));
+        actions.extend(self.link_notice(message.user, message.server, origin, now));
         actions
     }
 }
