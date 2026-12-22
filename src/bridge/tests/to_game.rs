@@ -204,6 +204,37 @@ fn forwarded_messages_start_with_a_mark() {
 }
 
 #[test]
+fn filtered_words_are_censored_in_forwarded_text_and_sticker_names() {
+    let cases = [
+        (
+            "forwarded text",
+            DiscordMessage {
+                forwarded: true,
+                ..message("a bad raid")
+            },
+            "Alice: [forwarded] a [censored] raid",
+        ),
+        (
+            "sticker name",
+            DiscordMessage {
+                stickers: vec!["Bad Cat".into()],
+                ..message("look")
+            },
+            "Alice: look [sticker: [censored] Cat]",
+        ),
+    ];
+    for (name, message, expected) in cases {
+        let (mut core, now) =
+            connected_core_with(settings().with_filtered_words(vec!["bad".into()]));
+        assert_eq!(
+            core.handle(Event::DiscordMessage(Box::new(message)), now),
+            [censored(1000, "🤐"), gc(expected)],
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn replies_name_the_target() {
     let chat = |name: &str| PostedEmbed {
         author: name.into(),
