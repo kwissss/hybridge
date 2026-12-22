@@ -115,3 +115,59 @@ fn a_sync_after_the_guild_channel_was_deleted_names_no_channel() {
         .collect();
     assert_eq!(channels, [None]);
 }
+
+fn edits(actions: Vec<Action>) -> Vec<Action> {
+    (actions.into_iter())
+        .filter(|action| matches!(action, Action::EditMessage { .. }))
+        .collect()
+}
+
+#[test]
+fn an_edit_goes_only_to_a_channel_the_bot_can_view_and_post_in() {
+    use super::waitlist::{ONE, edited, sign_up_access};
+    let cases = [
+        (true, vec![edited(ONE, "1 player is waiting.")]),
+        (false, vec![]),
+    ];
+    for (can_post, expected) in cases {
+        let (mut core, now) = connected_core_with(super::offers::queued(&[8, 9]));
+        core.handle(sign_up_access(can_post), now);
+        let actions = core.handle(super::auto_links::press("waitlist:leave", 8), now);
+        assert_eq!(edits(actions), expected, "{can_post}");
+    }
+}
+
+// The bot's access lists the channels of the server, and a DM is none of them.
+#[test]
+fn an_offer_card_in_a_dm_is_edited_without_access_to_the_sign_up_channel() {
+    use super::offers::{DAY, core_with_offer_dm, dm_ref, offer_buttons, offer_card};
+    let (mut core, now, dm) = core_with_offer_dm();
+    core.handle(posted(&dm, Some(dm_ref())), now);
+    core.handle(super::waitlist::sign_up_access(false), now);
+    assert_eq!(
+        edits(core.handle(Event::Tick, now + DAY)),
+        [Action::EditMessage {
+            message: dm_ref(),
+            card: offer_card(
+                "The offer ended after 24 hours. Press Join on the sign-up message to wait again.",
+                RED,
+                offer_buttons()
+            ),
+            enabled: false,
+        }]
+    );
+}
+
+#[test]
+fn the_sign_up_card_shows_the_current_count_once_the_access_comes_back() {
+    use super::waitlist::{ONE, edited, sign_up_access};
+    let (mut core, now) = connected_core_with(super::offers::queued(&[8, 9]));
+    core.handle(sign_up_access(true), now);
+    core.handle(sign_up_access(false), now);
+    core.handle(super::auto_links::press("waitlist:leave", 8), now);
+    assert_eq!(
+        edits(core.handle(sign_up_access(true), now)),
+        [edited(ONE, "1 player is waiting.")]
+    );
+    assert_eq!(edits(core.handle(sign_up_access(true), now)), []);
+}
