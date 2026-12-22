@@ -18,11 +18,11 @@ impl Core {
         let mut actions = self.role_queue.admit(actions);
         actions.extend(self.released_role_jobs());
         // After the role sync queue, because the guild channel can change while a job waits.
-        // Before the head emojis, because an alert or an audit entry that waits for a head needs
+        // Before the held posts, because an alert or an audit entry that waits for a head needs
         // its channel to keep its order there, and an audit entry shows the time of its event.
         self.address(&mut actions, now);
-        let actions = self.place_head_emojis(actions, stopping, now);
-        // After the head emojis, because the bot's access can change while a post waits.
+        let actions = self.hold_posts(actions, stopping, now);
+        // After the held posts, because the bot's access can change while a post waits.
         let mut actions = self.within_access(actions);
         // Last, so it reads the answers that leave.
         routes::answer_unanswered(&mut actions, pressed);

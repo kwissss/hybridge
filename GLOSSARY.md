@@ -232,8 +232,12 @@ The Discord messages that wait, in order, to go into the game from the bridge ac
 _Avoid_: Outbox (that finishes the actions of an event), buffer
 
 **Outbox**:
-The last part of the core that the actions of an event pass before they leave it. It takes out what Discord would refuse, holds back a role job while the role sync queue is full and a post while its head is on the way, gives each alert and audit entry its channel, and answers a press that no feature answered.
+The last part of the core that the actions of an event pass before they leave it. It takes out what Discord would refuse, holds back a role job while the role sync queue is full, keeps the held posts, gives each alert and audit entry its channel, and answers a press that no feature answered.
 _Avoid_: Send queue (that holds the messages that go into the game), post queue (that is outside the core)
+
+**Held post**:
+A post or DM that the core keeps back because its card waits for a player's head emoji or for the UUID of its player, or because an earlier post to the same channel or DM waits. The answer to the UUID lookup gives the card its head and, for a player who joined the guild, the line about the invite. A held post goes out when its card has what it waits for or cannot get it, after 5 seconds, or at once on a stop. The posts to one channel or DM keep their order. An answer to an interaction and an edit are never held. In the code, the `HeldPosts` keep them, and a `HeadWait` says what a card waits for.
+_Avoid_: Queued post (that is in the post queue), pending post
 
 **Echo**:
 A line in guild chat or officer chat that the bridge account wrote itself, as Hypixel shows it back.

@@ -1,7 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::discord_text::OutsideText;
-use super::head_emojis::HeadWait;
+use super::held_posts::HeadWait;
 use super::{Button, PlayerUuid};
 
 // Discord's own green and red.
