@@ -129,9 +129,9 @@ fn a_one_line_answer_or_no_answer_ends_a_query() {
     let (mut core, now) = settled_core();
     core.handle(slash("quest", 7, "t1"), now);
     assert_eq!(
-        core.handle(line("[WATCHDOG ANNOUNCEMENT]"), now),
+        core.handle(line("[MVP+] Lanternmoth joined the lobby!"), now),
         [Action::LogUnhandled {
-            line: "[WATCHDOG ANNOUNCEMENT]".into(),
+            line: "[MVP+] Lanternmoth joined the lobby!".into(),
             count: 1
         }]
     );

@@ -200,3 +200,31 @@ fn an_alert_names_its_kind() {
     sends_over_time(&mut core, Vec::new(), later);
     assert_eq!(kinds(core.handle(line(reply), later)), ["outside_guild"]);
 }
+
+#[test]
+fn back_online_logs_at_info_and_disconnected_at_warn() {
+    let mut core = core_from(settings());
+    let now = Instant::now();
+    let mut actions = Vec::new();
+    for event in [
+        Event::Connected(Side::Discord),
+        Event::Connected(Side::Minecraft),
+        Event::Disconnected(Side::Minecraft),
+    ] {
+        actions.extend(core.handle(event, now));
+    }
+    let levels: Vec<(AlertKind, AlertLevel)> = actions
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::Alert { kind, .. } => Some((kind, kind.level())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        levels,
+        [
+            (AlertKind::BackOnline, AlertLevel::Info),
+            (AlertKind::Disconnected, AlertLevel::Warn),
+        ]
+    );
+}

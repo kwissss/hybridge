@@ -1,0 +1,122 @@
+// What an alert is about, which names it on its span.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AlertKind {
+    AccountJoined,
+    ApiKeyRefused,
+    AutoRanksSkipped,
+    BackOnline,
+    BanCheckFailed,
+    BannedJoinKicked,
+    BannedJoinNotKicked,
+    BridgeStatus,
+    Connected,
+    ConnectionClosed,
+    DailyLimit,
+    DatabaseFailing,
+    DatabaseWorks,
+    Disconnected,
+    GuildChatTurnedOn,
+    Invitation,
+    InvitationAccepted,
+    LoggingOut,
+    LoginExpired,
+    LoginPrompt,
+    MinecraftSilent,
+    Muted,
+    OfferDmFailed,
+    OfferInviteFailed,
+    OutsideGuild,
+    Problem,
+    Reconnecting,
+    ReconnectsStopped,
+    SignUpNotPosted,
+    Speaking,
+    Stopping,
+    UnexpectedStop,
+    WebhookRefused,
+}
+
+// The level an alert logs at. Logs that page on warnings page only for a problem.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AlertLevel {
+    Info,
+    Warn,
+}
+
+impl AlertKind {
+    pub fn level(self) -> AlertLevel {
+        match self {
+            AlertKind::AccountJoined
+            | AlertKind::BackOnline
+            | AlertKind::BannedJoinKicked
+            | AlertKind::BridgeStatus
+            | AlertKind::Connected
+            | AlertKind::DailyLimit
+            | AlertKind::DatabaseWorks
+            | AlertKind::GuildChatTurnedOn
+            | AlertKind::Invitation
+            | AlertKind::InvitationAccepted
+            | AlertKind::LoggingOut
+            | AlertKind::LoginExpired
+            | AlertKind::Reconnecting
+            | AlertKind::Speaking
+            | AlertKind::Stopping => AlertLevel::Info,
+            AlertKind::ApiKeyRefused
+            | AlertKind::AutoRanksSkipped
+            | AlertKind::BanCheckFailed
+            | AlertKind::BannedJoinNotKicked
+            | AlertKind::ConnectionClosed
+            | AlertKind::DatabaseFailing
+            | AlertKind::Disconnected
+            | AlertKind::LoginPrompt
+            | AlertKind::MinecraftSilent
+            | AlertKind::Muted
+            | AlertKind::OfferDmFailed
+            | AlertKind::OfferInviteFailed
+            | AlertKind::OutsideGuild
+            | AlertKind::Problem
+            | AlertKind::ReconnectsStopped
+            | AlertKind::SignUpNotPosted
+            | AlertKind::UnexpectedStop
+            | AlertKind::WebhookRefused => AlertLevel::Warn,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            AlertKind::AccountJoined => "account_joined",
+            AlertKind::ApiKeyRefused => "api_key_refused",
+            AlertKind::AutoRanksSkipped => "auto_ranks_skipped",
+            AlertKind::BackOnline => "back_online",
+            AlertKind::BanCheckFailed => "ban_check_failed",
+            AlertKind::BannedJoinKicked => "banned_join_kicked",
+            AlertKind::BannedJoinNotKicked => "banned_join_not_kicked",
+            AlertKind::BridgeStatus => "bridge_status",
+            AlertKind::Connected => "connected",
+            AlertKind::ConnectionClosed => "connection_closed",
+            AlertKind::DailyLimit => "daily_limit",
+            AlertKind::DatabaseFailing => "database_failing",
+            AlertKind::DatabaseWorks => "database_works",
+            AlertKind::Disconnected => "disconnected",
+            AlertKind::GuildChatTurnedOn => "guild_chat_turned_on",
+            AlertKind::Invitation => "invitation",
+            AlertKind::InvitationAccepted => "invitation_accepted",
+            AlertKind::LoggingOut => "logging_out",
+            AlertKind::LoginExpired => "login_expired",
+            AlertKind::LoginPrompt => "login_prompt",
+            AlertKind::MinecraftSilent => "minecraft_silent",
+            AlertKind::Muted => "muted",
+            AlertKind::OfferDmFailed => "offer_dm_failed",
+            AlertKind::OfferInviteFailed => "offer_invite_failed",
+            AlertKind::OutsideGuild => "outside_guild",
+            AlertKind::Problem => "problem",
+            AlertKind::Reconnecting => "reconnecting",
+            AlertKind::ReconnectsStopped => "reconnects_stopped",
+            AlertKind::SignUpNotPosted => "sign_up_not_posted",
+            AlertKind::Speaking => "speaking",
+            AlertKind::Stopping => "stopping",
+            AlertKind::UnexpectedStop => "unexpected_stop",
+            AlertKind::WebhookRefused => "webhook_refused",
+        }
+    }
+}
