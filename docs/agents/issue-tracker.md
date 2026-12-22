@@ -29,7 +29,7 @@ An issue whose proposal picks between behaviors that members or staff would noti
 
 A PR body uses the sections of `.github/pull_request_template.md`. That template takes precedence over the template of any skill.
 
-- `## Description` says what changes and why, with `Closes #N`, and a tree, a diff sketch, or pseudocode of the change. Under it, `### Evidence` gives the test that fails before the change and passes after it, the result of `mise run ci`, and any measurement. `### Merge danger` names the door (one-way or two-way) and the blast radius.
+- `## Description` says what changes and why, with `Closes #N`, and a tree, a diff sketch, or pseudocode of the change. Under it, `### Evidence` gives the test that fails before the change and passes after it, the result of the CI task that ran, and any measurement. `### Merge danger` names the door (one-way or two-way) and the blast radius.
 - `## Breaking change` says "None" or describes the change.
 - `## AI disclosure` says what the AI did. It names a review or a live check by the maintainer only after it happened.
 
