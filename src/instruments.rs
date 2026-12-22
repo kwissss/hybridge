@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use opentelemetry::KeyValue;
 use opentelemetry::metrics::{Counter, Gauge, Histogram};
 
-use crate::bridge::{AccountState, Action, Chat, Event, Side};
+use crate::bridge::{AccountState, Action, Chat, Event, LostReason, Side};
 use crate::telemetry::{SECONDS, meter};
 
 #[derive(Clone)]
@@ -12,6 +12,7 @@ pub struct Instruments {
     account_in_guild: Gauge<u64>,
     connected: Gauge<u64>,
     relayed: Counter<u64>,
+    lost: Counter<u64>,
     dropped: Counter<u64>,
     last_game_line: Gauge<u64>,
     last_keepalive: Gauge<u64>,
@@ -42,6 +43,10 @@ impl Instruments {
             relayed: meter
                 .u64_counter("hybridge.messages.relayed")
                 .with_description("Messages that the bridge passed to the other side")
+                .build(),
+            lost: meter
+                .u64_counter("hybridge.messages.lost")
+                .with_description("Discord messages that did not reach the game")
                 .build(),
             dropped: meter
                 .u64_counter("hybridge.queue.dropped")
@@ -87,15 +92,21 @@ impl Instruments {
     }
 
     pub fn relayed(&self, to: Side, chat: Chat, messages: u32) {
-        let chat = match chat {
-            Chat::Guild => "guild",
-            Chat::Officer => "officer",
-        };
         self.relayed.add(
             u64::from(messages),
             &[
                 KeyValue::new("to", side_name(to)),
-                KeyValue::new("chat", chat),
+                KeyValue::new("chat", chat_name(chat)),
+            ],
+        );
+    }
+
+    pub fn lost(&self, chat: Chat, reason: LostReason) {
+        self.lost.add(
+            1,
+            &[
+                KeyValue::new("chat", chat_name(chat)),
+                KeyValue::new("reason", reason.name()),
             ],
         );
     }
@@ -133,6 +144,13 @@ pub enum Queue {
     Edits,
     ToMinecraft,
     RoleSync,
+}
+
+pub fn chat_name(chat: Chat) -> &'static str {
+    match chat {
+        Chat::Guild => "guild",
+        Chat::Officer => "officer",
+    }
 }
 
 pub fn side_name(side: Side) -> &'static str {
@@ -214,6 +232,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::DeleteMessage { .. } => "delete_message",
         Action::SetAccountState(_) => "set_account_state",
         Action::RelayedToGame(_) => "relayed_to_game",
+        Action::MessageLost(_) => "message_lost",
         Action::LogUnhandled { .. } => "log_unhandled",
         Action::LogCutList(_) => "log_cut_list",
         Action::Respond { .. } => "respond",

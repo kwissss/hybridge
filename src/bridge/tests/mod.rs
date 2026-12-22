@@ -80,6 +80,7 @@ mod login_replies;
 mod logout;
 mod lookup_fetches;
 mod lookups;
+mod lost_messages;
 mod mark_art;
 mod mark_slots;
 mod marks;
@@ -547,6 +548,17 @@ fn rejected(id: NonZeroU64) -> Action {
         message: id,
         emoji: ReactionEmoji::Unicode("❌"),
     }
+}
+
+fn lost(id: NonZeroU64, reason: LostReason) -> Action {
+    Action::MessageLost(LostMessage {
+        message: MessageRef {
+            channel: GUILD_CHANNEL,
+            message: id,
+        },
+        chat: Chat::Guild,
+        reason,
+    })
 }
 
 // Hypixel's refusals of a line, as captured.

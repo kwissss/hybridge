@@ -63,7 +63,7 @@ fn send_queue_waits_for_minecraft() {
         (
             Event::Disconnected(Side::Minecraft),
             6100,
-            vec![rejected(one)],
+            vec![rejected(one), lost(one, LostReason::Disconnected)],
         ),
         (discord_with_id(2, "two"), 7000, vec![]),
         (Event::Tick, 8000, vec![]),
@@ -173,7 +173,10 @@ fn a_rejected_part_drops_the_rest_of_the_message() {
     let (mut core, now) = settled_core();
     let content = format!("{} {}", "a".repeat(240), "b".repeat(20));
     core.handle(discord("Alice", &content), now);
-    assert_eq!(core.handle(line(REPEAT), now), [rejected(MESSAGE_ID)]);
+    assert_eq!(
+        core.handle(line(REPEAT), now),
+        [rejected(MESSAGE_ID), lost(MESSAGE_ID, LostReason::Repeat)]
+    );
     assert_eq!(core.handle(Event::Tick, now + Duration::from_secs(1)), []);
 }
 
@@ -207,7 +210,11 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
         ),
         (line(REPEAT), 5, vec![]),
         (discord_with_id(2, "two"), 6, vec![gc("Alice: two")]),
-        (line(REPEAT), 6, vec![rejected(two)]),
+        (
+            line(REPEAT),
+            6,
+            vec![rejected(two), lost(two, LostReason::Repeat)],
+        ),
         (line(REPEAT), 6, vec![]),
         (Event::Tick, 7, vec![]),
     ];
@@ -339,6 +346,7 @@ fn a_muted_bridge_account_raises_one_alert() {
             5,
             vec![
                 rejected(one),
+                lost(one, LostReason::Refused),
                 alert(
                     AlertKind::Muted,
                     &format!(
@@ -360,7 +368,11 @@ fn a_muted_bridge_account_raises_one_alert() {
             )],
         ),
         (discord_with_id(2, "two"), 6, vec![gc("Alice: two")]),
-        (line(mute), 6, vec![rejected(two)]),
+        (
+            line(mute),
+            6,
+            vec![rejected(two), lost(two, LostReason::Refused)],
+        ),
         (discord_with_id(3, "three"), 7, vec![gc("Alice: three")]),
         (
             line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Alice: three"),
@@ -429,7 +441,10 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
 fn a_repeat_of_a_discord_message_is_only_a_rejection() {
     let (mut core, now) = settled_core();
     core.handle(discord("Alice", "hi"), now);
-    assert_eq!(core.handle(line(REPEAT), now), [rejected(MESSAGE_ID)]);
+    assert_eq!(
+        core.handle(line(REPEAT), now),
+        [rejected(MESSAGE_ID), lost(MESSAGE_ID, LostReason::Repeat)]
+    );
 }
 
 // Only the member list shows whether the account is in a guild.
@@ -457,7 +472,10 @@ fn a_bridge_account_outside_the_guild_raises_an_alert() {
         .handle(line(reply), now)
         .into_iter()
         .partition(|action| matches!(action, Action::SendInGame(_)));
-    assert_eq!(rest, [rejected(MESSAGE_ID)]);
+    assert_eq!(
+        rest,
+        [rejected(MESSAGE_ID), lost(MESSAGE_ID, LostReason::Refused)]
+    );
     let later = now + Duration::from_secs(1);
     assert_eq!(sends_over_time(&mut core, sent, later), [members()]);
     assert_eq!(
