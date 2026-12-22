@@ -420,3 +420,55 @@ fn a_deleted_guild_channel_relays_nothing_and_says_it_was_deleted() {
         "{overview}"
     );
 }
+
+// Discord refuses a file from a bot without Attach Files, and the large head is a file.
+#[test]
+fn the_large_head_shows_as_off_only_while_the_card_look_needs_attach_files() {
+    let card = |head| {
+        settings()
+            .with_chat_look(ChatLook::Card)
+            .with_card_head(head)
+    };
+    let large = || card(HeadSize::Large);
+    let cases = [
+        ("large heads", large(), false, true),
+        ("with Attach Files", large(), true, false),
+        ("small heads", card(HeadSize::Small), false, false),
+        ("no heads", card(HeadSize::Off), false, false),
+        (
+            "the embed look",
+            large().with_chat_look(ChatLook::Embed),
+            false,
+            false,
+        ),
+        (
+            "the look as the player",
+            large().with_chat_look(ChatLook::AsPlayer),
+            false,
+            false,
+        ),
+    ];
+    let line = "⚠️ **The large head is off** until the bot has Attach Files in <#43>.";
+    for (case, settings, granted, problem) in cases {
+        let (mut core, now) = ranked_core_with((settings, ranked_kept()));
+        let access = with_access(BotAccess {
+            channel_permissions: [((OFFICER_CHANNEL, ChannelPermission::AttachFiles), granted)]
+                .into(),
+            ..BotAccess::default()
+        });
+        core.handle(access, now);
+        let overview = page(&mut core, "overview", now);
+        assert_eq!(
+            overview.contains(&format!("↳ {line}")),
+            problem,
+            "{case}: {overview}"
+        );
+        let shown = page(&mut core, "chat_look", now);
+        assert_eq!(
+            shown.contains(&format!("\n> {line}\n")),
+            problem,
+            "{case}: {shown}"
+        );
+        assert_eq!(shown.contains("**↳ ⚠️ Head**"), problem, "{case}: {shown}");
+    }
+}
