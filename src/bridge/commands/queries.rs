@@ -7,6 +7,7 @@ use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_info::INFO_LINE;
 use crate::bridge::guild_reads::{Answer, GuildRead};
+use crate::bridge::in_game::GameLine;
 use crate::bridge::runner::NO_ANSWER;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
@@ -99,7 +100,7 @@ const MAX_OUTPUT: usize = 3900;
 struct MemberQuery {
     definition: &'static Definition,
     learn: Option<fn(&mut Core, &[&str])>,
-    line: String,
+    line: GameLine,
     // The line without the player, such as `g member`.
     kind: &'static str,
     requester: Requester,
@@ -111,7 +112,7 @@ fn private(definition: &Definition) -> bool {
 }
 
 impl GuildRead for MemberQuery {
-    fn line(&self) -> String {
+    fn line(&self) -> GameLine {
         self.line.clone()
     }
 
@@ -195,14 +196,14 @@ impl Core {
             return vec![];
         };
         let line = if definition.arguments.is_empty() {
-            base.to_string()
+            GameLine::fixed(base)
         } else {
             let player = argument.unwrap_or_default();
             // The name goes into a guild command, so a space would add arguments.
             if !commands::valid_player_name(&player) {
                 return self.answer(requester, refused("That is not a valid player name."), now);
             }
-            format!("{base} {player}")
+            GameLine::checked(format!("{base} {player}"))
         };
         let (wait, requester) = requester.waits(private(definition));
         self.read_in_game(MemberQuery {

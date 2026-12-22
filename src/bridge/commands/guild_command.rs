@@ -5,6 +5,7 @@ use crate::bridge::Core;
 use crate::bridge::chat_line::ChatLine;
 use crate::bridge::directory::Player;
 use crate::bridge::game_permissions::GamePermission;
+use crate::bridge::in_game::{GameLine, TooLong};
 
 // What a guild command reads to build its game line.
 pub struct GuildInput<'a> {
@@ -15,6 +16,38 @@ pub struct GuildInput<'a> {
     pub(in crate::bridge) filtered_words: &'a [String],
     pub(in crate::bridge) account: Option<&'a str>,
     pub(in crate::bridge) guild: Option<&'a str>,
+}
+
+// Why a guild command has no game line.
+#[derive(Clone)]
+pub enum LineError {
+    // An argument does not fit the command.
+    Argument(&'static str),
+    // Only a kick's reason is free text.
+    Reason(TooLong),
+}
+
+impl LineError {
+    pub(in crate::bridge) fn text(&self) -> &'static str {
+        match self {
+            LineError::Argument(text) => text,
+            LineError::Reason(_) => "The reason is too long.",
+        }
+    }
+
+    // For a kick that must go out, whatever part of its reason fits.
+    pub(in crate::bridge) fn cut(self) -> Result<GameLine, Self> {
+        match self {
+            LineError::Argument(_) => Err(self),
+            LineError::Reason(long) => Ok(long.cut()),
+        }
+    }
+}
+
+impl From<&'static str> for LineError {
+    fn from(text: &'static str) -> Self {
+        LineError::Argument(text)
+    }
 }
 
 // A part of a chat line that might answer the command.
@@ -93,7 +126,7 @@ pub struct Guild {
     // What the game line is, for the trace of its send, such as `g kick`.
     pub(in crate::bridge) kind: &'static str,
     // The game line, or why the arguments do not fit.
-    pub(in crate::bridge) line: fn(&mut GuildInput) -> Result<String, &'static str>,
+    pub(in crate::bridge) line: fn(&mut GuildInput) -> Result<GameLine, LineError>,
     // Whether a reply of Hypixel's shows that the command worked.
     pub(in crate::bridge) succeeded: fn(&Reply) -> bool,
     // Asked before the command runs, from the player and the second argument.
@@ -135,7 +168,7 @@ type PlayerCheck = fn(&Core, &Player) -> Result<(), String>;
 
 pub(super) const fn plain(
     kind: &'static str,
-    line: fn(&mut GuildInput) -> Result<String, &'static str>,
+    line: fn(&mut GuildInput) -> Result<GameLine, LineError>,
     succeeded: fn(&Reply) -> bool,
 ) -> Guild {
     Guild {

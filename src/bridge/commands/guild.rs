@@ -2,7 +2,7 @@ use std::fmt;
 use std::time::Duration;
 
 pub(in crate::bridge) use super::guild_command::of;
-pub use super::guild_command::{Credited, Guild, GuildInput, RankChange, Reply, Second};
+pub use super::guild_command::{Credited, Guild, GuildInput, LineError, RankChange, Reply, Second};
 use super::guild_command::{NameCheck, officer, plain};
 use super::replies::{lacks_permission, mentions_player};
 use super::{
@@ -13,9 +13,10 @@ use crate::bridge::chat_line::{ChatLine, LEFT_GUILD};
 use crate::bridge::directory::{Missing, Player};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::game_permissions::GamePermission;
+use crate::bridge::in_game::GameLine;
 use crate::bridge::limits::DailyLimit;
 use crate::bridge::member_list::Membership;
-use crate::bridge::{Core, Settings, answer_style, durations, in_game};
+use crate::bridge::{Core, Settings, answer_style, durations};
 
 // Like a moderation command, a logout asks for a typed name first and leaves an audit entry.
 pub const LOGOUT: Definition = Definition {
@@ -321,84 +322,87 @@ fn valid_name(name: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b' ' || byte == b'_')
 }
 
-// Text that shows in the game passes the filtered words.
-fn censored(text: &str, input: &GuildInput) -> String {
-    in_game::censor(text, input.filtered_words).0
-}
-
 // A login in progress already waits for its link, so there is nothing to log out.
-fn logout_line(input: &mut GuildInput) -> Result<String, &'static str> {
+fn logout_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     let account = input
         .account
         .ok_or("No bridge account is logged in. The login link is in the log channel.")?;
     input.player = account.to_string();
-    Ok(String::new())
+    Ok(GameLine::fixed(""))
 }
 
 // Hypixel refuses a longer mute with "You cannot mute someone for more than one month".
 const LONGEST_MUTE: Duration = Duration::from_secs(30 * 86_400);
 
-fn mute_line(input: &mut GuildInput) -> Result<String, &'static str> {
+fn mute_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     let player = player(input)?;
     let duration = durations::parse(&input.second).ok_or(durations::UNREADABLE)?;
     if duration > LONGEST_MUTE {
-        return Err("Hypixel mutes for 30 days at most. Write a shorter duration.");
+        return Err("Hypixel mutes for 30 days at most. Write a shorter duration.".into());
     }
-    Ok(format!("g mute {player} {}", durations::hypixel(duration)))
+    Ok(GameLine::checked(format!(
+        "g mute {player} {}",
+        durations::hypixel(duration)
+    )))
 }
 
-fn unmute_line(input: &mut GuildInput) -> Result<String, &'static str> {
-    Ok(format!("g unmute {}", player(input)?))
+fn unmute_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
+    Ok(GameLine::checked(format!("g unmute {}", player(input)?)))
 }
 
-fn invite_line(input: &mut GuildInput) -> Result<String, &'static str> {
-    Ok(format!("g invite {}", player(input)?))
+fn invite_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
+    Ok(GameLine::checked(format!("g invite {}", player(input)?)))
 }
 
-fn kick_line(input: &mut GuildInput) -> Result<String, &'static str> {
+fn kick_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     let player = player(input)?;
-    Ok(format!(
-        "g kick {player} {}",
-        censored(&input.second, input)
-    ))
+    GameLine::command(
+        &format!("g kick {player}"),
+        &input.second,
+        input.filtered_words,
+    )
+    .map_err(LineError::Reason)
 }
 
-fn promote_line(input: &mut GuildInput) -> Result<String, &'static str> {
-    Ok(format!("g promote {}", player(input)?))
+fn promote_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
+    Ok(GameLine::checked(format!("g promote {}", player(input)?)))
 }
 
-fn demote_line(input: &mut GuildInput) -> Result<String, &'static str> {
-    Ok(format!("g demote {}", player(input)?))
+fn demote_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
+    Ok(GameLine::checked(format!("g demote {}", player(input)?)))
 }
 
-fn setrank_line(input: &mut GuildInput) -> Result<String, &'static str> {
+fn setrank_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     let player = player(input)?;
     if !valid_name(&input.second) {
-        return Err("That is not a valid rank name.");
+        return Err("That is not a valid rank name.".into());
     }
-    Ok(format!("g setrank {player} {}", input.second))
+    Ok(GameLine::checked(format!(
+        "g setrank {player} {}",
+        input.second
+    )))
 }
 
-pub(super) fn accept_line(input: &mut GuildInput) -> Result<String, &'static str> {
-    Ok(format!("g accept {}", player(input)?))
+pub(super) fn accept_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
+    Ok(GameLine::checked(format!("g accept {}", player(input)?)))
 }
 
 // Without a known guild name, Hypixel's guild info shows it first.
-fn leave_line(input: &mut GuildInput) -> Result<String, &'static str> {
+fn leave_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     input.player = input.guild.unwrap_or_default().to_string();
-    Ok("g leave".into())
+    Ok(GameLine::fixed("g leave"))
 }
 
 // A guild name goes last in the guild command, so a space in it adds no argument.
-fn join_line(input: &mut GuildInput) -> Result<String, &'static str> {
+fn join_line(input: &mut GuildInput) -> Result<GameLine, LineError> {
     if !valid_name(&input.player) {
-        return Err("That is not a valid guild name.");
+        return Err("That is not a valid guild name.".into());
     }
-    Ok(format!("g join {}", input.player))
+    Ok(GameLine::checked(format!("g join {}", input.player)))
 }
 
-fn slow_line(_: &mut GuildInput) -> Result<String, &'static str> {
-    Ok("g slow".into())
+fn slow_line(_: &mut GuildInput) -> Result<GameLine, LineError> {
+    Ok(GameLine::fixed("g slow"))
 }
 
 fn names_player(reply: &Reply, markers: &[&str]) -> bool {

@@ -79,6 +79,47 @@ fn the_rank_of_an_invite_is_given_once_when_the_player_joins() {
     assert_eq!(steve_joins(&mut core, later), []);
 }
 
+#[test]
+fn an_invites_rank_that_no_game_line_can_name_fails_at_once_and_sends_nothing() {
+    let guild = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[MVP++] Notch ●  ", &[false]),
+        line(""),
+        line("                             -- Staff --"),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+        line(""),
+        line("                             -- Officer --"),
+        listed("Alex ●  ", &[true]),
+        line(""),
+        line("                             -- Co-Leader --"),
+        listed("Bob ●  ", &[false]),
+        line(""),
+        line("                             -- Member --"),
+        listed("Carl ●  ", &[false]),
+    ]);
+    let (mut core, now) = ready_core_with(linked_officer());
+    let now = read_list(&mut core, guild, now);
+    core.handle(officer_slash("invite", &["Steve", "co-leader"], "t1"), now);
+    sends_over_time(&mut core, vec![], now);
+    core.handle(line(INVITED), now + Duration::from_secs(6));
+    let joined = now + Duration::from_secs(60);
+    let actions = core.handle(line(JOINED), joined);
+    let failed = entry_at(
+        "Set Rank",
+        "That is not a valid rank name. Steve keeps the guild's default rank. Give Co-Leader with /setrank.",
+        RED,
+        Some(STEVE),
+        &[
+            ("Player", "Steve"),
+            ("Invited by", "<@7>"),
+            ("Rank", "Co-Leader"),
+        ],
+        73,
+    );
+    assert!(actions.contains(&failed), "{actions:?}");
+    assert_eq!(sends_over_time(&mut core, actions, joined), []);
+}
+
 fn audits(actions: Vec<Action>) -> Vec<Action> {
     actions
         .into_iter()

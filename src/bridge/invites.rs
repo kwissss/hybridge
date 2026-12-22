@@ -112,12 +112,13 @@ impl Core {
         &mut self,
         player: &Player,
         now: Instant,
-    ) -> Option<(Option<SentInvite>, Action)> {
+    ) -> Option<(Option<SentInvite>, Vec<Action>)> {
         let invite = self.invites.sent.remove(&player.uuid)?;
         let (uuid, player) = (player.uuid, player.name.plain());
         if now >= invite.until {
-            return Some((None, self.save_invites(now)));
+            return Some((None, vec![self.save_invites(now)]));
         }
+        let mut actions = Vec::new();
         if let Some(rank) = &invite.rank {
             let line = self.guild_line(&guild::SETRANK, player, rank.as_str());
             let given = InviteRank {
@@ -126,9 +127,10 @@ impl Core {
                 officer: invite.officer,
                 rank: rank.clone(),
             };
-            self.run_in_game(line, given);
+            actions = self.run_or_fail(line, given, now);
         }
-        Some((Some(invite), self.save_invites(now)))
+        actions.push(self.save_invites(now));
+        Some((Some(invite), actions))
     }
 }
 

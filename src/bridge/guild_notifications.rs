@@ -105,7 +105,7 @@ impl Core {
             _ => None,
         };
         let invite = invite.and_then(|(invite, saved)| {
-            actions.push(saved);
+            actions.extend(saved);
             invite
         });
         let text = &line.text;
