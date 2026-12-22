@@ -89,6 +89,53 @@ fn a_code_from_an_author_whom_mojang_cannot_name_answers_the_member_so() {
 }
 
 #[test]
+fn a_code_links_without_a_line_in_the_game_while_game_commands_are_off() {
+    let off = settings().with_game_commands(false);
+    let (mut core, now) = ready_core_with((off, knows_steve()));
+    let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));
+    let text = format!("Guild > [VIP] Steve [Member]: !link {code}");
+    let actions = core.handle(line(&text), now);
+    assert!(
+        actions.contains(&Action::EditResponse {
+            interaction: interaction("t1"),
+            card: answer("Link", "You are linked to Steve.", GREEN)
+        }),
+        "{actions:?}"
+    );
+    let saved = Action::Save(Part::Links(vec![link(7, "Steve")]));
+    assert!(actions.contains(&saved), "{actions:?}");
+    assert_eq!(sends_over_time(&mut core, actions, now), []);
+}
+
+#[test]
+fn a_link_attempt_that_links_nothing_gets_no_line_while_game_commands_are_off() {
+    for command in ["!link", "!link AAAAAA"] {
+        let off = settings().with_game_commands(false);
+        let (mut core, now) = ready_core_with((off, knows_steve()));
+        let text = format!("Guild > [VIP] Steve [Member]: {command}");
+        let actions = core.handle(line(&text), now);
+        assert_eq!(sends_over_time(&mut core, actions, now), [], "{command}");
+    }
+}
+
+#[test]
+fn an_author_whom_mojang_cannot_name_hears_it_only_on_discord_while_game_commands_are_off() {
+    let (mut core, now) = ready_core_with(settings().with_game_commands(false));
+    let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));
+    let text = format!("Guild > [VIP] Steve [Member]: !link {code}");
+    core.handle(line(&text), now);
+    let actions = core.handle(no_player("steve"), now);
+    assert!(
+        actions.contains(&Action::EditResponse {
+            interaction: interaction("t1"),
+            card: answer("Link", "No player is named Steve.", RED)
+        }),
+        "{actions:?}"
+    );
+    assert_eq!(sends_over_time(&mut core, actions, now), []);
+}
+
+#[test]
 fn a_wrong_old_or_discord_written_code_links_nothing() {
     let (mut core, now) = ready_core_with(knows_steve());
     let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));

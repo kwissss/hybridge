@@ -283,3 +283,53 @@ fn a_name_change_keeps_the_in_game_cooldown() {
     let again = core.handle(line("Guild > [VIP] Steve [Member]: !status"), later);
     assert_eq!(sends_over_time(&mut core, again, later), []);
 }
+
+#[test]
+fn prefix_commands_in_the_game_get_no_answer_while_their_switch_is_off() {
+    let cases = [
+        (
+            "Guild > [VIP] Steve [Member]: !boop",
+            "gc Name a player, for example !boop PolarBlunk.",
+        ),
+        (
+            "Officer > [VIP] Steve [Officer]: !boop",
+            "oc Name a player, for example !boop PolarBlunk.",
+        ),
+        (
+            "Guild > [VIP] Steve [Member]: !invite Alex",
+            "gc Use !invite in Discord.",
+        ),
+        (
+            "Officer > [VIP] Steve [Officer]: !invite Alex",
+            "oc Use !invite in Discord.",
+        ),
+    ];
+    for (command, answer) in cases {
+        for (on, expected) in [
+            (true, vec![Action::SendInGame(answer.into())]),
+            (false, vec![]),
+        ] {
+            let kept = knows_steve();
+            let (mut core, now) = settled_core_with((settings().with_game_commands(on), kept));
+            let actions = core.handle(line(command), now);
+            assert_eq!(
+                sends_over_time(&mut core, actions, now),
+                expected,
+                "{command}, switch on: {on}"
+            );
+        }
+    }
+}
+
+#[test]
+fn prefix_commands_in_the_bridge_channels_answer_while_the_switch_for_the_game_is_off() {
+    let (mut core, now) = settled_core_with(settings().with_game_commands(false));
+    let actions = core.handle(discord("Alice", "!boop"), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [
+            gc("Alice: !boop"),
+            gc("Name a player, for example !boop PolarBlunk."),
+        ]
+    );
+}

@@ -25,7 +25,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - Hypixel status incidents and new SkyBlock versions show in guild chat and the guild channel.
 - Guild management configures everything on Discord with `/config`.
 
-Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. Commands that show Hypixel's guild output work as slash commands only.
+Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. While `commands.in_game` is `false`, the bridge account answers no command in the game. A link code in guild chat still works then, and only Discord confirms the link. Commands that show Hypixel's guild output work as slash commands only.
 
 | Command                                                                             | What it does                                                                                                                            |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -197,6 +197,7 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true`                                                                                |
 | `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none                                                                                  |
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
+| `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                |
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
 
