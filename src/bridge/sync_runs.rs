@@ -284,8 +284,9 @@ impl Core {
         run.not_reached += run.to_sync.len();
         let mut keeping: Vec<NonZeroU64> = run.to_sync.drain(..).collect();
         keeping.extend(run.current);
-        if !run.dropped.is_empty() {
-            let dropped = run.dropped.clone();
+        // An admin can drop one of these roles again before the run ends, so the end clears none.
+        let dropped = std::mem::take(&mut run.dropped);
+        if !dropped.is_empty() {
             self.waiting_removals.forget_dropped(&dropped);
             for member in keeping {
                 self.waiting_removals

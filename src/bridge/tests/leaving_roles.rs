@@ -240,6 +240,23 @@ fn a_stopped_run_keeps_the_dropped_role_of_the_member_in_flight() {
     assert_eq!(waiting_removals(answered), [dropped_from(&[8, 9])]);
 }
 
+// An admin sets the old verified role again and replaces it again before the last answer of the
+// stopped run.
+#[test]
+fn the_end_of_a_stopped_run_keeps_a_role_that_was_dropped_again() {
+    let (mut core, now, steve) = run_that_drops_a_role();
+    core.handle(panel_press("roles:stop", &[], "b2"), now);
+    core.handle(manage_roles(false), now);
+    for verified in [VERIFIED, NEW_VERIFIED] {
+        let verified = verified.to_string();
+        let press = panel_press("set:discord.verified_role", &[&verified], "b1");
+        core.handle(press, now);
+    }
+    core.handle(confirmed(&steve), now);
+    let granted = role_jobs(core.handle(manage_roles(true), now));
+    assert_eq!(losing(&granted, VERIFIED), [7]);
+}
+
 // No member was linked at the first access, so no sync run took the dropped role.
 #[test]
 fn a_dropped_role_that_goes_with_a_member_list_stays_saved_until_the_answer() {
