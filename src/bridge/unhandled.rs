@@ -13,6 +13,16 @@ const MOST_LINES: usize = 1000;
 // Hypixel greets the bridge account in Limbo after each login, where the bridge sends it.
 const LIMBO_GREETING: [&str; 2] = ["You were spawned in Limbo.", "/limbo for more information."];
 
+// Hypixel broadcasts the Watchdog announcement to every player, with ban counts that change.
+fn watchdog_announcement(line: &str) -> bool {
+    matches!(
+        line,
+        "[WATCHDOG ANNOUNCEMENT]" | "Blacklisted modifications are a bannable offense!"
+    ) || (line.starts_with("Watchdog has banned ")
+        || line.starts_with("Staff have banned an additional "))
+        && line.ends_with(" in the last 7 days.")
+}
+
 struct Entry {
     logged: Instant,
     // The times the line came since its last entry.
@@ -29,7 +39,7 @@ impl Unhandled {
         // A packet of boundaries only has no line to log.
         line.parts().next()?;
         let line = line.text;
-        if LIMBO_GREETING.contains(&line.as_str()) {
+        if LIMBO_GREETING.contains(&line.as_str()) || watchdog_announcement(&line) {
             return None;
         }
         if let Some(entry) = self.lines.get_mut(&line) {

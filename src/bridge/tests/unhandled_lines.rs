@@ -174,3 +174,54 @@ fn the_guild_motd_at_login_is_a_known_block() {
         assert_eq!(logged(actions), [unhandled(lobby, 1)], "{label}");
     }
 }
+
+// Captured on 2026-12-21 with its colors: dark red, white, red, and white.
+const WATCHDOG: [(&str, &[(usize, u32)]); 6] = [
+    ("", &[]),
+    ("[WATCHDOG ANNOUNCEMENT]", &[(0, 0xAA0000)]),
+    (
+        "Watchdog has banned 4,014 players in the last 7 days.",
+        &[(0, 0xFFFFFF), (20, 0xFF5555), (25, 0xFFFFFF)],
+    ),
+    (
+        "Staff have banned an additional 9,361 in the last 7 days.",
+        &[(0, 0xFFFFFF), (32, 0xFF5555), (37, 0xFFFFFF)],
+    ),
+    (
+        "Blacklisted modifications are a bannable offense!",
+        &[(0, 0xFF5555)],
+    ),
+    ("", &[]),
+];
+
+#[test]
+fn the_watchdog_announcement_is_a_known_broadcast() {
+    let lobby = "[MVP+] Lanternmoth joined the lobby!";
+    let (mut core, now) = settled_core();
+    let mut actions = Vec::new();
+    for (text, colors) in WATCHDOG {
+        actions.extend(core.handle(
+            Event::ChatLine(ChatText {
+                text: text.into(),
+                colors: colors.to_vec(),
+            }),
+            now,
+        ));
+    }
+    actions.extend(core.handle(line(lobby), now));
+    assert_eq!(logged(actions), [unhandled(lobby, 1)]);
+}
+
+#[test]
+fn the_watchdog_counts_may_be_any_number() {
+    let cases = [
+        "Watchdog has banned 1 players in the last 7 days.",
+        "Watchdog has banned 12,345,678 players in the last 7 days.",
+        "Staff have banned an additional 0 in the last 7 days.",
+        "Staff have banned an additional 1,000,000 in the last 7 days.",
+    ];
+    for text in cases {
+        let (mut core, now) = settled_core();
+        assert_eq!(logged(core.handle(line(text), now)), [], "{text}");
+    }
+}
