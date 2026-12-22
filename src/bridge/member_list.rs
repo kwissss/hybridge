@@ -7,6 +7,7 @@ use super::directory::{Announcement, Missing, Player, Waiting};
 use super::discord_text::OutsideText;
 use super::guild_ranks::{GuildRanks, Place, Rank};
 use super::guild_reads::{Answer, GuildRead};
+use super::new_members::{Joined, NewMembers};
 use super::rejections::{self, Rejection};
 use super::shown_name::ShownName;
 use super::{Action, Core, PlayerUuid};
@@ -93,9 +94,15 @@ pub(super) struct MemberList {
     // When the last full list came.
     read_at: Option<Instant>,
     next_refresh: Option<Instant>,
+    new_members: NewMembers,
 }
 
 impl MemberList {
+    fn read_sent(&mut self) {
+        self.reading = true;
+        self.new_members.read_sent();
+    }
+
     // Pending names whose lookup has not answered or failed, which can be any player's. A name
     // that Mojang gives no player is an old name of a member who renamed, so it is nobody's now.
     fn has_unknown(&self) -> bool {
@@ -150,15 +157,16 @@ impl Core {
         let wanted = self.settings.role_sync_on()
             || self.auto_link_on()
             || !self.bridge_account.standing_known();
-        let due = wanted
-            && self.connections.minecraft()
-            && self.bridge_account.may_read_member_list()
-            && self.member_list.next_refresh.is_none_or(|next| now >= next);
-        if due {
-            self.member_list.next_refresh = Some(now + REFRESH);
-            if !self.member_list.reading {
-                self.read_member_list();
-            }
+        if !self.connections.minecraft() || !self.bridge_account.may_read_member_list() {
+            return;
+        }
+        let list = &mut self.member_list;
+        let refresh = wanted && list.next_refresh.is_none_or(|next| now >= next);
+        if refresh {
+            list.next_refresh = Some(now + REFRESH);
+        }
+        if (refresh || list.new_members.read_due(now)) && !list.reading {
+            self.read_member_list();
         }
     }
 
@@ -178,14 +186,14 @@ impl Core {
     }
 
     fn read_member_list(&mut self) {
-        self.member_list.reading = true;
+        self.member_list.read_sent();
         self.read_in_game(MemberListRead);
     }
 
     // After a login or the bridge account's join, the list goes ahead of the lines that wait.
     // A read that went out before shows the account as it stood then, so this one goes too.
     pub(super) fn member_list_joined(&mut self) {
-        self.member_list.reading = true;
+        self.member_list.read_sent();
         self.read_first(MemberListRead);
     }
 
@@ -193,6 +201,7 @@ impl Core {
     pub(super) fn member_list_failed(&mut self, now: Instant) -> Vec<Action> {
         self.member_list.reading = false;
         self.member_list.next_refresh = Some(now + RETRY);
+        self.member_list.new_members.read_failed(now + RETRY);
         self.list_announced(ListAnnouncement::Failed, now)
     }
 
@@ -259,6 +268,11 @@ impl Core {
         let mut names: Vec<String> = pending.values().map(|(name, _)| name.clone()).collect();
         names.sort_by_key(|name| name.to_ascii_lowercase());
         list.pending = pending;
+        let (members, pending) = (&list.members, &list.pending);
+        list.new_members.listed(|joined| match joined {
+            Joined::Player(uuid) => members.get(uuid).is_some_and(Option::is_some),
+            Joined::Pending(name) => pending.get(name).is_some_and(|(_, rank)| rank.is_some()),
+        });
         list.failed.clear();
         let mut actions = Vec::new();
         // All names wait before the first lookup, because a name that is not valid has its answer
@@ -282,13 +296,15 @@ impl Core {
     }
 
     // Joins, leaves, kicks, and rank changes come as guild notifications, between full lists,
-    // after the lookup of the notification's player. A name without a UUID stays pending.
+    // after the lookup of the notification's player. `at` is when the notification came. A name
+    // without a UUID stays pending.
     pub(super) fn member_list_notification(
         &mut self,
         kind: Notification,
         text: &str,
         asked: &str,
         found: Result<&Player, Missing>,
+        at: Instant,
         now: Instant,
     ) -> Vec<Action> {
         let player = found.ok();
@@ -302,8 +318,14 @@ impl Core {
             }
             _ => return vec![],
         };
+        let key = asked.to_ascii_lowercase();
+        let uuid = player.map(|player| player.uuid);
+        if kind == Notification::JoinedGuild {
+            self.member_list.new_members.joined(&key, uuid, at);
+        } else {
+            self.member_list.new_members.settled(&key, uuid);
+        }
         let Some(player) = player else {
-            let key = asked.to_ascii_lowercase();
             if found.err() == Some(Missing::Unavailable) {
                 self.member_list.failed.insert(key.clone());
             }
@@ -325,6 +347,8 @@ impl Core {
         let key = asked.to_ascii_lowercase();
         self.member_list.pending.remove(&key);
         self.member_list.failed.remove(&key);
+        let uuid = player.map(|player| player.uuid);
+        self.member_list.new_members.settled(&key, uuid);
         let Some(player) = player else {
             return vec![];
         };
@@ -358,6 +382,7 @@ impl Core {
     pub(super) fn member_list_named(&mut self, player: &Player, now: Instant) -> Vec<Action> {
         let key = player.name.plain().to_ascii_lowercase();
         self.member_list.failed.remove(&key);
+        self.member_list.new_members.named(&key, player.uuid);
         let Some((_, rank)) = self.member_list.pending.remove(&key) else {
             return vec![];
         };

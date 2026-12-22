@@ -30,7 +30,7 @@ pub(super) static PAGE: Page = Page {
         "link_members",
         Level::Admin,
         Mark::Link,
-        Blocks::Own(|core, panel, _| Parts::from(core.link_members_page(panel))),
+        Blocks::Own(|core, panel, _| core.link_members_page(panel)),
     )
 };
 
@@ -116,9 +116,9 @@ impl Core {
         self.panels.view_mut::<LinkMembersView>(panel)
     }
 
-    fn link_members_page(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn link_members_page(&self, panel: NonZeroU64) -> Parts<'_> {
         let Some(view) = self.link_view(panel) else {
-            return Vec::new();
+            return Vec::new().into();
         };
         match &view.shows {
             Shows::List => self.link_list(panel, view),
@@ -140,9 +140,9 @@ impl Core {
                             .into(),
                     );
                 }
-                vec![Block::Text(lines.join("\n"))]
+                vec![Block::Text(lines.join("\n"))].into()
             }
-            Shows::Review(review) => self.review_card(panel, view, review),
+            Shows::Review(review) => self.review_card(panel, view, review).into(),
             Shows::Summary { linked, skipped } => {
                 let mut text = format!("{TITLE}\n**Linked {}.**", plural(*linked as u64, "member"));
                 if let Some(skipped) = skipped {
@@ -156,7 +156,7 @@ impl Core {
                         members(left, "is", "are")
                     ),
                 });
-                vec![Block::Text(text)]
+                vec![Block::Text(text)].into()
             }
         }
     }
@@ -166,31 +166,29 @@ impl Core {
         !self.member_list_known() || self.member_list_finding()
     }
 
-    fn link_list(&self, panel: NonZeroU64, view: &LinkMembersView) -> Vec<Block> {
-        let mut blocks = vec![
+    fn link_list(&self, panel: NonZeroU64, view: &LinkMembersView) -> Parts<'_> {
+        let mut parts = Parts::from(vec![
             Block::Text(format!(
                 "{TITLE}\nLink guild members to their Discord accounts. A suggestion comes from the \
                  Discord name on the player's Hypixel profile, or from a server member with the \
                  same name."
             )),
             Block::Divider { big: false },
-        ];
+        ]);
         match &view.server {
-            None => blocks.push(Block::Text(
+            None => parts.push(Block::Text(
                 "-# Reading the server members from Discord…".into(),
             )),
             Some(ServerMemberRead::NoIntent) => {
-                blocks.push(Block::Text(format!(
-                    "> {}",
-                    notice(
-                        &self.mark(Mark::Warning),
-                        "Suggestions are off",
-                        "until the bot has the Server Members intent. Turn it on under Bot in \
-                         the Discord Developer Portal."
-                    )
-                )));
+                let quote = parts.mark_problem_and_quote(&notice(
+                    &self.mark(Mark::Warning),
+                    "Suggestions are off",
+                    "until the bot has the Server Members intent. Turn it on under Bot in the \
+                     Discord Developer Portal.",
+                ));
+                parts.push(Block::Text(quote));
             }
-            Some(ServerMemberRead::Failed) => blocks.push(Block::Text(
+            Some(ServerMemberRead::Failed) => parts.push(Block::Text(
                 "Discord didn't send the server members. Open the page again.".into(),
             )),
             Some(ServerMemberRead::Members(_)) => {}
@@ -198,11 +196,11 @@ impl Core {
         let suggestions = self.link_suggestions(view);
         let reading_list = self.reading_member_list();
         if suggestions.is_empty() {
-            blocks.push(Block::Text(match reading_list {
+            parts.push(Block::Text(match reading_list {
                 true => READING_LIST.into(),
                 false => "Every guild member is linked.".into(),
             }));
-            return blocks;
+            return parts;
         }
         let suggested = suggestions
             .iter()
@@ -227,9 +225,9 @@ impl Core {
             lines.push(READING_LIST.into());
         }
         lines.extend(paging.line());
-        blocks.push(Block::Text(lines.join("\n")));
+        parts.push(Block::Text(lines.join("\n")));
         let shown = paging.shown(&suggestions);
-        blocks.push(Block::Select(Select::Choice {
+        parts.push(Block::Select(Select::Choice {
             id: Control::Page(Area::LinkMembers, "pick".into()).id(panel),
             placeholder: "Pick a member to review".into(),
             options: shown
@@ -240,7 +238,7 @@ impl Core {
         }));
         let proofs = suggestions.iter().filter(|s| s.proof().is_some()).count();
         let review = format!("Review {}", plural(suggestions.len() as u64, "member"));
-        blocks.push(Block::Buttons(vec![
+        parts.push(Block::Buttons(vec![
             button(panel, "review", &review, Style::Primary),
             PanelButton {
                 disabled: proofs == 0,
@@ -252,7 +250,7 @@ impl Core {
                 )
             },
         ]));
-        blocks
+        parts
     }
 
     fn suggestion_rows(&self, suggestions: &[Suggestion]) -> Vec<String> {

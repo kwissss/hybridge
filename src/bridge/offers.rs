@@ -12,6 +12,7 @@ use super::guild_info::GuildInfoRead;
 use super::member_list::{ListWanted, Membership};
 use super::posts::Owner;
 use super::runner::{EntryCommand, Outcome};
+use super::send_queue::LineId;
 use super::{Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
@@ -36,6 +37,8 @@ pub(super) struct Held {
     uuid: PlayerUuid,
     pub(super) until: Instant,
     dm: Option<MessageRef>,
+    // The lines of its invites, which can still wait in the send queue.
+    invites: Vec<LineId>,
 }
 
 impl Held {
@@ -96,6 +99,7 @@ impl Core {
                 uuid: offer.uuid,
                 until: now + offer.left,
                 dm: offer.dm,
+                invites: Vec::new(),
             });
         }
     }
@@ -204,6 +208,7 @@ impl Core {
             uuid,
             until: now + OFFER_TIME,
             dm: None,
+            invites: Vec::new(),
         };
         let ends = self.offer_end(&held);
         let guild = self.shown_guild.name().cloned();
@@ -221,7 +226,7 @@ impl Core {
         let card = Card::new(GREEN, Some(uuid), sections, offer_buttons());
         self.waitlist.offers.push(held);
         // After the offer, because a failed invite names its slot.
-        let mut actions = self.invite_on_own(player.plain(), member, now);
+        let mut actions = self.invite_on_own(player.plain(), member);
         let (_, dm) = self
             .posts
             .post(Owner::Offer(member), Post::Dm { member, card });
@@ -229,13 +234,23 @@ impl Core {
         actions
     }
 
-    fn invite_on_own(&mut self, player: &str, member: NonZeroU64, now: Instant) -> Vec<Action> {
-        let line = self.guild_line(&INVITE, player, "");
+    fn invite_on_own(&mut self, player: &str, member: NonZeroU64) -> Vec<Action> {
+        let line = match self.guild_line(&INVITE, player, "") {
+            Ok(line) => line,
+            Err(error) => {
+                let failed = Outcome::Failed(error.text().into());
+                return self.invite_answered(member, player, failed);
+            }
+        };
         let invite = OfferInvite {
             player: player.into(),
             member,
         };
-        self.run_or_fail(line, invite, now)
+        let queued = self.run_in_game(line, invite);
+        if let Some(index) = self.waitlist.offer_index(member) {
+            self.waitlist.offers[index].invites.push(queued);
+        }
+        vec![]
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
@@ -323,14 +338,14 @@ impl Core {
         };
         let actions = match action {
             "invite" => {
-                let failed = self.invite_on_own(player.plain(), member, now);
+                let failed = self.invite_on_own(player.plain(), member);
                 let text = format!(
                     "Hybridge invited {player} again. Accept it in the game within 5 minutes of logging in."
                 );
                 return [reply(&text, GREEN)].into_iter().chain(failed).collect();
             }
             "later" => {
-                let ended = self.end_offer(index, "they pressed Later");
+                let ended = self.remove_offer(index, "they pressed Later");
                 self.waitlist.queue.push(member);
                 let text = format!(
                     "You are back on the waitlist at number {}.",
@@ -341,7 +356,7 @@ impl Core {
                 actions
             }
             "decline" => {
-                let ended = self.end_offer(index, "they pressed No thanks");
+                let ended = self.remove_offer(index, "they pressed No thanks");
                 vec![
                     update("You left the waitlist."),
                     ended,
@@ -359,7 +374,7 @@ impl Core {
         let Some(index) = self.offer_of(uuid) else {
             return vec![];
         };
-        let ended = self.end_offer(index, "they joined the guild");
+        let ended = self.remove_offer(index, "they joined the guild");
         vec![ended, self.save_waitlist(now)]
     }
 
@@ -371,20 +386,9 @@ impl Core {
             .iter()
             .position(|offer| now >= offer.until)
         {
-            let offer = &self.waitlist.offers[index];
-            if let Some(message) = offer.dm {
-                actions.push(Action::EditMessage {
-                    message,
-                    card: offer_card(
-                        offer.uuid,
-                        "The offer ended after 24 hours. Press Join on the sign-up message to wait again.",
-                        RED,
-                        offer_buttons(),
-                    ),
-                    enabled: false,
-                });
-            }
-            actions.push(self.end_offer(index, "24 hours passed"));
+            let text =
+                "The offer ended after 24 hours. Press Join on the sign-up message to wait again.";
+            actions.extend(self.end_offer_and_edit_dm(index, text, "24 hours passed"));
         }
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
@@ -393,8 +397,34 @@ impl Core {
         actions
     }
 
-    fn end_offer(&mut self, index: usize, how: &str) -> Action {
+    // A player has two offers when their link moved to another member after the first one.
+    pub(super) fn end_banned_offers(&mut self, uuid: PlayerUuid) -> Vec<Action> {
+        let mut actions = Vec::new();
+        while let Some(index) = self.offer_of(uuid) {
+            let text = "The offer ended, because you are banned from the guild.";
+            actions.extend(self.end_offer_and_edit_dm(index, text, "they got banned"));
+        }
+        actions
+    }
+
+    // The offer ends without a press, so its DM changes too.
+    fn end_offer_and_edit_dm(&mut self, index: usize, text: &str, how: &str) -> Vec<Action> {
+        let offer = &self.waitlist.offers[index];
+        let edit = offer.dm.map(|message| Action::EditMessage {
+            message,
+            card: offer_card(offer.uuid, text, RED, offer_buttons()),
+            enabled: false,
+        });
+        let ended = self.remove_offer(index, how);
+        edit.into_iter().chain([ended]).collect()
+    }
+
+    fn remove_offer(&mut self, index: usize, how: &str) -> Action {
         let offer = self.waitlist.offers.remove(index);
+        // After the offer, nothing knows these lines, so a later ban could not stop them.
+        for invite in &offer.invites {
+            self.withdraw(*invite);
+        }
         let text = format!(
             "The offer of <@{}> ({}) ended, because {how}.",
             offer.member,

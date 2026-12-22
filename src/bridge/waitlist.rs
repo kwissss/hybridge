@@ -280,7 +280,9 @@ impl Core {
     }
 
     // A banned player would only waste a slot.
-    pub(super) fn ban_left_queue(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+    pub(super) fn ban_left_waitlist(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        let mut actions = self.end_banned_offers(uuid);
+        let offer_ended = !actions.is_empty();
         let before = self.waitlist.queue.len();
         let links = &self.links;
         self.waitlist.queue.retain(|member| {
@@ -288,10 +290,15 @@ impl Core {
                 .of_discord(*member)
                 .is_none_or(|link| link.uuid != uuid)
         });
-        if self.waitlist.queue.len() == before {
-            return vec![];
+        if self.waitlist.queue.len() != before {
+            actions.extend(self.queue_changed(now));
+        } else if offer_ended {
+            actions.push(self.save_waitlist(now));
         }
-        self.queue_changed(now)
+        if offer_ended {
+            self.check_slots(now);
+        }
+        actions
     }
 
     pub(super) fn queue_changed(&mut self, now: Instant) -> Vec<Action> {

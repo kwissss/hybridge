@@ -173,7 +173,8 @@ impl Core {
                 blocks: parts.laid_out(None, Vec::new(), &[]),
             };
         }
-        let attention = self.disabled().iter().any(|disabled| disabled.area == area);
+        let attention =
+            parts.has_problem() || self.disabled().iter().any(|disabled| disabled.area == area);
         let top = self.disabled_on_top(panel, area, parts.disabled());
         let mut bottom = vec![Block::Divider { big: true }];
         bottom.extend(self.bottom_row(panel, area));

@@ -166,12 +166,12 @@ impl Core {
                 let judgement = self.judge(self.draft(panel), preview.at);
                 parts.extend(preview_blocks(panel, &judgement, preview));
             }
-            None => parts.extend(self.draft_blocks(panel)),
+            None => self.draft_parts(panel, &mut parts),
         }
         parts
     }
 
-    fn draft_blocks(&self, panel: NonZeroU64) -> Vec<Block> {
+    fn draft_parts(&self, panel: NonZeroU64, parts: &mut Parts) {
         let draft = self.draft(panel);
         let picker = self.rank_picker(draft.iter().map(|rule| &rule.rank));
         let mut shown = self.ladder(draft);
@@ -195,37 +195,37 @@ impl Core {
         lines.extend(
             self.out_of_reach(draft)
                 .into_iter()
-                .map(|line| format!("> {line}")),
+                .map(|line| parts.mark_problem_and_quote(&line)),
         );
         if closed.is_some() {
-            return vec![Block::Text(lines.join("\n"))];
+            parts.push(Block::Text(lines.join("\n")));
+            return;
         }
         if draft != self.auto_ranks.rules {
             lines.push("-# Save and confirm to apply the changes.".into());
         }
-        let mut blocks = vec![Block::Text(lines.join("\n"))];
-        blocks.extend(picker.buttons(panel, Area::AutoRanks, "choose"));
+        parts.push(Block::Text(lines.join("\n")));
+        parts.extend(picker.buttons(panel, Area::AutoRanks, "choose"));
         let options: Vec<(String, String)> = shown
             .iter()
             .filter(|rule| start.as_ref() != Some(&rule.rank))
             .map(|rule| (rule.rank.as_str().into(), rule.rank.as_str().into()))
             .collect();
         if !options.is_empty() {
-            blocks.push(Block::Select(Select::Choice {
+            parts.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::AutoRanks, "edit".into()).id(panel),
                 placeholder: "Set the conditions of a rank".into(),
                 options,
                 selected: String::new(),
             }));
         }
-        blocks.push(Block::Buttons(vec![page_button(
+        parts.push(Block::Buttons(vec![page_button(
             panel,
             Area::AutoRanks,
             "save",
             "Save",
             Style::Success,
         )]));
-        blocks
     }
 
     // Why no rank can be added to the ladder now.
