@@ -472,6 +472,8 @@ fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> D
 #[cfg(test)]
 mod interaction_tests;
 #[cfg(test)]
+mod members_tests;
+#[cfg(test)]
 mod message_tests;
 #[cfg(test)]
 mod render_tests;
