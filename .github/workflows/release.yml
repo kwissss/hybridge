@@ -47,8 +47,10 @@ jobs:
       platforms: linux/amd64
       push: true
       cache: true
+      compression: zstd
+      force-compression: true
       sbom: true
-      sign: "true"
+      sign: true
       set-meta-annotations: true
       set-meta-labels: true
       meta-images: ghcr.io/${{ github.repository }}
