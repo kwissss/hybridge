@@ -345,8 +345,7 @@ fn log_config(config: &Config) {
     for (setting, value) in &config.unreadable {
         warn!(
             setting,
-            value,
-            "cannot read the stored setting, so its default applies. Set it again with /config"
+            value, "cannot read the stored setting, so its default applies"
         );
     }
 }
