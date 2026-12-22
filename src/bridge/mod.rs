@@ -139,7 +139,7 @@ use std::time::{Duration, Instant};
 
 pub use accounts::Link;
 use accounts::Links;
-pub use alert_kinds::AlertKind;
+pub use alert_kinds::{AlertKind, AlertLevel};
 pub use anniversaries::JoinDate;
 use anniversaries::JoinDates;
 pub use art::Art;

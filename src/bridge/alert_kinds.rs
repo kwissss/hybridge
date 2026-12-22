@@ -36,7 +36,52 @@ pub enum AlertKind {
     WebhookRefused,
 }
 
+// The level an alert logs at. Logs that page on warnings page only for a problem.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AlertLevel {
+    Info,
+    Warn,
+}
+
 impl AlertKind {
+    pub fn level(self) -> AlertLevel {
+        match self {
+            AlertKind::AccountJoined
+            | AlertKind::BackOnline
+            | AlertKind::BannedJoinKicked
+            | AlertKind::BridgeStatus
+            | AlertKind::Connected
+            | AlertKind::DailyLimit
+            | AlertKind::DatabaseWorks
+            | AlertKind::GuildChatTurnedOn
+            | AlertKind::Invitation
+            | AlertKind::InvitationAccepted
+            | AlertKind::LoggingOut
+            | AlertKind::LoginExpired
+            | AlertKind::Reconnecting
+            | AlertKind::Speaking
+            | AlertKind::Stopping => AlertLevel::Info,
+            AlertKind::ApiKeyRefused
+            | AlertKind::AutoRanksSkipped
+            | AlertKind::BanCheckFailed
+            | AlertKind::BannedJoinNotKicked
+            | AlertKind::ConnectionClosed
+            | AlertKind::DatabaseFailing
+            | AlertKind::Disconnected
+            | AlertKind::LoginPrompt
+            | AlertKind::MinecraftSilent
+            | AlertKind::Muted
+            | AlertKind::OfferDmFailed
+            | AlertKind::OfferInviteFailed
+            | AlertKind::OutsideGuild
+            | AlertKind::Problem
+            | AlertKind::ReconnectsStopped
+            | AlertKind::SignUpNotPosted
+            | AlertKind::UnexpectedStop
+            | AlertKind::WebhookRefused => AlertLevel::Warn,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             AlertKind::AccountJoined => "account_joined",
