@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+use super::discord_text::OutsideText;
+
 const FISHING_FESTIVAL: &str = "Fishing Festival";
 
 // The answer of Hypixel's election endpoint.
@@ -19,13 +21,13 @@ pub(super) struct OpenElection {
 }
 
 pub(super) struct Politician {
-    pub(super) name: String,
+    pub(super) name: OutsideText,
     pub(super) perks: Vec<Perk>,
 }
 
 pub(super) struct Perk {
-    pub(super) name: String,
-    pub(super) description: String,
+    pub(super) name: OutsideText,
+    pub(super) description: OutsideText,
 }
 
 impl Election {
@@ -62,7 +64,7 @@ impl Election {
     pub(super) fn has_fishing_festival(&self) -> bool {
         (self.mayor.perks.iter())
             .chain(self.minister.iter().flat_map(|minister| &minister.perks))
-            .any(|perk| perk.name == FISHING_FESTIVAL)
+            .any(|perk| perk.name.plain() == FISHING_FESTIVAL)
     }
 }
 
@@ -76,7 +78,7 @@ fn politician(json: &Value) -> Option<Politician> {
 fn perk(json: &Value) -> Option<Perk> {
     Some(Perk {
         name: json["name"].as_str()?.into(),
-        description: without_colors(json["description"].as_str()?),
+        description: without_colors(json["description"].as_str()?).into(),
     })
 }
 

@@ -213,7 +213,7 @@ fn no_fishing_festival_posts_without_the_perk_or_after_a_failed_read() {
 }
 
 #[test]
-fn the_news_page_has_a_switch_for_each_event_and_all_start_off() {
+fn the_news_page_has_a_switch_for_each_skyblock_event_and_all_start_off() {
     let (mut core, now) = settled_core();
     let opened = core.handle(
         super::panel::member_press("open:news", &[], &[ADMIN_ROLE], false, "t1"),
@@ -243,7 +243,7 @@ fn the_news_page_has_a_switch_for_each_event_and_all_start_off() {
 }
 
 #[test]
-fn the_chat_page_says_how_many_events_are_on() {
+fn the_chat_page_says_how_many_skyblock_events_are_on() {
     let (mut core, now) = settled_core_with(
         settings()
             .with_hypixel_status(true)
@@ -255,7 +255,7 @@ fn the_chat_page_says_how_many_events_are_on() {
         now,
     );
     let panel = super::panel::panel_of(&opened);
-    let summary = "Hypixel status on · SkyBlock updates off · 2 of 5 events on";
+    let summary = "Hypixel status on · SkyBlock updates off · 2 of 5 SkyBlock events on";
     assert!(
         (panel.blocks.iter())
             .any(|block| matches!(block, Block::Section { text, .. } if text.contains(summary))),

@@ -21,7 +21,7 @@ pub(super) struct HypixelNews {
     updates: SeenUpdates,
     // Kept across a restart, so a version that came shortly before a start still posts.
     version: Option<String>,
-    pub(super) events: SkyBlockEvents,
+    pub(super) skyblock_events: SkyBlockEvents,
 }
 
 // The IDs of the incident updates on the status page at the last read. Unknown until the first
@@ -92,7 +92,7 @@ impl HypixelNews {
             next_read: None,
             updates: SeenUpdates::default(),
             version,
-            events: SkyBlockEvents::default(),
+            skyblock_events: SkyBlockEvents::default(),
         }
     }
 }

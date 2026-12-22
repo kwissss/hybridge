@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
+use super::answer_style::and_list;
 use super::bans::Ban;
 use super::cards::{YELLOW, head, unix};
 use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
@@ -153,15 +154,6 @@ fn footnote(greys: &[(&CardAction, Grey)]) -> Option<String> {
         ));
     }
     (!lines.is_empty()).then(|| format!("-# {}", lines.join(" ")))
-}
-
-fn and_list(items: &[&str]) -> String {
-    match items {
-        [] => String::new(),
-        [one] => (*one).into(),
-        [first, second] => format!("{first} and {second}"),
-        [others @ .., last] => format!("{}, and {last}", others.join(", ")),
-    }
 }
 
 fn ban_text(ban: &Ban, banned: &str) -> String {

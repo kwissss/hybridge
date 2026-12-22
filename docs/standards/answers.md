@@ -1,6 +1,6 @@
 # In-game answer standards
 
-Every answer to a command in the game uses one compact style. The helpers in `src/bridge/answer_style.rs` write the numbers and durations.
+Every answer to a command in the game uses one compact style. The helpers in `src/bridge/answer_style.rs` write the numbers, lists, and durations.
 
 ## How Pridge reads an answer
 
