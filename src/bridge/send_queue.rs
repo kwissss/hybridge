@@ -473,6 +473,7 @@ impl Core {
             queued: sent.written.filter(|&written| written != now),
         });
         actions.push(Action::SendInGame(sent.line.sent()));
+        actions.extend(self.line_went_out(&sent.line));
         actions
     }
 }

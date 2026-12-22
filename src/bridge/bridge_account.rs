@@ -4,12 +4,10 @@ use super::chat_line::Invitation;
 use super::commands::guild;
 use super::commands::moderation::invitation_alert;
 use super::discord_text::OutsideText;
-use super::in_game::GameLine;
 use super::member_list::ListWanted;
 use super::rejections::Rejection;
-use super::{
-    AccountState, Action, AlertKind, Core, GREEN, ONLINE_LINE, Part, PlayerUuid, RED, YELLOW, alert,
-};
+use super::version_notice::is_online_line;
+use super::{AccountState, Action, AlertKind, Core, GREEN, Part, PlayerUuid, RED, YELLOW, alert};
 
 // A mute can end without a line in chat, so a muted bridge account writes the online line
 // again after this long, and one outside a guild reads the member list again.
@@ -412,12 +410,13 @@ impl Core {
     // enough.
     pub(super) fn probe(&mut self, place: Probe) {
         match place {
-            Probe::First if self.send_queue.first() != Some(ONLINE_LINE) => {
-                self.send_queue
-                    .push_probe_first(GameLine::fixed(ONLINE_LINE));
+            Probe::First if !self.send_queue.first().is_some_and(is_online_line) => {
+                let line = self.version_notice.online_line();
+                self.send_queue.push_probe_first(line);
             }
-            Probe::Last if self.send_queue.last() != Some(ONLINE_LINE) => {
-                self.send_queue.push_probe(GameLine::fixed(ONLINE_LINE));
+            Probe::Last if !self.send_queue.last().is_some_and(is_online_line) => {
+                let line = self.version_notice.online_line();
+                self.send_queue.push_probe(line);
             }
             Probe::First | Probe::Last => {}
         }

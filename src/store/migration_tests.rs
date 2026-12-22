@@ -1,0 +1,150 @@
+use std::os::unix::fs::PermissionsExt;
+
+use super::database_tests::backups;
+use super::tests::{Folder, kept, member, save};
+use super::*;
+use crate::bridge::Ban;
+use crate::bridge::tests::STEVE;
+
+// A database as a release with the first entries of MIGRATIONS left it.
+fn database_at(folder: &Folder, version: usize) -> Connection {
+    let connection = Connection::open(folder.database()).unwrap();
+    for migration in &MIGRATIONS[..version] {
+        connection.execute_batch(migration).unwrap();
+    }
+    connection
+        .pragma_update(None, "user_version", i64::try_from(version).unwrap())
+        .unwrap();
+    connection
+}
+
+fn version_of(connection: &Connection) -> i64 {
+    connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap()
+}
+
+fn token_of(connection: &Connection) -> String {
+    connection
+        .query_row("SELECT token FROM microsoft_token", [], |row| row.get(0))
+        .unwrap()
+}
+
+const TOKEN: &str = "INSERT INTO microsoft_token (id, token) VALUES (1, 'kept')";
+
+#[test]
+fn a_database_of_the_starting_schema_keeps_its_values_and_has_no_announced_version() {
+    let folder = Folder::new("migrate-announced-version");
+    let connection = database_at(&folder, 1);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO settings (key, value) VALUES ('commands.prefix', '?');
+             INSERT INTO skyblock_version (id, version) VALUES (1, '0.28.0.12');
+             INSERT INTO bans (uuid, reason, officer, at, left_to_officer, place)
+             VALUES ('{}', 'griefing', 7, 0, 0, 0);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    assert_eq!(
+        store.settings().unwrap(),
+        [("commands.prefix".to_string(), "?".to_string())]
+    );
+    let state = kept(&store);
+    assert_eq!(state.skyblock_version.as_deref(), Some("0.28.0.12"));
+    assert_eq!(
+        state.bans,
+        [Ban {
+            uuid: STEVE,
+            reason: "griefing".into(),
+            officer: member(7),
+            at: UNIX_EPOCH,
+            until: None,
+            left_to_officer: false,
+        }]
+    );
+    assert_eq!(state.announced_version, None);
+    save(&store, Part::AnnouncedVersion(Some("0.1.4".into())));
+    assert_eq!(kept(&store).announced_version.as_deref(), Some("0.1.4"));
+}
+
+#[test]
+fn a_migration_first_keeps_a_private_copy_of_the_old_database() {
+    let folder = Folder::new("backup");
+    let connection = database_at(&folder, 1);
+    connection.execute_batch(TOKEN).unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    store.save_microsoft_token("after the migration");
+    drop(store);
+    assert_eq!(backups(&folder), ["hybridge.db.v1.bak"]);
+    let backup = folder.0.join("hybridge.db.v1.bak");
+    let mode = std::fs::metadata(&backup).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    let copy = Connection::open(&backup).unwrap();
+    assert_eq!(version_of(&copy), 1);
+    assert_eq!(token_of(&copy), "kept");
+}
+
+#[test]
+fn a_failed_copy_stops_the_start_before_the_migration() {
+    let folder = Folder::new("backup-fails");
+    let connection = database_at(&folder, 1);
+    connection.execute_batch(TOKEN).unwrap();
+    drop(connection);
+    std::fs::create_dir(folder.0.join("hybridge.db.v1.bak")).unwrap();
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("the migration ran without a copy");
+    };
+    let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
+    assert!(
+        err.to_string().starts_with(
+            "cannot copy /config/hybridge.db to /config/hybridge.db.v1.bak before its schema \
+             changes, so Hybridge did not change it: "
+        ),
+        "{err}"
+    );
+    let connection = Connection::open(folder.database()).unwrap();
+    assert_eq!(version_of(&connection), 1);
+    assert_eq!(token_of(&connection), "kept");
+}
+
+// Both entries are pending. The first one runs, and the second one fails over a table that it
+// creates.
+#[test]
+fn a_failed_second_entry_also_takes_back_the_first() {
+    let folder = Folder::new("failed-second-entry");
+    let connection = database_at(&folder, 0);
+    connection
+        .execute_batch(
+            "CREATE TABLE announced_version (text TEXT);
+             INSERT INTO announced_version VALUES ('kept');",
+        )
+        .unwrap();
+    drop(connection);
+    let Err(err) = Store::open(&folder.database()) else {
+        panic!("the migration ran over a table that it creates");
+    };
+    assert!(
+        err.to_string()
+            .contains("table announced_version already exists"),
+        "{err}"
+    );
+    let connection = Connection::open(folder.database()).unwrap();
+    assert_eq!(version_of(&connection), 0);
+    let tables: Vec<String> = connection
+        .prepare("SELECT name FROM sqlite_schema")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(tables, ["announced_version"]);
+    let text: String = connection
+        .query_row("SELECT text FROM announced_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(text, "kept");
+}

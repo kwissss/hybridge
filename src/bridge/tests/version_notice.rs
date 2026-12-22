@@ -1,0 +1,259 @@
+use super::*;
+
+// What members see and what the bridge saves about its version, in order.
+fn told(actions: Vec<Action>) -> Vec<String> {
+    actions
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::SendInGame(line) if line.starts_with("gc ") => Some(line),
+            Action::PostCard { card, .. } => Some(card.sections.join("\n")),
+            Action::Save(Part::AnnouncedVersion(version)) => {
+                Some(format!("saved {}", version.unwrap_or_default()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn core_after(announced: Option<&str>, running: &'static str) -> Core {
+    let kept = Kept {
+        announced_version: announced.map(Into::into),
+        ..Kept::default()
+    };
+    Core::with_version(settings(), kept, running)
+}
+
+// Handles each event at its second after the start.
+fn told_over_time(core: &mut Core, start: Instant, events: Vec<(u64, Event)>) -> Vec<String> {
+    events
+        .into_iter()
+        .flat_map(|(second, event)| told(core.handle(event, start + Duration::from_secs(second))))
+        .collect()
+}
+
+const MUTED: &str = "Your mute will expire in 6d 23h 59m";
+const PLAIN_NOTICE: &str = "-# 🟢\u{2002}Bridge is online.";
+const PLAIN_LINE: &str = "gc Bridge is online.";
+const UPDATE_NOTICE: &str = "-# 🟢\u{2002}Bridge is online. Updated to version 0.1.4";
+const UPDATE_LINE: &str = "gc Bridge is online. Updated to version 0.1.4";
+
+#[test]
+fn an_update_shows_once_in_each_place_when_hypixel_connects_first() {
+    let mut core = core_after(Some("0.1.3"), "0.1.4");
+    let events = vec![
+        (0, Event::Connected(Side::Minecraft)),
+        (1, Event::Tick),
+        (2, Event::Connected(Side::Discord)),
+    ];
+    assert_eq!(
+        told_over_time(&mut core, Instant::now(), events),
+        [UPDATE_LINE, "saved 0.1.4", UPDATE_NOTICE]
+    );
+}
+
+#[test]
+fn an_update_shows_once_in_each_place_when_discord_connects_first() {
+    let mut core = core_after(Some("0.1.3"), "0.1.4");
+    let events = vec![
+        (0, Event::Connected(Side::Discord)),
+        (1, Event::Connected(Side::Minecraft)),
+        (2, Event::Tick),
+    ];
+    assert_eq!(
+        told_over_time(&mut core, Instant::now(), events),
+        [UPDATE_NOTICE, "saved 0.1.4", UPDATE_LINE]
+    );
+}
+
+#[test]
+fn a_reconnect_and_a_later_speak_check_after_an_update_show_the_plain_text() {
+    let mut core = core_after(Some("0.1.3"), "0.1.4");
+    let start = Instant::now();
+    let update = vec![
+        (0, Event::Connected(Side::Minecraft)),
+        (0, Event::Connected(Side::Discord)),
+        (1, Event::Tick),
+        (1, echo("Bridge is online. Updated to version 0.1.4")),
+        (2, Event::Tick),
+    ];
+    assert_eq!(
+        told_over_time(&mut core, start, update),
+        [UPDATE_NOTICE, "saved 0.1.4", UPDATE_LINE]
+    );
+    let reconnect = vec![
+        (10, Event::Disconnected(Side::Minecraft)),
+        (20, Event::Connected(Side::Minecraft)),
+        (21, Event::Tick),
+        (21, line(MUTED)),
+    ];
+    assert_eq!(
+        told_over_time(&mut core, start, reconnect),
+        ["-# ⚫\u{2002}Bridge is offline.", PLAIN_NOTICE, PLAIN_LINE]
+    );
+    let speak_check = (320..330).map(|second| (second, Event::Tick)).collect();
+    assert_eq!(told_over_time(&mut core, start, speak_check), [PLAIN_LINE]);
+}
+
+#[test]
+fn only_a_higher_version_than_the_stored_one_shows() {
+    let cases: [(&str, Option<&str>, &str, &[&str]); 6] = [
+        (
+            "new install, or no stored version",
+            None,
+            "0.1.4",
+            &[PLAIN_NOTICE, "saved 0.1.4", PLAIN_LINE],
+        ),
+        (
+            "restart",
+            Some("0.1.4"),
+            "0.1.4",
+            &[PLAIN_NOTICE, PLAIN_LINE],
+        ),
+        (
+            "downgrade",
+            Some("0.1.5"),
+            "0.1.4",
+            &[PLAIN_NOTICE, "saved 0.1.4", PLAIN_LINE],
+        ),
+        (
+            "downgrade from two digits",
+            Some("0.1.10"),
+            "0.1.9",
+            &[PLAIN_NOTICE, "saved 0.1.9", PLAIN_LINE],
+        ),
+        (
+            "update to two digits",
+            Some("0.1.9"),
+            "0.1.10",
+            &[
+                "-# 🟢\u{2002}Bridge is online. Updated to version 0.1.10",
+                "saved 0.1.10",
+                "gc Bridge is online. Updated to version 0.1.10",
+            ],
+        ),
+        (
+            "stored text that is no version",
+            Some("latest"),
+            "0.1.4",
+            &[PLAIN_NOTICE, "saved 0.1.4", PLAIN_LINE],
+        ),
+    ];
+    for (name, announced, running, expected) in cases {
+        let mut core = core_after(announced, running);
+        let events = vec![
+            (0, Event::Connected(Side::Discord)),
+            (0, Event::Connected(Side::Minecraft)),
+            (1, Event::Tick),
+        ];
+        assert_eq!(
+            told_over_time(&mut core, Instant::now(), events),
+            expected,
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_new_core_compares_with_the_version_of_the_build() {
+    let kept = Kept {
+        announced_version: Some("0.0.1".into()),
+        ..Kept::default()
+    };
+    let mut core = core_from(kept);
+    let events = vec![(0, Event::Connected(Side::Minecraft)), (1, Event::Tick)];
+    assert_eq!(
+        told_over_time(&mut core, Instant::now(), events),
+        [
+            format!("gc Bridge is online. Updated to version {VERSION}"),
+            format!("saved {VERSION}"),
+        ]
+    );
+}
+
+// The online line still waits behind `limbo` when the bridge stops.
+#[test]
+fn a_stop_before_both_texts_saves_no_version() {
+    let mut core = core_after(Some("0.1.3"), "0.1.4");
+    let events = vec![
+        (0, Event::Connected(Side::Minecraft)),
+        (1, Event::ShuttingDown(StopReason::Sigterm)),
+    ];
+    assert_eq!(
+        told_over_time(&mut core, Instant::now(), events),
+        Vec::<String>::new()
+    );
+}
+
+#[test]
+fn without_a_guild_channel_the_line_in_the_game_saves_the_version() {
+    let kept = Kept {
+        announced_version: Some("0.1.3".into()),
+        ..Kept::default()
+    };
+    let settings = settings()
+        .with_guild_channel(None)
+        .with_notification_channel(None);
+    let mut core = Core::with_version(settings, kept, "0.1.4");
+    let events = vec![
+        (0, Event::Connected(Side::Discord)),
+        (0, Event::Connected(Side::Minecraft)),
+        (1, Event::Tick),
+    ];
+    assert_eq!(
+        told_over_time(&mut core, Instant::now(), events),
+        [UPDATE_LINE, "saved 0.1.4"]
+    );
+}
+
+#[test]
+fn hypixels_answer_to_the_line_with_the_version_shows_whether_the_account_can_speak() {
+    let cases = [
+        (
+            "echo",
+            echo("Bridge is online. Updated to version 0.1.4"),
+            vec!["gc Alice: hi"],
+            None,
+        ),
+        (
+            "mute",
+            line(MUTED),
+            vec!["gc Alice: hi"],
+            Some(AccountState::Muted),
+        ),
+    ];
+    for (name, answer, sent, state) in cases {
+        let mut core = core_after(Some("0.1.3"), "0.1.4");
+        let start = Instant::now();
+        let at = |second| start + Duration::from_secs(second);
+        core.handle(account_login("TIDEWATERRRRRRRR"), at(0));
+        core.handle(Event::Connected(Side::Minecraft), at(0));
+        assert_eq!(
+            told(core.handle(Event::Tick, at(1))),
+            [UPDATE_LINE, "saved 0.1.4"],
+            "{name}"
+        );
+        let actions = core.handle(answer, at(1));
+        let set = actions.iter().find_map(|action| match action {
+            Action::SetAccountState(state) => Some(*state),
+            _ => None,
+        });
+        assert_eq!(set, state, "{name}");
+        // Nothing of the echo shows on Discord, and the next line goes without the wait for
+        // an answer.
+        assert_eq!(told(actions), Vec::<String>::new(), "{name}");
+        core.handle(discord("Alice", "hi"), at(2));
+        assert_eq!(told(core.handle(Event::Tick, at(3))), sent, "{name}");
+    }
+}
+
+// The account joins a guild while the online line of the login still waits at the front.
+#[test]
+fn no_second_online_line_waits_behind_the_line_with_the_version() {
+    let mut core = core_after(Some("0.1.3"), "0.1.4");
+    let mut events = vec![(0, Event::Connected(Side::Minecraft)), (0, you_joined())];
+    events.extend((1..15).map(|second| (second, Event::Tick)));
+    assert_eq!(
+        told_over_time(&mut core, Instant::now(), events),
+        [UPDATE_LINE, "saved 0.1.4"]
+    );
+}

@@ -13,6 +13,7 @@ use tracing::warn;
 use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, RowChanges, Seen};
 use crate::telemetry::{self, Linked, Traced};
 
+mod announced_version;
 mod approvals;
 mod bans;
 mod been_in_guild;
@@ -172,6 +173,8 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE recommended_pressed (item TEXT NOT NULL PRIMARY KEY, place INTEGER NOT NULL) STRICT;
     CREATE TABLE mark_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL) STRICT;
     CREATE TABLE head_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL, checked INTEGER NOT NULL) STRICT;
+", "
+    CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
 "];
 
 #[derive(Clone)]
@@ -269,6 +272,7 @@ impl Store {
             last_guild_data_read: self.last_guild_data_read()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
+            announced_version: self.announced_version()?,
             been_in_guild: self.been_in_guild()?,
             bridge_server: self.bridge_server()?,
             recommended_pressed: self.recommended_pressed()?,
@@ -305,6 +309,7 @@ impl Store {
             Part::LastGuildDataRead(at) => self.save_last_guild_data_read(*at),
             Part::Invites(invites) => self.save_invites(invites, now),
             Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
+            Part::AnnouncedVersion(version) => self.save_announced_version(version.as_deref()),
             Part::BeenInGuild(been) => self.save_been_in_guild(*been),
             Part::BridgeServer(server) => self.save_bridge_server(*server),
             Part::RecommendedPressed(items) => self.save_recommended_pressed(items),
@@ -492,6 +497,8 @@ pub fn spawn(
 mod database_tests;
 #[cfg(test)]
 mod link_tests;
+#[cfg(test)]
+mod migration_tests;
 #[cfg(test)]
 mod order_tests;
 #[cfg(test)]

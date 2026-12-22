@@ -138,7 +138,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 2).unwrap();
+    connection.pragma_update(None, "user_version", 3).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
@@ -146,12 +146,12 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 2, but this Hybridge knows only up to 1, so \
+        "/config/hybridge.db has schema version 3, but this Hybridge knows only up to 2, so \
          start the newer Hybridge that wrote it"
     );
 }
 
-fn backups(folder: &Folder) -> Vec<String> {
+pub(super) fn backups(folder: &Folder) -> Vec<String> {
     let mut names: Vec<String> = std::fs::read_dir(&folder.0)
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
@@ -253,6 +253,7 @@ fn a_failed_read_stops_the_start() {
         "invites",
         "skyblock_levels",
         "skyblock_version",
+        "announced_version",
         "been_in_guild",
         "bridge_server",
         "recommended_pressed",
@@ -387,8 +388,7 @@ fn an_index_that_does_not_match_its_table_stops_the_start() {
     );
 }
 
-// MIGRATIONS has one entry, so the only older schema version is 0, which gets no copy. The
-// migration still must not write to the damaged file.
+// A database at version 0 gets no copy. The migration still must not write to the damaged file.
 #[test]
 fn a_damaged_database_at_an_older_version_stops_the_start_unchanged() {
     let folder = Folder::new("damaged-older");
@@ -481,8 +481,8 @@ fn a_database_of_another_program_stops_the_start() {
     assert_eq!(tables, 1);
 }
 
-// MIGRATIONS has one entry, so no database can have two pending entries. A table that the
-// entry creates late makes the entry fail after it has set the application ID and made tables.
+// A table that the first entry creates late makes the entry fail after it has set the
+// application ID and made tables.
 #[test]
 fn a_failed_migration_leaves_the_database_at_its_old_version() {
     let folder = Folder::new("failed-migration");

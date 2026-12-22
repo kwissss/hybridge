@@ -12,7 +12,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
     assert_eq!(
         sent,
         [Action::SendInGame(format!(
-            "oc Hypixel connected, Discord connected, up 5s, version {VERSION}."
+            "oc Hypixel connected, Discord connected, up 5s, version {VERSION}"
         ))]
     );
     assert_eq!(
@@ -30,7 +30,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
                     "TIDEWATERRRRRRRR",
                     GRAY,
                     &[&format!(
-                        "Hypixel connected, Discord connected, up 5s, version {VERSION}."
+                        "Hypixel connected, Discord connected, up 5s, version {VERSION}"
                     )]
                 )]
             ),
