@@ -26,20 +26,24 @@ fn given(roles: &[u64]) -> Action {
 #[test]
 fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
     let (mut core, now) = core_with_bot_access(join_role_settings(Vec::new()));
+    let listed = read_members(&mut core, now);
     assert_eq!(
-        read_members(&mut core, now),
+        listed,
         [
             sync(
                 &[VERIFIED, MEMBER, OFFICER, EVENTS, JOIN],
                 &[PLAIN],
                 "Steve is Officer in the guild"
             ),
-            given(&[EVENTS, JOIN]),
             Action::Save(Part::BeenInGuild(true)),
             Action::SetAccountState(AccountState::Speaking),
             read_sent(),
             account_lookup(),
         ]
+    );
+    assert_eq!(
+        core.handle(confirmed(&listed[0]), now),
+        [given(&[EVENTS, JOIN])]
     );
     // Steve took a join role off, which the bridge does not give back.
     let actions = core.handle(line("[VIP] Steve was demoted from Officer to Member"), now);
@@ -53,27 +57,26 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
     );
     let actions = core.handle(line("[VIP] Steve left the guild!"), now);
     assert_eq!(
-        actions[..2],
-        [
-            sync(
-                &[VERIFIED],
-                &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN],
-                "Steve isn't in the guild"
-            ),
-            given(&[]),
-        ]
+        actions[0],
+        sync(
+            &[VERIFIED],
+            &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN],
+            "Steve isn't in the guild"
+        )
     );
+    assert_eq!(core.handle(confirmed(&actions[0]), now), [given(&[])]);
     let actions = core.handle(line("[VIP] Steve joined the guild!"), now);
     assert_eq!(
-        actions[..2],
-        [
-            sync(
-                &[VERIFIED, MEMBER, EVENTS, JOIN],
-                &[OFFICER, PLAIN],
-                "Steve is in the guild"
-            ),
-            given(&[EVENTS, JOIN]),
-        ]
+        actions[0],
+        sync(
+            &[VERIFIED, MEMBER, EVENTS, JOIN],
+            &[OFFICER, PLAIN],
+            "Steve is in the guild"
+        )
+    );
+    assert_eq!(
+        core.handle(confirmed(&actions[0]), now),
+        [given(&[EVENTS, JOIN])]
     );
 }
 
@@ -81,20 +84,24 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
 fn join_roles_given_before_a_restart_are_not_given_again() {
     let steve = STEVE;
     let (mut core, now) = core_with_bot_access(join_role_settings(vec![(steve, role(EVENTS))]));
+    let listed = read_members(&mut core, now);
     assert_eq!(
-        read_members(&mut core, now),
+        listed,
         [
             sync(
                 &[VERIFIED, MEMBER, OFFICER, JOIN],
                 &[PLAIN],
                 "Steve is Officer in the guild"
             ),
-            given(&[EVENTS, JOIN]),
             Action::Save(Part::BeenInGuild(true)),
             Action::SetAccountState(AccountState::Speaking),
             read_sent(),
             account_lookup(),
         ]
+    );
+    assert_eq!(
+        core.handle(confirmed(&listed[0]), now),
+        [given(&[EVENTS, JOIN])]
     );
 }
 
@@ -111,28 +118,25 @@ fn a_join_role_above_the_bot_is_given_once_the_bot_moves_above_it() {
     ];
     core.handle(bot_role_at(20, &positions), now);
     let actions = read_members(&mut core, now);
-    assert!(
-        actions.contains(&keeping_name(
-            sync(
-                &[VERIFIED, MEMBER, OFFICER, EVENTS],
-                &[PLAIN],
-                "Steve is Officer in the guild"
-            ),
-            &[JOIN]
-        )),
-        "{actions:?}"
-    );
-    assert!(actions.contains(&given(&[EVENTS])), "{actions:?}");
-    let moved = core.handle(bot_role_at(40, &positions), now);
-    assert!(
-        moved.contains(&in_run(sync(
-            &[VERIFIED, MEMBER, OFFICER, JOIN],
+    let first = keeping_name(
+        sync(
+            &[VERIFIED, MEMBER, OFFICER, EVENTS],
             &[PLAIN],
-            "Steve is Officer in the guild"
-        ))),
-        "{moved:?}"
+            "Steve is Officer in the guild",
+        ),
+        &[JOIN],
     );
-    assert!(moved.contains(&given(&[EVENTS, JOIN])), "{moved:?}");
+    assert!(actions.contains(&first), "{actions:?}");
+    assert_eq!(core.handle(confirmed(&first), now), [given(&[EVENTS])]);
+    let moved = core.handle(bot_role_at(40, &positions), now);
+    let second = in_run(sync(
+        &[VERIFIED, MEMBER, OFFICER, JOIN],
+        &[PLAIN],
+        "Steve is Officer in the guild",
+    ));
+    assert!(moved.contains(&second), "{moved:?}");
+    let answered = core.handle(confirmed(&second), now);
+    assert!(answered.contains(&given(&[EVENTS, JOIN])), "{answered:?}");
 }
 
 fn link_code(core: &mut Core, member: u64, now: Instant) -> String {
@@ -158,13 +162,14 @@ fn link_code(core: &mut Core, member: u64, now: Instant) -> String {
 #[test]
 fn a_member_who_links_in_the_guild_gets_the_join_roles() {
     let (mut core, now) = core_with_bot_access(join_role_settings(Vec::new()));
-    read_members(&mut core, now);
+    let listed = read_members(&mut core, now);
+    core.handle(confirmed(&listed[0]), now);
     let code = link_code(&mut core, 8, now);
     let actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
         now,
     );
-    assert!(actions.contains(&given(&[EVENTS, JOIN])), "{actions:?}");
+    assert!(actions.contains(&given(&[])), "{actions:?}");
     let syncs: Vec<Action> = without_saves(actions)
         .into_iter()
         .filter(|action| matches!(action, Action::SyncRoles { .. }))
@@ -196,12 +201,18 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
             },
         ]
     );
+    core.handle(confirmed(&syncs[0]), now);
+    assert_eq!(
+        core.handle(confirmed(&syncs[1]), now),
+        [given(&[EVENTS, JOIN])]
+    );
 }
 
 #[test]
 fn an_unlink_takes_the_join_roles_and_forgets_them() {
     let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
-    read_members(&mut core, now);
+    let listed = read_members(&mut core, now);
+    core.handle(confirmed(&listed[0]), now);
     let mut unlink = slash("unlink", 7, "t1");
     if let Event::SlashCommand(slash) = &mut unlink {
         slash.arguments = vec![String::new()];
@@ -234,15 +245,14 @@ fn join_roles_set_in_the_panel_go_to_linked_members_in_the_guild() {
         super::panel::panel_press("set:discord.join_roles", &["36"], "b1"),
         now,
     );
-    assert!(
-        actions.contains(&in_run(sync(
-            &[VERIFIED, MEMBER, OFFICER, JOIN],
-            &[PLAIN],
-            "Steve is Officer in the guild"
-        ))),
-        "{actions:?}"
-    );
-    assert!(actions.contains(&given(&[JOIN])), "{actions:?}");
+    let run = in_run(sync(
+        &[VERIFIED, MEMBER, OFFICER, JOIN],
+        &[PLAIN],
+        "Steve is Officer in the guild",
+    ));
+    assert!(actions.contains(&run), "{actions:?}");
+    let answered = core.handle(confirmed(&run), now);
+    assert!(answered.contains(&given(&[JOIN])), "{answered:?}");
 }
 
 #[test]
@@ -339,14 +349,13 @@ fn a_linked_member_outside_the_list_loses_their_roles_once_no_name_is_pending() 
         r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#,
     );
     let actions = core.handle(mojang, now);
-    assert!(
-        actions.contains(&sync(
-            &[VERIFIED],
-            &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN],
-            "Steve isn't in the guild"
-        )) && actions.contains(&given(&[])),
-        "{actions:?}"
+    let outside = sync(
+        &[VERIFIED],
+        &[MEMBER, OFFICER, PLAIN, EVENTS, JOIN],
+        "Steve isn't in the guild",
     );
+    assert!(actions.contains(&outside), "{actions:?}");
+    assert_eq!(core.handle(confirmed(&outside), now), [given(&[])]);
 }
 
 // A failed lookup of Bob holds Steve's roles until a lookup answers. No player has the name

@@ -354,14 +354,10 @@ fn a_running_sync_run_ends_at_the_removal_and_starts_over_at_the_return() {
         "{removed:?}"
     );
     let first = role_jobs(core.handle(bot_has_role_sync_permissions(), now));
-    let [Action::SyncRoles { member, .. }] = first.as_slice() else {
+    let [job] = first.as_slice() else {
         panic!("{first:?}");
     };
-    let synced = Event::MemberSynced {
-        member: *member,
-        outcome: SyncOutcome::Done,
-    };
-    assert_eq!(role_jobs(core.handle(synced, now)).len(), 1);
+    assert_eq!(role_jobs(core.handle(confirmed(job), now)).len(), 1);
 }
 
 // Steve's head is on its way, so the card of his join waits in the core.

@@ -108,6 +108,7 @@ mod rank_picker;
 mod rank_reach;
 mod rejections;
 mod requester;
+mod role_answers;
 mod role_queue;
 mod role_sync_pages;
 mod roles;
@@ -187,8 +188,8 @@ pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ChatText, DiscordMessage,
     DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
-    NamedMember, NicknameRead, PanelResponse, PostedEmbed, Press, PressKind, Relayed, Reply,
-    Response, Side, SlashCommand, SyncOutcome,
+    NamedMember, NicknameRead, NicknameResult, PanelResponse, PostedEmbed, Press, PressKind,
+    Relayed, Reply, Response, RoleResult, Side, SlashCommand, SyncOutcome,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
