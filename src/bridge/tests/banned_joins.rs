@@ -178,6 +178,73 @@ fn a_banned_player_whom_the_directory_knows_is_kicked_at_the_first_member_list()
     );
 }
 
+// An admin added the word of the stored ban's reason to the filtered words after the ban.
+fn core_with_ban_grown_by_the_filter() -> (Core, Instant, String) {
+    let reason = ["x"; 50].join(" ");
+    let (mut core, now) = connected_core_with((
+        settings()
+            .with_lookups(false)
+            .with_filtered_words(vec!["x".into()]),
+        Kept {
+            bans: vec![ban(&reason, None)],
+            ..Kept::default()
+        },
+    ));
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
+    (core, now, reason)
+}
+
+// Hypixel closes the connection for a line over 255 bytes. This one has 13 bytes before the
+// reason, 21 times 11 bytes, 8 bytes, and 3 bytes for the "…".
+fn cut_kick() -> Action {
+    let words = "[censored] ".repeat(21);
+    Action::SendInGame(format!("g kick Steve {words}[censore…"))
+}
+
+#[test]
+fn the_kick_of_a_banned_player_who_joins_is_cut_to_one_line_when_the_filter_grows_its_reason() {
+    let (mut core, now, reason) = core_with_ban_grown_by_the_filter();
+    core.handle(line(JOINED), now);
+    assert_eq!(
+        without_saves(core.handle(steve(), now)),
+        [
+            steve_joined(),
+            alert(
+                AlertKind::BannedJoinKicked,
+                &format!(
+                    "Steve joined the guild but is banned, so Hybridge kicks them. Reason: {reason}"
+                ),
+                RED
+            ),
+            cut_kick(),
+        ]
+    );
+    let audited = format!("Banned: {reason}");
+    let facts = [("Player", "Steve"), ("Reason", audited.as_str())];
+    let audit = entry_at("Member kicked", KICKED, GREEN, Some(STEVE), &facts, 2);
+    let actions = core.handle(line(KICKED), now);
+    assert!(actions.contains(&audit), "{actions:?}");
+}
+
+#[test]
+fn the_kick_of_a_banned_player_in_a_member_list_is_cut_to_one_line_when_the_filter_grows_its_reason()
+ {
+    let (mut core, now, reason) = core_with_ban_grown_by_the_filter();
+    let mut actions = feed(&mut core, steve_a_member(), now);
+    actions.extend(core.handle(steve(), now));
+    actions.extend(sends_over_time(&mut core, Vec::new(), now));
+    let alerted = alert(
+        AlertKind::BannedJoinKicked,
+        &format!("Steve is in the guild but is banned, so Hybridge kicks them. Reason: {reason}"),
+        RED,
+    );
+    assert!(
+        actions.contains(&alerted) && actions.contains(&cut_kick()),
+        "{actions:?}"
+    );
+}
+
 fn saved_bans(actions: &[Action]) -> Vec<Ban> {
     let saved = actions.iter().rev().find_map(|action| match action {
         Action::Save(Part::Bans(bans)) => Some(bans.clone()),
