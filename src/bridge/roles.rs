@@ -48,36 +48,21 @@ impl Action {
     }
 }
 
-// The roles that wait for Manage Roles to leave: those of unlinked members, those that the
-// bridge no longer manages, and those that a stopped sync run did not take from the members that
-// it did not reach.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct WaitingRemovals {
-    // The roles that the bridge no longer manages, which leave the linked members only.
-    pub dropped: Vec<NonZeroU64>,
-    // Each Discord member with the roles that leave them, and the player of the removed link, or
-    // none for the roles that the bridge no longer manages.
-    pub members: Vec<(NonZeroU64, Vec<NonZeroU64>, Option<PlayerUuid>)>,
-}
-
-// The join roles that the bridge gave, by UUID, so that it never gives one twice, and the role
-// removals that wait for Manage Roles, both kept across a restart, and the Discord members whom
-// Discord refused to rename, until a restart.
+// The join roles that the bridge gave, by UUID, so that it never gives one twice, kept across a
+// restart, and the Discord members whom Discord refused to rename, until a restart.
 #[derive(Default)]
 pub struct RoleSync {
     pub(super) given: Vec<(PlayerUuid, NonZeroU64)>,
     pub(super) refused: Vec<NonZeroU64>,
     // The linked members whose rename waits for the bot's access.
     held_renames: Vec<NonZeroU64>,
-    pub(super) waiting: WaitingRemovals,
     pub(super) run: Option<SyncRun>,
 }
 
 impl RoleSync {
-    pub fn new(given: Vec<(PlayerUuid, NonZeroU64)>, waiting: WaitingRemovals) -> Self {
+    pub fn new(given: Vec<(PlayerUuid, NonZeroU64)>) -> Self {
         Self {
             given,
-            waiting,
             ..Self::default()
         }
     }
@@ -91,90 +76,10 @@ impl Core {
         let mut actions = self.take_waiting_removals(&mut dropped);
         let links: Vec<Link> = self.links.all().to_vec();
         actions.extend(self.sync_links(&links, &dropped));
-        if !dropped.is_empty() && !self.role_sync.waiting.dropped.is_empty() {
-            self.role_sync.waiting.dropped.clear();
+        if !dropped.is_empty() && self.waiting_removals.forget_all_dropped() {
             actions.push(self.save_waiting_removals());
         }
         actions
-    }
-
-    // After a restart, the bot's access counts as allowed until Discord sends it, and a removal
-    // that Discord refuses is lost.
-    fn removals_go(&self) -> bool {
-        self.access().known() && self.can_run(Feature::RoleSync)
-    }
-
-    // Once the bot has Manage Roles, each member's waiting roles leave, and the roles that the
-    // bridge no longer manages join `dropped`, which leaves the linked members. Those stay
-    // waiting until the sync that removes them ends, so a restart before then keeps them. A
-    // member's role above the bot's stays waiting until the bot's role moves above it, and a
-    // deleted role leaves no one.
-    fn take_waiting_removals(&mut self, dropped: &mut Vec<NonZeroU64>) -> Vec<Action> {
-        if !self.removals_go() || self.role_sync.waiting == WaitingRemovals::default() {
-            return Vec::new();
-        }
-        let carried = self.run_dropped().to_vec();
-        let reach = self.bot_reach();
-        let (mut members, mut stay) = (Vec::new(), Vec::new());
-        for (member, roles, unlinked) in &self.role_sync.waiting.members {
-            let (go, wait): (Vec<_>, Vec<_>) = (roles.iter())
-                .filter(|&&role| !reach.deleted(role))
-                .partition(|&&role| reach.can_change(role));
-            if !go.is_empty() {
-                members.push((*member, go, *unlinked));
-            }
-            if !wait.is_empty() {
-                stay.push((*member, wait, *unlinked));
-            }
-        }
-        let waiting = &mut self.role_sync.waiting;
-        for role in &waiting.dropped {
-            if !dropped.contains(role) && !carried.contains(role) {
-                dropped.push(*role);
-            }
-        }
-        if stay == waiting.members {
-            return Vec::new();
-        }
-        waiting.members = stay;
-        let mut actions: Vec<Action> = (members.into_iter())
-            .map(|(member, remove, unlinked)| {
-                let reason = match unlinked {
-                    Some(uuid) => {
-                        self.role_queue.unlinked.insert(member, uuid);
-                        sync_reasons::unlinked(&self.shown_name(&uuid))
-                    }
-                    None => sync_reasons::NO_LONGER_MANAGED.into(),
-                };
-                Action::sync_roles(member, Vec::new(), remove, None, reason)
-            })
-            .collect();
-        actions.push(self.save_waiting_removals());
-        actions
-    }
-
-    // Discord's first access after a restart can show Manage Roles already, which changes no
-    // access, so the removals kept from before the restart go here.
-    pub(super) fn send_kept_removals(&mut self) -> Vec<Action> {
-        let mut dropped = Vec::new();
-        let mut actions = self.take_waiting_removals(&mut dropped);
-        if !dropped.is_empty() {
-            actions.extend(self.resync_all(&dropped));
-        }
-        actions
-    }
-
-    pub(super) fn keep_dropped(&mut self, dropped: &[NonZeroU64]) {
-        let waiting = &mut self.role_sync.waiting.dropped;
-        for role in dropped {
-            if !waiting.contains(role) {
-                waiting.push(*role);
-            }
-        }
-    }
-
-    pub(super) fn save_waiting_removals(&self) -> Action {
-        Action::Save(Part::WaitingRoleRemovals(self.role_sync.waiting.clone()))
     }
 
     // The members whom a list did not show lose their roles once the bridge knows that they are
@@ -397,15 +302,12 @@ impl Core {
     // server.
     pub(super) fn forget_server_roles(&mut self) -> Vec<Action> {
         let given = !self.role_sync.given.is_empty();
-        let waiting = self.role_sync.waiting != WaitingRemovals::default();
         self.role_sync = RoleSync::default();
         let mut actions = Vec::new();
         if given {
             actions.push(self.save_given_join_roles());
         }
-        if waiting {
-            actions.push(self.save_waiting_removals());
-        }
+        actions.extend(self.waiting_removals.forget().map(Action::Save));
         actions
     }
 
@@ -415,11 +317,11 @@ impl Core {
 
     // After a role sync setting changes, roles that the bridge no longer manages leave too.
     // Without Manage Roles, a run would change no roles, so only the nicknames sync.
-    fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
+    pub(super) fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
         if !self.can_run(Feature::RoleSync) {
             let mut actions = Vec::new();
             if !dropped.is_empty() {
-                self.keep_dropped(dropped);
+                self.waiting_removals.keep_dropped(dropped);
                 actions.push(self.save_waiting_removals());
             }
             let links = self.links.all().to_vec();
@@ -485,10 +387,8 @@ impl Core {
                 reason,
             ));
         } else {
-            self.role_sync
-                .waiting
-                .members
-                .push((link.discord, remove, Some(link.uuid)));
+            self.waiting_removals
+                .keep_member_roles(link.discord, remove, Some(link.uuid));
             actions.push(self.save_waiting_removals());
         }
         if forgot {

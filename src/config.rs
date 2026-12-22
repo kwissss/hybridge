@@ -24,6 +24,9 @@ pub struct Config {
     pub otlp: Otlp,
     // The settings that /config also changes, each with its value and source.
     pub settings: Vec<(Key, SettingValue, Source)>,
+    // The stored settings that this version cannot read, each with its key and its value as the
+    // log may show it. Their defaults apply.
+    pub unreadable: Vec<(String, String)>,
 }
 
 impl Config {
@@ -102,6 +105,7 @@ impl std::fmt::Display for Source {
 
 impl<T: Value> Value for Option<T> {
     const EXPECTED: &'static str = T::EXPECTED;
+    const SECRET: bool = T::SECRET;
     fn parse(text: &str) -> Option<Self> {
         T::parse(text).map(Some)
     }
@@ -179,6 +183,7 @@ struct Resolver<F> {
     read_file: F,
     known_vars: BTreeSet<String>,
     errors: Vec<ConfigError>,
+    unreadable: Vec<(String, String)>,
 }
 
 impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
@@ -235,7 +240,15 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
                 source: raw.source,
             }),
             // A stored value that this version cannot read falls back to the default.
-            None if raw.source == Source::Discord => Lookup::Unset,
+            None if raw.source == Source::Discord => {
+                let shown = if T::SECRET {
+                    "[hidden]".into()
+                } else {
+                    raw.value
+                };
+                self.unreadable.push((format!("{section}.{key}"), shown));
+                Lookup::Unset
+            }
             None => {
                 self.errors.push(ConfigError::Invalid {
                     source: raw.source,
@@ -280,7 +293,10 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
         };
         match key.parse(&raw.value) {
             Ok(value) => (key, value, raw.source),
-            Err(_) if raw.source == Source::Discord => default,
+            Err(_) if raw.source == Source::Discord => {
+                self.unreadable.push((key.name().into(), raw.value));
+                default
+            }
             Err(_) => {
                 self.errors.push(ConfigError::Invalid {
                     source: raw.source,
@@ -323,6 +339,7 @@ pub fn resolve(
         read_file,
         known_vars: BTreeSet::new(),
         errors,
+        unreadable: Vec::new(),
     };
     let token = r.required("discord", "token");
     let server = r.optional("discord", "server", None);
@@ -350,6 +367,7 @@ pub fn resolve(
             metrics,
             otlp,
             settings,
+            unreadable: r.unreadable,
         }),
         _ => Err(r.errors),
     }
