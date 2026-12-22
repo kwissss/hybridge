@@ -4,11 +4,11 @@ use std::time::Instant;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
-use tracing::{Instrument, info, warn};
+use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, ChatPost, Event, Fetched, HeadUpload, MemberSearch, MessageRef,
+    Action, AlertKind, AlertLevel, ChatPost, Event, Fetched, HeadUpload, MemberSearch, MessageRef,
     PanelResponse, Post, Relayed, Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
@@ -190,11 +190,12 @@ impl Effects {
                 kind,
             } => {
                 let alert = card.sections.join("\n");
-                // An expired login code is no problem, so it logs at INFO.
-                match kind {
-                    AlertKind::LoginPrompt => warn!(target: LOGIN_CODE, alert, "alert"),
-                    AlertKind::LoginExpired => info!(alert, "alert"),
-                    _ => warn!(alert, "alert"),
+                // The login code keeps its own target, which the log export leaves out.
+                match (kind, kind.level()) {
+                    (AlertKind::LoginPrompt, _) => warn!(target: LOGIN_CODE, alert, "alert"),
+                    (_, AlertLevel::Info) => info!(alert, "alert"),
+                    (_, AlertLevel::Warn) => warn!(alert, "alert"),
+                    (_, AlertLevel::Error) => error!(alert, "alert"),
                 }
                 if let Some(channel) = channel {
                     self.post_card(channel, card).await;

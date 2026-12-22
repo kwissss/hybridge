@@ -380,6 +380,12 @@ const MC_GREEN: u32 = 0x55FF55;
 
 const MC_GOLD: u32 = 0xFFAA00;
 
+const MC_WHITE: u32 = 0xFFFFFF;
+
+const MC_RED: u32 = 0xFF5555;
+
+const MC_DARK_RED: u32 = 0xAA0000;
+
 // Captured on 2026-12-19, with a made-up guild name: what Hypixel shows the joiner, raw
 // `§aYou joined §6MyGuild§a!`.
 fn you_joined() -> Event {

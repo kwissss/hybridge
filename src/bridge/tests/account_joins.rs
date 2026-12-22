@@ -247,3 +247,74 @@ fn the_joiners_words_without_hypixels_colors_join_nothing() {
         [Action::SendInGame("g members".into()), online_line()]
     );
 }
+
+// Captured on 2026-12-21: what Hypixel shows the bridge account after /g create, raw
+// `§aYou created the §6TEST Guild Pls Ignore§a guild!`.
+const CREATED: &str = "You created the TEST Guild Pls Ignore guild!";
+
+const CREATED_COLORS: [(usize, u32); 3] = [(0, MC_GREEN), (16, MC_GOLD), (37, MC_GREEN)];
+
+fn created(colors: &[(usize, u32)]) -> Event {
+    Event::ChatLine(ChatText {
+        text: CREATED.into(),
+        colors: colors.to_vec(),
+    })
+}
+
+#[test]
+fn the_guild_that_the_account_creates_is_its_own_join() {
+    let joined = vec![Action::SendInGame("g members".into()), online_line()];
+    let cases = [
+        (
+            "captured: created with Hypixel's colors",
+            created(&CREATED_COLORS),
+            joined,
+        ),
+        ("the same words without colors", line(CREATED), vec![]),
+        (
+            "the same words all in green",
+            created(&[(0, MC_GREEN)]),
+            vec![],
+        ),
+        (
+            "the guild's name in green",
+            created(&[(0, MC_GREEN), (16, MC_GREEN), (37, MC_GREEN)]),
+            vec![],
+        ),
+        (
+            "a player's guild chat line",
+            line("Guild > [VIP] Steve: You created the TEST Guild Pls Ignore guild!"),
+            vec![],
+        ),
+    ];
+    for (label, event, expected) in cases {
+        let (mut core, now) = outside_core();
+        let actions = core.handle(event, now);
+        assert_eq!(
+            sends_over_time(&mut core, actions, now),
+            expected,
+            "{label}"
+        );
+    }
+}
+
+// The guild's name comes from the line, before any member list names it.
+#[test]
+fn the_created_guild_is_named_by_its_line() {
+    let (mut core, now) = outside_core();
+    core.handle(created(&CREATED_COLORS), now);
+    let asked = core.handle(super::logout::admin_slash("leave", "t2"), now);
+    let [
+        Action::Respond {
+            response: Response::PrivateCard(card),
+            ..
+        },
+    ] = asked.as_slice()
+    else {
+        panic!("{asked:?}");
+    };
+    assert_eq!(
+        card_text(card),
+        "Leave **TEST Guild Pls Ignore**? Guild chat stops until the bridge account joins a guild again."
+    );
+}

@@ -13,6 +13,36 @@ const MOST_LINES: usize = 1000;
 // Hypixel greets the bridge account in Limbo after each login, where the bridge sends it.
 const LIMBO_GREETING: [&str; 2] = ["You were spawned in Limbo.", "/limbo for more information."];
 
+const WHITE: u32 = 0xFFFFFF;
+
+const RED: u32 = 0xFF5555;
+
+const DARK_RED: u32 = 0xAA0000;
+
+// Hypixel broadcasts it to every player, with ban counts that change. A guild command in flight
+// would take it for its own answer. A player's line cannot have its colors, so the words alone
+// do not make it.
+pub(super) fn watchdog_broadcast(line: &ClassifiedLine) -> bool {
+    let (text, colors) = (line.text.as_str(), line.colors.as_slice());
+    let counted = |start: &str, end: &str| {
+        let count = text
+            .strip_prefix(start)
+            .and_then(|rest| rest.strip_suffix(end));
+        count.is_some_and(|count| {
+            let runs = [
+                (0, WHITE),
+                (start.len(), RED),
+                (text.len() - end.len(), WHITE),
+            ];
+            !count.is_empty() && colors == runs
+        })
+    };
+    (text == "[WATCHDOG ANNOUNCEMENT]" && colors == [(0, DARK_RED)])
+        || (text == "Blacklisted modifications are a bannable offense!" && colors == [(0, RED)])
+        || counted("Watchdog has banned ", " players in the last 7 days.")
+        || counted("Staff have banned an additional ", " in the last 7 days.")
+}
+
 struct Entry {
     logged: Instant,
     // The times the line came since its last entry.
