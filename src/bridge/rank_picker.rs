@@ -52,6 +52,8 @@ impl Core {
         self.picker(self.rank_reach().ranks(), chosen)
     }
 
+    // For the protected ranks and the rank roles, so admins can protect a rank before the bridge
+    // account can kick anyone.
     pub(super) fn every_rank_picker<'a>(
         &self,
         chosen: impl IntoIterator<Item = &'a Rank>,

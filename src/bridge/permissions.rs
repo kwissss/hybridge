@@ -3,7 +3,8 @@ use std::num::NonZeroU64;
 use super::commands::{Definition, Level};
 use super::{Core, Part, Rank};
 
-// The command permissions and the rank ceiling of one Discord role.
+// The command permissions and the rank ceiling of one Discord role. Permissions go to roles only,
+// never to single members: a role with one member covers one member.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RolePermissions {
     pub role: NonZeroU64,

@@ -25,13 +25,14 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - Hypixel status incidents and new SkyBlock versions show in guild chat and the guild channel.
 - Guild management configures everything on Discord with `/config`.
 
-Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. While `commands.in_game` is `false`, the bridge account answers no command in the game. A link code in guild chat still works then, and only Discord confirms the link. Commands that show Hypixel's guild output work as slash commands only.
+Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. While `commands.in_game` is `false`, the bridge account answers no command in the game. A link code in guild chat still works then, and only Discord confirms the link. `/list` and the commands that show Hypixel's guild output work as slash commands only.
 
 | Command                                                                             | What it does                                                                                                                            |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `level [player]`                                                                    | shows a SkyBlock level                                                                                                                  |
 | `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels                                                                                               |
 | `online [rank] [count]`                                                             | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
+| `/list`                                                                             | lists every guild member by rank                                                                                                        |
 | `boop <player>`                                                                     | boops a player on Hypixel                                                                                                               |
 | `status`                                                                            | shows the connections, the uptime, and the version                                                                                      |
 | `help`                                                                              | lists the commands                                                                                                                      |
@@ -63,15 +64,7 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 
 On the first start, press Log in on the first page of `/config`. Hybridge answers with the Microsoft login link in a reply that only you can see, and the log also has the link. Open it and log in with the bridge account.
 
-The Discord server where `/config` first opens becomes the bridge's server. Hybridge refuses `/config`, slash commands, and buttons from any other server.
-
-When the bot is removed from the bridge's server, Hybridge keeps that server and its settings. Until the bot is back, Hybridge relays nothing to or from Discord, posts nothing there, and changes no roles or nicknames. Once you invite the bot to the same server again, everything works as before, without `/config`. An outage of a Discord server doesn't count as a removal.
-
-While the bot is not in the bridge's server, the first `/config` in another server moves the bridge there. Hybridge then clears each channel and role setting that `/config` set, the role permissions, and the waitlist's sign-up message, because they belong to the old server.
-
-To move the bridge to another server, an admin presses **Move to another server** on the Bridge page of `/config`, and then **Move**. Hybridge forgets the server and clears those same settings at once, and the sign-up message shows that the waitlist is closed. The next `/config` in any server makes that server the bridge's server. If the variable `HYBRIDGE__DISCORD__GUILD_CHANNEL` sets the guild channel, the bridge stays on that channel's server, so the Bridge page has no **Move to another server**.
-
-The variable `HYBRIDGE__DISCORD__SERVER` can name the bridge's server by its ID instead. Then the variable always wins: Hybridge ignores the server that it stored and stores none, the Bridge page has no **Move to another server**, and no other server can take over after a removal.
+The Discord server where `/config` first opens becomes the bridge's server. Hybridge refuses `/config`, slash commands, and buttons from any other server. To change it later, see [Move to another Discord server](#move-to-another-discord-server).
 
 Until setup is done, the first page of `/config` shows a checklist, and the log channel gets a status card.
 
@@ -137,6 +130,16 @@ helm install hybridge oci://ghcr.io/kwissss/charts/hybridge --set discord.existi
 ```
 
 Then run `/config` on Discord.
+
+## Move to another Discord server
+
+To move the bridge to another server, an admin presses **Move to another server** on the Bridge page of `/config`, and then **Move**. Hybridge forgets the server at once. It also clears each channel and role setting that `/config` set, the role permissions, and the waitlist's sign-up message, because they belong to the old server. The old sign-up message shows that the waitlist is closed. The next `/config` in any server makes that server the bridge's server. If the variable `HYBRIDGE__DISCORD__GUILD_CHANNEL` sets the guild channel, the bridge stays on that channel's server, so the Bridge page has no **Move to another server**.
+
+The variable `HYBRIDGE__DISCORD__SERVER` can name the bridge's server by its ID instead. Then the variable always wins: Hybridge ignores the server that it stored and stores none, the Bridge page has no **Move to another server**, and no other server can take over after a removal.
+
+When the bot is removed from the bridge's server, Hybridge keeps that server and its settings. Until the bot is back, Hybridge relays nothing to or from Discord, posts nothing there, and changes no roles or nicknames. Once you invite the bot to the same server again, everything works as before, without `/config`. An outage of a Discord server doesn't count as a removal.
+
+While the bot is not in the bridge's server, the first `/config` in another server moves the bridge there. Hybridge then clears the same settings as **Move to another server** does.
 
 ## Upgrades
 
@@ -297,7 +300,7 @@ An event that Hybridge handles, such as a chat line or a slash command, starts a
 
 The two bridge account metrics have no value until Hypixel shows how the account stands, the last line metric has none until the first line from the game, and the rate limit metric has none until the first request to Hypixel. In a path, IDs, tokens, and emoji are replaced, for example `/channels/{id}/messages`, so each metric has few series. Over OTLP, the metric names use dots, such as `hybridge.connected`.
 
-On Kubernetes, `monitoring.prometheusRule.enabled` in the Helm chart adds alerts for a connection that stays lost for 10 minutes, failed database writes, lost jobs in a full queue, a connection to Minecraft without a line from the game for 7 hours, and a bridge account that is muted or outside a guild.
+On Kubernetes, `monitoring.prometheusRule.enabled` in the Helm chart adds alerts for a connection that stays lost for 10 minutes, failed database writes, lost jobs in a full queue, a connection to Minecraft without a keepalive for 5 minutes, and a bridge account that is muted or outside a guild.
 
 ## Releases
 

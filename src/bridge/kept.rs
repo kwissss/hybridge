@@ -129,6 +129,8 @@ kept_state! {
     MarkArt mark_art: Vec<(NonZeroU64, Art)>,
     HeadArt head_art: Vec<HeadArt>,
     ;
-    // The days of each member that a read of the guild data gave. Rows of members who left stay.
+    // The days of each member that a read of the guild data gave, which the store drops after 365
+    // days. Rows of members who left stay, because some leave for a short time and come back.
+    // Nothing reads the days back yet.
     GuildExperience guild_experience: Vec<ExperienceDay>,
 }

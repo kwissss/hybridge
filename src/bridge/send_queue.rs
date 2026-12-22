@@ -371,7 +371,8 @@ impl SendQueue {
         origin.lost(reason, error).into()
     }
 
-    // Queued messages never reach the game, so their senders learn it.
+    // Queued messages never reach the game, so their senders learn it. A message whose last line is
+    // on its way does not count as lost, because nobody knows whether it arrives.
     pub(super) fn drop_all(&mut self, error: ReactionEmoji) -> Vec<Action> {
         let queued = std::mem::take(&mut self.lines);
         self.unsent(queued, LostReason::Stopping, error)

@@ -114,7 +114,9 @@ fn channel(feature: Feature, area: Area, channel: Option<NonZeroU64>, what: &'st
 }
 
 // A feature that the bridge does not run until it has a permission that the feature needs.
-// Admins can still set it up.
+// Admins can still set it up. A command that an officer types, such as /kick, is no such
+// feature: it still goes to Hypixel, and the officer gets the refusal. Only its button on the
+// member card turns grey.
 pub(super) struct Disabled {
     pub(super) feature: Feature,
     pub(super) area: Area,
