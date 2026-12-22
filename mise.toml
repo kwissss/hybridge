@@ -102,7 +102,7 @@ description = "Check .renovaterc.json5 with the latest Renovate, before a push t
 run = 'docker run --rm --pull always -v "$PWD:/repo:ro" -w /repo --entrypoint renovate-config-validator ghcr.io/renovatebot/renovate:latest --strict'
 
 [tasks."ci:code"]
-description = "Run the checks of mise run ci without the image build, for an implementer whose change does not touch the build"
+description = "Run the checks of mise run ci without the image build, before a push of a change that does not touch the build"
 depends = [
   "fmt",
   "clippy",
@@ -121,7 +121,7 @@ depends = [
 ]
 
 [tasks.ci]
-description = "Run the checks of CI before a push, except the kind install, which runs only in CI"
+description = "Run the checks of CI, except the kind install, which runs only in CI, before a push of a change that touches the build"
 depends = ["ci:code", "image-test"]
 
 [tasks.kind-test]
