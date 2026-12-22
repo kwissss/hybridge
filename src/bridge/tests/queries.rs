@@ -41,7 +41,7 @@ fn shown(title: &str, text: &str) -> Action {
     }
 }
 
-fn info_shown() -> Action {
+pub(super) fn info_shown() -> Action {
     shown(
         "Guild Info",
         "```\nQuiet Harbor Lanterns\nCreated: 2026-11-28 20:37 GMT\nMembers: 1/125\nDescription: not set\nMOTD last edited: unknown\nGuild Exp: 0\nGuild Level: 0 (0% to Level 1)\nToday:           0 Guild Experience\nNov 28 2026:   0 Guild Experience\nNov 27 2026:   0 Guild Experience\nNov 26 2026:   0 Guild Experience\nNov 25 2026:   0 Guild Experience\nNov 24 2026:   0 Guild Experience\n```",

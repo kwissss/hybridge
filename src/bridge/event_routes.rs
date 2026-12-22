@@ -5,6 +5,7 @@ use super::chat_line::{ChatLine, ClassifiedLine};
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::stops;
+use super::unhandled::watchdog_broadcast;
 use super::{Action, AlertKind, Card, ChatText, Core, Event, Mark, OFFLINE, Response, commands};
 
 impl Core {
@@ -16,7 +17,7 @@ impl Core {
                 let Some(line) = line else {
                     return vec![];
                 };
-                if self.motd.login_line(&line) {
+                if self.motd.login_line(&line) || watchdog_broadcast(&line) {
                     return vec![];
                 }
                 if let Some(ChatLine::Rejected(rejection)) = line.chat

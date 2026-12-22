@@ -1,5 +1,5 @@
 use super::account_standing::LIMBO_GREETING;
-use super::queries::INFO;
+use super::queries::{INFO, info_shown};
 use super::*;
 
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -178,50 +178,103 @@ fn the_guild_motd_at_login_is_a_known_block() {
 // Captured on 2026-12-21 with its colors: dark red, white, red, and white.
 const WATCHDOG: [(&str, &[(usize, u32)]); 6] = [
     ("", &[]),
-    ("[WATCHDOG ANNOUNCEMENT]", &[(0, 0xAA0000)]),
+    ("[WATCHDOG ANNOUNCEMENT]", &[(0, MC_DARK_RED)]),
     (
         "Watchdog has banned 4,014 players in the last 7 days.",
-        &[(0, 0xFFFFFF), (20, 0xFF5555), (25, 0xFFFFFF)],
+        &[(0, MC_WHITE), (20, MC_RED), (25, MC_WHITE)],
     ),
     (
         "Staff have banned an additional 9,361 in the last 7 days.",
-        &[(0, 0xFFFFFF), (32, 0xFF5555), (37, 0xFFFFFF)],
+        &[(0, MC_WHITE), (32, MC_RED), (37, MC_WHITE)],
     ),
     (
         "Blacklisted modifications are a bannable offense!",
-        &[(0, 0xFF5555)],
+        &[(0, MC_RED)],
     ),
     ("", &[]),
 ];
 
+fn colored(text: &str, colors: &[(usize, u32)]) -> Event {
+    Event::ChatLine(ChatText {
+        text: text.into(),
+        colors: colors.to_vec(),
+    })
+}
+
 #[test]
-fn the_watchdog_announcement_is_a_known_broadcast() {
+fn the_watchdog_broadcast_is_known() {
     let lobby = "[MVP+] Lanternmoth joined the lobby!";
     let (mut core, now) = settled_core();
     let mut actions = Vec::new();
     for (text, colors) in WATCHDOG {
-        actions.extend(core.handle(
-            Event::ChatLine(ChatText {
-                text: text.into(),
-                colors: colors.to_vec(),
-            }),
-            now,
-        ));
+        actions.extend(core.handle(colored(text, colors), now));
     }
     actions.extend(core.handle(line(lobby), now));
     assert_eq!(logged(actions), [unhandled(lobby, 1)]);
 }
 
 #[test]
+fn the_watchdog_broadcast_does_not_reach_a_waiting_command() {
+    let (mut core, now) = settled_core();
+    core.handle(slash("guildinfo", 7, "t1"), now);
+    let mut actions = core.handle(line(INFO[0]), now);
+    for (text, colors) in WATCHDOG {
+        actions.extend(core.handle(colored(text, colors), now));
+    }
+    for text in &INFO[1..] {
+        actions.extend(core.handle(line(text), now));
+    }
+    assert_eq!(actions, [info_shown()]);
+}
+
+// The count is red between white words, so its colors move with its length.
+fn count_colors(start: usize, count: &str) -> Vec<(usize, u32)> {
+    vec![
+        (0, MC_WHITE),
+        (start, MC_RED),
+        (start + count.len(), MC_WHITE),
+    ]
+}
+
+#[test]
 fn the_watchdog_counts_may_be_any_number() {
+    let watchdog = |count: &str| {
+        let text = format!("Watchdog has banned {count} players in the last 7 days.");
+        colored(&text, &count_colors(20, count))
+    };
+    let staff = |count: &str| {
+        let text = format!("Staff have banned an additional {count} in the last 7 days.");
+        colored(&text, &count_colors(32, count))
+    };
+    let apples = "Watchdog has banned 1 apples in the last 7 days.";
+    let unlogged = |text: &str| vec![unhandled(text, 1)];
     let cases = [
-        "Watchdog has banned 1 players in the last 7 days.",
-        "Watchdog has banned 12,345,678 players in the last 7 days.",
-        "Staff have banned an additional 0 in the last 7 days.",
-        "Staff have banned an additional 1,000,000 in the last 7 days.",
+        ("one ban by Watchdog", watchdog("1"), vec![]),
+        (
+            "millions of bans by Watchdog",
+            watchdog("12,345,678"),
+            vec![],
+        ),
+        ("no ban by staff", staff("0"), vec![]),
+        ("a million bans by staff", staff("1,000,000"), vec![]),
+        (
+            "another word than players",
+            colored(apples, &count_colors(20, "1")),
+            unlogged(apples),
+        ),
+        (
+            "the words without colors",
+            line("Watchdog has banned 1 players in the last 7 days."),
+            unlogged("Watchdog has banned 1 players in the last 7 days."),
+        ),
+        (
+            "the heading in white",
+            colored("[WATCHDOG ANNOUNCEMENT]", &[(0, MC_WHITE)]),
+            unlogged("[WATCHDOG ANNOUNCEMENT]"),
+        ),
     ];
-    for text in cases {
+    for (label, event, expected) in cases {
         let (mut core, now) = settled_core();
-        assert_eq!(logged(core.handle(line(text), now)), [], "{text}");
+        assert_eq!(logged(core.handle(event, now)), expected, "{label}");
     }
 }
