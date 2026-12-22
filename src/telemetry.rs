@@ -129,9 +129,15 @@ fn not_a_login_secret(metadata: &Metadata) -> bool {
     !metadata.target().starts_with("azalea_auth") && metadata.target() != LOGIN_CODE
 }
 
+// The default attributes say little: the code location and the target are those of the helper that
+// makes the span, and the thread is any worker of tokio.
 fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Layer<S> {
     tracing_opentelemetry::layer()
         .with_tracer(tracer)
+        .with_location(false)
+        .with_threads(false)
+        .with_target(false)
+        .with_tracked_inactivity(false)
         .with_filter(filter_fn(|metadata| {
             not_the_exporter(metadata)
                 && own_span_or_event(metadata)
@@ -408,13 +414,14 @@ pub fn failed_write(what: &'static str) {
 
 #[cfg(test)]
 mod tests {
+    use opentelemetry::KeyValue;
     use opentelemetry::trace::TracerProvider;
     use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider};
     use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
     use tracing::{info, info_span, trace};
     use tracing_subscriber::layer::SubscriberExt;
 
-    use super::{LOGIN_CODE, logs, traces};
+    use super::{HttpRequest, LOGIN_CODE, logs, traces};
 
     // What the login logs, with the code and a token that no export may hold.
     fn log_the_login() {
@@ -451,6 +458,35 @@ mod tests {
         let exported = format!("{spans:?}");
         assert!(!exported.contains("ABCD1234"), "{exported}");
         assert!(!exported.contains("EwB4SECRET"), "{exported}");
+    }
+
+    #[test]
+    fn an_exported_span_holds_only_its_own_attributes() {
+        let exporter = InMemorySpanExporter::default();
+        let provider = SdkTracerProvider::builder()
+            .with_simple_exporter(exporter.clone())
+            .build();
+        let subscriber = tracing_subscriber::registry().with(traces(provider.tracer("test")));
+        tracing::subscriber::with_default(subscriber, || {
+            HttpRequest::start("discord.com", "GET", "/users/@me".into())
+                .span()
+                .in_scope(|| info!(attempt = 1, "sending"));
+        });
+        let spans = exporter
+            .get_finished_spans()
+            .expect("the exporter keeps the spans");
+        let keys = |attributes: &[KeyValue]| -> Vec<String> {
+            attributes.iter().map(|own| own.key.to_string()).collect()
+        };
+        assert_eq!(
+            keys(&spans[0].attributes),
+            ["http.request.method", "server.address", "url.template"]
+        );
+        // The target of a log line stays, because it names the module that logged it.
+        assert_eq!(
+            keys(&spans[0].events[0].attributes),
+            ["level", "target", "attempt"]
+        );
     }
 
     // The log export takes no level filter of its own, so whatever RUST_LOG enables reaches it.
