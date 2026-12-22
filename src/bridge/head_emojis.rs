@@ -2,12 +2,11 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::action_contents::Place;
 use super::blank_marks::BlankMarked;
 use super::emoji_slots::Room;
 use super::head_names::{HeadName, emoji_name, head_of};
-use super::{
-    Action, Art, Card, CardHead, ChatPost, Core, Part, PlayerUuid, Post, RelayedLines, Response,
-};
+use super::{Action, Art, Card, CardHead, Core, Part, PlayerUuid};
 
 // Between a head emoji and the bold name after it.
 pub const HEAD_GAP: &str = "\u{2002}";
@@ -99,13 +98,6 @@ pub(super) enum HeadWait {
     ChatLine(u64),
     // Like ChatLine, for a card of the card look with the large head, as its thumbnail.
     ChatLineThumbnail(u64),
-}
-
-// Where a post goes, so posts to one place keep their order.
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum Place {
-    Channel(NonZeroU64),
-    Dm(NonZeroU64),
 }
 
 pub(super) enum Ready {
@@ -233,7 +225,7 @@ impl Core {
         let Some(held) = held.find(|held| held.waits == Some(waits)) else {
             return;
         };
-        let Some(card) = card_of(&mut held.action) else {
+        let Some(card) = held.action.card_mut() else {
             return;
         };
         held.waits = match waits {
@@ -265,8 +257,8 @@ impl Core {
             self.place_held(held, late, now, &mut blocked, &mut out);
         }
         for mut action in actions {
-            let waits = card_of(&mut action).and_then(|card| card.waits.take());
-            let Some(place) = place_of(&action) else {
+            let waits = action.card_mut().and_then(|card| card.waits.take());
+            let Some(place) = action.place() else {
                 // Without a place, the action has a deadline or edits a post that went out.
                 self.ready(&mut action, waits, true, now, &mut out);
                 out.push(action);
@@ -318,7 +310,7 @@ impl Core {
         now: Instant,
         out: &mut Vec<Action>,
     ) -> bool {
-        let Some(card) = card_of(action) else {
+        let Some(card) = action.card_mut() else {
             return true;
         };
         match self.head_for(waits, now, out) {
@@ -439,93 +431,4 @@ pub(super) fn put_head(card: &mut Card, emoji: &str) {
         0
     };
     first.insert_str(at, &format!("{emoji}{HEAD_GAP}"));
-}
-
-pub(super) fn place_of(action: &Action) -> Option<Place> {
-    match action {
-        Action::PostCard { channel, .. }
-        | Action::Reply { channel, .. }
-        | Action::PostChat(ChatPost { channel, .. })
-        | Action::Post {
-            post: Post::Card { channel, .. } | Post::Chat(ChatPost { channel, .. }),
-            ..
-        }
-        | Action::Alert {
-            channel: Some(channel),
-            ..
-        }
-        | Action::Audit {
-            channel: Some(channel),
-            ..
-        } => Some(Place::Channel(*channel)),
-        Action::Post {
-            post: Post::Dm { member, .. },
-            ..
-        }
-        | Action::DirectMessage { member, .. } => Some(Place::Dm(*member)),
-        _ => None,
-    }
-}
-
-// Every card that leaves the core passes here, so a new action names its card or says it has none.
-pub(super) fn card_of(action: &mut Action) -> Option<&mut Card> {
-    match action {
-        Action::PostCard { card, .. }
-        | Action::Reply { card, .. }
-        | Action::Alert { card, .. }
-        | Action::Audit { card, .. }
-        | Action::DirectMessage { card, .. }
-        | Action::EditMessage { card, .. }
-        | Action::EditResponse { card, .. }
-        | Action::Post {
-            post: Post::Card { card, .. } | Post::Dm { card, .. },
-            ..
-        } => Some(card),
-        Action::PostChat(ChatPost { lines, .. })
-        | Action::Post {
-            post: Post::Chat(ChatPost { lines, .. }),
-            ..
-        } => match lines {
-            RelayedLines::Card(card) | RelayedLines::PlayerCard { card, .. } => Some(card),
-            RelayedLines::Embeds(_) | RelayedLines::Player { .. } => None,
-        },
-        Action::Respond { response, .. } => match response {
-            Response::Card(card) | Response::UpdateCard(card) | Response::PrivateCard(card) => {
-                Some(card)
-            }
-            Response::Deferred { .. }
-            | Response::Modal { .. }
-            | Response::Suggestions(_)
-            | Response::Unchanged => None,
-        },
-        Action::SetReadiness(_)
-        | Action::SendInGame(_)
-        | Action::PrepareWebhook(_)
-        | Action::SetCommands { .. }
-        | Action::AddReaction { .. }
-        | Action::Save(_)
-        | Action::LinkNotice { .. }
-        | Action::FindMember { .. }
-        | Action::SyncRoles { .. }
-        | Action::ReadMemberRoles { .. }
-        | Action::ReadNicknames { .. }
-        | Action::ReadServerMembers { .. }
-        | Action::UploadHeadEmoji { .. }
-        | Action::DeleteEmoji { .. }
-        | Action::UploadMark { .. }
-        | Action::DeleteMessage { .. }
-        | Action::SetAccountState(_)
-        | Action::RelayedToGame(_)
-        | Action::LogUnhandled { .. }
-        | Action::LogCutList(_)
-        | Action::PanelRespond { .. }
-        | Action::EditPanel { .. }
-        | Action::SaveSetting(_)
-        | Action::ForgetSettings(_)
-        | Action::RecordChange(_)
-        | Action::ReconnectMinecraft
-        | Action::Stop(_)
-        | Action::Logout
-        | Action::Fetch(_) => None,
-    }
 }
