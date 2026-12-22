@@ -2,7 +2,9 @@
 
 This file is an index. The rules live in `docs/standards/`, and checks enforce more rules.
 
-- When you write or review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, the database schema, names, comments, and file size.
+- When you write or review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, players, Discord text, commands, panel pages, names, comments, and file size.
+- When a change adds or changes an action, a request to Discord, Hypixel, or Mojang, or a queue, read `docs/standards/requests.md`.
+- When a change touches `src/store.rs` or `src/store/`, read `docs/standards/database.md`.
 - When you write or review a test, read `docs/standards/tests.md`.
 - When you write or review an answer that goes into the game, read `docs/standards/answers.md`.
 - When you write or review any text that a player or an admin reads, read `docs/standards/words.md`.
@@ -71,7 +73,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: judgment
 - The first migration after the starting schema comes with tests through `Store::open` on a real database at the old version: the copy exists, has mode 0600, and holds the old contents, and a failed copy stops the start. It also comes with a test with two pending entries where the second fails: the database keeps its old version and contents. Commit 3f7ee42 has such tests to adapt
   - Check: judgment
-- An entry of the schema list never changes. Each schema change is a new entry that brings an existing database forward, with a test that opens a database made by the earlier entries. See `docs/standards/code.md`, Database
+- An entry of the schema list never changes. Each schema change is a new entry that brings an existing database forward, with a test that opens a database made by the earlier entries. See `docs/standards/database.md`
   - Check: The schema snapshot in `src/store/schema_tests.rs` fails on any change to a fresh database's schema; judgment for the rest
 - An in-game answer has no `: ` unless it takes the shape of a Pridge rule
   - Check: `game_answers_hold_no_colon_with_a_space`, `mise run test`

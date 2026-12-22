@@ -12,6 +12,10 @@ The five default triage labels are used unchanged: `needs-triage`, `needs-info`,
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Implementer subagents
+
+Before you start an implementer subagent or merge its branch, read `docs/agents/implementers.md`, and name that file in the subagent's prompt.
+
 ## Coding standards
 
 Before you write or review code, read `CODING_STANDARDS.md`. When the maintainer corrects a repeated mistake, add its rule there. Before a push, run `mise run ci`, which runs the CI checks except the kind install.

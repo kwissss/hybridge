@@ -43,7 +43,7 @@ use migration::{check, migrate};
 pub const DATABASE: &str = "/config/hybridge.db";
 
 // Each entry moves the schema one version up. An entry never changes, because a database that
-// already ran it keeps its old schema (see docs/standards/code.md, Database). SQLite's
+// already ran it keeps its old schema (see docs/standards/database.md). SQLite's
 // user_version holds the number of entries applied.
 const MIGRATIONS: &[&str] = &["
     PRAGMA application_id = 1213809234;

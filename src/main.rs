@@ -112,7 +112,7 @@ async fn main() -> ExitCode {
     let readiness = Arc::new(AtomicBool::new(false));
     let heartbeat = Arc::new(Heartbeat::new(Instant::now()));
     // Hypixel answers a command such as /g online with a burst of lines, and the queue holds
-    // many bursts while the core is behind. See docs/standards/code.md for who waits for room.
+    // many bursts while the core is behind. See docs/standards/requests.md for who waits for room.
     let (events, events_rx) = mpsc::channel(1024);
     // The core drains this queue first, and each event on it belongs to something in flight,
     // so it stays small without a bound.
