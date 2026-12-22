@@ -217,3 +217,29 @@ fn a_refused_dm_whose_notice_reached_the_channel_sends_the_next_notice_to_the_ch
         Some((false, Some(MESSAGE_ID)))
     );
 }
+
+// A member can open their DMs at any time, so a refusal holds for a day only.
+#[test]
+fn a_day_after_discord_refused_a_dm_the_next_notice_goes_out_as_a_dm_again() {
+    const DAY: Duration = Duration::from_secs(86_400);
+    const SECOND: Duration = Duration::from_secs(1);
+    let (mut core, now) = core_with_auto_link();
+    let dm_at = |core: &mut Core, at| {
+        notice_dm_and_message(&core.handle(discord("Alice", "hi"), at)).map(|(dm, _)| dm)
+    };
+    // Without a reply, the notice reached no one and waits for the next message.
+    let failed = |refused| Event::DirectMessageFailed {
+        link: link(9, "PolarBlunk"),
+        refused,
+        reply: None,
+    };
+    assert_eq!(dm_at(&mut core, now), Some(true));
+    core.handle(failed(true), now);
+    assert_eq!(dm_at(&mut core, now + DAY - SECOND), Some(false));
+    // The failed post in the channel is no refused DM, so the day does not start again.
+    core.handle(failed(false), now + DAY - SECOND);
+    assert_eq!(dm_at(&mut core, now + DAY), Some(true));
+    // A second refusal starts a new day.
+    core.handle(failed(true), now + DAY);
+    assert_eq!(dm_at(&mut core, now + DAY + DAY - SECOND), Some(false));
+}
