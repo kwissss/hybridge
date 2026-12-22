@@ -1,8 +1,10 @@
-use super::accounts::forcelink;
+use super::accounts::{code_of, forcelink, link_slash, unlink_slash};
 use super::auto_links::directory_knows;
 use super::leaving_roles::{only, parts};
 use super::members_page::BRIDGE_ACCOUNT;
-use super::role_answers::{added, fails, list_without_steve, removed, with_join_roles};
+use super::role_answers::{
+    added, fails, list_without_steve, removed, saved_join_roles, with_join_roles,
+};
 use super::role_queue::{role_jobs, waiting_removals};
 use super::roles::{EVENTS, JOIN, MEMBER, OFFICER, VERIFIED, manage_roles, read_members, role};
 use super::*;
@@ -48,21 +50,12 @@ fn leaving_join_roles() -> WaitingRemovals {
     }
 }
 
-fn given(actions: &[Action]) -> Vec<Vec<(PlayerUuid, NonZeroU64)>> {
-    (actions.iter())
-        .filter_map(|action| match action {
-            Action::Save(Part::GivenJoinRoles(given)) => Some(given.clone()),
-            _ => None,
-        })
-        .collect()
-}
-
 #[test]
 fn a_link_to_a_player_outside_the_guild_takes_the_old_players_join_roles() {
     let (mut core, now) = core_with_given_join_roles();
     core.handle(last_name(), now);
     let actions = core.handle(links("7", "Alex"), now);
-    assert_eq!(given(&actions), [[]]);
+    assert_eq!(saved_join_roles(&actions), [[]]);
     let (saved, jobs) = parts(actions);
     assert_eq!(saved, [leaving_join_roles()]);
     let jobs = [only(jobs)];
@@ -92,7 +85,7 @@ fn a_link_to_another_player_in_the_guild_keeps_the_join_roles() {
     let (mut core, now) = core_with_given_join_roles();
     core.handle(line("[VIP] Alex joined the guild!"), now);
     let actions = core.handle(links("7", "Alex"), now);
-    assert_eq!(given(&actions), [[]]);
+    assert_eq!(saved_join_roles(&actions), [[]]);
     let (saved, jobs) = parts(actions);
     assert_eq!(saved, []);
     let jobs = [only(jobs)];
@@ -101,7 +94,10 @@ fn a_link_to_another_player_in_the_guild_keeps_the_join_roles() {
     }
     let answered = core.handle(confirmed(&jobs[0]), now);
     let alex = super::auto_links::link(7, "Alex").uuid;
-    assert_eq!(given(&answered), [JOIN_ROLES.map(|id| (alex, role(id)))]);
+    assert_eq!(
+        saved_join_roles(&answered),
+        [JOIN_ROLES.map(|id| (alex, role(id)))]
+    );
 }
 
 #[test]
@@ -136,7 +132,7 @@ fn the_old_players_join_roles_wait_for_manage_roles() {
 fn a_new_link_to_the_same_player_changes_no_join_role() {
     let (mut core, now) = core_with_given_join_roles();
     let actions = core.handle(links("7", "Steve"), now);
-    assert_eq!(given(&actions), [[]; 0]);
+    assert_eq!(saved_join_roles(&actions), [[]; 0]);
     let (saved, jobs) = parts(actions);
     assert_eq!(saved, []);
     assert!(added(&jobs, VERIFIED), "{jobs:?}");
@@ -153,7 +149,7 @@ fn join_roles_on_their_way_for_the_old_player_leave_too() {
     assert!(removed(&jobs, EVENTS) && removed(&jobs, JOIN), "{jobs:?}");
     core.handle(confirmed(&listed), now);
     let answered = core.handle(confirmed(&jobs[0]), now);
-    assert_eq!(given(&answered), [[]]);
+    assert_eq!(saved_join_roles(&answered), [[]]);
     assert_eq!(waiting_removals(answered), [WaitingRemovals::default()]);
 }
 
@@ -171,4 +167,64 @@ fn a_join_role_whose_removal_fails_after_the_new_link_goes_again() {
     let listed = role_jobs(list_without_steve(&mut core, now));
     assert!(removed(&listed, JOIN), "{listed:?}");
     assert!(!removed(&listed, EVENTS), "{listed:?}");
+}
+
+// Where the actions save the links, and where they save the roles that leave member 7
+// with the link to Steve.
+fn save_order(actions: &[Action]) -> (usize, usize) {
+    let links = (actions.iter()).position(|action| matches!(action, Action::Save(Part::Links(_))));
+    let roles = (actions.iter()).position(|action| match action {
+        Action::Save(Part::WaitingRoleRemovals(saved)) => (saved.members.iter())
+            .any(|(member, _, player)| (*member, *player) == (role(7), Some(STEVE))),
+        _ => false,
+    });
+    let found = links.zip(roles);
+    found.unwrap_or_else(|| panic!("a save is missing: {actions:?}"))
+}
+
+// A crash between the two saves must not lose the roles that leave with the old link.
+#[test]
+fn each_way_to_end_a_link_saves_the_leaving_roles_before_the_links() {
+    type Ends = fn(&mut Core, Instant) -> Vec<Action>;
+    let cases: [(&str, Ends); 5] = [
+        ("unlink", |core, now| {
+            core.handle(unlink_slash(7, "", &[]), now)
+        }),
+        ("forcelink of the player", |core, now| {
+            core.handle(links("8", "Steve"), now)
+        }),
+        ("forcelink of the member", |core, now| {
+            core.handle(links("7", "Alex"), now)
+        }),
+        ("link code", |core, now| link_by_code(core, 8, now)),
+        ("Hypixel profile", |core, now| {
+            super::hypixel_profile_links::link_by_profile(core, now)
+        }),
+    ];
+    for (name, ends) in cases {
+        let (mut core, now) = core_with_given_join_roles();
+        core.handle(last_name(), now);
+        let actions = ends(&mut core, now);
+        let (links, roles) = save_order(&actions);
+        assert!(roles < links, "{name}: {actions:?}");
+    }
+}
+
+fn link_by_code(core: &mut Core, member: u64, now: Instant) -> Vec<Action> {
+    let code = code_of(&core.handle(link_slash(member, "t1", &[""]), now));
+    core.handle(
+        line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
+        now,
+    )
+}
+
+// A crash between the two saves must not leave a member without the link and without the leaving
+// roles that the link ended.
+#[test]
+fn a_new_link_is_saved_before_the_leaving_roles_that_it_ends() {
+    let (mut core, now) = core_with_given_join_roles();
+    core.handle(unlink_slash(7, "", &[]), now);
+    let actions = link_by_code(&mut core, 7, now);
+    let (links, roles) = save_order(&actions);
+    assert!(links < roles, "{actions:?}");
 }
