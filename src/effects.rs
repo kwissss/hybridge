@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
-use tracing::{Instrument, info, warn};
+use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
@@ -195,6 +195,7 @@ impl Effects {
                     (AlertKind::LoginPrompt, _) => warn!(target: LOGIN_CODE, alert, "alert"),
                     (_, AlertLevel::Info) => info!(alert, "alert"),
                     (_, AlertLevel::Warn) => warn!(alert, "alert"),
+                    (_, AlertLevel::Error) => error!(alert, "alert"),
                 }
                 if let Some(channel) = channel {
                     self.post_card(channel, card).await;

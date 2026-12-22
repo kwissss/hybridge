@@ -50,11 +50,12 @@ alert_kinds! {
     WebhookRefused,
 }
 
-// The level an alert logs at. Logs that page on warnings page only for a problem.
+// The level an alert logs at. Logs that page on errors page only when a person must act.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AlertLevel {
     Info,
     Warn,
+    Error,
 }
 
 impl AlertKind {
@@ -65,7 +66,6 @@ impl AlertKind {
             | AlertKind::BannedJoinKicked
             | AlertKind::BridgeStatus
             | AlertKind::Connected
-            | AlertKind::DailyLimit
             | AlertKind::DatabaseWorks
             | AlertKind::GuildChatTurnedOn
             | AlertKind::Invitation
@@ -75,24 +75,25 @@ impl AlertKind {
             | AlertKind::Reconnecting
             | AlertKind::Speaking
             | AlertKind::Stopping => AlertLevel::Info,
-            AlertKind::ApiKeyRefused
-            | AlertKind::AutoRanksSkipped
+            AlertKind::AutoRanksSkipped
             | AlertKind::BanCheckFailed
-            | AlertKind::BannedJoinNotKicked
             | AlertKind::ConnectionClosed
-            | AlertKind::DatabaseFailing
+            | AlertKind::DailyLimit
             | AlertKind::Disconnected
             | AlertKind::LoginPrompt
             | AlertKind::MinecraftSilent
             | AlertKind::Muted
             | AlertKind::OfferDmFailed
-            | AlertKind::OfferInviteFailed
+            | AlertKind::OfferInviteFailed => AlertLevel::Warn,
+            AlertKind::ApiKeyRefused
+            | AlertKind::BannedJoinNotKicked
+            | AlertKind::DatabaseFailing
             | AlertKind::OutsideGuild
             | AlertKind::Problem
             | AlertKind::ReconnectsStopped
             | AlertKind::SignUpNotPosted
             | AlertKind::UnexpectedStop
-            | AlertKind::WebhookRefused => AlertLevel::Warn,
+            | AlertKind::WebhookRefused => AlertLevel::Error,
         }
     }
 
