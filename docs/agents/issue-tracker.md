@@ -20,7 +20,7 @@ An issue body has three sections, in this order:
 
 1. `## Problem` says what happens now and what it costs. It names files and functions, not line numbers, because line numbers drift. A claim that comes only from reading code, without a live run, says that it is inferred.
 2. `## Proposal` gives the change. When the change waits for a decision of the maintainer, the section is `## Decide` instead and lists the choices.
-3. `## Done when` lists the tests and checks that show the work is done. A step that needs a live run or a captured game line says so. A refactor also names the test edits it allows, for example type-only edits where a test names a type that the refactor replaces. Find those tests with `rg` before you file the issue.
+3. `## Done when` lists the tests and checks that show the work is done. A step that needs a live run or a captured game line says so. A refactor also names the test edits it allows, for example type-only edits where a test names a type that the refactor replaces. Find those tests with `rg` before you file the issue. A refactor that turns a silent default into an error names the outcome for each caller, because that outcome is new behavior. A claim that a case is unreachable comes from a throwaway test that tried to reach it.
 
 An issue with `## Decide` gets `needs-triage`. Every other issue gets `ready-for-agent`.
 
