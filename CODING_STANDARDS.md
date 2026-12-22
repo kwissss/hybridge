@@ -1,6 +1,6 @@
 # Coding standards
 
-This file is an index. The rules live in `docs/standards/`, and checks enforce more rules.
+This file is an index. The rules live in `docs/standards/`, and checks enforce more rules. Read each file with a command of its own, because the output of a command that prints several of them is cut off.
 
 - When you write or review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, players, Discord text, commands, panel pages, names, comments, and file size.
 - When a change adds or changes an action, a request to Discord, Hypixel, or Mojang, or a queue, read `docs/standards/requests.md`.

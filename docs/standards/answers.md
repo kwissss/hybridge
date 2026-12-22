@@ -7,7 +7,7 @@ Every answer to a command in the game uses one compact style. The helpers in `sr
 Pridge reformats only the lines of the bridge account. It tests each line against the rules in its `formats_default.json` (shrimple-guild/pridge, commit 480d447):
 
 - A line that matches a rule shows as a colored block of several lines. Many rules use `|` between fields.
-- The last rule, `^(.+): (.+)$`, shows a line as a relayed Discord message, with the text before the first `: ` as the sender.
+- The last rule, `^(.+): (.+)$`, shows a line as a relayed Discord message, with the text before the first `: ` as the sender. The pattern alone splits at the last `: `, but Pridge's code then puts the text back together, so a message can hold `: ` too.
 - A line that matches no rule shows unchanged.
 
 ## Rules
