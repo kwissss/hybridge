@@ -4,7 +4,7 @@ use super::commands::{Invocation, officer_prefix, works_in_game};
 use super::discord_text::OutsideText;
 use super::shown_name::ShownName;
 use super::{
-    Action, Caller, Core, DiscordMessage, Mark, MessageRef, ReactionEmoji, Requester, in_game,
+    Action, Caller, Card, Core, DiscordMessage, Mark, MessageRef, ReactionEmoji, Requester, in_game,
 };
 
 // The game got only the start of a long message.
@@ -23,25 +23,24 @@ impl Core {
                 } else {
                     &message.content
                 };
+                let origin = MessageRef {
+                    channel: message.channel,
+                    message: message.id,
+                };
+                let display = OutsideText::from(&message.author.display_name);
+                // A ban also stops officer commands with the prefix, so it goes before them.
+                if let Some(refusal) = self.banned_reply(message.user, &display, now) {
+                    return self.keep_out(&message, origin, refusal, now);
+                }
                 // Like its slash command, an officer command never shows in the game.
                 let officer_command = self.prefix_command(typed, officer_prefix);
                 if let Some((definition, arguments)) = officer_command {
                     return self.officer_prefix_command(definition, arguments, &message, now);
                 }
-                let origin = MessageRef {
-                    channel: message.channel,
-                    message: message.id,
-                };
                 // A mute in guild chat holds for the player's Discord account too.
                 if let Some((name, left)) = self.muted_for(message.user, now) {
-                    let mut actions = vec![origin.react(self.mark_reaction(Mark::Error))];
-                    if self.mute_reply_due(message.user, now) {
-                        let display = OutsideText::from(&message.author.display_name);
-                        actions.push(origin.reply(Self::muted_reply(&name, &display, left)));
-                    }
-                    // The mute can belong to an auto-link that the member has not heard about.
-                    actions.extend(self.link_notice(message.user, message.server, origin));
-                    return actions;
+                    let refusal = Self::muted_reply(&name, &display, left);
+                    return self.keep_out(&message, origin, refusal, now);
                 }
                 let relayed = (message.reply_to.as_ref())
                     .and_then(|reply| self.chat_posts.player_of(reply.message))
@@ -85,5 +84,22 @@ impl Core {
             }
             _ => vec![],
         }
+    }
+
+    // The answer to a message that a ban or a mute of its author keeps out of the game.
+    fn keep_out(
+        &mut self,
+        message: &DiscordMessage,
+        origin: MessageRef,
+        refusal: Card,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = vec![origin.react(self.mark_reaction(Mark::Error))];
+        if self.mute_reply_due(message.user, now) {
+            actions.push(origin.reply(refusal));
+        }
+        // The ban or mute can belong to an auto-link that the member has not heard about.
+        actions.extend(self.link_notice(message.user, message.server, origin));
+        actions
     }
 }

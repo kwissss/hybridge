@@ -16,12 +16,12 @@ pub struct Mutes {
     pub(super) until: HashMap<PlayerUuid, Instant>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<(PlayerUuid, Duration)>,
-    // When each Discord member last got the mute reply.
+    // When each Discord member last got the reply that a mute or a ban kept a message out.
     replied: HashMap<NonZeroU64, Instant>,
 }
 
-// A limit against noise in the channel: a muted member who keeps typing gets one reply in this
-// time, and the error mark on each message.
+// A limit against noise in the channel: a muted or banned member who keeps typing gets one reply
+// in this time, and the error mark on each message.
 const REPLY_EVERY: Duration = Duration::from_secs(600);
 
 impl Mutes {
