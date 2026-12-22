@@ -126,7 +126,6 @@ impl Core {
             GREEN,
         );
         actions.extend(self.answer(waiting, CommandAnswer::on_discord(card).private(), now));
-        actions.push(self.save_links());
         actions
     }
 

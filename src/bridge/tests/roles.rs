@@ -302,7 +302,7 @@ fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
 }
 
 // The read 6 hours after the first list goes out. The time returned is when Hypixel answers.
-fn second_read_sent(core: &mut Core, now: Instant) -> Instant {
+pub(super) fn second_read_sent(core: &mut Core, now: Instant) -> Instant {
     guild_info_sent(core, now);
     let due = now + Duration::from_secs(6 * 3600 - 3);
     let mut sent = sends(core.handle(Event::Tick, due));
@@ -490,6 +490,10 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
 
 pub(super) fn read_members(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(Event::Tick, now);
+    list_again(core, now)
+}
+
+pub(super) fn list_again(core: &mut Core, now: Instant) -> Vec<Action> {
     MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))

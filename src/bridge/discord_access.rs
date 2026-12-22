@@ -272,7 +272,10 @@ impl Core {
         let able = self.able();
         let above = self.bot_reach().synced_roles_out_of_reach();
         let sign_up_reached = self.sign_up_reached();
-        self.discord_access.servers.insert(server, access);
+        let before = self.discord_access.servers.insert(server, access);
+        if !self.is_other_server(server) {
+            self.forget_ended_role_refusals(before.as_ref());
+        }
         let returned = self.server_returned(server);
         self.end_group_without_access();
         let commands = &mut self.discord_access.commands;

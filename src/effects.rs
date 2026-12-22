@@ -456,9 +456,11 @@ impl Effects {
     // The core sends no more role jobs than the queue holds, so a full queue is a bug. The core
     // counts the lost job as done, so the queue gets its place back.
     fn role_job(&self, job: RoleJob) {
+        let failed = job.failed();
         if let Err(TrySendError::Full(_)) = self.role_jobs.try_send(Traced::current(job)) {
             telemetry::warn_failed!("the role sync queue is full", "a role job is lost");
             self.instruments.dropped(Queue::RoleSync);
+            self.priority.send(failed);
             self.priority.send(Event::RoleJobDone);
         }
     }

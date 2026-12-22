@@ -124,7 +124,10 @@ fn a_member_whom_discord_refused_to_rename_is_not_tried_again() {
         let (mut core, now) = core_with_bot_access(nickname_settings(exempt));
         read_members(&mut core, now);
         assert_eq!(
-            core.handle(Event::NicknameRefused(id(STEVE_MEMBER)), now),
+            core.handle(
+                super::renamed(id(STEVE_MEMBER), false, NicknameResult::Refused),
+                now
+            ),
             []
         );
         guild_info_sent(&mut core, now);
@@ -182,9 +185,15 @@ fn manage_nicknames(granted: bool) -> Event {
 fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
     let (mut core, now) = connected_core_with(nickname_settings(&[]));
     read_members(&mut core, now);
-    core.handle(Event::NicknameRefused(id(STEVE_MEMBER)), now);
+    core.handle(
+        super::renamed(id(STEVE_MEMBER), false, NicknameResult::Refused),
+        now,
+    );
     // Discord refuses every rename without the permission, so the refusal says nothing.
-    core.handle(Event::NicknameRefused(id(ALEX_MEMBER)), now);
+    core.handle(
+        super::renamed(id(ALEX_MEMBER), false, NicknameResult::Refused),
+        now,
+    );
     assert_eq!(
         core.handle(manage_nicknames(false), now),
         [Action::SetCommands {
@@ -216,10 +225,7 @@ fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
         syncs(core.handle(manage_nicknames(true), later)),
         [in_run(nickname(STEVE_MEMBER, Some("Steve")))]
     );
-    let steve = Event::MemberSynced {
-        member: id(STEVE_MEMBER),
-        outcome: SyncOutcome::Done,
-    };
+    let steve = super::renamed(id(STEVE_MEMBER), true, NicknameResult::Done);
     assert_eq!(
         syncs(core.handle(steve, later)),
         [in_run(nickname(ALEX_MEMBER, Some("Alex")))]
@@ -269,10 +275,7 @@ fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
             .collect()
     };
     assert_eq!(syncs(run), [in_run(nickname(STEVE_MEMBER, None))]);
-    let steve = Event::MemberSynced {
-        member: id(STEVE_MEMBER),
-        outcome: SyncOutcome::Done,
-    };
+    let steve = super::renamed(id(STEVE_MEMBER), true, NicknameResult::Done);
     assert_eq!(
         syncs(core.handle(steve, now)),
         [in_run(keeping_name(
@@ -280,10 +283,7 @@ fn a_sync_run_sends_no_rename_to_the_owner_or_a_member_above_the_bot() {
             &[ABOVE_BOT]
         ))]
     );
-    let alex = Event::MemberSynced {
-        member: id(ALEX_MEMBER),
-        outcome: SyncOutcome::NameKept,
-    };
+    let alex = super::renamed(id(ALEX_MEMBER), true, NicknameResult::Kept);
     let ended = core.handle(alex, now);
     let entry = ended
         .iter()

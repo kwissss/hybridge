@@ -18,7 +18,7 @@ pub(super) fn unlink_slash(user: u64, player: &str, roles: &[u64]) -> Event {
 }
 
 // The code is in the reply, as `!link ABC123`.
-fn code_of(actions: &[Action]) -> String {
+pub(super) fn code_of(actions: &[Action]) -> String {
     let [
         Action::Respond {
             response: Response::PrivateCard(card),

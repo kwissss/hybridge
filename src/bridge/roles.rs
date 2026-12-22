@@ -5,7 +5,7 @@ use super::member_list::Membership;
 use super::setting::{KEYS, Key};
 use super::sync_reasons;
 use super::sync_runs::{RunKind, SyncRun};
-use super::{Action, Core, Link, Part, PlayerUuid, Settings};
+use super::{Action, Core, Link, PlayerUuid, Settings};
 
 // Each role and the nicknames of role sync are off without their setting.
 impl Settings {
@@ -49,11 +49,20 @@ impl Action {
 }
 
 // The join roles that the bridge gave, by UUID, so that it never gives one twice, kept across a
-// restart, and the Discord members whom Discord refused to rename, until a restart.
+// restart. They change once Discord answers a sync, and an unlink forgets them. Such a role is
+// always a given join role of the linked player, a leaving role of the member, or both while it
+// leaves a member who left the guild.
+// Beside them, the Discord members whom Discord refused to rename, until a restart.
 #[derive(Default)]
 pub struct RoleSync {
     pub(super) given: Vec<(PlayerUuid, NonZeroU64)>,
+    // The join roles that a sync on its way gives as such, by member and role. The verified role
+    // of a player whom the bridge has not found in the guild is none, also when it is a join role.
+    pub(super) giving: Vec<(NonZeroU64, NonZeroU64)>,
     pub(super) refused: Vec<NonZeroU64>,
+    // The roles that Discord refused to give to a member or to take from them, by member and
+    // role, until a change that can end the refusal, or a restart.
+    pub(super) refused_roles: Vec<(NonZeroU64, NonZeroU64)>,
     // The linked members whose rename waits for the bot's access.
     held_renames: Vec<NonZeroU64>,
     pub(super) run: Option<SyncRun>,
@@ -69,27 +78,30 @@ impl RoleSync {
 }
 
 impl Core {
-    // The roles that wait to leave, such as those of the members that a stopped sync run did
-    // not reach, leave with it.
+    // The leaving roles, such as those of the members that a stopped sync run did not reach, go
+    // with it, and those that failed go again.
     pub(super) fn sync_all_links(&mut self) -> Vec<Action> {
         let mut dropped = Vec::new();
+        self.waiting_removals.try_failed_again();
         let mut actions = self.take_waiting_removals(&mut dropped);
+        if !dropped.is_empty() {
+            actions.push(self.keep_dropped_for_links(&dropped));
+        }
         let links: Vec<Link> = self.links.all().to_vec();
         actions.extend(self.sync_links(&links, &dropped));
-        if !dropped.is_empty() && self.waiting_removals.forget_all_dropped() {
-            actions.push(self.save_waiting_removals());
-        }
         actions
     }
 
     // The members whom a list did not show lose their roles once the bridge knows that they are
-    // outside the guild.
+    // outside the guild. A sync run that was there before kept a dropped role that is a join role
+    // now, so it goes here.
     pub(super) fn sync_unlisted_links(&mut self) -> Vec<Action> {
         let links: Vec<Link> = (self.links.all().iter())
             .filter(|link| self.membership(link.uuid) == Membership::Outside)
             .cloned()
             .collect();
-        self.sync_links(&links, &[])
+        let dropped = self.run_dropped().to_vec();
+        self.sync_links(&links, &dropped)
     }
 
     pub(super) fn sync_link_of(&mut self, uuid: PlayerUuid) -> Vec<Action> {
@@ -102,13 +114,13 @@ impl Core {
     }
 
     // The role syncs of the links, with roles that the bridge no longer manages taken too, and
-    // one save of the given join roles if they changed.
+    // one save of the given join roles if the bridge forgot one.
     pub(super) fn sync_links(&mut self, links: &[Link], dropped: &[NonZeroU64]) -> Vec<Action> {
+        let (again, mut actions) = self.end_removals(links);
         let before = self.role_sync.given.clone();
-        let mut actions: Vec<Action> = links
-            .iter()
-            .flat_map(|link| self.link_sync(link, dropped))
-            .collect();
+        for link in links {
+            actions.extend(self.link_sync(link, dropped, &again));
+        }
         if self.role_sync.given != before {
             actions.push(self.save_given_join_roles());
         }
@@ -116,8 +128,14 @@ impl Core {
     }
 
     // The roles that a linked member should have, against the roles that the bridge manages.
-    // A join role goes to a member in the guild only once, and leaves with them.
-    fn link_sync(&mut self, link: &Link, dropped: &[NonZeroU64]) -> Vec<Action> {
+    // A join role goes to a member in the guild only once, and leaves with them. `again` holds the
+    // given join roles that go once more, because staff can have taken them by hand.
+    fn link_sync(
+        &mut self,
+        link: &Link,
+        dropped: &[NonZeroU64],
+        again: &[(NonZeroU64, NonZeroU64)],
+    ) -> Vec<Action> {
         let roles = self.can_run(Feature::RoleSync);
         let dropped = if roles { dropped } else { &[] };
         if !self.settings.role_sync_on() {
@@ -136,7 +154,7 @@ impl Core {
         let membership = self.membership(link.uuid);
         let listed = membership == Membership::In;
         let known = membership != Membership::Unknown;
-        let rank = self.listed_rank(link.uuid).cloned();
+        let rank = self.listed_rank(link.uuid);
         let sync = &self.settings;
         let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();
         let mut remove = Vec::new();
@@ -149,19 +167,40 @@ impl Core {
             add.extend(
                 sync.rank_roles()
                     .iter()
-                    .filter(|(name, _)| rank.as_ref() == Some(name))
+                    .filter(|(name, _)| rank == Some(name))
                     .map(|(_, role)| *role),
             );
-            remove.extend(sync.managed_roles().filter(|role| !add.contains(role)));
+            // A join role stays while the member is in the guild, also when it is the role of
+            // another rank.
+            remove.extend(sync.managed_roles().filter(|role| {
+                !add.contains(role) && !(listed && sync.join_roles().contains(role))
+            }));
             if listed {
-                add.extend(self.give_join_roles(link.uuid));
-            } else if self.forget_join_roles(link.uuid) {
-                remove.extend(self.settings.join_roles());
+                add.extend(self.new_join_roles(link, again));
+            } else {
+                self.join_roles_end(link);
             }
         }
-        remove.extend(dropped.iter().filter(|role| !add.contains(role)));
+        self.role_sync
+            .giving
+            .retain(|(member, role)| *member != link.discord || !add.contains(role));
+        for &role in &add {
+            if self.gives_as_join_role(link, role) {
+                self.role_sync.giving.push((link.discord, role));
+            }
+        }
+        // An admin can set a dropped role as a join role, which only the guild members keep. A
+        // member whom the bridge can't place yet keeps it as a leaving role of their own.
+        let dropped =
+            (dropped.iter().copied()).filter(|&role| self.link_gives(link, role) == Some(false));
+        let leaving = self.removals_with_sync(link.discord);
+        for role in dropped.chain(leaving) {
+            if !add.contains(&role) && !remove.contains(&role) {
+                remove.push(role);
+            }
+        }
         let nickname = self.link_rename(link);
-        let reason = sync_reasons::membership(&self.link_name(link), membership, rank.as_ref());
+        let reason = self.membership_reason(link.uuid);
         vec![Action::sync_roles(
             link.discord,
             add,
@@ -169,6 +208,37 @@ impl Core {
             nickname,
             reason,
         )]
+    }
+
+    pub(super) fn membership_reason(&self, uuid: PlayerUuid) -> String {
+        let name = self.shown_name(&uuid);
+        sync_reasons::membership(&name, self.membership(uuid), self.listed_rank(uuid))
+    }
+
+    // Whether the link gives its member this role, or None before the bridge knows whether the
+    // player is in the guild.
+    pub(super) fn link_gives(&self, link: &Link, role: NonZeroU64) -> Option<bool> {
+        let sync = &self.settings;
+        if sync.verified_role() == Some(role) {
+            return Some(true);
+        }
+        let to_everyone =
+            sync.guild_member_roles().contains(&role) || sync.join_roles().contains(&role);
+        let mut ranks = (sync.rank_roles().iter())
+            .filter(|(_, of)| *of == role)
+            .map(|(rank, _)| rank)
+            .peekable();
+        if !to_everyone && ranks.peek().is_none() {
+            return Some(false);
+        }
+        match self.membership(link.uuid) {
+            Membership::Unknown => None,
+            Membership::Outside => Some(false),
+            Membership::In => {
+                let rank = self.listed_rank(link.uuid);
+                Some(to_everyone || ranks.any(|of| rank == Some(of)))
+            }
+        }
     }
 
     // The nickname that a sync of the link sets. Until the bot's access is known, the rename waits
@@ -232,35 +302,6 @@ impl Core {
         self.role_sync.refused.clear();
     }
 
-    // A join role above the bot's counts as given only once the bot can give it.
-    fn give_join_roles(&mut self, uuid: PlayerUuid) -> Vec<NonZeroU64> {
-        let reach = self.bot_reach();
-        let given = &self.role_sync.given;
-        let new: Vec<NonZeroU64> = self
-            .settings
-            .join_roles()
-            .iter()
-            .copied()
-            .filter(|&role| {
-                reach.can_change(role)
-                    && !given
-                        .iter()
-                        .any(|(owner, had)| *owner == uuid && *had == role)
-            })
-            .collect();
-        self.role_sync
-            .given
-            .extend(new.iter().map(|role| (uuid, *role)));
-        new
-    }
-
-    // Whether the bridge had given the player join roles.
-    fn forget_join_roles(&mut self, uuid: PlayerUuid) -> bool {
-        let before = self.role_sync.given.len();
-        self.role_sync.given.retain(|(owner, _)| *owner != uuid);
-        self.role_sync.given.len() != before
-    }
-
     // The given join roles, the waiting removals, and the refusals belong to the bridge's old
     // server.
     pub(super) fn forget_server_roles(&mut self) -> Vec<Action> {
@@ -274,15 +315,12 @@ impl Core {
         actions
     }
 
-    pub(super) fn save_given_join_roles(&self) -> Action {
-        Action::Save(Part::GivenJoinRoles(self.role_sync.given.clone()))
-    }
-
     // After a role sync setting changes, roles that the bridge no longer manages leave too.
     // Without Manage Roles, a run would change no roles, so only the nicknames sync.
     pub(super) fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
         if !self.can_run(Feature::RoleSync) {
             let mut actions = Vec::new();
+            self.run_keeps_managed_roles();
             if !dropped.is_empty() {
                 self.waiting_removals.keep_dropped(dropped);
                 actions.push(self.save_waiting_removals());
@@ -313,6 +351,7 @@ impl Core {
             .managed_roles()
             .filter(|role| !self.settings.managed_roles().any(|now| now == *role))
             .collect();
+        self.waiting_removals.try_failed_again();
         let mut actions = self.take_waiting_removals(&mut dropped);
         // Nickname sync turns on with its own run over the members that its preview renames, and
         // turning it off renames nobody.
@@ -327,20 +366,32 @@ impl Core {
         actions
     }
 
-    // After /unlink, the member keeps no role that only a link gives. The UUID's join roles
-    // go too, so a replaced link is unsynced before the new link syncs, which then gets them.
+    // After /unlink, the member keeps no role that only a link gives. No later sync covers a
+    // member without a link, so the roles are saved before the first request. The dropped roles
+    // of a sync run go too, because the run skips the member now. The UUID's join roles go too,
+    // so a replaced link is unsynced before the new link syncs, which then gets them.
     pub(super) fn unsync(&mut self, link: &Link) -> Vec<Action> {
-        if !self.settings.role_sync_on() {
+        if !self.settings.role_sync_on() && self.waiting_removals.dropped().is_empty() {
             return Vec::new();
         }
+        let take_join_roles = self.join_roles_to_take(link);
         let forgot = self.forget_join_roles(link.uuid);
         let mut remove: Vec<NonZeroU64> = self.settings.managed_roles().collect();
-        if forgot {
+        if take_join_roles {
             remove.extend(self.settings.join_roles());
         }
+        remove.extend(self.waiting_removals.dropped());
+        for role in self.removals_with_sync(link.discord) {
+            if !remove.contains(&role) {
+                remove.push(role);
+            }
+        }
         let mut actions = Vec::new();
+        (self.waiting_removals).keep_member_roles(link.discord, &remove, Some(link.uuid));
+        if self.waiting_removals.unsaved() {
+            actions.push(self.save_waiting_removals());
+        }
         if self.can_run(Feature::RoleSync) {
-            self.role_queue.unlinked.insert(link.discord, link.uuid);
             let reason = sync_reasons::unlinked(&self.link_name(link));
             actions.push(Action::sync_roles(
                 link.discord,
@@ -349,10 +400,6 @@ impl Core {
                 None,
                 reason,
             ));
-        } else {
-            self.waiting_removals
-                .keep_member_roles(link.discord, remove, Some(link.uuid));
-            actions.push(self.save_waiting_removals());
         }
         if forgot {
             actions.push(self.save_given_join_roles());
