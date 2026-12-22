@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::directory::{Player, Unknown};
+use super::discord_text::OutsideText;
 use super::posts::Owner;
 use super::{Action, Card, Core, MessageRef, PlayerUuid, Post, PostTag};
 
@@ -12,9 +13,17 @@ const REPLACES: Duration = Duration::from_secs(3600);
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LoginNotices {
     On,
+    // One post takes the notices by edits, which do not mark the channel unread.
+    Grouped,
     Off,
     // Each player's notice deletes their previous one from the last hour.
     Latest,
+}
+
+// "Steve joined." with the name in bold.
+pub(super) fn login_text(player: &str, text: &str) -> String {
+    let rest = text.strip_prefix(player).unwrap_or(text);
+    format!("**{}**{rest}", OutsideText::from(player))
 }
 
 #[derive(Default)]
@@ -82,6 +91,7 @@ impl Core {
         match notice.message {
             Some(message) => {
                 state.notices.remove(&previous);
+                self.forget_blank_mark(previous, message);
                 vec![Action::DeleteMessage { message }]
             }
             None => {
@@ -103,6 +113,7 @@ impl Core {
         match message {
             Some(message) if notice.replaced => {
                 notices.remove(&tag);
+                self.forget_blank_mark(tag, message);
                 vec![Action::DeleteMessage { message }]
             }
             Some(message) => {

@@ -7,7 +7,9 @@ use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::stops;
 use super::unhandled::watchdog_broadcast;
-use super::{Action, AlertKind, Card, ChatText, Core, Event, Mark, OFFLINE, Response, commands};
+use super::{
+    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, OFFLINE, Response, commands,
+};
 
 impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
@@ -105,7 +107,17 @@ impl Core {
                 }
                 actions
             }
-            Event::DiscordMessage(message) => self.discord_message(*message, now),
+            Event::DiscordMessage(message) => {
+                self.end_groups_before(MessageRef {
+                    channel: message.channel,
+                    message: message.id,
+                });
+                self.discord_message(*message, now)
+            }
+            Event::OtherMessage(message) => {
+                self.end_groups_before(message);
+                vec![]
+            }
             Event::MemberFound { username, search } => self.member_found(&username, search, now),
             Event::DirectMessageFailed {
                 link,
@@ -147,6 +159,7 @@ impl Core {
             Event::HeadEmojiUploaded { uuid, upload } => {
                 let mut actions = self.head_emoji_uploaded(uuid, upload, now);
                 actions.extend(self.fill_blank_marks(uuid, now));
+                actions.extend(self.fill_grouped_heads(uuid, now));
                 actions
             }
             Event::MarkUploaded { mark, emoji } => self.mark_uploaded(mark, emoji),

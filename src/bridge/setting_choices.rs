@@ -98,6 +98,7 @@ pick_one!(LinkEncoder {
 
 pick_one!(LoginNotices {
     On: "on", "all", "All logins and logouts";
+    Grouped: "grouped", "grouped", "Grouped in one post";
     Latest: "latest", "latest only", "Only each player's latest";
     Off: "off", "off", "Off";
 });

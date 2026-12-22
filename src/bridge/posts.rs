@@ -29,6 +29,7 @@ pub(super) enum Owner {
     // By the member who has the offer.
     Offer(NonZeroU64),
     LoginNotice,
+    GroupedNotices,
     Chat(LinePost),
     BlankMark(BlankMarkPost),
 }
@@ -89,7 +90,7 @@ impl Core {
         let Some(waiting) = self.posts.waiting.remove(&tag) else {
             return vec![];
         };
-        match (waiting, message) {
+        let mut actions = match (waiting, message) {
             (Waiting::Ended(card), Some(message)) => vec![Action::EditMessage {
                 message,
                 card,
@@ -110,6 +111,9 @@ impl Core {
                 self.offer_dm_sent(member, message, now)
             }
             (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
+            (Waiting::Owner(Owner::GroupedNotices), message) => {
+                self.grouped_notices_posted(tag, message)
+            }
             (Waiting::Owner(Owner::Chat(line)), message) => {
                 self.chat_posted(line, message);
                 vec![]
@@ -117,7 +121,9 @@ impl Core {
             (Waiting::Owner(Owner::BlankMark(post)), message) => {
                 self.blank_mark_posted(post, message, now)
             }
-        }
+        };
+        actions.extend(self.tagged_blank_mark_posted(tag, message, now));
+        actions
     }
 
     // Only a chat post goes through a webhook, which Discord can refuse.

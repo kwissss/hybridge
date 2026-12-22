@@ -38,6 +38,9 @@ pub enum Event {
     // Nobody logged in with the login code before it expired. A new code follows at once.
     LoginExpired,
     DiscordMessage(Box<DiscordMessage>),
+    // A message that relays nothing, such as the answer to a slash command or the notice of a
+    // pinned message.
+    OtherMessage(MessageRef),
     SlashCommand(SlashCommand),
     Autocomplete(Autocomplete),
     Press(Press),

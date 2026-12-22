@@ -21,6 +21,8 @@ impl Core {
         // Before the held posts, because an alert or an audit entry that waits for a head needs
         // its channel to keep its order there, and an audit entry shows the time of its event.
         self.address(&mut actions, now);
+        // Before the held posts, because a post that waits still comes after the group.
+        self.end_groups_before_posts(&actions);
         let actions = self.hold_posts(actions, stopping, now);
         // After the held posts, because the bot's access can change while a post waits.
         let mut actions = self.within_access(actions);

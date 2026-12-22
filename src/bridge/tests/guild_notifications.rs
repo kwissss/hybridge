@@ -8,9 +8,9 @@ fn guild_notifications_become_compact_cards() {
     let cases = [
         (
             "Guild > Steve joined.",
-            notification("Steve joined.", GREEN),
+            login_card("", "Steve", "joined.", GREEN),
         ),
-        ("Guild > Steve left.", notification("Steve left.", RED)),
+        ("Guild > Steve left.", login_card("", "Steve", "left.", RED)),
         (
             "[MVP+] Alex left the guild!",
             notification("[MVP+] Alex left the guild!", RED),
@@ -101,7 +101,10 @@ fn a_guild_notification_comes_after_the_lines_before_it() {
     );
     assert_eq!(
         after_the_wait(&mut core, line("Guild > Steve left."), now),
-        [card_to(GUILD_CHANNEL, notification("Steve left.", RED))]
+        [card_to(
+            GUILD_CHANNEL,
+            login_card("", "Steve", "left.", RED)
+        )]
     );
 }
 

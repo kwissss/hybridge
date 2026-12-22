@@ -41,7 +41,7 @@ fn rows_show_values_and_sources_without_secrets() {
     assert_eq!(row("approval.kick"), Some(("false", "default")));
     assert_eq!(
         row("guild_notifications.logins"),
-        Some(("latest", "default"))
+        Some(("grouped", "default"))
     );
     assert_eq!(rows.len(), 55);
     assert!(!format!("{rows:?}").contains("t0ken"));

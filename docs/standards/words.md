@@ -79,6 +79,25 @@ Embed: [MVP+] Steve as the author, hi, and SWEAT in the footer beside the timest
 As the player: hi, posted by [MVP+] Steve [SWEAT]
 ```
 
+## Login notices
+
+The Guild notifications page under Chat has the "Logins" menu, which picks how logins and logouts show. Each line of the menu is its label, then the name in the audit entry:
+
+```text
+Logins: Grouped fills one post for up to an hour. Latest only replaces a player's notice from the last hour.
+  All logins and logouts · all
+  Grouped in one post · grouped
+  Only each player's latest · latest only
+  Off · off
+```
+
+A login notice is small text with only the name in bold. A grouped one starts with the time, and a player without a head keeps a gap of the same width in its place. A single one has a green or red bar and no time, because Discord shows the time of the post:
+
+```text
+Grouped: -# <t:1700000000:t> <head> **Steve** joined.
+Single: -# <head> **Steve** joined.
+```
+
 ## Find a member
 
 The Members page has a "Find a member" button under its menu and its Previous and Next buttons. The button opens a "Find a member" form with one field, "Name or part of a name". The bridge looks for that part in each member's Minecraft name, in any case. One match opens that member's card. Otherwise a line under the button says what matched, and a "Pick a member who matches" menu holds the first 25 matches. These are the texts:
