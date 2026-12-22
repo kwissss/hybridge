@@ -86,6 +86,10 @@ run = "scripts/agents-clean.sh"
 description = "Run a command in a throwaway worktree with a warm build cache, and remove both at its end (required: ref, command)"
 run = "scripts/agents-worktree.sh"
 
+[tasks.role-sequences]
+description = "Run the event sequences of the role sync with many more cases than the tests do (optional: ROLE_SEQUENCES, the cases of each test)"
+run = 'ROLE_SEQUENCES="${ROLE_SEQUENCES:-14000}" cargo nextest run --locked role_sequences'
+
 [tasks.coverage]
 description = "Run the tests with branch coverage and write an HTML report on src/bridge, src/config, and src/store (optional: all, for every file)"
 run = "scripts/coverage.sh"
