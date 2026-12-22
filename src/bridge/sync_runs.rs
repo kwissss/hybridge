@@ -162,6 +162,7 @@ impl Core {
 
     fn sync_next(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
+        let mut kept = false;
         loop {
             let Some(run) = self.role_sync.run.as_mut() else {
                 return actions;
@@ -170,6 +171,9 @@ impl Core {
                 return actions;
             }
             let Some(member) = run.to_sync.pop_front() else {
+                if kept {
+                    actions.push(self.save_waiting_removals());
+                }
                 actions.extend(self.sync_run_ended());
                 return actions;
             };
@@ -186,7 +190,12 @@ impl Core {
                     run.current = Some(member);
                 }
                 // Nothing to sync, such as for a member who unlinked since the start.
-                None => run.total -= 1,
+                None => {
+                    run.total -= 1;
+                    if self.links.of_discord(member).is_some() && !dropped.is_empty() {
+                        kept |= (self.waiting_removals).keep_member_roles(member, &dropped, None);
+                    }
+                }
             }
             actions.extend(sync);
         }
@@ -242,20 +251,46 @@ impl Core {
         self.sync_next()
     }
 
+    // The dropped roles that Discord did not take from this member become leaving roles of their
+    // own, because the end of the run clears the roles that it drops. The answer leaves out a role
+    // that the bot could not change.
+    pub(super) fn keep_dropped_not_taken(
+        &mut self,
+        member: NonZeroU64,
+        taken: &[NonZeroU64],
+    ) -> bool {
+        let Some(run) =
+            (self.role_sync.run.as_ref()).filter(|run| run.current == Some(member) && !run.stale)
+        else {
+            return false;
+        };
+        let Some(link) = self.links.of_discord(member) else {
+            return false;
+        };
+        let reach = self.bot_reach();
+        let kept: Vec<NonZeroU64> = (run.dropped.iter().copied())
+            .filter(|role| !taken.contains(role) && !reach.deleted(*role))
+            .filter(|&role| self.link_gives(link, role) != Some(true))
+            .collect();
+        (self.waiting_removals).keep_member_roles(member, &kept, None)
+    }
+
     // The roles that the run would drop wait for the next sync, as the members not reached do.
+    // The member in flight keeps theirs until the answer.
     fn stop_sync_run(&mut self) -> Vec<Action> {
         let Some(run) = self.role_sync.run.as_mut().filter(|run| run.running()) else {
             return vec![];
         };
         run.stopped = true;
         run.not_reached += run.to_sync.len();
-        let not_reached: Vec<NonZeroU64> = run.to_sync.drain(..).collect();
+        let mut keeping: Vec<NonZeroU64> = run.to_sync.drain(..).collect();
+        keeping.extend(run.current);
         if !run.dropped.is_empty() {
             let dropped = run.dropped.clone();
             self.waiting_removals.forget_dropped(&dropped);
-            for member in not_reached {
+            for member in keeping {
                 self.waiting_removals
-                    .keep_member_roles(member, dropped.clone(), None);
+                    .keep_member_roles(member, &dropped, None);
             }
             return vec![self.save_waiting_removals()];
         }

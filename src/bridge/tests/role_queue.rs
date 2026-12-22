@@ -207,27 +207,29 @@ fn without_manage_roles_a_waiting_sync_changes_no_role() {
     }
 }
 
-// The linked members sync again once the bot has Manage Roles, so only the roles of the unlinked
-// member are saved.
+// The unlink saved the roles, so the waiting sync that loses them saves nothing more.
 #[test]
 fn a_waiting_removal_of_an_unlinked_member_waits_for_manage_roles() {
     let (mut core, now) = core_with_many_links(|settings| settings);
     read_members(&mut core, now);
     let unlinked = core.handle(unlink_slash(7, "", &[]), now);
-    assert_eq!(role_jobs(unlinked), []);
-    core.handle(manage_roles(false), now);
-    let later: Vec<Action> = (0..60)
-        .flat_map(|_| core.handle(Event::RoleJobDone, now))
-        .collect();
-    // The unlink joined Steve's waiting sync, which removed the Member rank role.
-    let roles = [PLAIN, VERIFIED, MEMBER, OFFICER].map(role).to_vec();
+    assert!(
+        !(unlinked.iter()).any(|action| matches!(action, Action::SyncRoles { .. })),
+        "{unlinked:?}"
+    );
+    let roles = [VERIFIED, MEMBER, OFFICER, PLAIN].map(role).to_vec();
     assert_eq!(
-        waiting_removals(later),
+        waiting_removals(unlinked),
         [WaitingRemovals {
             dropped: Vec::new(),
             members: vec![(role(7), roles.clone(), Some(STEVE))],
         }]
     );
+    core.handle(manage_roles(false), now);
+    let later: Vec<Action> = (0..60)
+        .flat_map(|_| core.handle(Event::RoleJobDone, now))
+        .collect();
+    assert_eq!(waiting_removals(later), []);
 
     let granted = role_jobs(core.handle(manage_roles(true), now));
     assert_eq!(

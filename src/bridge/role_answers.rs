@@ -1,5 +1,6 @@
 use std::num::NonZeroU64;
 
+use super::role_queue::Pending;
 use super::{Action, Core, NicknameResult, PlayerUuid, RoleResult, SyncOutcome};
 
 // What a role sync changed counts here, once Discord answered it.
@@ -30,6 +31,9 @@ impl Core {
         if self.join_roles_changed(member, &given, &taken) {
             actions.push(self.save_given_join_roles());
         }
+        if self.leaving_roles_changed(member, in_run, outcome, &taken) {
+            actions.push(self.save_waiting_removals());
+        }
         if let SyncOutcome::Answered {
             nickname: NicknameResult::Refused,
             ..
@@ -41,6 +45,33 @@ impl Core {
             actions.extend(self.member_synced(member, outcome));
         }
         actions
+    }
+
+    // Whether the leaving roles changed.
+    fn leaving_roles_changed(
+        &mut self,
+        member: NonZeroU64,
+        in_run: bool,
+        outcome: &SyncOutcome,
+        taken: &[NonZeroU64],
+    ) -> bool {
+        let SyncOutcome::Answered { taken: results, .. } = outcome else {
+            return (self.waiting_removals).forget_member_roles(|of, _| of == member);
+        };
+        // While another removal of the role is on its way, its answer decides, because a sync
+        // before it can give the role again.
+        let gone: Vec<NonZeroU64> = (taken.iter().copied())
+            .filter(|&role| self.role_queue.pending(member, role) != Some(Pending::Take))
+            .collect();
+        let forgot = (self.waiting_removals)
+            .forget_member_roles(|of, role| of == member && gone.contains(&role));
+        let kept = in_run && self.keep_dropped_not_taken(member, taken);
+        for (role, result) in results {
+            if *result != RoleResult::Done {
+                self.waiting_removals.removal_failed(member, *role);
+            }
+        }
+        forgot || kept
     }
 
     // Whether the given join roles changed.

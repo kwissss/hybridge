@@ -71,6 +71,7 @@ mod kick_and_ban_approvals;
 mod kicks;
 mod last_seen;
 mod late_lines;
+mod leaving_roles;
 mod left_server;
 mod line_kinds;
 mod link_members;

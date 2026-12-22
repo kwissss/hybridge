@@ -18,6 +18,7 @@ impl Core {
         // there, so a job that takes a place and does not go would hold it until a restart.
         let actions = self.within_reach(actions);
         let mut actions = self.role_queue.admit(actions);
+        self.waiting_removals.removals_queued();
         actions.extend(self.released_role_jobs());
         // After the role sync queue, because the bridge's server can change while a job waits.
         // Before the held posts, because an alert or an audit entry that waits for a head needs
@@ -54,7 +55,6 @@ impl Core {
         if kept {
             released.push(self.save_waiting_removals());
         }
-        self.role_queue.forget_sent_unlinks();
         released
     }
 

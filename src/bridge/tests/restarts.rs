@@ -166,16 +166,16 @@ fn role_removals_that_wait_for_manage_roles_go_after_a_restart_once_the_bot_gets
     let (mut core, now) = connected_core_with(removals_before_a_restart(&folder));
     assert_eq!(role_syncs(core.handle(manage_roles(false), now)), []);
     let granted = core.handle(manage_roles(true), now);
-    assert!(
-        granted.contains(&Action::Save(Part::WaitingRoleRemovals(WaitingRemovals {
-            dropped: vec![role(VERIFIED)],
-            members: Vec::new(),
-        }))),
-        "{granted:?}"
-    );
     assert_eq!(
         role_syncs(granted),
         [alex_unsynced(), steve_without_verified()]
+    );
+    assert_eq!(
+        core.handle(confirmed(&alex_unsynced()), now),
+        [Action::Save(Part::WaitingRoleRemovals(WaitingRemovals {
+            dropped: vec![role(VERIFIED)],
+            members: Vec::new(),
+        }))]
     );
     let synced = core.handle(confirmed(&steve_without_verified()), now);
     assert!(
@@ -197,8 +197,7 @@ fn role_removals_from_before_a_restart_go_with_the_first_access_that_has_manage_
     );
 }
 
-// The role that the bridge no longer manages waits until the sync run that removes it ends, so
-// a restart before Steve's answer removes it again.
+// The roles wait until Discord answers, so a restart before the answers removes them again.
 #[test]
 fn a_waiting_role_removal_survives_a_restart_during_its_sync_run() {
     let folder = Folder::new("run");
@@ -215,7 +214,7 @@ fn a_waiting_role_removal_survives_a_restart_during_its_sync_run() {
     let (mut core, now) = connected_core_with((settings, store.kept(wall(5)).unwrap()));
     assert_eq!(
         role_syncs(core.handle(manage_roles(true), now)),
-        [steve_without_verified()]
+        [alex_unsynced(), steve_without_verified()]
     );
 }
 

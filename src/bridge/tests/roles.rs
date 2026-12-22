@@ -490,6 +490,10 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
 
 pub(super) fn read_members(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(Event::Tick, now);
+    list_again(core, now)
+}
+
+pub(super) fn list_again(core: &mut Core, now: Instant) -> Vec<Action> {
     MEMBERS
         .iter()
         .flat_map(|text| core.handle(line(text), now))

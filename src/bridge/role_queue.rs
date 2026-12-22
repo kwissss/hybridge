@@ -1,7 +1,7 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 use std::num::NonZeroU64;
 
-use super::{Action, PlayerUuid, sync_reasons};
+use super::{Action, sync_reasons};
 
 // The role sync queue between the core and the role worker holds this many jobs. The core sends
 // no more than fit, so it never waits for the queue, and Discord's rate limits, which hold up the
@@ -17,9 +17,6 @@ pub(super) struct RoleQueue {
     // The role worker runs them in this order. None for a read, and for a sync that Discord
     // answered.
     sent: VecDeque<Option<SentSync>>,
-    // The player of the removed link of each member whose roles leave after an unlink, while the
-    // member's sync waits here.
-    pub(super) unlinked: HashMap<NonZeroU64, PlayerUuid>,
 }
 
 pub(super) struct SentSync {
@@ -108,16 +105,6 @@ impl RoleQueue {
                 remove: remove.clone(),
             }),
             _ => None,
-        });
-    }
-
-    pub(super) fn forget_sent_unlinks(&mut self) {
-        let Self {
-            waiting, unlinked, ..
-        } = self;
-        unlinked.retain(|unlinked, _| {
-            (waiting.iter())
-                .any(|job| matches!(job, Action::SyncRoles { member, .. } if member == unlinked))
         });
     }
 
