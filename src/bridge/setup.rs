@@ -137,9 +137,9 @@ impl Core {
             Some(channel) => format!("{} Guild channel <#{channel}>", mark(2)),
             None if admin => format!("{} Pick the guild channel", mark(2)),
             None => format!(
-                "{} Set the guild channel under {} Chat",
+                "{} Set the guild channel under {}",
                 mark(2),
-                self.mark(Mark::PageChat)
+                self.with_page_mark(Area::ChatTopic, "Chat")
             ),
         }));
         // The Chat page's menu, so the pick changes the setting as it does there.

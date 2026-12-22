@@ -119,9 +119,12 @@ fn an_officer_sees_only_the_topics_and_pages_they_may_use() {
         ["members", "joining", "bans", "overview"]
     );
     let shown = sections(&members);
-    assert_eq!(shown[2], "### 🚫 Bans\n-# No player is banned", "{shown:?}");
     assert_eq!(
-        shown[1], "### 🚪 Joining\n-# Auto-accept off · Welcome off",
+        shown[2], "### 🚫\u{2002}Bans\n-# No player is banned",
+        "{shown:?}"
+    );
+    assert_eq!(
+        shown[1], "### 🚪\u{2002}Joining\n-# Auto-accept off · Welcome off",
         "{shown:?}"
     );
     let chat = core.handle(officer(&format!("cfg:{PANEL}:area:chat_topic"), "b2"), now);

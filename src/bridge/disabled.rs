@@ -20,6 +20,7 @@ pub(super) enum Feature {
     RoleSync,
     ChatLook,
     EmbedLook,
+    LargeHead,
     NicknameSync,
     AutoAccept,
     WaitlistOffers,
@@ -39,6 +40,7 @@ impl Feature {
             LogChannel => Some(Key::LogChannel),
             Waitlist | WaitlistOffers => Some(Key::WaitlistChannel),
             ChatLook | EmbedLook => Some(Key::ChatLook),
+            LargeHead => Some(Key::CardHead),
             NicknameSync => Some(Key::SyncNicknames),
             AutoAccept => Some(Key::AutoAccept),
             AutoRanks => Some(Key::AutoRanks),
@@ -148,6 +150,7 @@ impl Core {
         let in_bridge = |permission| Need::Channels(permission, bridge.clone());
         let webhooks = in_bridge(ChannelPermission::ManageWebhooks);
         let embed_links = in_bridge(ChannelPermission::EmbedLinks);
+        let attach_files = in_bridge(ChannelPermission::AttachFiles);
         vec![
             channel(GuildChannel, Area::Channels, guild, "The guild channel is"),
             channel(
@@ -198,6 +201,14 @@ impl Core {
                 settings.chat_look() == super::ChatLook::Embed,
                 embed_links,
                 "The embed look is",
+            ),
+            row(
+                LargeHead,
+                Area::ChatLook,
+                settings.chat_look() == super::ChatLook::Card
+                    && settings.card_head() == super::HeadSize::Large,
+                attach_files,
+                "The large head is",
             ),
             Row {
                 starts: &[Start::ForgetNicknameRefusals, Start::Resync],
