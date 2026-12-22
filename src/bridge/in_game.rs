@@ -1,8 +1,10 @@
+use std::time::{Duration, UNIX_EPOCH};
+
 use emojis::SkinTone;
 
 use super::chat_line::Chat;
 use super::chat_posts::{carded_player, relayed_player, webhook_player};
-use super::{BridgePost, DiscordMessage, LinkEncoder, MentionNames, links};
+use super::{BridgePost, DiscordMessage, LinkEncoder, MentionNames, calendar, links};
 
 // Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8. ADR 0003 has
 // the live tests.
@@ -127,12 +129,16 @@ pub fn render(
         censored |= hit;
         text
     };
-    let content = emoji_names(&replace_tokens(&message.content, &message.names));
-    let (mut text, links) = links::extract(&content, &message.attachments);
-    if message.sticker {
-        text.push_str(" [sticker]");
+    let mut content = replace_tokens(&message.content, &message.names);
+    if message.forwarded {
+        content.insert_str(0, "[forwarded] ");
     }
-    let text = censor(text.trim());
+    // A server names its stickers, so a name can hold an emoji or a link too.
+    for name in &message.stickers {
+        content.push_str(&format!(" [sticker: {name}]"));
+    }
+    let (text, links) = links::extract(&emoji_names(&content), &message.attachments);
+    let text = censor(&text);
     if text.is_empty() && links.is_empty() {
         return Rendered {
             lines: vec![],
@@ -391,7 +397,8 @@ fn without_separators(name: &str) -> String {
         .collect()
 }
 
-// Discord writes mentions as tokens such as <@123>, which the game cannot resolve.
+// Discord writes mentions and timestamps as tokens such as <@123>, which the game cannot
+// resolve.
 fn replace_tokens(content: &str, names: &MentionNames) -> String {
     let mut text = String::new();
     let mut rest = content;
@@ -421,6 +428,16 @@ fn token_replacement(inner: &str, names: &MentionNames) -> Option<String> {
         let (name, id) = emoji.split_once(':')?;
         id.parse::<u64>().ok()?;
         return Some(format!(":{name}:"));
+    }
+    if let Some(command) = inner.strip_prefix('/') {
+        let (name, id) = command.split_once(':')?;
+        id.parse::<u64>().ok()?;
+        return Some(format!("/{name}"));
+    }
+    if let Some(timestamp) = inner.strip_prefix("t:") {
+        let seconds = timestamp.split(':').next()?.parse().ok()?;
+        let time = UNIX_EPOCH.checked_add(Duration::from_secs(seconds))?;
+        return Some(calendar::minute(time));
     }
     let (prefix, map, id) = if let Some(id) = inner.strip_prefix("@&") {
         ("@", &names.roles, id)

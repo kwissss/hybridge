@@ -41,6 +41,14 @@ pub(super) fn date(time: SystemTime) -> (u64, u64, u64) {
     (year, month, day)
 }
 
+// The date, hour, and minute, such as 2026-12-24 18:00 UTC.
+pub(super) fn minute(time: SystemTime) -> String {
+    let (year, month, day) = date(time);
+    let minutes = unix(time) % DAY / 60;
+    let (hour, minute) = (minutes / 60, minutes % 60);
+    format!("{year}-{month:02}-{day:02} {hour:02}:{minute:02} UTC")
+}
+
 // The start of a valid date from 1970 on, in UTC.
 pub(super) fn midnight(year: u64, month: u64, day: u64) -> SystemTime {
     let year = if month <= 2 { year - 1 } else { year };
