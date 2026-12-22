@@ -1,4 +1,4 @@
-use super::accounts::unlink_slash;
+use super::accounts::{forcelink, unlink_slash};
 use super::panel::{open, panel_press};
 use super::role_answers::{list_without_steve, removed};
 use super::role_queue::role_jobs;
@@ -131,20 +131,17 @@ fn a_refused_removal_of_a_run_that_starts_over_posts_an_alert() {
     assert_eq!(alerts(&core.handle(refused, now)), [&alert]);
 }
 
+// The role goes no second time when Steve unlinks again, so this alert is the only notice.
 #[test]
-fn a_refused_removal_of_a_role_that_is_set_again_posts_no_alert() {
+fn a_refused_removal_of_a_member_who_linked_again_posts_an_alert() {
     let (mut core, now) = connected_core_with(synced_settings());
     core.handle(bot_role_at(20, &POSITIONS), now);
-    open(&mut core, now);
-    let press = panel_press("set:discord.verified_role", &[], "b1");
-    let run = role_jobs(core.handle(press, now));
-    let verified = VERIFIED.to_string();
-    core.handle(
-        panel_press("set:discord.verified_role", &[&verified], "b2"),
-        now,
-    );
-    let refused = role_answer(&run[0], |_| RoleResult::Refused);
-    assert_eq!(alerts(&core.handle(refused, now)), [] as [&Action; 0]);
+    let listed = role_jobs(read_members(&mut core, now));
+    core.handle(confirmed(&listed[0]), now);
+    let unlinked = role_jobs(core.handle(unlink_slash(7, "", &[]), now));
+    core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now);
+    let answered = core.handle(refuses_officer(&unlinked[0]), now);
+    assert_eq!(alerts(&answered), [&refused_alert()]);
 }
 
 #[test]
