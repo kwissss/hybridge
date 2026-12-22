@@ -32,6 +32,18 @@ A PR body uses the sections of `.github/pull_request_template.md`. That template
 - `## Breaking change` says "None" or describes the change.
 - `## AI disclosure` says what the AI did. It names a review or a live check by the maintainer only after it happened.
 
+A squash merge gives the changelog one line, from the PR title. When a PR holds several changes that players or operators notice, end the body with a block that Release Please reads in place of the title. It holds one Conventional Commits line for each change, the title's change first, with an empty line between them:
+
+```text
+BEGIN_COMMIT_OVERRIDE
+feat(server): keep the settings when the bot is removed and comes back
+
+fix(auto-link): forget after a day that Discord refused a member's DM
+END_COMMIT_OVERRIDE
+```
+
+After the merge, a change to the block counts at the next run of the Release workflow.
+
 The spec review checks each claim of the PR body against the diff, as it checks the issue.
 
 ## Pull requests as a triage surface
