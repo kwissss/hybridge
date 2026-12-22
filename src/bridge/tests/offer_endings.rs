@@ -394,3 +394,18 @@ fn an_invite_refused_for_speed_after_the_ban_does_not_go_again() {
         "{sent:?}"
     );
 }
+
+#[test]
+fn an_offer_that_ends_with_a_button_withdraws_its_waiting_invite() {
+    for button in ["offer:later", "offer:decline"] {
+        let (mut core, now) = core_with_waiting_invite();
+        core.handle(press(button, 8), now);
+        let banned = core.handle(ban("Steve"), now + Duration::from_millis(500));
+        let sent = sends_over_time(&mut core, banned, now);
+        assert!(sent.contains(&guild_info_read()), "control: {sent:?}");
+        assert!(
+            !sent.contains(&Action::SendInGame("g invite Steve".into())),
+            "{button}: {sent:?}"
+        );
+    }
+}

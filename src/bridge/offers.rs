@@ -401,9 +401,6 @@ impl Core {
     pub(super) fn end_banned_offers(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         let mut actions = Vec::new();
         while let Some(index) = self.offer_of(uuid) {
-            for invite in std::mem::take(&mut self.waitlist.offers[index].invites) {
-                self.withdraw(invite);
-            }
             let text = "The offer ended, because you are banned from the guild.";
             actions.extend(self.end_offer_and_edit_dm(index, text, "they got banned"));
         }
@@ -424,6 +421,10 @@ impl Core {
 
     fn remove_offer(&mut self, index: usize, how: &str) -> Action {
         let offer = self.waitlist.offers.remove(index);
+        // After the offer, nothing knows these lines, so a later ban could not stop them.
+        for invite in &offer.invites {
+            self.withdraw(*invite);
+        }
         let text = format!(
             "The offer of <@{}> ({}) ended, because {how}.",
             offer.member,

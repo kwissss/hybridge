@@ -133,7 +133,8 @@ struct Entry {
     sent: Option<Instant>,
     // When the send queue first got the line, which a second try keeps.
     written: Option<Instant>,
-    // Hypixel refused the line for speed once, so a second refusal fails it.
+    // Hypixel refused the line for speed once, or the command was withdrawn after its line went
+    // out, so the next refusal for speed fails it.
     retried: bool,
 }
 
@@ -360,7 +361,8 @@ fn guild_read(read: impl GuildRead) -> Work {
 }
 
 impl Core {
-    // The line goes out through the send queue, and the command's kind gets one outcome.
+    // The line goes out through the send queue, and the command's kind gets one outcome, unless
+    // `withdraw` takes the line back.
     pub(super) fn run_in_game(&mut self, line: GameLine, command: impl GuildCommand) -> LineId {
         let queued = self.send_queue.push(command.kind(), line.clone());
         let work = Work::Command {
