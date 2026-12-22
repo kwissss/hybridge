@@ -16,6 +16,7 @@ fi
 # A lowercase letter after the period means an abbreviation or a quote inside the sentence.
 entries=$(awk -v max="$max_sentences" '
 	function check(rest, count) {
+		avoided = 0
 		if (term == "") return
 		rest = text
 		count = 1 + gsub(/[.?!]["`)*_]* +[^a-z ]/, "", rest)
@@ -24,7 +25,9 @@ entries=$(awk -v max="$max_sentences" '
 	}
 	/^\*\*.*\*\*:$/ { check(); term = substr($0, 3, length($0) - 5); line = NR; next }
 	/^\*\*/ { check(); printf "GLOSSARY.md:%d: a term stands alone on its line, as **Term**:\n", NR; next }
-	/^_Avoid_/ || /^#/ { check(); next }
+	/^#/ { check(); next }
+	/^_Avoid_/ { check(); avoided = 1; next }
+	avoided && /./ { printf "GLOSSARY.md:%d: the _Avoid_ line is the last line of an entry.\n", NR; next }
 	term != "" { text = text (text == "" ? "" : " ") $0 }
 	END { check() }
 ' GLOSSARY.md)

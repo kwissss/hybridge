@@ -1,6 +1,8 @@
 use std::collections::BTreeSet;
+use std::io::ErrorKind;
 
-use crate::bridge::{KEYS, all_commands};
+use crate::bridge::all_commands;
+use crate::config::resolve;
 
 const README: &str = include_str!("../../../README.md");
 
@@ -31,14 +33,6 @@ fn the_readme_lists_exactly_the_commands_that_exist() {
 
 #[test]
 fn the_readme_lists_exactly_the_settings_that_exist_with_their_variables() {
-    // `/config` does not show these.
-    let variable_only = [
-        "discord.token",
-        "discord.server",
-        "hypixel.api_key",
-        "metrics.enabled",
-        "metrics.port",
-    ];
     let listed: BTreeSet<(String, String)> = table_rows("Setting")
         .into_iter()
         .filter_map(|row| {
@@ -46,13 +40,17 @@ fn the_readme_lists_exactly_the_settings_that_exist_with_their_variables() {
             Some((names.next()?.to_owned(), names.next()?.to_owned()))
         })
         .collect();
-    let exist: BTreeSet<(String, String)> = KEYS
-        .iter()
-        .map(|key| key.name())
-        .chain(variable_only)
+    let token = ("HYBRIDGE__DISCORD__TOKEN".into(), "token".into());
+    let config = resolve([token], &[], |_| Err(ErrorKind::NotFound.into())).unwrap();
+    let exist: BTreeSet<(String, String)> = config
+        .rows()
+        .into_iter()
+        .map(|(name, _, _)| name)
+        // The README has these in a table of their own, by their variables.
+        .filter(|name| !name.starts_with("otel."))
         .map(|name| {
             let variable = name.replace('.', "__").to_uppercase();
-            (name.to_owned(), format!("HYBRIDGE__{variable}"))
+            (name, format!("HYBRIDGE__{variable}"))
         })
         .collect();
     assert_eq!(listed, exist);
