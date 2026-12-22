@@ -80,7 +80,7 @@ impl Core {
                 actions
             }
             Answer::Guild(read) => {
-                let mut actions = self.guild_data_read(read);
+                let mut actions = self.guild_data_read(read, now);
                 actions.extend(self.answer_top_week(now));
                 actions
             }

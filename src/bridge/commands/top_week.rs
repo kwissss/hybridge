@@ -2,14 +2,13 @@ use std::time::Instant;
 
 use super::{failure_card, queries::TOP};
 use crate::bridge::answer_style::thousands;
-use crate::bridge::cards::{GREEN, unix};
+use crate::bridge::cards::GREEN;
 use crate::bridge::connection::NOT_CONNECTED;
-use crate::bridge::guild_data::{GuildDataState, old_guild_data_note};
+use crate::bridge::guild_data::{GuildDataState, guild_data_note, old_guild_data_note};
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
-const NO_KEY: &str =
-    "The guild experience of 7 days needs a Hypixel API key. Ask an admin to set one.";
+const NO_KEY: &str = "Guild experience in 7 days needs a Hypixel API key. Ask an admin to set one.";
 const NOT_IN_GUILD: &str = "The bridge account isn't in a guild.";
 const SHOWN: usize = 10;
 
@@ -28,6 +27,10 @@ impl Core {
         };
         if let Some(text) = missing {
             let answer = CommandAnswer::on_discord(failure_card(TOP.title, text)).private();
+            return self.answer(requester, answer, now);
+        }
+        if self.guild_data.failed_lately(now) {
+            let answer = CommandAnswer::on_discord(self.top_week_card());
             return self.answer(requester, answer, now);
         }
         let (wait, requester) = requester.waits(false);
@@ -86,7 +89,7 @@ impl Core {
             let at = self.wall_time(read.at);
             match state {
                 GuildDataState::Old(_) => old_guild_data_note(at),
-                _ => format!("-# The guild data is from <t:{}:R>.", unix(at)),
+                _ => guild_data_note(at),
             }
         }));
         Card::titled(TOP.title, &lines.join("\n"), GREEN)
