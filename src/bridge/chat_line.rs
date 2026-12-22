@@ -66,7 +66,7 @@ pub enum ChatLine {
     // Hypixel's list at login of the invitations that came while the bridge account was
     // offline.
     OfflineInvitations(Vec<Invitation>),
-    // What Hypixel shows only the bridge account when it joins a guild.
+    // What Hypixel shows only the bridge account when it joins or creates a guild.
     AccountJoined {
         guild: String,
     },
@@ -208,13 +208,21 @@ const GREEN: u32 = 0x55FF55;
 const GOLD: u32 = 0xFFAA00;
 
 // A player's line cannot have these colors, so the words alone do not make the account's join.
+// A guild that the account creates is its join too.
 fn account_joined(line: &str, colors: &[(usize, u32)]) -> Option<ChatLine> {
-    const START: &str = "You joined ";
-    let guild = line.strip_prefix(START)?.strip_suffix('!')?;
-    let runs = [(0, GREEN), (START.len(), GOLD), (line.len() - 1, GREEN)];
-    (!guild.is_empty() && colors == runs).then(|| ChatLine::AccountJoined {
-        guild: guild.into(),
-    })
+    [("You joined ", "!"), ("You created the ", " guild!")]
+        .into_iter()
+        .find_map(|(start, end)| {
+            let guild = line.strip_prefix(start)?.strip_suffix(end)?;
+            let runs = [
+                (0, GREEN),
+                (start.len(), GOLD),
+                (line.len() - end.len(), GREEN),
+            ];
+            (!guild.is_empty() && colors == runs).then(|| ChatLine::AccountJoined {
+                guild: guild.into(),
+            })
+        })
 }
 
 // The members with a green dot in lines of the member list. The colors start at byte offsets
