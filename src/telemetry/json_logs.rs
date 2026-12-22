@@ -106,6 +106,7 @@ mod tests {
     use tracing::{info, info_span};
     use tracing_subscriber::EnvFilter;
 
+    use crate::microsoft_login::parse_token_cache;
     use crate::telemetry::test_spans::{event_with_an_action, exporter, finished, in_an_action};
     use crate::telemetry::{HttpRequest, subscriber, warn_failed};
 
@@ -275,5 +276,20 @@ mod tests {
             failure_lines(|| warn_failed!("the queue is full", "cannot do it")),
             [("the queue is full".into(), true)]
         );
+    }
+
+    // An admin needs only to know that the stored token is unreadable, so stdout is no exception.
+    #[test]
+    fn an_unreadable_microsoft_token_is_on_no_output() {
+        let stored = r#"{"expires_at":1,"data":"EwB4SECRET"}"#;
+        let (lines, spans) = logged(Some(Sampler::AlwaysOn), || {
+            in_an_action(|| assert!(parse_token_cache(stored).is_none()));
+        });
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        let message = &lines[0]["fields"]["message"];
+        assert_eq!(message, "ignoring an unreadable Microsoft token");
+        for output in [format!("{lines:?}"), format!("{spans:?}")] {
+            assert!(!output.contains("EwB4SECRET"), "{output}");
+        }
     }
 }

@@ -271,9 +271,10 @@ pub(crate) fn token_read_failed(err: &rusqlite::Error) -> LoginError {
     }
 }
 
-fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>> {
+pub(crate) fn parse_token_cache(stored: &str) -> Option<ExpiringValue<AccessTokenResponse>> {
+    // The error of serde_json can quote a part of the token, so no output gets it.
     serde_json::from_str(stored)
-        .inspect_err(|err| warn!(error = %err, "ignoring an unreadable Microsoft token"))
+        .inspect_err(|_| warn!("ignoring an unreadable Microsoft token"))
         .ok()
 }
 
