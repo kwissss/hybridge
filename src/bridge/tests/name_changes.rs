@@ -1,5 +1,6 @@
 use super::auto_links::{MOJANG_STEVE, link};
 use super::members_page::officer_opens;
+use super::members_page::{feed, list_of, listed};
 use super::panel::{member_press, panel_of, text};
 use super::*;
 
@@ -256,4 +257,218 @@ fn a_renamed_players_ban_shows_the_new_name() {
     let shown = text(panel_of(&picked));
     assert!(shown.starts_with("## Steve\n"), "{shown}");
     assert!(shown.contains("\n🚫 **Banned**"), "{shown}");
+}
+
+const GUILD_MEMBER: NonZeroU64 = NonZeroU64::new(900).unwrap();
+const MEMBER_RANK: NonZeroU64 = NonZeroU64::new(901).unwrap();
+
+fn synced_roles(settings: Settings) -> Settings {
+    settings
+        .with_guild_member_roles(vec![GUILD_MEMBER])
+        .with_rank_roles(vec![("Member".into(), MEMBER_RANK)])
+}
+
+fn role_syncs(actions: &[Action]) -> Vec<&Action> {
+    (actions.iter())
+        .filter(|action| matches!(action, Action::SyncRoles { .. }))
+        .collect()
+}
+
+fn removes_a_role(action: &Action) -> bool {
+    matches!(action, Action::SyncRoles { remove, .. } if !remove.is_empty())
+}
+
+fn core_with_synced_roles() -> (Core, Instant) {
+    let (settings, kept) = name_changed_settings(true);
+    core_with_bot_access((synced_roles(settings), kept))
+}
+
+fn steve_is_member() -> Action {
+    Action::SyncRoles {
+        channel: Some(GUILD_CHANNEL),
+        member: member(),
+        add: vec![GUILD_MEMBER, MEMBER_RANK],
+        remove: Vec::new(),
+        nickname: Some("Steve".into()),
+        roles_out_of_reach: Vec::new(),
+        in_run: false,
+        reason: "Steve is Member in the guild".into(),
+    }
+}
+
+fn mojang_names_steve() -> Event {
+    fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE)
+}
+
+#[test]
+fn a_linked_members_name_change_syncs_the_roles_once_and_removes_none() {
+    let (mut core, now) = core_with_synced_roles();
+    let mut listed = core.handle(account_login("TIDEWATERRRRRRRR"), now);
+    listed.extend(feed(&mut core, MEMBERS.map(line).into(), now));
+    assert!(!listed.iter().any(removes_a_role), "{listed:?}");
+    let answered = core.handle(mojang_names_steve(), now);
+    assert_eq!(role_syncs(&answered), [&steve_is_member()]);
+}
+
+// Mojang gives no player to a name with a dash, so its lookup ends at once.
+#[test]
+fn a_listed_name_that_mojang_cannot_have_ends_no_wait_for_the_other_names() {
+    let (mut core, now) = core_with_synced_roles();
+    let mut listed = core.handle(account_login("TIDEWATERRRRRRRR"), now);
+    listed.extend(feed(&mut core, members_named(&["a-b", "Steve"]), now));
+    assert!(!listed.iter().any(removes_a_role), "{listed:?}");
+    let answered = core.handle(mojang_names_steve(), now);
+    assert_eq!(role_syncs(&answered), [&steve_is_member()]);
+}
+
+// The bridge account, and these names with the rank Member.
+fn members_named(names: &[&str]) -> Vec<Event> {
+    let mut rows = vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+        line("                             -- Member --"),
+    ];
+    rows.extend(
+        names
+            .iter()
+            .map(|name| listed(&format!("{name} ●  "), &[true])),
+    );
+    list_of(rows)
+}
+
+fn mojang_names_bob() -> Event {
+    let bob = r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#;
+    fetched(Fetch::UuidOfName("bob".into()), bob)
+}
+
+fn mojang_fails(name: &str) -> Event {
+    fetched_with_limit(Fetch::UuidOfName(name.into()), 500, "", None)
+}
+
+enum Step {
+    // The answer to the read of the member list, with these names.
+    List(&'static [&'static str]),
+    // The bridge account connects again, until the read of the member list goes out.
+    Reconnect,
+    Event(Event),
+}
+
+fn reconnect(core: &mut Core, now: &mut Instant) -> Vec<Action> {
+    let read = Action::SendInGame("g members".into());
+    let mut actions = core.handle(Event::Disconnected(Side::Minecraft), *now);
+    // By then, the other reads in flight have run out, so none of them takes the list.
+    *now += Duration::from_secs(10);
+    actions.extend(core.handle(Event::Tick, *now));
+    actions.extend(core.handle(Event::Connected(Side::Minecraft), *now));
+    for _ in 0..30 {
+        if actions.contains(&read) {
+            break;
+        }
+        *now += Duration::from_secs(1);
+        actions.extend(core.handle(Event::Tick, *now));
+    }
+    assert!(actions.contains(&read), "{actions:?}");
+    actions
+}
+
+// No list shows the name OldSteve, and the last step of each case ends the wait for the names
+// that it shows.
+#[test]
+fn a_linked_member_who_left_loses_the_roles_however_the_wait_for_a_listed_name_ends() {
+    use Step::{Event as On, List, Reconnect};
+    let cases = [
+        (
+            "Mojang knows no player with the name",
+            "OldSteve",
+            vec![List(&["Bob"]), On(no_player("bob"))],
+        ),
+        (
+            "the name is another player's",
+            "OldSteve",
+            vec![List(&["Bob"]), On(mojang_names_bob())],
+        ),
+        (
+            "the lookup fails, and the next list asks again",
+            "OldSteve",
+            vec![
+                List(&["Bob"]),
+                On(mojang_fails("bob")),
+                Reconnect,
+                List(&["Bob"]),
+                On(mojang_names_bob()),
+            ],
+        ),
+        (
+            "the bridge account disconnects",
+            "OldSteve",
+            vec![
+                List(&["Bob"]),
+                On(Event::Disconnected(Side::Minecraft)),
+                On(mojang_names_bob()),
+            ],
+        ),
+        (
+            "a new list comes with the same name",
+            "OldSteve",
+            vec![
+                List(&["Bob"]),
+                Reconnect,
+                List(&["Bob"]),
+                On(mojang_names_bob()),
+            ],
+        ),
+        (
+            "a new list comes without the name",
+            "OldSteve",
+            vec![List(&["Bob"]), Reconnect, List(&[]), On(mojang_names_bob())],
+        ),
+        (
+            "the new name leaves the list",
+            "Steve",
+            vec![
+                List(&["Steve"]),
+                Reconnect,
+                List(&[]),
+                On(mojang_names_steve()),
+            ],
+        ),
+        (
+            "the new name leaves the guild",
+            "Steve",
+            vec![
+                List(&["Steve"]),
+                On(line("[VIP] Steve left the guild!")),
+                On(mojang_names_steve()),
+            ],
+        ),
+    ];
+    for (case, name, steps) in cases {
+        let (mut core, mut now) = core_with_synced_roles();
+        core.handle(account_login("TIDEWATERRRRRRRR"), now);
+        let mut ended = Vec::new();
+        for step in steps {
+            assert!(!ended.iter().any(removes_a_role), "{case}: {ended:?}");
+            ended = match step {
+                List(names) => {
+                    let listed = feed(&mut core, members_named(names), now);
+                    // The link syncs with each list that counts.
+                    assert!(!role_syncs(&listed).is_empty(), "{case}: {listed:?}");
+                    listed
+                }
+                Reconnect => reconnect(&mut core, &mut now),
+                On(event) => core.handle(event, now),
+            };
+        }
+        let removal = Action::SyncRoles {
+            channel: Some(GUILD_CHANNEL),
+            member: member(),
+            add: Vec::new(),
+            remove: vec![GUILD_MEMBER, MEMBER_RANK],
+            nickname: Some(name.into()),
+            roles_out_of_reach: Vec::new(),
+            in_run: false,
+            reason: format!("{name} isn't in the guild"),
+        };
+        assert_eq!(role_syncs(&ended).last(), Some(&&removal), "{case}");
+    }
 }
