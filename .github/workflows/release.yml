@@ -14,11 +14,9 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
-      # A GITHUB_TOKEN cannot start workflows, so CI would never run on the release PR.
+      # A GITHUB_TOKEN cannot start workflows, so CI would never run on the release PR, and
+      # publish.yml never on the tag of a release.
       - id: app-token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
@@ -27,106 +25,8 @@ jobs:
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write
-      - id: release
-        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           token: ${{ steps.app-token.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-
-  image:
-    needs: release-please
-    if: ${{ needs.release-please.outputs.release_created == 'true' }}
-    permissions:
-      contents: read
-      id-token: write
-      packages: write
-    uses: docker/github-builder/.github/workflows/build.yml@d05aa2abdc70e01efba93e917b2f135d31e5151e # v1.22.0
-    with:
-      output: image
-      platforms: linux/amd64
-      push: true
-      cache: true
-      compression: zstd
-      force-compression: true
-      sbom: true
-      sign: true
-      set-meta-annotations: true
-      set-meta-labels: true
-      meta-images: ghcr.io/${{ github.repository }}
-      meta-tags: |
-        type=semver,pattern={{version}},value=${{ needs.release-please.outputs.tag_name }}
-        type=semver,pattern={{major}}.{{minor}},value=${{ needs.release-please.outputs.tag_name }}
-    secrets:
-      registry-auths: |
-        - registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-  chart:
-    needs: [release-please, image]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-      packages: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-        with:
-          install_args: helm helm-docs yq cosign
-      # The packaged chart names the image that the build pushed by digest, so a moved tag cannot change it.
-      - name: Pin the released image and package the chart
-        env:
-          VERSION: ${{ needs.release-please.outputs.tag_name }}
-          DIGEST: ${{ needs.image.outputs.digest }}
-        run: |
-          case "$DIGEST" in
-            sha256:*) ;;
-            *) echo "The image build gave no digest: '${DIGEST}'"; exit 1 ;;
-          esac
-          yq -i '.image.tag = strenv(VERSION) | .image.digest = strenv(DIGEST)' charts/hybridge/values.yaml
-          helm-docs --chart-search-root charts
-          helm package charts/hybridge --version "$VERSION" --app-version "$VERSION" --destination "$RUNNER_TEMP"
-          helm show values "$RUNNER_TEMP/hybridge-${VERSION}.tgz" \
-            | yq -e '.image.tag == strenv(VERSION) and .image.digest == strenv(DIGEST)'
-      - name: Publish and sign the chart
-        env:
-          VERSION: ${{ needs.release-please.outputs.tag_name }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          printf '%s' "$GHCR_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          printf '%s' "$GHCR_TOKEN" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          chart="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts/hybridge"
-          helm push "$RUNNER_TEMP/hybridge-${VERSION}.tgz" "oci://${chart%/hybridge}" 2>&1 | tee "$RUNNER_TEMP/push.txt"
-          digest="$(sed -n 's/^Digest: \(sha256:[a-f0-9]\{64\}\)$/\1/p' "$RUNNER_TEMP/push.txt")"
-          test -n "$digest"
-          # The digest, not the tag, so the signature covers the chart that was pushed.
-          cosign sign --yes "${chart}@${digest}"
-          {
-            echo "## Verify the chart signature"
-            echo '```sh'
-            echo "cosign verify ${chart}@${digest} \\"
-            echo "  --certificate-identity https://github.com/${GITHUB_WORKFLOW_REF} \\"
-            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  verify-commands:
-    needs: image
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - env:
-          COMMANDS: ${{ needs.image.outputs.cosign-verify-commands }}
-        run: |
-          {
-            echo "## Verify the signature"
-            echo '```sh'
-            echo "$COMMANDS"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
