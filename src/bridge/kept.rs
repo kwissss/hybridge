@@ -121,6 +121,8 @@ kept_state! {
     BeenInGuild been_in_guild: bool,
     // The bridge's Discord server, where /config was first used.
     BridgeServer bridge_server: Option<NonZeroU64>,
+    // The bridge's Discord server while the bot is removed from it.
+    LeftServer left_server: Option<NonZeroU64>,
     // The recommended items whose button an admin pressed.
     RecommendedPressed recommended_pressed: Vec<Recommended>,
     // The art of each mark that the bridge uploaded, by the emoji's ID.

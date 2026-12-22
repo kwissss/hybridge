@@ -52,6 +52,8 @@ pub(super) struct DiscordAccess {
     pub(super) servers: HashMap<NonZeroU64, BotAccess>,
     // Where /config was first used.
     pub(super) pinned: Option<NonZeroU64>,
+    // The server that the bot was removed from, while it was the bridge's.
+    pub(super) left: Option<NonZeroU64>,
     // The slash commands that each server got or lost since the start.
     pub(super) commands: HashMap<NonZeroU64, Placed>,
 }
@@ -63,10 +65,11 @@ pub(super) struct Placed {
 }
 
 impl DiscordAccess {
-    pub(super) fn new(pinned: Option<NonZeroU64>) -> Self {
+    pub(super) fn new(pinned: Option<NonZeroU64>, left: Option<NonZeroU64>) -> Self {
         Self {
             servers: HashMap::new(),
             pinned,
+            left,
             commands: HashMap::new(),
         }
     }
@@ -81,10 +84,11 @@ impl DiscordAccess {
 }
 
 // The bot's access on the bridge's server. Before the adapter tells, everything counts as
-// allowed.
+// allowed. After a removal from the server, nothing does.
 pub(super) struct Access<'a> {
     settings: &'a Settings,
     bot: Option<&'a BotAccess>,
+    left: bool,
 }
 
 impl<'a> Access<'a> {
@@ -96,9 +100,12 @@ impl<'a> Access<'a> {
         self.bot
     }
 
+    fn allowed(&self, may: impl FnOnce(&BotAccess) -> bool) -> bool {
+        !self.left && self.bot.is_none_or(may)
+    }
+
     pub(super) fn can_post(&self, channel: NonZeroU64) -> bool {
-        self.bot
-            .is_none_or(|bot| bot.channels.get(&channel) == Some(&true))
+        self.allowed(|bot| bot.channels.get(&channel) == Some(&true))
     }
 
     // The adapter lists every channel of the server, so a channel that it leaves out was deleted.
@@ -115,8 +122,7 @@ impl<'a> Access<'a> {
 
     // The access lists no DM channel, so a card in a DM can always be edited.
     pub(super) fn can_edit_in(&self, channel: NonZeroU64) -> bool {
-        self.bot
-            .is_none_or(|bot| bot.channels.get(&channel) != Some(&false))
+        self.allowed(|bot| bot.channels.get(&channel) != Some(&false))
     }
 
     fn postable(&self, channel: Option<NonZeroU64>) -> Option<NonZeroU64> {
@@ -145,16 +151,15 @@ impl<'a> Access<'a> {
     }
 
     pub(super) fn manage_roles(&self) -> bool {
-        self.bot.is_none_or(|bot| bot.manage_roles)
+        self.allowed(|bot| bot.manage_roles)
     }
 
     pub(super) fn manage_nicknames(&self) -> bool {
-        self.bot.is_none_or(|bot| bot.manage_nicknames)
+        self.allowed(|bot| bot.manage_nicknames)
     }
 
     pub(super) fn has_in(&self, channel: NonZeroU64, permission: ChannelPermission) -> bool {
-        self.bot
-            .is_none_or(|bot| bot.channel_permissions.get(&(channel, permission)) != Some(&false))
+        self.allowed(|bot| bot.channel_permissions.get(&(channel, permission)) != Some(&false))
     }
 
     pub(super) fn icon(&self) -> Option<String> {
@@ -164,13 +169,14 @@ impl<'a> Access<'a> {
 
 impl Core {
     // The bridge's server comes from a variable, or else is where /config was first used.
-    // Before that, a guild channel from a variable names it.
-    fn bridge_server(&self) -> Option<NonZeroU64> {
+    // Before that, a guild channel from a variable names it, also after the bot was removed.
+    pub(super) fn bridge_server(&self) -> Option<NonZeroU64> {
         let access = &self.discord_access;
         self.settings
             .server()
             .or(access.pinned)
             .or_else(|| access.holding(self.settings.guild_channel()))
+            .or(access.left)
     }
 
     pub(super) fn access(&self) -> Access<'_> {
@@ -178,6 +184,7 @@ impl Core {
         Access {
             settings: &self.settings,
             bot: server.and_then(|server| self.discord_access.servers.get(&server)),
+            left: self.server_left(),
         }
     }
 
@@ -213,10 +220,11 @@ impl Core {
         actions
     }
 
-    // Only the bridge's server takes the slash commands, but before it is known, any server can
-    // run the first /config. A server gets them or loses them once for each change.
+    // Only the bridge's server takes the slash commands, but before it is known, or after the bot
+    // was removed from it, any server can run the first /config. A server gets them or loses them
+    // once for each change.
     pub(super) fn place_commands(&mut self) -> Vec<Action> {
-        let bridge = self.bridge_server();
+        let bridge = self.bridge_server().filter(|_| !self.server_can_change());
         let mut servers: Vec<_> = self.discord_access.servers.keys().copied().collect();
         servers.sort();
         let commands = &mut self.discord_access.commands;
@@ -263,12 +271,14 @@ impl Core {
         let above = self.bot_reach().synced_roles_out_of_reach();
         let sign_up_reached = self.sign_up_reached();
         self.discord_access.servers.insert(server, access);
+        let returned = self.server_returned(server);
         self.end_group_without_access();
         let commands = &mut self.discord_access.commands;
         if commands.get(&server).is_some_and(|placed| placed.failed) {
             commands.remove(&server);
         }
-        let mut actions = self.start_able(able, now);
+        let mut actions: Vec<_> = returned.into_iter().collect();
+        actions.extend(self.start_able(able, now));
         actions.extend(self.send_kept_removals());
         actions.extend(self.sync_roles_below_bot(&above));
         actions.extend(self.send_held_renames());

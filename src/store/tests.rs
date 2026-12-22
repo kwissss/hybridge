@@ -387,6 +387,18 @@ fn the_bridge_server_survives_a_restart() {
 }
 
 #[test]
+fn the_server_that_the_bot_left_survives_a_restart() {
+    let folder = Folder::new("left-server");
+    let store = Store::open(&folder.database()).unwrap();
+    save(&store, Part::LeftServer(Some(member(800))));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).left_server, Some(member(800)));
+    save(&store, Part::LeftServer(None));
+    assert_eq!(kept(&store).left_server, None);
+}
+
+#[test]
 fn the_art_of_the_uploaded_emojis_survives_a_restart() {
     let folder = Folder::new("emoji-art");
     let store = Store::open(&folder.database()).unwrap();

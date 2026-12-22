@@ -53,6 +53,9 @@ pub enum Event {
     },
     // The bot is no longer in this Discord server, and not because of an outage there.
     RemovedFromServer(NonZeroU64),
+    // Every Discord server that the bot is in, also one with an outage, sent before each new
+    // connection.
+    Servers(Vec<NonZeroU64>),
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,

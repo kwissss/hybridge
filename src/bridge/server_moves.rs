@@ -12,21 +12,6 @@ const MOVE_QUESTION: &str = "Move the bridge to another server?\n\
     This clears its channels, roles, and role permissions. Then use /config in the other server.";
 
 impl Core {
-    pub(super) fn removed_from_server(&mut self, server: NonZeroU64, now: Instant) -> Vec<Action> {
-        if !self.is_other_server(server) {
-            self.end_groups();
-        }
-        self.discord_access.servers.remove(&server);
-        self.discord_access.commands.remove(&server);
-        if self.discord_access.pinned != Some(server) {
-            return vec![];
-        }
-        self.discord_access.pinned = None;
-        let mut actions = vec![Action::Save(Part::BridgeServer(None))];
-        actions.extend(self.forget_server(false, now));
-        actions
-    }
-
     // A guild channel from a variable keeps the bridge on that channel's server.
     fn can_move(&self) -> bool {
         self.discord_access.pinned.is_some() && self.settings.locked(Key::GuildChannel).is_none()
@@ -85,7 +70,7 @@ impl Core {
 
     // The channels and roles of the old server mean nothing on the next one, so the next
     // /config starts them over. A variable's setting stays, and only its stored value goes.
-    fn forget_server(&mut self, on_server: bool, now: Instant) -> Vec<Action> {
+    pub(super) fn forget_server(&mut self, on_server: bool, now: Instant) -> Vec<Action> {
         let keys: Vec<_> = KEYS.into_iter().filter(|key| key.server_bound()).collect();
         for &key in &keys {
             if self.settings.locked(key).is_none() {

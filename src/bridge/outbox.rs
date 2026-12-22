@@ -12,6 +12,8 @@ impl Core {
         stopping: bool,
         now: Instant,
     ) -> Vec<Action> {
+        // First, because a job for a server that the bot left would take a place in the queue.
+        let actions = self.without_left_server(actions, now);
         // Before the role sync queue, because only an answer of the role worker frees a place
         // there, so a job that takes a place and does not go would hold it until a restart.
         let actions = self.within_reach(actions);
@@ -25,7 +27,9 @@ impl Core {
         self.end_groups_before_posts(&actions);
         let actions = self.hold_posts(actions, stopping, now);
         // After the held posts, because the bot's access can change while a post waits.
-        let mut actions = self.within_access(actions);
+        let actions = self.within_access(actions);
+        // Again, because the bot can be removed while a post waits.
+        let mut actions = self.without_left_server(actions, now);
         // Last, so it reads the answers that leave.
         routes::answer_unanswered(&mut actions, pressed);
         actions
@@ -40,6 +44,9 @@ impl Core {
         while let Some(job) = self.role_queue.next_waiting() {
             kept |= self.keep_removals(&job);
             forgot |= self.forget_lost_join_roles(&job);
+            if self.server_left() {
+                continue;
+            }
             if let Some(job) = self.within_reach(vec![job]).pop() {
                 self.role_queue.job_sent();
                 released.push(job);

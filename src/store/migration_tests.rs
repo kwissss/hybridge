@@ -72,6 +72,34 @@ fn a_database_of_the_starting_schema_keeps_its_values_and_has_no_announced_versi
 }
 
 #[test]
+fn a_database_of_version_2_keeps_its_values_and_has_no_left_server() {
+    let folder = Folder::new("migrate-left-server");
+    let connection = database_at(&folder, 2);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO settings (key, value) VALUES ('discord.guild_channel', '42');
+             INSERT INTO bridge_server (id, server) VALUES (1, 800);
+             INSERT INTO announced_version (id, version) VALUES (1, '0.1.3');"
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    assert_eq!(
+        store.settings().unwrap(),
+        [("discord.guild_channel".to_string(), "42".to_string())]
+    );
+    let state = kept(&store);
+    assert_eq!(state.bridge_server, Some(member(800)));
+    assert_eq!(state.announced_version.as_deref(), Some("0.1.3"));
+    assert_eq!(state.left_server, None);
+    save(&store, Part::LeftServer(Some(member(800))));
+    assert_eq!(kept(&store).left_server, Some(member(800)));
+    assert_eq!(backups(&folder), ["hybridge.db.v2.bak"]);
+}
+
+#[test]
 fn a_migration_first_keeps_a_private_copy_of_the_old_database() {
     let folder = Folder::new("backup");
     let connection = database_at(&folder, 1);
