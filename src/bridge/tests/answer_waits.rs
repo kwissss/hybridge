@@ -16,7 +16,15 @@ fn a_late_rejection_drops_only_the_message_that_caused_it() {
         (discord_with_id(2, "two"), 10, vec![]),
         (Event::Tick, 1000, vec![]),
         (Event::Tick, 1500, vec![]),
-        (line(REPEAT), 1600, vec![rejected(one), gc("Alice: two")]),
+        (
+            line(REPEAT),
+            1600,
+            vec![
+                rejected(one),
+                lost(one, LostReason::Repeat),
+                gc("Alice: two"),
+            ],
+        ),
         (
             echo("Alice: two"),
             2000,
@@ -43,7 +51,15 @@ fn a_line_without_an_answer_fails_after_the_wait() {
         (discord_with_id(2, "two"), 10, vec![]),
         (Event::Tick, 1000, vec![]),
         (Event::Tick, 2999, vec![]),
-        (Event::Tick, 3000, vec![rejected(one), gc("Alice: two")]),
+        (
+            Event::Tick,
+            3000,
+            vec![
+                rejected(one),
+                lost(one, LostReason::NoAnswer),
+                gc("Alice: two"),
+            ],
+        ),
         // An answer after the wait is the next line's.
         (
             echo("Alice: two"),

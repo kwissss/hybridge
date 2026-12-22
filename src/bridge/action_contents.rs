@@ -59,6 +59,7 @@ impl Action {
             | Action::DeleteMessage { .. }
             | Action::SetAccountState(_)
             | Action::RelayedToGame(_)
+            | Action::MessageLost(_)
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::PanelRespond { .. }

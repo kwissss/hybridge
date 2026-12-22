@@ -3,7 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::audit_entries::moderation_entry;
-use super::cards::{GREEN, YELLOW, unix};
+use super::cards::{GREEN, RED, YELLOW, unix};
 use super::commands::approvals::Approval;
 use super::commands::bans::BAN;
 use super::commands::guild::{self, LineError, RankChange};
@@ -62,6 +62,12 @@ fn ends(ban: &Ban) -> String {
         Some(until) => format!("<t:{}:f>", unix(until)),
         None => "No end".into(),
     }
+}
+
+fn until_text(ban: &Ban) -> String {
+    ban.until
+        .map(|until| format!(" until <t:{}:f>", unix(until)))
+        .unwrap_or_default()
 }
 
 fn ban_audit(ban: &Ban, player: &str, approval: Approval) -> Action {
@@ -128,6 +134,27 @@ impl Core {
         }
     }
 
+    // The answer to a message of a Discord member whose linked player is banned.
+    pub(super) fn banned_reply(
+        &self,
+        member: NonZeroU64,
+        display: &OutsideText,
+        now: Instant,
+    ) -> Option<Card> {
+        let link = self.links.of_discord(member)?;
+        let ban = self.bans.of(link.uuid)?;
+        // The message can come before the event that removes an ended ban.
+        if ban.until.is_some_and(|until| self.wall_time(now) >= until) {
+            return None;
+        }
+        let name = self.link_name(link);
+        let until = until_text(ban);
+        let text = format!(
+            "{display}, {name} is banned from the guild{until}, so this message didn't reach the game. Ask an officer about the ban."
+        );
+        Some(Card::new(RED, None, vec![text], Vec::new()))
+    }
+
     pub(super) fn start_unban(
         &mut self,
         player: &str,
@@ -166,10 +193,7 @@ impl Core {
             until: length.map(|length| at + length),
             left_to_officer: in_guild,
         };
-        let until = ban
-            .until
-            .map(|until| format!(" until <t:{}:f>", unix(until)))
-            .unwrap_or_default();
+        let until = until_text(&ban);
         let shown = OutsideText::from(&player);
         let text = format!(
             "Banned **{shown}**{until}. Reason: {}",

@@ -33,7 +33,7 @@ impl Core {
             Some(ChatLine::Rejected(rejection)) => {
                 let error = self.mark_reaction(Mark::Error);
                 let rejected = (self.send_queue).rejected(rejection == Rejection::Repeat, error);
-                let mut actions = rejected.reactions;
+                let mut actions = rejected.actions;
                 actions.extend(self.account_rejected(rejection, &line, now));
                 actions
             }

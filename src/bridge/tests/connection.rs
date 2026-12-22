@@ -232,7 +232,8 @@ fn shutdown_marks_queued_messages_as_not_sent() {
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
-            rejected(two)
+            rejected(two),
+            lost(two, LostReason::Stopping)
         ]
     );
 }
