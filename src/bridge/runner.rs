@@ -3,12 +3,14 @@ use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{ChatLine, ClassifiedLine, Notification};
+use super::commands::guild::LineError;
 use super::commands::moderation::Credit;
 use super::commands::{Definition, guild, replies};
 use super::connection::NOT_CONNECTED;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Framed, GuildRead};
+use super::in_game::GameLine;
 use super::send_queue::LineId;
 use super::{Action, Core, Rejection};
 
@@ -123,7 +125,7 @@ impl Outcome {
 }
 
 struct Entry {
-    line: String,
+    line: GameLine,
     // The line in the send queue, until it goes out.
     queued: LineId,
     work: Work,
@@ -138,7 +140,7 @@ struct Entry {
 // A guild command's line that goes again.
 pub(super) struct Retry {
     pub(super) kind: &'static str,
-    pub(super) line: String,
+    pub(super) line: GameLine,
     pub(super) written: Option<Instant>,
 }
 
@@ -236,11 +238,11 @@ struct Taken {
 }
 
 impl Runner {
-    pub(super) fn sent(&mut self, line: &str, written: Option<Instant>, now: Instant) {
+    pub(super) fn sent(&mut self, line: &GameLine, written: Option<Instant>, now: Instant) {
         if let Some(entry) = self
             .entries
             .iter_mut()
-            .find(|entry| entry.sent.is_none() && entry.line == line)
+            .find(|entry| entry.sent.is_none() && entry.line == *line)
         {
             entry.sent = Some(now);
             entry.written = written;
@@ -287,7 +289,7 @@ impl Runner {
         unsent
     }
 
-    fn push(&mut self, line: String, queued: LineId, work: Work) {
+    fn push(&mut self, line: GameLine, queued: LineId, work: Work) {
         self.entries.push_back(Entry {
             line,
             queued,
@@ -299,7 +301,7 @@ impl Runner {
     }
 
     // Ahead of the lines that wait, so its reply comes before theirs.
-    fn push_first(&mut self, line: String, queued: LineId, work: Work) {
+    fn push_first(&mut self, line: GameLine, queued: LineId, work: Work) {
         self.insert_unsent(Entry {
             line,
             queued,
@@ -359,13 +361,32 @@ fn guild_read(read: impl GuildRead) -> Work {
 
 impl Core {
     // The line goes out through the send queue, and the command's kind gets one outcome.
-    pub(super) fn run_in_game(&mut self, line: String, command: impl GuildCommand) {
+    pub(super) fn run_in_game(&mut self, line: GameLine, command: impl GuildCommand) {
         let queued = self.send_queue.push(command.kind(), line.clone());
         let work = Work::Command {
             command: Box::new(command),
             outcome: None,
         };
         self.runner.push(line, queued, work);
+    }
+
+    // Without a line, nothing goes into the game, and the command fails at once with the reason.
+    pub(super) fn run_or_fail(
+        &mut self,
+        line: Result<GameLine, LineError>,
+        command: impl GuildCommand,
+        now: Instant,
+    ) -> Vec<Action> {
+        match line {
+            Ok(line) => {
+                self.run_in_game(line, command);
+                vec![]
+            }
+            Err(error) => {
+                let outcome = Outcome::Failed(error.text().into());
+                Box::new(command).answered(self, outcome, now)
+            }
+        }
     }
 
     pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
@@ -377,7 +398,7 @@ impl Core {
     // Ahead of the lines that wait, so its answer comes before theirs.
     pub(super) fn read_first(&mut self, read: impl GuildRead) {
         let line = read.line();
-        let queued = self.send_queue.push_first(read.kind(), &line);
+        let queued = self.send_queue.push_first(read.kind(), line.clone());
         self.runner.push_first(line, queued, guild_read(read));
     }
 

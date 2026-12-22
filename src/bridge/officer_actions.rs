@@ -4,9 +4,11 @@ use std::time::{Duration, Instant, SystemTime};
 use super::Press;
 use super::chat_line::Invitation;
 use super::commands::approvals::Approval;
+use super::commands::guild::LineError;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
 use super::discord_text::OutsideText;
+use super::in_game::GameLine;
 use super::limits::DailyLimit;
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
@@ -49,12 +51,17 @@ pub(super) struct OfficerAction {
 }
 
 pub(super) enum Work {
-    // A guild command's game line.
-    InGame(String),
+    // A guild command's game line. An action without one fails when it runs.
+    InGame(Result<GameLine, LineError>),
     // A guild invite's game line, and the rank that the player gets on joining.
-    Invite { line: String, rank: Option<Rank> },
+    Invite {
+        line: Result<GameLine, LineError>,
+        rank: Option<Rank>,
+    },
     // A ban for its length, or without an end.
-    Ban { length: Option<Duration> },
+    Ban {
+        length: Option<Duration>,
+    },
 }
 
 // The player's UUID, which an invite, a ban, a rank change, and an officer's kick or mute check
@@ -152,7 +159,7 @@ impl OfficerAction {
         player: &str,
         uuid: PlayerUuid,
         reason: &str,
-        line: String,
+        line: Result<GameLine, LineError>,
         officer: Officer,
     ) -> Self {
         let arguments = [player.to_string(), reason.to_string()];

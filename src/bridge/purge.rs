@@ -205,7 +205,7 @@ impl Core {
         run.current = Some(uuid);
         let admin = run.admin.clone();
         let player = self.shown_name(&uuid);
-        let line = self.kick_line(player.plain(), REASON);
+        let line = self.cut_kick_line(player.plain(), REASON);
         let kick = OfficerAction::kick(player.plain(), uuid, REASON, line, admin);
         self.pass_gates(kick, Reply::Purge, now)
     }

@@ -3,10 +3,11 @@ use std::time::{Duration, Instant};
 
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
+use super::in_game::GameLine;
 use super::runner::Retry;
 use super::{
     Action, Chat, Core, Mark, MessageRef, NO_RANK_COLOR, ReactionEmoji, Rejection, RelayLine,
-    SEND_INTERVAL, SentLine, in_game,
+    SEND_INTERVAL, SentLine,
 };
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
@@ -34,7 +35,7 @@ struct Line {
     // What the line is, for the trace of its send, such as `gc` or `g kick`.
     kind: &'static str,
     sort: Sort,
-    text: String,
+    text: GameLine,
     origin: Option<MessageRef>,
     last_part: bool,
     // A command reply, which Hypixel can call a repeat of the last one, such as a second
@@ -64,7 +65,7 @@ struct InFlight {
 
 pub(super) struct Sent {
     pub(super) kind: &'static str,
-    pub(super) line: String,
+    pub(super) line: GameLine,
     pub(super) written: Option<Instant>,
 }
 
@@ -99,7 +100,7 @@ impl SendQueue {
         LineId(self.next_id)
     }
 
-    fn line(&mut self, kind: &'static str, sort: Sort, text: String) -> Line {
+    fn line(&mut self, kind: &'static str, sort: Sort, text: GameLine) -> Line {
         Line {
             id: self.new_id(),
             kind,
@@ -120,22 +121,22 @@ impl SendQueue {
         id
     }
 
-    pub(super) fn push(&mut self, kind: &'static str, line: impl Into<String>) -> LineId {
-        let line = self.line(kind, Sort::Other, line.into());
+    pub(super) fn push(&mut self, kind: &'static str, line: GameLine) -> LineId {
+        let line = self.line(kind, Sort::Other, line);
         self.push_back(line)
     }
 
-    pub(super) fn push_chat(&mut self, chat: Chat, line: String) {
+    pub(super) fn push_chat(&mut self, chat: Chat, line: GameLine) {
         let line = self.line(chat.chat_prefix(), Sort::Chat, line);
         self.push_back(line);
     }
 
     // A fixed line, such as `limbo`, is its own kind.
     pub(super) fn push_fixed(&mut self, line: &'static str) {
-        self.push(line, line);
+        self.push(line, GameLine::fixed(line));
     }
 
-    pub(super) fn push_reply(&mut self, chat: Chat, line: String) {
+    pub(super) fn push_reply(&mut self, chat: Chat, line: GameLine) {
         let line = Line {
             reply: true,
             ..self.line(chat.chat_prefix(), Sort::Chat, line)
@@ -143,7 +144,7 @@ impl SendQueue {
         self.push_back(line);
     }
 
-    pub(super) fn push_message(&mut self, origin: MessageRef, chat: Chat, parts: Vec<String>) {
+    pub(super) fn push_message(&mut self, origin: MessageRef, chat: Chat, parts: Vec<GameLine>) {
         let count = parts.len();
         for (index, text) in parts.into_iter().enumerate() {
             let last_part = index + 1 == count;
@@ -164,23 +165,23 @@ impl SendQueue {
         id
     }
 
-    pub(super) fn push_first(&mut self, kind: &'static str, text: &str) -> LineId {
-        let line = self.line(kind, Sort::Other, text.into());
+    pub(super) fn push_first(&mut self, kind: &'static str, line: GameLine) -> LineId {
+        let line = self.line(kind, Sort::Other, line);
         self.push_front(line)
     }
 
-    pub(super) fn push_probe(&mut self, text: &str) {
-        let line = self.line(Chat::Guild.chat_prefix(), Sort::Probe, text.into());
+    pub(super) fn push_probe(&mut self, line: GameLine) {
+        let line = self.line(Chat::Guild.chat_prefix(), Sort::Probe, line);
         self.push_back(line);
     }
 
-    pub(super) fn push_probe_first(&mut self, text: &str) {
-        let line = self.line(Chat::Guild.chat_prefix(), Sort::Probe, text.into());
+    pub(super) fn push_probe_first(&mut self, line: GameLine) {
+        let line = self.line(Chat::Guild.chat_prefix(), Sort::Probe, line);
         self.push_front(line);
     }
 
     pub(super) fn push_fixed_first(&mut self, line: &'static str) {
-        self.push_first(line, line);
+        self.push_first(line, GameLine::fixed(line));
     }
 
     pub(super) fn first(&self) -> Option<&str> {
@@ -305,7 +306,7 @@ impl SendQueue {
         };
         if line.reply && repeat {
             self.repeat_marks += 1;
-            let marked = in_game::with_mark(&line.text, &format!(" - {}", self.repeat_marks));
+            let marked = line.text.with_mark(&format!(" - {}", self.repeat_marks));
             let repeat = Line {
                 written: line.written,
                 ..self.line(line.kind, line.sort, marked)
@@ -354,20 +355,17 @@ impl Core {
     // The slash reply already shows the answer on Discord, so it goes to the game only.
     pub(super) fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
         if let Some(chat) = chat {
-            let (text, _) = in_game::censor(&text, self.settings.filtered_words());
-            let text = in_game::hypixel_safe(&text);
-            self.send_queue
-                .push_reply(chat, in_game::fit_line(chat.chat_prefix(), &text));
+            let line = GameLine::chat(chat, &text, self.settings.filtered_words());
+            self.send_queue.push_reply(chat, line);
         }
     }
 
     // The echo of the reply never reaches Discord, so the core posts it there itself.
     // A reply can repeat a member's words, so it passes the filtered words too.
     pub(super) fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
-        let (text, _) = in_game::censor(&text, self.settings.filtered_words());
-        let line = in_game::fit_line(chat.chat_prefix(), &in_game::hypixel_safe(&text));
+        let line = GameLine::chat(chat, &text, self.settings.filtered_words());
         // The bridge channel shows the answer as the game got it.
-        let text = line[chat.chat_prefix().len() + 1..].to_string();
+        let text = line.text_after(chat.chat_prefix()).to_string();
         self.send_queue.push_reply(chat, line);
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
@@ -438,7 +436,7 @@ impl Core {
             // Only when an earlier event queued the line.
             queued: sent.written.filter(|&written| written != now),
         });
-        actions.push(Action::SendInGame(in_game::game_safe(&sent.line)));
+        actions.push(Action::SendInGame(sent.line.sent()));
         actions
     }
 }

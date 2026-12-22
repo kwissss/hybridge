@@ -273,7 +273,7 @@ impl Core {
         // After the list's guild name, which the join alert shows.
         actions.extend(self.account_listed(true, &OutsideText::default(), now));
         // After the reads that the account's standing sends, which a kick would delay.
-        actions.extend(self.banned_listed(&unseen));
+        actions.extend(self.banned_listed(&unseen, now));
         actions
     }
 

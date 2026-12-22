@@ -3,6 +3,7 @@ use std::time::Instant;
 use super::chat_line::{self, ChatLine, ClassifiedLine, ListLine};
 use super::commands::replies;
 use super::guild_ranks::Rank;
+use super::in_game::GameLine;
 use super::{Action, Core};
 
 // Hypixel's one-line answers when a read has nothing to show.
@@ -18,8 +19,8 @@ pub(super) trait GuildRead: Send + 'static {
     // What the game line is, for the trace of its send, such as `g members`.
     fn kind(&self) -> &'static str;
 
-    fn line(&self) -> String {
-        self.kind().into()
+    fn line(&self) -> GameLine {
+        GameLine::fixed(self.kind())
     }
 
     // Whether a line outside a frame is the whole answer, such as a refusal.

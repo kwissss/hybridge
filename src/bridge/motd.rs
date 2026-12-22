@@ -8,13 +8,15 @@ use super::commands::replies;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Answer, GuildRead};
+use super::in_game::{GameLine, TooLong};
 use super::runner::{GuildCommand, NO_ANSWER, Outcome, ReplyLine};
-use super::{Action, Card, Core, Mark, MotdSchedule, in_game};
+use super::{Action, Card, Core, Mark, MotdSchedule};
 
 // Hypixel refuses a tenth line with "The Guild MOTD can only be 9 lines!".
 pub(super) const MAX_LINES: usize = 9;
-// A longer line makes "g motd set 9 <line>" cross the limit of a command.
-const MAX_LINE: usize = in_game::LINE_LIMIT - "g motd set 9 ".len();
+// The step that leaves a MOTD line the least room.
+const LONGEST_STEP: &str = "g motd set 9";
+const MAX_LINE: usize = GameLine::room(LONGEST_STEP);
 // Hypixel shows the bridge account the MOTD under this title when it logs in.
 const LOGIN_TITLE: &str = "Guild: Message Of The Day";
 
@@ -64,8 +66,8 @@ impl Motd {
 struct MotdRead;
 
 impl GuildRead for MotdRead {
-    fn line(&self) -> String {
-        "g motd list".into()
+    fn line(&self) -> GameLine {
+        GameLine::fixed("g motd list")
     }
 
     fn kind(&self) -> &'static str {
@@ -115,11 +117,16 @@ enum Step {
 }
 
 impl Step {
-    fn line(&self) -> String {
+    // The filter already took the form's lines, and the end of the schedule writes the old MOTD
+    // as the game had it. Such an old line can be too long, and the save still writes the rest.
+    fn line(&self) -> GameLine {
+        let written = |command: &str, text: &str| {
+            GameLine::command(command, text, &[]).unwrap_or_else(TooLong::cut)
+        };
         match self {
-            Step::Clear => "g motd clear".into(),
-            Step::Set(number, text) => format!("g motd set {number} {text}"),
-            Step::Add(_, text) => format!("g motd add {text}"),
+            Step::Clear => GameLine::fixed("g motd clear"),
+            Step::Set(number, text) => written(&format!("g motd set {number}"), text),
+            Step::Add(_, text) => written("g motd add", text),
         }
     }
 
@@ -232,11 +239,11 @@ impl Core {
 
     // The MOTD lines of a form's text, after the filter, or why the game would not take them.
     pub(super) fn form_lines(&self, text: &str) -> Result<Vec<String>, String> {
-        let lines: Vec<String> = text
+        let lines: Vec<Result<GameLine, TooLong>> = text
             .lines()
             .map(str::trim)
             .filter(|line| !line.is_empty())
-            .map(|line| in_game::censor(line, self.settings.filtered_words()).0)
+            .map(|line| GameLine::command(LONGEST_STEP, line, self.settings.filtered_words()))
             .collect();
         if lines.len() > MAX_LINES {
             return Err(format!(
@@ -245,7 +252,7 @@ impl Core {
             ));
         }
         let long: Vec<String> = (1..=lines.len())
-            .filter(|&number| lines[number - 1].len() > MAX_LINE)
+            .filter(|&number| lines[number - 1].is_err())
             .map(|number| number.to_string())
             .collect();
         if !long.is_empty() {
@@ -254,7 +261,11 @@ impl Core {
                 long.join(", ")
             ));
         }
-        Ok(lines)
+        Ok(lines
+            .into_iter()
+            .flatten()
+            .map(|line| line.text_after(LONGEST_STEP).to_string())
+            .collect())
     }
 
     pub(super) fn motd_saving(&self) -> bool {

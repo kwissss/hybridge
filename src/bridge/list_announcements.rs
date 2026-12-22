@@ -49,7 +49,7 @@ impl Core {
                 actions
             }
             ListAnnouncement::Named(uuid) => {
-                let mut actions = self.banned_listed(&[uuid]);
+                let mut actions = self.banned_listed(&[uuid], now);
                 actions.extend(self.sync_link_of(uuid));
                 actions.extend(self.auto_link_queue(vec![uuid], now));
                 actions.extend(self.link_members_named(uuid, now));

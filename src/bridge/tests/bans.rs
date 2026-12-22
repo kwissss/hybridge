@@ -4,7 +4,7 @@ use super::moderation::{
     KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
     result, slash_interaction, submit,
 };
-use super::panel::{PANEL, member_press, panel_of};
+use super::panel::{PANEL, member_press, panel_of, panel_press};
 use super::*;
 
 pub(super) fn steve() -> Event {
@@ -115,6 +115,32 @@ fn a_ban_with_slash_asks_to_kick_with_the_name_check() {
     assert_eq!(
         core.handle(line(KICKED), later)[0],
         result(modal_interaction(), "Kick", KICKED, GREEN)
+    );
+}
+
+// Hypixel closes the connection for a line over 255 bytes, and the ban stands already.
+#[test]
+fn the_kick_after_a_ban_is_cut_to_one_line_when_the_filter_grows_its_reason_during_the_wait() {
+    let (mut core, now) = ready_core_with(Kept {
+        role_permissions: ranked_kept().role_permissions,
+        ..guild_data_read()
+    });
+    let reason = ["x"; 50].join(" ");
+    core.handle(officer_slash("ban", &["steve", &reason], "t1"), now);
+    core.handle(
+        member_press("open:messages", &[], &[ADMIN_ROLE], false, "p1"),
+        now,
+    );
+    core.handle(panel_press("text:relay.filtered_words", &["x"], "p2"), now);
+    core.handle(steve(), now);
+    members_page::feed(&mut core, steve_a_member(), now);
+    let later = guild_info_sent(&mut core, now);
+    core.handle(press("confirm:600", "b1"), later);
+    // 13 bytes before the reason, 21 times 11 bytes, 8 bytes, and 3 bytes for the "…".
+    let words = "[censored] ".repeat(21);
+    assert_eq!(
+        sends(core.handle(submit("Steve"), later)),
+        [Action::SendInGame(format!("g kick Steve {words}[censore…"))]
     );
 }
 
