@@ -5,7 +5,8 @@ Usage: scripts/schema-entries.py [old] [new]
 
 It compares `MIGRATIONS` at the ref `old`, by default the latest release tag, with the ref
 `new`, by default the working tree. New entries at the end pass. Without a comparison it exits
-with 2, so it never passes on a checkout without tags.
+with 2, so it never passes on a checkout without tags. It does not fetch: with outdated tags it
+compares with the latest release that the checkout knows.
 """
 
 import pathlib
@@ -15,7 +16,7 @@ import sys
 
 STORE = "src/store.rs"
 RELEASE_TAG = re.compile(r"\d+\.\d+\.\d+")
-LIST_START = re.compile(r"^const MIGRATIONS: &\[&str\] = &\[", re.MULTILINE)
+LIST_START = re.compile(r"\b(?:const|static) MIGRATIONS: &\[&str\] = &\[")
 BETWEEN = re.compile(r"(?:\s|//[^\n]*\n)*")
 ENTRY = re.compile(r'"((?:[^"\\]|\\.)*)"', re.DOTALL)
 
@@ -53,7 +54,7 @@ def entries(text: str, where: str) -> list[str]:
     while entry := ENTRY.match(text, at):
         found.append(entry.group(1).strip())
         at = BETWEEN.match(text, entry.end()).end()
-        if text[at] != ",":
+        if not text.startswith(",", at):
             break
         at = BETWEEN.match(text, at + 1).end()
     if not found or not text.startswith("];", at):
