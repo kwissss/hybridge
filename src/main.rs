@@ -8,6 +8,7 @@ mod instruments;
 mod liveness;
 mod microsoft_login;
 mod minecraft;
+mod root_end;
 mod spans;
 mod store;
 mod telemetry;

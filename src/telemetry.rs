@@ -26,10 +26,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::config::Otlp;
-
-mod root_end;
-
-use root_end::RootEnd;
+use crate::root_end::RootEnd;
 
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
 pub(crate) const SECONDS: [f64; 14] = [
@@ -133,7 +130,7 @@ fn not_a_login_secret(metadata: &Metadata) -> bool {
     !metadata.target().starts_with("azalea_auth") && metadata.target() != LOGIN_CODE
 }
 
-fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Layer<S> {
+pub(super) fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Layer<S> {
     tracing_opentelemetry::layer()
         .with_tracer(tracer)
         .and_then(RootEnd)
