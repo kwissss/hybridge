@@ -1,6 +1,20 @@
-// What an alert is about, which names it on its span.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum AlertKind {
+// A test of every kind needs their list, which a new kind joins by itself.
+macro_rules! alert_kinds {
+    ($($kind:ident,)*) => {
+        // What an alert is about, which names it on its span.
+        #[derive(Debug, Clone, Copy, PartialEq)]
+        pub enum AlertKind {
+            $($kind,)*
+        }
+
+        #[cfg(test)]
+        impl AlertKind {
+            pub const ALL: [AlertKind; [$(AlertKind::$kind),*].len()] = [$(AlertKind::$kind),*];
+        }
+    };
+}
+
+alert_kinds! {
     AccountJoined,
     ApiKeyRefused,
     AutoRanksSkipped,
