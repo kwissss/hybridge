@@ -27,6 +27,19 @@ fn a_refusal_comes_back_to_the_officer_and_the_audit() {
     );
 }
 
+// The line comes from issue #191, not from a live capture.
+#[test]
+fn the_general_permission_refusal_comes_back_at_once() {
+    let refusal = "I'm sorry, but you do not have permission to perform this command. Please \
+                   contact the server administrators if you believe that this is in error.";
+    let (mut core, now) = settled_core();
+    core.handle(slash_as("mute", &["Boss", "1h"], ADMIN), now);
+    assert_eq!(
+        core.handle(line(refusal), now)[0],
+        result(slash_interaction("t1"), "Mute", refusal, RED)
+    );
+}
+
 // Hypixel glued its divider to the end of a refusal in the captured "…rank!-----".
 #[test]
 fn a_refusal_with_a_glued_divider_comes_back_without_it() {
