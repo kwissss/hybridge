@@ -172,6 +172,61 @@ fn the_page_suggests_a_member_from_each_source_and_never_a_linked_one() {
 }
 
 #[test]
+fn a_nickname_that_contains_the_name_is_suggested_only_when_it_is_the_one_match() {
+    let (mut core, now) = page_core(&Guild {
+        players: &["Mossy", "Quill"],
+        profiles: &[],
+        server: vec![
+            server_member(104, "harbor_light", None, Some("Sir Mossy (EU)")),
+            server_member(105, "rockgarden", None, Some("Quill | EU")),
+            server_member(106, "inkwell", None, Some("Not Quill")),
+        ],
+        roles: Vec::new(),
+    });
+    let panel = shown(&mut core, "list", &[], now);
+    assert_eq!(
+        text(&panel),
+        format!(
+            "{INTRO}\n\
+             **2 members aren't linked** · 1 suggestion\n\
+             Mossy → <@104> · name match\n\
+             Quill · no suggestion"
+        )
+    );
+}
+
+#[test]
+fn a_stronger_match_of_another_member_hides_a_nickname_that_contains_the_name() {
+    let (mut core, now) = page_core(&Guild {
+        players: &["Bramble", "Lanternmoth", "Pebble_Miner", "Quill"],
+        profiles: &[("Lanternmoth", "lantern.moth"), ("Quill", "QuillWrites")],
+        server: vec![
+            server_member(101, "bramble", None, None),
+            server_member(102, "lantern.moth", None, None),
+            server_member(103, "pebble.miner", None, None),
+            server_member(104, "inkwell", Some("QuillWrites"), None),
+            server_member(105, "harbor_light", None, Some("Sir Bramble (EU)")),
+            server_member(106, "rockgarden", None, Some("Lanternmoth | EU")),
+            server_member(107, "tidepool", None, Some("Not Pebble_Miner")),
+            server_member(108, "driftwood", None, Some("Quill (EU)")),
+        ],
+        roles: Vec::new(),
+    });
+    let panel = shown(&mut core, "list", &[], now);
+    assert_eq!(
+        text(&panel),
+        format!(
+            "{INTRO}\n\
+             **4 members aren't linked** · 4 suggestions\n\
+             Bramble → <@101> · name match\n\
+             Lanternmoth → <@102> · Hypixel profile\n\
+             Pebble\\_Miner → <@103> · name match\n\
+             Quill → <@104> · display name on Hypixel profile"
+        )
+    );
+}
+
+#[test]
 fn a_conflict_shows_how_many_candidates_and_link_suggested_leaves_out_a_shared_proof() {
     let (mut core, now) = page_core(&Guild {
         players: &["Bramble", "Quill", "Wren"],

@@ -94,6 +94,12 @@ settings! {
         "commands.prefix", "command prefix", Messages,
         short_form("Command prefix", "1 to 5 characters, no spaces", 5),
         on_button("Command prefix", "Goes before a command in chat.");
+    GameCommands game_commands with_game_commands: Flag(bool) = true,
+        "commands.in_game", "commands in the game", Messages, None,
+        on_button(
+            "Commands in the game",
+            "Answers commands in guild and officer chat. Link codes always work.",
+        );
     FilteredWords filtered_words with_filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),
         "relay.filtered_words", "filtered words", Messages,
         Some(Form {

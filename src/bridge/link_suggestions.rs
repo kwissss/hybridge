@@ -164,9 +164,9 @@ impl<'a> MemberNames<'a> {
         }
     }
 
-    // The player's Minecraft name and its squashed form, and the profile's Discord name
-    // without a tag, all in lowercase.
-    fn source(&self, player: &str, player_squashed: &str, named: Option<&str>) -> Option<Source> {
+    // The player's squashed Minecraft name, and the profile's Discord name without a tag, both
+    // in lowercase.
+    fn source(&self, player_squashed: &str, named: Option<&str>) -> Option<Source> {
         if let Some(named) = named.filter(|named| !named.is_empty()) {
             if named == self.username {
                 return Some(Source::Profile);
@@ -177,9 +177,28 @@ impl<'a> MemberNames<'a> {
         }
         let same =
             !player_squashed.is_empty() && self.squashed.iter().any(|name| name == player_squashed);
-        let word = (self.nickname.as_deref()).is_some_and(|nickname| whole_word(player, nickname));
-        (same || word).then_some(Source::Name)
+        same.then_some(Source::Name)
     }
+
+    fn candidate(&self, source: Source) -> Candidate {
+        Candidate {
+            member: self.member.clone(),
+            source,
+        }
+    }
+}
+
+// The one member whose nickname holds the player's name as a whole word. A short name can be a
+// word in the nicknames of many strangers, so two such members give no candidate.
+fn only_nickname(player: &str, free: &[MemberNames]) -> Option<Candidate> {
+    let mut matches = free.iter().filter(|names| {
+        (names.nickname.as_deref()).is_some_and(|nickname| whole_word(player, nickname))
+    });
+    let only = matches.next()?;
+    matches
+        .next()
+        .is_none()
+        .then(|| only.candidate(Source::Name))
 }
 
 impl Core {
@@ -316,16 +335,16 @@ fn worked_out(inputs: &Inputs, server: &[ServerMember]) -> Vec<Suggestion> {
     let mut suggestions: Vec<Suggestion> = (inputs.players.iter())
         .map(|(uuid, player, named)| {
             let player_squashed = squashed(player);
-            let candidates = free
+            let mut candidates: Vec<Candidate> = free
                 .iter()
                 .filter_map(|names| {
-                    let source = names.source(player, &player_squashed, named.as_deref())?;
-                    Some(Candidate {
-                        member: names.member.clone(),
-                        source,
-                    })
+                    let source = names.source(&player_squashed, named.as_deref())?;
+                    Some(names.candidate(source))
                 })
                 .collect();
+            if candidates.is_empty() {
+                candidates.extend(only_nickname(player, &free));
+            }
             Suggestion {
                 uuid: *uuid,
                 candidates,
