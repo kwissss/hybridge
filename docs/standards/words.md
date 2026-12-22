@@ -71,7 +71,7 @@ How a problem reads:
 - A problem is a sentence that starts with ⚠️ and puts its first words in bold. Where a fix exists, the sentence says what to do.
 - A disabled feature's sentence says what is off first, then what it needs, such as "Role sync is off until the bot has Manage Roles."
 - Only problems are quotes: a setting's description never is.
-- The overview's accent is yellow while it lists a problem, or while guild chat is off. The accent of any other page is yellow only while a feature of that page is disabled.
+- The overview's accent is yellow while it lists a problem, or while guild chat is off. The accent of any other page is yellow while the page shows a problem, from a disabled feature or from its own content, and blue otherwise. The Automatic ranks page follows the ladder that it shows, so an unsaved change counts.
 
 On a page:
 

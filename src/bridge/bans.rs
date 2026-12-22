@@ -219,7 +219,7 @@ impl Core {
         let uuid = ban.uuid;
         self.bans.list.push(ban);
         actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
-        actions.extend(self.ban_left_queue(uuid, now));
+        actions.extend(self.ban_left_waitlist(uuid, now));
         actions
     }
 
