@@ -12,7 +12,7 @@ impl Core {
         left.is_some() && left == self.bridge_server()
     }
 
-    pub(super) fn server_can_change(&self) -> bool {
+    pub(super) fn another_server_can_take_over(&self) -> bool {
         self.server_left() && self.settings.server().is_none()
     }
 
@@ -62,8 +62,12 @@ impl Core {
 
     // The first /config on another server makes that server the bridge's, so the settings of the
     // left one go.
-    pub(super) fn leave_for(&mut self, server: NonZeroU64, now: Instant) -> Vec<Action> {
-        if !self.server_can_change() || !self.is_other_server(server) {
+    pub(super) fn take_over_from_left_server(
+        &mut self,
+        server: NonZeroU64,
+        now: Instant,
+    ) -> Vec<Action> {
+        if !self.another_server_can_take_over() || !self.is_other_server(server) {
             return vec![];
         }
         self.discord_access.pinned = None;
@@ -86,26 +90,13 @@ impl Core {
         }
         let mut out = Vec::with_capacity(actions.len());
         for mut action in actions {
-            match &mut action {
-                Action::SyncRoles { .. }
-                | Action::ReadNicknames { .. }
-                | Action::ReadServerMembers { .. }
-                | Action::FindMember { .. }
-                | Action::PostChat(_)
-                | Action::PostCard { .. }
-                | Action::PrepareWebhook(_)
-                | Action::Reply { .. }
-                | Action::AddReaction { .. }
-                | Action::LinkNotice { .. }
-                | Action::DirectMessage { .. }
-                | Action::EditMessage { .. }
-                | Action::DeleteMessage { .. } => {}
-                Action::Post { tag, .. } => out.extend(self.posted(*tag, None, now)),
-                Action::Alert { channel, .. } | Action::Audit { channel, .. } => {
-                    *channel = None;
-                    out.push(action);
-                }
-                _ => out.push(action),
+            if let Action::Alert { channel, .. } | Action::Audit { channel, .. } = &mut action {
+                *channel = None;
+            }
+            if !action.needs_server() {
+                out.push(action);
+            } else if let Action::Post { tag, .. } = action {
+                out.extend(self.posted(tag, None, now));
             }
         }
         out

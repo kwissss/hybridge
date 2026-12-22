@@ -159,7 +159,7 @@ impl Core {
         let Some(server) = command.server else {
             return vec![];
         };
-        if self.is_other_server(server) && !self.server_can_change() {
+        if self.is_other_server(server) && !self.another_server_can_take_over() {
             return private(command.interaction, OTHER_SERVER);
         }
         let level = self.panel_level(command.manager, &command.roles);
@@ -208,7 +208,7 @@ impl Core {
         if let Some(why) = self.page_closed(area) {
             return private(interaction, &format!("{why}."));
         }
-        let forgot = self.leave_for(server, now);
+        let forgot = self.take_over_from_left_server(server, now);
         let id = interaction.id;
         // The first draw reads the view state and the roles by the panel's ID, which an older
         // panel can share.
@@ -265,7 +265,7 @@ impl Core {
         server: NonZeroU64,
         now: Instant,
     ) -> Vec<Action> {
-        if self.is_other_server(server) && !self.server_can_change() {
+        if self.is_other_server(server) && !self.another_server_can_take_over() {
             return private(press.interaction, OTHER_SERVER);
         }
         let level = self.panel_level(press.manager, &press.roles);
