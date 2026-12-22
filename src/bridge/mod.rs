@@ -132,6 +132,7 @@ mod to_game;
 mod topic_pages;
 mod trace_note;
 mod unhandled;
+mod waiting_removals;
 mod waitlist;
 mod within_access;
 mod writes;
@@ -235,7 +236,6 @@ use requester::{CommandAnswer, Requester};
 pub use role_queue::ROLE_QUEUE;
 use role_queue::RoleQueue;
 use roles::RoleSync;
-pub use roles::WaitingRemovals;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
@@ -244,6 +244,8 @@ use shown_guild::ShownGuild;
 pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
+use waiting_removals::WaitingRemovalState;
+pub use waiting_removals::WaitingRemovals;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
 
@@ -299,6 +301,7 @@ pub struct Core {
     shown_guild: ShownGuild,
     role_sync: RoleSync,
     role_queue: RoleQueue,
+    waiting_removals: WaitingRemovalState,
     mutes: Mutes,
     moderation: Moderation,
     panels: Panels,
@@ -376,8 +379,9 @@ impl Core {
             profile_names: ProfileNames::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
-            role_sync: RoleSync::new(given_join_roles, waiting_role_removals),
+            role_sync: RoleSync::new(given_join_roles),
             role_queue: RoleQueue::default(),
+            waiting_removals: WaitingRemovalState::new(waiting_role_removals),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             // The variable's server leaves the kept one as it is.
