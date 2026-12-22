@@ -201,30 +201,47 @@ fn an_alert_names_its_kind() {
     assert_eq!(kinds(core.handle(line(reply), later)), ["outside_guild"]);
 }
 
+// Good news logs at INFO, and a problem at WARN, where logs that page on warnings page.
 #[test]
-fn back_online_logs_at_info_and_disconnected_at_warn() {
-    let mut core = core_from(settings());
-    let now = Instant::now();
-    let mut actions = Vec::new();
-    for event in [
-        Event::Connected(Side::Discord),
-        Event::Connected(Side::Minecraft),
-        Event::Disconnected(Side::Minecraft),
-    ] {
-        actions.extend(core.handle(event, now));
+fn each_alert_kind_logs_at_its_level() {
+    let levels = [
+        (AlertKind::AccountJoined, AlertLevel::Info),
+        (AlertKind::ApiKeyRefused, AlertLevel::Warn),
+        (AlertKind::AutoRanksSkipped, AlertLevel::Warn),
+        (AlertKind::BackOnline, AlertLevel::Info),
+        (AlertKind::BanCheckFailed, AlertLevel::Warn),
+        (AlertKind::BannedJoinKicked, AlertLevel::Info),
+        (AlertKind::BannedJoinNotKicked, AlertLevel::Warn),
+        (AlertKind::BridgeStatus, AlertLevel::Info),
+        (AlertKind::Connected, AlertLevel::Info),
+        (AlertKind::ConnectionClosed, AlertLevel::Warn),
+        (AlertKind::DailyLimit, AlertLevel::Info),
+        (AlertKind::DatabaseFailing, AlertLevel::Warn),
+        (AlertKind::DatabaseWorks, AlertLevel::Info),
+        (AlertKind::Disconnected, AlertLevel::Warn),
+        (AlertKind::GuildChatTurnedOn, AlertLevel::Info),
+        (AlertKind::Invitation, AlertLevel::Info),
+        (AlertKind::InvitationAccepted, AlertLevel::Info),
+        (AlertKind::LoggingOut, AlertLevel::Info),
+        (AlertKind::LoginExpired, AlertLevel::Info),
+        (AlertKind::LoginPrompt, AlertLevel::Warn),
+        (AlertKind::MinecraftSilent, AlertLevel::Warn),
+        (AlertKind::Muted, AlertLevel::Warn),
+        (AlertKind::OfferDmFailed, AlertLevel::Warn),
+        (AlertKind::OfferInviteFailed, AlertLevel::Warn),
+        (AlertKind::OutsideGuild, AlertLevel::Warn),
+        (AlertKind::Problem, AlertLevel::Warn),
+        (AlertKind::Reconnecting, AlertLevel::Info),
+        (AlertKind::ReconnectsStopped, AlertLevel::Warn),
+        (AlertKind::SignUpNotPosted, AlertLevel::Warn),
+        (AlertKind::Speaking, AlertLevel::Info),
+        (AlertKind::Stopping, AlertLevel::Info),
+        (AlertKind::UnexpectedStop, AlertLevel::Warn),
+        (AlertKind::WebhookRefused, AlertLevel::Warn),
+    ];
+    let kinds: Vec<AlertKind> = levels.iter().map(|(kind, _)| *kind).collect();
+    assert_eq!(kinds, AlertKind::ALL, "each kind has one row");
+    for (kind, level) in levels {
+        assert_eq!(kind.level(), level, "{}", kind.name());
     }
-    let levels: Vec<(AlertKind, AlertLevel)> = actions
-        .into_iter()
-        .filter_map(|action| match action {
-            Action::Alert { kind, .. } => Some((kind, kind.level())),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        levels,
-        [
-            (AlertKind::BackOnline, AlertLevel::Info),
-            (AlertKind::Disconnected, AlertLevel::Warn),
-        ]
-    );
 }
