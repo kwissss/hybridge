@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use twilight_http::Client;
+use twilight_model::guild::Member;
 use twilight_model::oauth::ApplicationFlags;
 
 use super::avatar;
@@ -17,7 +18,8 @@ const SEARCH_LIMIT: u16 = 1000;
 // Discord's largest page of server members.
 const PAGE: u16 = 1000;
 
-// Finds Discord members by username, for auto-links, and lists them for Link members.
+// Finds Discord members by username, for auto-links and Link members, and lists them for Link
+// members.
 pub struct MemberFinder {
     client: Arc<Client>,
 }
@@ -53,7 +55,7 @@ impl MemberFinder {
             .into_iter()
             .find(|member| !member.user.bot && member.user.name.eq_ignore_ascii_case(username))
             .map_or(MemberSearch::NoMember, |member| {
-                MemberSearch::Member(member.user.id.into_nonzero())
+                MemberSearch::Member(server_member(member))
             })
     }
 
@@ -90,18 +92,22 @@ impl MemberFinder {
             found.extend(
                 page.into_iter()
                     .filter(|member| !member.user.bot)
-                    .map(|member| ServerMember {
-                        discord: member.user.id.into_nonzero(),
-                        avatar: avatar(&member.user),
-                        username: member.user.name,
-                        display_name: member.user.global_name,
-                        nickname: member.nick,
-                    }),
+                    .map(server_member),
             );
             if !full {
                 return Ok(found);
             }
         }
+    }
+}
+
+fn server_member(member: Member) -> ServerMember {
+    ServerMember {
+        discord: member.user.id.into_nonzero(),
+        avatar: avatar(&member.user),
+        username: member.user.name,
+        display_name: member.user.global_name,
+        nickname: member.nick,
     }
 }
 

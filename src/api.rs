@@ -78,6 +78,11 @@ impl Api {
                 "/v2/resources/skyblock/skills",
                 "/v2/resources/skyblock/skills".into(),
             ),
+            Fetch::Election => (
+                HYPIXEL,
+                "/v2/resources/skyblock/election",
+                "/v2/resources/skyblock/election".into(),
+            ),
         };
         let url = format!("https://{host}{path}");
         let (method, request) = match &fetch {

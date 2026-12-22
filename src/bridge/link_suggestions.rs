@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use super::link_members_page::LinkMembersView;
 use super::lookups::{KeyState, Question};
+use super::member_searches::Searched;
 use super::{Action, Core, PlayerUuid};
 
 // Link members reads a profile again once its last read is this old.
@@ -61,15 +62,19 @@ pub(super) struct Suggestion {
     pub candidates: Vec<Candidate>,
     // The other players who share a candidate with this one.
     pub shared: Vec<PlayerUuid>,
+    // Discord did not answer the search for the account that the profile names.
+    pub search_failed: bool,
 }
 
 // What the suggestions depend on beside the server members: each unlinked member with the
 // Minecraft name and the profile's Discord name without a tag, both in lowercase, and the
-// linked Discord members.
+// linked Discord members. Without the Server Members intent, the searches for the named
+// accounts stand in for the server members, in the order of the players.
 #[derive(PartialEq)]
 struct Inputs {
     players: Vec<(PlayerUuid, String, Option<String>)>,
     linked: Vec<NonZeroU64>,
+    searches: Option<Vec<Searched>>,
 }
 
 // The suggestions of one Link members view, which a server can make costly to work out, so a
@@ -108,8 +113,14 @@ pub struct ProfileNames {
     current: Option<PlayerUuid>,
 }
 
+impl ProfileNames {
+    pub(super) fn named(&self, uuid: &PlayerUuid) -> Option<&str> {
+        self.read.get(uuid)?.1.as_deref()
+    }
+}
+
 // A profile can hold an old Discord name with its #1234 tag.
-fn tagless(named: &str) -> String {
+pub(super) fn tagless(named: &str) -> String {
     let named = named.trim();
     let tagless = match named.rsplit_once('#') {
         Some((name, tag)) if tag.len() == 4 && tag.bytes().all(|b| b.is_ascii_digit()) => name,
@@ -214,12 +225,18 @@ impl Core {
 
     // The suggestions for each unlinked guild member, in the order of unlinked_members.
     pub(super) fn link_suggestions<'v>(&self, view: &'v LinkMembersView) -> Ref<'v, [Suggestion]> {
+        let unlinked = self.unlinked_members();
+        let searches = view.lacks_intent().then(|| {
+            (unlinked.iter())
+                .map(|uuid| (self.member_searches).searched(self.profile_names.named(uuid)))
+                .collect()
+        });
         let inputs = Inputs {
-            players: (self.unlinked_members().into_iter())
+            searches,
+            players: (unlinked.into_iter())
                 .map(|uuid| {
                     let player = self.shown_name(&uuid).plain().to_lowercase();
-                    let named = self.profile_names.read.get(&uuid);
-                    let named = named.and_then(|(_, named)| named.as_deref()).map(tagless);
+                    let named = self.profile_names.named(&uuid).map(tagless);
                     (uuid, player, named)
                 })
                 .collect(),
@@ -268,6 +285,8 @@ impl Core {
     pub(super) fn link_members_listed(&mut self, now: Instant) -> Vec<Action> {
         let unlinked = self.unlinked_members();
         (self.profile_names.read).retain(|uuid, _| unlinked.contains(uuid));
+        let named = self.profile_names.read.values();
+        (self.member_searches).keep(named.filter_map(|(_, named)| named.as_deref()));
         self.read_while_open(unlinked, now)
     }
 
@@ -283,7 +302,10 @@ impl Core {
         if self.panels.views::<LinkMembersView>().next().is_none() {
             return vec![];
         }
-        self.read_profile_names(players, now)
+        let mut actions = self.read_profile_names(players, now);
+        // Auto-link or /link can have read the profile before.
+        actions.extend(self.next_member_search(now));
+        actions
     }
 
     fn profile_name_next(&mut self, now: Instant) -> Vec<Action> {
@@ -304,14 +326,16 @@ impl Core {
         if let Ok(named) = named {
             (self.profile_names.read).insert(uuid, (now, named.clone()));
         }
+        let mut actions = self.next_member_search(now);
         if self.profile_names.current != Some(uuid) {
-            return vec![];
+            return actions;
         }
         // With a refused key, each read would fail at Hypixel.
         if named.is_err() && self.lookups.key == KeyState::Rejected {
             self.profile_names.queue.clear();
         }
-        self.profile_name_next(now)
+        actions.extend(self.profile_name_next(now));
+        actions
     }
 
     // How many of the unlinked members' profiles are read, while reads are running.
@@ -324,6 +348,27 @@ impl Core {
     }
 }
 
+// Without the server members, only the account that the profile names can be suggested.
+fn searched_suggestion(
+    uuid: PlayerUuid,
+    searched: &Searched,
+    linked: &HashSet<NonZeroU64>,
+) -> Suggestion {
+    let candidates = match searched {
+        Searched::Found(member) if !linked.contains(&member.discord) => vec![Candidate {
+            member: member.clone(),
+            source: Source::Profile,
+        }],
+        _ => Vec::new(),
+    };
+    Suggestion {
+        uuid,
+        candidates,
+        shared: Vec::new(),
+        search_failed: *searched == Searched::Failed,
+    }
+}
+
 // A server member with a link is never suggested.
 fn worked_out(inputs: &Inputs, server: &[ServerMember]) -> Vec<Suggestion> {
     let linked: HashSet<NonZeroU64> = inputs.linked.iter().copied().collect();
@@ -332,8 +377,11 @@ fn worked_out(inputs: &Inputs, server: &[ServerMember]) -> Vec<Suggestion> {
         .filter(|member| !linked.contains(&member.discord))
         .map(MemberNames::new)
         .collect();
-    let mut suggestions: Vec<Suggestion> = (inputs.players.iter())
-        .map(|(uuid, player, named)| {
+    let mut suggestions: Vec<Suggestion> = (inputs.players.iter().enumerate())
+        .map(|(at, (uuid, player, named))| {
+            if let Some(searches) = &inputs.searches {
+                return searched_suggestion(*uuid, &searches[at], &linked);
+            }
             let player_squashed = squashed(player);
             let mut candidates: Vec<Candidate> = free
                 .iter()
@@ -349,6 +397,7 @@ fn worked_out(inputs: &Inputs, server: &[ServerMember]) -> Vec<Suggestion> {
                 uuid: *uuid,
                 candidates,
                 shared: Vec::new(),
+                search_failed: false,
             }
         })
         .collect();
