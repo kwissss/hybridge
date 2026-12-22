@@ -70,7 +70,7 @@ description = "Fail a backticked code name or game command in GLOSSARY.md or doc
 run = "scripts/docs-names.sh"
 
 [tasks.glossary-size]
-description = "Fail when GLOSSARY.md is larger than 40 KB"
+description = "Fail when GLOSSARY.md is larger than 32 KB"
 run = "scripts/glossary-size.sh"
 
 [tasks.test-edits]
