@@ -263,7 +263,7 @@ impl Core {
         let mut ended = Vec::new();
         for old in replaced {
             ended.extend(if old.discord == link.discord {
-                self.join_roles_leave(old, link)
+                self.join_roles_leave(old)
             } else {
                 self.unsync(old)
             });
@@ -280,11 +280,18 @@ impl Core {
         self.with_links_saved(ended)
     }
 
-    // The saves of the leaving roles go before the save of the links, because after a crash
-    // between them no sync covers a member whose link is gone.
+    // The leaving roles are saved first, then the given join roles, then the links. After a crash
+    // before the last save, the old link still has the leaving roles, and the next sync takes them
+    // or gives them again. With the links first, no sync would cover a member whose link
+    // is gone, and the next member who links the old player would get no join role.
     fn with_links_saved(&self, ended: Vec<Action>) -> Vec<Action> {
-        let (mut actions, rest): (Vec<Action>, Vec<Action>) = (ended.into_iter())
-            .partition(|action| matches!(action, Action::Save(Part::WaitingRoleRemovals(_))));
+        let (mut actions, rest): (Vec<Action>, Vec<Action>) =
+            (ended.into_iter()).partition(|action| {
+                matches!(
+                    action,
+                    Action::Save(Part::WaitingRoleRemovals(_) | Part::GivenJoinRoles(_))
+                )
+            });
         actions.push(self.save_links());
         actions.extend(rest);
         actions

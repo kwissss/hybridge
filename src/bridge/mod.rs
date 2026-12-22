@@ -56,6 +56,7 @@ mod in_game;
 mod inactivity;
 mod invites;
 mod join_cards;
+mod join_roles;
 mod joining;
 mod joining_page;
 mod kept;

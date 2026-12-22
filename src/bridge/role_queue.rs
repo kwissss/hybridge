@@ -44,6 +44,16 @@ impl RoleQueue {
 
     // What the last sync without an answer does to this role of the member.
     pub(super) fn pending(&self, member: NonZeroU64, role: NonZeroU64) -> Option<Pending> {
+        self.unanswered(member, role).last()
+    }
+
+    // Whether a sync without an answer gives the member this role.
+    pub(super) fn gives(&self, member: NonZeroU64, role: NonZeroU64) -> bool {
+        (self.unanswered(member, role)).any(|pending| pending == Pending::Give)
+    }
+
+    // What each sync without an answer does to this role of the member, oldest first.
+    fn unanswered(&self, member: NonZeroU64, role: NonZeroU64) -> impl Iterator<Item = Pending> {
         let sent = (self.sent.iter().flatten()).map(|sync| (sync.member, &sync.add, &sync.remove));
         let waiting = self.waiting.iter().filter_map(|job| match job {
             Action::SyncRoles {
@@ -55,15 +65,14 @@ impl RoleQueue {
             _ => None,
         });
         (sent.chain(waiting))
-            .filter(|(of, ..)| *of == member)
-            .filter_map(|(_, add, remove)| {
+            .filter(move |(of, ..)| *of == member)
+            .filter_map(move |(_, add, remove)| {
                 if add.contains(&role) {
                     Some(Pending::Give)
                 } else {
                     remove.contains(&role).then_some(Pending::Take)
                 }
             })
-            .next_back()
     }
 
     // A role job keeps its place among the actions while the queue has room and no job waits

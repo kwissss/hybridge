@@ -119,8 +119,8 @@ fn a_new_link_keeps_the_roles_that_it_gives() {
     core.handle(confirmed(&listed[0]), now);
     let job = steve_unlinks(&mut core, now);
     let linked = core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now);
-    // The officer gets no Member rank role.
-    assert_eq!(waiting_removals(linked), [unlinked(&[PLAIN])]);
+    // The officer gets no Member rank role, and the join roles wait for the sync that gives them.
+    assert_eq!(waiting_removals(linked), [unlinked(&[PLAIN, EVENTS, JOIN])]);
     core.handle(failed(&job), now);
     let later = second_read_sent(&mut core, now);
     let mut jobs = role_jobs(core.handle(bot_has_role_sync_permissions(), later));
@@ -362,6 +362,34 @@ fn a_dropped_role_that_is_now_a_join_role_stays_when_the_run_starts_over() {
     let again = [next(&mut core, confirmed(&alex), now)];
     assert!(removed(&again, NEW_VERIFIED), "{again:?}");
     assert!(!removed(&again, VERIFIED), "{again:?}");
+}
+
+// The refusal also holds back the join role, so no answer counts it as given.
+#[test]
+fn a_dropped_role_that_is_now_a_join_role_leaves_after_a_refusal_and_an_unlink() {
+    let (mut core, now) = core_with_bot_access(synced_settings());
+    let listed = role_jobs(read_members(&mut core, now));
+    core.handle(confirmed(&listed[0]), now);
+    let (first, _) = verified_role_becomes_a_join_role(&mut core, now);
+    let refused = role_answer(&first, |role| {
+        if role == VERIFIED {
+            RoleResult::Refused
+        } else {
+            RoleResult::Done
+        }
+    });
+    let again = next(&mut core, refused, now);
+    core.handle(confirmed(&again), now);
+    let saved = waiting_removals(core.handle(unlink_slash(7, "", &[]), now));
+    let [WaitingRemovals { members, .. }] = &saved[..] else {
+        panic!("not one save: {saved:?}");
+    };
+    let leaving = members.iter().flat_map(|(_, roles, _)| roles);
+    assert!(
+        leaving
+            .into_iter()
+            .any(|leaving| *leaving == role(VERIFIED))
+    );
 }
 
 // The join role setting gives the role to guild members only.

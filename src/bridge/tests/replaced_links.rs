@@ -1,5 +1,6 @@
 use super::accounts::{code_of, forcelink, link_slash, unlink_slash};
 use super::auto_links::directory_knows;
+use super::leaving_join_roles::first_list_without_steve;
 use super::leaving_roles::{only, parts};
 use super::members_page::BRIDGE_ACCOUNT;
 use super::role_answers::{
@@ -31,7 +32,7 @@ fn core_with_given_join_roles() -> (Core, Instant) {
 }
 
 // The last pending name of the member list, so the bridge knows who is outside the guild.
-fn last_name() -> Event {
+pub(super) fn last_name() -> Event {
     let account = format!(
         r#"{{"id":"{}","name":"TIDEWATERRRRRRRR"}}"#,
         BRIDGE_ACCOUNT.as_str()
@@ -87,7 +88,7 @@ fn a_link_to_another_player_in_the_guild_keeps_the_join_roles() {
     let actions = core.handle(links("7", "Alex"), now);
     assert_eq!(saved_join_roles(&actions), [[]]);
     let (saved, jobs) = parts(actions);
-    assert_eq!(saved, []);
+    assert_eq!(saved, [leaving_join_roles()]);
     let jobs = [only(jobs)];
     for id in [VERIFIED, MEMBER, EVENTS, JOIN] {
         assert!(added(&jobs, id) && !removed(&jobs, id), "{id}: {jobs:?}");
@@ -98,6 +99,7 @@ fn a_link_to_another_player_in_the_guild_keeps_the_join_roles() {
         saved_join_roles(&answered),
         [JOIN_ROLES.map(|id| (alex, role(id)))]
     );
+    assert_eq!(waiting_removals(answered), [WaitingRemovals::default()]);
 }
 
 #[test]
@@ -227,4 +229,112 @@ fn a_new_link_is_saved_before_the_leaving_roles_that_it_ends() {
     let actions = link_by_code(&mut core, 7, now);
     let (links, roles) = save_order(&actions);
     assert!(links < roles, "{actions:?}");
+}
+
+// Steve and Alex are both in the guild, and member 7 is linked to Steve. The link to Alex gives
+// the join roles again, and Discord changes nothing of its sync.
+fn relinked_while_discord_fails(given: bool) -> (Core, Instant) {
+    let (mut core, now, listed) = core_with_join_roles_on_their_way();
+    core.handle(line("[VIP] Alex joined the guild!"), now);
+    core.handle(last_name(), now);
+    if given {
+        core.handle(confirmed(&listed), now);
+    }
+    let linked = only(role_jobs(core.handle(links("7", "Alex"), now)));
+    if !given {
+        core.handle(confirmed(&listed), now);
+    }
+    core.handle(role_answer(&linked, |_| RoleResult::Failed), now);
+    (core, now)
+}
+
+#[test]
+fn a_join_role_of_the_old_player_leaves_after_the_sync_of_the_new_link_failed() {
+    let ways: [fn() -> Event; 3] = [
+        || line("[VIP] Alex left the guild!"),
+        || unlink_slash(7, "", &[]),
+        || links("7", "Bob"),
+    ];
+    for given in [true, false] {
+        for ends in ways {
+            let (mut core, now) = relinked_while_discord_fails(given);
+            let mut jobs = role_jobs(core.handle(ends(), now));
+            jobs.extend(role_jobs(core.handle(
+                fetched(
+                    Fetch::UuidOfName("bob".into()),
+                    r#"{"id":"b0bb0bb0bb0bb0bb0bb0bb0bb0bb0bb0","name":"Bob"}"#,
+                ),
+                now,
+            )));
+            assert!(removed(&jobs, EVENTS), "{given} {:?}: {jobs:?}", ends());
+            assert!(removed(&jobs, JOIN), "{given} {:?}: {jobs:?}", ends());
+        }
+    }
+}
+
+// The bridge after a crash that let only these actions through, while member 7 was linked to
+// Steve and had the join roles.
+fn restarted_after(done: &[Action]) -> (Core, Instant) {
+    let (settings, kept) = with_join_roles();
+    let mut kept = Kept {
+        player_names: directory_knows(&["Steve", "Alex"]),
+        given_join_roles: JOIN_ROLES.map(|id| (STEVE, role(id))).to_vec(),
+        ..kept
+    };
+    for action in done {
+        match action {
+            Action::Save(Part::Links(links)) => kept.links = links.clone(),
+            Action::Save(Part::GivenJoinRoles(given)) => kept.given_join_roles = given.clone(),
+            Action::Save(Part::WaitingRoleRemovals(waiting)) => {
+                kept.waiting_role_removals = waiting.clone();
+            }
+            _ => {}
+        }
+    }
+    core_with_bot_access((settings, kept))
+}
+
+// Whichever saves a crash cuts off, the next member who links Steve gets the join roles.
+#[test]
+fn a_crash_while_a_link_ends_leaves_no_given_join_role_of_the_old_player() {
+    let ways: [fn() -> Event; 3] = [
+        || unlink_slash(7, "", &[]),
+        || links("8", "Steve"),
+        || links("7", "Alex"),
+    ];
+    for ends in ways {
+        let (mut core, now) = core_with_given_join_roles();
+        core.handle(last_name(), now);
+        let actions = core.handle(ends(), now);
+        assert_eq!(saved_join_roles(&actions).first(), Some(&vec![]));
+        for cut in 0..=actions.len() {
+            let (mut core, now) = restarted_after(&actions[..cut]);
+            let mut jobs = role_jobs(read_members(&mut core, now));
+            jobs.extend(role_jobs(core.handle(last_name(), now)));
+            jobs.extend(role_jobs(core.handle(links("8", "Steve"), now)));
+            jobs.retain(
+                |job| matches!(job, Action::SyncRoles { member, .. } if *member == role(8)),
+            );
+            for id in JOIN_ROLES {
+                assert!(added(&jobs, id), "{id} {:?} cut {cut}: {jobs:?}", ends());
+            }
+        }
+    }
+}
+
+// Whichever saves a crash cuts off, member 7 loses the join roles once neither player is in the
+// guild.
+#[test]
+fn a_crash_while_a_member_links_another_player_loses_no_given_join_role() {
+    let (mut core, now) = core_with_given_join_roles();
+    core.handle(line("[VIP] Alex joined the guild!"), now);
+    core.handle(last_name(), now);
+    let actions = core.handle(links("7", "Alex"), now);
+    for cut in 0..=actions.len() {
+        let (mut core, now) = restarted_after(&actions[..cut]);
+        let jobs = role_jobs(first_list_without_steve(&mut core, now));
+        for id in JOIN_ROLES {
+            assert!(removed(&jobs, id), "{id} cut {cut}: {jobs:?}");
+        }
+    }
 }

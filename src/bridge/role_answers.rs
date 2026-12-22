@@ -22,14 +22,20 @@ impl Core {
             // The member's roles went with them. A join role that the sync gave or left alone
             // still counts as given, so it does not come again when the member comes back.
             SyncOutcome::NotOnServer => {
-                let removed = sent.map(|sync| sync.remove);
-                (Vec::new(), removed.unwrap_or_default())
+                let mut gone = sent.map(|sync| sync.remove).unwrap_or_default();
+                gone.extend(self.waiting_removals.leaving_roles(member));
+                (Vec::new(), gone)
             }
         };
         if self.join_roles_changed(member, &given, &taken) {
             actions.push(self.save_given_join_roles());
         }
-        if self.leaving_roles_changed(member, in_run, outcome, &taken) {
+        let queue = &self.role_queue;
+        self.role_sync.giving.retain(|&(of, role)| {
+            of != member || queue.pending(member, role) == Some(Pending::Give)
+        });
+        self.leaving_roles_answered(member, in_run, outcome, &taken);
+        if self.waiting_removals.unsaved() {
             actions.push(self.save_waiting_removals());
         }
         if let SyncOutcome::Answered {
@@ -64,30 +70,55 @@ impl Core {
         not_taken
     }
 
-    // Whether the leaving roles changed.
-    fn leaving_roles_changed(
+    fn leaving_roles_answered(
         &mut self,
         member: NonZeroU64,
         in_run: bool,
         outcome: &SyncOutcome,
         taken: &[NonZeroU64],
-    ) -> bool {
-        let SyncOutcome::Answered { taken: results, .. } = outcome else {
-            return (self.waiting_removals).forget_member_roles(|of, _| of == member);
+    ) {
+        let SyncOutcome::Answered {
+            given,
+            taken: results,
+            ..
+        } = outcome
+        else {
+            (self.waiting_removals).forget_member_roles(|of, _| of == member);
+            return;
         };
-        // While another removal of the role is on its way, its answer decides, because a sync
-        // before it can give the role again.
+        // While a sync that gives the role again is on its way, the role still leaves after it.
         let gone: Vec<NonZeroU64> = (taken.iter().copied())
-            .filter(|&role| self.role_queue.pending(member, role) != Some(Pending::Take))
+            .filter(|&role| !self.role_queue.gives(member, role))
             .collect();
-        let forgot = (self.waiting_removals)
-            .forget_member_roles(|of, role| of == member && gone.contains(&role));
-        let kept = in_run && self.keep_dropped_not_taken(member, taken);
+        let kept: Vec<NonZeroU64> = (self.waiting_removals.leaving_roles(member))
+            .filter(|&role| self.given_to_keep(member, role, given))
+            .collect();
+        (self.waiting_removals).forget_member_roles(|of, role| {
+            of == member && (gone.contains(&role) || kept.contains(&role))
+        });
+        if in_run {
+            self.keep_dropped_not_taken(member, taken);
+        }
         for (role, result) in results {
             let failed = *result == RoleResult::Failed;
             (self.waiting_removals).removal_answered(member, *role, failed);
         }
-        forgot || kept
+    }
+
+    // Whether this answer gave a leaving role that is a given join role now, and no later sync
+    // takes it.
+    fn given_to_keep(
+        &self,
+        member: NonZeroU64,
+        role: NonZeroU64,
+        given: &[(NonZeroU64, RoleResult)],
+    ) -> bool {
+        given.contains(&(role, RoleResult::Done))
+            && self.role_queue.pending(member, role) != Some(Pending::Take)
+            && (self.links.of_discord(member)).is_some_and(|link| {
+                self.gives_as_join_role(link, role)
+                    && self.role_sync.given.contains(&(link.uuid, role))
+            })
     }
 
     // Whether the given join roles changed.
@@ -101,7 +132,7 @@ impl Core {
             return false;
         };
         let given: Vec<NonZeroU64> = (given.iter().copied())
-            .filter(|&role| self.join_role_ends(uuid, role))
+            .filter(|&role| self.role_sync.giving.contains(&(member, role)))
             .collect();
         let records = &mut self.role_sync.given;
         let before = records.len();

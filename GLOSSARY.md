@@ -493,7 +493,7 @@ The role sync or nickname sync of many linked members at once, one member at a t
 _Avoid_: Bulk sync, batch
 
 **Leaving role**:
-A Discord role that the bridge must still take from a member, kept until Discord confirms that it is gone. In the code, `WaitingRemovals` holds them.
+A Discord role that the bridge must still take from a member, kept until Discord confirms that it is gone or a link gives it again. In the code, `WaitingRemovals` holds them.
 _Avoid_: Pending removal
 
 **Nickname preview**:
