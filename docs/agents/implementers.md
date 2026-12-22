@@ -21,5 +21,6 @@ The push, the PR, the issues, and the `live:*` tasks stay with the session that 
 
 - Start the subagent from inside the repo, because the worktree is not created elsewhere.
 - Merge a finished branch yourself with `git merge --no-ff --signoff <branch>`, and run `mise run ci` after it. Start a merger subagent only for a conflict.
+- When you start a merger subagent or the Standards reviewer, pass `model: "sonnet"`. Implementers and the Spec reviewer keep the model of the session.
 - When a subagent runs a code review, name the branch to review and say that the review covers its diff since `main`. A review of "main" reads the code that is already there. Give the spec reviewer the paths of the saved output from the reports.
 - At the end, run `git worktree unlock` and `git worktree remove --force` on each agent worktree whose branch is merged, and delete the branch.
