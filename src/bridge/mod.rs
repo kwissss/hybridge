@@ -133,6 +133,7 @@ mod to_game;
 mod topic_pages;
 mod trace_note;
 mod unhandled;
+mod version_notice;
 mod waiting_removals;
 mod waitlist;
 mod within_access;
@@ -246,6 +247,7 @@ use shown_guild::ShownGuild;
 pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
+use version_notice::{VERSION, VersionNotice};
 use waiting_removals::WaitingRemovalState;
 pub use waiting_removals::WaitingRemovals;
 use waitlist::Waitlist;
@@ -337,6 +339,7 @@ pub struct Core {
     marks: Marks,
     // The last write to the database failed.
     writes_failing: bool,
+    version_notice: VersionNotice,
     game_refusals: GameRefusals,
     // The trace facts of the event that the core handles.
     trace: TraceNote,
@@ -344,6 +347,11 @@ pub struct Core {
 
 impl Core {
     pub fn new(settings: Settings, kept: Kept) -> Self {
+        Self::with_version(settings, kept, VERSION)
+    }
+
+    // The version of the running build, which a test sets.
+    fn with_version(settings: Settings, kept: Kept, version: &'static str) -> Self {
         let Kept {
             links,
             link_notices,
@@ -369,6 +377,7 @@ impl Core {
             last_guild_data_read,
             invites,
             skyblock_version,
+            announced_version,
             been_in_guild,
             bridge_server,
             recommended_pressed,
@@ -436,6 +445,7 @@ impl Core {
             blank_marks: BlankMarks::default(),
             marks: Marks::new(mark_art),
             writes_failing: false,
+            version_notice: VersionNotice::new(announced_version.as_deref(), version),
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),
         }

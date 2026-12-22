@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
 use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
+use crate::bridge::version_notice::VERSION;
 use crate::bridge::{Action, Card, CommandAnswer, Core};
 
 pub const STATUS: Definition = Definition {
@@ -49,8 +50,6 @@ pub const RECONNECT: Definition = Definition {
     link_hint: false,
     grantable: false,
 };
-
-const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub(super) const COMMANDS: &[Definition] = &[STATUS, HELP, RECONNECT];
 
@@ -148,10 +147,11 @@ fn status_line(minecraft: bool, discord: bool, uptime: Duration, queued: usize) 
         state(discord),
         duration(uptime)
     );
+    // Without a period after the version, where it would read as a part of it.
     if queued > 0 {
-        line.push_str(&format!(", {}", waiting(queued)));
+        line.push_str(&format!(", {}.", waiting(queued)));
     }
-    line + "."
+    line
 }
 
 fn status_card(minecraft: bool, discord: bool, uptime: Duration, queued: usize) -> Card {

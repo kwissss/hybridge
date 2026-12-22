@@ -152,6 +152,7 @@ mod to_game;
 mod too_fast;
 mod unhandled_lines;
 mod unlinks;
+mod version_notice;
 mod waitlist;
 mod waitlist_guild_info;
 mod welcome;

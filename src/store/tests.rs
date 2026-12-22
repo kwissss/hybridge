@@ -407,3 +407,15 @@ fn the_art_of_the_uploaded_emojis_survives_a_restart() {
     assert_eq!(kept(&store).mark_art, [offline, online]);
     assert_eq!(kept(&store).head_art, [head]);
 }
+
+#[test]
+fn the_announced_version_survives_a_restart() {
+    let folder = Folder::new("announced-version");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).announced_version, None);
+    save(&store, Part::AnnouncedVersion(Some("0.1.9".into())));
+    save(&store, Part::AnnouncedVersion(Some("0.1.10".into())));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).announced_version.as_deref(), Some("0.1.10"));
+}
