@@ -1,11 +1,16 @@
 use std::path::PathBuf;
 
+use opentelemetry::trace::Status;
+use tracing::{Dispatch, Instrument, dispatcher, info_span};
+
 use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
 use crate::bridge::{
     Ban, DailyLimit, Downtime, HeadArt, InactivityNotice, LimitUse, MessageRef, MotdSchedule,
     Offer, PendingApproval, RankRule, Recommended, RolePermissions, WaitlistState,
 };
+use crate::microsoft_login::blocking;
+use crate::telemetry::test_spans::{exporting, statuses};
 
 // Each test gets its own folder, so the tests can run at the same time.
 pub(super) struct Folder(pub(super) PathBuf);
@@ -430,4 +435,20 @@ fn the_announced_version_survives_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).announced_version.as_deref(), Some("0.1.10"));
+}
+
+#[tokio::test]
+async fn a_failed_write_of_the_microsoft_token_marks_the_login() {
+    let folder = Folder::new("no-journal-in-a-login");
+    let store = Store::open(&folder.database()).unwrap();
+    std::fs::create_dir(folder.0.join("hybridge.db-journal")).unwrap();
+    let (exporter, _guard) = exporting();
+    // The subscriber of main is global, and the one of a test holds for its own thread only.
+    let subscriber = dispatcher::get_default(Dispatch::clone);
+    let write = blocking(&store, move |store| {
+        dispatcher::with_default(&subscriber, || store.replace_microsoft_token("old", "new"));
+    });
+    write.instrument(info_span!("microsoft_login")).await;
+    let failed = Status::error("Error code 266: disk I/O error");
+    assert_eq!(statuses(&exporter), [("microsoft_login".into(), failed)]);
 }

@@ -284,7 +284,8 @@ pub(crate) async fn blocking<T: Send + 'static>(
     call: impl FnOnce(&Store) -> T + Send + 'static,
 ) -> T {
     let store = store.clone();
-    tokio::task::spawn_blocking(move || call(&store))
+    let span = Span::current();
+    tokio::task::spawn_blocking(move || span.in_scope(|| call(&store)))
         .await
         .expect("a store call does not panic")
 }

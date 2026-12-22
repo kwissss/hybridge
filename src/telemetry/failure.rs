@@ -7,6 +7,10 @@ use twilight_http::response::DeserializeBodyError;
 
 use super::root_end::mark_root;
 
+// Also for an error answer without JSON, such as a gateway's HTML page, because twilight keeps no
+// HTTP status for it.
+const NOT_THE_JSON: &str = "the answer is not the expected JSON";
+
 // The text of the error status, which the trace export sends out. The Display of an error can hold a
 // message or a name: twilight's appends the body of Discord's answer, and reqwest's the URL. So each
 // kind of error says here what its status names, and only the log line holds the error's own text.
@@ -38,7 +42,7 @@ impl StatusText for ErrorType {
                 };
                 format!("response error: status code {status}{code}")
             }
-            Self::Parsing { .. } => "the response body cannot be read".into(),
+            Self::Parsing { .. } => NOT_THE_JSON.into(),
             Self::RequestTimedOut => "the request timed out".into(),
             Self::RequestCanceled | Self::RequestError => "the request failed".into(),
             Self::Unauthorized => "the token is not valid".into(),
@@ -55,7 +59,7 @@ impl StatusText for twilight_http::Error {
 
 impl StatusText for DeserializeBodyError {
     fn status_text(&self) -> String {
-        "the response body cannot be read".into()
+        NOT_THE_JSON.into()
     }
 }
 
@@ -146,7 +150,7 @@ mod tests {
     #[test]
     fn an_unreadable_answer_marks_the_spans_without_the_body() {
         let body = b"meet me at the hub".to_vec();
-        let text = "the response body cannot be read";
+        let text = "the answer is not the expected JSON";
         assert_eq!(marked(ErrorType::Parsing { body }), [text, text]);
     }
 
