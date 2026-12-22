@@ -63,6 +63,18 @@ impl AutoLinks {
         }
     }
 
+    pub(super) fn searching(&self, username: &str) -> bool {
+        matches!(&self.current, Some((_, Some(searched))) if searched == username)
+    }
+
+    // The search was on a server that is no longer the bridge's, so the next member list checks the
+    // player again.
+    pub(super) fn forget_search(&mut self) {
+        if let Some((uuid, _)) = self.current.take_if(|(_, searched)| searched.is_some()) {
+            self.checked.remove(&uuid);
+        }
+    }
+
     pub(super) fn refusal(&mut self, uuid: PlayerUuid) -> Option<&mut Refusal> {
         self.refusals
             .iter_mut()
@@ -83,7 +95,7 @@ impl AutoLinks {
 
 // Discord usernames are 2 to 32 of these characters. A profile can hold anything, such as an
 // old name with #1234, which no member has now.
-fn discord_username(named: &str) -> Option<String> {
+pub(super) fn discord_username(named: &str) -> Option<String> {
     let name = named.trim().to_ascii_lowercase();
     let valid = (2..=32).contains(&name.len())
         && name
@@ -195,10 +207,13 @@ impl Core {
             return actions;
         };
         self.auto_links.current = Some((uuid, Some(username.clone())));
-        actions.push(Action::FindMember {
-            server: None,
-            username,
-        });
+        // The answer to a search of Link members for the same name counts here too.
+        if !self.member_searches.searching(&username) {
+            actions.push(Action::FindMember {
+                server: None,
+                username,
+            });
+        }
         actions
     }
 
@@ -224,7 +239,7 @@ impl Core {
         // After a failed search, the next member list checks the player again, with the refusal as
         // it was.
         let member = match search {
-            MemberSearch::Member(member) => Some(member),
+            MemberSearch::Member(member) => Some(member.discord),
             MemberSearch::NoMember => None,
             MemberSearch::Failed => {
                 self.auto_links.checked.remove(&uuid);

@@ -62,6 +62,11 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("relay.chat_color", "plus"),
         ("hypixel_news.status", "false"),
         ("hypixel_news.skyblock_updates", "false"),
+        ("hypixel_news.new_mayor", "true"),
+        ("hypixel_news.election_opens", "true"),
+        ("hypixel_news.fishing_festival", "true"),
+        ("hypixel_news.spooky_festival", "true"),
+        ("hypixel_news.season_of_jerry", "true"),
     ];
     let mut names: Vec<&str> = rows.iter().map(|(name, _)| *name).collect();
     let mut keys: Vec<&str> = KEYS.iter().map(|key| key.name()).collect();
@@ -374,4 +379,25 @@ fn a_stored_value_that_does_not_parse_gives_the_default_and_is_named_once() {
             assert!(rows.contains(&row), "{name}: {rows:?}");
         }
     }
+}
+
+#[test]
+fn the_backup_count_is_seven_by_default_and_comes_from_its_variable() {
+    let shown = |env: &[(&str, &str)]| {
+        let rows = run(env, &[]).unwrap().rows();
+        rows.into_iter().find(|row| row.0 == "backups.keep")
+    };
+    let row =
+        |value: &str, source: &str| Some(("backups.keep".into(), value.into(), source.into()));
+    assert_eq!(shown(&[TOKEN]), row("7", "default"));
+    let variable = "HYBRIDGE__BACKUPS__KEEP";
+    assert_eq!(shown(&[TOKEN, (variable, "30")]), row("30", variable));
+    assert_eq!(shown(&[TOKEN, (variable, "0")]), row("0", variable));
+    assert_eq!(
+        run(&[TOKEN, (variable, "-1")], &[]).unwrap_err(),
+        [ConfigError::Invalid {
+            source: env_source(variable),
+            expected: "a whole number, 0 or more",
+        }]
+    );
 }

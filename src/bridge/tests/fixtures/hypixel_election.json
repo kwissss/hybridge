@@ -1,0 +1,111 @@
+{
+  "success": true,
+  "lastUpdated": 1797973639147,
+  "mayor": {
+    "key": "dungeons",
+    "name": "Paul",
+    "perks": [
+      {
+        "name": "Marauder",
+        "description": "Dungeon reward chests are §e20% §7cheaper."
+      },
+      {
+        "name": "EZPZ",
+        "description": "Gain §e10 §7bonus score on dungeon runs."
+      },
+      {
+        "name": "Benediction",
+        "description": "Blessings are §d25% §7stronger."
+      }
+    ],
+    "minister": {
+      "key": "pets",
+      "name": "Diana",
+      "perk": {
+        "name": "Mythological Ritual",
+        "description": "Minister Diana will sell the §fGriffin Pet§7, which lets you find §2Mythological Creatures §7and tons of §eunique items§7.",
+        "minister": true
+      }
+    },
+    "election": {
+      "year": 532,
+      "candidates": [
+        {
+          "key": "dungeons",
+          "name": "Paul",
+          "perks": [
+            {
+              "name": "Marauder",
+              "description": "Dungeon reward chests are §e20% §7cheaper.",
+              "minister": true
+            },
+            {
+              "name": "EZPZ",
+              "description": "Gain §e10 §7bonus score on dungeon runs.",
+              "minister": false
+            },
+            {
+              "name": "Benediction",
+              "description": "Blessings are §d25% §7stronger.",
+              "minister": false
+            }
+          ],
+          "votes": 919224
+        },
+        {
+          "key": "pets",
+          "name": "Diana",
+          "perks": [
+            {
+              "name": "Mythological Ritual",
+              "description": "Minister Diana will sell the §fGriffin Pet§7, which lets you find §2Mythological Creatures §7and tons of §eunique items§7.",
+              "minister": true
+            }
+          ],
+          "votes": 347469
+        },
+        {
+          "key": "events",
+          "name": "Foxy",
+          "perks": [
+            {
+              "name": "A Time for Giving",
+              "description": "Spawn §dParty Chests §7by killing mobs during the §6Spooky Festival §7and collect §bParty Gifts §7from §cJerry's Workshop§7.",
+              "minister": true
+            }
+          ],
+          "votes": 38858
+        },
+        {
+          "key": "economist",
+          "name": "Diaz",
+          "perks": [
+            {
+              "name": "Shopping Spree",
+              "description": "Increase daily NPC buy limits by §e10x§7.",
+              "minister": true
+            },
+            {
+              "name": "Stock Exchange",
+              "description": "Participate in the §dStonks Auction §7for a chance to win §5Stock of Stonks§7! Trade them for §6extravagant items §7at the §bTrade Center§7.",
+              "minister": false
+            }
+          ],
+          "votes": 79644
+        },
+        {
+          "key": "fishing",
+          "name": "Marina",
+          "perks": [
+            {
+              "name": "Double Trouble",
+              "description": "For every §31 Sea Creature Chance§7, gain §9+0.1 Double Hook Chance§7.",
+              "minister": true
+            }
+          ],
+          "votes": 76761
+        }
+      ]
+    }
+  }
+}

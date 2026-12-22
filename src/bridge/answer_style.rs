@@ -8,6 +8,16 @@ pub fn plural(count: u64, noun: &str) -> String {
     }
 }
 
+// "A", "A and B", or "A, B, and C".
+pub fn and_list(items: &[&str]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => (*one).into(),
+        [first, second] => format!("{first} and {second}"),
+        [others @ .., last] => format!("{}, and {last}", others.join(", ")),
+    }
+}
+
 pub fn thousands(number: u64) -> String {
     let digits = number.to_string();
     let mut text = String::new();

@@ -10,6 +10,7 @@ mod auto_link;
 mod auto_rank_levels;
 mod auto_ranks;
 mod auto_ranks_page;
+mod backups;
 mod bans;
 mod bans_page;
 mod blank_marks;
@@ -80,6 +81,7 @@ mod member_card;
 mod member_card_control;
 mod member_facts;
 mod member_list;
+mod member_searches;
 mod members_page;
 mod message_ref;
 mod motd;
@@ -130,6 +132,9 @@ mod setup;
 mod shown_guild;
 mod shown_name;
 mod silence_watch;
+mod skyblock_calendar;
+mod skyblock_election;
+mod skyblock_events;
 mod stops;
 mod suggestions;
 mod sync_reasons;
@@ -160,6 +165,7 @@ pub use auto_link::Refusal;
 pub use auto_rank_levels::SkyBlockLevel;
 use auto_ranks::AutoRanks;
 pub use auto_ranks::RankRule;
+use backups::Backups;
 pub use bans::Ban;
 use bans::Bans;
 use blank_marks::BlankMarks;
@@ -226,6 +232,7 @@ pub use lost_messages::{LostMessage, LostReason};
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
+use member_searches::MemberSearches;
 pub use message_ref::MessageRef;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -310,6 +317,7 @@ pub struct Core {
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
+    member_searches: MemberSearches,
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
@@ -348,6 +356,7 @@ pub struct Core {
     marks: Marks,
     // The last write to the database failed.
     writes_failing: bool,
+    backups: Backups,
     version_notice: VersionNotice,
     game_refusals: GameRefusals,
     // The trace facts of the event that the core handles.
@@ -394,6 +403,7 @@ impl Core {
             links: Links::new(links),
             auto_links: AutoLinks::new(link_notices, link_refusals),
             profile_names: ProfileNames::default(),
+            member_searches: MemberSearches::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::new(given_join_roles),
@@ -453,6 +463,7 @@ impl Core {
             blank_marks: BlankMarks::default(),
             marks: Marks::new(mark_art),
             writes_failing: false,
+            backups: Backups::default(),
             game_refusals: GameRefusals::default(),
             trace: TraceNote::default(),
         }
@@ -509,6 +520,7 @@ impl Core {
         actions.extend(self.waitlist_tick(now));
         if !stopping {
             actions.extend(self.alive_tick(now));
+            actions.extend(self.backup_tick(now));
         }
         actions.extend(self.close_idle_panels(now));
         self.member_list_tick(now);

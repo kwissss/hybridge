@@ -20,6 +20,7 @@ use crate::config::Source;
 pub const DEFAULT_PREFIX: &str = "!";
 
 const LIMITS: &str = "### Daily limits\nHow many times one officer can do each per day.";
+const SKYBLOCK_EVENTS: &str = "### SkyBlock events\nPosts each one when it starts.";
 const APPROVALS: &str = "### Approval requests\nNeeds a second officer's OK.";
 
 settings! {
@@ -244,6 +245,21 @@ settings! {
     SkyBlockUpdates skyblock_updates with_skyblock_updates: Flag(bool) = true,
         "hypixel_news.skyblock_updates", "SkyBlock update news", News, None,
         on_button("SkyBlock updates", "Posts each new SkyBlock version.");
+    NewMayor new_mayor with_new_mayor: Flag(bool) = false,
+        "hypixel_news.new_mayor", "new mayor news", News, None,
+        on_button("New mayor", "").in_group(SKYBLOCK_EVENTS);
+    ElectionOpens election_opens with_election_opens: Flag(bool) = false,
+        "hypixel_news.election_opens", "election news", News, None,
+        on_button("Election", "").in_group(SKYBLOCK_EVENTS);
+    FishingFestival fishing_festival with_fishing_festival: Flag(bool) = false,
+        "hypixel_news.fishing_festival", "Fishing Festival news", News, None,
+        on_button("Fishing Festival", "").in_group(SKYBLOCK_EVENTS);
+    SpookyFestival spooky_festival with_spooky_festival: Flag(bool) = false,
+        "hypixel_news.spooky_festival", "Spooky Festival news", News, None,
+        on_button("Spooky Festival", "").in_group(SKYBLOCK_EVENTS);
+    SeasonOfJerry season_of_jerry with_season_of_jerry: Flag(bool) = false,
+        "hypixel_news.season_of_jerry", "Season of Jerry news", News, None,
+        on_button("Season of Jerry", "").in_group(SKYBLOCK_EVENTS);
 }
 
 // The switch or the pick-one setting that a setting belongs to. The panel draws the setting right
@@ -285,12 +301,14 @@ impl Settings {
         lookups: bool,
         wall_start: SystemTime,
         server: Option<NonZeroU64>,
+        backups: u32,
         values: &[(Key, SettingValue, Source)],
     ) -> Self {
         let mut settings = Settings {
             lookups,
             wall_start,
             server,
+            backups,
             ..Settings::default()
         };
         for (key, value, source) in values {
@@ -310,6 +328,10 @@ impl Settings {
 
     pub fn server(&self) -> Option<NonZeroU64> {
         self.server
+    }
+
+    pub(super) fn backups(&self) -> u32 {
+        self.backups
     }
 
     pub(super) fn version(&self) -> &'static str {
@@ -350,6 +372,11 @@ impl Settings {
 
     pub(super) fn with_wall_start(mut self, wall_start: SystemTime) -> Self {
         self.wall_start = wall_start;
+        self
+    }
+
+    pub(super) fn with_backups(mut self, backups: u32) -> Self {
+        self.backups = backups;
         self
     }
 

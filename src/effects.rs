@@ -106,6 +106,12 @@ impl Effects {
                     .send(Traced::current(StoreJob::History(change)))
                     .await;
             }
+            Action::BackUp { day, keep } => {
+                let _ = self
+                    .store_jobs
+                    .send(Traced::current(StoreJob::BackUp { day, keep }))
+                    .await;
+            }
             Action::PostChat(ChatPost {
                 channel,
                 lines,
@@ -348,12 +354,17 @@ impl Effects {
                 let finder = self.member_finder.clone();
                 self.reply(
                     Event::MemberFound {
+                        server,
                         username: username.clone(),
                         search: MemberSearch::Failed,
                     },
                     async move {
                         let search = finder.find(server, &username).await;
-                        Event::MemberFound { username, search }
+                        Event::MemberFound {
+                            server,
+                            username,
+                            search,
+                        }
                     },
                 );
             }

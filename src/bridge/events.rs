@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
 
-use super::link_suggestions::ServerMemberRead;
+use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
     Link, LostMessage, Mark, MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
@@ -67,8 +67,10 @@ pub enum Event {
         refused: bool,
         reply: Option<MessageRef>,
     },
-    // The answer to a search for the Discord member with this username.
+    // The answer to a search for the Discord member with this username. The server is the one that
+    // was searched, or None when the core knew none, and the search then failed.
     MemberFound {
+        server: Option<NonZeroU64>,
         username: String,
         search: MemberSearch,
     },
@@ -102,6 +104,8 @@ pub enum Event {
     MessagesDeleted(Vec<NonZeroU64>),
     // The outcome of a write to the database: each failure, and the first success after one.
     Written(Result<(), String>),
+    // The outcome of each Action::BackUp.
+    BackedUp(Result<(), String>),
     // The application's emojis at the start, or None when Discord did not list them.
     HeadEmojis(Option<Vec<HeadEmoji>>),
     HeadEmojiUploaded {
@@ -115,9 +119,9 @@ pub enum Event {
     },
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum MemberSearch {
-    Member(NonZeroU64),
+    Member(ServerMember),
     NoMember,
     // Discord did not answer, so the search says nothing about the member.
     Failed,
@@ -547,6 +551,12 @@ pub enum Action {
     ForgetSettings(Vec<&'static str>),
     // The change history's row of a change of kept state, which saves with Action::Save.
     RecordChange(Change),
+    // Writes the scheduled backup of this day, such as 2026-12-24, unless the day has one, and
+    // then deletes others until this many are left. Event::BackedUp answers.
+    BackUp {
+        day: String,
+        keep: u32,
+    },
     ReconnectMinecraft,
     // The process exits, so the container runtime starts it again.
     Stop(StopReason),

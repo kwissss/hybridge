@@ -75,6 +75,13 @@ static FAILED_WRITES: LazyLock<Counter<u64>> = LazyLock::new(|| {
         .build()
 });
 
+static FAILED_BACKUPS: LazyLock<Counter<u64>> = LazyLock::new(|| {
+    meter()
+        .u64_counter("hybridge.database.failed_backups")
+        .with_description("Scheduled backups of the database that failed")
+        .build()
+});
+
 pub(crate) fn meter() -> Meter {
     global::meter("hybridge")
 }
@@ -401,6 +408,10 @@ pub fn hypixel_rate_limit(remaining: u32) {
 // The data that each write names is one of a few fixed phrases, so the metric has few series.
 pub fn failed_write(what: &'static str) {
     FAILED_WRITES.add(1, &[KeyValue::new("what", what)]);
+}
+
+pub fn failed_backup() {
+    FAILED_BACKUPS.add(1, &[]);
 }
 
 #[cfg(test)]

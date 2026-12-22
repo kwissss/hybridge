@@ -37,6 +37,12 @@ impl Show for u16 {
     }
 }
 
+impl Show for u32 {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
 impl Show for NonZeroU64 {
     fn show(&self) -> String {
         self.to_string()
@@ -82,6 +88,13 @@ impl Value for u16 {
     const EXPECTED: &'static str = "a port number from 1 to 65535";
     fn parse(text: &str) -> Option<Self> {
         text.parse().ok().filter(|&port| port != 0)
+    }
+}
+
+impl Value for u32 {
+    const EXPECTED: &'static str = "a whole number, 0 or more";
+    fn parse(text: &str) -> Option<Self> {
+        text.parse().ok()
     }
 }
 

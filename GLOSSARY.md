@@ -117,6 +117,10 @@ _Avoid_: Feature flag
 What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals.
 _Avoid_: Restored state, persisted state, saved data
 
+**Backup**:
+A copy of the whole database that the bridge writes once a day into the `backups` folder beside it. The copy that a start makes before it changes the schema is no backup, because the bridge never deletes it.
+_Avoid_: Snapshot, dump, export
+
 **Page**:
 One screen of the `/config` panel, such as Channels or MOTD. A topic page (Members, Chat, Staff, or Bridge) holds a section for each of its sub-pages, a guild page is one that officers can use, and only admins use the settings pages. In the code, a page is an `Area`, and its `Page` describes it.
 _Avoid_: Tab, screen
@@ -228,8 +232,12 @@ A leave or a kick of a guild member, as the bridge saw it in the guild notificat
 _Avoid_: Exit, leave record, kick log
 
 **Hypixel news**:
-A card in the guild channel and a line in guild chat about Hypixel itself: an incident or an incident update on Hypixel's status page, or a new SkyBlock version.
+A card in the guild channel and a line in guild chat about Hypixel itself: an incident or an incident update on Hypixel's status page, a new SkyBlock version, or a SkyBlock event.
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
+
+**SkyBlock event**:
+A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The bridge computes the days of the festivals from the SkyBlock calendar and reads the mayor, the minister, and their perks from Hypixel's election data. The Fishing Festival is the regular one of Marina's perk, not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
+_Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
 
 **Change history**:
 The record of each change made on the `/config` panel: a setting, a role's command permissions or rank ceiling, or the rank rules. It holds who changed what, from what, to what, and when.

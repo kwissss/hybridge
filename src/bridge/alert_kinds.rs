@@ -19,6 +19,8 @@ alert_kinds! {
     ApiKeyRefused,
     AutoRanksSkipped,
     BackOnline,
+    BackupFailed,
+    BackupWorks,
     BanCheckFailed,
     BannedJoinKicked,
     BannedJoinNotKicked,
@@ -64,6 +66,7 @@ impl AlertKind {
         match self {
             AlertKind::AccountJoined
             | AlertKind::BackOnline
+            | AlertKind::BackupWorks
             | AlertKind::BannedJoinKicked
             | AlertKind::BridgeStatus
             | AlertKind::Connected
@@ -88,6 +91,7 @@ impl AlertKind {
             | AlertKind::OfferInviteFailed
             | AlertKind::RoleNotTaken => AlertLevel::Warn,
             AlertKind::ApiKeyRefused
+            | AlertKind::BackupFailed
             | AlertKind::BannedJoinNotKicked
             | AlertKind::DatabaseFailing
             | AlertKind::OutsideGuild
@@ -105,6 +109,8 @@ impl AlertKind {
             AlertKind::ApiKeyRefused => "api_key_refused",
             AlertKind::AutoRanksSkipped => "auto_ranks_skipped",
             AlertKind::BackOnline => "back_online",
+            AlertKind::BackupFailed => "backup_failed",
+            AlertKind::BackupWorks => "backup_works",
             AlertKind::BanCheckFailed => "ban_check_failed",
             AlertKind::BannedJoinKicked => "banned_join_kicked",
             AlertKind::BannedJoinNotKicked => "banned_join_not_kicked",

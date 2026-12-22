@@ -22,7 +22,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - A purge kicks the guild members who fail the conditions that an admin sets.
 - Automatic ranks promote guild members once a day by guild experience, days in the guild, or SkyBlock level.
 - Auto-accept, a waitlist for a full guild, and a welcome message handle new players.
-- Hypixel status incidents and new SkyBlock versions show in guild chat and the guild channel.
+- Hypixel status incidents and new SkyBlock versions show in guild chat and the guild channel, and so can new mayors, elections, and festivals. The Fishing Festival is the regular one of Marina's perk, not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
 - Guild management configures everything on Discord with `/config`.
 
 Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. While `commands.in_game` is `false`, the bridge account answers no command in the game. A link code in guild chat still works then, and only Discord confirms the link. `/list` and the commands that show Hypixel's guild output work as slash commands only.
@@ -98,7 +98,7 @@ On the Limits page of `/config`, admins can make a kick, a ban, or a demotion wa
    1. Turn off "User Install".
    2. Set "Install Link" to "None".
    3. On the Bot page, turn off "Public Bot".
-4. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. If you want suggestions on the Link members page, also turn on the Server Members intent. Auto-links, role sync, and nickname sync work without it.
+4. On the Bot page, under "Privileged Gateway Intents", turn on the Message Content intent. If you want the Link members page to also suggest server members with the same name as the player, turn on the Server Members intent too. Auto-links, role sync, and nickname sync work without it.
 5. On the OAuth2 page, under "OAuth2 URL Generator", tick the scope `bot`. This scope also lets Hybridge create its slash commands. Under "Bot Permissions", tick View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Attach Files, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939641920&integration_type=0&scope=bot`.
 6. Open the generated URL. Add the bot to your server.
 7. If a bridge channel is private, add the bot's role to that channel and allow View Channel. The other permissions come from the role.
@@ -198,11 +198,17 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `auto_ranks.enabled`            | `HYBRIDGE__AUTO_RANKS__ENABLED`            | `false`                                                                               |
 | `hypixel_news.status`           | `HYBRIDGE__HYPIXEL_NEWS__STATUS`           | `true`                                                                                |
 | `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true`                                                                                |
+| `hypixel_news.new_mayor`        | `HYBRIDGE__HYPIXEL_NEWS__NEW_MAYOR`        | `false`                                                                               |
+| `hypixel_news.election_opens`   | `HYBRIDGE__HYPIXEL_NEWS__ELECTION_OPENS`   | `false`                                                                               |
+| `hypixel_news.fishing_festival` | `HYBRIDGE__HYPIXEL_NEWS__FISHING_FESTIVAL` | `false`                                                                               |
+| `hypixel_news.spooky_festival`  | `HYBRIDGE__HYPIXEL_NEWS__SPOOKY_FESTIVAL`  | `false`                                                                               |
+| `hypixel_news.season_of_jerry`  | `HYBRIDGE__HYPIXEL_NEWS__SEASON_OF_JERRY`  | `false`                                                                               |
 | `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none                                                                                  |
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                |
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
+| `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                            |
 
 For login notices, `grouped` gathers the notices in one post, and `latest` posts each notice and deletes the member's previous one from the last hour. `on` posts and keeps all of them, and `off` posts none.
 
@@ -226,6 +232,10 @@ Each variable also has a `_FILE` form that reads the value from a file. If a var
 
 ### Backup and restore
 
+Hybridge backs up its database once a day, at midnight UTC, or at the start when the day has no backup yet. The backups are in the folder `backups` beside the database, with the date in the name, for example `/config/backups/hybridge-2026-12-24.db`. Hybridge keeps the last 7 and deletes an older one only after a new backup is written. The variable `HYBRIDGE__BACKUPS__KEEP` changes how many it keeps, and `0` turns the backups off and deletes nothing. If a backup fails, Hybridge posts an alert in the log channel and tries again the next day or after a restart. Another alert says when a backup works again, unless Hybridge restarted in between.
+
+These backups help when the database is damaged or a change went wrong. They are on the same volume as the database, so they are lost with the volume or the host. Copy the database or a backup to another host too, with the steps below.
+
 Before a start changes the schema of an existing database, Hybridge writes a copy of it next to the database, named after the old schema version, for example `hybridge.db.v3.bak`. To go back to the older Hybridge, restore that copy. If Hybridge cannot write the copy, it does not start and does not change the database.
 
 The image has no shell and no `sqlite3`, so a helper container does the work. Keep each copy private, because it holds the Microsoft refresh token.
@@ -245,6 +255,8 @@ docker run --rm -v hybridge_config:/config -v "$PWD":/backup alpine \
 docker compose start
 ```
 
+To restore one of the daily backups, run the same steps with the backup's path on the volume, for example `cp /config/backups/hybridge-2026-12-24.db /config/hybridge.db` instead of `cp /backup/hybridge.db /config/hybridge.db`.
+
 On Kubernetes, stop Hybridge for the copy, because the PVC can usually be mounted on one node only. Run `kubectl scale deployment/<fullname> --replicas=0`, or `statefulset/<fullname>` with `controller.type: statefulset`. Then start a helper pod on the PVC. The PVC is `<fullname>`, `data-<fullname>-0` for a StatefulSet, or `persistence.existingClaim`.
 
 ```yaml
@@ -263,7 +275,7 @@ spec:
       persistentVolumeClaim: { claimName: <pvc> }
 ```
 
-To back up, run `kubectl exec hybridge-backup -- sqlite3 /config/hybridge.db ".backup /tmp/hybridge.db"`, then `kubectl cp hybridge-backup:/tmp/hybridge.db hybridge.db`, then `chmod 600 hybridge.db`. Do not copy `hybridge.db` alone: if Hybridge stopped in the middle of a write, the rest of that write is in `hybridge.db-journal`, and `sqlite3` takes it into account. To restore, run `kubectl exec hybridge-backup -- rm -f /config/hybridge.db-journal`, then `kubectl cp hybridge.db hybridge-backup:/config/hybridge.db`, then `kubectl exec hybridge-backup -- sh -c 'chown 65532:65532 /config/hybridge.db && chmod 600 /config/hybridge.db'`. Then delete the pod and scale Hybridge back to 1.
+To back up, run `kubectl exec hybridge-backup -- sqlite3 /config/hybridge.db ".backup /tmp/hybridge.db"`, then `kubectl cp hybridge-backup:/tmp/hybridge.db hybridge.db`, then `chmod 600 hybridge.db`. Do not copy `hybridge.db` alone: if Hybridge stopped in the middle of a write, the rest of that write is in `hybridge.db-journal`, and `sqlite3` takes it into account. To restore, run `kubectl exec hybridge-backup -- rm -f /config/hybridge.db-journal`, then `kubectl cp hybridge.db hybridge-backup:/config/hybridge.db`, then `kubectl exec hybridge-backup -- sh -c 'chown 65532:65532 /config/hybridge.db && chmod 600 /config/hybridge.db'`. To restore one of the daily backups, run `kubectl exec hybridge-backup -- cp /config/backups/hybridge-2026-12-24.db /config/hybridge.db` instead of the `kubectl cp`. Then delete the pod and scale Hybridge back to 1.
 
 ### OpenTelemetry
 
@@ -291,6 +303,7 @@ An event that Hybridge handles, such as a chat line or a slash command, starts a
 | `hybridge_bridge_account_muted`                       | gauge     | 1 while Hypixel reports the bridge account as muted                                                                                                                                                                                       |
 | `hybridge_bridge_account_in_guild`                    | gauge     | 0 while Hypixel reports the bridge account outside a guild                                                                                                                                                                                |
 | `hybridge_database_failed_writes_total`               | counter   | the writes to the database that failed, for each `what`, such as `bans` or `a setting`                                                                                                                                                    |
+| `hybridge_database_failed_backups_total`              | counter   | the daily backups of the database that failed                                                                                                                                                                                             |
 | `hybridge_queue_dropped_total`                        | counter   | the jobs that Hybridge lost because their queue was full, for each `queue`: `core_events` for the Discord events to the core, `posts` and `edits` for Discord, `role_sync` for the role sync, or `to_minecraft` for the lines to the game |
 | `hybridge_minecraft_last_line_timestamp_seconds`      | gauge     | the Unix time of the last line from the game                                                                                                                                                                                              |
 | `hybridge_minecraft_last_keepalive_timestamp_seconds` | gauge     | the Unix time of the last keepalive from Hypixel, or of the last connect to Hypixel if no keepalive came since                                                                                                                            |

@@ -41,7 +41,7 @@ fn before_a_guild_channel_is_set_another_server_changes_nothing() {
     );
 }
 
-fn manager_on(server: NonZeroU64, token: &str) -> Event {
+pub(super) fn manager_on(server: NonZeroU64, token: &str) -> Event {
     match member_press("open:overview", &[], &[], true, token) {
         Event::SlashCommand(command) => Event::SlashCommand(SlashCommand {
             server: Some(server),
