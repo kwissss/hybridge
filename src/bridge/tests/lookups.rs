@@ -353,3 +353,87 @@ fn lookup_replies_censor_filtered_words() {
         ]
     );
 }
+
+// Links member 7, who sends slash_in, to PolarBlunk.
+fn linked_to_polarblunk() -> Kept {
+    Kept {
+        links: vec![auto_links::link(7, "PolarBlunk")],
+        player_names: auto_links::directory_knows(&["PolarBlunk", "Steve"]),
+        ..Kept::default()
+    }
+}
+
+fn prefix_from(user: u64, content: &str) -> Event {
+    Event::DiscordMessage(Box::new(DiscordMessage {
+        user: NonZeroU64::new(user).unwrap(),
+        ..message(content)
+    }))
+}
+
+#[test]
+fn a_slash_lookup_without_a_name_looks_up_the_linked_player() {
+    let (mut core, now) = ready_core_with(linked_to_polarblunk());
+    assert_eq!(
+        core.handle(slash_in(OTHER_CHANNEL, "level", Some("")), now),
+        [deferred("t1"), Action::Fetch(profiles(POLARBLUNK))]
+    );
+    assert_eq!(
+        core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now),
+        [edited("t1", polarblunk_level())]
+    );
+    for command in ["skills", "catacombs", "slayer"] {
+        let (mut core, now) = ready_core_with(linked_to_polarblunk());
+        assert_eq!(
+            core.handle(slash_in(OTHER_CHANNEL, command, Some("")), now),
+            [deferred("t1"), Action::Fetch(profiles(POLARBLUNK))],
+            "{command}"
+        );
+    }
+}
+
+#[test]
+fn a_prefix_lookup_without_a_name_looks_up_the_linked_player() {
+    let (mut core, now) = settled_core_with(linked_to_polarblunk());
+    let mut actions = core.handle(prefix_from(7, "!level"), now);
+    actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [
+            gc("Alice: !level"),
+            gc(
+                "SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77"
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_named_player_wins_over_the_linked_one() {
+    for event in [
+        slash_in(GUILD_CHANNEL, "level", Some("Steve")),
+        prefix_from(7, "!level Steve"),
+    ] {
+        let (mut core, now) = settled_core_with(linked_to_polarblunk());
+        assert_eq!(
+            fetches(core.handle(event, now)),
+            [Action::Fetch(profiles(STEVE))]
+        );
+    }
+}
+
+#[test]
+fn a_lookup_without_a_name_or_a_link_says_to_name_a_player_or_link() {
+    let text =
+        "Name a player, for example /level PolarBlunk, or link your Minecraft account with /link.";
+    let (mut core, now) = settled_core_with(linked_to_polarblunk());
+    let mut event = slash("level", 8, "t1");
+    if let Event::SlashCommand(slash) = &mut event {
+        slash.arguments = vec![String::new()];
+    }
+    assert_eq!(core.handle(event, now), [reply("t1", failed(text), false)]);
+    let actions = core.handle(prefix_from(9, "!level"), now);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("Alice: !level"), gc(text)]
+    );
+}

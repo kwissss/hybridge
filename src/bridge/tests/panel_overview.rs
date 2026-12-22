@@ -3,12 +3,12 @@ use super::*;
 
 #[test]
 fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(settings().with_version("0.1.4"));
     let before = open(&mut core, now);
-    assert!(matches!(
+    assert_eq!(
         before.blocks.last(),
-        Some(Block::Divider { big: true })
-    ));
+        Some(&Block::Text("-# Hybridge 0.1.4".into()))
+    );
     for prefix in ["a", "b", "c", "d", "e", "f"] {
         core.handle(panel_press("text:commands.prefix", &[prefix], "b1"), now);
     }
@@ -16,7 +16,7 @@ fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
     assert_eq!(
         panel_of(&overview).blocks.last(),
         Some(&Block::Text(
-            "-# Last change by <@7> · <t:1700000002:R>".into()
+            "-# Hybridge 0.1.4 · Last change by <@7> · <t:1700000002:R>".into()
         ))
     );
     let bridge = core.handle(panel_press("area:bridge_topic", &[], "b3"), now);
@@ -31,6 +31,21 @@ fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
             -# <@7> set the command prefix to `b` · <t:1700000002:R>"
         ),
         "{shown}"
+    );
+}
+
+#[test]
+fn an_officers_overview_ends_with_the_version_without_the_last_change() {
+    let (mut core, now) = ready_core_with(settings().with_version("0.1.4"));
+    open(&mut core, now);
+    core.handle(panel_press("text:commands.prefix", &["a"], "b1"), now);
+    let overview = core.handle(
+        member_press("open:overview", &[], &[OFFICER_ROLE], false, "t2"),
+        now,
+    );
+    assert_eq!(
+        panel_of(&overview).blocks.last(),
+        Some(&Block::Text("-# Hybridge 0.1.4".into()))
     );
 }
 

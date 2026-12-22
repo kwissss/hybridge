@@ -83,15 +83,21 @@ impl Core {
     ) -> Vec<Action> {
         let argument = invocation.argument();
         let requester = invocation.requester;
-        // Only a prefix command from Discord can name no player, as a slash command requires one.
         // In the game, the author's lookup already found the author.
-        let player = match (argument, invocation.caller) {
+        let own = match invocation.caller {
+            Caller::Game(author) => Some(author),
+            Caller::Discord(member) => self.links.of_discord(member).map(|link| Player {
+                uuid: link.uuid,
+                name: self.link_name(link),
+            }),
+        };
+        let player = match (argument, own) {
             (Some(player), _) => Err(player),
-            (None, Caller::Game(author)) => Ok(author),
-            (None, Caller::Discord(_)) => {
+            (None, Some(own)) => Ok(own),
+            (None, None) => {
+                // The slash form works in every channel, and the prefix only in the bridge channels.
                 let text = format!(
-                    "Name a player, for example {}{} PolarBlunk.",
-                    self.settings.command_prefix(),
+                    "Name a player, for example /{} PolarBlunk, or link your Minecraft account with /link.",
                     lookup.definition().name
                 );
                 return self.lookup_failure(lookup.definition(), requester, text, now);
@@ -104,7 +110,7 @@ impl Core {
         let (wait, requester) = requester.waits(false);
         let mut actions: Vec<Action> = wait.into_iter().collect();
         actions.extend(match player {
-            Ok(author) => self.look_up(requester, lookup, author, now),
+            Ok(own) => self.look_up(requester, lookup, own, now),
             Err(player) => {
                 self.lookup_commands
                     .finding
