@@ -183,6 +183,7 @@ fn action_span(action: &Action) -> Option<Span> {
         action,
         Action::SetAccountState(_)
             | Action::RelayedToGame(_)
+            | Action::MessageLost(_)
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::SetReadiness(_)

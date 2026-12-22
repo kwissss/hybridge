@@ -4,7 +4,8 @@ use std::num::NonZeroU64;
 use super::link_suggestions::ServerMemberRead;
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
-    Link, Mark, MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji, StopReason,
+    Link, LostMessage, Mark, MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
+    StopReason,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -486,6 +487,8 @@ pub enum Action {
     SetAccountState(AccountState),
     // The game showed a message from Discord, which counts for the metric of relayed messages.
     RelayedToGame(Chat),
+    // Logged, and counted for the metric of lost messages.
+    MessageLost(LostMessage),
     // An unhandled line, with the times it came since its last entry.
     LogUnhandled {
         line: String,

@@ -8,7 +8,10 @@ fn a_message_queued_in_an_outage_fails_after_15_seconds_and_never_goes() {
     core.handle(Event::Disconnected(Side::Minecraft), now);
     assert_eq!(core.handle(discord_with_id(1, "one"), now), []);
     assert_eq!(core.handle(Event::Tick, at(14)), []);
-    assert_eq!(core.handle(Event::Tick, at(15)), [rejected(one)]);
+    assert_eq!(
+        core.handle(Event::Tick, at(15)),
+        [rejected(one), lost(one, LostReason::TooOld)]
+    );
     let back = core.handle(Event::Connected(Side::Minecraft), at(16));
     let sent = sends_over_time(&mut core, back, at(16));
     assert!(!sent.contains(&gc("Alice: one")), "{sent:?}");

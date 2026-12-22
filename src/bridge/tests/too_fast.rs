@@ -38,7 +38,7 @@ fn a_message_refused_for_speed_goes_again_once_half_a_second_later() {
         );
         assert_eq!(
             core.handle(red(refusal), at(500)),
-            [rejected(MESSAGE_ID)],
+            [rejected(MESSAGE_ID), lost(MESSAGE_ID, LostReason::TooFast)],
             "{label}"
         );
         assert_eq!(sends(core.handle(Event::Tick, at(10_000))), [], "{label}");
