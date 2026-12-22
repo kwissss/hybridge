@@ -161,7 +161,7 @@ fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
             "## 🌉\u{2002}Bridge\n\
             Bridge account **TIDEWATERRRRRRRR**\n\
             Connected to Hypixel\n\
-            🔑 API key: **set, checking it with Hypixel**\n\
+            🔑\u{2002}API key: **set, checking it with Hypixel**\n\
             -# Set it with `HYBRIDGE__HYPIXEL__API_KEY` on the host, then restart. It never goes through Discord.\n"
         ),
         "{text}"
@@ -258,11 +258,15 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
     let chat = core.handle(panel_press("area:chat_topic", &[], "b1"), now);
     let chat = super::panel::text(panel_of(&chat));
     assert!(
-        chat.contains("\n### 📨 Messages\n-# Prefix `!` · Links Pridge · Filtered 0 words\n"),
+        chat.contains(
+            "\n### 📨\u{2002}Messages\n-# Prefix `!` · Links Pridge · Filtered 0 words\n"
+        ),
         "{chat}"
     );
     assert!(
-        chat.contains("\n### 🎨 Chat look\n-# Look embed · Hypixel rank off · Guild rank off\n"),
+        chat.contains(
+            "\n### 🎨\u{2002}Chat look\n-# Look embed · Hypixel rank off · Guild rank off\n"
+        ),
         "{chat}"
     );
     let page = core.handle(

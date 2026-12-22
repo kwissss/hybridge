@@ -304,3 +304,95 @@ fn without_manage_webhooks_posts_as_the_player_go_as_embeds_until_the_bot_gets_i
         }))]
     );
 }
+
+const WEBHOOKS_FULL: &str = "<#42> has as many webhooks as Discord allows, so Hybridge can't post chat lines as the player there and posts them as embeds for now. Delete a webhook in that channel and wait up to an hour, or pick another chat look on the Chat look page of /config.";
+
+fn posted_as_steve(text: &str) -> Action {
+    untagged_post(Post::Chat(ChatPost {
+        channel: GUILD_CHANNEL,
+        lines: RelayedLines::Player {
+            player: AsPlayer {
+                name: "Steve [SWEAT]".into(),
+                avatar: HEAD.into(),
+            },
+            text: text.into(),
+        },
+        relayed: vec![Relayed {
+            chat: Chat::Guild,
+            messages: 1,
+        }],
+    }))
+}
+
+fn full_channel_alert() -> Action {
+    alert(AlertKind::WebhookRefused, WEBHOOKS_FULL, RED)
+}
+
+// The first line of a new core, which Discord answers with a full channel at the given time.
+fn after_a_full_channel(now: Instant) -> Core {
+    let mut core = as_the_player();
+    let first = without_last_seen(core.handle(steve_says("hi all"), now));
+    assert_eq!(
+        core.handle(Event::WebhooksFull(tag_of(&first)), now),
+        [embed_instead("hi all"), full_channel_alert()]
+    );
+    core
+}
+
+#[test]
+fn in_a_channel_full_of_webhooks_the_lines_go_as_embeds_with_one_alert() {
+    let now = Instant::now();
+    let mut core = after_a_full_channel(now);
+    for (seconds, text) in [(10, "anyone?"), (3599, "still there?")] {
+        let line = core.handle(steve_says(text), now + Duration::from_secs(seconds));
+        assert_eq!(without_last_seen(line), [embed_instead(text)]);
+    }
+}
+
+#[test]
+fn a_channel_still_full_after_an_hour_gets_one_more_try_and_no_second_alert() {
+    let now = Instant::now();
+    let mut core = after_a_full_channel(now);
+    for hour in [1, 2] {
+        let later = now + Duration::from_secs(3600 * hour);
+        let retried = without_last_seen(core.handle(steve_says("anyone?"), later));
+        let refused = Event::WebhooksFull(tag_of(&retried));
+        assert_eq!(untagged(retried), [posted_as_steve("anyone?")]);
+        assert_eq!(core.handle(refused, later), [embed_instead("anyone?")]);
+        let next = core.handle(steve_says("hello?"), later + Duration::from_secs(10));
+        assert_eq!(without_last_seen(next), [embed_instead("hello?")]);
+    }
+}
+
+#[test]
+fn a_channel_that_fills_up_again_after_a_post_as_the_player_gets_a_new_alert() {
+    let now = Instant::now();
+    let mut core = after_a_full_channel(now);
+    let later = now + Duration::from_secs(3600);
+    let retried = without_last_seen(core.handle(steve_says("anyone?"), later));
+    let message = MessageRef {
+        channel: GUILD_CHANNEL,
+        message: POST,
+    };
+    core.handle(posted(&retried, Some(message)), later);
+    let next = without_last_seen(core.handle(steve_says("hello?"), later));
+    assert_eq!(
+        core.handle(Event::WebhooksFull(tag_of(&next)), later),
+        [embed_instead("hello?"), full_channel_alert()]
+    );
+}
+
+#[test]
+fn a_full_channel_without_manage_webhooks_gets_the_alert_about_the_permission() {
+    let now = Instant::now();
+    let mut core = after_a_full_channel(now);
+    let later = now + Duration::from_secs(3600);
+    let retried = without_last_seen(core.handle(steve_says("anyone?"), later));
+    assert_eq!(
+        core.handle(Event::WebhookRefused(tag_of(&retried)), later),
+        [
+            embed_instead("anyone?"),
+            alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
+        ]
+    );
+}

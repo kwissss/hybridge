@@ -13,19 +13,23 @@ use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
-use super::http::{send, status};
+use super::http::{code, send, status};
 use super::retries::retried;
 use crate::bridge::AsPlayer;
 use crate::telemetry;
 
 // Discord refuses a webhook name with "discord" in it.
 const NAME: &str = "Hybridge";
+// Discord's error code "Maximum number of webhooks reached", for one channel.
+const WEBHOOKS_FULL: u64 = 30007;
 const REASON: &str = "Posts chat as the player";
 
 pub enum Sent {
     Posted(NonZeroU64),
     // The bot lacks Manage Webhooks in the channel.
     Refused,
+    // The channel is at Discord's limit of webhooks, and none of them is the bot's.
+    Full,
     Failed,
 }
 
@@ -124,8 +128,11 @@ impl Webhooks {
             .find_or_create(application, channel)
             .await
             .map_err(|err| {
-                if err.downcast_ref::<Error>().and_then(status) == Some(403) {
+                let refused = err.downcast_ref::<Error>();
+                if refused.and_then(status) == Some(403) {
                     Sent::Refused
+                } else if refused.and_then(code) == Some(WEBHOOKS_FULL) {
+                    Sent::Full
                 } else {
                     telemetry::warn_failed!(err, "cannot find the webhook of a channel");
                     Sent::Failed

@@ -240,7 +240,7 @@ fn an_officer_sees_where_to_set_the_guild_channel_and_no_menu() {
     let (mut core, now) = ranked_core_with((settings().with_guild_channel(None), ranked_kept()));
     let shown = top(&officer_opens(&mut core, now));
     assert!(
-        shown.contains("⬜ Set the guild channel under 🗨️ Chat\n---"),
+        shown.contains("⬜ Set the guild channel under 🗨️\u{2002}Chat\n---"),
         "{shown}"
     );
 }

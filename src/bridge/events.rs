@@ -99,6 +99,8 @@ pub enum Event {
     },
     // Discord refused the webhook of the post, which needs Manage Webhooks.
     WebhookRefused(PostTag),
+    // The channel of the post has as many webhooks as Discord allows, and none is the bot's.
+    WebhooksFull(PostTag),
     // Discord deleted these messages, or it no longer has the message of an edit.
     MessagesDeleted(Vec<NonZeroU64>),
     // The outcome of a write to the database: each failure, and the first success after one.
