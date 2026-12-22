@@ -264,7 +264,10 @@ mod tests {
         assert_eq!(
             failure_lines(|| warn_failed!(err, "cannot do it")),
             [
-                ("another error, which the log describes".into(), true),
+                (
+                    "another error, whose full text only the logs on stdout hold".into(),
+                    true
+                ),
                 ("meet me at the hub".into(), true),
             ]
         );

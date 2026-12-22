@@ -177,7 +177,7 @@ fn a_failed_backup_marks_its_action_and_the_event() {
     std::fs::write(folder.0.join("backups"), "").unwrap();
     let (exporter, _guard) = exporting();
     in_an_action(|| assert!(store.back_up("2026-12-24", 7).is_err()));
-    let failed = Status::error("another error, which the log describes");
+    let failed = Status::error("another error, whose full text only the logs on stdout hold");
     assert_eq!(
         statuses(&exporter),
         [

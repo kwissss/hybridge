@@ -119,7 +119,7 @@ impl StatusText for Box<dyn std::error::Error + Send + Sync> {
         } else if let Some(err) = self.downcast_ref::<DeserializeBodyError>() {
             err.status_text()
         } else {
-            "another error, which the log describes".into()
+            "another error, whose full text only the logs on stdout hold".into()
         }
     }
 }
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn an_unknown_error_marks_the_spans_without_its_text() {
         let err: Box<dyn Error + Send + Sync> = "meet me at the hub".into();
-        let text = "another error, which the log describes";
+        let text = "another error, whose full text only the logs on stdout hold";
         assert_eq!(marked(err), [text, text]);
     }
 
