@@ -65,6 +65,10 @@ run = "scripts/file-size.sh"
 description = "Fail a backticked code name or game command in GLOSSARY.md or docs/standards/ that src/ no longer has"
 run = "scripts/docs-names.sh"
 
+[tasks.test-edits]
+description = "Fail when the branch changes or removes a line of an existing test (required: base ref), for a ticket that allows no edit of existing tests"
+run = "scripts/test-edits.py"
+
 [tasks.coverage]
 description = "Run the tests with branch coverage and write an HTML report on src/bridge, src/config, and src/store (optional: all, for every file)"
 run = "scripts/coverage.sh"
@@ -72,7 +76,12 @@ run = "scripts/coverage.sh"
 [tasks.image-test]
 description = "Build the image and start it as another UID with a read-only root filesystem"
 # One tag per worktree, so that parallel runs in other worktrees do not test each other's build.
-run = 'tag="hybridge:test-$(printf %s "$PWD" | sha256sum | cut -c1-12)" && docker build -t "$tag" . && scripts/image-test.sh "$tag"'
+# The image goes at the end, because each worktree would leave one behind. The build cache stays.
+run = '''
+tag="hybridge:test-$(printf %s "$PWD" | sha256sum | cut -c1-12)"
+trap 'docker image rm "$tag" >/dev/null 2>&1' EXIT
+docker build -t "$tag" . && scripts/image-test.sh "$tag"
+'''
 
 [tasks.renovate-check]
 description = "Check .renovaterc.json5 with the latest Renovate, before a push that changes it"
