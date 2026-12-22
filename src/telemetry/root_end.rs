@@ -8,14 +8,15 @@ use tracing_subscriber::{Layer, Registry};
 
 // Ends the root span of a trace no earlier than the spans under it. The work of an event outlives
 // the core loop in tasks and queues, and tracing-opentelemetry takes the last exit of a span as
-// its end. So each exit of a span under a root also enters and leaves the root. The registry keeps
-// the root open until the last span under it closes.
+// its end. So the close of each span under a root enters and leaves the root. An exit is not enough,
+// because a span that nothing entered, such as that of a held line that a new login drops, ends at
+// its close. The registry keeps the root open until the last span under it closes.
 pub(super) struct RootEnd;
 
 impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for RootEnd {
-    fn on_exit(&self, id: &Id, ctx: Context<'_, S>) {
-        let root = ctx.span_scope(id).and_then(|scope| scope.last());
-        if let Some(root) = root.map(|root| root.id()).filter(|root| root != id) {
+    fn on_close(&self, id: Id, ctx: Context<'_, S>) {
+        let root = ctx.span_scope(&id).and_then(|scope| scope.last());
+        if let Some(root) = root.map(|root| root.id()).filter(|root| *root != id) {
             // The registry's exit asks for the dispatcher again, and inside get_default it gets none.
             let dispatch = dispatcher::get_default(Dispatch::clone);
             dispatch.enter(&root);
@@ -48,7 +49,10 @@ mod tests {
     use tracing::{Instrument, info, info_span};
 
     use crate::effects::{PostJob, spawn_queue};
-    use crate::telemetry::test_spans::{exporting, finished, in_an_action, statuses};
+    use crate::instruments::Queue;
+    use crate::telemetry::test_spans::{
+        exporting, finished, in_a_queued_action, in_an_action, statuses,
+    };
     use crate::telemetry::{HttpRequest, Outcome, Traced, warn_failed};
 
     fn ends(exporter: &InMemorySpanExporter) -> (SystemTime, SystemTime) {
@@ -88,11 +92,11 @@ mod tests {
             let _ = held.await;
         });
         assert!(jobs.try_send(ahead).is_ok());
-        let queued = in_an_action(|| {
-            let job = async { info!("done") }.in_current_span();
-            jobs.try_send(Box::pin(job))
-        });
-        assert!(queued.is_ok());
+        in_a_queued_action(async {
+            let job = Traced::current(async { info!("done") }).run(Queue::Posts);
+            assert!(jobs.try_send(Box::pin(job)).is_ok());
+        })
+        .await;
         let _ = release.send(());
         drop(jobs);
         worker.await.expect("the queue ends");
@@ -104,11 +108,29 @@ mod tests {
     async fn an_event_ends_no_earlier_than_its_traced_job() {
         let (exporter, _guard) = exporting();
         let (jobs, mut queue) = mpsc::channel(1);
-        let queued = in_an_action(|| jobs.try_send(Traced::current("a line")));
-        assert!(queued.is_ok());
-        let Traced { job, span } = queue.recv().await.expect("the job is in the queue");
+        in_a_queued_action(async {
+            assert!(jobs.try_send(Traced::current("a line")).is_ok());
+        })
+        .await;
+        let queued = queue.recv().await.expect("the job is in the queue");
+        let (job, span) = queued.start(Queue::ToMinecraft);
         span.in_scope(|| info!(job, "done"));
         drop(span);
+        let (event, action) = ends(&exporter);
+        assert!(event >= action, "{event:?} is before {action:?}");
+    }
+
+    // The send loop holds a line that comes too early, and a new login drops it.
+    #[tokio::test]
+    async fn an_event_ends_no_earlier_than_its_job_that_is_lost_before_any_work() {
+        let (exporter, _guard) = exporting();
+        let (jobs, mut queue) = mpsc::channel(1);
+        in_a_queued_action(async {
+            assert!(jobs.try_send(Traced::current("a line")).is_ok());
+        })
+        .await;
+        let queued = queue.recv().await.expect("the job is in the queue");
+        drop(queued.start(Queue::ToMinecraft));
         let (event, action) = ends(&exporter);
         assert!(event >= action, "{event:?} is before {action:?}");
     }

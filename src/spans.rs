@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use opentelemetry::trace::{SpanContext, TraceContextExt};
@@ -127,7 +128,8 @@ impl Traces {
             fields.push(("hybridge.minecraft.line.kind", kind.into()));
         }
         let span = event(name, &fields, actions, cause);
-        self.events.record(now, &span);
+        self.events
+            .record(now, Arc::new(OnceLock::from(context(&span))));
         for &sent in &note.ended {
             self.sends.link(&span, sent);
         }
@@ -137,41 +139,86 @@ impl Traces {
         Some(span)
     }
 
-    // An event sends at most one line, so the note's line is the line of a send.
-    pub fn action(&mut self, action: &Action, note: &TraceNote, now: Instant) -> Option<Span> {
-        let span = action_span(action)?;
+    // An event sends at most one line, so the note's line is the line of a send. Call it inside the
+    // span of the event, which the span of the action goes under.
+    pub fn action(
+        &mut self,
+        action: &Action,
+        note: &TraceNote,
+        now: Instant,
+    ) -> Option<ActionSpan> {
+        let mut span = action_span(action)?;
         if let (Action::SendInGame(_), Some(sent)) = (action, &note.sent) {
-            span.record("hybridge.minecraft.command", sent.kind);
-            self.sends.record(now, &span);
+            span.fields
+                .push(("hybridge.minecraft.command", sent.kind.into()));
+            self.sends.record(now, span.context.clone());
         }
         Some(span)
     }
 }
 
+// The context of a span that may start later, on another thread.
+type LaterContext = Arc<OnceLock<SpanContext>>;
+
 // Each event takes a new time and sends at most one line, so the time names one span, and the
 // times come in order.
 #[derive(Default)]
-struct EventSpans(VecDeque<(Instant, SpanContext)>);
+struct EventSpans(VecDeque<(Instant, LaterContext)>);
 
 impl EventSpans {
-    fn record(&mut self, at: Instant, span: &Span) {
+    fn record(&mut self, at: Instant, context: LaterContext) {
         if self.0.len() == KEPT_EVENT_SPANS {
             self.0.pop_front();
         }
-        let context = span.context().span().span_context().clone();
         self.0.push_back((at, context));
     }
 
+    // A line that never left its queue has no span to link to.
     fn link(&self, span: &Span, at: Instant) {
-        if let Ok(index) = self.0.binary_search_by_key(&at, |(recorded, _)| *recorded) {
-            span.add_link(self.0[index].1.clone());
+        if let Ok(index) = self.0.binary_search_by_key(&at, |(recorded, _)| *recorded)
+            && let Some(context) = self.0[index].1.get()
+        {
+            span.add_link(context.clone());
         }
+    }
+}
+
+fn context(span: &Span) -> SpanContext {
+    span.context().span().span_context().clone()
+}
+
+// The span of an action before it starts. It holds the span of the event, which so stays open while
+// the action waits in a queue.
+pub struct ActionSpan {
+    event: Span,
+    name: &'static str,
+    fields: Fields,
+    messages: Option<u32>,
+    context: LaterContext,
+}
+
+impl ActionSpan {
+    pub fn start(self) -> Span {
+        let span = info_span!(
+            parent: &self.event,
+            "action",
+            otel.name = self.name,
+            hybridge.discord.channel.id = Empty,
+            hybridge.messages = self.messages.map(i64::from),
+            hybridge.fetch = Empty,
+            hybridge.player.uuid = Empty,
+            hybridge.minecraft.command = Empty,
+            hybridge.alert = Empty,
+        );
+        record(&span, &self.fields);
+        let _ = self.context.set(context(&span));
+        span
     }
 }
 
 // An action that only records a metric or writes a log line gets no span, and its line goes
 // under the event's span.
-fn action_span(action: &Action) -> Option<Span> {
+fn action_span(action: &Action) -> Option<ActionSpan> {
     if matches!(
         action,
         Action::SetAccountState(_)
@@ -183,25 +230,16 @@ fn action_span(action: &Action) -> Option<Span> {
     ) {
         return None;
     }
-    let span = info_span!(
-        "action",
-        otel.name = action_name(action),
-        hybridge.discord.channel.id = Empty,
-        hybridge.messages = Empty,
-        hybridge.fetch = Empty,
-        hybridge.player.uuid = Empty,
-        hybridge.minecraft.command = Empty,
-        hybridge.alert = Empty,
-    );
+    let mut fields = Fields::new();
+    let mut messages = None;
     match action {
         Action::PostChat(post)
         | Action::Post {
             post: Post::Chat(post),
             ..
         } => {
-            span.record("hybridge.discord.channel.id", post.channel.to_string());
-            let messages: u32 = post.relayed.iter().map(|relayed| relayed.messages).sum();
-            span.record("hybridge.messages", i64::from(messages));
+            fields.push(("hybridge.discord.channel.id", post.channel.to_string()));
+            messages = Some(post.relayed.iter().map(|relayed| relayed.messages).sum());
         }
         Action::PostCard { channel, .. }
         | Action::PrepareWebhook(channel)
@@ -210,15 +248,21 @@ fn action_span(action: &Action) -> Option<Span> {
             post: Post::Card { channel, .. },
             ..
         } => {
-            span.record("hybridge.discord.channel.id", channel.to_string());
+            fields.push(("hybridge.discord.channel.id", channel.to_string()));
         }
-        Action::Fetch(fetch) => record(&span, &fetch_fields(fetch)),
+        Action::Fetch(fetch) => fields = fetch_fields(fetch),
         Action::Alert { kind, .. } => {
-            span.record("hybridge.alert", kind.name());
+            fields.push(("hybridge.alert", kind.name().into()));
         }
         _ => {}
     }
-    Some(span)
+    Some(ActionSpan {
+        event: Span::current(),
+        name: action_name(action),
+        fields,
+        messages,
+        context: LaterContext::default(),
+    })
 }
 
 // A name stays out, so only a fetch about a UUID names the player.

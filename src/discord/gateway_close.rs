@@ -1,6 +1,6 @@
 use twilight_model::gateway::{CloseCode, CloseFrame};
 
-// The intent switches must match the Discord bot steps of the README.
+// The intent switches must match the Discord bot steps of docs/setup.md.
 pub(super) fn fatal_close(frame: Option<&CloseFrame<'_>>) -> String {
     let Some(frame) = frame else {
         return "the Discord gateway closed for good".to_owned();

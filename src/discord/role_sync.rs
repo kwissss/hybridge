@@ -8,7 +8,7 @@ use crate::bridge::{
 use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
-use tracing::{Instrument, info};
+use tracing::Instrument;
 use twilight_http::Client;
 use twilight_http::api_error::{ApiError, GeneralApiError};
 use twilight_http::error::{Error, ErrorType};
@@ -115,7 +115,11 @@ impl RoleSyncer {
                 // Discord refuses to rename the server owner and a member whose highest role is
                 // above the bot's.
                 Err(err) if status(&err) == Some(403) => {
-                    info!(error = %err, "Discord refuses to rename a member, so nickname sync skips them");
+                    telemetry::log_error!(
+                        info,
+                        err,
+                        "Discord refuses to rename a member, so nickname sync skips them"
+                    );
                     renamed = NicknameResult::Refused;
                 }
                 Err(err) if not_on_server(&err) => return SyncOutcome::NotOnServer,
@@ -321,7 +325,8 @@ pub fn spawn(
     let (jobs, mut queue) = mpsc::channel::<Traced<RoleJob>>(ROLE_QUEUE);
     let syncer = Arc::new(RoleSyncer::new(client));
     let worker = tokio::spawn(async move {
-        while let Some(Traced { job, span }) = queue.recv().await {
+        while let Some(queued) = queue.recv().await {
+            let (job, span) = queued.start(crate::instruments::Queue::RoleSync);
             let failed = job.failed();
             let syncer = syncer.clone();
             let run = async move { run(&syncer, job).await }.instrument(span.clone());

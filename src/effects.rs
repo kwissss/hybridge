@@ -20,6 +20,7 @@ use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
 use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
 
+mod apply;
 mod edits;
 mod posts;
 mod queue;
@@ -62,12 +63,12 @@ impl Effects {
         );
     }
 
-    pub async fn apply(&self, action: Action) {
+    async fn run(&self, action: Action, queued: bool) {
         match action {
             Action::PanelRespond {
                 interaction,
                 response: PanelResponse::Update(panel),
-            } if self.edits_pending() => {
+            } if queued => {
                 let panel_poster = self.panel_poster.clone();
                 let edited = interaction.clone();
                 self.update(interaction, async move {
@@ -425,7 +426,7 @@ impl Effects {
             Action::Respond {
                 interaction,
                 response: Response::UpdateCard(card),
-            } if self.edits_pending() => {
+            } if queued => {
                 let (poster, edited) = (self.poster.clone(), interaction.clone());
                 self.update(interaction, async move {
                     poster.edit_response(&edited, &card).await

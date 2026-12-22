@@ -10,7 +10,7 @@ use crate::bridge::{Card, RelayedLines};
 use crate::discord::post::Poster;
 use crate::heads::Head;
 use crate::instruments::Queue;
-use crate::telemetry;
+use crate::telemetry::{self, Traced};
 
 impl Effects {
     // Discord needs an interaction reply within 3 seconds, so the core loop never waits for
@@ -21,7 +21,8 @@ impl Effects {
             let _ = tokio::spawn(job.in_current_span()).await;
             return;
         }
-        if let Err(TrySendError::Full(_)) = self.posts.try_send(Box::pin(job.in_current_span())) {
+        let job = Traced::current(job).run(Queue::Posts);
+        if let Err(TrySendError::Full(_)) = self.posts.try_send(Box::pin(job)) {
             telemetry::warn_failed!("the queue of Discord posts is full", "a post is lost");
             self.instruments.dropped(Queue::Posts);
         }

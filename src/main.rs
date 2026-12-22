@@ -394,10 +394,8 @@ async fn run_core(
         if let Some(span) = traces.event(name, fields, actions.len(), cause, &note, now) {
             async {
                 for action in actions {
-                    match traces.action(&action, &note, now) {
-                        Some(span) => effects.apply(action).instrument(span).await,
-                        None => effects.apply(action).await,
-                    }
+                    let span = traces.action(&action, &note, now);
+                    effects.apply(action, span).await;
                 }
             }
             .instrument(span)

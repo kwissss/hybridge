@@ -4,12 +4,12 @@ use std::io::ErrorKind;
 use crate::bridge::all_commands;
 use crate::config::resolve;
 
-const README: &str = include_str!("../../../README.md");
+const COMMANDS: &str = include_str!("../../../docs/commands.md");
+const CONFIGURATION: &str = include_str!("../../../docs/configuration.md");
 
-fn table_rows(first_heading: &str) -> Vec<&'static str> {
+fn table_rows(page: &'static str, first_heading: &str) -> Vec<&'static str> {
     let heading = format!("| {first_heading} ");
-    README
-        .lines()
+    page.lines()
         .skip_while(|line| !line.starts_with(&heading))
         .skip(2)
         .take_while(|line| line.starts_with('|'))
@@ -17,8 +17,8 @@ fn table_rows(first_heading: &str) -> Vec<&'static str> {
 }
 
 #[test]
-fn the_readme_lists_exactly_the_commands_that_exist() {
-    let listed: BTreeSet<&str> = table_rows("Command")
+fn the_docs_list_exactly_the_commands_that_exist() {
+    let listed: BTreeSet<&str> = table_rows(COMMANDS, "Command")
         .into_iter()
         .filter_map(|row| row.split(" | ").next())
         .flat_map(|cell| cell.split('`').skip(1).step_by(2))
@@ -32,8 +32,8 @@ fn the_readme_lists_exactly_the_commands_that_exist() {
 }
 
 #[test]
-fn the_readme_lists_exactly_the_settings_that_exist_with_their_variables() {
-    let listed: BTreeSet<(String, String)> = table_rows("Setting")
+fn the_docs_list_exactly_the_settings_that_exist_with_their_variables() {
+    let listed: BTreeSet<(String, String)> = table_rows(CONFIGURATION, "Setting")
         .into_iter()
         .filter_map(|row| {
             let mut names = row.split('`').skip(1).step_by(2);
@@ -46,7 +46,7 @@ fn the_readme_lists_exactly_the_settings_that_exist_with_their_variables() {
         .rows()
         .into_iter()
         .map(|(name, _, _)| name)
-        // The README has these in a table of their own, by their variables.
+        // docs/operations.md has these in a table of their own, by their variables.
         .filter(|name| !name.starts_with("otel."))
         .map(|name| {
             let variable = name.replace('.', "__").to_uppercase();

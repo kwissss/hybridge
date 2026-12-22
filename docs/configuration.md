@@ -1,0 +1,99 @@
+# Configuration
+
+Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Admins, and members with Manage Server, set everything else with `/config` on Discord.
+
+An environment variable can set each setting too. It then locks that setting in `/config`. To read a value from a file, add `_FILE` to the name of the variable, for example `HYBRIDGE__DISCORD__TOKEN_FILE`. If a variable is wrong, Hybridge logs all the errors and does not start.
+
+## Settings
+
+| Setting                         | Variable                                   | Default                                                                               |
+| ------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------- |
+| `discord.token`                 | `HYBRIDGE__DISCORD__TOKEN`                 | required                                                                              |
+| `discord.server`                | `HYBRIDGE__DISCORD__SERVER`                | none, the server where `/config` first opens                                          |
+| `discord.guild_channel`         | `HYBRIDGE__DISCORD__GUILD_CHANNEL`         | none                                                                                  |
+| `discord.officer_channel`       | `HYBRIDGE__DISCORD__OFFICER_CHANNEL`       | none                                                                                  |
+| `discord.log_channel`           | `HYBRIDGE__DISCORD__LOG_CHANNEL`           | none                                                                                  |
+| `discord.officer_roles`         | `HYBRIDGE__DISCORD__OFFICER_ROLES`         | none                                                                                  |
+| `discord.admin_roles`           | `HYBRIDGE__DISCORD__ADMIN_ROLES`           | none                                                                                  |
+| `discord.verified_role`         | `HYBRIDGE__DISCORD__VERIFIED_ROLE`         | none                                                                                  |
+| `discord.guild_member_roles`    | `HYBRIDGE__DISCORD__GUILD_MEMBER_ROLES`    | none, as `123,456`                                                                    |
+| `discord.join_roles`            | `HYBRIDGE__DISCORD__JOIN_ROLES`            | none, as `123,456`                                                                    |
+| `discord.rank_roles`            | `HYBRIDGE__DISCORD__RANK_ROLES`            | none, as `Officer=123,Member=456`                                                     |
+| `discord.sync_nicknames`        | `HYBRIDGE__DISCORD__SYNC_NICKNAMES`        | `false`                                                                               |
+| `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, as `123,456`                                                                    |
+| `discord.auto_link`             | `HYBRIDGE__DISCORD__AUTO_LINK`             | `true`                                                                                |
+| `relay.chat_look`               | `HYBRIDGE__RELAY__CHAT_LOOK`               | `card`, `embed`, or `player`                                                          |
+| `relay.card_head`               | `HYBRIDGE__RELAY__CARD_HEAD`               | `small`, `large`, or `off`                                                            |
+| `relay.embed_head`              | `HYBRIDGE__RELAY__EMBED_HEAD`              | `true`                                                                                |
+| `relay.player_post`             | `HYBRIDGE__RELAY__PLAYER_POST`             | `text` or `card`                                                                      |
+| `relay.chat_time`               | `HYBRIDGE__RELAY__CHAT_TIME`               | `false`                                                                               |
+| `relay.hypixel_rank`            | `HYBRIDGE__RELAY__HYPIXEL_RANK`            | `false`                                                                               |
+| `relay.guild_rank`              | `HYBRIDGE__RELAY__GUILD_RANK`              | `true`                                                                                |
+| `relay.chat_color`              | `HYBRIDGE__RELAY__CHAT_COLOR`              | `rank`, `plus`, `guild_rank`, or `none`                                               |
+| `relay.link_encoder`            | `HYBRIDGE__RELAY__LINK_ENCODER`            | `pridge` or `none`                                                                    |
+| `relay.filtered_words`          | `HYBRIDGE__RELAY__FILTERED_WORDS`          | none, as `word,two words`                                                             |
+| `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `grouped`, `latest`, `on`, or `off`                                                   |
+| `guild_notifications.channel`   | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL`   | the guild channel                                                                     |
+| `joining.auto_accept`           | `HYBRIDGE__JOINING__AUTO_ACCEPT`           | `false`                                                                               |
+| `joining.min_level`             | `HYBRIDGE__JOINING__MIN_LEVEL`             | `0`                                                                                   |
+| `joining.waitlist_channel`      | `HYBRIDGE__JOINING__WAITLIST_CHANNEL`      | none                                                                                  |
+| `inactivity.max_duration`       | `HYBRIDGE__INACTIVITY__MAX_DURATION`       | `30d`, as `2 weeks` or `14d`                                                          |
+| `joining.welcome`               | `HYBRIDGE__JOINING__WELCOME`               | `false`                                                                               |
+| `joining.welcome_template`      | `HYBRIDGE__JOINING__WELCOME_TEMPLATE`      | `Welcome to the guild, {player}!`                                                     |
+| `limits.kicks`                  | `HYBRIDGE__LIMITS__KICKS`                  | `10` a day, or `off`                                                                  |
+| `limits.mutes`                  | `HYBRIDGE__LIMITS__MUTES`                  | `20` a day, or `off`                                                                  |
+| `limits.bans`                   | `HYBRIDGE__LIMITS__BANS`                   | `5` a day, or `off`                                                                   |
+| `approval.kick`                 | `HYBRIDGE__APPROVAL__KICK`                 | `false`                                                                               |
+| `approval.ban`                  | `HYBRIDGE__APPROVAL__BAN`                  | `false`                                                                               |
+| `approval.demote`               | `HYBRIDGE__APPROVAL__DEMOTE`               | `false`                                                                               |
+| `purge.last_seen_days`          | `HYBRIDGE__PURGE__LAST_SEEN_DAYS`          | `off`, or a number of days                                                            |
+| `purge.min_experience`          | `HYBRIDGE__PURGE__MIN_EXPERIENCE`          | `off`, or a number                                                                    |
+| `purge.new_member_days`         | `HYBRIDGE__PURGE__NEW_MEMBER_DAYS`         | `off`, or a number of days                                                            |
+| `purge.protected_ranks`         | `HYBRIDGE__PURGE__PROTECTED_RANKS`         | none, as `Guild Master,Officer`                                                       |
+| `auto_ranks.enabled`            | `HYBRIDGE__AUTO_RANKS__ENABLED`            | `false`                                                                               |
+| `hypixel_news.status`           | `HYBRIDGE__HYPIXEL_NEWS__STATUS`           | `true`                                                                                |
+| `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true`                                                                                |
+| `hypixel_news.new_mayor`        | `HYBRIDGE__HYPIXEL_NEWS__NEW_MAYOR`        | `false`                                                                               |
+| `hypixel_news.election_opens`   | `HYBRIDGE__HYPIXEL_NEWS__ELECTION_OPENS`   | `false`                                                                               |
+| `hypixel_news.fishing_festival` | `HYBRIDGE__HYPIXEL_NEWS__FISHING_FESTIVAL` | `false`                                                                               |
+| `hypixel_news.spooky_festival`  | `HYBRIDGE__HYPIXEL_NEWS__SPOOKY_FESTIVAL`  | `false`                                                                               |
+| `hypixel_news.season_of_jerry`  | `HYBRIDGE__HYPIXEL_NEWS__SEASON_OF_JERRY`  | `false`                                                                               |
+| `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none                                                                                  |
+| `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
+| `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                |
+| `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |
+| `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
+| `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                            |
+
+The setting `guild_notifications.logins` decides how Discord shows logins and logouts:
+
+- `grouped` gathers them in one post.
+- `latest` posts each one, and deletes the member's previous one from the last hour.
+- `on` posts each one and keeps them all.
+- `off` posts none.
+
+With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod/pridge) mod joins the parts of a long Discord message in the game again.
+
+The setting `hypixel_news.fishing_festival` announces only the regular festival of Marina's perk, and not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
+
+## The Discord server of the bridge
+
+The server where `/config` first opens becomes the bridge's server. Hybridge refuses `/config`, slash commands, and buttons from any other server.
+
+### Move to another server
+
+1. On the Bridge page of `/config`, press Move to another server, and then press Move.
+2. Run `/config` in the new server.
+
+Hybridge forgets the old server as soon as you press Move. It also clears what belongs to that server: the channels and roles that `/config` set, the role permissions, and the sign-up message of the waitlist. The old sign-up message then shows that the waitlist is closed.
+
+The button is missing if a variable decides the server:
+
+- With `HYBRIDGE__DISCORD__GUILD_CHANNEL`, the bridge stays on the server of that channel.
+- With `HYBRIDGE__DISCORD__SERVER`, the bridge stays on the server with that ID, and no other server can take over.
+
+### When the bot is removed
+
+If the bot is removed from the bridge's server, Hybridge keeps the settings and does nothing on Discord until the bot is back. Invite the bot to the same server again, and everything works as before. An outage of the Discord server does not count as a removal.
+
+While the bot is not in the bridge's server, the first `/config` in another server moves the bridge there and clears the same settings as a move, unless `HYBRIDGE__DISCORD__SERVER` names the server.

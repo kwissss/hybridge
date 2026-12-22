@@ -95,18 +95,23 @@ where
 
 #[cfg(test)]
 mod tests {
+    use std::error::Error;
+    use std::fmt;
     use std::io::{Read, pipe};
     use std::sync::Arc;
 
+    use azalea::auth::RefreshMicrosoftAuthTokenError;
     use opentelemetry::Context;
     use opentelemetry::trace::TracerProvider;
     use opentelemetry_sdk::trace::{Sampler, SpanData};
     use serde_json::Value;
     use tracing::{info, info_span};
     use tracing_subscriber::EnvFilter;
+    use twilight_gateway::error::ReceiveMessageErrorType;
 
-    use crate::telemetry::test_spans::{event_with_an_action, exporter, finished};
-    use crate::telemetry::{HttpRequest, subscriber};
+    use crate::microsoft_login::parse_token_cache;
+    use crate::telemetry::test_spans::{event_with_an_action, exporter, finished, in_an_action};
+    use crate::telemetry::{HttpRequest, StatusText, subscriber, warn_failed};
 
     // The JSON lines on stdout and the exported spans of the work.
     fn logged(sampler: Option<Sampler>, work: impl FnOnce()) -> (Vec<Value>, Vec<SpanData>) {
@@ -232,5 +237,105 @@ mod tests {
             ]
         );
         assert!(!format!("{lines:?}").contains("TOKEN"), "{lines:?}");
+    }
+
+    // The error and the IDs of each line that a failure of the action logs.
+    fn failure_lines(fail: impl FnOnce()) -> Vec<(String, bool)> {
+        let (lines, spans) = logged(Some(Sampler::AlwaysOn), || in_an_action(fail));
+        let context = &spans[0].span_context;
+        let ids = (
+            context.trace_id().to_string(),
+            context.span_id().to_string(),
+        );
+        lines
+            .iter()
+            .map(|line| {
+                assert_eq!(line["fields"]["message"], "cannot do it", "{line}");
+                assert_eq!(line["level"], "WARN", "{line}");
+                let own = (line["trace_id"].as_str(), line["span_id"].as_str());
+                (
+                    line["fields"]["error"].as_str().expect("an error").into(),
+                    own == (Some(&*ids.0), Some(&*ids.1)),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_full_text_of_an_error_is_on_stdout_with_the_ids_of_its_trace() {
+        let err: Box<dyn Error + Send + Sync> = "meet me at the hub".into();
+        assert_eq!(
+            failure_lines(|| warn_failed!(err, "cannot do it")),
+            [
+                (
+                    "another error, whose full text only the logs on stdout hold".into(),
+                    true
+                ),
+                ("meet me at the hub".into(), true),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_error_whose_full_text_says_no_more_logs_one_line() {
+        assert_eq!(
+            failure_lines(|| warn_failed!("the queue is full", "cannot do it")),
+            [("the queue is full".into(), true)]
+        );
+    }
+
+    // The Display of twilight's gateway error, which only twilight can make.
+    struct Unreadable(ReceiveMessageErrorType);
+
+    impl fmt::Display for Unreadable {
+        fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            write!(f, "gateway event could not be deserialized: {:?}", self.0)
+        }
+    }
+
+    impl StatusText for Unreadable {
+        fn status_text(&self) -> String {
+            self.0.status_text()
+        }
+
+        fn quotes_a_secret(&self) -> bool {
+            self.0.quotes_a_secret()
+        }
+    }
+
+    // The event can hold the token of an interaction, or a message of a private channel.
+    #[test]
+    fn an_unreadable_gateway_event_is_not_on_stdout() {
+        let event = r#"{"t":"INTERACTION_CREATE","d":{"token":"SECRET"}}"#.into();
+        let err = Unreadable(ReceiveMessageErrorType::Deserializing { event });
+        assert_eq!(
+            failure_lines(|| warn_failed!(err, "cannot do it")),
+            [("a gateway event is not the expected JSON".into(), true)]
+        );
+    }
+
+    #[test]
+    fn an_unreadable_answer_to_a_token_refresh_is_not_on_stdout() {
+        let unreadable = serde_json::from_str::<u8>(r#""EwB4SECRET""#).expect_err("a string");
+        let err = RefreshMicrosoftAuthTokenError::Json(unreadable);
+        assert_eq!(
+            failure_lines(|| warn_failed!(err, "cannot do it")),
+            [("the answer is not the expected JSON".into(), true)]
+        );
+    }
+
+    // An admin needs only to know that the stored token is unreadable, so stdout is no exception.
+    #[test]
+    fn an_unreadable_microsoft_token_is_on_no_output() {
+        let stored = r#"{"expires_at":1,"data":"EwB4SECRET"}"#;
+        let (lines, spans) = logged(Some(Sampler::AlwaysOn), || {
+            in_an_action(|| assert!(parse_token_cache(stored).is_none()));
+        });
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        let message = &lines[0]["fields"]["message"];
+        assert_eq!(message, "ignoring an unreadable Microsoft token");
+        for output in [format!("{lines:?}"), format!("{spans:?}")] {
+            assert!(!output.contains("EwB4SECRET"), "{output}");
+        }
     }
 }

@@ -33,7 +33,7 @@ impl Poster {
             return true;
         };
         telemetry::warn_failed!(err, shown, "cannot set the slash commands");
-        failure(&err) == Failure::Refused
+        failure(err.kind()) == Failure::Refused
     }
 }
 

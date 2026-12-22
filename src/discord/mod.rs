@@ -39,7 +39,7 @@ use crate::bridge::{
     MentionNames, MessageRef, PostedEmbed, Press, PressKind, Reply, Side, SlashCommand,
 };
 use crate::instruments::{Instruments, Queue};
-use crate::telemetry::Linked;
+use crate::telemetry::{self, Linked};
 use application::Application;
 use slash_commands::{arguments, focused};
 
@@ -179,7 +179,7 @@ pub async fn run_gateway(
             }
             Ok(_) => continue,
             Err(err) => {
-                warn!(error = %err, "Discord gateway error");
+                telemetry::log_error!(warn, err, "Discord gateway error");
                 continue;
             }
         };

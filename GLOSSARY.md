@@ -2,7 +2,7 @@
 
 Hybridge relays chat between one Hypixel guild and one Discord server, so that members on either side can talk to each other.
 
-An entry says what a term means and which words to avoid, in one to three sentences. How a feature behaves is in `docs/standards/`, the README, and the comments and tests of its module.
+An entry says what a term means and which words to avoid, in one to three sentences. How a feature behaves is in `docs/`, and in the comments and tests of its module.
 
 ## Sides
 
