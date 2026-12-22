@@ -53,12 +53,12 @@ fn name_change_notice() -> Action {
 
 fn new_nickname() -> Action {
     Action::SyncRoles {
-        channel: Some(GUILD_CHANNEL),
+        server: Some(SERVER),
         member: member(),
         add: Vec::new(),
         remove: Vec::new(),
         nickname: Some("Steve".into()),
-        roles_out_of_reach: Vec::new(),
+        roles_keeping_name: Vec::new(),
         in_run: false,
         reason: "Steve is Member in the guild".into(),
     }
@@ -286,12 +286,12 @@ fn core_with_synced_roles() -> (Core, Instant) {
 
 fn steve_is_member() -> Action {
     Action::SyncRoles {
-        channel: Some(GUILD_CHANNEL),
+        server: Some(SERVER),
         member: member(),
         add: vec![GUILD_MEMBER, MEMBER_RANK],
         remove: Vec::new(),
         nickname: Some("Steve".into()),
-        roles_out_of_reach: Vec::new(),
+        roles_keeping_name: Vec::new(),
         in_run: false,
         reason: "Steve is Member in the guild".into(),
     }
@@ -460,12 +460,12 @@ fn a_linked_member_who_left_loses_the_roles_however_the_wait_for_a_listed_name_e
             };
         }
         let removal = Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: member(),
             add: Vec::new(),
             remove: vec![GUILD_MEMBER, MEMBER_RANK],
             nickname: Some(name.into()),
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason: format!("{name} isn't in the guild"),
         };

@@ -233,12 +233,12 @@ fn a_waiting_removal_of_an_unlinked_member_waits_for_manage_roles() {
     assert_eq!(
         granted[0],
         Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
             remove: roles,
             nickname: None,
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
         }

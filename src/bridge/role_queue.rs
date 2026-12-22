@@ -92,12 +92,12 @@ impl RoleQueue {
     fn wait(&mut self, job: Action) {
         match job {
             Action::SyncRoles {
-                channel,
+                server,
                 member,
                 add,
                 remove,
                 nickname,
-                roles_out_of_reach,
+                roles_keeping_name,
                 in_run,
                 reason,
             } => {
@@ -107,12 +107,12 @@ impl RoleQueue {
                         add,
                         remove,
                         nickname,
-                        roles_out_of_reach,
+                        roles_keeping_name,
                         in_run,
                         reason,
                         ..
                     } if *waiting_member == member => {
-                        Some((add, remove, nickname, roles_out_of_reach, in_run, reason))
+                        Some((add, remove, nickname, roles_keeping_name, in_run, reason))
                     }
                     _ => None,
                 });
@@ -120,18 +120,18 @@ impl RoleQueue {
                     earlier_add,
                     earlier_remove,
                     earlier_nickname,
-                    earlier_roles_out_of_reach,
+                    earlier_roles_keeping_name,
                     earlier_in_run,
                     earlier_reason,
                 )) = earlier
                 else {
                     self.waiting.push_back(Action::SyncRoles {
-                        channel,
+                        server,
                         member,
                         add,
                         remove,
                         nickname,
-                        roles_out_of_reach,
+                        roles_keeping_name,
                         in_run,
                         reason,
                     });
@@ -148,7 +148,7 @@ impl RoleQueue {
                 }
                 if nickname.is_some() {
                     *earlier_nickname = nickname;
-                    *earlier_roles_out_of_reach = roles_out_of_reach;
+                    *earlier_roles_keeping_name = roles_keeping_name;
                 }
                 *earlier_in_run |= in_run;
                 sync_reasons::join(earlier_reason, reason);

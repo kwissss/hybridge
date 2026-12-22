@@ -490,13 +490,21 @@ fn in_run(mut action: Action) -> Action {
     action
 }
 
+// A role sync that leaves before the core knows the bridge's server.
+fn without_server(mut action: Action) -> Action {
+    if let Action::SyncRoles { server, .. } = &mut action {
+        *server = None;
+    }
+    action
+}
+
 // A role sync whose rename does not go to a member with one of these roles.
 fn keeping_name(mut action: Action, roles: &[u64]) -> Action {
     if let Action::SyncRoles {
-        roles_out_of_reach, ..
+        roles_keeping_name, ..
     } = &mut action
     {
-        *roles_out_of_reach = (roles.iter())
+        *roles_keeping_name = (roles.iter())
             .map(|&role| NonZeroU64::new(role).unwrap())
             .collect();
     }

@@ -419,12 +419,12 @@ fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
     let actions = core.handle(panel_press("set:discord.verified_role", &["32"], "b1"), now);
     assert!(
         actions.contains(&Action::SyncRoles {
-            channel: Some(GUILD_CHANNEL),
+            server: Some(SERVER),
             member: NonZeroU64::new(8).unwrap(),
             add: vec![NonZeroU64::new(32).unwrap()],
             remove: vec![old],
             nickname: None,
-            roles_out_of_reach: Vec::new(),
+            roles_keeping_name: Vec::new(),
             in_run: true,
             reason: "Linked to 8667ba71b85a4004af54457a9734eed7 in Minecraft".into(),
         }),
