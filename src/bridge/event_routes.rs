@@ -134,7 +134,7 @@ impl Core {
                 outcome,
             } => self.role_sync_answered(member, in_run, &outcome),
             Event::RoleJobDone => {
-                self.role_job_done();
+                self.role_queue.job_done();
                 vec![]
             }
             Event::Nicknames(read) => {

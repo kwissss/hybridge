@@ -40,23 +40,19 @@ impl Core {
     // takes no place in the queue.
     fn released_role_jobs(&mut self) -> Vec<Action> {
         let mut released = Vec::new();
-        let (mut kept, mut forgot) = (false, false);
+        let mut kept = false;
         while let Some(job) = self.role_queue.next_waiting() {
             kept |= self.keep_removals(&job);
-            forgot |= self.forget_lost_join_roles(&job);
             if self.server_left() {
                 continue;
             }
             if let Some(job) = self.within_reach(vec![job]).pop() {
-                self.role_queue.job_sent();
+                self.role_queue.job_sent(&job);
                 released.push(job);
             }
         }
         if kept {
             released.push(self.save_waiting_removals());
-        }
-        if forgot {
-            released.push(self.save_given_join_roles());
         }
         self.role_queue.forget_sent_unlinks();
         released

@@ -338,7 +338,7 @@ fn a_join_role_that_a_waiting_sync_could_not_give_goes_with_a_later_sync() {
         .flat_map(|_| core.handle(Event::RoleJobDone, now))
         .filter(|action| matches!(action, Action::Save(Part::GivenJoinRoles(_))))
         .collect();
-    assert_eq!(saved, [Action::Save(Part::GivenJoinRoles(Vec::new()))]);
+    assert_eq!(saved, []);
     // The queue has room again for the syncs that follow.
     released(&mut core, QUEUE, now);
     core.handle(manage_roles(true), now);

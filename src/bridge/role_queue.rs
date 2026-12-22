@@ -1,52 +1,75 @@
 use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 
-use super::disabled::Feature;
-use super::{Action, Core, PlayerUuid, sync_reasons};
+use super::{Action, PlayerUuid, sync_reasons};
 
 // The role sync queue between the core and the role worker holds this many jobs. The core sends
 // no more than fit, so it never waits for the queue, and Discord's rate limits, which hold up the
 // role worker, hold up no chat line.
 pub const ROLE_QUEUE: usize = 256;
 
-// The role jobs that wait in the core for room in the role sync queue, oldest first, and how
-// many jobs the queue holds or runs. A member has at most one waiting sync, and at
+// The role jobs that wait in the core for room in the role sync queue, oldest first, and the
+// jobs that the queue holds or runs. A member has at most one waiting sync, and at
 // most one read of the nicknames waits, so the jobs that wait stay bounded by the links.
 #[derive(Default)]
 pub(super) struct RoleQueue {
     waiting: VecDeque<Action>,
-    queued: usize,
+    // The role worker runs them in this order. None for a read, and for a sync that Discord
+    // answered.
+    sent: VecDeque<Option<SentSync>>,
     // The player of the removed link of each member whose roles leave after an unlink, while the
     // member's sync waits here.
     pub(super) unlinked: HashMap<NonZeroU64, PlayerUuid>,
 }
 
-impl Core {
-    pub(super) fn role_job_done(&mut self) {
-        self.role_queue.queued = self.role_queue.queued.saturating_sub(1);
-    }
+pub(super) struct SentSync {
+    member: NonZeroU64,
+    add: Vec<NonZeroU64>,
+    pub(super) remove: Vec<NonZeroU64>,
+}
 
-    // A join role counts as given once its sync is made, and it is given only once. So one that
-    // the bot can no longer give stops counting, and the next sync that can give it does.
-    pub(super) fn forget_lost_join_roles(&mut self, job: &Action) -> bool {
-        let Action::SyncRoles { member, add, .. } = job else {
-            return false;
-        };
-        let Some(uuid) = self.links.of_discord(*member).map(|link| link.uuid) else {
-            return false;
-        };
-        let (roles, reach) = (self.can_run(Feature::RoleSync), self.bot_reach());
-        let lost: Vec<NonZeroU64> = (add.iter().copied())
-            .filter(|&role| !roles || !reach.can_change(role))
-            .collect();
-        let given = &mut self.role_sync.given;
-        let before = given.len();
-        given.retain(|(owner, role)| *owner != uuid || !lost.contains(role));
-        given.len() != before
-    }
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Pending {
+    Give,
+    Take,
 }
 
 impl RoleQueue {
+    pub(super) fn job_done(&mut self) {
+        self.sent.pop_front();
+    }
+
+    // The sync that Discord answered for the member.
+    pub(super) fn answered(&mut self, member: NonZeroU64) -> Option<SentSync> {
+        (self.sent.iter_mut())
+            .find(|sync| sync.as_ref().is_some_and(|sync| sync.member == member))
+            .and_then(Option::take)
+    }
+
+    // What the last sync without an answer does to this role of the member.
+    pub(super) fn pending(&self, member: NonZeroU64, role: NonZeroU64) -> Option<Pending> {
+        let sent = (self.sent.iter().flatten()).map(|sync| (sync.member, &sync.add, &sync.remove));
+        let waiting = self.waiting.iter().filter_map(|job| match job {
+            Action::SyncRoles {
+                member,
+                add,
+                remove,
+                ..
+            } => Some((*member, add, remove)),
+            _ => None,
+        });
+        (sent.chain(waiting))
+            .filter(|(of, ..)| *of == member)
+            .filter_map(|(_, add, remove)| {
+                if add.contains(&role) {
+                    Some(Pending::Give)
+                } else {
+                    remove.contains(&role).then_some(Pending::Take)
+                }
+            })
+            .next_back()
+    }
+
     // A role job keeps its place among the actions while the queue has room and no job waits
     // before it. The other role jobs wait.
     pub(super) fn admit(&mut self, actions: Vec<Action>) -> Vec<Action> {
@@ -54,8 +77,8 @@ impl RoleQueue {
         for action in actions {
             if !is_role_job(&action) {
                 out.push(action);
-            } else if self.waiting.is_empty() && self.queued < ROLE_QUEUE {
-                self.queued += 1;
+            } else if self.waiting.is_empty() && self.sent.len() < ROLE_QUEUE {
+                self.job_sent(&action);
                 out.push(action);
             } else {
                 self.wait(action);
@@ -67,13 +90,25 @@ impl RoleQueue {
     // The oldest waiting job while the queue has room. The job takes its place in the queue only
     // with `job_sent`, because the check of the bot's reach can leave nothing of it.
     pub(super) fn next_waiting(&mut self) -> Option<Action> {
-        (self.queued < ROLE_QUEUE)
+        (self.sent.len() < ROLE_QUEUE)
             .then(|| self.waiting.pop_front())
             .flatten()
     }
 
-    pub(super) fn job_sent(&mut self) {
-        self.queued += 1;
+    pub(super) fn job_sent(&mut self, job: &Action) {
+        self.sent.push_back(match job {
+            Action::SyncRoles {
+                member,
+                add,
+                remove,
+                ..
+            } => Some(SentSync {
+                member: *member,
+                add: add.clone(),
+                remove: remove.clone(),
+            }),
+            _ => None,
+        });
     }
 
     pub(super) fn forget_sent_unlinks(&mut self) {

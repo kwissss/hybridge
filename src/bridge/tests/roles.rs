@@ -302,7 +302,7 @@ fn a_refused_member_list_keeps_the_old_one_and_tries_again() {
 }
 
 // The read 6 hours after the first list goes out. The time returned is when Hypixel answers.
-fn second_read_sent(core: &mut Core, now: Instant) -> Instant {
+pub(super) fn second_read_sent(core: &mut Core, now: Instant) -> Instant {
     guild_info_sent(core, now);
     let due = now + Duration::from_secs(6 * 3600 - 3);
     let mut sent = sends(core.handle(Event::Tick, due));

@@ -138,6 +138,7 @@ pub(crate) mod render_samples;
 pub(crate) use guild_experience::{day, saved_days};
 mod restarts;
 mod returning_players;
+mod role_answers;
 mod role_queue;
 mod roles;
 mod server_commands;
