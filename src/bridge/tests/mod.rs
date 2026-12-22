@@ -101,6 +101,7 @@ mod motd_saves;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
+mod new_member_ranks;
 mod nickname_previews;
 mod nicknames;
 mod offer_endings;

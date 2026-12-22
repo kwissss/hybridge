@@ -183,3 +183,22 @@ fn a_ladder_rank_not_below_the_bridge_account_gets_no_promotion_and_shows_a_prob
     ));
     assert!(page.contains(&format!("> {problem}")), "{page}");
 }
+
+// The bridge account is Staff, so it reaches Elite and not Staff.
+#[test]
+fn the_automatic_ranks_page_is_yellow_while_its_ladder_has_a_rank_out_of_reach() {
+    let elite = vec![
+        rule("Member", None, None, None),
+        rule("Elite", Some(50_000), None, None),
+    ];
+    let staff = [elite.clone(), vec![rule("Staff", Some(80_000), None, None)]].concat();
+    let color = |core: &mut Core, control: &str, now| {
+        panel_of(&core.handle(panel_press(control, &[], "b1"), now)).color
+    };
+    let (mut core, now, _) = opened_with((settings(), members(elite)), guild_list(true));
+    assert_eq!(color(&mut core, "area:auto_ranks", now), BLURPLE);
+    let (mut core, now, _) = opened_with((settings(), members(staff)), guild_list(true));
+    assert_eq!(color(&mut core, "area:auto_ranks", now), YELLOW);
+    // The draft drops Staff while the saved rules keep it.
+    assert_eq!(color(&mut core, "auto_ranks:choose:Staff", now), BLURPLE);
+}

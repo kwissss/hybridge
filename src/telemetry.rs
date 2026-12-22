@@ -1,3 +1,4 @@
+use std::io;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -5,7 +6,7 @@ use axum::Router;
 use axum::http::header;
 use axum::routing::get;
 use opentelemetry::metrics::{Counter, Gauge, Histogram, Meter};
-use opentelemetry::trace::{SpanContext, Status, TraceContextExt, TracerProvider};
+use opentelemetry::trace::{SpanContext, TraceContextExt, TracerProvider};
 use opentelemetry::{KeyValue, global};
 use opentelemetry_appender_tracing::layer::OpenTelemetryTracingBridge;
 use opentelemetry_otlp::{LogExporter, MetricExporter, SpanExporter};
@@ -20,12 +21,22 @@ use tracing::field::Empty;
 use tracing::{Metadata, Span, Subscriber, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use tracing_subscriber::filter::filter_fn;
+use tracing_subscriber::fmt::MakeWriter;
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::config::Otlp;
+
+mod failure;
+mod json_logs;
+mod root_end;
+#[cfg(test)]
+pub(crate) mod test_spans;
+
+pub(crate) use failure::{failed, warn_failed};
+use root_end::RootEnd;
 
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
 pub(crate) const SECONDS: [f64; 14] = [
@@ -77,22 +88,27 @@ pub struct Telemetry {
 
 // JSON logs on stdout only, for the time before the configuration says where else to export.
 pub fn stdout() -> impl Subscriber + Send + Sync {
+    subscriber(filter(), io::stdout, None, None)
+}
+
+fn subscriber<W: for<'a> MakeWriter<'a> + Send + Sync + 'static>(
+    filter: EnvFilter,
+    stdout: W,
+    tracer: Option<SdkTracer>,
+    logger: Option<&SdkLoggerProvider>,
+) -> impl Subscriber + Send + Sync {
     tracing_subscriber::registry()
-        .with(filter())
+        .with(filter)
         .with(filter_fn(not_the_rate_limiter))
-        .with(json())
+        .with(json_logs::layer(stdout).with_filter(filter_fn(not_twilight_span)))
+        .with(tracer.map(traces))
+        .with(logger.map(logs))
 }
 
 // At info the SDK only says that the log bridge has no logger name, which the bridge chooses.
 fn filter() -> EnvFilter {
     EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new("info,opentelemetry_sdk=warn"))
-}
-
-fn json<S: Subscriber + for<'a> LookupSpan<'a>>() -> impl Layer<S> {
-    tracing_subscriber::fmt::layer()
-        .json()
-        .with_filter(filter_fn(not_twilight_span))
 }
 
 // twilight's rate limiter logs the raw request path, which holds the webhook or interaction token,
@@ -129,9 +145,16 @@ fn not_a_login_secret(metadata: &Metadata) -> bool {
     !metadata.target().starts_with("azalea_auth") && metadata.target() != LOGIN_CODE
 }
 
+// The default attributes say little: the code location and the target are those of the helper that
+// makes the span, and the thread is any worker of tokio.
 fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Layer<S> {
     tracing_opentelemetry::layer()
         .with_tracer(tracer)
+        .with_location(false)
+        .with_threads(false)
+        .with_target(false)
+        .with_tracked_inactivity(false)
+        .and_then(RootEnd)
         .with_filter(filter_fn(|metadata| {
             not_the_exporter(metadata)
                 && own_span_or_event(metadata)
@@ -189,19 +212,10 @@ impl Telemetry {
             let exporter = MetricExporter::builder().with_http().build()?;
             meter = meter.with_reader(PeriodicReader::builder(exporter).build());
         }
-        let traces = tracer
-            .as_ref()
-            .map(|provider| traces(provider.tracer("hybridge")));
-        let logs = logger.as_ref().map(logs);
         let meter = meter.build();
         global::set_meter_provider(meter.clone());
-        tracing_subscriber::registry()
-            .with(filter())
-            .with(filter_fn(not_the_rate_limiter))
-            .with(json())
-            .with(traces)
-            .with(logs)
-            .init();
+        let traces = tracer.as_ref().map(|provider| provider.tracer("hybridge"));
+        subscriber(filter(), io::stdout, traces, logger.as_ref()).init();
         Ok(Self {
             tracer,
             logger,
@@ -326,23 +340,6 @@ pub enum Outcome {
     Failed,
 }
 
-// tracing-opentelemetry sets a span's error status only for an ERROR event, and a final failure
-// logs at warn. A retried or expected failure, such as a refused nickname, leaves the status.
-pub fn failed(err: impl std::fmt::Display) {
-    Span::current().set_status(Status::error(err.to_string()));
-}
-
-// A final failure: a warning, and the error status on the current span. A macro, so the warning
-// keeps the caller's module as its target.
-macro_rules! warn_failed {
-    ($err:expr, $($rest:tt)+) => {{
-        let err = &$err;
-        ::tracing::warn!(error = %err, $($rest)+);
-        $crate::telemetry::failed(err);
-    }};
-}
-pub(crate) use warn_failed;
-
 // Rust's default hook prints a panic to stderr as plain text, which neither the JSON log nor the
 // log export holds. The hook runs on the panicking thread, so the line keeps the current span.
 pub fn log_panics() {
@@ -408,13 +405,13 @@ pub fn failed_write(what: &'static str) {
 
 #[cfg(test)]
 mod tests {
-    use opentelemetry::trace::TracerProvider;
+    use opentelemetry::KeyValue;
     use opentelemetry_sdk::logs::{InMemoryLogExporter, SdkLoggerProvider};
-    use opentelemetry_sdk::trace::{InMemorySpanExporter, SdkTracerProvider};
     use tracing::{info, info_span, trace};
     use tracing_subscriber::layer::SubscriberExt;
 
-    use super::{LOGIN_CODE, logs, traces};
+    use super::test_spans::{exporting, finished, in_an_action};
+    use super::{HttpRequest, LOGIN_CODE, logs};
 
     // What the login logs, with the code and a token that no export may hold.
     fn log_the_login() {
@@ -434,15 +431,9 @@ mod tests {
 
     #[test]
     fn the_login_code_and_the_tokens_stay_out_of_the_exported_traces() {
-        let exporter = InMemorySpanExporter::default();
-        let provider = SdkTracerProvider::builder()
-            .with_simple_exporter(exporter.clone())
-            .build();
-        let subscriber = tracing_subscriber::registry().with(traces(provider.tracer("test")));
-        tracing::subscriber::with_default(subscriber, log_the_login);
-        let spans = exporter
-            .get_finished_spans()
-            .expect("the exporter keeps the spans");
+        let (exporter, _guard) = exporting();
+        log_the_login();
+        let spans = finished(&exporter);
         let events: Vec<&str> = spans
             .iter()
             .flat_map(|span| span.events.iter().map(|event| event.name.as_ref()))
@@ -451,6 +442,37 @@ mod tests {
         let exported = format!("{spans:?}");
         assert!(!exported.contains("ABCD1234"), "{exported}");
         assert!(!exported.contains("EwB4SECRET"), "{exported}");
+    }
+
+    fn keys(attributes: &[KeyValue]) -> Vec<&str> {
+        attributes.iter().map(|own| own.key.as_str()).collect()
+    }
+
+    #[test]
+    fn an_exported_span_holds_only_its_own_attributes() {
+        let (exporter, _guard) = exporting();
+        HttpRequest::start("discord.com", "GET", "/users/@me".into())
+            .span()
+            .in_scope(|| info!(attempt = 1, "sending"));
+        let spans = finished(&exporter);
+        assert_eq!(
+            keys(&spans[0].attributes),
+            ["http.request.method", "server.address", "url.template"]
+        );
+        // The target of a log line stays, because it names the module that logged it.
+        assert_eq!(
+            keys(&spans[0].events[0].attributes),
+            ["level", "target", "attempt"]
+        );
+    }
+
+    #[test]
+    fn an_exported_event_span_does_not_repeat_its_trace_id() {
+        let (exporter, _guard) = exporting();
+        in_an_action(|| {});
+        let spans = finished(&exporter);
+        let event = spans.last().expect("the event span ends last");
+        assert_eq!(keys(&event.attributes), ["hybridge.actions"]);
     }
 
     // The log export takes no level filter of its own, so whatever RUST_LOG enables reaches it.

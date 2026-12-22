@@ -369,7 +369,7 @@ impl Store {
                 transaction.commit()
             })
             .inspect_err(|err| {
-                warn!(error = %err, what, "cannot write to the database");
+                telemetry::warn_failed!(err, what, "cannot write to the database");
                 telemetry::failed_write(what);
             })
     }

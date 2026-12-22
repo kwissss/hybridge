@@ -87,6 +87,7 @@ mod motd_page;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
+mod new_members;
 mod nicknames_page;
 mod offers;
 mod officer_action_gates;
