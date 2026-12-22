@@ -84,7 +84,6 @@ mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod nicknames_page;
-mod notices;
 mod offers;
 mod officer_action_gates;
 mod officer_actions;
@@ -159,7 +158,7 @@ use bans::Bans;
 use blank_marks::BlankMarks;
 use bridge_account::BridgeAccount;
 pub use cards::{Card, CardHead};
-use cards::{GREEN, RED, YELLOW, alert, notification};
+use cards::{GREEN, RED, YELLOW, alert, notification, small_lines};
 pub use cards::{head, unix};
 use chat_authors::ChatAuthors;
 pub use chat_line::Chat;
@@ -223,7 +222,6 @@ pub use message_ref::MessageRef;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
-pub use notices::NewestMessage;
 pub use offers::Offer;
 use panel::Panels;
 pub use panel::{CONFIG, Change};
@@ -268,6 +266,9 @@ enum CooldownOwner {
 
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
 const ONLINE_LINE: &str = "gc Bridge is online.";
+
+const ONLINE: &str = "Bridge is online.";
+const OFFLINE: &str = "Bridge is offline.";
 
 // Hypixel publishes no rate limit. Measured live for a VIP+ account: commands go through 0.25 s
 // apart and are refused at about 8 in a second, and about 10 chat lines in 2.5 s are refused as

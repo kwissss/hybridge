@@ -97,7 +97,6 @@ mod mute_sync;
 mod name_changes;
 mod nickname_previews;
 mod nicknames;
-mod notices;
 mod offer_endings;
 mod offers;
 mod officer_actions;
@@ -171,7 +170,7 @@ use discord_inputs::{
 };
 use expected_cards::{
     alert, audited, card_text, card_to, entry, entry_at, entry_refusals, facts_of, facts_section,
-    login_card, notice, notice_card, notice_line, notification, offline, read_newest, titled,
+    login_card, notice, notification, titled,
 };
 use starting_cores::{
     Start, account_login, bot_has_role_sync_permissions, connected_core, connected_core_with,

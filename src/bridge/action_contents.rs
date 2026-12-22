@@ -57,7 +57,6 @@ impl Action {
             | Action::DeleteEmoji { .. }
             | Action::UploadMark { .. }
             | Action::DeleteMessage { .. }
-            | Action::ReadNewestMessage { .. }
             | Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::LogUnhandled { .. }

@@ -392,29 +392,24 @@ fn the_connection_cards_show_the_online_and_offline_marks() {
     core.handle(Event::Connected(Side::Minecraft), now);
     assert_eq!(
         alerts_and_posts(core.handle(Event::Connected(Side::Discord), now)),
-        [Action::Alert {
-            channel: Some(LOG_CHANNEL),
-            kind: AlertKind::BackOnline,
-            card: titled(
-                "Back online",
-                &format!("{ONLINE} Discord\n{ONLINE} Hypixel"),
-                GREEN,
-                &[]
-            ),
-        },]
-    );
-    let nothing = Event::NewestMessage {
-        channel: GUILD_CHANNEL,
-        newest: None,
-    };
-    assert_eq!(
-        core.handle(nothing, now),
-        [notice(0, &format!("{ONLINE}\u{2002}Bridge is online."))]
+        [
+            Action::Alert {
+                channel: Some(LOG_CHANNEL),
+                kind: AlertKind::BackOnline,
+                card: titled(
+                    "Back online",
+                    &format!("{ONLINE} Discord\n{ONLINE} Hypixel"),
+                    GREEN,
+                    &[]
+                ),
+            },
+            notice(&format!("-# {ONLINE}\u{2002}Bridge is online.")),
+        ]
     );
     let offline = alerts_and_posts(core.handle(Event::Disconnected(Side::Minecraft), now));
     assert_eq!(
         offline.last(),
-        Some(&notice(0, &format!("{OFFLINE}\u{2002}Bridge is offline."))),
+        Some(&notice(&format!("-# {OFFLINE}\u{2002}Bridge is offline."))),
         "{offline:?}"
     );
 }

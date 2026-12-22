@@ -7,7 +7,7 @@ use twilight_model::gateway::payload::incoming::{ChannelCreate, RoleCreate};
 use twilight_model::guild::Role;
 use twilight_model::id::Id;
 
-use super::{discord_message, panel, panel_components, post};
+use super::{discord_message, panel};
 use crate::bridge::{Attachment, MentionNames};
 
 const SERVER: u64 = 800;
@@ -200,16 +200,4 @@ fn a_message_holds_the_names_of_its_stickers() {
     assert_eq!(received.sticker_names, ["Wave"]);
     assert_eq!(received.content, "look");
     assert!(!received.forwarded);
-}
-
-#[test]
-fn the_newest_message_has_a_text_only_when_it_is_the_bots_own_card() {
-    let mut card = message("");
-    card.components = vec![panel_components::text("-# Bridge is offline.")];
-    let own = card.author.id.get();
-    for (application, text) in [(own, Some("-# Bridge is offline.")), (own + 1, None)] {
-        let newest = post::newest_message(&card, Id::new(application));
-        assert_eq!(newest.message.get(), 500);
-        assert_eq!(newest.text.as_deref(), text, "{application}");
-    }
 }

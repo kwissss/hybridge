@@ -29,16 +29,23 @@ fn a_forced_reconnect_tells_members() {
                 YELLOW
             ),
             Action::SetReadiness(false),
-            notice(2, "The bridge is reconnecting."),
+            notice("-# The bridge is reconnecting."),
         ]
     );
     assert_eq!(
         without_alerts(core.handle(Event::Connected(Side::Minecraft), now)),
-        [Action::SetReadiness(true), read_newest(), limbo(),]
+        [
+            Action::SetReadiness(true),
+            notice("-# 🟢\u{2002}Bridge is online."),
+            limbo(),
+        ]
     );
     assert_eq!(
         without_alerts(core.handle(Event::Disconnected(Side::Minecraft), now)),
-        [Action::SetReadiness(false), offline(2),]
+        [
+            Action::SetReadiness(false),
+            notice("-# ⚫\u{2002}Bridge is offline."),
+        ]
     );
 }
 
@@ -53,7 +60,7 @@ fn a_reconnect_that_takes_too_long_becomes_an_outage() {
     assert_eq!(without_alerts(core.handle(Event::Tick, at(59))), []);
     assert_eq!(
         without_alerts(core.handle(Event::Tick, at(60))),
-        [offline(62)]
+        [notice("-# ⚫\u{2002}Bridge is offline.")]
     );
     assert_eq!(without_alerts(core.handle(Event::Tick, at(61))), []);
 }
@@ -93,7 +100,10 @@ fn a_line_goes_out_before_a_later_notice() {
     );
     assert_eq!(
         without_alerts(core.handle(Event::Disconnected(Side::Minecraft), now)),
-        [Action::SetReadiness(false), offline(2),]
+        [
+            Action::SetReadiness(false),
+            notice("-# ⚫\u{2002}Bridge is offline."),
+        ]
     );
 }
 
@@ -114,7 +124,7 @@ fn a_shutdown_has_no_lines_left_to_post() {
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
-            offline(2),
+            notice("-# ⚫\u{2002}Bridge is offline."),
         ]
     );
 }
@@ -202,7 +212,7 @@ fn shutdown_announces_offline_while_ready() {
         without_saves(core.handle(Event::ShuttingDown(StopReason::Sigterm), now)),
         [
             alert(AlertKind::Stopping, "Hybridge is stopping.", RED),
-            offline(2)
+            notice("-# ⚫\u{2002}Bridge is offline.")
         ]
     );
     let (mut core, now) = connected_core();
@@ -235,18 +245,27 @@ fn readiness_needs_both_connections() {
         (Event::Connected(Side::Minecraft), vec![]),
         (
             Event::Connected(Side::Discord),
-            vec![Action::SetReadiness(true), read_newest()],
+            vec![
+                Action::SetReadiness(true),
+                notice("-# 🟢\u{2002}Bridge is online."),
+            ],
         ),
         (Event::Connected(Side::Discord), vec![]),
         (
             Event::Disconnected(Side::Minecraft),
-            vec![Action::SetReadiness(false), offline(3)],
+            vec![
+                Action::SetReadiness(false),
+                notice("-# ⚫\u{2002}Bridge is offline."),
+            ],
         ),
         (Event::Disconnected(Side::Discord), vec![]),
         (Event::Connected(Side::Minecraft), vec![]),
         (
             Event::Connected(Side::Discord),
-            vec![Action::SetReadiness(true), read_newest()],
+            vec![
+                Action::SetReadiness(true),
+                notice("-# 🟢\u{2002}Bridge is online."),
+            ],
         ),
         (
             Event::Disconnected(Side::Discord),
@@ -283,6 +302,9 @@ fn a_quick_discord_resume_posts_no_notice_for_members() {
         without_sends(without_alerts(
             core.handle(Event::Connected(Side::Discord), at(140))
         )),
-        [Action::SetReadiness(true), read_newest(),]
+        [
+            Action::SetReadiness(true),
+            notice("-# 🟢\u{2002}Bridge is online."),
+        ]
     );
 }

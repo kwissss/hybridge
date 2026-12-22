@@ -278,7 +278,7 @@ A word or phrase on the filter. The bridge censors it in Discord messages and na
 _Avoid_: Blocked word, bad word
 
 **Notice**:
-A post in a bridge channel about the bridge itself, such as that it is online, offline, or reconnecting. It is small text on a card without a color bar: the time, the online or the offline mark, and the text. While the offline or the reconnecting notice is the newest message in the channel and under an hour old, the online notice goes into its message by an edit, also after a restart. Otherwise it is a new post.
+A post in a bridge channel about the bridge itself, such as that it is online, offline, or reconnecting. It is small text on a card without a color bar. The online notice starts with the online mark, the offline notice with the offline mark, and the reconnecting notice has no mark.
 _Avoid_: Announcement, status message
 
 **Card**:

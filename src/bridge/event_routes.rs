@@ -4,11 +4,12 @@ use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::{ChatLine, ClassifiedLine};
 use super::chat_posts::WebhookRefusal;
 use super::line_kinds::line_kind;
-use super::notices::OFFLINE;
 use super::panel::CONFIG;
 use super::stops;
 use super::unhandled::watchdog_broadcast;
-use super::{Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, Response, commands};
+use super::{
+    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, OFFLINE, Response, commands,
+};
 
 impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
@@ -102,7 +103,7 @@ impl Core {
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error));
                 if self.connections.ready() {
-                    actions.extend(self.notice(OFFLINE, now));
+                    actions.extend(self.notice(OFFLINE));
                 }
                 actions
             }
@@ -148,9 +149,6 @@ impl Core {
             }
             Event::WebhookRefused(tag) => self.post_refused(tag, WebhookRefusal::NoPermission, now),
             Event::WebhooksFull(tag) => self.post_refused(tag, WebhookRefusal::ChannelFull, now),
-            Event::NewestMessage { channel, newest } => {
-                self.newest_message_read(channel, newest, now)
-            }
             Event::MessagesDeleted(messages) => self.messages_deleted(&messages, now),
             Event::Written(result) => self.written(result),
             Event::HeadEmojis(emojis) => {

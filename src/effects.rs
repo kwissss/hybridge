@@ -269,19 +269,6 @@ impl Effects {
                     Event::MarkUploaded { mark, emoji }
                 });
             }
-            // Behind the posts, so an offline notice that still waits is the newest message then.
-            Action::ReadNewestMessage { channel } => {
-                let failed = Event::NewestMessage {
-                    channel,
-                    newest: None,
-                };
-                let owed = Owed::new(self.priority.clone(), failed);
-                self.post(|poster| async move {
-                    let newest = poster.newest_message(channel).await;
-                    owed.pay(Some(Event::NewestMessage { channel, newest }));
-                })
-                .await;
-            }
             Action::DeleteMessage { message } => {
                 self.post(|poster| async move { poster.delete_message(message).await })
                     .await;

@@ -2,11 +2,16 @@ use std::time::{Duration, Instant};
 
 use super::bridge_account::Probe;
 use super::discord_text::OutsideText;
-use super::notices::{OFFLINE, ONLINE, RECONNECTING};
+use super::head_emojis::HEAD_GAP;
 use super::silence_watch::{Silence, SilenceWatch};
 use super::stops::StopReason;
-use super::{Action, AlertKind, Card, Core, GREEN, Mark, RED, Side, YELLOW, alert};
 
+use super::{
+    Action, AlertKind, Card, Core, GREEN, Mark, OFFLINE, ONLINE, RED, Side, YELLOW, alert,
+    small_lines,
+};
+
+const RECONNECTING: &str = "The bridge is reconnecting.";
 pub(super) const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
 const RECONNECT_GRACE: Duration = Duration::from_secs(60);
 // Discord closes gateway sessions now and then and the session resumes within a second, so
@@ -185,7 +190,7 @@ impl Connections {
         transition
     }
 
-    pub(super) fn noticed(&mut self, text: &str) {
+    fn noticed(&mut self, text: &str) {
         self.announced_online = text == ONLINE;
     }
 }
@@ -231,7 +236,7 @@ impl Core {
         let mut actions: Vec<Action> = transition.alert.into_iter().collect();
         actions.extend(transition.readiness.map(Action::SetReadiness));
         if let Some(text) = transition.notice {
-            actions.extend(self.notice(text, now));
+            actions.extend(self.notice(text));
         }
         if first_discord {
             actions.extend(self.prepare_webhooks());
@@ -247,7 +252,7 @@ impl Core {
         let transition = self.connections.tick(now);
         let mut actions = Vec::new();
         if let Some(text) = transition.notice {
-            actions.extend(self.notice(text, now));
+            actions.extend(self.notice(text));
         }
         actions.extend(transition.alert);
         match self.connections.silence.check(now) {
@@ -261,5 +266,18 @@ impl Core {
             None => {}
         }
         actions
+    }
+
+    pub(super) fn notice(&mut self, text: &str) -> Vec<Action> {
+        self.connections.noticed(text);
+        let mark = match text {
+            ONLINE => self.mark(Mark::Online) + HEAD_GAP,
+            OFFLINE => self.mark(Mark::Offline) + HEAD_GAP,
+            _ => String::new(),
+        };
+        match self.settings.guild_channel() {
+            Some(channel) => self.post_card(channel, small_lines(&[format!("-# {mark}{text}")])),
+            None => vec![],
+        }
     }
 }

@@ -151,7 +151,7 @@ impl Card {
     }
 }
 
-// Lines in small text that members can pass over, in one card without a color bar.
+// One card without a color bar. Each line brings its own mark for small text, "-# ".
 pub fn small_lines(lines: &[String]) -> Card {
     Card {
         color: None,
