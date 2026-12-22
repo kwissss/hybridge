@@ -112,14 +112,7 @@ impl Instruments {
     }
 
     pub fn dropped(&self, queue: Queue) {
-        let queue = match queue {
-            Queue::CoreEvents => "core_events",
-            Queue::Posts => "posts",
-            Queue::Edits => "edits",
-            Queue::ToMinecraft => "to_minecraft",
-            Queue::RoleSync => "role_sync",
-        };
-        self.dropped.add(1, &[KeyValue::new("queue", queue)]);
+        self.dropped.add(1, &[KeyValue::new("queue", queue.name())]);
     }
 
     pub fn game_line(&self, at: SystemTime) {
@@ -144,6 +137,20 @@ pub enum Queue {
     Edits,
     ToMinecraft,
     RoleSync,
+    Store,
+}
+
+impl Queue {
+    pub fn name(self) -> &'static str {
+        match self {
+            Queue::CoreEvents => "core_events",
+            Queue::Posts => "posts",
+            Queue::Edits => "edits",
+            Queue::ToMinecraft => "to_minecraft",
+            Queue::RoleSync => "role_sync",
+            Queue::Store => "store",
+        }
+    }
 }
 
 pub fn chat_name(chat: Chat) -> &'static str {

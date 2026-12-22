@@ -48,7 +48,10 @@ mod tests {
     use tracing::{Instrument, info, info_span};
 
     use crate::effects::{PostJob, spawn_queue};
-    use crate::telemetry::test_spans::{exporting, finished, in_an_action, statuses};
+    use crate::instruments::Queue;
+    use crate::telemetry::test_spans::{
+        exporting, finished, in_a_queued_action, in_an_action, statuses,
+    };
     use crate::telemetry::{HttpRequest, Outcome, Traced, warn_failed};
 
     fn ends(exporter: &InMemorySpanExporter) -> (SystemTime, SystemTime) {
@@ -88,11 +91,11 @@ mod tests {
             let _ = held.await;
         });
         assert!(jobs.try_send(ahead).is_ok());
-        let queued = in_an_action(|| {
-            let job = async { info!("done") }.in_current_span();
-            jobs.try_send(Box::pin(job))
-        });
-        assert!(queued.is_ok());
+        in_a_queued_action(async {
+            let job = Traced::current(async { info!("done") }).run(Queue::Posts);
+            assert!(jobs.try_send(Box::pin(job)).is_ok());
+        })
+        .await;
         let _ = release.send(());
         drop(jobs);
         worker.await.expect("the queue ends");
@@ -104,9 +107,12 @@ mod tests {
     async fn an_event_ends_no_earlier_than_its_traced_job() {
         let (exporter, _guard) = exporting();
         let (jobs, mut queue) = mpsc::channel(1);
-        let queued = in_an_action(|| jobs.try_send(Traced::current("a line")));
-        assert!(queued.is_ok());
-        let Traced { job, span } = queue.recv().await.expect("the job is in the queue");
+        in_a_queued_action(async {
+            assert!(jobs.try_send(Traced::current("a line")).is_ok());
+        })
+        .await;
+        let queued = queue.recv().await.expect("the job is in the queue");
+        let (job, span) = queued.start(Queue::ToMinecraft);
         span.in_scope(|| info!(job, "done"));
         drop(span);
         let (event, action) = ends(&exporter);

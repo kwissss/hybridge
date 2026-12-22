@@ -7,7 +7,7 @@ use tracing::Instrument;
 use super::Effects;
 use crate::bridge::{Interaction, Response};
 use crate::instruments::Queue;
-use crate::telemetry;
+use crate::telemetry::{self, Traced};
 
 impl Effects {
     // An interaction's first answer goes out at once on its own task, because Discord drops it
@@ -56,7 +56,8 @@ impl Effects {
             job.await;
             drop(pending);
         };
-        if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job.in_current_span())) {
+        let job = Traced::current(job).run(Queue::Edits);
+        if let Err(TrySendError::Full(_)) = self.edits.try_send(Box::pin(job)) {
             telemetry::warn_failed!("the queue of interaction edits is full", "an edit is lost");
             self.instruments.dropped(Queue::Edits);
         }

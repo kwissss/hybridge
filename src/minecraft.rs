@@ -9,13 +9,14 @@ use azalea::prelude::*;
 use azalea::task_pool::{TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
 use azalea::{ClientBuilder, DefaultPlugins, Event as GameEvent, FormattedText, NoState};
 use tokio::sync::mpsc;
-use tracing::{debug, error, info, warn};
+use tracing::{Span, debug, error, info, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 use crate::bridge::{ChatText, Event, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
+use crate::instruments::Queue;
 use crate::microsoft_login::{LoginError, LoginStop, blocking, login, login_client};
 use crate::store::Store;
-use crate::telemetry::Traced;
+use crate::telemetry::{Traced, queue_waited};
 
 const SERVER: &str = "mc.hypixel.net";
 const WHITE: u32 = 0xFFFFFF;
@@ -28,7 +29,6 @@ const STABLE_SESSION: Duration = Duration::from_secs(60);
 const FORCED_DELAY: Duration = Duration::from_secs(1);
 
 pub enum ToMinecraft {
-    // The span of the action stays open until the line goes out.
     Send(Traced<String>),
     // With the time it was asked, because the client reads it only on a game tick.
     Reconnect(Instant),
@@ -42,7 +42,7 @@ struct Session {
     // The core spaces its sends, but a slow Discord request can delay one send
     // until the next is due, so the gap is kept here too.
     last_command: Option<Instant>,
-    held: Option<Traced<String>>,
+    held: Option<(String, Span)>,
     // A handle for /logout, which stops the client from outside its handler.
     client: Option<Client>,
     // Hypixel could not verify the username, so the client stopped for a new login.
@@ -233,45 +233,46 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                     .lock()
                     .expect("no handler panics while it holds the lock");
                 loop {
-                    let (message, was_held) = match session.held.take() {
-                        Some(held) => (ToMinecraft::Send(held), true),
+                    let (command, span, was_held) = match session.held.take() {
+                        Some((command, span)) => (command, span, true),
                         None => match to_minecraft.try_recv() {
-                            Ok(message) => (message, false),
+                            Ok(ToMinecraft::Send(line)) => {
+                                let (command, span) = line.start(Queue::ToMinecraft);
+                                (command, span, false)
+                            }
+                            Ok(ToMinecraft::Reconnect(asked)) => {
+                                queue_waited(Queue::ToMinecraft, asked.elapsed());
+                                // A session that logged in after the ask is new already.
+                                if session.since.is_some_and(|since| since > asked) {
+                                    info!("dropping a reconnect from before this session");
+                                } else {
+                                    info!("starting a new Minecraft session");
+                                    session.forced = true;
+                                    set_reconnect_delay(&client, FORCED_DELAY);
+                                    client.disconnect();
+                                }
+                                continue;
+                            }
                             Err(_) => break,
                         },
                     };
-                    match message {
-                        ToMinecraft::Send(sent)
-                            if session
-                                .last_command
-                                .is_some_and(|last| last.elapsed() < SEND_INTERVAL) =>
-                        {
-                            if !was_held {
-                                sent.span.add_event("held", Vec::new());
-                            }
-                            session.held = Some(sent);
-                            break;
+                    if session
+                        .last_command
+                        .is_some_and(|last| last.elapsed() < SEND_INTERVAL)
+                    {
+                        if !was_held {
+                            span.add_event("held", Vec::new());
                         }
-                        // A command packet carries no signature, so the bridge sends unsigned chat.
-                        ToMinecraft::Send(Traced { job: command, span }) => span.in_scope(|| {
-                            info!("sending a command");
-                            debug!(command, "sending a command");
-                            session.last_command = Some(Instant::now());
-                            client.write_command_packet(&command);
-                        }),
-                        // A session that logged in after the ask is new already.
-                        ToMinecraft::Reconnect(asked)
-                            if session.since.is_some_and(|since| since > asked) =>
-                        {
-                            info!("dropping a reconnect from before this session");
-                        }
-                        ToMinecraft::Reconnect(_) => {
-                            info!("starting a new Minecraft session");
-                            session.forced = true;
-                            set_reconnect_delay(&client, FORCED_DELAY);
-                            client.disconnect();
-                        }
+                        session.held = Some((command, span));
+                        break;
                     }
+                    // A command packet carries no signature, so the bridge sends unsigned chat.
+                    span.in_scope(|| {
+                        info!("sending a command");
+                        debug!(command, "sending a command");
+                        session.last_command = Some(Instant::now());
+                        client.write_command_packet(&command);
+                    });
                 }
                 return;
             }

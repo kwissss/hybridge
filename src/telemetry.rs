@@ -31,11 +31,13 @@ use crate::config::Otlp;
 
 mod failure;
 mod json_logs;
+mod queued;
 mod root_end;
 #[cfg(test)]
 pub(crate) mod test_spans;
 
 pub(crate) use failure::{failed, warn_failed};
+pub use queued::{Traced, queue_waited, while_queued};
 use root_end::RootEnd;
 
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
@@ -360,22 +362,6 @@ pub fn log_panics() {
         );
         default(panic);
     }));
-}
-
-// A job on a work queue with the span of the action that queued it, so the work shows under
-// that action.
-pub struct Traced<T> {
-    pub job: T,
-    pub span: Span,
-}
-
-impl<T> Traced<T> {
-    pub fn current(job: T) -> Self {
-        Self {
-            job,
-            span: Span::current(),
-        }
-    }
 }
 
 // The priority queue carries the span context of each event's sender, such as the post whose
