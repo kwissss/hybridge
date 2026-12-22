@@ -34,7 +34,10 @@ fn recent_changes(core: &mut Core, now: Instant) -> String {
 
 #[test]
 fn a_rank_rules_change_shows_in_the_closed_panel_and_the_change_history() {
-    let (mut core, now, _) = opened_with((settings(), members(Vec::new())), ranked_list());
+    let (mut core, now, _) = opened_with(
+        (settings().with_version("0.1.4"), members(Vec::new())),
+        ranked_list(),
+    );
     core.handle(panel_press("auto_ranks:choose:Member", &[], "b1"), now);
     core.handle(panel_press("auto_ranks:choose:Elite", &[], "b2"), now);
     core.handle(
@@ -50,7 +53,7 @@ fn a_rank_rules_change_shows_in_the_closed_panel_and_the_change_history() {
     assert_eq!(
         last_change_line(&mut core, now),
         Some(Block::Text(
-            "-# Last change by <@7> · <t:1700000010:R>".into()
+            "-# Hybridge 0.1.4 · Last change by <@7> · <t:1700000010:R>".into()
         ))
     );
     assert_eq!(
@@ -66,7 +69,7 @@ fn a_rank_rules_change_shows_in_the_closed_panel_and_the_change_history() {
 
 #[test]
 fn a_command_permissions_change_shows_in_the_closed_panel_and_the_change_history() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = ready_core_with(settings().with_version("0.1.4"));
     open(&mut core, now);
     core.handle(panel_press("area:permissions", &[], "b1"), now);
     core.handle(panel_press("permissions:role", &["30"], "b2"), now);
@@ -75,7 +78,7 @@ fn a_command_permissions_change_shows_in_the_closed_panel_and_the_change_history
     assert_eq!(
         last_change_line(&mut core, now),
         Some(Block::Text(
-            "-# Last change by <@7> · <t:1700000002:R>".into()
+            "-# Hybridge 0.1.4 · Last change by <@7> · <t:1700000002:R>".into()
         ))
     );
     assert_eq!(

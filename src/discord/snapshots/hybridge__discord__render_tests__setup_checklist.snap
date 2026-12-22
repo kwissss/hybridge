@@ -145,6 +145,10 @@ expression: components
         "type": 14,
         "divider": true,
         "spacing": 2
+      },
+      {
+        "type": 10,
+        "content": "-# Hybridge 0.1.4"
       }
     ]
   }
