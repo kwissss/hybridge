@@ -475,7 +475,7 @@ The page under Members where admins, and roles with /forcelink, link unlinked gu
 _Avoid_: Bulk link, mass link
 
 **Link suggestion**:
-A server member whom Link members offers for an unlinked guild member, from three sources, strongest first: the player's Hypixel profile names the member's username, ignoring case and an old #1234 tag, which is the only proof; the profile names the member's display name or nickname instead; or a name of the member equals the Minecraft name, ignoring case and `_`, `.`, `-`, and spaces, or the nickname holds the Minecraft name as a whole word, such as "Sir Mossy (EU)". A server member with a link is never suggested. A player with more than one candidate, or a member who is the candidate of more than one player, is a conflict, and the member who reviews picks.
+A server member whom Link members offers for an unlinked guild member, from three sources, strongest first: the player's Hypixel profile names the member's username, ignoring case and an old #1234 tag, which is the only proof; the profile names the member's display name or nickname instead; or a name of the member equals the Minecraft name, ignoring case and `_`, `.`, `-`, and spaces. When none of these finds a server member, a nickname that holds the Minecraft name as a whole word, such as "Sir Mossy (EU)", counts as a name match, but only when exactly one server member without a link has such a nickname. A server member with a link is never suggested. A player with more than one candidate, or a member who is the candidate of more than one player, is a conflict, and the member who reviews picks.
 _Avoid_: Match, guess
 
 **Name change**:
