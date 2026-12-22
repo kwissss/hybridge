@@ -61,7 +61,9 @@ impl MemberFinder {
             })
     }
 
-    // Reads the flags each time, so an intent turned on while the bridge runs counts at once.
+    // Reads the flags each time, so that an intent turned on while the bridge runs counts. On
+    // 2026-12-22, a bot with the intent had GATEWAY_GUILD_MEMBERS_LIMITED, and a bot without it
+    // had neither flag.
     pub async fn read_all(&self, channel: Option<NonZeroU64>) -> ServerMemberRead {
         match before_list(self.flags().await) {
             Some(read) => read,
