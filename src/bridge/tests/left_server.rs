@@ -34,34 +34,23 @@ fn guild_line() -> Event {
     line("Guild > [VIP] Steve [Officer]: hi")
 }
 
-// What Discord would refuse for a server that the bot left.
+// Everything but what may leave while the server is left, so an action that is not in the list
+// fails the tests.
 fn requests(actions: &[Action]) -> Vec<&Action> {
     (actions.iter())
         .filter(|action| {
-            matches!(
+            !matches!(
                 action,
-                Action::PostChat(_)
-                    | Action::PostCard { .. }
-                    | Action::Post { .. }
-                    | Action::PrepareWebhook(_)
-                    | Action::Reply { .. }
-                    | Action::AddReaction { .. }
-                    | Action::LinkNotice { .. }
-                    | Action::DirectMessage { .. }
-                    | Action::EditMessage { .. }
-                    | Action::DeleteMessage { .. }
-                    | Action::SyncRoles { .. }
-                    | Action::ReadNicknames { .. }
-                    | Action::ReadServerMembers { .. }
-                    | Action::FindMember { .. }
-                    | Action::Alert {
-                        channel: Some(_),
-                        ..
-                    }
-                    | Action::Audit {
-                        channel: Some(_),
-                        ..
-                    }
+                Action::SetReadiness(_)
+                    | Action::SetAccountState(_)
+                    | Action::Save(_)
+                    | Action::Fetch(_)
+                    | Action::SendInGame(_)
+                    | Action::Respond { .. }
+                    | Action::PanelRespond { .. }
+                    | Action::EditPanel { .. }
+                    | Action::Alert { channel: None, .. }
+                    | Action::Audit { channel: None, .. }
             )
         })
         .collect()
@@ -426,4 +415,62 @@ fn an_alert_goes_to_the_log_only_while_the_server_is_left() {
         matches!(actions.as_slice(), [Action::Alert { channel: None, .. }]),
         "{actions:?}"
     );
+}
+
+const NICKNAMES_FAILED: &str = "Discord didn't send the members' nicknames. Go back and try again.";
+const MEMBERS_FAILED: &str = "Discord didn't send the server members. Open the page again.";
+
+// With a variable's server, the panels stay open at the removal. The controls open the page
+// that waits for a read.
+fn waiting_page(core: &mut Core, controls: &[&str], now: Instant) -> Vec<Action> {
+    let mut actions = Vec::new();
+    for control in controls {
+        actions = core.handle(super::panel::panel_press(control, &[], "b1"), now);
+    }
+    actions
+}
+
+const READING_PAGES: [(&[&str], &str); 2] = [
+    (
+        &["area:nicknames", "toggle:discord.sync_nicknames"],
+        NICKNAMES_FAILED,
+    ),
+    (&["area:link_members"], MEMBERS_FAILED),
+];
+
+fn core_with_a_variables_server() -> (Core, Instant) {
+    let (settings, kept) = pinned();
+    let settings = settings
+        .with_sync_nicknames(false)
+        .with_server(Some(SERVER));
+    let (mut core, now) = core_with_bot_access((settings, kept));
+    read_members(&mut core, now);
+    super::panel::open(&mut core, now);
+    (core, now)
+}
+
+#[test]
+fn a_page_that_waits_for_a_read_at_the_removal_says_that_it_failed() {
+    use super::panel::text;
+    for (controls, failed) in READING_PAGES {
+        let (mut core, now) = core_with_a_variables_server();
+        let opened = waiting_page(&mut core, controls, now);
+        let shown = text(super::panel::panel_of(&opened));
+        assert!(shown.contains("-# Reading the "), "{shown}");
+        let removed = left(&mut core, now);
+        let shown = text(super::nickname_previews::edit_of(&removed));
+        assert!(shown.contains(failed), "{shown}");
+    }
+}
+
+#[test]
+fn a_page_opened_after_the_removal_waits_for_no_read() {
+    for (controls, failed) in READING_PAGES {
+        let (mut core, now) = core_with_a_variables_server();
+        left(&mut core, now);
+        let opened = waiting_page(&mut core, controls, now);
+        none_of(&opened);
+        let shown = super::panel::text(super::panel::panel_of(&opened));
+        assert!(shown.contains(failed), "{shown}");
+    }
 }

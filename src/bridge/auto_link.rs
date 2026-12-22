@@ -216,11 +216,17 @@ impl Core {
             return vec![];
         }
         let (uuid, searched) = (*uuid, searched.clone());
-        // The next member list checks the player again, with the refusal as it was.
+        // An answer from before the removal says nothing about the members after the return.
+        let search = match self.server_left() {
+            true => MemberSearch::Failed,
+            false => search,
+        };
+        // After a failed search, the next member list checks the player again, with the refusal as
+        // it was.
         let member = match search {
-            MemberSearch::Member(member) if !self.server_left() => Some(member),
-            MemberSearch::NoMember if !self.server_left() => None,
-            _ => {
+            MemberSearch::Member(member) => Some(member),
+            MemberSearch::NoMember => None,
+            MemberSearch::Failed => {
                 self.auto_links.checked.remove(&uuid);
                 return self.auto_link_next(now);
             }

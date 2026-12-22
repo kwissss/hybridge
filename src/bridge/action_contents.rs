@@ -73,6 +73,54 @@ impl Action {
         }
     }
 
+    // Whether Discord refuses the action after the bot was removed from the bridge's server. A DM
+    // needs the server too, because most members share no other server with the bot. An answer to
+    // an interaction needs only its token. Every action answers here, so a new one says which it is.
+    pub(super) fn needs_server(&self) -> bool {
+        match self {
+            Action::PostChat(_)
+            | Action::PostCard { .. }
+            | Action::Post { .. }
+            | Action::PrepareWebhook(_)
+            | Action::Reply { .. }
+            | Action::AddReaction { .. }
+            | Action::LinkNotice { .. }
+            | Action::DirectMessage { .. }
+            | Action::EditMessage { .. }
+            | Action::DeleteMessage { .. }
+            | Action::FindMember { .. }
+            | Action::SyncRoles { .. }
+            | Action::ReadNicknames { .. }
+            | Action::ReadServerMembers { .. } => true,
+            // Without a channel, it goes to the log only.
+            Action::Alert { channel, .. } | Action::Audit { channel, .. } => channel.is_some(),
+            // It names its own server, and `place_commands` picks only servers that the bot is in.
+            Action::SetCommands { .. }
+            | Action::SetReadiness(_)
+            | Action::SendInGame(_)
+            | Action::Save(_)
+            | Action::UploadHeadEmoji { .. }
+            | Action::DeleteEmoji { .. }
+            | Action::UploadMark { .. }
+            | Action::SetAccountState(_)
+            | Action::RelayedToGame(_)
+            | Action::MessageLost(_)
+            | Action::LogUnhandled { .. }
+            | Action::LogCutList(_)
+            | Action::Respond { .. }
+            | Action::EditResponse { .. }
+            | Action::PanelRespond { .. }
+            | Action::EditPanel { .. }
+            | Action::SaveSetting(_)
+            | Action::ForgetSettings(_)
+            | Action::RecordChange(_)
+            | Action::ReconnectMinecraft
+            | Action::Stop(_)
+            | Action::Logout
+            | Action::Fetch(_) => false,
+        }
+    }
+
     pub(super) fn place(&self) -> Option<Place> {
         match self {
             Action::PostCard { channel, .. }

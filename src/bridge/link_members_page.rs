@@ -89,7 +89,12 @@ fn paging_buttons(paging: &Paging, panel: NonZeroU64) -> Vec<PanelButton> {
 impl Core {
     fn link_members_opened(&mut self, now: Instant) -> Vec<Action> {
         self.want_member_list(ListWanted::Recent, now);
-        let mut actions = vec![Action::ReadServerMembers { server: None }];
+        let mut actions = Vec::new();
+        if self.server_left() {
+            self.server_members_read(ServerMemberRead::Failed);
+        } else {
+            actions.push(Action::ReadServerMembers { server: None });
+        }
         actions.extend(self.read_profile_names(self.unlinked_members(), now));
         actions
     }

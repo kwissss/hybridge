@@ -224,7 +224,9 @@ impl Core {
     // was removed from it, any server can run the first /config. A server gets them or loses them
     // once for each change.
     pub(super) fn place_commands(&mut self) -> Vec<Action> {
-        let bridge = self.bridge_server().filter(|_| !self.server_can_change());
+        let bridge = self
+            .bridge_server()
+            .filter(|_| !self.another_server_can_take_over());
         let mut servers: Vec<_> = self.discord_access.servers.keys().copied().collect();
         servers.sort();
         let commands = &mut self.discord_access.commands;

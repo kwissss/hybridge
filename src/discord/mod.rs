@@ -94,6 +94,7 @@ pub async fn run_gateway(
             Ok(GatewayEvent::Ready(ready)) => {
                 own_id = Some(ready.user.id);
                 application.seed(ready.application.id);
+                panel::forget_missing_servers(&cache, &ready);
                 let servers = ready.guilds.iter().map(|guild| guild.id.into_nonzero());
                 let _ = priority.send(Event::Servers(servers.collect()));
                 let _ = priority.send(Event::Connected(Side::Discord));
