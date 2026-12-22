@@ -331,3 +331,66 @@ fn a_ban_of_a_player_without_an_offer_changes_no_offer() {
         )
     );
 }
+
+// Steve asks for the invite again while the send queue still paces the first one.
+fn core_with_waiting_invite() -> (Core, Instant) {
+    let (mut core, now) = core_with_offer();
+    let later = now + Duration::from_secs(3);
+    core.handle(line(INVITED), later);
+    let pressed = core.handle(press("offer:invite", 8), later);
+    assert_eq!(sends(pressed), [], "the line waits in the send queue");
+    (core, later)
+}
+
+#[test]
+fn a_ban_withdraws_the_invite_that_waits_in_the_send_queue() {
+    let (mut core, now) = core_with_waiting_invite();
+    let banned = core.handle(ban("Steve"), now);
+    let sent = sends_over_time(&mut core, banned, now);
+    assert!(sent.contains(&guild_info_read()), "control: {sent:?}");
+    assert!(
+        !sent.contains(&Action::SendInGame("g invite Steve".into())),
+        "{sent:?}"
+    );
+}
+
+// Hypixel's reply goes to the oldest invite of the player, so a withdrawn one must not take it.
+#[test]
+fn a_withdrawn_invite_takes_no_reply_from_a_later_one() {
+    let (mut core, now) = core_with_waiting_invite();
+    core.handle(ban("Steve"), now);
+    sends_over_time(&mut core, vec![], now);
+    let later = now + Duration::from_secs(20);
+    let officer_slash = super::moderation::officer_slash;
+    core.handle(officer_slash("unban", &["Steve"], "t2"), later);
+    let invited = core.handle(officer_slash("invite", &["Steve"], "t3"), later);
+    let sent = sends_over_time(&mut core, invited, later);
+    assert!(
+        sent.contains(&Action::SendInGame("g invite Steve".into())),
+        "{sent:?}"
+    );
+    let answered = core.handle(line(INVITED), later + Duration::from_secs(6));
+    assert!(
+        answered.iter().any(|action| matches!(
+            action,
+            Action::EditResponse { interaction, .. } if interaction.token == "t3"
+        )),
+        "{answered:?}"
+    );
+}
+
+// Hypixel's refusal for speed sends a line again, but not once the ban ended the offer.
+#[test]
+fn an_invite_refused_for_speed_after_the_ban_does_not_go_again() {
+    let (mut core, now) = core_with_offer();
+    let later = now + Duration::from_secs(3);
+    let banned = core.handle(ban("Steve"), later);
+    let mut sent = sends(banned);
+    sent.extend(sends(core.handle(line(TOO_FAST), later)));
+    let sent_later = sends_over_time(&mut core, vec![], later);
+    sent.extend(sent_later);
+    assert!(
+        !sent.contains(&Action::SendInGame("g invite Steve".into())),
+        "{sent:?}"
+    );
+}

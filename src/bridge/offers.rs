@@ -12,6 +12,7 @@ use super::guild_info::GuildInfoRead;
 use super::member_list::{ListWanted, Membership};
 use super::posts::Owner;
 use super::runner::{EntryCommand, Outcome};
+use super::send_queue::LineId;
 use super::{Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
@@ -36,6 +37,8 @@ pub(super) struct Held {
     uuid: PlayerUuid,
     pub(super) until: Instant,
     dm: Option<MessageRef>,
+    // The lines of its invites, which can still wait in the send queue.
+    invites: Vec<LineId>,
 }
 
 impl Held {
@@ -96,6 +99,7 @@ impl Core {
                 uuid: offer.uuid,
                 until: now + offer.left,
                 dm: offer.dm,
+                invites: Vec::new(),
             });
         }
     }
@@ -204,6 +208,7 @@ impl Core {
             uuid,
             until: now + OFFER_TIME,
             dm: None,
+            invites: Vec::new(),
         };
         let ends = self.offer_end(&held);
         let guild = self.shown_guild.name().cloned();
@@ -221,7 +226,7 @@ impl Core {
         let card = Card::new(GREEN, Some(uuid), sections, offer_buttons());
         self.waitlist.offers.push(held);
         // After the offer, because a failed invite names its slot.
-        let mut actions = self.invite_on_own(player.plain(), member, now);
+        let mut actions = self.invite_on_own(player.plain(), member);
         let (_, dm) = self
             .posts
             .post(Owner::Offer(member), Post::Dm { member, card });
@@ -229,13 +234,23 @@ impl Core {
         actions
     }
 
-    fn invite_on_own(&mut self, player: &str, member: NonZeroU64, now: Instant) -> Vec<Action> {
-        let line = self.guild_line(&INVITE, player, "");
+    fn invite_on_own(&mut self, player: &str, member: NonZeroU64) -> Vec<Action> {
+        let line = match self.guild_line(&INVITE, player, "") {
+            Ok(line) => line,
+            Err(error) => {
+                let failed = Outcome::Failed(error.text().into());
+                return self.invite_answered(member, player, failed);
+            }
+        };
         let invite = OfferInvite {
             player: player.into(),
             member,
         };
-        self.run_or_fail(line, invite, now)
+        let queued = self.run_in_game(line, invite);
+        if let Some(index) = self.waitlist.offer_index(member) {
+            self.waitlist.offers[index].invites.push(queued);
+        }
+        vec![]
     }
 
     // The offer holds the slot either way, so the officers can reach the player another way.
@@ -323,7 +338,7 @@ impl Core {
         };
         let actions = match action {
             "invite" => {
-                let failed = self.invite_on_own(player.plain(), member, now);
+                let failed = self.invite_on_own(player.plain(), member);
                 let text = format!(
                     "Hybridge invited {player} again. Accept it in the game within 5 minutes of logging in."
                 );
@@ -386,6 +401,9 @@ impl Core {
     pub(super) fn end_banned_offers(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         let mut actions = Vec::new();
         while let Some(index) = self.offer_of(uuid) {
+            for invite in std::mem::take(&mut self.waitlist.offers[index].invites) {
+                self.withdraw(invite);
+            }
             let text = "The offer ended, because you are banned from the guild.";
             actions.extend(self.close_offer(index, text, "they got banned"));
         }
