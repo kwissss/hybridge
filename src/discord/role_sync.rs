@@ -7,7 +7,7 @@ use crate::instruments::Queue;
 use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
-use tracing::{Instrument, info};
+use tracing::Instrument;
 use twilight_http::Client;
 use twilight_http::api_error::{ApiError, GeneralApiError};
 use twilight_http::error::{Error, ErrorType};
@@ -120,7 +120,11 @@ impl RoleSyncer {
                 // Discord refuses to rename the server owner and a member whose highest role is
                 // above the bot's.
                 Err(err) if status(&err) == Some(403) => {
-                    info!(error = %err, "Discord refuses to rename a member, so nickname sync skips them");
+                    telemetry::log_error!(
+                        info,
+                        err,
+                        "Discord refuses to rename a member, so nickname sync skips them"
+                    );
                     return SyncOutcome::NicknameRefused;
                 }
                 Err(err) if not_on_server(&err) => return SyncOutcome::NotOnServer,

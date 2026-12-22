@@ -16,7 +16,7 @@ use crate::bridge::{ChatText, Event, PlayerUuid, SEND_INTERVAL, Side, stop_reaso
 use crate::instruments::Queue;
 use crate::microsoft_login::{LoginError, LoginStop, blocking, login, login_client};
 use crate::store::Store;
-use crate::telemetry::{Traced, queue_waited};
+use crate::telemetry::{FULL_ERROR, Traced, queue_waited};
 
 const SERVER: &str = "mc.hypixel.net";
 const WHITE: u32 = 0xFFFFFF;
@@ -84,8 +84,10 @@ pub async fn run(
                     info!("the Microsoft login code expired, asking for a new one");
                     let _ = events.send(Event::LoginExpired).await;
                 }
-                Err(LoginError::Failed { problem, .. }) => {
-                    error!(error = problem, "the login failed");
+                Err(LoginError::Failed { step, problem }) => {
+                    // The problem can hold the text of an error of reqwest.
+                    error!(error = step, "the login failed");
+                    error!(target: FULL_ERROR, error = problem, "the login failed");
                     let _ = events.send(Event::LoginFailed(problem)).await;
                     tokio::time::sleep(backoff(failures)).await;
                     failures += 1;
