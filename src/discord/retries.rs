@@ -15,6 +15,8 @@ pub(super) enum Failure {
     TimedOut,
     Unreached,
     ServerError,
+    // An error answer without JSON, such as a gateway's HTML page.
+    ErrorPage,
     Refused,
 }
 
@@ -43,25 +45,27 @@ pub(super) fn failure(kind: &ErrorType) -> Failure {
         ErrorType::Response { status, .. } if status.is_server_error() => Failure::ServerError,
         // Discord refuses with JSON, so an error answer without it comes from a server in front of
         // Discord. twilight keeps no status for it.
-        ErrorType::Parsing { .. } => Failure::ServerError,
+        ErrorType::Parsing { .. } => Failure::ErrorPage,
         _ => Failure::Refused,
     }
 }
 
 // The wait before the next try after these failed tries, or None when the request fails. A
-// retried POST that timed out may have reached Discord, so a retry can post it twice. twilight
-// has no `enforce_nonce` to stop that, so a timeout gets one more try only.
+// POST that timed out or got an error page may have reached Discord, so a retry can post it twice.
+// twilight has no `enforce_nonce` to stop that, so such a failure gets one more try only. A block
+// of the IP address also comes as an error page, and more tries would hold up the post queue.
 pub(super) fn wait_after(failures: &[Failure]) -> Option<Duration> {
     let (last, earlier) = failures.split_last()?;
     let passes = matches!(
         last,
-        Failure::TimedOut | Failure::Unreached | Failure::ServerError
+        Failure::TimedOut | Failure::Unreached | Failure::ServerError | Failure::ErrorPage
     );
-    let retried_a_timeout = earlier.contains(&Failure::TimedOut);
+    let may_have_posted =
+        (earlier.iter()).any(|failure| matches!(failure, Failure::TimedOut | Failure::ErrorPage));
     WAITS
         .get(earlier.len())
         .copied()
-        .filter(|_| passes && !retried_a_timeout)
+        .filter(|_| passes && !may_have_posted)
 }
 
 #[cfg(test)]
@@ -123,9 +127,9 @@ mod tests {
     }
 
     #[test]
-    fn an_error_page_that_is_not_json_is_a_server_error() {
+    fn a_post_with_an_error_page_that_is_not_json_is_tried_twice() {
         let body = b"<html><h1>502 Bad Gateway</h1></html>".to_vec();
-        assert!(failure(&ErrorType::Parsing { body }) == Failure::ServerError);
+        assert_eq!(tries(failure(&ErrorType::Parsing { body })), 2);
     }
 
     #[test]
