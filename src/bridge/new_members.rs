@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use super::PlayerUuid;
@@ -7,59 +8,63 @@ use super::PlayerUuid;
 const RANK_WAIT: Duration = Duration::from_secs(10);
 
 // Who joined, as the member list holds them.
-#[derive(Clone, PartialEq)]
+#[derive(PartialEq, Eq, Hash)]
 pub(super) enum Joined {
     Player(PlayerUuid),
     // The lowercase name of a player whom the player directory cannot turn into a UUID yet.
     Pending(String),
 }
 
-// The players who joined the guild and whose guild rank is not known yet, and the read of the
-// member list for them. Only a join adds one, so a list without a rank starts no loop of reads.
+impl Joined {
+    fn new(key: &str, uuid: Option<PlayerUuid>) -> Self {
+        uuid.map_or_else(|| Self::Pending(key.into()), Self::Player)
+    }
+}
+
+// The players who joined the guild and whose guild rank is not known yet. Only a join adds one,
+// so a list without a rank starts no loop of reads.
 #[derive(Default)]
 pub(super) struct NewMembers {
-    unranked: Vec<Joined>,
-    // None once a read went out after the last join. One from before can miss the player.
-    read_at: Option<Instant>,
+    // With the time of the read for the player, which is None once a read went out after the
+    // join. One from before can miss the player.
+    unranked: HashMap<Joined, Option<Instant>>,
 }
 
 impl NewMembers {
-    pub(super) fn joined(&mut self, joined: Joined, now: Instant) {
-        self.settled(&joined);
-        let at = now + RANK_WAIT;
-        // The time of a read for players who all got a rank or left counts no more.
-        let earlier = self.read_at.filter(|_| !self.unranked.is_empty());
-        self.read_at = Some(earlier.map_or(at, |earlier| earlier.min(at)));
-        self.unranked.push(joined);
+    // The key is the name of the game's line in lowercase.
+    pub(super) fn joined(&mut self, key: &str, uuid: Option<PlayerUuid>, at: Instant) {
+        self.settled(key, uuid);
+        (self.unranked).insert(Joined::new(key, uuid), Some(at + RANK_WAIT));
     }
 
-    // The player got a rank or left.
-    pub(super) fn settled(&mut self, joined: &Joined) {
-        self.unranked.retain(|member| member != joined);
+    // The player got a rank or left. A join before the UUID was known holds them by the name.
+    pub(super) fn settled(&mut self, key: &str, uuid: Option<PlayerUuid>) {
+        self.unranked.remove(&Joined::new(key, None));
+        self.unranked.remove(&Joined::new(key, uuid));
     }
 
-    pub(super) fn named(&mut self, name: &str, uuid: PlayerUuid) {
-        for member in &mut self.unranked {
-            if matches!(member, Joined::Pending(pending) if pending == name) {
-                *member = Joined::Player(uuid);
-            }
+    pub(super) fn named(&mut self, key: &str, uuid: PlayerUuid) {
+        if let Some(read_at) = self.unranked.remove(&Joined::new(key, None)) {
+            self.unranked.insert(Joined::Player(uuid), read_at);
         }
     }
 
     pub(super) fn read_due(&self, now: Instant) -> bool {
-        !self.unranked.is_empty() && self.read_at.is_some_and(|at| now >= at)
+        (self.unranked.values().flatten()).any(|at| now >= *at)
     }
 
     pub(super) fn read_sent(&mut self) {
-        self.read_at = None;
+        self.unranked.values_mut().for_each(|at| *at = None);
     }
 
+    // A player who joined after the failed read went out keeps the time of their own read.
     pub(super) fn read_failed(&mut self, retry: Instant) {
-        self.read_at = Some(retry);
+        for at in self.unranked.values_mut() {
+            at.get_or_insert(retry);
+        }
     }
 
     pub(super) fn listed(&mut self, ranked: impl Fn(&Joined) -> bool) {
-        let missed = self.read_at.is_some();
-        self.unranked.retain(|member| missed && !ranked(member));
+        (self.unranked).retain(|member, at| at.is_some() && !ranked(member));
     }
 }

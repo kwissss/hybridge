@@ -225,3 +225,78 @@ fn a_new_member_whose_lookup_failed_gets_a_read_too() {
     core.handle(failed, now);
     assert_eq!(reads(&mut core, now, 1..=20), [10]);
 }
+
+// The Members page asks for the list, and Steve joins before its answer, which is cut.
+#[test]
+fn a_failed_read_from_before_the_join_does_not_delay_the_read() {
+    let (mut core, now) = listed_core(linked_officer());
+    let now = now + Duration::from_secs(60);
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    core.handle(line(JOINED), now + Duration::from_secs(6));
+    let mut cut = guild_with_steve();
+    cut.retain(|event| *event != listed("[VIP] Steve ●  ", &[true, true]));
+    feed(&mut core, cut, now + Duration::from_secs(7));
+    assert_eq!(reads(&mut core, now, 8..=70), [16]);
+}
+
+#[test]
+fn the_wait_starts_at_the_join_and_not_at_the_answer_of_mojang() {
+    let (mut core, now) = listed_core(linked_officer());
+    core.handle(line("[VIP] Alexa joined the guild!"), now);
+    assert_eq!(reads(&mut core, now, 1..=6), [0; 0]);
+    let named = super::auto_links::mojang("Alexa");
+    core.handle(named, now + Duration::from_secs(6));
+    assert_eq!(reads(&mut core, now, 7..=20), [10]);
+}
+
+fn alexa_joins_without_a_uuid(core: &mut Core, now: Instant) {
+    core.handle(line("[VIP] Alexa joined the guild!"), now);
+    let failed = Event::Fetched(Fetched {
+        fetch: Fetch::UuidOfName("alexa".into()),
+        result: Err("operation timed out".into()),
+    });
+    core.handle(failed, now);
+}
+
+// Mojang answers for the name in the leave line with the player's new name, so the pending name
+// never gets the UUID.
+#[test]
+fn a_pending_new_member_who_leaves_under_a_new_name_saves_the_read() {
+    let (mut core, now) = listed_core(linked_officer());
+    alexa_joins_without_a_uuid(&mut core, now);
+    let left = now + Duration::from_secs(5);
+    core.handle(line("[VIP] Alexa left the guild!"), left);
+    let renamed = r#"{"id":"0123456789abcdef0123456789abcdef","name":"Alexandra"}"#;
+    core.handle(fetched(Fetch::UuidOfName("alexa".into()), renamed), left);
+    assert_eq!(reads(&mut core, now, 6..=200), [0; 0]);
+}
+
+// The read for Alexa went out after her join, so its list settles her, also when Steve joins
+// before the answer. His rank then comes from a promotion.
+#[test]
+fn a_new_member_whom_their_read_does_not_list_gets_no_other_read() {
+    let (mut core, now) = listed_core(linked_officer());
+    alexa_joins_without_a_uuid(&mut core, now);
+    assert_eq!(reads(&mut core, now, 1..=11), [10]);
+    core.handle(line(JOINED), now + Duration::from_secs(11));
+    feed(&mut core, ranked_guild(), now + Duration::from_secs(12));
+    core.handle(
+        line("[VIP] Steve was promoted from Member to Veteran"),
+        now + Duration::from_secs(14),
+    );
+    assert_eq!(reads(&mut core, now, 15..=200), [0; 0]);
+}
+
+#[test]
+fn a_list_from_before_the_join_of_a_pending_name_does_not_count() {
+    let (mut core, now) = listed_core(linked_officer());
+    let now = now + Duration::from_secs(60);
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    alexa_joins_without_a_uuid(&mut core, now + Duration::from_secs(6));
+    feed(&mut core, ranked_guild(), now + Duration::from_secs(7));
+    assert_eq!(reads(&mut core, now, 8..=17), [16]);
+    feed(&mut core, ranked_guild(), now + Duration::from_secs(18));
+    assert_eq!(reads(&mut core, now, 19..=200), [0; 0]);
+}
