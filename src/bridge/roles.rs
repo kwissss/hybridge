@@ -140,7 +140,10 @@ impl Core {
         let mut actions: Vec<Action> = (members.into_iter())
             .map(|(member, remove, unlinked)| {
                 let reason = match unlinked {
-                    Some(uuid) => sync_reasons::unlinked(&self.shown_name(&uuid)),
+                    Some(uuid) => {
+                        self.role_queue.unlinked.insert(member, uuid);
+                        sync_reasons::unlinked(&self.shown_name(&uuid))
+                    }
                     None => sync_reasons::NO_LONGER_MANAGED.into(),
                 };
                 Action::sync_roles(member, Vec::new(), remove, None, reason)
@@ -472,6 +475,7 @@ impl Core {
         }
         let mut actions = Vec::new();
         if self.can_run(Feature::RoleSync) {
+            self.role_queue.unlinked.insert(link.discord, link.uuid);
             let reason = sync_reasons::unlinked(&self.link_name(link));
             actions.push(Action::sync_roles(
                 link.discord,
