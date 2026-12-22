@@ -63,17 +63,14 @@ impl Links {
     }
 
     // One Discord member has one Minecraft account, and the other way round.
-    // The links it replaces, whose members lose what only a link gives.
+    // The links it replaces, the member's own link to another player too.
     pub(super) fn set(&mut self, link: Link) -> Vec<Link> {
         let (kept, replaced) = std::mem::take(&mut self.links)
             .into_iter()
             .partition(|other| other.discord != link.discord && other.uuid != link.uuid);
         self.links = kept;
         self.links.push(link.clone());
-        replaced
-            .into_iter()
-            .filter(|old: &Link| old.discord != link.discord)
-            .collect()
+        replaced.into_iter().filter(|old| *old != link).collect()
     }
 }
 
@@ -189,20 +186,21 @@ impl Core {
                 return self.answer(requester, CommandAnswer::on_discord(card).private(), now);
             }
         };
-        let before = self.links.of_discord(member).cloned();
         let link = Link {
             discord: member,
             uuid,
         };
         let replaced = self.links.set(link.clone());
         let mut text = format!("<@{member}> is linked to {player}.");
-        if let Some(before) = before.filter(|before| before.uuid != link.uuid) {
+        let (own, others): (Vec<&Link>, Vec<&Link>) =
+            replaced.iter().partition(|old| old.discord == member);
+        for old in own {
             text.push_str(&format!(
                 " It replaces their link to {}.",
-                self.link_name(&before)
+                self.link_name(old)
             ));
         }
-        for old in &replaced {
+        for old in others {
             text.push_str(&format!(
                 " It replaces the link of <@{}> to {}.",
                 old.discord,
@@ -265,7 +263,14 @@ impl Core {
     }
 
     pub(super) fn relinked(&mut self, replaced: &[Link], link: &Link) -> Vec<Action> {
-        let mut actions: Vec<Action> = replaced.iter().flat_map(|old| self.unsync(old)).collect();
+        let mut actions = Vec::new();
+        for old in replaced {
+            actions.extend(if old.discord == link.discord {
+                self.join_roles_leave(old, link)
+            } else {
+                self.unsync(old)
+            });
+        }
         actions.extend(self.sync_link(link));
         actions
     }

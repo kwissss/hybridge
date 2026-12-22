@@ -135,6 +135,7 @@ mod recommended;
 mod refused_requests;
 mod relay_counts;
 pub(crate) mod render_samples;
+mod replaced_links;
 
 pub(crate) use guild_experience::{day, saved_days};
 mod restarts;

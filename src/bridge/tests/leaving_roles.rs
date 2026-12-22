@@ -57,7 +57,7 @@ fn not_on_server(member: u64, in_run: bool) -> Event {
 }
 
 // The saves of the leaving roles, and the role jobs.
-fn parts(actions: Vec<Action>) -> (Vec<WaitingRemovals>, Vec<Action>) {
+pub(super) fn parts(actions: Vec<Action>) -> (Vec<WaitingRemovals>, Vec<Action>) {
     let saves = (actions.iter())
         .filter_map(|action| match action {
             Action::Save(Part::WaitingRoleRemovals(waiting)) => Some(waiting.clone()),
@@ -67,7 +67,7 @@ fn parts(actions: Vec<Action>) -> (Vec<WaitingRemovals>, Vec<Action>) {
     (saves, role_jobs(actions))
 }
 
-fn only(mut jobs: Vec<Action>) -> Action {
+pub(super) fn only(mut jobs: Vec<Action>) -> Action {
     assert_eq!(jobs.len(), 1, "{jobs:?}");
     jobs.remove(0)
 }
