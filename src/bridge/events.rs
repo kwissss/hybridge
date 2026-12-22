@@ -67,8 +67,10 @@ pub enum Event {
         refused: bool,
         reply: Option<MessageRef>,
     },
-    // The answer to a search for the Discord member with this username.
+    // The answer to a search for the Discord member with this username. The server is the one that
+    // was searched, or None when the core knew none, and the search then failed.
     MemberFound {
+        server: Option<NonZeroU64>,
         username: String,
         search: MemberSearch,
     },

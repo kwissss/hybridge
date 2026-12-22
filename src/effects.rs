@@ -354,12 +354,17 @@ impl Effects {
                 let finder = self.member_finder.clone();
                 self.reply(
                     Event::MemberFound {
+                        server,
                         username: username.clone(),
                         search: MemberSearch::Failed,
                     },
                     async move {
                         let search = finder.find(server, &username).await;
-                        Event::MemberFound { username, search }
+                        Event::MemberFound {
+                            server,
+                            username,
+                            search,
+                        }
                     },
                 );
             }

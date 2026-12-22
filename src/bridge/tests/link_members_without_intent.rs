@@ -1,9 +1,9 @@
-use super::auto_links::{directory_knows, found, link, named, uuid_for};
+use super::auto_links::{directory_knows, found, found_on, link, named, uuid_for};
 use super::link_members::{
     Guild, INTRO, admin_opens, answer_profiles, each_source, guild_core, press, server_member,
     shown,
 };
-use super::panel::{panel_of, rows, text};
+use super::panel::{PANEL, member_press, panel_of, rows, text};
 use super::*;
 
 const NAMES_OFF: &str = "> ⚠️ **Name matches are off** until the bot has the Server Members \
@@ -28,6 +28,7 @@ fn no_intent(core: &mut Core, now: Instant) -> Vec<String> {
 
 fn failed(username: &str) -> Event {
     Event::MemberFound {
+        server: None,
         username: username.into(),
         search: MemberSearch::Failed,
     }
@@ -101,6 +102,7 @@ fn the_review_shows_the_member_that_the_search_found() {
     let member = server_member(101, "lantern.moth", Some("Lantern"), Some("Moth"));
     core.handle(
         Event::MemberFound {
+            server: None,
             username: "lantern.moth".into(),
             search: MemberSearch::Member(member),
         },
@@ -321,24 +323,113 @@ fn an_answer_that_comes_after_the_removal_from_the_server_does_not_count() {
     assert_eq!(no_intent(&mut core, now), ["lantern.moth"]);
 }
 
+fn on_the_other_server(mut event: Event) -> Event {
+    match &mut event {
+        Event::SlashCommand(command) => command.server = Some(OTHER_SERVER),
+        Event::Press(press) => press.server = Some(OTHER_SERVER),
+        _ => {}
+    }
+    event
+}
+
+fn press_on_the_other_server(
+    core: &mut Core,
+    action: &str,
+    values: &[&str],
+    now: Instant,
+) -> Vec<Action> {
+    let control = format!("cfg:{PANEL}:link_members:{action}");
+    let press = member_press(&control, values, &[], true, "b1");
+    core.handle(on_the_other_server(press), now)
+}
+
+// The bot leaves the bridge's server, and an admin opens the page on another one, where the bot
+// lacks the intent too.
+fn opened_on_another_server(core: &mut Core, now: Instant) -> Vec<Action> {
+    core.handle(Event::RemovedFromServer(SERVER), now);
+    core.handle(super::discord_servers::manager_on(OTHER_SERVER, "t2"), now);
+    core.handle(
+        on_the_other_server(member_press("open:link_members", &[], &[], true, "t3")),
+        now,
+    );
+    core.handle(Event::ServerMembers(ServerMemberRead::NoIntent), now)
+}
+
+fn find_on_the_other_server(username: &str) -> Action {
+    Action::FindMember {
+        server: Some(OTHER_SERVER),
+        username: username.into(),
+    }
+}
+
 // The found members are of the old server.
 #[test]
 fn another_server_starts_the_searches_over() {
     let (mut core, now, _) = opened(&each_source());
     core.handle(found("lantern.moth", Some(101)), now);
-    core.handle(Event::RemovedFromServer(SERVER), now);
-    core.handle(super::discord_servers::manager_on(OTHER_SERVER, "t2"), now);
-    let mut open = super::panel::member_press("open:link_members", &[], &[], true, "t3");
-    if let Event::SlashCommand(command) = &mut open {
-        command.server = Some(OTHER_SERVER);
-    }
-    core.handle(open, now);
-    let first = core.handle(Event::ServerMembers(ServerMemberRead::NoIntent), now);
+    let first = opened_on_another_server(&mut core, now);
     assert!(
-        first.contains(&Action::FindMember {
-            server: Some(OTHER_SERVER),
-            username: "lantern.moth".into(),
-        }),
+        first.contains(&find_on_the_other_server("lantern.moth")),
         "{first:?}"
+    );
+}
+
+#[test]
+fn an_answer_from_the_old_server_does_not_count_on_the_new_one() {
+    let (mut core, now, first) = opened(&each_source());
+    assert_eq!(first, ["lantern.moth"]);
+    opened_on_another_server(&mut core, now);
+    let late = found_on(Some(SERVER), "lantern.moth", Some(101));
+    assert_eq!(core.handle(late, now), []);
+    let answer = found_on(Some(OTHER_SERVER), "lantern.moth", Some(102));
+    let next = core.handle(answer, now);
+    assert!(
+        next.contains(&find_on_the_other_server("quillwrites")),
+        "{next:?}"
+    );
+    let uuid = uuid_for("Lanternmoth");
+    press_on_the_other_server(&mut core, "pick", &[uuid.as_str()], now);
+    let linked = press_on_the_other_server(&mut core, "link", &[], now);
+    assert!(
+        linked.contains(&Action::Save(Part::Links(vec![
+            link(109, "OldFern"),
+            link(102, "Lanternmoth")
+        ]))),
+        "{linked:?}"
+    );
+}
+
+// Auto-link searched on the old server, so the page searches on the new one itself.
+#[test]
+fn an_answer_that_auto_link_waited_for_on_the_old_server_links_and_suggests_nobody() {
+    let (mut core, now) = connected_core_with((
+        settings().with_auto_link(true),
+        Kept {
+            player_names: directory_knows(&["Lanternmoth"]),
+            bridge_server: Some(SERVER),
+            ..Kept::default()
+        },
+    ));
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
+    let list = || super::link_members::guild_list(&["Lanternmoth"]);
+    super::members_page::feed(&mut core, list(), now);
+    let profile = fetched(
+        Fetch::Player(uuid_for("Lanternmoth")),
+        &named(Some("lantern.moth")),
+    );
+    let read = core.handle(profile, now);
+    assert_eq!(searches(&read), ["lantern.moth"]);
+    let first = opened_on_another_server(&mut core, now);
+    assert!(
+        first.contains(&find_on_the_other_server("lantern.moth")),
+        "{first:?}"
+    );
+    let late = found_on(Some(SERVER), "lantern.moth", Some(101));
+    assert_eq!(core.handle(late, now), []);
+    let page = panel_of(&press_on_the_other_server(&mut core, "list", &[], now)).clone();
+    assert!(
+        text(&page).contains("Looking for their Discord accounts… 0 of 1"),
+        "{page:?}"
     );
 }

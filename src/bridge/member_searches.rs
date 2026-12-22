@@ -113,7 +113,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let own = self.member_searches.searching(username);
-        // After a move to another server, a late answer is about the members of the old one.
+        // After a move away and back, a late answer can come that nobody waits for.
         if !own && !self.auto_links.searching(username) {
             return vec![];
         }

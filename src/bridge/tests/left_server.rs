@@ -1,4 +1,5 @@
-use super::auto_links::{auto_settings, core_with_members, found, link, named};
+use super::auto_links::{auto_settings, core_with_members, found, found_on, link, members, named};
+use super::discord_servers::manager_on;
 use super::role_queue::{core_with_many_links, released, role_jobs, waiting_removals};
 use super::roles::{read_members, role, synced_settings};
 use super::*;
@@ -308,6 +309,42 @@ fn a_member_found_after_the_removal_gets_no_link() {
     assert!(
         !(actions.iter()).any(|action| matches!(action, Action::Save(Part::Links(_)))),
         "{actions:?}"
+    );
+}
+
+// The answer names a member of the old server, so the player gets a new check on the new one.
+#[test]
+fn a_member_found_on_the_old_server_gets_no_link_on_the_new_one() {
+    let (settings, kept) = auto_settings();
+    let kept = Kept {
+        bridge_server: Some(SERVER),
+        ..kept
+    };
+    let (mut core, now) = core_with_members((settings, kept));
+    core.handle(bot_has_role_sync_permissions(), now);
+    let profile = || fetched(Fetch::Player(POLARBLUNK), &named(Some("kwis.")));
+    core.handle(profile(), now);
+    left(&mut core, now);
+    core.handle(manager_on(OTHER_SERVER, "t2"), now);
+    let late = found_on(Some(SERVER), "kwis.", Some(9));
+    assert_eq!(core.handle(late, now), []);
+    // The next member list.
+    let later = now + Duration::from_secs(6 * 3600);
+    core.handle(Event::Tick, later);
+    assert_eq!(
+        members(&mut core, later),
+        [Action::Fetch(Fetch::Player(STEVE))]
+    );
+    assert_eq!(
+        core.handle(fetched(Fetch::Player(STEVE), &named(None)), later),
+        [Action::Fetch(Fetch::Player(POLARBLUNK))]
+    );
+    assert_eq!(
+        core.handle(profile(), later),
+        [Action::FindMember {
+            server: Some(OTHER_SERVER),
+            username: "kwis.".into(),
+        }]
     );
 }
 
