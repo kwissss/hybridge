@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.3](https://github.com/kwissss/hybridge/compare/0.1.2...0.1.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* check waiting role jobs, keep a banned player's kick short, and read the profile of a player who joins ([#265](https://github.com/kwissss/hybridge/issues/265)) ([eaf4a7b](https://github.com/kwissss/hybridge/commit/eaf4a7b0c351e99b842441c32b7934ec88e249cd))
+* keep roles through a name change, relay forwarded messages, and warn about unreadable settings ([#268](https://github.com/kwissss/hybridge/issues/268)) ([d2f5b4d](https://github.com/kwissss/hybridge/commit/d2f5b4dfec98b912e4d3f04ca97efc1beba26024))
+* read more of Hypixel's game lines and log good news at INFO ([#253](https://github.com/kwissss/hybridge/issues/253)) ([5d737e5](https://github.com/kwissss/hybridge/commit/5d737e5d6c75b7f76a62f1c4d63bc95ede2a9aed))
+
 ## [0.1.2](https://github.com/kwissss/hybridge/compare/0.1.1...0.1.2) (2026-12-21)
 
 
