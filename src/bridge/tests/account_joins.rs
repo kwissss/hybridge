@@ -297,3 +297,24 @@ fn the_guild_that_the_account_creates_is_its_own_join() {
         );
     }
 }
+
+// The guild's name comes from the line, before any member list names it.
+#[test]
+fn the_created_guild_is_named_by_its_line() {
+    let (mut core, now) = outside_core();
+    core.handle(created(&CREATED_COLORS), now);
+    let asked = core.handle(super::logout::admin_slash("leave", "t2"), now);
+    let [
+        Action::Respond {
+            response: Response::PrivateCard(card),
+            ..
+        },
+    ] = asked.as_slice()
+    else {
+        panic!("{asked:?}");
+    };
+    assert_eq!(
+        card_text(card),
+        "Leave **TEST Guild Pls Ignore**? Guild chat stops until the bridge account joins a guild again."
+    );
+}
