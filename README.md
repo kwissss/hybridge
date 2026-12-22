@@ -281,6 +281,8 @@ To back up, run `kubectl exec hybridge-backup -- sqlite3 /config/hybridge.db ".b
 
 Hybridge can also send traces, metrics, and logs to an OpenTelemetry collector over OTLP. The export is off until you set `OTEL_EXPORTER_OTLP_ENDPOINT`, for example to `http://otel-collector:4318`. Hybridge sends OTLP only over HTTP with protobuf, so use the HTTP port of the collector, which is usually 4318. The logs on stdout and `/metrics` stay on.
 
+The exported logs and traces name only the kind of an error of a request to Discord, Hypixel, Mojang, or the player heads, with the HTTP status and Discord's error code where there is one. The error's full text can hold a message or a player's name, so it is only in the logs on stdout, in a second line with the target `hybridge::full_error`. Both lines have the same `trace_id` and `span_id`. A failed login, a failed token refresh, and a failed write or backup of the database follow the same rule, but an alert about a problem is exported with its whole text.
+
 | Variable                                                              | Default                                                       |
 | --------------------------------------------------------------------- | ------------------------------------------------------------- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`                                         | none, so a signal is exported only if its own endpoint is set |

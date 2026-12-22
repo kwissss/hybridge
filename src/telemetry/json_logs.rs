@@ -95,6 +95,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use std::error::Error;
     use std::io::{Read, pipe};
     use std::sync::Arc;
 
@@ -105,8 +106,8 @@ mod tests {
     use tracing::{info, info_span};
     use tracing_subscriber::EnvFilter;
 
-    use crate::telemetry::test_spans::{event_with_an_action, exporter, finished};
-    use crate::telemetry::{HttpRequest, subscriber};
+    use crate::telemetry::test_spans::{event_with_an_action, exporter, finished, in_an_action};
+    use crate::telemetry::{HttpRequest, subscriber, warn_failed};
 
     // The JSON lines on stdout and the exported spans of the work.
     fn logged(sampler: Option<Sampler>, work: impl FnOnce()) -> (Vec<Value>, Vec<SpanData>) {
@@ -232,5 +233,47 @@ mod tests {
             ]
         );
         assert!(!format!("{lines:?}").contains("TOKEN"), "{lines:?}");
+    }
+
+    // The error and the IDs of each line that a failure of the action logs.
+    fn failure_lines(fail: impl FnOnce()) -> Vec<(String, bool)> {
+        let (lines, spans) = logged(Some(Sampler::AlwaysOn), || in_an_action(fail));
+        let context = &spans[0].span_context;
+        let ids = (
+            context.trace_id().to_string(),
+            context.span_id().to_string(),
+        );
+        lines
+            .iter()
+            .map(|line| {
+                assert_eq!(line["fields"]["message"], "cannot do it", "{line}");
+                assert_eq!(line["level"], "WARN", "{line}");
+                let own = (line["trace_id"].as_str(), line["span_id"].as_str());
+                (
+                    line["fields"]["error"].as_str().expect("an error").into(),
+                    own == (Some(&*ids.0), Some(&*ids.1)),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_full_text_of_an_error_is_on_stdout_with_the_ids_of_its_trace() {
+        let err: Box<dyn Error + Send + Sync> = "meet me at the hub".into();
+        assert_eq!(
+            failure_lines(|| warn_failed!(err, "cannot do it")),
+            [
+                ("another error, which the log describes".into(), true),
+                ("meet me at the hub".into(), true),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_error_whose_full_text_says_no_more_logs_one_line() {
+        assert_eq!(
+            failure_lines(|| warn_failed!("the queue is full", "cannot do it")),
+            [("the queue is full".into(), true)]
+        );
     }
 }

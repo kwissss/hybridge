@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use tracing::{Instrument, warn};
 
 use crate::bridge::{Art, PlayerUuid, head};
-use crate::telemetry::{HttpRequest, Outcome};
+use crate::telemetry::{self, HttpRequest, Outcome};
 
 const HOST: &str = "nmsr.nickac.dev";
 // Players change skins, and the head service lets a face be cached for 4 hours.
@@ -107,7 +107,7 @@ impl Heads {
                 None
             }
             Err(err) => {
-                warn!(error = %err, "cannot download a head");
+                telemetry::log_error!(warn, err, "cannot download a head");
                 None
             }
         }

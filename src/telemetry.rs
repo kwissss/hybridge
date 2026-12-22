@@ -35,7 +35,7 @@ mod root_end;
 #[cfg(test)]
 pub(crate) mod test_spans;
 
-pub(crate) use failure::{failed, warn_failed};
+pub(crate) use failure::{FULL_ERROR, StatusText, failed, log_error, warn_failed};
 use root_end::RootEnd;
 
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.
@@ -146,10 +146,11 @@ fn own_span_or_event(metadata: &Metadata) -> bool {
 
 // azalea's login crate logs the raw answers of Microsoft, Xbox Live, and Minecraft at trace,
 // with the access and refresh tokens. Its events attach to the microsoft_login span, so the trace
-// and log exports drop them whatever RUST_LOG says. They also drop the login code, which only
-// the logs on stdout keep for the admin.
-fn not_a_login_secret(metadata: &Metadata) -> bool {
-    !metadata.target().starts_with("azalea_auth") && metadata.target() != LOGIN_CODE
+// and log exports drop them whatever RUST_LOG says. They also drop the login code and
+// the full text of an error, which only the logs on stdout keep for the admin.
+fn not_only_for_stdout(metadata: &Metadata) -> bool {
+    !metadata.target().starts_with("azalea_auth")
+        && ![LOGIN_CODE, FULL_ERROR].contains(&metadata.target())
 }
 
 // The default attributes say little: the code location and the target are those of the helper that
@@ -165,13 +166,13 @@ fn traces<S: Subscriber + for<'a> LookupSpan<'a>>(tracer: SdkTracer) -> impl Lay
         .with_filter(filter_fn(|metadata| {
             not_the_exporter(metadata)
                 && own_span_or_event(metadata)
-                && not_a_login_secret(metadata)
+                && not_only_for_stdout(metadata)
         }))
 }
 
 fn logs<S: Subscriber + for<'a> LookupSpan<'a>>(provider: &SdkLoggerProvider) -> impl Layer<S> {
     OpenTelemetryTracingBridge::new(provider).with_filter(filter_fn(|metadata| {
-        not_the_exporter(metadata) && not_a_login_secret(metadata)
+        not_the_exporter(metadata) && not_only_for_stdout(metadata)
     }))
 }
 
