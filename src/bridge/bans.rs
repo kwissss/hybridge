@@ -150,7 +150,7 @@ impl Core {
         let name = self.link_name(link);
         let until = until_text(ban);
         let text = format!(
-            "{display}, {name} is banned from the guild{until}, so this message didn't reach the game."
+            "{display}, {name} is banned from the guild{until}, so this message didn't reach the game. Ask an officer about the ban."
         );
         Some(Card::new(RED, None, vec![text], Vec::new()))
     }

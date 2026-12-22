@@ -24,8 +24,7 @@ fn reply(text: &str) -> Action {
     in_channel(red_card(text))
 }
 
-const BANNED: &str =
-    "Alice, Steve is banned from the guild, so this message didn't reach the game.";
+const BANNED: &str = "Alice, Steve is banned from the guild, so this message didn't reach the game. Ask an officer about the ban.";
 
 #[test]
 fn a_banned_players_linked_account_does_not_reach_either_chat() {
@@ -92,7 +91,7 @@ fn messages_and_commands_work_again_once_the_ban_ends() {
     let (mut core, now) = settled_core_with(kept());
     let before = now + Duration::from_secs(3599);
     let actions = core.handle(discord("Alice", "hi"), before);
-    let text = "Alice, Steve is banned from the guild until <t:1700003603:f>, so this message didn't reach the game.";
+    let text = "Alice, Steve is banned from the guild until <t:1700003603:f>, so this message didn't reach the game. Ask an officer about the ban.";
     assert!(actions.contains(&reply(text)), "{actions:?}");
     for (content, line) in [("hi", "gc Alice: hi"), ("!online", "gc Alice: !online")] {
         // The message itself is the first event after the end.
