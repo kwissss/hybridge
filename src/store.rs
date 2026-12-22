@@ -1,7 +1,7 @@
 use std::fs::{OpenOptions, Permissions};
 use std::num::NonZeroU64;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -15,6 +15,7 @@ use crate::telemetry::{self, Linked, Traced};
 
 mod announced_version;
 mod approvals;
+mod backups;
 mod bans;
 mod been_in_guild;
 mod bridge_server;
@@ -183,6 +184,7 @@ const MIGRATIONS: &[&str] = &["
 #[derive(Clone)]
 pub struct Store {
     connection: Arc<Mutex<Connection>>,
+    backups: PathBuf,
 }
 
 impl Store {
@@ -216,6 +218,7 @@ impl Store {
 
         Ok(Self {
             connection: Arc::new(Mutex::new(connection)),
+            backups: backups::folder(path),
         })
     }
 
@@ -282,6 +285,7 @@ impl Store {
             recommended_pressed: self.recommended_pressed()?,
             mark_art: self.mark_art()?,
             head_art: self.head_art()?,
+            last_backup: self.last_backup(),
             history: self.history(5)?,
         })
     }
@@ -459,13 +463,15 @@ pub enum StoreJob {
     Forget(Vec<&'static str>),
     History(Change),
     Save(Part),
+    BackUp { day: String, keep: u32 },
 }
 
 // SQLite blocks, so the writes leave the core's task, one at a time and in order. A write takes
 // milliseconds, so a full queue means a stalled disk, and the core then waits instead of losing
 // a write.
 // Each failed write goes back to the core with its error, and so does the first write that works
-// after one. The core's priority queue takes them, because one comes for each write at most.
+// after one, and the outcome of each backup. The core's priority queue takes them, because one
+// comes for each write at most.
 pub fn spawn(
     store: Store,
     priority: Linked<Event>,
@@ -475,29 +481,41 @@ pub fn spawn(
         let mut failing = false;
         while let Some(Traced { job, span }) = queue.recv().await {
             let (store, job_span) = (store.clone(), span.clone());
+            let backup = matches!(job, StoreJob::BackUp { .. });
             let written = tokio::task::spawn_blocking(move || {
-                job_span.in_scope(|| match job {
-                    StoreJob::Setting(change) => store.change_setting(&change),
-                    StoreJob::Forget(keys) => store.forget_settings(&keys),
-                    StoreJob::History(change) => store.record_change(&change),
-                    StoreJob::Save(part) => store.save(&part, SystemTime::now()),
+                job_span.in_scope(|| {
+                    let written = match job {
+                        StoreJob::Setting(change) => store.change_setting(&change),
+                        StoreJob::Forget(keys) => store.forget_settings(&keys),
+                        StoreJob::History(change) => store.record_change(&change),
+                        StoreJob::Save(part) => store.save(&part, SystemTime::now()),
+                        StoreJob::BackUp { day, keep } => {
+                            return store.back_up(&day, keep).map_err(|err| err.to_string());
+                        }
+                    };
+                    written.map_err(|err| err.to_string())
                 })
             })
             .await
-            .map_err(|panicked| panicked.to_string())
-            .and_then(|written| written.map_err(|err| err.to_string()));
-            if written.is_err() || failing {
+            .unwrap_or_else(|panicked| Err(panicked.to_string()));
+            let outcome = if backup {
+                Event::BackedUp(written)
+            } else if written.is_err() || failing {
                 failing = written.is_err();
-                let written = Event::Written(written);
-                span.in_scope(|| {
-                    let _ = priority.send(written);
-                });
-            }
+                Event::Written(written)
+            } else {
+                continue;
+            };
+            span.in_scope(|| {
+                let _ = priority.send(outcome);
+            });
         }
     });
     (jobs, worker)
 }
 
+#[cfg(test)]
+mod backup_tests;
 #[cfg(test)]
 mod database_tests;
 #[cfg(test)]

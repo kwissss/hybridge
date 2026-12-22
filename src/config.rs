@@ -15,12 +15,16 @@ use values::Value;
 
 pub const HEALTH_PORT: u16 = 8080;
 const DEFAULT_METRICS_PORT: u16 = 9090;
+const DEFAULT_BACKUPS: u32 = 7;
 
 #[derive(Debug)]
 pub struct Config {
     pub discord: Discord,
     pub hypixel: Hypixel,
     pub metrics: Metrics,
+    // The scheduled backups to keep. It is no panel setting, because the disk belongs to the
+    // operator. 0 turns the backups off.
+    pub backups: Setting<u32>,
     pub otlp: Otlp,
     // The settings that /config also changes, each with its value and source.
     pub settings: Vec<(Key, SettingValue, Source)>,
@@ -50,6 +54,7 @@ impl Config {
             row("hypixel.api_key", &self.hypixel.api_key),
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
+            row("backups.keep", &self.backups),
         ];
         rows.extend_from_slice(self.otlp.rows());
         rows.extend(self.settings.iter().map(|(key, value, source)| {
@@ -356,6 +361,7 @@ pub fn resolve(
             source: metrics.port.source.clone(),
         });
     }
+    let backups = r.optional("backups", "keep", DEFAULT_BACKUPS);
     let otlp = otel::resolve(&r.env, &mut r.errors);
     for source in r.unknown_sources() {
         r.errors.push(ConfigError::Unknown { source });
@@ -365,6 +371,7 @@ pub fn resolve(
             discord: Discord { token, server },
             hypixel,
             metrics,
+            backups,
             otlp,
             settings,
             unreadable: r.unreadable,
