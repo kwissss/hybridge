@@ -73,11 +73,7 @@ fn commands() -> Vec<Command> {
     let area = CommandOption {
         choices: Some(
             config_areas()
-                .map(|(value, name)| CommandOptionChoice {
-                    name,
-                    name_localizations: None,
-                    value: CommandOptionChoiceValue::String(value.into()),
-                })
+                .map(|(value, name)| choice(value, &name))
                 .collect(),
         ),
         required: Some(false),
@@ -102,9 +98,11 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
         .iter()
         .map(|argument: &Argument| {
             let kind = match argument.kind {
-                Kind::Text | Kind::GuildMember | Kind::Rank | Kind::DurationAndRest => {
-                    CommandOptionType::String
-                }
+                Kind::Text
+                | Kind::Choice(_)
+                | Kind::GuildMember
+                | Kind::Rank
+                | Kind::DurationAndRest => CommandOptionType::String,
                 Kind::Flag => CommandOptionType::Boolean,
                 Kind::Member => CommandOptionType::User,
             };
@@ -112,7 +110,12 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
                 argument.kind,
                 Kind::Text | Kind::GuildMember | Kind::Rank | Kind::DurationAndRest
             );
+            let choices = match argument.kind {
+                Kind::Choice(values) => Some(values.iter().map(|value| choice(value, value))),
+                _ => None,
+            };
             CommandOption {
+                choices: choices.map(Iterator::collect),
                 // Suggestions leave the option open, so it still takes a name outside the guild.
                 autocomplete: Some(matches!(argument.kind, Kind::GuildMember | Kind::Rank)),
                 max_length: text.then_some(argument.max_length),
@@ -121,6 +124,14 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
             }
         })
         .collect()
+}
+
+fn choice(value: &str, name: &str) -> CommandOptionChoice {
+    CommandOptionChoice {
+        name: name.into(),
+        name_localizations: None,
+        value: CommandOptionChoiceValue::String(value.into()),
+    }
 }
 
 fn option(name: &str, description: &str, kind: CommandOptionType) -> CommandOption {

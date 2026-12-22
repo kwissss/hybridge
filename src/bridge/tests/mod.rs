@@ -154,6 +154,7 @@ mod sync_runs;
 mod to_discord;
 mod to_game;
 mod too_fast;
+mod top_week;
 mod unhandled_lines;
 mod unlinks;
 mod version_notice;

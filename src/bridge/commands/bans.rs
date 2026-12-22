@@ -35,6 +35,7 @@ pub const BAN: Definition = Definition {
     limit: Some(DailyLimit::Ban),
     approval: Some(Settings::ban_approval),
     link_hint: false,
+    always_in_game: false,
     grantable: false,
 };
 
@@ -50,6 +51,7 @@ pub const UNBAN: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    always_in_game: false,
     grantable: false,
 };
 

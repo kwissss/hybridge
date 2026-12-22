@@ -225,6 +225,7 @@ impl Core {
             }
             Presence::NotSeen => {}
         }
+        lines.extend(facts.week_experience());
         lines.push(match facts.link {
             Some(link) => format!("Linked to <@{}>", link.discord),
             None => "Not linked".into(),

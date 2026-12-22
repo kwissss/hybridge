@@ -2,7 +2,6 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
-use super::answer_style::thousands;
 use super::cards::unix;
 use super::commands::{Level, valid_player_name};
 use super::components::{MENU_OPTIONS, Paging, Parts, missing_list_line};
@@ -257,12 +256,8 @@ impl Core {
         if let Some(notice) = facts.away {
             row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
         }
-        if let Some((experience, joined)) = facts.experience.zip(facts.joined) {
-            row.push_str(&format!(
-                " · {} guild experience in 7 days · joined <t:{}:D>",
-                thousands(experience),
-                unix(joined)
-            ));
+        if let Some((week, joined)) = facts.week_experience().zip(facts.joined) {
+            row.push_str(&format!(" · {week} · joined <t:{}:D>", unix(joined)));
         }
         row
     }

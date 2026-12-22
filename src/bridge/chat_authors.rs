@@ -4,7 +4,9 @@ use super::commands::link::LINK;
 use super::commands::{Definition, Invocation};
 use super::directory::{Player, Unknown, Waiting};
 use super::held_posts::HeadWait;
-use super::{Action, Caller, Card, CardHead, Chat, Core, HeadSize, PlayerUuid};
+use super::{
+    Action, Caller, Card, CardHead, Chat, CommandAnswer, Core, HeadSize, PlayerUuid, Requester,
+};
 
 // The chat lines from the game that wait for the UUID of their author, one lookup for each line.
 #[derive(Default)]
@@ -97,10 +99,20 @@ impl Core {
         if !self.bridge_account.can_speak() {
             return actions;
         }
+        let requester = if self.settings.game_commands() {
+            Requester::game(line.chat)
+        } else if definition.always_in_game {
+            Requester::unanswered()
+        } else {
+            return actions;
+        };
         match found {
             Ok(author) => {
                 let caller = Caller::Game(author);
-                let invocation = Invocation::in_game(definition, arguments, caller, line.chat);
+                let invocation = Invocation {
+                    requester,
+                    ..Invocation::in_game(definition, arguments, caller, line.chat)
+                };
                 actions.extend(self.run_command(invocation, now));
             }
             Err(unknown) => {
@@ -110,7 +122,8 @@ impl Core {
                 {
                     actions.extend(self.link_code_unknown(code, &text, now));
                 }
-                actions.extend(self.reply_in_game(line.chat, text.plain().into(), now));
+                let answer = CommandAnswer::in_game(text.plain().into());
+                actions.extend(self.answer(requester, answer, now));
             }
         }
         actions

@@ -15,6 +15,8 @@ pub const LINK: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: true,
+    // The code in guild chat proves who owns the Minecraft account.
+    always_in_game: true,
     grantable: false,
 };
 
@@ -30,6 +32,7 @@ pub const UNLINK: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: true,
+    always_in_game: false,
     grantable: false,
 };
 
@@ -54,6 +57,7 @@ pub const FORCELINK: Definition = Definition {
     limit: None,
     approval: None,
     link_hint: false,
+    always_in_game: false,
     grantable: true,
 };
 

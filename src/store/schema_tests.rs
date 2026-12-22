@@ -187,6 +187,7 @@ fn the_stored_words_stay_as_released() {
             "discord.nickname_exempt_roles",
             "discord.auto_link",
             "commands.prefix",
+            "commands.in_game",
             "relay.filtered_words",
             "relay.chat_look",
             "relay.card_head",

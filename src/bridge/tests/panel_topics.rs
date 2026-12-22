@@ -281,6 +281,27 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
 }
 
 #[test]
+fn the_messages_page_has_the_switch_for_commands_in_the_game_after_the_prefix() {
+    let (mut core, now) = ranked_core_with(settings());
+    open(&mut core, now);
+    let page = core.handle(panel_press("area:messages", &[], "b1"), now);
+    let text = super::panel::text(panel_of(&page));
+    let prefix = text.find("**Command prefix**").expect("the prefix");
+    let switch = text
+        .find(
+            "**Commands in the game**\n\
+            Answers commands in guild and officer chat. Link codes always work.",
+        )
+        .expect("the switch");
+    assert!(prefix < switch, "{text}");
+    let off = core.handle(panel_press("toggle:commands.in_game", &[], "b2"), now);
+    assert_eq!(
+        super::setting_entries::audits(&off),
+        ["Commands in the game · Chat › Messages\n**Before:** on\n**After:** off"]
+    );
+}
+
+#[test]
 fn the_bridge_section_shows_the_account_and_the_api_key() {
     let (mut core, now) = ranked_core_with(settings());
     let overview = open(&mut core, now);

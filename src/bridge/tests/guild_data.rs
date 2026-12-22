@@ -28,6 +28,28 @@ fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
 }
 
 #[test]
+fn the_member_card_shows_the_guild_experience_once_the_guild_data_is_there() {
+    let (mut core, later) = opened_with_key();
+    let card = |core: &mut Core, uuid: PlayerUuid| {
+        let panel = super::member_card::card_picked(core, uuid.as_str(), &[OFFICER_ROLE], later);
+        super::panel::text(&panel)
+    };
+    let before = card(&mut core, STEVE);
+    assert!(!before.contains("guild experience"), "{before}");
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
+    let shown = card(&mut core, STEVE);
+    assert!(
+        shown.starts_with(
+            "## Steve\nRank **Member**\n⚫ Seen <t:1690000000:R>\n12,345 guild experience in 7 days\n"
+        ),
+        "{shown}"
+    );
+    // The guild data does not list Bob.
+    let bob = card(&mut core, BOB);
+    assert!(!bob.contains("guild experience"), "{bob}");
+}
+
+#[test]
 fn a_second_opening_within_an_hour_uses_the_cached_guild() {
     let (mut core, later) = opened_with_key();
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);

@@ -13,7 +13,12 @@ use super::*;
 // A fresh install with the setup marks uploaded, a login link, and no guild channel, which an
 // admin picks on the checklist, and no log channel, which the Recommended list offers.
 pub(crate) fn setup_checklist() -> Panel {
-    let mut core = core_from(settings().with_guild_channel(None).with_log_channel(None));
+    let mut core = core_from(
+        settings()
+            .with_guild_channel(None)
+            .with_log_channel(None)
+            .with_version("0.1.4"),
+    );
     let now = Instant::now();
     list_marks(&mut core, now);
     core.handle(
@@ -87,6 +92,11 @@ pub(crate) fn long_member_list() -> Card {
         } => card,
         other => panic!("{other:?}"),
     }
+}
+
+// /top week for a guild of 13, which ends in a count of the rest and the age of the guild data.
+pub(crate) fn top_week() -> Card {
+    super::top_week::full_top()
 }
 
 // Steve's join request for the officers, with his head and the Accept and Deny buttons.

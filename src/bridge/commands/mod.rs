@@ -15,6 +15,7 @@ pub(super) mod queries;
 pub(super) mod replies;
 pub(super) mod run;
 pub(super) mod skyblock;
+mod top_week;
 
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
@@ -159,6 +160,9 @@ pub struct Definition {
     // With the prefix in a bridge channel, the member gets the link hint and the command does not
     // run, because only a line from the game proves who owns the account.
     pub link_hint: bool,
+    // With the prefix in the game, the command also runs while game commands are off, and then
+    // it answers nothing there.
+    pub always_in_game: bool,
     // An admin command that the Permissions page can turn on for any role.
     pub grantable: bool,
 }
@@ -179,6 +183,8 @@ pub enum Kind {
     Flag,
     // A Discord member, which comes as their ID. Only slash commands take one.
     Member,
+    // One of these texts, which Discord offers as a menu. Only slash commands take one.
+    Choice(&'static [&'static str]),
     // A player's name as text, for which Discord suggests guild members.
     GuildMember,
     // A guild rank as text, for which Discord suggests the ranks below the bridge account's. It
