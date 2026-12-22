@@ -228,8 +228,12 @@ A leave or a kick of a guild member, as the bridge saw it in the guild notificat
 _Avoid_: Exit, leave record, kick log
 
 **Hypixel news**:
-A card in the guild channel and a line in guild chat about Hypixel itself: an incident or an incident update on Hypixel's status page, or a new SkyBlock version.
+A card in the guild channel and a line in guild chat about Hypixel itself: an incident or an incident update on Hypixel's status page, a new SkyBlock version, or a SkyBlock event.
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
+
+**SkyBlock event**:
+A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The bridge computes the days of the festivals from the SkyBlock calendar and reads the mayor, the minister, and their perks from Hypixel's election data.
+_Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
 
 **Change history**:
 The record of each change made on the `/config` panel: a setting, a role's command permissions or rank ceiling, or the rank rules. It holds who changed what, from what, to what, and when.

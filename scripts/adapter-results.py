@@ -26,6 +26,7 @@ SCOPE = [
     "src/bridge/directory.rs",
     "src/bridge/lookups.rs",
     "src/bridge/hypixel_news.rs",
+    "src/bridge/skyblock_election.rs",
 ]
 
 REVIEWED = {

@@ -218,6 +218,11 @@ fn the_stored_words_stay_as_released() {
             "auto_ranks.enabled",
             "hypixel_news.status",
             "hypixel_news.skyblock_updates",
+            "hypixel_news.new_mayor",
+            "hypixel_news.election_opens",
+            "hypixel_news.fishing_festival",
+            "hypixel_news.spooky_festival",
+            "hypixel_news.season_of_jerry",
         ]
     );
     let choices: Vec<(&str, &str)> = KEYS

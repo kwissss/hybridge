@@ -45,6 +45,8 @@ pub enum Fetch {
     HypixelStatus,
     // The SkyBlock skills resource, for the SkyBlock version in it.
     SkyBlockVersion,
+    // The mayor of SkyBlock, and the election while voting is open.
+    Election,
 }
 
 // Where a fetch goes, which picks its rate policy.
@@ -61,7 +63,7 @@ impl Fetch {
     pub fn source(&self) -> Source {
         match self {
             Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => Source::Mojang,
-            Fetch::HypixelStatus | Fetch::SkyBlockVersion => Source::News,
+            Fetch::HypixelStatus | Fetch::SkyBlockVersion | Fetch::Election => Source::News,
             Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
                 Source::Hypixel
             }
