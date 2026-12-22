@@ -2,8 +2,20 @@ name: CodeQL
 
 on:
   pull_request:
+    paths:
+      - "**/*.rs"
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .github/**
   push:
     branches: [main]
+
+# Each commit on main gets a group of its own and so always a scan, because a pull request compares
+# its alerts with its base commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 permissions: {}
 
