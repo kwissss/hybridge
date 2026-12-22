@@ -74,8 +74,10 @@ impl Action {
     }
 
     // Whether Discord refuses the action after the bot was removed from the bridge's server. A DM
-    // needs the server too, because most members share no other server with the bot. An answer to
-    // an interaction needs only its token. Every action answers here, so a new one says which it is.
+    // needs the server too, because most members share no other server with the bot. A
+    // removal ends the tokens of the interactions there, so Discord refuses the edit of a panel. An
+    // answer can belong to a DM or another server. Every action answers here, so a new one says
+    // which it is.
     pub(super) fn needs_server(&self) -> bool {
         match self {
             Action::PostChat(_)
@@ -91,7 +93,8 @@ impl Action {
             | Action::FindMember { .. }
             | Action::SyncRoles { .. }
             | Action::ReadNicknames { .. }
-            | Action::ReadServerMembers { .. } => true,
+            | Action::ReadServerMembers { .. }
+            | Action::EditPanel { .. } => true,
             // Without a channel, it goes to the log only.
             Action::Alert { channel, .. } | Action::Audit { channel, .. } => channel.is_some(),
             // It names its own server, and `place_commands` picks only servers that the bot is in.
@@ -110,7 +113,6 @@ impl Action {
             | Action::Respond { .. }
             | Action::EditResponse { .. }
             | Action::PanelRespond { .. }
-            | Action::EditPanel { .. }
             | Action::SaveSetting(_)
             | Action::ForgetSettings(_)
             | Action::RecordChange(_)

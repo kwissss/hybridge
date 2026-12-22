@@ -243,19 +243,8 @@ fn removal_from_the_bridge_server_keeps_its_settings_until_config_on_another_ser
     let now = Instant::now();
     core.handle(manager_on(SERVER, "t1"), now);
     let actions = core.handle(Event::RemovedFromServer(SERVER), now);
-    assert_eq!(
-        actions,
-        [
-            Action::Save(Part::LeftServer(Some(SERVER))),
-            Action::EditPanel {
-                interaction: Interaction {
-                    id: NonZeroU64::new(super::panel::PANEL).unwrap(),
-                    token: "t1".into(),
-                },
-                panel: panel_view::closed(&[]),
-            },
-        ]
-    );
+    // Discord refuses an edit of the panel that was open there.
+    assert_eq!(actions, [Action::Save(Part::LeftServer(Some(SERVER)))]);
     // A member who cannot open the panel there changes nothing.
     let by_member = match manager_on(OTHER_SERVER, "t2") {
         Event::SlashCommand(command) => Event::SlashCommand(SlashCommand {

@@ -48,7 +48,6 @@ fn requests(actions: &[Action]) -> Vec<&Action> {
                     | Action::SendInGame(_)
                     | Action::Respond { .. }
                     | Action::PanelRespond { .. }
-                    | Action::EditPanel { .. }
                     | Action::Alert { channel: None, .. }
                     | Action::Audit { channel: None, .. }
             )
@@ -450,16 +449,13 @@ fn core_with_a_variables_server() -> (Core, Instant) {
 }
 
 #[test]
-fn a_page_that_waits_for_a_read_at_the_removal_says_that_it_failed() {
-    use super::panel::text;
-    for (controls, failed) in READING_PAGES {
+fn a_page_that_waits_for_a_read_at_the_removal_gets_no_edit() {
+    for (controls, _) in READING_PAGES {
         let (mut core, now) = core_with_a_variables_server();
         let opened = waiting_page(&mut core, controls, now);
-        let shown = text(super::panel::panel_of(&opened));
+        let shown = super::panel::text(super::panel::panel_of(&opened));
         assert!(shown.contains("-# Reading the "), "{shown}");
-        let removed = left(&mut core, now);
-        let shown = text(super::nickname_previews::edit_of(&removed));
-        assert!(shown.contains(failed), "{shown}");
+        none_of(&left(&mut core, now));
     }
 }
 
