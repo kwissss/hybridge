@@ -5,7 +5,7 @@ use super::chat_line::{Notification, Tone};
 use super::commands::moderation::{self, Credit};
 use super::directory::{Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
-use super::head_emojis::HeadWait;
+use super::held_posts::HeadWait;
 use super::invites::SentInvite;
 use super::{Action, Card, Core, GREEN, LoginNotices, PostTag, RED, notification};
 
@@ -29,8 +29,7 @@ pub(super) struct Line {
     at: SystemTime,
     // The join needs no check, and the welcome went before the lookup.
     welcomed: bool,
-    // The card went out before the lookup to keep its place, and waits for it in the head
-    // emoji step.
+    // The card went out before the lookup to keep its place, and waits for it as a held post.
     held: bool,
     // The login notice of the card, which keeps only the latest.
     notice: Option<PostTag>,

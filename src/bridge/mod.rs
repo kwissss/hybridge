@@ -48,6 +48,7 @@ mod guild_ranks;
 mod guild_reads;
 mod head_emojis;
 mod head_names;
+mod held_posts;
 mod hypixel_answers;
 mod hypixel_news;
 mod in_game;
@@ -192,6 +193,7 @@ use guild_notifications::GuildNotifications;
 pub use guild_ranks::Rank;
 use head_emojis::HeadEmojis;
 pub use head_emojis::{HeadArt, HeadEmoji, HeadUpload};
+use held_posts::HeldPosts;
 use hypixel_news::HypixelNews;
 pub use inactivity::InactivityNotice;
 use inactivity::InactivityNotices;
@@ -324,6 +326,7 @@ pub struct Core {
     unhandled: Unhandled,
     news: HypixelNews,
     head_emojis: HeadEmojis,
+    held_posts: HeldPosts,
     blank_marks: BlankMarks,
     marks: Marks,
     // The last write to the database failed.
@@ -421,6 +424,7 @@ impl Core {
             unhandled: Unhandled::default(),
             news: HypixelNews::new(skyblock_version),
             head_emojis: HeadEmojis::new(head_art),
+            held_posts: HeldPosts::default(),
             blank_marks: BlankMarks::default(),
             marks: Marks::new(mark_art),
             writes_failing: false,
