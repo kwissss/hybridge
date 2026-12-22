@@ -154,7 +154,8 @@ impl OfficerAction {
         }
     }
 
-    // A kick that belongs to another action, the purge or a ban, so it counts against no limit.
+    // A kick that belongs to another action, the purge or a ban, so it counts against no limit. Only
+    // admins purge, and a ban counts against its own limit.
     pub(super) fn kick(
         player: &str,
         uuid: PlayerUuid,

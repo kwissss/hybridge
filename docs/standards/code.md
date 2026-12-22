@@ -63,7 +63,7 @@
 ## Names
 
 - Code uses the terms of `GLOSSARY.md`. A term under _Avoid_ names no code. For example, "command" names only a command that members run, so an outgoing in-game line is not a command in the code.
-- A new domain term goes into `GLOSSARY.md` in the same change.
+- A new domain term goes into `GLOSSARY.md` in the same change. An entry says what the term means and which words to avoid, in one to three sentences, and names the code only where its name differs from the term. A rule on how a feature behaves goes to `docs/standards/` or to a comment of the module that owns it.
 
 ## Comments
 

@@ -53,7 +53,8 @@ marks! {
     Joined: "joined", "✅";
     Kicked: "kicked", "👢";
     Left: "left", "🚪";
-    // The page marks, before the name of each page of the panel, in the color of its topic.
+    // The page marks, before the name of each page of the panel, in the color of its topic:
+    // blurple for Members, sky blue for Chat, light red for Staff, and slate for Bridge.
     PageMembers: "page_members", "👥";
     PageChat: "page_chat", "🗨️";
     PageStaff: "page_staff", "👮";

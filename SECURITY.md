@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Hybridge has no release yet. After the first release, only the latest release gets security fixes. A fix comes in a new release, so upgrade to it.
+Only the latest release gets security fixes. A fix comes in a new release, so upgrade to it.
 
 ## Report a vulnerability
 

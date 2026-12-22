@@ -178,6 +178,8 @@ impl Core {
             .collect()
     }
 
+    // Officers demote by hand, so the rules only promote. The rules decide the ranks here, so no
+    // officer's rank limit applies, only the rank reach.
     pub(super) fn judge(&self, rules: &[RankRule], now: Instant) -> Judgement {
         let mut judgement = Judgement::default();
         let experience_rule = rules.iter().any(|rule| rule.experience.is_some());
