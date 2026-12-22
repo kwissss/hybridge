@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use super::http::{send, status};
 use crate::bridge::{Event, NamedMember, NicknameRead, ROLE_QUEUE, SyncOutcome};
-use crate::instruments::Queue;
 use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -293,7 +292,7 @@ pub fn spawn(
     let syncer = Arc::new(RoleSyncer::new(client));
     let worker = tokio::spawn(async move {
         while let Some(queued) = queue.recv().await {
-            let (job, span) = queued.start(Queue::RoleSync);
+            let (job, span) = queued.start(crate::instruments::Queue::RoleSync);
             let failed = job.failed();
             let syncer = syncer.clone();
             let run = async move { run(&syncer, job).await }.instrument(span.clone());
