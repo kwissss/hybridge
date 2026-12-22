@@ -164,7 +164,7 @@ fn the_summary_names_a_refused_role_as_refused() {
     assert_eq!(
         entries(&last),
         ["**Role sync**\nSynced the roles of 1 member.\n\
-          -# Discord refused to change <@&31> for Steve, Alex."]
+          -# Discord refused to change <@&31> for Steve, Alex. Change their roles by hand."]
     );
 }
 

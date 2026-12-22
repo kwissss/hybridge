@@ -149,6 +149,7 @@ impl Core {
         let sync = &self.settings;
         let mut add: Vec<NonZeroU64> = sync.verified_role().into_iter().collect();
         let mut remove = Vec::new();
+        let mut join_roles_left: &[NonZeroU64] = &[];
         if !roles {
             add.clear();
         } else if known {
@@ -161,18 +162,29 @@ impl Core {
                     .filter(|(name, _)| rank.as_ref() == Some(name))
                     .map(|(_, role)| *role),
             );
-            remove.extend(sync.managed_roles().filter(|role| !add.contains(role)));
+            // A join role stays while the member is in the guild, also when it is the role of
+            // another rank.
+            remove.extend(sync.managed_roles().filter(|role| {
+                !add.contains(role) && !(listed && sync.join_roles().contains(role))
+            }));
             if listed {
                 add.extend(self.new_join_roles(link));
             } else {
-                self.forget_unmanaged_join_roles(link.uuid);
+                self.forget_ended_join_roles(link.uuid);
                 if self.has_join_roles(link) {
-                    remove.extend(self.settings.join_roles());
+                    join_roles_left = self.settings.join_roles();
                 }
             }
         }
+        // An admin can set a dropped role as a join role, which only the guild members keep. A
+        // member whom the bridge can't place yet keeps it as a leaving role of their own.
+        let dropped =
+            (dropped.iter().copied()).filter(|&role| self.link_gives(link, role) == Some(false));
         let leaving = self.removals_with_sync(link.discord);
-        for role in dropped.iter().copied().chain(leaving) {
+        for role in (join_roles_left.iter().copied())
+            .chain(dropped)
+            .chain(leaving)
+        {
             if !add.contains(&role) && !remove.contains(&role) {
                 remove.push(role);
             }
@@ -275,7 +287,6 @@ impl Core {
         self.role_sync.refused.clear();
     }
 
-    // The join roles that no sync gave yet.
     fn new_join_roles(&self, link: &Link) -> Vec<NonZeroU64> {
         (self.settings.join_roles().iter().copied())
             .filter(|&role| !self.has_join_role(link, role))
@@ -283,7 +294,14 @@ impl Core {
     }
 
     fn has_join_roles(&self, link: &Link) -> bool {
-        (self.settings.join_roles().iter()).any(|&role| self.has_join_role(link, role))
+        (self.settings.join_roles().iter())
+            .any(|&role| self.join_role_ends(link.uuid, role) && self.has_join_role(link, role))
+    }
+
+    // The verified role stays with a link outside the guild, so there it is no join role that
+    // the member still has to lose.
+    pub(super) fn join_role_ends(&self, uuid: PlayerUuid, role: NonZeroU64) -> bool {
+        self.settings.verified_role() != Some(role) || self.membership(uuid) != Membership::Outside
     }
 
     // Whether the player has the join role from the bridge once Discord answered the syncs that
@@ -295,13 +313,16 @@ impl Core {
         }
     }
 
-    // No sync takes a role that is no join role anymore or that was deleted, so no answer would
-    // end its record.
-    fn forget_unmanaged_join_roles(&mut self, uuid: PlayerUuid) {
+    // No sync takes a role that is no join role anymore, that was deleted, or that is the verified
+    // role too, so no answer would end its record.
+    fn forget_ended_join_roles(&mut self, uuid: PlayerUuid) {
         let mut given = std::mem::take(&mut self.role_sync.given);
         let reach = self.bot_reach();
         given.retain(|(owner, role)| {
-            *owner != uuid || (self.settings.join_roles().contains(role) && !reach.deleted(*role))
+            *owner != uuid
+                || (self.settings.join_roles().contains(role)
+                    && self.join_role_ends(uuid, *role)
+                    && !reach.deleted(*role))
         });
         self.role_sync.given = given;
     }

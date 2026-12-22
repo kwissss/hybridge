@@ -28,9 +28,14 @@ pub(super) fn released(core: &mut Core, done: usize, now: Instant) -> Vec<Action
 }
 
 pub(super) fn waiting_removals(actions: Vec<Action>) -> Vec<WaitingRemovals> {
-    (actions.into_iter())
+    saved_removals(&actions)
+}
+
+// The saves of the leaving roles.
+pub(super) fn saved_removals(actions: &[Action]) -> Vec<WaitingRemovals> {
+    (actions.iter())
         .filter_map(|action| match action {
-            Action::Save(Part::WaitingRoleRemovals(waiting)) => Some(waiting),
+            Action::Save(Part::WaitingRoleRemovals(waiting)) => Some(waiting.clone()),
             _ => None,
         })
         .collect()

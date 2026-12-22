@@ -14,14 +14,11 @@ impl Core {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         let sent = self.role_queue.answered(member);
-        let done = |results: &[(NonZeroU64, RoleResult)]| -> Vec<NonZeroU64> {
-            (results.iter())
-                .filter(|(_, result)| *result == RoleResult::Done)
-                .map(|(role, _)| *role)
-                .collect()
-        };
         let (given, taken) = match outcome {
-            SyncOutcome::Answered { given, taken, .. } => (done(given), done(taken)),
+            SyncOutcome::Answered { given, taken, .. } => (
+                roles_with(RoleResult::Done, given),
+                roles_with(RoleResult::Done, taken),
+            ),
             // The member's roles went with them. A join role that the sync gave or left alone
             // still counts as given, so it does not come again when the member comes back.
             SyncOutcome::NotOnServer => {
@@ -57,14 +54,9 @@ impl Core {
         let SyncOutcome::Answered { given, taken, .. } = outcome else {
             return Vec::new();
         };
-        let refused = |results: &[(NonZeroU64, RoleResult)]| -> Vec<NonZeroU64> {
-            (results.iter())
-                .filter(|(_, result)| *result == RoleResult::Refused)
-                .map(|(role, _)| *role)
-                .collect()
-        };
-        let not_taken = refused(taken);
-        for role in refused(given).into_iter().chain(not_taken.iter().copied()) {
+        let not_given = roles_with(RoleResult::Refused, given);
+        let not_taken = roles_with(RoleResult::Refused, taken);
+        for role in not_given.into_iter().chain(not_taken.iter().copied()) {
             if !self.role_sync.refused_roles.contains(&(member, role)) {
                 self.role_sync.refused_roles.push((member, role));
             }
@@ -108,6 +100,9 @@ impl Core {
         let Some(uuid) = self.links.of_discord(member).map(|link| link.uuid) else {
             return false;
         };
+        let given: Vec<NonZeroU64> = (given.iter().copied())
+            .filter(|&role| self.join_role_ends(uuid, role))
+            .collect();
         let records = &mut self.role_sync.given;
         let before = records.len();
         records.retain(|(owner, role)| *owner != uuid || !taken.contains(role));
@@ -121,6 +116,16 @@ impl Core {
         records.extend(new);
         forgot || gave
     }
+}
+
+pub(super) fn roles_with<'a>(
+    wanted: RoleResult,
+    results: impl IntoIterator<Item = &'a (NonZeroU64, RoleResult)>,
+) -> Vec<NonZeroU64> {
+    (results.into_iter())
+        .filter(|(_, result)| *result == wanted)
+        .map(|(role, _)| *role)
+        .collect()
 }
 
 fn role_not_taken(member: NonZeroU64, roles: &[NonZeroU64]) -> Action {

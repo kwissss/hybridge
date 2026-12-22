@@ -6,6 +6,7 @@ use super::cards::{GREEN, YELLOW};
 use super::disabled::Feature;
 use super::panel_pages::{Answer, Area};
 use super::panel_view::{Block, Style, page_button};
+use super::role_answers::roles_with;
 use super::{Action, Card, Core, NicknameResult, RoleResult, SyncOutcome};
 
 // A summary names at most this many members and roles for each reason, so it fits in a card.
@@ -87,14 +88,9 @@ impl Failure {
         else {
             return Some(Failure::NotOnServer);
         };
-        let with = |wanted: RoleResult| {
-            (given.iter().chain(taken))
-                .filter(move |(_, result)| *result == wanted)
-                .map(|(role, _)| *role)
-        };
-        let refused: Vec<NonZeroU64> = with(RoleResult::Refused).collect();
-        let failed =
-            with(RoleResult::Failed).next().is_some() || *nickname == NicknameResult::Failed;
+        let refused = roles_with(RoleResult::Refused, given.iter().chain(taken));
+        let failed = !roles_with(RoleResult::Failed, given.iter().chain(taken)).is_empty()
+            || *nickname == NicknameResult::Failed;
         (failed || !refused.is_empty()).then_some(Failure::Roles { refused, failed })
     }
 }
@@ -376,7 +372,9 @@ impl Core {
             roles.sort_unstable();
             roles.dedup();
             let roles = first_named(roles.iter().map(|role| format!("<@&{role}>")).collect());
-            lines.push(format!("-# Discord refused to change {roles} for {names}."));
+            lines.push(format!(
+                "-# Discord refused to change {roles} for {names}. Change their roles by hand."
+            ));
         }
         if let Some(names) =
             failed(|failure| matches!(failure, Failure::Roles { failed: true, .. }))
