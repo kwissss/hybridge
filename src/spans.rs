@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::time::Instant;
 
-use opentelemetry::trace::{SpanContext, TraceContextExt, TraceId};
+use opentelemetry::trace::{SpanContext, TraceContextExt};
 use tracing::field::Empty;
 use tracing::{Span, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
@@ -78,7 +78,6 @@ fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanContext
     let span = info_span!(
         "event",
         otel.name = name,
-        trace_id = Empty,
         hybridge.actions = actions as i64,
         hybridge.side = Empty,
         hybridge.discord.channel.id = Empty,
@@ -92,12 +91,6 @@ fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanContext
     );
     record(&span, fields);
     span.add_link(cause);
-    // The JSON logs on stdout show the fields of the spans around a line, so a line leads to its
-    // trace.
-    let trace = span.context().span().span_context().trace_id();
-    if trace != TraceId::INVALID {
-        span.record("trace_id", trace.to_string());
-    }
     span
 }
 
