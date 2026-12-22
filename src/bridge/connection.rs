@@ -275,9 +275,19 @@ impl Core {
             OFFLINE => self.mark(Mark::Offline) + HEAD_GAP,
             _ => String::new(),
         };
-        match self.settings.guild_channel() {
-            Some(channel) => self.post_card(channel, small_lines(&[format!("-# {mark}{text}")])),
-            None => vec![],
+        let online = text == ONLINE;
+        let text = if online {
+            self.version_notice.online_notice()
+        } else {
+            text.into()
+        };
+        let Some(channel) = self.settings.guild_channel() else {
+            return vec![];
+        };
+        let mut actions = self.post_card(channel, small_lines(&[format!("-# {mark}{text}")]));
+        if online && !actions.is_empty() {
+            actions.extend(self.online_notice_posted());
         }
+        actions
     }
 }

@@ -191,7 +191,7 @@ pub const SETRANK: Definition = officer(
             description: "The guild rank",
             max_length: 32,
             required: true,
-            kind: Kind::Text,
+            kind: Kind::Rank,
         },
     ],
     Guild {

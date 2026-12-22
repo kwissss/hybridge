@@ -14,7 +14,7 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 
 1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `/level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge.
 2. Any other answer has no `: `, so Pridge cannot take it for a Discord message. For example: `12 of 40 online. List sent to Discord.`
-3. One answer is one line. A sentence ends with a period.
+3. One answer is one line. A sentence ends with a period. A line that ends with a version has none, so that the period does not read as a part of the version: `Hypixel connected, Discord connected, up 20s, version 0.1.4`.
 4. A number over 999 has a comma as the thousands separator: `12,345`. A very large value can use `k` or `M`, with at most one decimal: `1.2M`.
 5. A duration uses short units: `3d 4h`, `5m`, `12s`. It shows at most two parts, the largest part that is not zero and the part after it, and it leaves out a part that is zero. So 1 hour and 7 seconds is `1h`.
 6. A count of a total is `12 of 40`, never `12/40`.

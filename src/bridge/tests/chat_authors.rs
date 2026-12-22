@@ -17,7 +17,7 @@ fn commands() -> Vec<(&'static str, Action)> {
         (
             "!status",
             gc(&format!(
-                "Hypixel connected, Discord connected, up 3s, version {VERSION}."
+                "Hypixel connected, Discord connected, up 3s, version {VERSION}"
             )),
         ),
         ("!online", Action::SendInGame("g online".into())),
@@ -272,7 +272,7 @@ fn the_cooldown_of_an_unknown_author_starts_once_the_directory_names_them() {
     assert_eq!(
         sends(first),
         [gc(&format!(
-            "Hypixel connected, Discord connected, up 3s, version {VERSION}."
+            "Hypixel connected, Discord connected, up 3s, version {VERSION}"
         ))]
     );
     let later = now + Duration::from_secs(6);

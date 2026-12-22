@@ -87,7 +87,7 @@ fn status_shows_the_two_largest_parts_of_the_uptime() {
         let actions = core.handle(slash_in(GUILD_CHANNEL, "status", None), at);
         let sent = sends_over_time(&mut core, actions, at);
         let expected = gc(&format!(
-            "Hypixel connected, Discord connected, up {uptime}, version {VERSION}."
+            "Hypixel connected, Discord connected, up {uptime}, version {VERSION}"
         ));
         assert!(sent.contains(&expected), "{seconds}: {sent:?}");
     }
@@ -252,7 +252,7 @@ fn slash_commands_in_a_bridge_channel_also_answer_in_game() {
             [
                 Action::SendInGame(format!("{prefix} Alice: /status")),
                 Action::SendInGame(format!(
-                    "{prefix} Hypixel connected, Discord connected, up 5s, version {VERSION}."
+                    "{prefix} Hypixel connected, Discord connected, up 5s, version {VERSION}"
                 )),
             ]
         );
@@ -285,7 +285,7 @@ fn slash_commands_show_in_game_only_from_bridge_channels_and_for_members() {
             vec![
                 gc("Alice: /status"),
                 gc(&format!(
-                    "Hypixel connected, Discord connected, up 5s, version {VERSION}."
+                    "Hypixel connected, Discord connected, up 5s, version {VERSION}"
                 )),
             ],
         ),

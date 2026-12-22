@@ -281,6 +281,7 @@ An event that Hybridge handles, such as a chat line or a slash command, starts a
 | `hybridge_build_info`                                 | gauge     | 1, with the version as a label                                                                                                                                                                                                            |
 | `hybridge_connected`                                  | gauge     | 1 while Hybridge is connected, for each `side`: `minecraft` or `discord`                                                                                                                                                                  |
 | `hybridge_messages_relayed_total`                     | counter   | the messages that reached the other side, for each `to` side and `chat`: `guild` or `officer`. A message to the game counts when the game shows it, and a message to Discord counts when Discord takes the post.                          |
+| `hybridge_messages_lost_total`                        | counter   | the Discord messages that Hybridge lost on the way to the game, for each `chat` and `reason`: `repeat`, `too_fast`, `refused`, `no_answer`, `too_old`, `disconnected`, or `stopping`. Messages of muted or banned authors do not count.   |
 | `hybridge_bridge_account_muted`                       | gauge     | 1 while Hypixel reports the bridge account as muted                                                                                                                                                                                       |
 | `hybridge_bridge_account_in_guild`                    | gauge     | 0 while Hypixel reports the bridge account outside a guild                                                                                                                                                                                |
 | `hybridge_database_failed_writes_total`               | counter   | the writes to the database that failed, for each `what`, such as `bans` or `a setting`                                                                                                                                                    |
@@ -297,7 +298,7 @@ On Kubernetes, `monitoring.prometheusRule.enabled` in the Helm chart adds alerts
 
 ## Releases
 
-Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. It also publishes the Helm chart to `oci://ghcr.io/kwissss/charts/hybridge` with the same version, pinned to the image digest. Each image has an SBOM and a build provenance attestation. Cosign keyless signing signs the chart and the attestation manifest of the image, which names the image digest. The summary of each release run lists the `cosign verify` commands.
+Each release publishes one amd64 image to `ghcr.io/kwissss/hybridge`, with the tags `<version>` and `<major>.<minor>`. It also publishes the Helm chart to `oci://ghcr.io/kwissss/charts/hybridge` with the same version, pinned to the image digest. Each image has an SBOM and a build provenance attestation. Cosign keyless signing signs the chart and the attestation manifest of the image, which names the image digest. The summary of the Publish run of each release lists the `cosign verify` commands.
 
 ## License
 

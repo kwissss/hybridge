@@ -72,6 +72,7 @@ mod list_announcements;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
+mod lost_messages;
 mod marks;
 mod member_card;
 mod member_card_control;
@@ -134,6 +135,7 @@ mod to_game;
 mod topic_pages;
 mod trace_note;
 mod unhandled;
+mod version_notice;
 mod waiting_removals;
 mod waitlist;
 mod within_access;
@@ -216,6 +218,7 @@ use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
+pub use lost_messages::{LostMessage, LostReason};
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
@@ -247,6 +250,7 @@ use shown_guild::ShownGuild;
 pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
+use version_notice::VersionNotice;
 use waiting_removals::WaitingRemovalState;
 pub use waiting_removals::WaitingRemovals;
 use waitlist::Waitlist;
@@ -338,6 +342,7 @@ pub struct Core {
     marks: Marks,
     // The last write to the database failed.
     writes_failing: bool,
+    version_notice: VersionNotice,
     game_refusals: GameRefusals,
     // The trace facts of the event that the core handles.
     trace: TraceNote,
@@ -370,6 +375,7 @@ impl Core {
             last_guild_data_read,
             invites,
             skyblock_version,
+            announced_version,
             been_in_guild,
             bridge_server,
             recommended_pressed,
@@ -405,6 +411,7 @@ impl Core {
             departures: Departures::new(departures),
             notifications: GuildNotifications::default(),
             moderation: Moderation::new(pending_approvals),
+            version_notice: VersionNotice::new(announced_version.as_deref(), settings.version()),
             settings,
             connections: Connections::default(),
             bridge_account: BridgeAccount::new(been_in_guild),

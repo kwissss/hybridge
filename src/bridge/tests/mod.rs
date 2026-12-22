@@ -17,6 +17,7 @@ mod auto_rank_retries;
 mod auto_rank_runs;
 mod auto_ranks;
 mod banned_joins;
+mod banned_messages;
 mod bans;
 mod blank_marks;
 mod boop;
@@ -80,6 +81,7 @@ mod login_replies;
 mod logout;
 mod lookup_fetches;
 mod lookups;
+mod lost_messages;
 mod mark_art;
 mod mark_slots;
 mod marks;
@@ -153,6 +155,7 @@ mod to_game;
 mod too_fast;
 mod unhandled_lines;
 mod unlinks;
+mod version_notice;
 mod waitlist;
 mod waitlist_guild_info;
 mod welcome;
@@ -547,6 +550,17 @@ fn rejected(id: NonZeroU64) -> Action {
         message: id,
         emoji: ReactionEmoji::Unicode("❌"),
     }
+}
+
+fn lost(id: NonZeroU64, reason: LostReason) -> Action {
+    Action::MessageLost(LostMessage {
+        message: MessageRef {
+            channel: GUILD_CHANNEL,
+            message: id,
+        },
+        chat: Chat::Guild,
+        reason,
+    })
 }
 
 // Hypixel's refusals of a line, as captured.

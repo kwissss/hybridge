@@ -15,7 +15,7 @@ use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
 use crate::discord::post::{Poster, Sent};
 use crate::discord::role_sync::RoleJob;
-use crate::instruments::{Instruments, Queue};
+use crate::instruments::{Instruments, Queue, chat_name};
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
 use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
@@ -399,6 +399,15 @@ impl Effects {
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
             Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),
+            Action::MessageLost(lost) => {
+                info!(
+                    reason = lost.reason.name(),
+                    chat = chat_name(lost.chat),
+                    message_id = %lost.message.message,
+                    "a Discord message did not reach the game"
+                );
+                self.instruments.lost(lost.chat, lost.reason);
+            }
             Action::LogUnhandled { line, count } => {
                 info!(target: "hybridge::unhandled", line, count, "unhandled line");
             }
