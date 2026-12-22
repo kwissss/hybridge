@@ -149,6 +149,7 @@ mod setting_forms;
 mod settings;
 mod setup;
 mod silent_connection;
+mod skyblock_events;
 mod skyblock_lookups;
 mod starting_cores;
 mod stop_alerts;

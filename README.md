@@ -22,7 +22,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - A purge kicks the guild members who fail the conditions that an admin sets.
 - Automatic ranks promote guild members once a day by guild experience, days in the guild, or SkyBlock level.
 - Auto-accept, a waitlist for a full guild, and a welcome message handle new players.
-- Hypixel status incidents and new SkyBlock versions show in guild chat and the guild channel.
+- Hypixel status incidents and new SkyBlock versions show in guild chat and the guild channel, and so can new mayors, elections, and festivals.
 - Guild management configures everything on Discord with `/config`.
 
 Commands work as slash commands, and with the prefix in the game and the bridge channels, for example `!online`. While `commands.in_game` is `false`, the bridge account answers no command in the game. A link code in guild chat still works then, and only Discord confirms the link. `/list` and the commands that show Hypixel's guild output work as slash commands only.
@@ -198,6 +198,11 @@ Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Everything else is set 
 | `auto_ranks.enabled`            | `HYBRIDGE__AUTO_RANKS__ENABLED`            | `false`                                                                               |
 | `hypixel_news.status`           | `HYBRIDGE__HYPIXEL_NEWS__STATUS`           | `true`                                                                                |
 | `hypixel_news.skyblock_updates` | `HYBRIDGE__HYPIXEL_NEWS__SKYBLOCK_UPDATES` | `true`                                                                                |
+| `hypixel_news.new_mayor`        | `HYBRIDGE__HYPIXEL_NEWS__NEW_MAYOR`        | `false`                                                                               |
+| `hypixel_news.election_opens`   | `HYBRIDGE__HYPIXEL_NEWS__ELECTION_OPENS`   | `false`                                                                               |
+| `hypixel_news.fishing_festival` | `HYBRIDGE__HYPIXEL_NEWS__FISHING_FESTIVAL` | `false`                                                                               |
+| `hypixel_news.spooky_festival`  | `HYBRIDGE__HYPIXEL_NEWS__SPOOKY_FESTIVAL`  | `false`                                                                               |
+| `hypixel_news.season_of_jerry`  | `HYBRIDGE__HYPIXEL_NEWS__SEASON_OF_JERRY`  | `false`                                                                               |
 | `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none                                                                                  |
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                |
