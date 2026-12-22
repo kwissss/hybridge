@@ -2,14 +2,11 @@ use std::time::{Duration, Instant};
 
 use super::bridge_account::Probe;
 use super::discord_text::OutsideText;
+use super::notices::{OFFLINE, ONLINE, RECONNECTING};
 use super::silence_watch::{Silence, SilenceWatch};
 use super::stops::StopReason;
+use super::{Action, AlertKind, Card, Core, GREEN, Mark, RED, Side, YELLOW, alert};
 
-use super::{
-    Action, AlertKind, Card, Core, GREEN, Mark, OFFLINE, ONLINE, RED, Side, YELLOW, alert, notice,
-};
-
-const RECONNECTING: &str = "The bridge is reconnecting.";
 pub(super) const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
 const RECONNECT_GRACE: Duration = Duration::from_secs(60);
 // Discord closes gateway sessions now and then and the session resumes within a second, so
@@ -21,7 +18,7 @@ const DISCORD_ALERT_DELAY: Duration = Duration::from_secs(30);
 pub(super) struct Transition {
     alert: Option<Action>,
     readiness: Option<bool>,
-    notice: Option<(&'static str, u32)>,
+    notice: Option<&'static str>,
 }
 
 // The connections to Hypixel and Discord, and what admins and members were told about them.
@@ -154,11 +151,11 @@ impl Connections {
         let unseen = side == Side::Discord && quiet && self.announced_online;
         if self.discord && !unseen {
             transition.notice = Some(if ready {
-                (ONLINE, GREEN)
+                ONLINE
             } else if planned {
-                (RECONNECTING, YELLOW)
+                RECONNECTING
             } else {
-                (OFFLINE, RED)
+                OFFLINE
             });
         }
         Some(transition)
@@ -174,7 +171,7 @@ impl Connections {
             && !self.minecraft
             && self.discord
         {
-            transition.notice = Some((OFFLINE, RED));
+            transition.notice = Some(OFFLINE);
         }
         if !self.discord_down_alerted
             && self
@@ -188,7 +185,7 @@ impl Connections {
         transition
     }
 
-    fn noticed(&mut self, text: &str) {
+    pub(super) fn noticed(&mut self, text: &str) {
         self.announced_online = text == ONLINE;
     }
 }
@@ -233,8 +230,8 @@ impl Core {
         }
         let mut actions: Vec<Action> = transition.alert.into_iter().collect();
         actions.extend(transition.readiness.map(Action::SetReadiness));
-        if let Some((text, color)) = transition.notice {
-            actions.extend(self.notice(text, color));
+        if let Some(text) = transition.notice {
+            actions.extend(self.notice(text, now));
         }
         if first_discord {
             actions.extend(self.prepare_webhooks());
@@ -249,8 +246,8 @@ impl Core {
     pub(super) fn connection_tick(&mut self, now: Instant) -> Vec<Action> {
         let transition = self.connections.tick(now);
         let mut actions = Vec::new();
-        if let Some((text, color)) = transition.notice {
-            actions.extend(self.notice(text, color));
+        if let Some(text) = transition.notice {
+            actions.extend(self.notice(text, now));
         }
         actions.extend(transition.alert);
         match self.connections.silence.check(now) {
@@ -264,18 +261,5 @@ impl Core {
             None => {}
         }
         actions
-    }
-
-    pub(super) fn notice(&mut self, text: &str, color: u32) -> Vec<Action> {
-        self.connections.noticed(text);
-        let text = match text {
-            ONLINE => format!("{} {text}", self.mark(Mark::Online)),
-            OFFLINE => format!("{} {text}", self.mark(Mark::Disconnected)),
-            _ => text.into(),
-        };
-        match self.settings.guild_channel() {
-            Some(channel) => self.post_card(channel, notice(text, color)),
-            None => vec![],
-        }
     }
 }

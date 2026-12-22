@@ -1,11 +1,31 @@
 // The cards that the tests expect, and readers of the cards that come back.
 use super::*;
 
-pub(super) fn notice(text: &str, color: u32) -> Action {
-    card_to(
-        GUILD_CHANNEL,
-        Card::new(color, None, vec![text.into()], Vec::new()),
-    )
+// A line at this many seconds after the wall clock of settings().
+pub(super) fn notice_line(seconds: u64, text: &str) -> String {
+    let time = 1_700_000_000 + seconds;
+    format!("-# <t:{time}:t>\u{2002}{text}")
+}
+
+pub(super) fn notice_card(lines: &[String]) -> Card {
+    Card {
+        color: None,
+        ..Card::new(GREEN, None, vec![lines.join("\n")], Vec::new())
+    }
+}
+
+pub(super) fn notice(seconds: u64, text: &str) -> Action {
+    card_to(GUILD_CHANNEL, notice_card(&[notice_line(seconds, text)]))
+}
+
+pub(super) fn offline(seconds: u64) -> Action {
+    notice(seconds, "⚫\u{2002}Bridge is offline.")
+}
+
+pub(super) fn read_newest() -> Action {
+    Action::ReadNewestMessage {
+        channel: GUILD_CHANNEL,
+    }
 }
 
 pub(super) fn alert(kind: AlertKind, text: &str, color: u32) -> Action {

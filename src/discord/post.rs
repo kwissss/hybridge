@@ -21,13 +21,14 @@ use twilight_model::util::Timestamp;
 
 use super::application::Application;
 use super::card;
+use super::first_text;
 use super::http::send;
 use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
     Art, AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, HeadUpload, Mark, MessageRef,
-    PlayerUuid, ReactionEmoji, RelayedLines,
+    NewestMessage, PlayerUuid, ReactionEmoji, RelayedLines,
 };
 use crate::heads::{Head, Heads, art};
 
@@ -46,6 +47,16 @@ const _: () = {
         mark += 1;
     }
 };
+
+// The user of a very old bot can have another ID than its application. Its online notice is then
+// always a post of its own.
+pub fn newest_message(message: &Message, application: Id<ApplicationMarker>) -> NewestMessage {
+    let own = message.author.id == application.cast();
+    NewestMessage {
+        message: message.id.into_nonzero(),
+        text: own.then(|| first_text(&message.components)).flatten(),
+    }
+}
 
 const fn has_image(name: &str) -> bool {
     let mut image = 0;
@@ -230,6 +241,23 @@ impl Poster {
             (self.client).delete_message(Id::from(message.channel), Id::from(message.message));
         if let Err(err) = send(&self.client, request).await {
             telemetry::warn_failed!(err, "cannot delete a message");
+        }
+    }
+
+    pub async fn newest_message(&self, channel: NonZeroU64) -> Option<NewestMessage> {
+        let application = self.application.id().await?;
+        let read = async {
+            let request = self.client.channel_messages(Id::from(channel)).limit(1);
+            Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
+        };
+        match read.await {
+            Ok(messages) => messages
+                .first()
+                .map(|message| newest_message(message, application)),
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot read the newest message of a channel");
+                None
+            }
         }
     }
 

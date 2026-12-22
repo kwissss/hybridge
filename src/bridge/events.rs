@@ -4,7 +4,8 @@ use std::num::NonZeroU64;
 use super::link_suggestions::ServerMemberRead;
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
-    Link, Mark, MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji, StopReason,
+    Link, Mark, MessageRef, NewestMessage, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
+    StopReason,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -101,6 +102,12 @@ pub enum Event {
     WebhookRefused(PostTag),
     // The channel of the post has as many webhooks as Discord allows, and none is the bot's.
     WebhooksFull(PostTag),
+    // The answer to Action::ReadNewestMessage. None when the channel has no message or Discord did
+    // not answer.
+    NewestMessage {
+        channel: NonZeroU64,
+        newest: Option<NewestMessage>,
+    },
     // Discord deleted these messages, or it no longer has the message of an edit.
     MessagesDeleted(Vec<NonZeroU64>),
     // The outcome of a write to the database: each failure, and the first success after one.
@@ -482,6 +489,10 @@ pub enum Action {
     },
     DeleteMessage {
         message: MessageRef,
+    },
+    // Event::NewestMessage answers.
+    ReadNewestMessage {
+        channel: NonZeroU64,
     },
     SetAccountState(AccountState),
     // The game showed a message from Discord, which counts for the metric of relayed messages.

@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::action_contents::Place;
-use super::cards::unix;
+use super::cards::{small_lines, unix};
 use super::head_emojis::{HEAD_GAP, Ready};
 use super::login_notices::login_text;
 use super::marks::Mark;
@@ -79,15 +79,7 @@ struct Group {
 impl Group {
     fn card(&self) -> Card {
         let lines: Vec<String> = self.lines.iter().map(GroupLine::shown).collect();
-        Card {
-            color: None,
-            head: None,
-            waits: None,
-            sections: vec![lines.join("\n")],
-            buttons: Vec::new(),
-            footnote: None,
-            spaced: false,
-        }
+        small_lines(&lines)
     }
 
     fn edit(&mut self) -> Option<Action> {

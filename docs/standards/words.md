@@ -98,6 +98,13 @@ Grouped: -# <t:1700000000:t> <head> **Steve** joined.
 Single: -# <head> **Steve** joined.
 ```
 
+A notice about the bridge itself has the same small text and starts with the time. The online notice goes under the offline notice while that is the newest message:
+
+```text
+-# <t:1700000000:t> <offline mark> Bridge is offline.
+-# <t:1700000060:t> <online mark> Bridge is online.
+```
+
 ## Find a member
 
 The Members page has a "Find a member" button under its menu and its Previous and Next buttons. The button opens a "Find a member" form with one field, "Name or part of a name". The bridge looks for that part in each member's Minecraft name, in any case. One match opens that member's card. Otherwise a line under the button says what matched, and a "Pick a member who matches" menu holds the first 25 matches. These are the texts:
