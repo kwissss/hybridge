@@ -291,7 +291,8 @@ pub fn spawn(
     let (jobs, mut queue) = mpsc::channel::<Traced<RoleJob>>(ROLE_QUEUE);
     let syncer = Arc::new(RoleSyncer::new(client));
     let worker = tokio::spawn(async move {
-        while let Some(Traced { job, span }) = queue.recv().await {
+        while let Some(queued) = queue.recv().await {
+            let (job, span) = queued.start(crate::instruments::Queue::RoleSync);
             let failed = job.failed();
             let syncer = syncer.clone();
             let run = async move { run(&syncer, job).await }.instrument(span.clone());

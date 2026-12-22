@@ -3,13 +3,13 @@ use std::time::Instant;
 
 use opentelemetry::trace::{SpanContext, Status, TracerProvider};
 use opentelemetry_sdk::trace::{InMemorySpanExporter, Sampler, SdkTracerProvider, SpanData};
-use tracing::Span;
 use tracing::subscriber::DefaultGuard;
+use tracing::{Instrument, Span};
 use tracing_subscriber::layer::SubscriberExt;
 
-use super::traces;
+use super::{traces, while_queued};
 use crate::bridge::{Action, TraceNote};
-use crate::spans::Traces;
+use crate::spans::{ActionSpan, Traces};
 
 // The exporter forgets its spans once the provider and its tracers are gone.
 pub(crate) fn exporter(sampler: Sampler) -> (InMemorySpanExporter, SdkTracerProvider) {
@@ -27,8 +27,7 @@ pub(crate) fn exporting() -> (InMemorySpanExporter, DefaultGuard) {
     (exporter, tracing::subscriber::set_default(subscriber))
 }
 
-// The spans of an event and of its action, as the core loop makes them.
-pub(crate) fn event_with_an_action() -> (Span, Span) {
+fn event_and_its_action() -> (Span, ActionSpan) {
     let (mut traces, note, now) = (Traces::default(), TraceNote::default(), Instant::now());
     let event = traces
         .event("tick", Vec::new(), 1, SpanContext::NONE, &note, now)
@@ -40,10 +39,22 @@ pub(crate) fn event_with_an_action() -> (Span, Span) {
     (event, action)
 }
 
+// The spans of an event and of its action, as the core loop makes them.
+pub(crate) fn event_with_an_action() -> (Span, Span) {
+    let (event, action) = event_and_its_action();
+    (event, action.start())
+}
+
 // Runs the work the way the core loop does. Both spans are left when it returns.
 pub(crate) fn in_an_action<T>(work: impl FnOnce() -> T) -> T {
     let (event, action) = event_with_an_action();
     event.in_scope(|| action.in_scope(work))
+}
+
+// Runs work that queues the job of an action, whose span starts with the job.
+pub(crate) async fn in_a_queued_action(work: impl Future<Output = ()>) {
+    let (event, action) = event_and_its_action();
+    while_queued(action, work).instrument(event).await;
 }
 
 // In the order in which the spans closed.

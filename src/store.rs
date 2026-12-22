@@ -11,6 +11,7 @@ use tokio::task::JoinHandle;
 use tracing::warn;
 
 use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, RowChanges, Seen};
+use crate::instruments::Queue;
 use crate::telemetry::{self, Linked, Traced};
 
 mod announced_version;
@@ -478,7 +479,8 @@ pub fn spawn(
     let (jobs, mut queue) = mpsc::channel::<Traced<StoreJob>>(64);
     let worker = tokio::spawn(async move {
         let mut failing = false;
-        while let Some(Traced { job, span }) = queue.recv().await {
+        while let Some(queued) = queue.recv().await {
+            let (job, span) = queued.start(Queue::Store);
             let (store, job_span) = (store.clone(), span.clone());
             let backup = matches!(job, StoreJob::BackUp { .. });
             let written = tokio::task::spawn_blocking(move || {
