@@ -275,7 +275,8 @@ impl Core {
         if self.waitlist.sign_up_waits && self.access().known() {
             actions.extend(self.waitlist_moved(now));
         }
-        // The edits of the sign-up card were left out while the bot had no access to it.
+        // The edits of the sign-up card were left out while the bot had no access to it, which can
+        // also be before the last start.
         if !sign_up_reached && self.sign_up_reached() {
             actions.extend(self.sign_up_edit());
         }

@@ -312,7 +312,7 @@ impl Core {
 
     pub(super) fn sign_up_reached(&self) -> bool {
         self.waitlist_sign_up()
-            .is_none_or(|channel| self.access().can_post(channel))
+            .is_none_or(|channel| self.access().can_post_known(channel))
     }
 
     pub(super) fn save_waitlist(&self, now: Instant) -> Action {
