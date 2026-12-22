@@ -20,7 +20,6 @@ pub enum LoginNotices {
     Latest,
 }
 
-// "Steve joined." with the name in bold.
 pub(super) fn login_text(player: &str, text: &str) -> String {
     let rest = text.strip_prefix(player).unwrap_or(text);
     format!("**{}**{rest}", OutsideText::from(player))

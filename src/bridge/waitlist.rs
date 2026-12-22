@@ -300,7 +300,6 @@ impl Core {
         actions
     }
 
-    // The sign-up message with the current count.
     pub(super) fn sign_up_edit(&self) -> Option<Action> {
         let message = self.waitlist.sign_up?;
         Some(Action::EditMessage {
