@@ -8,6 +8,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
 - **Make an issue a sub-issue of a parent**: `gh issue create --parent <parent> ...`, or `gh issue edit <parent> --add-sub-issue <child>` afterwards (`gh` 2.94+). Older `gh`: `gh api --method POST repos/<owner>/<repo>/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>` (database id, as in **Blocking** below). Without sub-issues, put `Part of #<parent>` at the top of the child body.
+- **Blocking**: use GitHub's **native issue dependencies**, the canonical, UI-visible representation, when one issue must wait for another. Add an edge with `gh api --method POST repos/<owner>/<repo>/issues/<blocked>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). GitHub reports `issue_dependencies_summary.blocked_by` (open blockers only, the live gate). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the blocked issue's body.
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
@@ -18,11 +19,11 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 An issue body has three sections, in this order:
 
-1. `## Problem` says what happens now and what it costs. It names files and functions, not line numbers, because line numbers drift. A claim that comes only from reading code, without a live run, says that it is inferred.
+1. `## Problem` says what happens now and what it costs. It names files and functions, not line numbers, because line numbers drift. A claim that comes only from reading code, without a live run, says that it is inferred. When a throwaway test confirmed the problem, its code goes into the section in a `<details>` block, with the control assertion that shows that the setup works.
 2. `## Proposal` gives the change. When the change waits for a decision of the maintainer, the section is `## Decide` instead and lists the choices.
 3. `## Done when` lists the tests and checks that show the work is done. A step that needs a live run or a captured game line says so. A refactor also names the test edits it allows, for example type-only edits where a test names a type that the refactor replaces. Find those tests with `rg` before you file the issue. A refactor that turns a silent default into an error names the outcome for each caller, because that outcome is new behavior. A claim that a case is unreachable comes from a throwaway test that tried to reach it.
 
-An issue with `## Decide` gets `needs-triage`. Every other issue gets `ready-for-agent`.
+An issue whose proposal picks between behaviors that members or staff would notice gets `## Decide`, until the maintainer has chosen. An issue with `## Decide` gets `needs-triage`. Every other issue gets `ready-for-agent`.
 
 ## PR bodies
 
@@ -72,7 +73,7 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 
 - **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
 - **Child ticket**: an issue linked to the map as a GitHub sub-issue (see **Make an issue a sub-issue of a parent**). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
-- **Blocking**: GitHub's **native issue dependencies**, the canonical, UI-visible representation. Add an edge with `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). GitHub reports `issue_dependencies_summary.blocked_by` (open blockers only, the live gate). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
+- **Blocking**: as in **Blocking** under Conventions. A ticket is unblocked when every blocker is closed.
 - **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (`issue_dependencies_summary.blocked_by > 0`, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
 - **Claim**: `gh issue edit <n> --add-assignee @me`, the session's first write.
 - **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.

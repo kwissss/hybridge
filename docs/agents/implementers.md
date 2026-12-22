@@ -1,4 +1,4 @@
-# Implementer subagents
+# Implementer and review subagents
 
 How a run with one integration branch and an implementer subagent for each ticket works in this repo.
 

@@ -29,8 +29,8 @@ steps {
   ["docs-names"] = new Step {
     check = "mise run docs-names"
   }
-  ["glossary-size"] = new Step {
-    check = "mise run glossary-size"
+  ["glossary"] = new Step {
+    check = "mise run glossary"
   }
   ["rank-text"] = new Step {
     check = "scripts/rank-text.py"

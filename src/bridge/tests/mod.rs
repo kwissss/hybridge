@@ -129,6 +129,7 @@ mod queued_sends;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
+mod readme;
 mod recommended;
 mod refused_requests;
 mod relay_counts;
