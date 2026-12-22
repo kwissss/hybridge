@@ -1,9 +1,6 @@
 use std::fs::{self, DirBuilder, File};
-use std::io::ErrorKind;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
-
-use tracing::warn;
 
 use super::Store;
 use super::migration::copy;
@@ -42,6 +39,10 @@ impl Store {
         day: &str,
         keep: u32,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        // The core does not know the backups of earlier runs, so it asks at each start.
+        if self.backups.join(file_name(day)).is_file() {
+            return Ok(());
+        }
         self.write_backup(day)
             .and_then(|()| Ok(self.delete_old_backups(day, keep)?))
             .inspect_err(|err| {
@@ -70,30 +71,18 @@ impl Store {
         written
     }
 
-    // The new backup always stays, also beside backups of later days, which a clock that was ahead
-    // left behind.
+    // The new backup always stays. A clock that was ahead left the backups of later days behind, so
+    // they go before the older ones, which are the real ones.
     fn delete_old_backups(&self, new: &str, keep: u32) -> std::io::Result<()> {
         let mut others = days(&self.backups)?;
         others.retain(|day| day != new);
+        others.sort_by_key(|day| day.as_str() < new);
         let kept = usize::try_from(keep).unwrap_or(usize::MAX);
         let beyond = (others.len() + 1).saturating_sub(kept);
         for day in others.iter().take(beyond) {
             fs::remove_file(self.backups.join(file_name(day)))?;
         }
         Ok(())
-    }
-
-    // An unreadable folder does not stop the start. The backup that is then due fails too, and
-    // its alert tells the admins.
-    pub(super) fn last_backup(&self) -> Option<String> {
-        match days(&self.backups) {
-            Ok(mut days) => days.pop(),
-            Err(err) if err.kind() == ErrorKind::NotFound => None,
-            Err(err) => {
-                warn!(error = %err, "cannot list the backups of the database");
-                None
-            }
-        }
     }
 }
 

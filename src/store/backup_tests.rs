@@ -109,17 +109,47 @@ fn a_new_backup_stays_beside_ones_of_later_days() {
     );
 }
 
+// As many backups of later days as the count, from a clock that was ahead.
 #[test]
-fn the_start_learns_the_day_of_the_last_backup() {
-    let folder = Folder::new("daily-backup-last");
+fn new_backups_replace_ones_of_later_days_before_older_ones() {
+    let folder = Folder::new("daily-backup-clock-back");
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).last_backup, None);
-    store.back_up("2026-12-23", 7).unwrap();
+    for day in ["2031-01-01", "2031-01-02", "2031-01-03"] {
+        store.back_up(day, 3).unwrap();
+    }
+    for (day, left) in [
+        ("2026-12-24", ["2026-12-24", "2031-01-02", "2031-01-03"]),
+        ("2026-12-25", ["2026-12-24", "2026-12-25", "2031-01-03"]),
+        ("2026-12-26", ["2026-12-24", "2026-12-25", "2026-12-26"]),
+        ("2026-12-27", ["2026-12-25", "2026-12-26", "2026-12-27"]),
+    ] {
+        store.back_up(day, 3).unwrap();
+        assert_eq!(files(&folder), left.map(|day| format!("hybridge-{day}.db")));
+    }
+}
+
+// The bridge asks for a backup at each start, and a start can come after the change that the
+// backup is there to undo.
+#[test]
+fn a_day_that_has_its_backup_keeps_it() {
+    let folder = Folder::new("daily-backup-again");
+    let store = Store::open(&folder.database()).unwrap();
+    save(&store, Part::Bans(vec![ban(STEVE)]));
     store.back_up("2026-12-24", 7).unwrap();
-    std::fs::write(folder.0.join("backups/hybridge-restored.db"), "").unwrap();
+    store.back_up("2031-01-01", 7).unwrap();
+    save(&store, Part::Bans(vec![ban(ALEX)]));
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).last_backup.as_deref(), Some("2026-12-24"));
+    store.back_up("2026-12-24", 1).unwrap();
+    assert_eq!(
+        files(&folder),
+        ["hybridge-2026-12-24.db", "hybridge-2031-01-01.db"]
+    );
+    drop(store);
+    let backup = folder.0.join("backups/hybridge-2026-12-24.db");
+    std::fs::copy(backup, folder.database()).unwrap();
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).bans, [ban(STEVE)]);
 }
 
 // The last step fails here, because a folder has the name of the new backup.

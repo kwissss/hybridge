@@ -285,7 +285,6 @@ impl Store {
             recommended_pressed: self.recommended_pressed()?,
             mark_art: self.mark_art()?,
             head_art: self.head_art()?,
-            last_backup: self.last_backup(),
             history: self.history(5)?,
         })
     }
