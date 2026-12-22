@@ -31,6 +31,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.nickname_exempt_roles", "38,39"),
         ("discord.auto_link", "false"),
         ("commands.prefix", "?"),
+        ("commands.in_game", "false"),
         ("relay.link_encoder", "none"),
         ("relay.filtered_words", "bad,very bad"),
         ("guild_notifications.logins", "off"),
@@ -127,6 +128,14 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
             "grouped",
         ),
         ("commands.prefix", "+", "?", "+", "?", "!"),
+        (
+            "commands.in_game",
+            "false",
+            "false",
+            "false",
+            "false",
+            "true",
+        ),
         (
             "relay.link_encoder",
             "none",

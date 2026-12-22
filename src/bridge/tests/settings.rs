@@ -118,6 +118,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::NicknameExemptRoles, "nicknames"),
         (Key::AutoLink, "roles"),
         (Key::Prefix, "messages"),
+        (Key::GameCommands, "messages"),
         (Key::ChatLook, "chat_look"),
         (Key::CardHead, "chat_look"),
         (Key::EmbedHead, "chat_look"),

@@ -11,6 +11,8 @@ pub(super) struct Requester(Origin);
 enum Origin {
     // A player in guild chat or officer chat.
     Game(Chat),
+    // A player in the game while the switch for commands in the game is off, who gets no answer.
+    Unanswered,
     // A member with the prefix in a bridge channel, whose message a card replies to.
     Prefix(Chat, MessageRef),
     // A slash command, with the paired chat of a bridge channel, or a press. One that has its
@@ -76,6 +78,10 @@ impl CommandAnswer {
 impl Requester {
     pub(super) fn game(chat: Chat) -> Self {
         Self(Origin::Game(chat))
+    }
+
+    pub(super) fn unanswered() -> Self {
+        Self(Origin::Unanswered)
     }
 
     pub(super) fn prefix(chat: Chat, message: MessageRef) -> Self {
@@ -153,6 +159,7 @@ impl Core {
                 }
                 actions
             }
+            Origin::Unanswered => vec![],
             Origin::Prefix(chat, message) => {
                 let mut actions = self.answer_line(chat, line, now);
                 if let (Some(_), Some(card)) = (unlisted, card) {
@@ -213,7 +220,7 @@ impl Core {
                 let token = interaction.token.clone();
                 with_secret(self, &token, requester)
             }
-            Origin::Game(_) | Origin::Prefix(..) => {
+            Origin::Game(_) | Origin::Unanswered | Origin::Prefix(..) => {
                 self.answer(requester, CommandAnswer::in_game(line), now)
             }
         }
