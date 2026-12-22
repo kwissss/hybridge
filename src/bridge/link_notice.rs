@@ -162,7 +162,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if refused {
-            self.auto_links.refused_dms.insert(link.discord);
+            self.auto_links.refused_dms.insert(link.discord, now);
         }
         if let Some(message) = reply {
             self.auto_links.replies.push(ChannelReply {
