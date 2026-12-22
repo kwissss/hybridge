@@ -341,3 +341,30 @@ fn names_that_come_after_the_page_opened_get_their_profiles_read() {
     );
     assert!(!list.contains(READING_LIST), "{list}");
 }
+
+#[test]
+fn a_player_who_joins_while_the_page_is_open_gets_their_profile_read() {
+    let guild = Guild {
+        players: &["Quill"],
+        ..each_source()
+    };
+    let (mut core, now) = unlisted_core(&guild, &["Quill", "Lanternmoth", "OldFern"]);
+    feed(&mut core, guild_list(guild.players), now);
+    let opened = admin_opens(&mut core, now);
+    core.handle(
+        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        now,
+    );
+    answer_profiles(&mut core, opened, &guild, now);
+    let joined = core.handle(line("[VIP] Lanternmoth joined the guild!"), now);
+    assert!(
+        joined.contains(&Action::Fetch(Fetch::Player(uuid_for("Lanternmoth")))),
+        "{joined:?}"
+    );
+    answer_profiles(&mut core, joined, &guild, now);
+    let list = text(&shown(&mut core, "list", &[], now));
+    assert!(
+        list.contains("Lanternmoth → <@101> · Hypixel profile"),
+        "{list}"
+    );
+}
