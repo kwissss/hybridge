@@ -14,6 +14,14 @@ fn profile_link(username: &str) -> Event {
     event
 }
 
+// Member 7 links PolarBlunk with the Hypixel profile.
+pub(super) fn link_by_profile(core: &mut Core, now: Instant) -> Vec<Action> {
+    core.handle(profile_link("Kwis."), now);
+    let named = fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK);
+    core.handle(named, now);
+    core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now)
+}
+
 #[test]
 fn the_hypixel_profile_links_when_it_names_the_member() {
     let (mut core, now) = ready_core();

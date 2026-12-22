@@ -29,11 +29,16 @@ pub(super) fn removed(jobs: &[Action], id: u64) -> bool {
 
 // The join roles of each save.
 fn given(actions: &[Action]) -> Vec<Vec<u64>> {
+    (saved_join_roles(actions).iter())
+        .map(|given| given.iter().map(|(_, role)| role.get()).collect())
+        .collect()
+}
+
+// The saves of the given join roles.
+pub(super) fn saved_join_roles(actions: &[Action]) -> Vec<Vec<(PlayerUuid, NonZeroU64)>> {
     (actions.iter())
         .filter_map(|action| match action {
-            Action::Save(Part::GivenJoinRoles(given)) => {
-                Some(given.iter().map(|(_, role)| role.get()).collect())
-            }
+            Action::Save(Part::GivenJoinRoles(given)) => Some(given.clone()),
             _ => None,
         })
         .collect()

@@ -1,4 +1,7 @@
+use super::accounts::forcelink;
 use super::own_permissions::read_sent;
+use super::role_answers::{added, removed, saved_join_roles};
+use super::role_queue::role_jobs;
 use super::roles::{
     EVENTS, JOIN, MEMBER, OFFICER, PLAIN, VERIFIED, account_lookup, bot_role_at, manage_roles,
     read_members, role, sync, synced_settings,
@@ -412,4 +415,61 @@ fn core_with_bob_listed() -> (Core, Instant) {
         "{actions:?}"
     );
     (core, now)
+}
+
+// The verified role stays with the link outside the guild, so
+// it leaves no record that would take the other join roles from a member who got them by hand.
+#[test]
+fn a_join_role_that_is_also_the_verified_role_stays_after_a_guild_leave() {
+    let (settings, kept) = synced_settings();
+    let settings = settings.with_join_roles(vec![role(VERIFIED), role(EVENTS)]);
+    let (mut core, now) = core_with_bot_access((settings, kept));
+    let listed = role_jobs(read_members(&mut core, now));
+    core.handle(confirmed(&listed[0]), now);
+    let left = role_jobs(core.handle(line("[VIP] Steve left the guild!"), now));
+    assert!(removed(&left, EVENTS), "{left:?}");
+    assert!(
+        added(&left, VERIFIED) && !removed(&left, VERIFIED),
+        "{left:?}"
+    );
+    let answered = core.handle(confirmed(&left[0]), now);
+    assert_eq!(saved_join_roles(&answered), [[]]);
+    let again = || forcelink(3, &[ADMIN_ROLE], "7", "Steve");
+    let first = role_jobs(core.handle(again(), now));
+    let second = role_jobs(core.handle(again(), now));
+    assert_eq!(
+        saved_join_roles(&core.handle(confirmed(&first[0]), now)),
+        [[]; 0]
+    );
+    let third = role_jobs(core.handle(again(), now));
+    for jobs in [first, second, third] {
+        assert!(added(&jobs, VERIFIED), "{jobs:?}");
+        assert!(
+            !removed(&jobs, VERIFIED) && !removed(&jobs, EVENTS),
+            "{jobs:?}"
+        );
+    }
+    let joined = role_jobs(core.handle(line("[VIP] Steve joined the guild!"), now));
+    assert!(added(&joined, EVENTS), "{joined:?}");
+}
+
+// Steve is an officer, so only the join role setting gives him the role of the Member rank.
+#[test]
+fn a_join_role_that_is_also_a_rank_role_stays_while_the_member_is_in_the_guild() {
+    let (settings, kept) = synced_settings();
+    let settings = settings.with_join_roles(vec![role(PLAIN)]);
+    let (mut core, now) = core_with_bot_access((settings, kept));
+    let listed = role_jobs(read_members(&mut core, now));
+    assert!(
+        added(&listed, PLAIN) && !removed(&listed, PLAIN),
+        "{listed:?}"
+    );
+    core.handle(confirmed(&listed[0]), now);
+    let again = role_jobs(core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now));
+    assert!(
+        added(&again, OFFICER) && !removed(&again, PLAIN),
+        "{again:?}"
+    );
+    let left = role_jobs(core.handle(line("[VIP] Steve left the guild!"), now));
+    assert!(removed(&left, PLAIN), "{left:?}");
 }

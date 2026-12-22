@@ -36,7 +36,6 @@ impl RoleQueue {
         self.sent.pop_front();
     }
 
-    // The sync that Discord answered for the member.
     pub(super) fn answered(&mut self, member: NonZeroU64) -> Option<SentSync> {
         (self.sent.iter_mut())
             .find(|sync| sync.as_ref().is_some_and(|sync| sync.member == member))

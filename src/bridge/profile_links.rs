@@ -115,7 +115,6 @@ impl Core {
             GREEN,
         );
         let mut actions = self.answer(requester, CommandAnswer::on_discord(card).private(), now);
-        actions.push(self.save_links());
         actions.extend(self.relinked(&replaced, &link));
         actions
     }

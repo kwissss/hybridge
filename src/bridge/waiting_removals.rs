@@ -24,7 +24,7 @@ pub(super) struct WaitingRemovalState {
     // full sync.
     failed: Vec<(NonZeroU64, NonZeroU64)>,
     // The removals that this event made, which the role sync queue does not know yet.
-    made: Vec<(NonZeroU64, NonZeroU64)>,
+    unqueued: Vec<(NonZeroU64, NonZeroU64)>,
 }
 
 impl WaitingRemovalState {
@@ -32,7 +32,7 @@ impl WaitingRemovalState {
         Self {
             kept,
             failed: Vec::new(),
-            made: Vec::new(),
+            unqueued: Vec::new(),
         }
     }
 
@@ -113,7 +113,7 @@ impl WaitingRemovalState {
 
     // The role sync queue knows the removals of this event now.
     pub(super) fn removals_queued(&mut self) {
-        self.made.clear();
+        self.unqueued.clear();
     }
 
     // The save, if a removal waited.
@@ -160,7 +160,7 @@ impl Core {
         let waiting = &self.waiting_removals;
         self.bot_reach().can_change_for(member, role)
             && self.role_queue.pending(member, role) != Some(Pending::Take)
-            && !waiting.made.contains(&(member, role))
+            && !waiting.unqueued.contains(&(member, role))
             && (tries == Try::All || !waiting.failed.contains(&(member, role)))
             && (self.links.of_discord(member))
                 .is_none_or(|link| self.link_gives(link, role).is_some())
@@ -190,7 +190,7 @@ impl Core {
                 dropped.push(role);
             }
         }
-        let mut made = Vec::new();
+        let mut unqueued = Vec::new();
         for (member, roles, unlinked) in &self.waiting_removals.kept.members {
             let remove: Vec<NonZeroU64> = (roles.iter().copied())
                 .filter(|&role| self.removal_goes(*member, role, tries))
@@ -198,7 +198,7 @@ impl Core {
             if remove.is_empty() {
                 continue;
             }
-            made.extend(remove.iter().map(|role| (*member, *role)));
+            unqueued.extend(remove.iter().map(|role| (*member, *role)));
             let reason = match unlinked {
                 Some(uuid) => sync_reasons::unlinked(&self.shown_name(uuid)),
                 None => sync_reasons::NO_LONGER_MANAGED.into(),
@@ -206,7 +206,7 @@ impl Core {
             let job = Action::sync_roles(*member, Vec::new(), remove, None, reason);
             actions.push(job);
         }
-        self.waiting_removals.made.extend(made);
+        self.waiting_removals.unqueued.extend(unqueued);
         actions
     }
 
