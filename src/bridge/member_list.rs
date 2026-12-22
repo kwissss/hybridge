@@ -98,6 +98,11 @@ pub(super) struct MemberList {
 }
 
 impl MemberList {
+    fn read_sent(&mut self) {
+        self.reading = true;
+        self.new_members.read_sent();
+    }
+
     // Pending names whose lookup has not answered or failed, which can be any player's. A name
     // that Mojang gives no player is an old name of a member who renamed, so it is nobody's now.
     fn has_unknown(&self) -> bool {
@@ -181,16 +186,14 @@ impl Core {
     }
 
     fn read_member_list(&mut self) {
-        self.member_list.reading = true;
-        self.member_list.new_members.read_sent();
+        self.member_list.read_sent();
         self.read_in_game(MemberListRead);
     }
 
     // After a login or the bridge account's join, the list goes ahead of the lines that wait.
     // A read that went out before shows the account as it stood then, so this one goes too.
     pub(super) fn member_list_joined(&mut self) {
-        self.member_list.reading = true;
-        self.member_list.new_members.read_sent();
+        self.member_list.read_sent();
         self.read_first(MemberListRead);
     }
 

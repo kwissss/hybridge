@@ -102,7 +102,7 @@ impl<'a> Parts<'a> {
     }
 
     // The quote of a problem that the page shows in its own content, which turns the page yellow.
-    pub(super) fn problem_quote(&mut self, problem: &str) -> String {
+    pub(super) fn mark_problem_and_quote(&mut self, problem: &str) -> String {
         self.problem = true;
         format!("> {problem}")
     }

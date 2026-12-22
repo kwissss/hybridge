@@ -345,7 +345,7 @@ impl Core {
                 return [reply(&text, GREEN)].into_iter().chain(failed).collect();
             }
             "later" => {
-                let ended = self.end_offer(index, "they pressed Later");
+                let ended = self.remove_offer(index, "they pressed Later");
                 self.waitlist.queue.push(member);
                 let text = format!(
                     "You are back on the waitlist at number {}.",
@@ -356,7 +356,7 @@ impl Core {
                 actions
             }
             "decline" => {
-                let ended = self.end_offer(index, "they pressed No thanks");
+                let ended = self.remove_offer(index, "they pressed No thanks");
                 vec![
                     update("You left the waitlist."),
                     ended,
@@ -374,7 +374,7 @@ impl Core {
         let Some(index) = self.offer_of(uuid) else {
             return vec![];
         };
-        let ended = self.end_offer(index, "they joined the guild");
+        let ended = self.remove_offer(index, "they joined the guild");
         vec![ended, self.save_waitlist(now)]
     }
 
@@ -388,7 +388,7 @@ impl Core {
         {
             let text =
                 "The offer ended after 24 hours. Press Join on the sign-up message to wait again.";
-            actions.extend(self.close_offer(index, text, "24 hours passed"));
+            actions.extend(self.end_offer_and_edit_dm(index, text, "24 hours passed"));
         }
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
@@ -405,24 +405,24 @@ impl Core {
                 self.withdraw(invite);
             }
             let text = "The offer ended, because you are banned from the guild.";
-            actions.extend(self.close_offer(index, text, "they got banned"));
+            actions.extend(self.end_offer_and_edit_dm(index, text, "they got banned"));
         }
         actions
     }
 
     // The offer ends without a press, so its DM changes too.
-    fn close_offer(&mut self, index: usize, text: &str, how: &str) -> Vec<Action> {
+    fn end_offer_and_edit_dm(&mut self, index: usize, text: &str, how: &str) -> Vec<Action> {
         let offer = &self.waitlist.offers[index];
         let edit = offer.dm.map(|message| Action::EditMessage {
             message,
             card: offer_card(offer.uuid, text, RED, offer_buttons()),
             enabled: false,
         });
-        let ended = self.end_offer(index, how);
+        let ended = self.remove_offer(index, how);
         edit.into_iter().chain([ended]).collect()
     }
 
-    fn end_offer(&mut self, index: usize, how: &str) -> Action {
+    fn remove_offer(&mut self, index: usize, how: &str) -> Action {
         let offer = self.waitlist.offers.remove(index);
         let text = format!(
             "The offer of <@{}> ({}) ended, because {how}.",

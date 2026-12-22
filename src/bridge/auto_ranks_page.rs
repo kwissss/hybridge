@@ -195,7 +195,7 @@ impl Core {
         lines.extend(
             self.out_of_reach(draft)
                 .into_iter()
-                .map(|line| parts.problem_quote(&line)),
+                .map(|line| parts.mark_problem_and_quote(&line)),
         );
         if closed.is_some() {
             parts.push(Block::Text(lines.join("\n")));
