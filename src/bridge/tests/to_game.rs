@@ -60,6 +60,16 @@ fn timestamps_and_command_mentions_become_readable() {
         ),
         ("timestamp without a number", "<t:soon:R>", "<t:soon:R>"),
         (
+            "last timestamp with a year of four digits",
+            "<t:253402300799>",
+            "9999-12-31 23:59 UTC",
+        ),
+        (
+            "first timestamp after the year 9999",
+            "<t:253402300800>",
+            "<t:253,402,300,800>",
+        ),
+        (
             "timestamp past every calendar",
             "<t:18446744073709551615>",
             "<t:18,446,744,073,709,551,615>",

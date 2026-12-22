@@ -423,6 +423,9 @@ fn replace_tokens(content: &str, names: &MentionNames) -> String {
     text
 }
 
+// The last second of the year 9999. No plan of a guild is later, so such a number stays as typed.
+const LAST_TIMESTAMP: u64 = 253_402_300_799;
+
 fn token_replacement(inner: &str, names: &MentionNames) -> Option<String> {
     if let Some(emoji) = inner.strip_prefix("a:").or_else(|| inner.strip_prefix(':')) {
         let (name, id) = emoji.split_once(':')?;
@@ -436,8 +439,10 @@ fn token_replacement(inner: &str, names: &MentionNames) -> Option<String> {
     }
     if let Some(timestamp) = inner.strip_prefix("t:") {
         let seconds = timestamp.split(':').next()?.parse().ok()?;
-        let time = UNIX_EPOCH.checked_add(Duration::from_secs(seconds))?;
-        return Some(calendar::minute(time));
+        if seconds > LAST_TIMESTAMP {
+            return None;
+        }
+        return Some(calendar::minute(UNIX_EPOCH + Duration::from_secs(seconds)));
     }
     let (prefix, map, id) = if let Some(id) = inner.strip_prefix("@&") {
         ("@", &names.roles, id)
