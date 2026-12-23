@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prints the latest messages of a Discord channel as the bot sees them, read-only.
+# Prints the latest messages of a Discord channel, read-only, as the bot of the last live:start
+# sees them.
 # Usage: scripts/discord-tail.sh <guild|officer|log|dm:<user-id>|channel-id> [count]
 set -euo pipefail
 
@@ -11,9 +12,10 @@ env_value() {
 	sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d "\"'"
 }
 
-token=$(env_value HYBRIDGE__DISCORD__TOKEN)
+bot=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/hybridge-live/bot" 2>/dev/null || echo HYBRIDGE__DISCORD__TOKEN)
+token=$(env_value "$bot")
 if [[ -z $token ]]; then
-	echo "$env_file needs HYBRIDGE__DISCORD__TOKEN" >&2
+	echo "$env_file needs $bot" >&2
 	exit 2
 fi
 

@@ -22,4 +22,6 @@ Before you write or review code, read `CODING_STANDARDS.md`. When the maintainer
 
 ## Live tests
 
-Live checks against real Hypixel and Discord run through the `live:*` mise tasks, with the accounts in `.env`. `mise run live:discord <guild|officer|log>` shows what the bot posted, so check cards, chat lines, notices, and alerts there before you ask the maintainer. Stop the bridge with `mise run live:stop`, which sends SIGTERM.
+Live checks against real Hypixel and Discord run through the `live:*` mise tasks, with the accounts in `.env`. `mise run live:discord <guild|officer|log>` shows what the bot posted, so check cards, chat lines, notices, and alerts there before you ask the maintainer. Stop the bridge with `mise run live:stop`, which sends SIGTERM and saves the log.
+
+For another volume or the bot without the Server Members intent, use `live:start --volume <name>` and `--without-members-intent`. `live:volume <new volume> <image>` makes a volume from any release and copies the login. Give it `--other-bot` first when the new volume is for the other bot.
