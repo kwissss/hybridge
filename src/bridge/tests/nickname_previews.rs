@@ -5,6 +5,7 @@ use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_of, panel_press, rows, text};
 use super::panel_redraws::other;
 use super::role_queue::role_jobs;
+use super::sync_runs::takes;
 use super::*;
 
 const EXEMPT: u64 = 38;
@@ -378,18 +379,8 @@ fn a_role_that_a_rename_run_does_not_take_still_leaves_at_the_next_sync() {
         named(8, "alex_the_miner", &[]),
     ]);
     core.handle(Event::Nicknames(read), now);
-    let losing = |jobs: &[Action]| -> Vec<u64> {
-        (jobs.iter())
-            .filter_map(|job| match job {
-                Action::SyncRoles { member, remove, .. } => {
-                    remove.contains(&id(DROPPED)).then_some(member.get())
-                }
-                _ => None,
-            })
-            .collect()
-    };
     let started = role_jobs(core.handle(panel_press("nicknames:rename", &[], "b2"), now));
-    assert_eq!(losing(&started), [7]);
+    assert_eq!(takes(&started, DROPPED), [7]);
     for (answered, renamed) in [(7, 8), (8, 7)] {
         let done = super::renamed(id(answered), true, NicknameResult::Done);
         let next = role_jobs(core.handle(done, now));
@@ -397,9 +388,9 @@ fn a_role_that_a_rename_run_does_not_take_still_leaves_at_the_next_sync() {
             matches!(&next[..], [Action::SyncRoles { member, .. }] if member.get() == renamed),
             "{next:?}"
         );
-        assert_eq!(losing(&next), [0; 0]);
+        assert_eq!(takes(&next, DROPPED), [0; 0]);
     }
     core.handle(super::renamed(id(7), true, NicknameResult::Done), now);
     let listed = role_jobs(super::roles::read_members(&mut core, now));
-    assert_eq!(losing(&listed), [7, 8]);
+    assert_eq!(takes(&listed, DROPPED), [7, 8]);
 }

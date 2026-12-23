@@ -149,7 +149,6 @@ fn the_summary_names_the_members_that_failed_and_why() {
     assert!(text(&shown).contains(summary), "{}", text(&shown));
 }
 
-// Ten names fit in the summary, and it counts the ones after them.
 #[test]
 fn the_summary_names_ten_members_and_counts_the_others() {
     let players: Vec<String> = (1..=11).map(|count| format!("Player{count}")).collect();
@@ -330,7 +329,7 @@ fn dropped(roles: &[u64]) -> WaitingRemovals {
     }
 }
 
-fn takes(actions: &[Action], role: u64) -> Vec<u64> {
+pub(super) fn takes(actions: &[Action], role: u64) -> Vec<u64> {
     syncs(actions)
         .into_iter()
         .filter_map(|action| match action {

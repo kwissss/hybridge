@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Usage: scripts/mutants.sh [base]
-# Breaks the lines that the branch changed since the base, one small change at a time, and lists
-# the changes that no test catches. Such a line shows a missing test, or a change that makes no
-# difference, so a person reads the list and the task passes. It covers src/bridge, src/config,
-# and src/store, because the other code has few test seams.
+# Breaks the lines that the branch changed since the base, one small break at a time, and lists the
+# breaks that no test catches. cargo-mutants knows no break for some lines, such as the value of a
+# constant. A break in the list shows a missing test, or one that makes no difference, so a person
+# reads the list and the task passes. It covers src/bridge, src/config, and src/store, because the
+# other code has few test seams.
 set -euo pipefail
 
+cd "$(git rev-parse --show-toplevel)"
 base=${1:-origin/main}
 commit=$(git rev-parse HEAD)
 if [[ -n $(git status --porcelain -- src) ]]; then
@@ -50,4 +52,8 @@ list() { cat "$work"/*/mutants.out/"$1.txt" 2>/dev/null || true; }
 list missed | sort -t: -k1,1 -k2,2n
 list timeout | sort -t: -k1,1 -k2,2n | sed 's/$/ (timeout)/'
 count() { list "$1" | wc -l; }
+if [[ -z $(for kind in missed timeout caught unviable; do list "$kind"; done) ]]; then
+	echo "mutants: nothing was tested, because no change since $base is one that cargo-mutants can break in src/bridge, src/config, or src/store"
+	exit
+fi
 echo "mutants: $(count missed) missed, $(count timeout) timed out, $(count caught) caught, $(count unviable) did not compile"

@@ -95,7 +95,7 @@ description = "Run the tests with branch coverage and write an HTML report on sr
 run = "scripts/coverage.sh"
 
 [tasks.mutants]
-description = "Break each changed line of the committed branch in small ways, and list the changes that no test catches (optional: base, origin/main by default)"
+description = "Break the changed lines of the committed branch in small ways, and list the breaks that no test catches (optional: base, origin/main by default)"
 tools = { "github:sourcefrog/cargo-mutants" = "27.1.0" }
 run = "scripts/mutants.sh"
 

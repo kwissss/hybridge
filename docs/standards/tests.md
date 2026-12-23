@@ -21,7 +21,7 @@
 - A test for new behavior fails before the change and passes after it.
 - A table that expects no output for some rows also has a row that produces output, so the table cannot pass for the wrong reason.
 - A test that checks every item of a kind, such as every page, holds all of them with their expected values in one table, and fails on an item that is not in the table.
-- After a large change to `src/bridge/`, `src/config/`, or `src/store/`, `mise run mutants` breaks each changed line in small ways and lists the changes that no test catches. Read each one: add a test where members, staff, or the database would notice the change, and leave the others, such as a check that a later step repeats. It is no gate, so no PR waits for an empty list.
+- After a large change to `src/bridge/`, `src/config/`, or `src/store/`, `mise run mutants` breaks the changed lines in small ways and lists the breaks that no test catches. It cannot break every line, such as the value of a constant. Read each one that it lists: add a test where members, staff, or the database would notice the break, and leave the others, such as a check that a later step repeats. It is no gate, so no PR waits for an empty list.
 
 ## Location
 
