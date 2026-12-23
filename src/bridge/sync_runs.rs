@@ -6,8 +6,8 @@ use super::cards::{GREEN, YELLOW};
 use super::disabled::Feature;
 use super::panel_pages::{Answer, Area};
 use super::panel_view::{Block, Style, page_button};
-use super::role_answers::roles_with;
-use super::{Action, Card, Core, NicknameResult, RoleResult, SyncOutcome};
+use super::role_answers::Failure;
+use super::{Action, Card, Core, NicknameResult, SyncOutcome};
 
 // A summary names at most this many members and roles for each reason, so it fits in a card.
 const NAMED: usize = 10;
@@ -64,35 +64,6 @@ pub(super) struct SyncRun {
     failed: Vec<(NonZeroU64, Failure)>,
     not_reached: usize,
     stopped: bool,
-}
-
-// Why the run did not sync a member as it should.
-enum Failure {
-    NotOnServer,
-    Roles {
-        refused: Vec<NonZeroU64>,
-        // Something failed for another reason than a refusal.
-        failed: bool,
-    },
-}
-
-impl Failure {
-    // A refused nickname is no failure: the Nicknames page lists the members whom Discord
-    // refuses to rename.
-    fn of(outcome: &SyncOutcome) -> Option<Failure> {
-        let SyncOutcome::Answered {
-            given,
-            taken,
-            nickname,
-        } = outcome
-        else {
-            return Some(Failure::NotOnServer);
-        };
-        let refused = roles_with(RoleResult::Refused, given.iter().chain(taken));
-        let failed = !roles_with(RoleResult::Failed, given.iter().chain(taken)).is_empty()
-            || *nickname == NicknameResult::Failed;
-        (failed || !refused.is_empty()).then_some(Failure::Roles { refused, failed })
-    }
 }
 
 impl SyncRun {
@@ -167,12 +138,40 @@ impl Core {
 
     // The new run sends no refused role again, so only the summary of the replaced run names it.
     fn replaced_run_refusals(&mut self) -> Option<Action> {
-        let refused = |failure: &Failure| matches!(failure, Failure::Roles { refused, .. } if !refused.is_empty());
-        let run = (self.role_sync.run.as_mut())
-            .filter(|run| run.running() && run.failed.iter().any(|(_, why)| refused(why)))?;
+        // The summary of a run that ended named its refusals already.
+        if !self.sync_running() {
+            return None;
+        }
+        self.forget_undone_removals();
+        let refused = |(_, why): &(NonZeroU64, Failure)| why.refused().next().is_some();
+        let run = (self.role_sync.run.as_mut()).filter(|run| run.failed.iter().any(refused))?;
         run.stopped = true;
         let run = self.role_sync.run.as_ref()?;
         Some(self.summary_entry(run))
+    }
+
+    // The summary leaves out a refused removal of a role that the member should have again. No
+    // notice names it then, so its record goes too, and a later removal asks Discord again.
+    fn forget_undone_removals(&mut self) {
+        let Some(mut run) = self.role_sync.run.take() else {
+            return;
+        };
+        let failures = run.failed.len();
+        run.failed.retain_mut(|(member, failure)| {
+            let Failure::Roles { not_taken, .. } = failure else {
+                return true;
+            };
+            let undone: Vec<NonZeroU64> = (not_taken.iter().copied())
+                .filter(|&role| self.should_have(*member, role))
+                .collect();
+            not_taken.retain(|role| !undone.contains(role));
+            (self.role_sync.refused_roles)
+                .retain(|(of, role)| of != member || !undone.contains(role));
+            matches!(failure, Failure::Roles { failed: true, .. })
+                || failure.refused().next().is_some()
+        });
+        run.done += failures - run.failed.len();
+        self.role_sync.run = Some(run);
     }
 
     fn sync_next(&mut self) -> Vec<Action> {
@@ -334,6 +333,7 @@ impl Core {
     }
 
     fn sync_run_ended(&mut self) -> Vec<Action> {
+        self.forget_undone_removals();
         let Some(run) = &self.role_sync.run else {
             return vec![];
         };
@@ -382,15 +382,10 @@ impl Core {
         if let Some(names) = failed(|failure| matches!(failure, Failure::NotOnServer)) {
             lines.push(format!("-# Not on the Discord server: {names}."));
         }
-        if let Some(names) = failed(
-            |failure| matches!(failure, Failure::Roles { refused, .. } if !refused.is_empty()),
-        ) {
-            let mut roles: Vec<NonZeroU64> = Vec::new();
-            for (_, failure) in &run.failed {
-                if let Failure::Roles { refused, .. } = failure {
-                    roles.extend(refused);
-                }
-            }
+        if let Some(names) = failed(|failure| failure.refused().next().is_some()) {
+            let mut roles: Vec<NonZeroU64> = (run.failed.iter())
+                .flat_map(|(_, failure)| failure.refused().copied())
+                .collect();
             roles.sort_unstable();
             roles.dedup();
             let roles = first_named(roles.iter().map(|role| format!("<@&{role}>")).collect());
