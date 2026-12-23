@@ -61,7 +61,7 @@ impl Core {
     // bans and offers nothing can stop the welcome, so it goes before the lookup. Returns
     // whether the join needs no check after the lookup.
     pub(super) fn guild_joined(&mut self, player: &str) -> bool {
-        let at_once = self.bans.all().is_empty() && self.waitlist.offers.is_empty();
+        let at_once = self.bans.all().is_empty() && !self.offers_hold_slots();
         if at_once {
             self.welcome(player);
         }
@@ -235,15 +235,13 @@ impl Core {
     // The ban check came first, so the player is not banned.
     fn join_unbanned(&mut self, player: &str, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         // The waitlist already let the offer holder in, so auto-accept need not be on.
-        if self.offer_of(uuid).is_some() {
+        if self.holds_offer(uuid) {
             let reason = "Holds an offer from the waitlist.".into();
             return self.accept_on_own(player, uuid, reason, now);
         }
-        let queue = self.waitlist.queue.len();
-        // Each open offer holds a slot, also when nobody else waits.
-        let offers = !self.waitlist.offers.is_empty();
+        let waitlist_first = !self.queued_members().is_empty() || self.offers_hold_slots();
         // Nobody skips the line by accident, so the officers see where the player stands.
-        if (self.waitlist_open() && (queue > 0 || offers))
+        if (self.waitlist_open() && waitlist_first)
             || !self.settings.auto_accept()
             || !self.can_run(Feature::AutoAccept)
         {

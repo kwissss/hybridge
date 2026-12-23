@@ -8,9 +8,8 @@ use super::commands::confirmations::{check_form, confirmation_button};
 use super::commands::moderation::invitation_button;
 use super::join_cards::accept_button;
 use super::link_notice::NoticeButton;
-use super::offers::offer_button;
 use super::panel::is_panel_control;
-use super::waitlist::sign_up_button;
+use super::waitlist::{offer_button, sign_up_button};
 use super::{Action, Core, Event, Interaction, Press, Requester, Response};
 
 // The panel and each feature read the IDs of their own controls and forms, so the router asks

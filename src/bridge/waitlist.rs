@@ -4,11 +4,16 @@ use std::time::Instant;
 use super::cards::{GREEN, RED, YELLOW, alert};
 use super::disabled::Feature;
 use super::member_list::Membership;
-use super::offers::{Held, Offer};
 use super::posts::Owner;
 use super::{
     Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
 };
+use offers::{End, Held};
+
+mod offers;
+
+pub use offers::Offer;
+pub(super) use offers::offer_button;
 
 // Each player in line fills one cell, so a longer queue shows a full bar.
 const BAR_CELLS: usize = 10;
@@ -29,20 +34,39 @@ pub struct WaitlistState {
     pub offers: Vec<Offer>,
 }
 
+// Whether a Discord member may wait in the queue or hold a slot.
+enum Eligibility {
+    Eligible(PlayerUuid),
+    NoLink,
+    InGuild,
+    Banned,
+    // The member list can't tell yet whether the player is in the guild.
+    NotKnownYet,
+}
+
+// What an event changed, which decides the follow-up.
+enum Change {
+    // The bridge learned or forgot the ID of the sign-up message or of an offer's DM.
+    Message,
+    JoinedQueue,
+    LeftQueue,
+    OfferEnded(Held, End),
+}
+
 #[derive(Default)]
 pub struct Waitlist {
-    pub(super) queue: Vec<NonZeroU64>,
+    queue: Vec<NonZeroU64>,
     sign_up: Option<MessageRef>,
-    pub(super) offers: Vec<Held>,
+    offers: Vec<Held>,
     // As the store held them at start, with the time left, until the first event gives a time.
-    pub(super) pending: Vec<Offer>,
+    pending: Vec<Offer>,
     // A read of the guild info for a free slot is on its way.
-    pub(super) checking: bool,
-    pub(super) last_check: Option<Instant>,
+    checking: bool,
+    last_check: Option<Instant>,
     // The free slots wait for a member list that shows who is outside the guild.
-    pub(super) waits_for_list: bool,
+    waits_for_list: bool,
     // The sign-up message waits for Discord to tell whether the bot can post in its channel.
-    pub(super) sign_up_waits: bool,
+    sign_up_waits: bool,
 }
 
 impl Waitlist {
@@ -55,11 +79,11 @@ impl Waitlist {
         }
     }
 
-    pub(super) fn queue_index(&self, member: NonZeroU64) -> Option<usize> {
+    fn queue_index(&self, member: NonZeroU64) -> Option<usize> {
         self.queue.iter().position(|&queued| queued == member)
     }
 
-    pub(super) fn offer_index(&self, member: NonZeroU64) -> Option<usize> {
+    fn offer_index(&self, member: NonZeroU64) -> Option<usize> {
         self.offers.iter().position(|offer| offer.member == member)
     }
 }
@@ -120,6 +144,11 @@ impl Core {
         self.waitlist.sign_up.map(|message| message.channel)
     }
 
+    // The Discord members in the queue, first in line first.
+    pub(super) fn queued_members(&self) -> &[NonZeroU64] {
+        &self.waitlist.queue
+    }
+
     // The place of a player in the queue, counted from 1, through their link.
     pub(super) fn queue_place(&self, uuid: PlayerUuid) -> Option<usize> {
         let member = self.link_of_uuid(uuid)?.discord;
@@ -145,7 +174,7 @@ impl Core {
             .into_iter()
             .collect();
         if !actions.is_empty() {
-            actions.push(self.save_waitlist(now));
+            actions.extend(self.follow_up(vec![Change::Message], now));
         }
         self.waitlist.sign_up_waits = !self.access().known();
         if self.waitlist.sign_up_waits {
@@ -168,7 +197,7 @@ impl Core {
             return vec![];
         };
         let mut actions: Vec<Action> = close.then(|| closed(message)).into_iter().collect();
-        actions.push(self.save_waitlist(now));
+        actions.extend(self.follow_up(vec![Change::Message], now));
         actions
     }
 
@@ -178,7 +207,7 @@ impl Core {
             return vec![];
         }
         self.waitlist.sign_up = None;
-        let mut actions = vec![self.save_waitlist(now)];
+        let mut actions = self.follow_up(vec![Change::Message], now);
         actions.extend(self.waitlist_moved(now));
         actions
     }
@@ -193,7 +222,7 @@ impl Core {
         match message {
             Some(message) if current => {
                 self.waitlist.sign_up = Some(message);
-                vec![self.save_waitlist(now)]
+                self.follow_up(vec![Change::Message], now)
             }
             // The channel changed while Discord posted it.
             Some(message) => vec![closed(message)],
@@ -230,15 +259,17 @@ impl Core {
                 vec![reply(&text, GREEN)]
             }
             ("join", None) => {
-                let Some(link) = self.links.of_discord(member) else {
-                    let text = "You need a linked Minecraft account to join the waitlist. Run /link first.";
-                    return vec![reply(text, RED)];
+                let refused = match self.eligibility(member) {
+                    Eligibility::NoLink => Some(
+                        "You need a linked Minecraft account to join the waitlist. Run /link first.",
+                    ),
+                    Eligibility::InGuild => Some("You are already in the guild."),
+                    Eligibility::Banned => {
+                        Some("You are banned from the guild, so you can't join the waitlist.")
+                    }
+                    Eligibility::Eligible(_) | Eligibility::NotKnownYet => None,
                 };
-                if self.membership(link.uuid) == Membership::In {
-                    return vec![reply("You are already in the guild.", RED)];
-                }
-                if self.bans.of(link.uuid).is_some() {
-                    let text = "You are banned from the guild, so you can't join the waitlist.";
+                if let Some(text) = refused {
                     return vec![reply(text, RED)];
                 }
                 self.waitlist.queue.push(member);
@@ -247,14 +278,13 @@ impl Core {
                     self.waitlist.queue.len()
                 );
                 let mut actions = vec![reply(&text, GREEN)];
-                actions.extend(self.queue_changed(now));
-                self.check_slots(now);
+                actions.extend(self.follow_up(vec![Change::JoinedQueue], now));
                 actions
             }
             ("leave", Some(index)) => {
                 self.waitlist.queue.remove(index);
                 let mut actions = vec![reply("You left the waitlist.", GREEN)];
-                actions.extend(self.queue_changed(now));
+                actions.extend(self.follow_up(vec![Change::LeftQueue], now));
                 actions
             }
             ("leave", None) => vec![reply("You are not on the waitlist.", RED)],
@@ -273,7 +303,7 @@ impl Core {
             return vec![];
         };
         self.waitlist.queue.remove(index);
-        let mut actions = self.queue_changed(now);
+        let mut actions = self.follow_up(vec![Change::LeftQueue], now);
         let text = format!("<@{officer}> removed <@{member}> from the waitlist.");
         actions.push(Action::audit(Card::titled("Waitlist", &text, YELLOW)));
         actions
@@ -281,8 +311,7 @@ impl Core {
 
     // A banned player would only waste a slot.
     pub(super) fn ban_left_waitlist(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
-        let mut actions = self.end_banned_offers(uuid);
-        let offer_ended = !actions.is_empty();
+        let mut changes = self.end_banned_offers(uuid);
         let before = self.waitlist.queue.len();
         let links = &self.links;
         self.waitlist.queue.retain(|member| {
@@ -291,23 +320,72 @@ impl Core {
                 .is_none_or(|link| link.uuid != uuid)
         });
         if self.waitlist.queue.len() != before {
-            actions.extend(self.queue_changed(now));
-        } else if offer_ended {
-            actions.push(self.save_waitlist(now));
+            changes.push(Change::LeftQueue);
         }
-        if offer_ended {
+        self.follow_up(changes, now)
+    }
+
+    fn eligibility(&self, member: NonZeroU64) -> Eligibility {
+        let Some(uuid) = self.links.of_discord(member).map(|link| link.uuid) else {
+            return Eligibility::NoLink;
+        };
+        match self.membership(uuid) {
+            Membership::In => Eligibility::InGuild,
+            _ if self.bans.of(uuid).is_some() => Eligibility::Banned,
+            Membership::Unknown => Eligibility::NotKnownYet,
+            Membership::Outside => Eligibility::Eligible(uuid),
+        }
+    }
+
+    // Each change of the waitlist ends here, so no caller picks the save, the edits, or the
+    // check of the free slots by itself.
+    fn follow_up(&mut self, changes: Vec<Change>, now: Instant) -> Vec<Action> {
+        if changes.is_empty() {
+            return vec![];
+        }
+        let mut actions = Vec::new();
+        let mut queue_changed = false;
+        let mut check = false;
+        for change in changes {
+            match change {
+                Change::Message => {}
+                Change::JoinedQueue => {
+                    queue_changed = true;
+                    check = true;
+                }
+                Change::LeftQueue => queue_changed = true,
+                Change::OfferEnded(offer, end) => {
+                    check |= end.frees_slot();
+                    actions.extend(self.offer_ended(offer, end));
+                }
+            }
+        }
+        actions.push(self.save_waitlist(now));
+        if queue_changed {
+            actions.extend(self.sign_up_edit());
+        }
+        if check {
             self.check_slots(now);
         }
         actions
     }
 
-    pub(super) fn queue_changed(&mut self, now: Instant) -> Vec<Action> {
-        let mut actions = vec![self.save_waitlist(now)];
-        actions.extend(self.sign_up_edit());
+    // Discord told what the bot may do. `reached` says whether the bot could post in the
+    // channel of the sign-up message before.
+    pub(super) fn waitlist_access(&mut self, reached: bool, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        if self.waitlist.sign_up_waits && self.access().known() {
+            actions.extend(self.waitlist_moved(now));
+        }
+        // The edits of the sign-up card were left out while the bot had no access to it, which can
+        // also be before the last start.
+        if !reached && self.sign_up_reached() {
+            actions.extend(self.sign_up_edit());
+        }
         actions
     }
 
-    pub(super) fn sign_up_edit(&self) -> Option<Action> {
+    fn sign_up_edit(&self) -> Option<Action> {
         let message = self.waitlist.sign_up?;
         Some(Action::EditMessage {
             message,
@@ -321,7 +399,7 @@ impl Core {
             .is_none_or(|channel| self.access().can_post_known(channel))
     }
 
-    pub(super) fn save_waitlist(&self, now: Instant) -> Action {
+    fn save_waitlist(&self, now: Instant) -> Action {
         Action::Save(Part::Waitlist(WaitlistState {
             queue: self.waitlist.queue.clone(),
             sign_up: self.waitlist.sign_up,
