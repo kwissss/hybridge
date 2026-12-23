@@ -25,6 +25,10 @@ Each command is a slash command on Discord. A command without a `/` in the table
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
+## Raw commands
+
+With `HYBRIDGE__DEBUG__RAW_COMMANDS=true`, admins also have `/raw <line>`. It sends any line into the game, such as `/raw g online`, and shows the lines that came back in the next 2 seconds. An admin can then also disband the guild or give it away, so use it only on a test install.
+
 ## Permissions
 
 Officers and admins are the members with the roles in the settings `discord.officer_roles` and `discord.admin_roles`. Command permissions in `/config` turn single officer commands on or off for a Discord role, and can also give a role `/forcelink`.

@@ -250,6 +250,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::RecordChange(_) => "record_change",
         Action::BackUp { .. } => "back_up",
         Action::ReconnectMinecraft => "reconnect_minecraft",
+        Action::StartMinecraft => "start_minecraft",
         Action::Stop(_) => "stop",
         Action::Logout => "logout",
         Action::Fetch(_) => "fetch",

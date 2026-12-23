@@ -148,6 +148,14 @@ impl Core {
         }
     }
 
+    fn slash_definition(&self, name: &str) -> Option<&'static commands::Definition> {
+        let raw = commands::raw::COMMANDS.iter();
+        commands::find(name).or_else(|| {
+            raw.filter(|_| self.settings.raw_commands())
+                .find(|definition| definition.name == name)
+        })
+    }
+
     pub(in crate::bridge) fn slash_command(
         &mut self,
         command: SlashCommand,
@@ -169,7 +177,7 @@ impl Core {
                 response: Response::PrivateCard(commands::failure_card(title, &text)),
             }]
         };
-        let Some(definition) = commands::find(&name) else {
+        let Some(definition) = self.slash_definition(&name) else {
             return refusal(
                 "Unknown command",
                 format!("Hybridge has no /{name} command."),

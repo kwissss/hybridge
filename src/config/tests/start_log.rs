@@ -43,7 +43,7 @@ fn rows_show_values_and_sources_without_secrets() {
         row("guild_notifications.logins"),
         Some(("grouped", "default"))
     );
-    assert_eq!(rows.len(), 62);
+    assert_eq!(rows.len(), 63);
     assert!(!format!("{rows:?}").contains("t0ken"));
 }
 

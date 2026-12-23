@@ -85,6 +85,40 @@ fn reconnect_while_hypixel_is_down() {
 }
 
 #[test]
+fn reconnect_after_a_stop_reason_starts_a_new_session() {
+    let (mut core, now) = ready_core();
+    let at = |seconds| now + Duration::from_secs(seconds);
+    let mut reconnect = |event: Option<&str>, seconds| {
+        if let Some(reason) = event {
+            core.handle(Event::Closed(reason.into()), at(seconds));
+            core.handle(Event::Disconnected(Side::Minecraft), at(seconds));
+        }
+        core.handle(
+            slash_with_roles("reconnect", 7, "t1", &[ADMIN_ROLE]),
+            at(seconds),
+        )
+    };
+    let answered = |text| reply("t1", answer("Reconnect", text, GREEN), false);
+    let started = [
+        answered("Starting a new Minecraft session."),
+        Action::StartMinecraft,
+    ];
+    let reason = "You logged in from another location!";
+    assert_eq!(reconnect(Some(reason), 0), started);
+    assert_eq!(
+        reconnect(None, 20),
+        [answered("The bridge is already reconnecting to Hypixel.")]
+    );
+    // The same reason stops the new session too.
+    assert_eq!(reconnect(Some(reason), 40), started);
+    // After any other reason, the bridge reconnects by itself.
+    assert_eq!(
+        reconnect(Some("You were kicked whilst connecting to lobby"), 60),
+        [answered("The bridge is already reconnecting to Hypixel.")]
+    );
+}
+
+#[test]
 fn a_line_goes_out_before_a_later_notice() {
     let (mut core, now) = connected_core();
     core.handle(Event::Connected(Side::Discord), now);

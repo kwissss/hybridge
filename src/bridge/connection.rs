@@ -31,6 +31,8 @@ pub(super) struct Transition {
 pub(super) struct Connections {
     minecraft: bool,
     discord: bool,
+    // Hypixel gave a stop reason, so only /reconnect or /logout starts a session.
+    stopped: bool,
     // Set by /reconnect and /logout, so members see a planned reconnect instead of an outage.
     reconnecting: bool,
     // A planned reconnect that takes longer than this becomes an outage for members.
@@ -68,6 +70,15 @@ impl Connections {
             self.reconnecting = true;
         }
         self.minecraft
+    }
+
+    pub(super) fn stop_reconnecting(&mut self) {
+        self.stopped = true;
+    }
+
+    // Whether a stop reason held the bridge back until now.
+    pub(super) fn end_stop(&mut self) -> bool {
+        std::mem::take(&mut self.stopped)
     }
 
     // None when nothing changed.

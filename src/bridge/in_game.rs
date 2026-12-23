@@ -32,6 +32,14 @@ impl GameLine {
         Ok(Self(line))
     }
 
+    // A line as an admin typed it with /raw. No filter changes it, because it can hold names.
+    pub fn raw(text: &str) -> Result<Self, TooLong> {
+        if text.len() > LINE_LIMIT {
+            return Err(TooLong(text.into()));
+        }
+        Ok(Self(text.into()))
+    }
+
     // A line without free text. The caller checked its names, which the filter must not rewrite,
     // and they are short enough for any line.
     pub fn checked(line: String) -> Self {
