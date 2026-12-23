@@ -84,8 +84,8 @@ fn step(kind: Kind) -> impl Strategy<Value = Step> {
         (1, Just(Step::FirstList).boxed()),
         (
             1,
-            (0..MEMBERS.len())
-                .prop_map(|member| Step::Server { member })
+            (0..MEMBERS.len(), any::<bool>())
+                .prop_map(|(member, seen)| Step::Server { member, seen })
                 .boxed(),
         ),
     ];

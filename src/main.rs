@@ -164,6 +164,7 @@ async fn main() -> ExitCode {
     let ready = application.clone();
     let gateway = tokio::spawn(discord::run_gateway(
         token,
+        discord,
         application,
         events.clone(),
         priority.clone(),

@@ -63,16 +63,10 @@ impl MemberFinder {
     // 2026-12-22, a bot with the intent had GATEWAY_GUILD_MEMBERS_LIMITED, and a bot without it
     // had neither flag.
     pub async fn read_all(&self, server: Option<NonZeroU64>) -> ServerMemberRead {
-        match before_list(self.flags().await) {
+        match before_list(application_flags(&self.client).await) {
             Some(read) => read,
             None => from_list(self.list(server).await),
         }
-    }
-
-    async fn flags(&self) -> Result<ApplicationFlags, CallError> {
-        let response = send(&self.client, self.client.current_user_application()).await?;
-        let flags = response.model().await?.flags;
-        flags.ok_or_else(|| "Discord sent no flags".into())
     }
 
     // Discord lists the members by ID, a page at a time, and only for a bot with the Server
@@ -101,6 +95,18 @@ impl MemberFinder {
     }
 }
 
+pub(super) async fn application_flags(client: &Client) -> Result<ApplicationFlags, CallError> {
+    let response = send(client, client.current_user_application()).await?;
+    let flags = response.model().await?.flags;
+    flags.ok_or_else(|| "Discord sent no flags".into())
+}
+
+pub(super) fn has_members_intent(flags: ApplicationFlags) -> bool {
+    flags.intersects(
+        ApplicationFlags::GATEWAY_GUILD_MEMBERS | ApplicationFlags::GATEWAY_GUILD_MEMBERS_LIMITED,
+    )
+}
+
 fn server_member(member: Member) -> ServerMember {
     ServerMember {
         discord: member.user.id.into_nonzero(),
@@ -114,10 +120,8 @@ fn server_member(member: Member) -> ServerMember {
 // The answer when the application's flags rule out the member list, which Discord would refuse
 // without the intent.
 pub(super) fn before_list(flags: Result<ApplicationFlags, CallError>) -> Option<ServerMemberRead> {
-    let intent =
-        ApplicationFlags::GATEWAY_GUILD_MEMBERS | ApplicationFlags::GATEWAY_GUILD_MEMBERS_LIMITED;
     match flags {
-        Ok(flags) if flags.intersects(intent) => None,
+        Ok(flags) if has_members_intent(flags) => None,
         Ok(_) => {
             tracing::warn!("cannot list the Discord members without the Server Members intent");
             Some(ServerMemberRead::NoIntent)

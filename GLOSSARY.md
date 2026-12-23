@@ -513,7 +513,7 @@ What the Nicknames page shows when an admin turns nickname sync on, before the s
 _Avoid_: Rename preview
 
 **Join role**:
-A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A guild member role, by contrast, is given back when removed.
+A Discord role that the bridge gives a linked member once: when the member joins the guild, links while in the guild, or rejoins the Discord server while in the guild. A guild member role, by contrast, is given back when removed.
 _Avoid_: Welcome role, starter role, one-time role
 
 **Boop**:

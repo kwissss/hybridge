@@ -19,10 +19,10 @@ pub(super) struct RoleQueue {
     sent: VecDeque<Option<SentSync>>,
 }
 
-pub(super) struct SentSync {
+struct SentSync {
     member: NonZeroU64,
     add: Vec<NonZeroU64>,
-    pub(super) remove: Vec<NonZeroU64>,
+    remove: Vec<NonZeroU64>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -36,10 +36,12 @@ impl RoleQueue {
         self.sent.pop_front();
     }
 
-    pub(super) fn answered(&mut self, member: NonZeroU64) -> Option<SentSync> {
-        (self.sent.iter_mut())
-            .find(|sync| sync.as_ref().is_some_and(|sync| sync.member == member))
-            .and_then(Option::take)
+    pub(super) fn answered(&mut self, member: NonZeroU64) {
+        let sent = (self.sent.iter_mut())
+            .find(|sync| sync.as_ref().is_some_and(|sync| sync.member == member));
+        if let Some(sync) = sent {
+            *sync = None;
+        }
     }
 
     // What the last sync without an answer does to this role of the member.

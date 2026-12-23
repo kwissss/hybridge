@@ -51,8 +51,9 @@ pub(super) enum Step {
     FirstList,
     Relist([Option<Place>; 2]),
     Restart,
-    // The member leaves the Discord server, or comes back.
-    Server { member: usize },
+    // The member leaves the Discord server, or comes back, which Discord tells the bridge only
+    // with the Server Members intent.
+    Server { member: usize, seen: bool },
 }
 
 #[derive(Debug, Clone)]
