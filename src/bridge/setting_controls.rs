@@ -25,6 +25,12 @@ pub(super) const fn short_form(
     })
 }
 
+// While Soopy commands are off, the command prefix can be the default Soopy prefix.
+pub fn same_prefixes(value: impl Fn(Key) -> SettingValue) -> bool {
+    value(Key::SoopyCommands) == SettingValue::Flag(true)
+        && value(Key::Prefix) == value(Key::SoopyPrefix)
+}
+
 impl Core {
     // The new value from a picker, a toggle, or a form.
     pub(super) fn new_value(
@@ -63,13 +69,21 @@ impl Core {
         })
     }
 
-    // While Soopy commands are off, the command prefix can be the default Soopy prefix.
-    pub(super) fn same_prefixes(&self, key: Key, new: &SettingValue) -> bool {
+    // Every change of a stored setting that can hold a prefix asks this first.
+    pub(super) fn makes_same_prefixes(&self, changes: &[(Key, SettingValue)]) -> bool {
         let mut settings = self.settings.clone();
-        settings.set(key, new.clone());
-        matches!(key, Key::Prefix | Key::SoopyPrefix | Key::SoopyCommands)
-            && settings.command_prefix() == settings.soopy_prefix()
-            && (settings.soopy_commands() || key == Key::SoopyPrefix)
+        for (key, new) in changes {
+            if self.settings.locked(*key).is_none() {
+                settings.set(*key, new.clone());
+            }
+        }
+        // While it is the command prefix, Soopy commands can't turn on.
+        if let [(Key::SoopyPrefix, _)] = changes {
+            settings.set(Key::SoopyCommands, SettingValue::Flag(true));
+        }
+        let of_prefixes =
+            |key: &Key| matches!(key, Key::Prefix | Key::SoopyPrefix | Key::SoopyCommands);
+        changes.iter().any(|(key, _)| of_prefixes(key)) && same_prefixes(|key| settings.get(key))
     }
 
     pub(super) fn form(&self, panel: NonZeroU64, key: Key) -> Option<PanelResponse> {

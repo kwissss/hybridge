@@ -180,12 +180,13 @@ pub use chat_posts::{AsPlayer, ChatEmbed, ChatPost, RelayedLines};
 use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
 pub use closed::stop_reason;
 use commands::Level;
+#[cfg(test)]
+pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::Asked;
-pub use commands::raw::COMMANDS as RAW_COMMANDS;
 use commands::raw::RawLines;
-pub use commands::{Argument, Definition, Kind, all as all_commands};
+pub use commands::{Argument, Definition, Kind, slash as slash_commands};
 pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
 use departures::Departures;
@@ -258,6 +259,7 @@ use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
+pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
 use shown_guild::ShownGuild;
 use soopy::Soopy;
@@ -299,7 +301,7 @@ pub struct Core {
     send_queue: SendQueue,
     chat_posts: ChatPosts,
     chat_authors: ChatAuthors,
-    // By the command's name.
+    // When each one ends, by the command's name, or by soopy for all the Soopy commands.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     runner: Runner,
     raw_lines: RawLines,

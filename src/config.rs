@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::io;
 use std::num::NonZeroU64;
 
-use crate::bridge::{KEYS, Key, SettingValue};
+use crate::bridge::{KEYS, Key, SettingValue, same_prefixes};
 
 mod otel;
 mod values;
@@ -329,15 +329,15 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
 }
 
 // A stored prefix is no error, because an admin can change it only while Hybridge runs.
-fn same_prefixes(settings: &[(Key, SettingValue, Source)]) -> bool {
+fn same_prefixes_unstored(settings: &[(Key, SettingValue, Source)]) -> bool {
+    let stored = settings.iter().any(|(key, _, source)| {
+        matches!(key, Key::Prefix | Key::SoopyPrefix) && *source == Source::Discord
+    });
     let value = |key| {
-        (settings.iter())
-            .find(|(setting, _, _)| *setting == key)
-            .map(|(_, value, source)| (value, *source == Source::Discord))
+        let setting = settings.iter().find(|(other, _, _)| *other == key);
+        setting.map_or_else(|| key.default_value(), |(_, value, _)| value.clone())
     };
-    value(Key::SoopyCommands).is_some_and(|(on, _)| *on == SettingValue::Flag(true))
-        && value(Key::Prefix) == value(Key::SoopyPrefix)
-        && value(Key::Prefix).is_some_and(|(_, stored)| !stored)
+    !stored && same_prefixes(value)
 }
 
 pub fn resolve(
@@ -368,7 +368,7 @@ pub fn resolve(
     let token = r.required("discord", "token");
     let server = r.optional("discord", "server", None);
     let settings: Vec<_> = KEYS.into_iter().map(|key| r.setting(key)).collect();
-    if same_prefixes(&settings) {
+    if same_prefixes_unstored(&settings) {
         r.errors.push(ConfigError::SamePrefixes);
     }
     let hypixel = Hypixel {

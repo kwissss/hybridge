@@ -1,11 +1,9 @@
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::commands::run::cooldown_owner;
 use super::fetch_queue::{Fetch, Fetched, unavailable};
-use super::{Action, Caller, CommandAnswer, CooldownOwner, Core, Requester};
+use super::{Action, Caller, CommandAnswer, Core, Requester};
 
 // All the Soopy commands of one player share it, because an outside service answers them. It is as
 // long as a request can take, so a player who types a slow command again gets one answer.
@@ -69,7 +67,6 @@ const COMMANDS: [(&str, &[&str]); 50] = [
 
 #[derive(Default)]
 pub(super) struct Soopy {
-    cooldowns: HashMap<CooldownOwner, Instant>,
     asked: Vec<(Fetch, Requester)>,
 }
 
@@ -100,13 +97,10 @@ impl Core {
         requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
-        let cooldowns = &mut self.soopy.cooldowns;
-        cooldowns.retain(|_, last| now.duration_since(*last) < COOLDOWN);
-        let owner = cooldown_owner(caller);
-        if cooldowns.contains_key(&owner) {
+        if self.cooling_down(caller, "soopy", now) {
             return vec![];
         }
-        cooldowns.insert(owner, now);
+        self.start_cooldown(caller, "soopy", COOLDOWN, now);
         let user = match caller {
             Caller::Game(player) => player.name.plain().to_string(),
             Caller::Discord(member) => match self.links.of_discord(*member) {

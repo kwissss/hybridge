@@ -16,7 +16,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let definition = invocation.definition;
-        if self.cooling_down(&invocation.caller, definition, now) {
+        if self.cooling_down(&invocation.caller, definition.name, now) {
             // A refused game command gets no reply, so it cannot flood guild chat.
             let card = commands::failure_card(
                 definition.title,
@@ -31,12 +31,12 @@ impl Core {
                 now,
             );
         }
-        self.cooldowns.retain(|(_, name), last| {
-            let cooldown = commands::find(name).map_or(Duration::ZERO, |found| found.cooldown);
-            now.duration_since(*last) < cooldown
-        });
-        self.cooldowns
-            .insert((cooldown_owner(&invocation.caller), definition.name), now);
+        self.start_cooldown(
+            &invocation.caller,
+            definition.name,
+            definition.cooldown,
+            now,
+        );
         match &definition.run {
             Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(self, invocation, now),
             // Queries are slash commands only, because their output spans many lines.
@@ -56,12 +56,24 @@ impl Core {
     pub(in crate::bridge) fn cooling_down(
         &self,
         caller: &Caller,
-        definition: &commands::Definition,
+        command: &'static str,
         now: Instant,
     ) -> bool {
         self.cooldowns
-            .get(&(cooldown_owner(caller), definition.name))
-            .is_some_and(|last| now.duration_since(*last) < definition.cooldown)
+            .get(&(cooldown_owner(caller), command))
+            .is_some_and(|until| now < *until)
+    }
+
+    pub(in crate::bridge) fn start_cooldown(
+        &mut self,
+        caller: &Caller,
+        command: &'static str,
+        cooldown: Duration,
+        now: Instant,
+    ) {
+        self.cooldowns.retain(|_, until| now < *until);
+        self.cooldowns
+            .insert((cooldown_owner(caller), command), now + cooldown);
     }
 
     pub(in crate::bridge) fn prefix_command(
@@ -148,14 +160,6 @@ impl Core {
         }
     }
 
-    fn slash_definition(&self, name: &str) -> Option<&'static commands::Definition> {
-        let raw = commands::raw::COMMANDS.iter();
-        commands::find(name).or_else(|| {
-            raw.filter(|_| self.settings.raw_commands())
-                .find(|definition| definition.name == name)
-        })
-    }
-
     pub(in crate::bridge) fn slash_command(
         &mut self,
         command: SlashCommand,
@@ -177,7 +181,9 @@ impl Core {
                 response: Response::PrivateCard(commands::failure_card(title, &text)),
             }]
         };
-        let Some(definition) = self.slash_definition(&name) else {
+        let Some(definition) =
+            commands::slash(self.settings.raw_commands()).find(|command| command.name == name)
+        else {
             return refusal(
                 "Unknown command",
                 format!("Hybridge has no /{name} command."),
@@ -210,7 +216,7 @@ impl Core {
             .chat_of(channel)
             .filter(|_| commands::works_in_game(definition) && self.bridge_account.can_speak());
         if let Some(chat) = chat
-            && !self.cooling_down(&caller, definition, now)
+            && !self.cooling_down(&caller, definition.name, now)
         {
             let content = std::iter::once(format!("/{name}"))
                 .chain(
@@ -262,7 +268,7 @@ impl Core {
     }
 }
 
-pub(in crate::bridge) fn cooldown_owner(caller: &Caller) -> CooldownOwner {
+fn cooldown_owner(caller: &Caller) -> CooldownOwner {
     match caller {
         Caller::Discord(member) => CooldownOwner::Member(*member),
         Caller::Game(author) => CooldownOwner::Player(author.uuid),
