@@ -145,6 +145,7 @@ pub(crate) use guild_experience::{day, saved_days};
 mod restarts;
 mod returning_players;
 mod role_answers;
+mod role_checks;
 mod role_queue;
 mod role_refusals;
 mod role_sequences;
