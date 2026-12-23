@@ -18,6 +18,7 @@ pub const LINK: Definition = Definition {
     // The code in guild chat proves who owns the Minecraft account.
     always_in_game: true,
     grantable: false,
+    switch: None,
 };
 
 pub const UNLINK: Definition = Definition {
@@ -34,6 +35,7 @@ pub const UNLINK: Definition = Definition {
     link_hint: true,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 pub const FORCELINK: Definition = Definition {
@@ -59,6 +61,7 @@ pub const FORCELINK: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: true,
+    switch: None,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[LINK, UNLINK, FORCELINK];

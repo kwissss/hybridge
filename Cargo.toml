@@ -10,6 +10,7 @@ axum = "0.8.9"
 azalea = { version = "0.17.0", default-features = false, features = ["online-mode"] }
 base64 = "0.23.1"
 emojis = "0.9.1"
+fastrand = "2.5.0"
 flate2 = "1.1.11"
 opentelemetry = { version = "0.33.1", default-features = false, features = [
   "trace",

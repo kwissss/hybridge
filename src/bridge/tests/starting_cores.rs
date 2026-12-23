@@ -25,7 +25,7 @@ impl Start for (Settings, Kept) {
 
 pub(super) fn core_from(start: impl Start) -> Core {
     let (settings, kept) = start.start();
-    Core::new(settings, kept)
+    Core::new(settings, kept, Box::new(|_| 0))
 }
 
 // The adapter's report of a login, with the bridge account's UUID.

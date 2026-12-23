@@ -184,8 +184,9 @@ impl Core {
                 chat,
                 responded,
             } => {
-                if !private && let Some(line) = line {
-                    self.answer_in_game(chat, line);
+                if !private && let (Some(chat), Some(line)) = (chat, line) {
+                    let line = self.answer_game_line(chat, &line, outside);
+                    self.send_queue.push_reply(chat, line);
                 }
                 let Some(card) = card else {
                     return vec![];

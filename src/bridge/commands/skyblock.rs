@@ -28,6 +28,7 @@ pub const SKILLS: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 pub const CATACOMBS: Definition = Definition {
@@ -47,6 +48,7 @@ pub const CATACOMBS: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 pub const SLAYER: Definition = Definition {
@@ -66,6 +68,7 @@ pub const SLAYER: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[SKILLS, CATACOMBS, SLAYER];

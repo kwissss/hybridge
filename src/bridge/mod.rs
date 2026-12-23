@@ -109,6 +109,7 @@ mod rank_limits;
 mod rank_picker;
 mod rank_reach;
 mod rejections;
+mod repeated_text;
 mod requester;
 mod role_answers;
 mod role_queue;
@@ -183,6 +184,7 @@ use commands::Level;
 #[cfg(test)]
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
+pub use commands::fun::Random;
 use commands::moderation::Moderation;
 use commands::online::Asked;
 use commands::raw::RawLines;
@@ -303,6 +305,7 @@ pub struct Core {
     chat_authors: ChatAuthors,
     // When each one ends, by the command's name, or by soopy for all the Soopy commands.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
+    random: Random,
     runner: Runner,
     raw_lines: RawLines,
     // The members who wait for the `/g online` read in flight, which answers them all.
@@ -369,7 +372,7 @@ pub struct Core {
 }
 
 impl Core {
-    pub fn new(settings: Settings, kept: Kept) -> Self {
+    pub fn new(settings: Settings, kept: Kept, random: Random) -> Self {
         let Kept {
             links,
             link_notices,
@@ -442,6 +445,7 @@ impl Core {
             chat_posts: ChatPosts::default(),
             chat_authors: ChatAuthors::default(),
             cooldowns: HashMap::new(),
+            random,
             runner: Runner::default(),
             raw_lines: RawLines::default(),
             online_asked: Vec::new(),

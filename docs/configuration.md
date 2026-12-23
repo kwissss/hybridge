@@ -61,6 +61,7 @@ An environment variable can set each setting too. It then locks that setting in 
 | `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none                                                                                  |
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                |
+| `commands.fun`                  | `HYBRIDGE__COMMANDS__FUN`                  | `true`                                                                                |
 | `soopy.enabled`                 | `HYBRIDGE__SOOPY__ENABLED`                 | `false`                                                                               |
 | `soopy.prefix`                  | `HYBRIDGE__SOOPY__PREFIX`                  | `-`, not the same as `commands.prefix`                                                |
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |

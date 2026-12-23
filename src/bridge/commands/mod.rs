@@ -2,6 +2,7 @@ pub(super) mod approvals;
 pub(super) mod bans;
 pub(super) mod boop;
 pub(super) mod confirmations;
+pub(super) mod fun;
 pub(super) mod guild;
 mod guild_command;
 pub(super) mod inactivity;
@@ -26,7 +27,10 @@ pub use super::directory::valid_player_name;
 use super::limits::DailyLimit;
 use super::officer_actions::Asker;
 use super::officer_replies::Reply;
-use super::{Action, Caller, Card, Chat, Core, DiscordUser, Interaction, Requester, Settings};
+use super::{
+    Action, Caller, Card, Chat, Core, DiscordUser, Interaction, Key, MentionNames, Requester,
+    Settings,
+};
 use guild::Guild;
 
 // How a command runs.
@@ -65,8 +69,10 @@ pub struct Invocation {
     // Everyone in the game; on Discord, the member's level and username.
     pub(in crate::bridge) level: Level,
     pub(in crate::bridge) username: String,
-    // On Discord, the member's name as the server shows it, for a guild notification notice.
+    // On Discord, the member's name as the server shows it.
     pub(in crate::bridge) display_name: String,
+    // The names of the mentions in a Discord message with the prefix.
+    pub(in crate::bridge) names: MentionNames,
 }
 
 impl Invocation {
@@ -85,6 +91,7 @@ impl Invocation {
             level: Level::Everyone,
             username: String::new(),
             display_name: String::new(),
+            names: MentionNames::default(),
         }
     }
 
@@ -105,6 +112,7 @@ impl Invocation {
             level,
             username: author.username.clone(),
             display_name: author.display_name.clone(),
+            names: MentionNames::default(),
         }
     }
 
@@ -166,6 +174,21 @@ pub struct Definition {
     pub always_in_game: bool,
     // An admin command that the Permissions page can turn on for any role.
     pub grantable: bool,
+    // The switch that turns the command on. While it is off, the command with the prefix is only
+    // chat, its slash command says so, and help leaves it out.
+    pub switch: Option<Switch>,
+}
+
+pub struct Switch {
+    // Names the setting in the answer of a slash command that is off.
+    pub key: Key,
+    pub is_on: fn(&Settings) -> bool,
+}
+
+impl Definition {
+    pub(in crate::bridge) fn is_on(&self, settings: &Settings) -> bool {
+        (self.switch.as_ref()).is_none_or(|switch| (switch.is_on)(settings))
+    }
 }
 
 pub struct Argument {
@@ -191,6 +214,9 @@ pub enum Kind {
     // A guild rank as text, for which Discord suggests the ranks below the bridge account's. It
     // can hold spaces, so with the prefix it takes the rest of the message.
     Rank,
+    // Text that can hold spaces, such as a question, so with the prefix it takes the rest of the
+    // message.
+    Rest,
     // A guild rank as text, to filter by. With the prefix it is the longest start of the rest that
     // names a rank of the guild.
     RankFilter,
@@ -241,6 +267,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(online::COMMANDS)
         .chain(list::COMMANDS)
         .chain(boop::COMMANDS)
+        .chain(fun::COMMANDS)
         .chain(member::COMMANDS)
         .chain(guild::COMMANDS)
         .chain(queries::COMMANDS)

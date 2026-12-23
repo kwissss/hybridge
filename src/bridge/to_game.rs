@@ -76,6 +76,9 @@ impl Core {
                     let caller = Caller::Discord(message.user);
                     let invocation = Invocation {
                         requester: Requester::prefix(chat, origin),
+                        username: message.author.username.clone(),
+                        display_name: message.author.display_name.clone(),
+                        names: message.names,
                         ..Invocation::in_game(definition, arguments, caller, chat)
                     };
                     actions.extend(self.run_command(invocation, now));
