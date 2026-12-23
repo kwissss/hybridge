@@ -30,28 +30,32 @@ fn a_member_without_a_link_names_the_player() {
     }
 }
 
-// A player corrects a wrong name soon after the answer, but nobody can send Soopy a burst.
+// Soopy never answers for a name that does not exist, so the corrected command cannot wait for it.
 #[test]
-fn the_next_soopy_command_of_a_player_waits_for_the_answer_and_three_seconds() {
+fn a_corrected_soopy_command_replaces_the_one_that_waits() {
     let (mut core, now) = soopy_core();
     let at = |seconds| now + Duration::from_secs(seconds);
     let first = core.handle(steve_types("-nw poarblunk"), now);
     assert_eq!(asked(&first), ["Steve: nw poarblunk"]);
-    let refused = |core: &mut Core, typed: &str, seconds| {
-        let actions = core.handle(steve_types(typed), at(seconds));
-        assert_eq!(asked(&actions), [""; 0], "{typed} at {seconds}");
-        assert_eq!(sends(actions), [], "{typed} at {seconds}");
-    };
-    refused(&mut core, "-nw", 5);
-    core.handle(
-        fetched_with_limit(soopy("Steve", "nw poarblunk"), 500, "", None),
-        at(6),
-    );
-    refused(&mut core, "-mayor", 8);
-    let other = core.handle(alex_types("-nw"), at(8));
+    let refused = core.handle(steve_types("-mayor"), at(2));
+    assert_eq!(asked(&refused), [""; 0]);
+    assert_eq!(sends(refused), []);
+    let other = core.handle(alex_types("-nw"), at(2));
     assert_eq!(asked(&other), ["Alex: nw"]);
-    let again = core.handle(steve_types("-nw polarblunk"), at(9));
-    assert_eq!(asked(&again), ["Steve: nw polarblunk"]);
+
+    let corrected = core.handle(steve_types("-nw polarblunk"), at(3));
+    assert_eq!(asked(&corrected), ["Steve: nw polarblunk"]);
+    // A different command does not replace it.
+    let mayor = core.handle(steve_types("-mayor"), at(6));
+    assert_eq!(asked(&mayor), ["Steve: mayor"]);
+    let failed = fetched_with_limit(soopy("Steve", "nw poarblunk"), 500, "", None);
+    assert_eq!(sends(core.handle(failed, at(10))), []);
+    let body = r#"{"success":true,"raw":"polarblunk's networth: $1"}"#;
+    let answered = core.handle(fetched(soopy("Steve", "nw polarblunk"), body), at(11));
+    assert_eq!(
+        sends_over_time(&mut core, answered, at(11)),
+        [gc("Soopy: polarblunk's networth: $1")]
+    );
 }
 
 #[test]

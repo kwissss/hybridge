@@ -220,14 +220,26 @@ fn skills_above_50_need_the_players_cap_unlocks() {
 
 #[test]
 fn an_unknown_skill_class_or_slayer_gets_the_whole_answer() {
-    for (whole, unknown) in [
-        ("!skills PolarBlunk", "farmingg"),
-        ("!catacombs PolarBlunk", "wizard"),
-        ("!slayer PolarBlunk", "revenant"),
-    ] {
-        let expected = game_answer(whole, HYPIXEL_MEMBER_PROFILES);
-        let answer = game_answer(&format!("{whole} {unknown}"), HYPIXEL_MEMBER_PROFILES);
-        assert_eq!(answer, expected, "{whole} {unknown}");
+    let cases = [
+        (
+            "!skills PolarBlunk farmingg",
+            "Skill average for PolarBlunk (Apple) is 55.7, with Farming 60, Mining 60, Combat 60, \
+             Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50.",
+        ),
+        (
+            "!catacombs PolarBlunk wizard",
+            "Catacombs level for PolarBlunk (Apple) is 40, with Healer 32, Mage 33, Berserk 35, \
+             Archer 34 and Tank 37.",
+        ),
+        (
+            "!slayer PolarBlunk revenant",
+            "Slayer levels for PolarBlunk (Apple) are Zombie 9, Spider 9, Wolf 8, Enderman 8, \
+             Blaze 6 and Vampire 5.",
+        ),
+    ];
+    for (command, expected) in cases {
+        let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
+        assert_eq!(answer, expected, "{command}");
     }
 }
 

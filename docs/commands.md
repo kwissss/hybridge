@@ -1,6 +1,8 @@
 # Commands
 
-Each command is a slash command on Discord. A command without a `/` in the table also works with the prefix `!`, in the game and in the bridge channels, for example `!online`. `invite` takes the prefix too, but only in the bridge channels. Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same.
+Each command is a slash command on Discord. A command without a `/` in the table also works with the prefix `!`, in the game and in the bridge channels, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
+
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same.
 
 | Command                                                                             | What it does                                                                                                                            |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -31,7 +33,7 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. A command without a player is about the player who types it. On Discord that needs a linked account, and a member without one names the player. `/help` lists them while they are on.
 
-For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks, if Hybridge knows it, and the text of the command, which can name another player. Only the first line of a message counts, and a command longer than 100 characters is only chat. Nothing goes there while the setting is off.
+For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks, if Hybridge knows it, and the text of the command, which can name another player. Only the first line of a message counts, and a line longer than 100 characters is only chat. Nothing goes there while the setting is off.
 
 ## Raw commands
 

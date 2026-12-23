@@ -226,7 +226,7 @@ const OPTIONAL_PLAYER: Argument = Argument {
 
 // The cooldown of a command whose answer can show that the player's name was wrong, so that the
 // corrected command runs.
-pub(super) const RETRY: Duration = Duration::from_secs(3);
+pub(super) const CORRECTION_COOLDOWN: Duration = Duration::from_secs(3);
 
 // Each family lists its commands in its own file; help shows them in this order.
 pub fn all() -> impl Iterator<Item = &'static Definition> {

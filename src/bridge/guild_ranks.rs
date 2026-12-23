@@ -128,6 +128,12 @@ impl GuildRanks {
         Some(Place(place.0 + 1)).filter(|below| below.0 < self.all.len())
     }
 
+    // Whether the rank is surely none of the guild's: only the guild data names the ranks that no
+    // member holds.
+    pub(super) fn lacks(&self, rank: &Rank) -> bool {
+        !self.api.is_empty() && self.place(rank).is_none()
+    }
+
     // Highest first.
     pub(super) fn ranks(&self) -> &[Rank] {
         &self.all

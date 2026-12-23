@@ -239,7 +239,7 @@ impl Core {
             // Players put any characters after a command that they send again, so a word that is no
             // rank of the guild counts as none.
             options.rank = (options.rank).filter(|rank| {
-                self.guild_ranks().ranks().contains(rank)
+                !self.guild_ranks().lacks(rank)
                     || list.groups.iter().any(|(listed, _)| listed == rank)
             });
             let card = online_card(&list, &options, |name| {

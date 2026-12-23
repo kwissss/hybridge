@@ -1,14 +1,18 @@
+use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD};
 use super::skyblock_lookups::{HYPIXEL_MEMBER_PROFILES, game_answer};
 use super::soopy::{asked, soopy_core, steve_types};
 use super::*;
 
 #[test]
 fn what_makes_a_repeated_command_new_is_no_argument() {
-    let expected = game_answer("!skills PolarBlunk", HYPIXEL_MEMBER_PROFILES);
+    let expected = "Skill average for PolarBlunk (Apple) is 55.7, with Farming 60, Mining 60, Combat 60, \
+         Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50.";
     for command in [
         "!skills PolarBlunk .........",
         "!skills PolarBlunk ! ...",
         "!skills PolarBlunk.........",
+        "!skills PolarBlunk!?.",
+        "!skills PolarBlunk! x7f",
         "!skills PolarBlunk x7f",
         "!skills PolarBlunk aS4d! 9",
     ] {
@@ -23,6 +27,7 @@ fn what_makes_a_repeated_command_new_does_not_go_to_soopy() {
         ("-nw Refraction .........", "Steve: nw Refraction"),
         ("-nw Refraction . !!! ...", "Steve: nw Refraction"),
         ("-nw Refraction.........", "Steve: nw Refraction"),
+        ("-nw Refraction!?.", "Steve: nw Refraction"),
         ("-nw .........", "Steve: nw"),
         ("-nw.........", "Steve: nw"),
         ("-nw ___", "Steve: nw ___"),
@@ -52,6 +57,8 @@ fn a_word_that_is_no_rank_does_not_filter_the_online_list() {
         ),
     ] {
         let (mut core, now) = starting_cores::ranked_core_with(settings());
+        // Only the guild data names the ranks that nobody holds.
+        core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), now);
         let actions = core.handle(discord("Alice", command), now);
         let mut actions = echoed(&mut core, actions, now);
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));

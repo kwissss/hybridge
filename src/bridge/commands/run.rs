@@ -89,7 +89,10 @@ impl Core {
         let mut arguments = Vec::new();
         for argument in definition.arguments {
             let word = match argument.kind {
-                commands::Kind::Text => words.next().map(String::from),
+                commands::Kind::Text => words
+                    .next()
+                    .map(|word| without_signs(word).to_string())
+                    .filter(|word| !word.is_empty()),
                 commands::Kind::Rank => Some(words.by_ref().collect::<Vec<_>>().join(" "))
                     .filter(|rank| !rank.is_empty()),
                 commands::Kind::DurationAndRest => {
@@ -273,8 +276,7 @@ pub(in crate::bridge) fn without_padding(command: &str) -> &str {
     let mut rest = command.trim_end();
     while let Some(word) = rest.split_whitespace().next_back()
         && let Some(sign) = word.chars().next()
-        && sign.is_ascii_punctuation()
-        && sign != '_'
+        && is_sign(sign)
         && word.chars().all(|other| other == sign)
     {
         rest = rest[..rest.len() - word.len()].trim_end();
@@ -283,6 +285,15 @@ pub(in crate::bridge) fn without_padding(command: &str) -> &str {
         rest = rest.trim_end_matches('.');
     }
     rest
+}
+
+// Players put the signs right after a name too.
+pub(in crate::bridge) fn without_signs(word: &str) -> &str {
+    word.trim_end_matches(is_sign)
+}
+
+fn is_sign(character: char) -> bool {
+    character.is_ascii_punctuation() && character != '_'
 }
 
 pub(in crate::bridge) fn cooldown_owner(caller: &Caller) -> CooldownOwner {

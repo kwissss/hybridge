@@ -1,74 +1,71 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde_json::Value;
 
-use super::commands::RETRY;
-use super::commands::run::{cooldown_owner, without_padding};
+use super::commands::CORRECTION_COOLDOWN;
+use super::commands::run::{cooldown_owner, without_padding, without_signs};
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::{Action, Caller, CommandAnswer, CooldownOwner, Core, Requester};
-
-// All the Soopy commands of one player share it, because an outside service answers them. It is as
-// long as a request can take, and the answer cuts it to RETRY.
-const COOLDOWN: Duration = Duration::from_secs(10);
 
 // An item, a mob, or a guild can have a name of several words.
 const ANY: usize = usize::MAX;
 
-// The SkyBlock commands of https://soopy.dev/commands/list, each with the number of its arguments
-// without `current`, which picks the current profile, and with its aliases. Its other commands
+// The SkyBlock commands of https://soopy.dev/commands/list, each with the place of the player in its
+// arguments, with their number, and with its aliases. The number leaves out `current`, which picks
+// the current profile, and a type that only changes Soopy's raw output. Its other commands
 // stay out: the bridge account would repeat any text from the web in guild chat, and Hypixel could
 // mute it. The list gives `catacomb` to `sblvl` too.
-const COMMANDS: [(&str, usize, &[&str]); 50] = [
-    ("nw", 1, &["networth"]),
-    ("skills", 1, &[]),
-    ("skilllevel", 2, &["sl"]),
-    ("skillaverage", 1, &["sa"]),
-    ("overflowskills", 1, &["oskills"]),
-    ("overflowskillaverage", 1, &["osa"]),
-    ("skill", 3, &[]),
-    ("calcskill", 2, &[]),
-    ("sblvl", 1, &["skyblocklevel", "sblevel"]),
-    ("dungeon", 1, &["catacombs", "catacomb", "cata"]),
-    ("currdungeon", 1, &["dungeonteam", "dungeonsteam"]),
-    ("classaverage", 1, &["ca"]),
-    ("secrets", 1, &[]),
-    ("floorstats", 2, &[]),
-    ("runstillcata", 3, &[]),
-    ("runstillclassaverage", 3, &["rtca"]),
-    ("runstillclassaverageoverflow", 3, &["rtcao"]),
-    ("runstillclasslvl", 5, &[]),
-    ("kuudra", 1, &[]),
-    ("slayer", 1, &[]),
-    ("dojo", 1, &[]),
-    ("faction", 1, &[]),
-    ("bestiary", 1, &[]),
-    ("trophyfishes", ANY, &["trophyfish"]),
-    ("hotm", 1, &[]),
-    ("powder", 1, &[]),
-    ("gemstones", 1, &[]),
-    ("nucleus", 1, &[]),
-    ("chevent", 1, &["chevents"]),
-    ("collection", ANY, &["coll"]),
-    ("sack", ANY, &[]),
-    ("essence", 1, &[]),
-    ("kills", ANY, &[]),
-    ("deaths", ANY, &[]),
-    ("pet", 1, &[]),
-    ("weight", 1, &[]),
-    ("bank", 1, &["purse", "coins"]),
-    ("ehp", 2, &[]),
-    ("auctions", 1, &["ah"]),
-    ("bazzar", ANY, &["bz"]),
-    ("lowestbin", ANY, &["bin"]),
-    ("mayor", 0, &[]),
-    ("nextmayor", 0, &[]),
-    ("guild", ANY, &[]),
-    ("guildof", 1, &[]),
-    ("lbpos", 3, &[]),
-    ("stathistory", 2, &[]),
-    ("irlworth", 1, &[]),
-    ("whatdoing", 1, &["stalk"]),
-    ("timesinceapiupdated", 1, &[]),
+const COMMANDS: [(&str, Option<usize>, usize, &[&str]); 50] = [
+    ("nw", Some(0), 1, &["networth"]),
+    ("skills", Some(0), 1, &[]),
+    ("skilllevel", Some(1), 2, &["sl"]),
+    ("skillaverage", Some(0), 1, &["sa"]),
+    ("overflowskills", Some(0), 1, &["oskills"]),
+    ("overflowskillaverage", Some(0), 1, &["osa"]),
+    ("skill", None, 3, &[]),
+    ("calcskill", None, 2, &[]),
+    ("sblvl", Some(0), 1, &["skyblocklevel", "sblevel"]),
+    ("dungeon", Some(0), 1, &["catacombs", "catacomb", "cata"]),
+    ("currdungeon", Some(0), 1, &["dungeonteam", "dungeonsteam"]),
+    ("classaverage", Some(0), 1, &["ca"]),
+    ("secrets", Some(0), 1, &[]),
+    ("floorstats", Some(0), 2, &[]),
+    ("runstillcata", Some(0), 3, &[]),
+    ("runstillclassaverage", Some(0), 3, &["rtca"]),
+    ("runstillclassaverageoverflow", Some(0), 3, &["rtcao"]),
+    ("runstillclasslvl", Some(0), 5, &[]),
+    ("kuudra", Some(0), 1, &[]),
+    ("slayer", Some(0), 1, &[]),
+    ("dojo", Some(0), 1, &[]),
+    ("faction", Some(0), 1, &[]),
+    ("bestiary", Some(0), 1, &[]),
+    ("trophyfishes", Some(0), ANY, &["trophyfish"]),
+    ("hotm", Some(0), 1, &[]),
+    ("powder", Some(0), 1, &[]),
+    ("gemstones", Some(0), 1, &[]),
+    ("nucleus", Some(0), 1, &[]),
+    ("chevent", None, 1, &["chevents"]),
+    ("collection", Some(0), ANY, &["coll"]),
+    ("sack", Some(0), ANY, &[]),
+    ("essence", Some(0), 1, &[]),
+    ("kills", Some(0), ANY, &[]),
+    ("deaths", Some(0), ANY, &[]),
+    ("pet", Some(0), 1, &[]),
+    ("weight", Some(0), 1, &[]),
+    ("bank", Some(0), 1, &["purse", "coins"]),
+    ("ehp", None, 2, &[]),
+    ("auctions", Some(0), 1, &["ah"]),
+    ("bazzar", None, ANY, &["bz"]),
+    ("lowestbin", None, ANY, &["bin"]),
+    ("mayor", None, 0, &[]),
+    ("nextmayor", None, 0, &[]),
+    ("guild", None, ANY, &[]),
+    ("guildof", Some(0), 1, &[]),
+    ("lbpos", Some(0), 3, &[]),
+    ("stathistory", Some(0), 2, &[]),
+    ("irlworth", None, 1, &[]),
+    ("whatdoing", Some(0), 1, &["stalk"]),
+    ("timesinceapiupdated", Some(0), 1, &[]),
 ];
 
 // A longer line is chat that happens to start with a command, and chat must not go to soopy.dev.
@@ -86,10 +83,14 @@ impl Core {
             return None;
         }
         let line = text.lines().next()?;
-        let mut words = without_padding(line.strip_prefix(self.settings.soopy_prefix())?)
-            .split(char::is_whitespace);
+        let typed = line.strip_prefix(self.settings.soopy_prefix())?;
+        let line = without_signs(without_padding(typed));
+        if line.chars().count() > LONGEST_COMMAND {
+            return None;
+        }
+        let mut words = line.split(char::is_whitespace);
         let typed = words.next()?;
-        let (name, most, _) = COMMANDS.iter().find(|(name, _, aliases)| {
+        let (name, _, most, _) = COMMANDS.iter().find(|(name, .., aliases)| {
             std::iter::once(name)
                 .chain(*aliases)
                 .any(|known| known.eq_ignore_ascii_case(typed))
@@ -106,8 +107,7 @@ impl Core {
             fits
         });
         let words = std::iter::once(*name).chain(arguments);
-        let command = words.collect::<Vec<_>>().join(" ");
-        (command.chars().count() <= LONGEST_COMMAND).then_some(command)
+        Some(words.collect::<Vec<_>>().join(" "))
     }
 
     // A refused command gets no reply, so it cannot flood guild chat.
@@ -121,7 +121,7 @@ impl Core {
         if self.cooling_down(caller, "soopy", now) {
             return vec![];
         }
-        self.start_cooldown(caller, "soopy", RETRY, now);
+        self.start_cooldown(caller, "soopy", CORRECTION_COOLDOWN, now);
         let user = match caller {
             Caller::Game(player) => player.name.plain().to_string(),
             Caller::Discord(member) => match self.links.of_discord(*member) {
@@ -141,9 +141,13 @@ impl Core {
             let answer = CommandAnswer::in_game(unavailable(&fetch));
             return self.answer(requester, answer, now);
         }
-        self.start_cooldown(caller, "soopy", COOLDOWN, now);
-        let asked = (fetch.clone(), requester, cooldown_owner(caller));
-        self.soopy.asked.push(asked);
+        // Soopy never answers for a name that does not exist, so a corrected command replaces the
+        // one that still waits.
+        let owner = cooldown_owner(caller);
+        self.soopy.asked.retain(|(waiting, _, asker)| {
+            *asker != owner || command_name(waiting) != command_name(&fetch)
+        });
+        self.soopy.asked.push((fetch.clone(), requester, owner));
         self.fetch(fetch, now)
     }
 
@@ -157,12 +161,18 @@ impl Core {
             .collect();
         asked
             .into_iter()
-            .flat_map(|(_, requester, owner)| {
-                self.cooldowns.insert((owner, "soopy"), now + RETRY);
+            .flat_map(|(_, requester, _)| {
                 let answer = CommandAnswer::in_game(line.clone()).outside();
                 self.answer(requester, answer, now)
             })
             .collect()
+    }
+}
+
+fn command_name(fetch: &Fetch) -> Option<&str> {
+    match fetch {
+        Fetch::Soopy { command, .. } => command.split(' ').next(),
+        _ => None,
     }
 }
 
@@ -171,13 +181,10 @@ fn needs_own_name(command: &str) -> bool {
     let mut words = command.split(' ');
     let name = words.next().unwrap_or_default();
     let given = words.filter(|word| !word.eq_ignore_ascii_case("current"));
-    let before_player = match name {
-        "bazzar" | "calcskill" | "chevent" | "ehp" | "guild" | "irlworth" | "lowestbin"
-        | "mayor" | "nextmayor" | "skill" => return false,
-        "skilllevel" => 1,
-        _ => 0,
-    };
-    given.count() <= before_player
+    let player = (COMMANDS.iter())
+        .find(|(known, ..)| *known == name)
+        .and_then(|(_, player, ..)| *player);
+    player.is_some_and(|place| given.count() <= place)
 }
 
 // Soopy's answer, or why it refused the command, on one line.
@@ -197,7 +204,7 @@ fn soopy_text(fetched: &Fetched) -> Option<String> {
 pub(super) fn help_section(prefix: &str) -> String {
     let names: Vec<String> = COMMANDS
         .iter()
-        .map(|(name, _, aliases)| match aliases {
+        .map(|(name, .., aliases)| match aliases {
             [] => (*name).into(),
             _ => format!("{name} ({})", aliases.join(", ")),
         })
