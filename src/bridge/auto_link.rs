@@ -268,9 +268,8 @@ impl Core {
                 discord: member,
                 uuid,
             };
-            self.links.set(link.clone());
-            actions.push(self.save_links());
-            actions.extend(self.sync_link(&link));
+            let (linked, _) = self.make_link(link.clone());
+            actions.extend(linked);
             let player = self.shown_name(&link.uuid);
             actions.push(Action::audit(Card::titled(
                 "Auto-link",
