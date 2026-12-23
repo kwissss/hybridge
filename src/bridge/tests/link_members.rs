@@ -327,10 +327,6 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
     assert_eq!(
         actions[1..],
         [
-            Action::Save(Part::Links(vec![
-                link(109, "OldFern"),
-                link(101, "Lanternmoth")
-            ])),
             entry(
                 "Link members",
                 "<@101> is linked to Lanternmoth.",
@@ -338,6 +334,10 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
                 Some(lanternmoth),
                 &[("By", "<@7>")]
             ),
+            Action::Save(Part::Links(vec![
+                link(109, "OldFern"),
+                link(101, "Lanternmoth")
+            ])),
             Action::SyncRoles {
                 server: Some(SERVER),
                 member: id(101),

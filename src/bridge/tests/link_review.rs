@@ -73,10 +73,6 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
     assert_eq!(
         third[1..],
         [
-            Action::Save(Part::Links(vec![
-                link(109, "OldFern"),
-                link(101, "Lanternmoth")
-            ])),
             entry(
                 "Link members",
                 "<@101> is linked to Lanternmoth.",
@@ -84,6 +80,10 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
                 Some(lanternmoth),
                 &[("By", "<@7>")]
             ),
+            Action::Save(Part::Links(vec![
+                link(109, "OldFern"),
+                link(101, "Lanternmoth")
+            ])),
             Action::SyncRoles {
                 server: Some(SERVER),
                 member: id(101),

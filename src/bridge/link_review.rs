@@ -255,9 +255,7 @@ impl Core {
                     review.linked += 1;
                 }
                 self.review_next(panel);
-                let mut actions = vec![self.save_links()];
-                actions.extend(made);
-                actions
+                made
             }
             Err(refused) => {
                 if let Some(review) = self.review_mut(panel) {
@@ -313,7 +311,6 @@ impl Core {
                 other.discord
             ));
         }
-        self.links.set(link.clone());
         let entry = Card::entry(
             GREEN,
             Some(CardHead::Thumbnail(link.uuid)),
@@ -323,7 +320,8 @@ impl Core {
             link.uuid.as_str(),
         );
         let mut actions = vec![Action::audit(entry)];
-        actions.extend(self.sync_link(&link));
+        let (linked, _) = self.make_link(link);
+        actions.extend(linked);
         Ok(actions)
     }
 }

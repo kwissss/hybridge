@@ -108,14 +108,14 @@ impl Core {
             discord: member,
             uuid,
         };
-        let replaced = self.links.set(link.clone());
+        let (linked, _) = self.make_link(link);
         let card = Card::titled(
             commands::link::LINK.title,
             &format!("You are linked to {}.", OutsideText::from(player)),
             GREEN,
         );
         let mut actions = self.answer(requester, CommandAnswer::on_discord(card).private(), now);
-        actions.extend(self.relinked(&replaced, &link));
+        actions.extend(linked);
         actions
     }
 
