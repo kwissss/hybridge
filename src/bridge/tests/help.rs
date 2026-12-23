@@ -79,7 +79,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
              `/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
              `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
-             `/dice [high]` (`!roll`) · Roll SkyBlock's Archfiend Dice, just for show\n\
+             `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice, just for show\n\
              `/pick <options>` (`!choose`) · Let the bridge pick one of your options\n\
              `/status` · Show if the bridge is connected to Hypixel and Discord\n\
              `/help` · List the commands\n"

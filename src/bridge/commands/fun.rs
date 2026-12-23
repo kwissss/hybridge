@@ -70,11 +70,11 @@ pub(super) const COMMANDS: &[Definition] = &[
         "Dice",
         "Roll SkyBlock's Archfiend Dice, just for show",
         &[Argument {
-            name: "high",
-            description: "Type high for the High Class Archfiend Dice",
+            name: "kind",
+            description: "The normal dice or the High Class one",
             max_length: 16,
             required: false,
-            kind: Kind::Text,
+            kind: Kind::Choice(&["normal", "high"]),
         }],
         dice,
     ),
@@ -114,9 +114,10 @@ fn eight_ball(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
         .argument()
         .is_none_or(|text| text.trim().is_empty())
     {
-        let prefix = core.settings.command_prefix();
-        let hint = format!(", ask a question, for example {prefix}8ball Will my dragon pet drop?");
-        return refused(core, invocation, &hint, now);
+        let hint = |prefix: &str| {
+            format!(", ask a question, for example {prefix}8ball Will my dragon pet drop?")
+        };
+        return refused(core, invocation, hint, now);
     }
     let answer = ANSWERS[(core.random)(ANSWERS.len() as u32) as usize];
     answered(core, invocation, &format!(", {answer}."), now)
@@ -163,11 +164,11 @@ const HIGH_CLASS: Dice = Dice {
 fn dice(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let dice = match invocation.argument().as_deref().map(str::trim) {
         None | Some("") => ARCHFIEND,
+        Some(kind) if kind.eq_ignore_ascii_case("normal") => ARCHFIEND,
         Some(kind) if kind.eq_ignore_ascii_case("high") => HIGH_CLASS,
         Some(_) => {
-            let prefix = core.settings.command_prefix();
-            let hint = format!(", roll with {prefix}dice or {prefix}dice high.");
-            return refused(core, invocation, &hint, now);
+            let hint = |prefix: &str| format!(", roll with {prefix}dice or {prefix}dice high.");
+            return refused(core, invocation, hint, now);
         }
     };
     let random = &mut core.random;
@@ -196,10 +197,10 @@ fn pick(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         .filter(|option| !option.is_empty())
         .collect();
     if options.len() < 2 {
-        let prefix = core.settings.command_prefix();
-        let hint =
-            format!(", give me two or more options, for example {prefix}pick Dungeons, Slayer.");
-        return refused(core, invocation, &hint, now);
+        let hint = |prefix: &str| {
+            format!(", give me two or more options, for example {prefix}pick Dungeons, Slayer.")
+        };
+        return refused(core, invocation, hint, now);
     }
     let picked = options.swap_remove((core.random)(options.len() as u32) as usize);
     let line: String = std::iter::once(sentence(&picked.words))
@@ -228,8 +229,18 @@ fn answered(core: &mut Core, invocation: Invocation, rest: &str, now: Instant) -
     answer(core, invocation, rest.into(), GREEN, now)
 }
 
-fn refused(core: &mut Core, invocation: Invocation, hint: &str, now: Instant) -> Vec<Action> {
-    answer(core, invocation, hint.into(), RED, now)
+// The hint takes what comes before a command's name. Only a slash command gets the card.
+fn refused(
+    core: &mut Core,
+    invocation: Invocation,
+    hint: impl Fn(&str) -> String,
+    now: Instant,
+) -> Vec<Action> {
+    let rest = AfterName {
+        line: hint(core.settings.command_prefix()),
+        card: hint("/"),
+    };
+    answer(core, invocation, rest, RED, now)
 }
 
 // The two forms of an answer after the name of the member who asked, which starts every answer.

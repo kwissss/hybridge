@@ -47,7 +47,9 @@ fn answers_everywhere(script: &[(u32, u32)], command: &str, title: &str, rest: &
     let (mut core, now) = fun_core(settings(), script);
     let (name, argument) = command.split_once(' ').unwrap_or((command, ""));
     let actions = core.handle(slash_with(GUILD_CHANNEL, name, &[argument]), now);
-    let card = answer(title, &format!("Alice{rest}"), color);
+    // A hint on the card of a slash command names the slash command.
+    let shown = rest.replace(" !", " /");
+    let card = answer(title, &format!("Alice{shown}"), color);
     assert_eq!(actions[0], reply("t1", card, false), "/{command}");
     assert_eq!(
         sends_over_time(&mut core, actions, now),
@@ -91,6 +93,9 @@ fn each_roll_of_both_dice_has_its_chance_and_its_line() {
     ] {
         archfiend(&[(6_666, 1), (24, 23), (5, number)], rest);
     }
+    let rest = " rolled a 1 on the Archfiend Dice, -120 health.";
+    let script = [(6_666, 1), (24, 23), (5, 0)];
+    answers_everywhere(&script, "dice normal", "Dice", rest, GREEN);
 
     let high_class = |script: &[(u32, u32)], rest: &str| {
         let rest = format!(" rolled a {rest}");
@@ -152,6 +157,7 @@ fn the_8ball_asks_for_a_question() {
     answers_everywhere(&[], "8ball", "8ball", hint, RED);
     let (mut core, now) = fun_core(settings(), &[]);
     let actions = core.handle(slash_with(OTHER_CHANNEL, "8ball", &["  "]), now);
+    let hint = hint.replace(" !", " /");
     let card = answer("8ball", &format!("Alice{hint}"), RED);
     assert_eq!(actions, [reply("t1", card, false)]);
 }

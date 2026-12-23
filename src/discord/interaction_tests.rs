@@ -373,3 +373,18 @@ fn discord_gets_the_raw_command_only_while_raw_commands_are_on() {
         .collect();
     assert_eq!(options, [("line", Some(true), Some(255))]);
 }
+
+#[test]
+fn dice_offers_its_kinds_as_a_menu() {
+    let commands = commands(false);
+    let dice = commands.iter().find(|c| c.name == "dice").unwrap();
+    let option = serde_json::to_value(&dice.options[0]).unwrap();
+    let choices = json!([
+        {"name": "normal", "value": "normal"},
+        {"name": "high", "value": "high"},
+    ]);
+    assert_eq!(
+        (&option["name"], &option["choices"]),
+        (&json!("kind"), &choices)
+    );
+}

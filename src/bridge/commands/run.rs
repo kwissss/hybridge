@@ -91,7 +91,7 @@ impl Core {
         let mut arguments = Vec::new();
         for argument in definition.arguments {
             let word = match argument.kind {
-                commands::Kind::Text => words
+                commands::Kind::Text | commands::Kind::Choice(_) => words
                     .next()
                     .map(|word| without_signs(word).to_string())
                     .filter(|word| !word.is_empty()),
@@ -257,6 +257,7 @@ impl Core {
                             matches!(
                                 argument.kind,
                                 commands::Kind::Text
+                                    | commands::Kind::Choice(_)
                                     | commands::Kind::Rest
                                     | commands::Kind::RankFilter
                                     | commands::Kind::Word(_)

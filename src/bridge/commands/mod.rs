@@ -207,7 +207,8 @@ pub enum Kind {
     Flag,
     // A Discord member, which comes as their ID. Only slash commands take one.
     Member,
-    // One of these texts, which Discord offers as a menu. Only slash commands take one.
+    // One of these texts, which Discord offers as a menu. With the prefix it is any one word, so the
+    // command answers one that it does not know.
     Choice(&'static [&'static str]),
     // A player's name as text, for which Discord suggests guild members.
     GuildMember,
