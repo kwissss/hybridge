@@ -36,9 +36,7 @@ impl Core {
             of != member || queue.pending(member, role) == Some(Pending::Give)
         });
         self.leaving_roles_answered(member, in_summary, outcome, &taken);
-        if self.role_records.unsaved() {
-            actions.push(self.save_waiting_removals());
-        }
+        actions.extend(self.save_changed_removals());
         let not_taken = self.keep_role_refusals(member, outcome, in_summary);
         (actions, not_taken)
     }

@@ -268,7 +268,8 @@ impl Core {
     // Without Manage Roles, a run would change no roles, so only the nicknames sync.
     pub(super) fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
         if !self.can_run(Feature::RoleSync) {
-            let mut actions: Vec<Action> = self.dropped_wait(dropped).into_iter().collect();
+            let mut actions: Vec<Action> =
+                self.keep_dropped_for_later(dropped).into_iter().collect();
             let links = self.links.all().to_vec();
             actions.extend(self.sync_links(&links, &[]));
             return actions;

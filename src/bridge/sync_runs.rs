@@ -141,7 +141,7 @@ impl Core {
             };
             let going = run.current.is_some();
             if going || run.to_sync.is_empty() {
-                actions.extend(self.passed_over());
+                actions.extend(self.save_passed_over());
             }
             if going {
                 return actions;
