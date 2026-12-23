@@ -524,6 +524,10 @@ _Avoid_: Poke, ping
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.
 _Avoid_: Stats command, API command
 
+**Soopy command**:
+A SkyBlock command that soopy.dev, a service of someone else, answers. It has a prefix of its own, and it is off until an admin turns it on. In the code, `Fetch::Soopy` carries it.
+_Avoid_: External command, Soopy lookup
+
 **Profile**:
 One SkyBlock save of a player. A player can have several profiles, and a co-op profile has several members. The selected profile is the one that the player plays now.
 _Avoid_: Save, island

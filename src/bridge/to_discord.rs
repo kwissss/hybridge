@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::chat_authors::Author;
+use super::chat_authors::{Author, Typed};
 use super::chat_line::ClassifiedLine;
 use super::chat_look::{LineAuthor, NameColors};
 use super::commands::{officer_prefix, works_in_game};
@@ -64,8 +64,10 @@ impl Core {
                 if message.is_empty() {
                     return vec![];
                 }
-                let command =
-                    self.prefix_command(&message, |d| works_in_game(d) || officer_prefix(d));
+                let command = self
+                    .prefix_command(&message, |d| works_in_game(d) || officer_prefix(d))
+                    .map(|(definition, arguments)| Typed::Command(definition, arguments))
+                    .or_else(|| self.soopy_command(&message).map(Typed::Soopy));
                 let number = self.next_chat_line();
                 let line = RelayLine {
                     author: Box::new(LineAuthor {
@@ -80,6 +82,7 @@ impl Core {
                             .map_or(Author::Finding(number), Author::Found),
                     }),
                     text: message,
+                    outside: false,
                 };
                 let mut actions = self.relay_line(chat, line, now);
                 actions.extend(self.find_author(&name, number, chat, command, now));

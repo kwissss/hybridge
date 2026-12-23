@@ -23,6 +23,8 @@ const HISTORY: usize = 5;
 const EDIT_GAP: Duration = Duration::from_secs(2);
 const NOT_ALLOWED: &str = "Only admins can change settings.";
 const OFFICERS_ONLY: &str = "Only officers can use this page.";
+const SAME_PREFIXES: &str =
+    "The Soopy prefix and the command prefix can't be the same. Change one of them first.";
 const OTHER_SERVER: &str =
     "This bridge belongs to another Discord server. Change its settings there.";
 
@@ -394,6 +396,9 @@ impl Core {
                     Ok(new) => new,
                     Err(problem) => return private(press.interaction, &problem),
                 };
+                if self.same_prefixes(*key, &new) {
+                    return private(press.interaction, SAME_PREFIXES);
+                }
                 actions.extend(self.change(id, *key, new, &press, now));
             }
         }

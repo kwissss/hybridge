@@ -146,6 +146,7 @@ pub enum ConfigError {
     NotUtf8 {
         var: String,
     },
+    SamePrefixes,
 }
 
 impl std::fmt::Display for ConfigError {
@@ -165,6 +166,9 @@ impl std::fmt::Display for ConfigError {
             }
             ConfigError::Unknown { source } => write!(f, "{source} is not a known setting"),
             ConfigError::NotUtf8 { var } => write!(f, "{var} is not valid UTF-8"),
+            ConfigError::SamePrefixes => f.write_str(
+                "commands.prefix and soopy.prefix must not be the same while soopy.enabled is true",
+            ),
         }
     }
 }
@@ -324,6 +328,18 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
     }
 }
 
+// A stored prefix is no error, because an admin can change it only while Hybridge runs.
+fn same_prefixes(settings: &[(Key, SettingValue, Source)]) -> bool {
+    let value = |key| {
+        (settings.iter())
+            .find(|(setting, _, _)| *setting == key)
+            .map(|(_, value, source)| (value, *source == Source::Discord))
+    };
+    value(Key::SoopyCommands).is_some_and(|(on, _)| *on == SettingValue::Flag(true))
+        && value(Key::Prefix) == value(Key::SoopyPrefix)
+        && value(Key::Prefix).is_some_and(|(_, stored)| !stored)
+}
+
 pub fn resolve(
     env: impl IntoIterator<Item = (OsString, OsString)>,
     stored: &[(String, String)],
@@ -351,7 +367,10 @@ pub fn resolve(
     };
     let token = r.required("discord", "token");
     let server = r.optional("discord", "server", None);
-    let settings = KEYS.into_iter().map(|key| r.setting(key)).collect();
+    let settings: Vec<_> = KEYS.into_iter().map(|key| r.setting(key)).collect();
+    if same_prefixes(&settings) {
+        r.errors.push(ConfigError::SamePrefixes);
+    }
     let hypixel = Hypixel {
         api_key: r.optional("hypixel", "api_key", None),
     };

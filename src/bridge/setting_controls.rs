@@ -63,6 +63,15 @@ impl Core {
         })
     }
 
+    // While Soopy commands are off, the command prefix can be the default Soopy prefix.
+    pub(super) fn same_prefixes(&self, key: Key, new: &SettingValue) -> bool {
+        let mut settings = self.settings.clone();
+        settings.set(key, new.clone());
+        matches!(key, Key::Prefix | Key::SoopyPrefix | Key::SoopyCommands)
+            && settings.command_prefix() == settings.soopy_prefix()
+            && (settings.soopy_commands() || key == Key::SoopyPrefix)
+    }
+
     pub(super) fn form(&self, panel: NonZeroU64, key: Key) -> Option<PanelResponse> {
         let form = key.form()?;
         let value = self.settings.get(key);

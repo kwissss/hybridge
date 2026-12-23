@@ -25,6 +25,14 @@ Each command is a slash command on Discord. A command without a `/` in the table
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
+## Soopy commands
+
+[Soopy](https://soopy.dev/commands) answers more SkyBlock commands, such as `-nw Refraction` for a networth. Soopy is a service of someone else, and not a part of Hybridge. The commands are off until an admin turns on Soopy commands on the Messages page of `/config`.
+
+They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. On Discord, a member must first link their Minecraft account. `/help` lists them while they are on.
+
+For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks and the text of the command, which can name another player. Nothing goes there while the setting is off.
+
 ## Raw commands
 
 With `HYBRIDGE__DEBUG__RAW_COMMANDS=true`, admins also have `/raw <line>`. It sends any line into the game, such as `/raw g online`, and shows the lines that came back in the next 2 seconds. An admin can then also disband the guild or give it away, so use it only on a test install.

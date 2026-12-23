@@ -63,7 +63,8 @@ impl Question {
             | Fetch::NameOfUuid(_)
             | Fetch::HypixelStatus
             | Fetch::SkyBlockVersion
-            | Fetch::Election => None,
+            | Fetch::Election
+            | Fetch::Soopy { .. } => None,
         }
     }
 
@@ -238,7 +239,8 @@ impl Lookups {
             | Fetch::NameOfUuid(_)
             | Fetch::HypixelStatus
             | Fetch::SkyBlockVersion
-            | Fetch::Election => (Duration::ZERO, false),
+            | Fetch::Election
+            | Fetch::Soopy { .. } => (Duration::ZERO, false),
         };
         if usable {
             let cached = Cached {
