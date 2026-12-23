@@ -44,7 +44,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
     );
 }
 
-fn offer_dm_closed_by_join() -> Action {
+pub(super) fn offer_dm_closed_by_join() -> Action {
     Action::EditMessage {
         message: dm_ref(),
         card: offer_card(

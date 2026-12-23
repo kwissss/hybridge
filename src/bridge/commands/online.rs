@@ -24,7 +24,7 @@ pub const ONLINE: Definition = Definition {
             description: "Only members with this guild rank",
             max_length: 32,
             required: false,
-            kind: Kind::Text,
+            kind: Kind::RankFilter,
         },
         Argument {
             name: "count",

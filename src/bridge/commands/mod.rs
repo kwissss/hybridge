@@ -12,6 +12,7 @@ pub(super) mod member;
 pub(super) mod moderation;
 pub(super) mod online;
 pub(super) mod queries;
+pub(super) mod raw;
 pub(super) mod replies;
 pub(super) mod run;
 pub(super) mod skyblock;
@@ -190,6 +191,11 @@ pub enum Kind {
     // A guild rank as text, for which Discord suggests the ranks below the bridge account's. It
     // can hold spaces, so with the prefix it takes the rest of the message.
     Rank,
+    // A guild rank as text, to filter by. With the prefix it is the longest start of the rest that
+    // names a rank of the guild.
+    RankFilter,
+    // One of these words as text. With the prefix, another word counts as none.
+    Word(&'static [&'static str]),
     // A duration as text, such as 2 weeks, before a text with spaces. With the prefix the two
     // share the rest of the message: the longest start that reads as a duration is this one.
     DurationAndRest,
@@ -223,6 +229,10 @@ const OPTIONAL_PLAYER: Argument = Argument {
     ..PLAYER
 };
 
+// The cooldown of a command whose answer can show that the player's name was wrong, so that the
+// corrected command runs.
+pub(super) const CORRECTION_COOLDOWN: Duration = Duration::from_secs(3);
+
 // Each family lists its commands in its own file; help shows them in this order.
 pub fn all() -> impl Iterator<Item = &'static Definition> {
     level::COMMANDS
@@ -237,6 +247,11 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(link::COMMANDS)
         .chain(inactivity::COMMANDS)
         .chain(bans::COMMANDS)
+}
+
+// The slash commands, where only a debug setting turns on the raw ones.
+pub fn slash(raw: bool) -> impl Iterator<Item = &'static Definition> {
+    all().chain(raw::COMMANDS.iter().filter(move |_| raw))
 }
 
 // The command as the member wrote it, for an audit entry.

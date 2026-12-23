@@ -6,7 +6,8 @@ use super::*;
 // expected levels come from the tables of Hypixel's /v2/resources/skyblock/skills
 // (version 0.28.0.12) and of the SkyBlock wiki for Catacombs and slayers.
 const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
-const HYPIXEL_MEMBER_PROFILES: &str = include_str!("fixtures/hypixel_member_profiles.json");
+pub(super) const HYPIXEL_MEMBER_PROFILES: &str =
+    include_str!("fixtures/hypixel_member_profiles.json");
 const HYPIXEL_EMPTY_PROFILE: &str = include_str!("fixtures/hypixel_empty_profile.json");
 // Written by hand: no recorded profile had the Skills API turned off.
 const HYPIXEL_SKILLS_OFF: &str = include_str!("fixtures/hypixel_skills_off.json");
@@ -24,7 +25,7 @@ fn matches(pattern: &str, answer: &str) -> bool {
 
 // The answer in the game to a command from Steve in guild chat, with the profiles in
 // this body.
-fn game_answer(command: &str, profiles: &str) -> String {
+pub(super) fn game_answer(command: &str, profiles: &str) -> String {
     let (mut core, now) = ready_core_with(knows_steve());
     let mut actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Member]: {command}")),
@@ -218,20 +219,22 @@ fn skills_above_50_need_the_players_cap_unlocks() {
 }
 
 #[test]
-fn an_unknown_skill_class_or_slayer_gets_the_list_of_names() {
+fn an_unknown_skill_class_or_slayer_gets_the_whole_answer() {
     let cases = [
         (
             "!skills PolarBlunk farmingg",
-            "That is not a skill. Name one of Farming, Mining, Combat, Foraging, Fishing, \
-             Enchanting, Alchemy, Carpentry, Taming and Hunting.",
+            "Skill average for PolarBlunk (Apple) is 55.7, with Farming 60, Mining 60, Combat 60, \
+             Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50.",
         ),
         (
             "!catacombs PolarBlunk wizard",
-            "That is not a class. Name one of Healer, Mage, Berserk, Archer and Tank.",
+            "Catacombs level for PolarBlunk (Apple) is 40, with Healer 32, Mage 33, Berserk 35, \
+             Archer 34 and Tank 37.",
         ),
         (
             "!slayer PolarBlunk revenant",
-            "That is not a slayer. Name one of Zombie, Spider, Wolf, Enderman, Blaze and Vampire.",
+            "Slayer levels for PolarBlunk (Apple) are Zombie 9, Spider 9, Wolf 8, Enderman 8, \
+             Blaze 6 and Vampire 5.",
         ),
     ];
     for (command, expected) in cases {

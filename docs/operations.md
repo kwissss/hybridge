@@ -107,11 +107,11 @@ Usually only one node can mount the volume, so stop Hybridge first. In these ste
 
 After a lost connection, Hybridge reconnects by itself. It waits longer after each try, up to 5 minutes.
 
-Hybridge stops reconnecting in three cases, and you must restart it after you fix the cause:
+Hybridge stops reconnecting in three cases:
 
-- Hypixel banned or blocked the bridge account.
-- The bridge account logged in from somewhere else.
-- Hypixel refuses the Minecraft version.
+- Hypixel banned or blocked the bridge account. Use `/reconnect` after the ban or the block ends.
+- The bridge account logged in from somewhere else. End the other login, then use `/reconnect`.
+- Hypixel refuses the Minecraft version. Update Hybridge, then restart it.
 
 If Hypixel sends no keepalive for 30 seconds, Hybridge posts an alert and starts a new session. If that does not work within 2 minutes, Hybridge exits with code 1, so that the container runtime restarts it.
 

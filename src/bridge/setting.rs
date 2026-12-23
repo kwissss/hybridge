@@ -101,6 +101,16 @@ settings! {
             "Commands in the game",
             "Answers commands in guild and officer chat. Link codes always work.",
         );
+    SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
+        "soopy.enabled", "Soopy commands", Messages, None,
+        on_button(
+            "Soopy commands",
+            "More SkyBlock commands, such as nw. Player names go to soopy.dev.",
+        );
+    SoopyPrefix soopy_prefix with_soopy_prefix: Prefix(String) -> &str = "-".into(),
+        "soopy.prefix", "Soopy prefix", Messages,
+        short_form("Soopy prefix", "1 to 5 characters, no spaces", 5),
+        on_button("Soopy prefix", "goes before each one in chat.");
     FilteredWords filtered_words with_filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),
         "relay.filtered_words", "filtered words", Messages,
         Some(Form {
@@ -272,12 +282,14 @@ pub(super) struct Belongs {
 
 impl Key {
     // Nickname exceptions and the minimum level stay shown while their switch is off: nickname
-    // sync and auto-accept act as soon as they turn on, so admins set these first.
+    // sync and auto-accept act as soon as they turn on, so admins set these first. The Soopy
+    // prefix does too, because the switch can't turn on while it is the command prefix.
     pub(super) fn belongs(self) -> Option<Belongs> {
         let (switch, applies): (Key, fn(&Settings, Key) -> bool) = match self {
             Key::MinLevel => (Key::AutoAccept, |_, _| true),
             Key::WelcomeTemplate => (Key::Welcome, |s, _| s.welcome()),
             Key::NicknameExemptRoles => (Key::SyncNicknames, |_, _| true),
+            Key::SoopyPrefix => (Key::SoopyCommands, |_, _| true),
             Key::CardHead
             | Key::EmbedHead
             | Key::PlayerPost
@@ -302,6 +314,7 @@ impl Settings {
         wall_start: SystemTime,
         server: Option<NonZeroU64>,
         backups: u32,
+        raw_commands: bool,
         values: &[(Key, SettingValue, Source)],
     ) -> Self {
         let mut settings = Settings {
@@ -309,6 +322,7 @@ impl Settings {
             wall_start,
             server,
             backups,
+            raw_commands,
             ..Settings::default()
         };
         for (key, value, source) in values {
@@ -332,6 +346,10 @@ impl Settings {
 
     pub(super) fn backups(&self) -> u32 {
         self.backups
+    }
+
+    pub(super) fn raw_commands(&self) -> bool {
+        self.raw_commands
     }
 
     pub(super) fn version(&self) -> &'static str {
@@ -377,6 +395,11 @@ impl Settings {
 
     pub(super) fn with_backups(mut self, backups: u32) -> Self {
         self.backups = backups;
+        self
+    }
+
+    pub(super) fn with_raw_commands(mut self, raw_commands: bool) -> Self {
+        self.raw_commands = raw_commands;
         self
     }
 

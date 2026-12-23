@@ -311,7 +311,7 @@ impl Core {
 
     // A banned player would only waste a slot.
     pub(super) fn ban_left_waitlist(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
-        let mut changes = self.end_banned_offers(uuid);
+        let mut changes = self.end_offers_of(uuid, End::Banned);
         let before = self.waitlist.queue.len();
         let links = &self.links;
         self.waitlist.queue.retain(|member| {
@@ -346,6 +346,7 @@ impl Core {
         let mut actions = Vec::new();
         let mut queue_changed = false;
         let mut check = false;
+        let mut slot_taken = false;
         for change in changes {
             match change {
                 Change::Message => {}
@@ -355,7 +356,9 @@ impl Core {
                 }
                 Change::LeftQueue => queue_changed = true,
                 Change::OfferEnded(offer, end) => {
-                    check |= end.frees_slot();
+                    // A player who joined takes one slot, so their other offers free theirs.
+                    check |= end.frees_slot() || slot_taken;
+                    slot_taken |= !end.frees_slot();
                     actions.extend(self.offer_ended(offer, end));
                 }
             }

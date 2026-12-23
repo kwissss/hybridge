@@ -9,7 +9,7 @@ fn online_slash(rank: &str, count: &str) -> Event {
 }
 
 // The captured list, with a second rank and member added.
-fn feed(core: &mut Core, now: Instant) -> Vec<Action> {
+pub(super) fn feed(core: &mut Core, now: Instant) -> Vec<Action> {
     let mut lines: Vec<&str> = ONLINE_LIST[..5].to_vec();
     lines.extend([
         "",

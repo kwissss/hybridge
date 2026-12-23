@@ -50,6 +50,9 @@ impl Core {
         for (entry, found) in self.lookup_commands.finding.collect(announcement) {
             actions.extend(self.lookup_found(entry, found, now));
         }
+        for ((fetch, _), found) in self.soopy.finding.collect(announcement) {
+            actions.extend(self.soopy_player_found(fetch, found, now));
+        }
         actions
     }
 }

@@ -12,17 +12,17 @@ use twilight_model::id::Id;
 use super::http::send;
 use super::post::Poster;
 use super::retries::{Failure, failure, retried};
-use crate::bridge::{Argument, CONFIG, Definition, Kind, all_commands, config_areas};
+use crate::bridge::{Argument, CONFIG, Definition, Kind, config_areas, slash_commands};
 use crate::telemetry;
 
 impl Poster {
     // Commands for one server appear at once, unlike global commands. False when the call
     // failed and Discord did not refuse it, so a later call can work.
-    pub async fn set_commands(&self, server: NonZeroU64, shown: bool) -> bool {
+    pub async fn set_commands(&self, server: NonZeroU64, shown: bool, raw: bool) -> bool {
         let Some(application) = self.application.id().await else {
             return false;
         };
-        let commands = &if shown { commands() } else { Vec::new() };
+        let commands = &if shown { commands(raw) } else { Vec::new() };
         let client = &self.client.interaction(application);
         let set = retried(|| async move {
             let request = client.set_guild_commands(Id::from(server), commands);
@@ -41,7 +41,7 @@ impl Poster {
     deprecated,
     reason = "twilight's Command still has the deprecated dm_permission field, and a literal must set it"
 )]
-fn commands() -> Vec<Command> {
+pub(super) fn commands(raw: bool) -> Vec<Command> {
     let command = |name: &str, description: &str, options: Vec<CommandOption>| Command {
         application_id: None,
         contexts: None,
@@ -60,7 +60,7 @@ fn commands() -> Vec<Command> {
         // Discord sets the version, so any value works on creation.
         version: Id::new(1),
     };
-    let mut commands: Vec<Command> = all_commands()
+    let mut commands: Vec<Command> = slash_commands(raw)
         .map(|definition| {
             command(
                 definition.name,
@@ -102,13 +102,20 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
                 | Kind::Choice(_)
                 | Kind::GuildMember
                 | Kind::Rank
+                | Kind::RankFilter
+                | Kind::Word(_)
                 | Kind::DurationAndRest => CommandOptionType::String,
                 Kind::Flag => CommandOptionType::Boolean,
                 Kind::Member => CommandOptionType::User,
             };
             let text = matches!(
                 argument.kind,
-                Kind::Text | Kind::GuildMember | Kind::Rank | Kind::DurationAndRest
+                Kind::Text
+                    | Kind::GuildMember
+                    | Kind::Rank
+                    | Kind::RankFilter
+                    | Kind::Word(_)
+                    | Kind::DurationAndRest
             );
             let choices = match argument.kind {
                 Kind::Choice(values) => Some(values.iter().map(|value| choice(value, value))),
@@ -158,7 +165,7 @@ fn option(name: &str, description: &str, kind: CommandOptionType) -> CommandOpti
 // optional argument is an empty text.
 pub fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
     // /config takes its area as its one option.
-    let Some(definition) = all_commands().find(|definition| definition.name == name) else {
+    let Some(definition) = slash_commands(true).find(|definition| definition.name == name) else {
         return options
             .iter()
             .filter_map(|option| match &option.value {

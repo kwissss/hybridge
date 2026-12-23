@@ -74,7 +74,7 @@ fn a_press_or_form_that_nothing_answers_leaves_its_message_as_it_is() {
     }
 }
 
-fn slash_with(channel: NonZeroU64, name: &str, arguments: &[&str]) -> Event {
+pub(super) fn slash_with(channel: NonZeroU64, name: &str, arguments: &[&str]) -> Event {
     let mut event = slash_in(channel, name, None);
     if let Event::SlashCommand(slash) = &mut event {
         slash.arguments = arguments.iter().map(|&argument| argument.into()).collect();

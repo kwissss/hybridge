@@ -21,12 +21,15 @@ pub(super) static ROLES: Page = Page {
         Level::Admin,
         Mark::PageRoleSync,
         Blocks::Own(|core, panel, _| {
-            let mut parts = sync_page(
-                core,
-                panel,
-                Area::Roles,
-                "## Role sync\nRoles follow linked accounts.",
-            );
+            let mut heading = "## Role sync\nRoles follow linked accounts.".to_owned();
+            if core.discord_access.joins_unseen {
+                heading.push_str(
+                    "\n-# A member who rejoins the Discord server gets their roles at the next \
+                    sync. To give them back at once, turn on the Server Members intent under Bot \
+                    in the Discord Developer Portal, then restart the bridge.",
+                );
+            }
+            let mut parts = sync_page(core, panel, Area::Roles, &heading);
             parts.extend([
                 rank_roles_section(core, panel),
                 Block::Section {

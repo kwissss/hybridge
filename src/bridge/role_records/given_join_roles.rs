@@ -119,6 +119,14 @@ impl Core {
         Some(Action::Save(Part::GivenJoinRoles(records.given.clone())))
     }
 
+    // Discord takes all roles from a member who leaves the server, so one who came back has none.
+    // A sync on its way can still find them off the server, so its join roles go again too.
+    pub(in crate::bridge) fn join_roles_go_again(&mut self, link: &Link) -> Option<Action> {
+        self.role_records.forget_join_roles(link.uuid);
+        (self.role_records.giving).retain(|(member, _)| *member != link.discord);
+        self.save_given_join_roles()
+    }
+
     // The roles that leave the member of a link that ended, and the saves. The dropped roles of a
     // sync run go too, because the run skips the member now. The UUID's join roles go too, so a
     // replaced link ends before the new link syncs, which then gets them.
@@ -160,7 +168,7 @@ impl Core {
 }
 
 impl RoleRecords {
-    fn forget_join_roles(&mut self, uuid: PlayerUuid) {
+    pub(super) fn forget_join_roles(&mut self, uuid: PlayerUuid) {
         self.given.retain(|(owner, _)| *owner != uuid);
     }
 }

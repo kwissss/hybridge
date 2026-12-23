@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
 use super::in_game::GameLine;
+use super::links;
 use super::runner::Retry;
 use super::{
     Action, Chat, Core, LostMessage, LostReason, Mark, MessageRef, NO_RANK_COLOR, ONLINE_LINE,
@@ -81,6 +82,7 @@ struct InFlight {
 }
 
 pub(super) struct Sent {
+    id: LineId,
     pub(super) kind: &'static str,
     pub(super) line: GameLine,
     // An online line on its first try, whose text the core sets now. A second try keeps it.
@@ -141,6 +143,22 @@ impl SendQueue {
 
     pub(super) fn push(&mut self, kind: &'static str, line: GameLine) -> LineId {
         let line = self.line(kind, Sort::Other, line);
+        self.push_back(line)
+    }
+
+    // Hypixel answers a raw line of guild chat or officer chat as it answers each other one.
+    pub(super) fn push_raw(&mut self, line: GameLine) -> LineId {
+        let text = line.sent();
+        let first = text.split(' ').next().unwrap_or_default();
+        let sort = if [Chat::Guild, Chat::Officer]
+            .map(Chat::chat_prefix)
+            .contains(&first)
+        {
+            Sort::Chat
+        } else {
+            Sort::Other
+        };
+        let line = self.line("raw", sort, line);
         self.push_back(line)
     }
 
@@ -273,6 +291,7 @@ impl SendQueue {
         // Hypixel shows only a chat line back. The runner waits for the answer of a guild command.
         let answer_due = matches!(line.sort, Sort::Chat | Sort::Probe).then_some(now + ANSWER_WAIT);
         let sent = Sent {
+            id: line.id,
             kind: line.kind,
             line: line.text.clone(),
             new_probe: line.sort == Sort::Probe && !line.retried,
@@ -416,10 +435,24 @@ impl Core {
 
     // The echo of the reply never reaches Discord, so the core posts it there itself.
     // A reply can repeat a member's words, so it passes the filtered words too.
-    pub(super) fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
-        let line = GameLine::chat(chat, &text, self.settings.filtered_words());
-        // The bridge channel shows the answer as the game got it.
-        let text = line.text_after(chat.chat_prefix()).to_string();
+    pub(super) fn reply_in_game(
+        &mut self,
+        chat: Chat,
+        text: String,
+        outside: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        let filtered = self.settings.filtered_words();
+        let mut line = GameLine::chat(chat, &text, filtered);
+        // The bridge channel shows the answer as the game got it, but a link stays a link there.
+        let shown = line.text_after(chat.chat_prefix()).to_string();
+        let (words, found) = links::extract(&text, &[]);
+        if outside && !found.is_empty() {
+            let encoder = self.settings.link_encoder();
+            let encoded = found.iter().map(|link| links::encode(link, encoder));
+            let words: Vec<String> = std::iter::once(words).chain(encoded).collect();
+            line = GameLine::chat(chat, &words.join(" "), filtered);
+        }
         self.send_queue.push_reply(chat, line);
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
@@ -445,7 +478,8 @@ impl Core {
                 },
                 lookup,
             }),
-            text,
+            text: shown,
+            outside,
         };
         self.post_line(channel, line, None, now)
     }
@@ -489,7 +523,10 @@ impl Core {
             (sent.line, version_save) = self.online_line_sent();
             self.send_queue.set_text_in_flight(sent.line.clone());
         }
-        self.runner.sent(&sent.line, sent.written, now);
+        // The runner knows its line by the text, which a raw line can share.
+        if !self.raw_lines.sent(sent.id, now) {
+            self.runner.sent(&sent.line, sent.written, now);
+        }
         self.trace.sent = Some(SentLine {
             kind: sent.kind,
             // Only when an earlier event queued the line.

@@ -1,6 +1,8 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run};
+use super::{
+    Argument, CORRECTION_COOLDOWN, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
+};
 use crate::bridge::Card;
 use crate::bridge::answer_style::thousands;
 use crate::bridge::cards::GREEN;
@@ -15,10 +17,10 @@ pub const SKILLS: Definition = Definition {
     title: "Skills",
     description: "Show a player's skill average, or one skill",
     level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
+    cooldown: CORRECTION_COOLDOWN,
     arguments: &[
         OPTIONAL_PLAYER,
-        choice("skill", "One skill, such as farming"),
+        choice("skill", "One skill, such as farming", &SKILL_NAMES),
     ],
     run: Run::Answer(skills),
     limit: None,
@@ -34,8 +36,11 @@ pub const CATACOMBS: Definition = Definition {
     title: "Catacombs",
     description: "Show a player's Catacombs level, or one class level",
     level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
-    arguments: &[OPTIONAL_PLAYER, choice("class", "One class, such as mage")],
+    cooldown: CORRECTION_COOLDOWN,
+    arguments: &[
+        OPTIONAL_PLAYER,
+        choice("class", "One class, such as mage", &CLASSES),
+    ],
     run: Run::Answer(catacombs),
     limit: None,
     approval: None,
@@ -50,10 +55,10 @@ pub const SLAYER: Definition = Definition {
     title: "Slayers",
     description: "Show a player's slayer levels, or one slayer",
     level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
+    cooldown: CORRECTION_COOLDOWN,
     arguments: &[
         OPTIONAL_PLAYER,
-        choice("slayer", "One slayer, such as zombie"),
+        choice("slayer", "One slayer, such as zombie", &SLAYER_NAMES),
     ],
     run: Run::Answer(slayer),
     limit: None,
@@ -65,15 +70,34 @@ pub const SLAYER: Definition = Definition {
 
 pub(super) const COMMANDS: &[Definition] = &[SKILLS, CATACOMBS, SLAYER];
 
-const fn choice(name: &'static str, description: &'static str) -> Argument {
+const fn choice(
+    name: &'static str,
+    description: &'static str,
+    known: &'static [&'static str],
+) -> Argument {
     Argument {
         name,
         description,
         max_length: 16,
         required: false,
-        kind: Kind::Text,
+        kind: Kind::Word(known),
     }
 }
+
+macro_rules! names {
+    ($entries:ident) => {{
+        let mut names = [""; $entries.len()];
+        let mut at = 0;
+        while at < names.len() {
+            names[at] = $entries[at].name;
+            at += 1;
+        }
+        names
+    }};
+}
+
+const SKILL_NAMES: [&str; SKILL_LIST.len()] = names!(SKILL_LIST);
+const SLAYER_NAMES: [&str; SLAYERS.len()] = names!(SLAYERS);
 
 pub struct Skill {
     name: &'static str,
@@ -185,47 +209,43 @@ const SLAYERS: [Slayer; 6] = [
     },
 ];
 
-// The second argument names one entry. An unknown name gets an answer that lists the
-// names, as the bridge never repeats a member's text in the game.
+// The second argument names one entry, and an unknown name gets an answer that lists the names.
 fn pick<'a, T>(
     invocation: &Invocation,
-    definition: &Definition,
     entries: &'a [T],
     name: fn(&T) -> &'static str,
 ) -> Result<Option<&'a T>, String> {
     let Some(wanted) = invocation.arguments.get(1).filter(|text| !text.is_empty()) else {
         return Ok(None);
     };
-    if let Some(entry) = entries
-        .iter()
-        .find(|e| name(e).eq_ignore_ascii_case(wanted))
-    {
-        return Ok(Some(entry));
+    let entry = (entries.iter()).find(|entry| name(entry).eq_ignore_ascii_case(wanted));
+    if entry.is_some() {
+        return Ok(entry);
     }
     let names: Vec<String> = entries.iter().map(|e| name(e).to_string()).collect();
     Err(format!(
         "That is not a {}. Name one of {}.",
-        definition.arguments[1].name,
+        invocation.definition.arguments[1].name,
         and_list(&names)
     ))
 }
 
 fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    match pick(&invocation, &SKILLS, &SKILL_LIST, |s| s.name) {
+    match pick(&invocation, &SKILL_LIST, |s| s.name) {
         Ok(skill) => core.start_lookup(Lookup::Skills(skill), invocation, now),
         Err(text) => core.lookup_failure(&SKILLS, invocation.requester, text, now),
     }
 }
 
 fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    match pick(&invocation, &CATACOMBS, &CLASSES, |c| *c) {
+    match pick(&invocation, &CLASSES, |c| *c) {
         Ok(class) => core.start_lookup(Lookup::Catacombs(class.copied()), invocation, now),
         Err(text) => core.lookup_failure(&CATACOMBS, invocation.requester, text, now),
     }
 }
 
 fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    match pick(&invocation, &SLAYER, &SLAYERS, |s| s.name) {
+    match pick(&invocation, &SLAYERS, |s| s.name) {
         Ok(slayer) => core.start_lookup(Lookup::Slayer(slayer), invocation, now),
         Err(text) => core.lookup_failure(&SLAYER, invocation.requester, text, now),
     }

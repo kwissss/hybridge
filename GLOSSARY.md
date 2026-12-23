@@ -249,6 +249,10 @@ _Avoid_: Settings log
 The Discord messages and other lines that wait, in order, to go into the game from the bridge account.
 _Avoid_: Outbox (that finishes the actions of an event), buffer
 
+**Raw line**:
+A line that an admin sends into the game as typed, with `/raw`, while a debug setting allows it.
+_Avoid_: Raw message
+
 **Lost message**:
 A Discord message that the send queue gave up on, so it did not reach the game. A message that a mute or a ban of its author keeps out never enters the send queue, so it is no lost message.
 _Avoid_: Dropped message
@@ -509,7 +513,7 @@ What the Nicknames page shows when an admin turns nickname sync on, before the s
 _Avoid_: Rename preview
 
 **Join role**:
-A Discord role that the bridge gives a linked member once: when the member joins the guild, or links while in the guild. A guild member role, by contrast, is given back when removed.
+A Discord role that the bridge gives a linked member once: when the member joins the guild, links while in the guild, or rejoins the Discord server while in the guild. A guild member role, by contrast, is given back when removed.
 _Avoid_: Welcome role, starter role, one-time role
 
 **Boop**:
@@ -519,6 +523,10 @@ _Avoid_: Poke, ping
 **Lookup**:
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.
 _Avoid_: Stats command, API command
+
+**Soopy command**:
+A SkyBlock command that soopy.dev, a service of someone else, answers. In the code, `Fetch::Soopy` carries it.
+_Avoid_: External command, Soopy lookup
 
 **Profile**:
 One SkyBlock save of a player. A player can have several profiles, and a co-op profile has several members. The selected profile is the one that the player plays now.

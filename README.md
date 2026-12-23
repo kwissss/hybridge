@@ -11,10 +11,11 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - Guild chat and officer chat go both ways, each with a channel of its own on Discord.
 - Discord shows joins, promotions, level-ups, Hypixel incidents, and SkyBlock news.
 - Officers invite, kick, mute, ban, and promote from Discord. Daily limits and approvals protect the guild from a stolen officer account.
-- Members link their Minecraft account, and their Discord roles and nickname can then follow the guild.
+- Members link their Minecraft account, and their Discord roles and nickname can then follow the guild. With the optional Server Members intent, a member who rejoins the server gets them back at once.
 - New players can be accepted automatically, wait on a waitlist while the guild is full, and get a welcome message.
 - Automatic ranks promote active members, and a purge kicks the members who fail the conditions that you set.
 - Players look up SkyBlock levels, skills, Catacombs, and slayers from the game or from Discord.
+- An admin can turn on more SkyBlock commands from [Soopy](https://soopy.dev), which is not part of Hybridge. The player's name and the command then go to soopy.dev.
 
 ## Quick start
 

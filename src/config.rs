@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::io;
 use std::num::NonZeroU64;
 
-use crate::bridge::{KEYS, Key, SettingValue};
+use crate::bridge::{KEYS, Key, SettingValue, same_prefixes};
 
 mod otel;
 mod values;
@@ -25,6 +25,8 @@ pub struct Config {
     // The scheduled backups to keep. It is no panel setting, because the disk belongs to the
     // operator. 0 turns the backups off.
     pub backups: Setting<u32>,
+    // It is no panel setting, because /raw gives each admin full control of the bridge account.
+    pub raw_commands: Setting<bool>,
     pub otlp: Otlp,
     // The settings that /config also changes, each with its value and source.
     pub settings: Vec<(Key, SettingValue, Source)>,
@@ -55,6 +57,7 @@ impl Config {
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
             row("backups.keep", &self.backups),
+            row("debug.raw_commands", &self.raw_commands),
         ];
         rows.extend_from_slice(self.otlp.rows());
         rows.extend(self.settings.iter().map(|(key, value, source)| {
@@ -143,6 +146,7 @@ pub enum ConfigError {
     NotUtf8 {
         var: String,
     },
+    SamePrefixes,
 }
 
 impl std::fmt::Display for ConfigError {
@@ -162,6 +166,9 @@ impl std::fmt::Display for ConfigError {
             }
             ConfigError::Unknown { source } => write!(f, "{source} is not a known setting"),
             ConfigError::NotUtf8 { var } => write!(f, "{var} is not valid UTF-8"),
+            ConfigError::SamePrefixes => f.write_str(
+                "commands.prefix and soopy.prefix must not be the same while soopy.enabled is true",
+            ),
         }
     }
 }
@@ -321,6 +328,18 @@ impl<F: Fn(&str) -> io::Result<String>> Resolver<F> {
     }
 }
 
+// A stored prefix is no error, because an admin can change it only while Hybridge runs.
+fn same_prefixes_unstored(settings: &[(Key, SettingValue, Source)]) -> bool {
+    let stored = settings.iter().any(|(key, _, source)| {
+        matches!(key, Key::Prefix | Key::SoopyPrefix) && *source == Source::Discord
+    });
+    let value = |key| {
+        let setting = settings.iter().find(|(other, _, _)| *other == key);
+        setting.map_or_else(|| key.default_value(), |(_, value, _)| value.clone())
+    };
+    !stored && same_prefixes(value)
+}
+
 pub fn resolve(
     env: impl IntoIterator<Item = (OsString, OsString)>,
     stored: &[(String, String)],
@@ -348,7 +367,10 @@ pub fn resolve(
     };
     let token = r.required("discord", "token");
     let server = r.optional("discord", "server", None);
-    let settings = KEYS.into_iter().map(|key| r.setting(key)).collect();
+    let settings: Vec<_> = KEYS.into_iter().map(|key| r.setting(key)).collect();
+    if same_prefixes_unstored(&settings) {
+        r.errors.push(ConfigError::SamePrefixes);
+    }
     let hypixel = Hypixel {
         api_key: r.optional("hypixel", "api_key", None),
     };
@@ -362,6 +384,7 @@ pub fn resolve(
         });
     }
     let backups = r.optional("backups", "keep", DEFAULT_BACKUPS);
+    let raw_commands = r.optional("debug", "raw_commands", false);
     let otlp = otel::resolve(&r.env, &mut r.errors);
     for source in r.unknown_sources() {
         r.errors.push(ConfigError::Unknown { source });
@@ -372,6 +395,7 @@ pub fn resolve(
             hypixel,
             metrics,
             backups,
+            raw_commands,
             otlp,
             settings,
             unreadable: r.unreadable,

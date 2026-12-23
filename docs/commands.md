@@ -2,6 +2,8 @@
 
 Each command is a slash command on Discord. A command without a `/` in the table also works with the prefix `!`, in the game and in the bridge channels, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. A name that can have several words, such as an item or a guild, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+
 | Command                                                                             | What it does                                                                                                                            |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `level [player]`                                                                    | shows a SkyBlock level                                                                                                                  |
@@ -24,6 +26,18 @@ Each command is a slash command on Discord. A command without a `/` in the table
 | `/forcelink <member> <player>`                                                      | links a member without proof, for admins                                                                                                |
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
+
+## Soopy commands
+
+[Soopy](https://soopy.dev/commands) answers more SkyBlock commands, such as `-nw Refraction` for a networth. Soopy is a service of someone else, and not a part of Hybridge. The commands are off until an admin turns on Soopy commands on the Messages page of `/config`.
+
+They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. A command without a player is about the player who types it. On Discord that needs a linked account, and a member without one names the player. `/help` lists them while they are on.
+
+For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks, if Hybridge knows it, and the text of the command, which can name another player. A name that no player has does not go there. Only the first line of a message counts, and a line longer than 100 characters is only chat. Nothing goes there while the setting is off.
+
+## Raw commands
+
+With `HYBRIDGE__DEBUG__RAW_COMMANDS=true`, admins also have `/raw <line>`. It sends any line into the game, such as `/raw g online`, and shows the lines that came back in the next 2 seconds. An admin can then also disband the guild or give it away, so use it only on a test install.
 
 ## Permissions
 

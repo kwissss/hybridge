@@ -188,6 +188,8 @@ fn the_stored_words_stay_as_released() {
             "discord.auto_link",
             "commands.prefix",
             "commands.in_game",
+            "soopy.enabled",
+            "soopy.prefix",
             "relay.filtered_words",
             "relay.chat_look",
             "relay.card_head",

@@ -16,7 +16,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let definition = invocation.definition;
-        if self.cooling_down(&invocation.caller, definition, now) {
+        if self.cooling_down(&invocation.caller, definition.name, now) {
             // A refused game command gets no reply, so it cannot flood guild chat.
             let card = commands::failure_card(
                 definition.title,
@@ -31,12 +31,12 @@ impl Core {
                 now,
             );
         }
-        self.cooldowns.retain(|(_, name), last| {
-            let cooldown = commands::find(name).map_or(Duration::ZERO, |found| found.cooldown);
-            now.duration_since(*last) < cooldown
-        });
-        self.cooldowns
-            .insert((cooldown_owner(&invocation.caller), definition.name), now);
+        self.start_cooldown(
+            &invocation.caller,
+            definition.name,
+            definition.cooldown,
+            now,
+        );
         match &definition.run {
             Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(self, invocation, now),
             // Queries are slash commands only, because their output spans many lines.
@@ -56,12 +56,24 @@ impl Core {
     pub(in crate::bridge) fn cooling_down(
         &self,
         caller: &Caller,
-        definition: &commands::Definition,
+        command: &'static str,
         now: Instant,
     ) -> bool {
         self.cooldowns
-            .get(&(cooldown_owner(caller), definition.name))
-            .is_some_and(|last| now.duration_since(*last) < definition.cooldown)
+            .get(&(cooldown_owner(caller), command))
+            .is_some_and(|until| now < *until)
+    }
+
+    pub(in crate::bridge) fn start_cooldown(
+        &mut self,
+        caller: &Caller,
+        command: &'static str,
+        cooldown: Duration,
+        now: Instant,
+    ) {
+        self.cooldowns.retain(|_, until| now < *until);
+        self.cooldowns
+            .insert((cooldown_owner(caller), command), now + cooldown);
     }
 
     pub(in crate::bridge) fn prefix_command(
@@ -69,16 +81,26 @@ impl Core {
         text: &str,
         works: fn(&commands::Definition) -> bool,
     ) -> Option<(&'static commands::Definition, Vec<String>)> {
-        let mut words = text
-            .strip_prefix(self.settings.command_prefix())?
-            .split(' ');
-        let definition = commands::find(words.next()?).filter(|d| works(d))?;
+        let mut words =
+            without_padding(text.strip_prefix(self.settings.command_prefix())?).split(' ');
+        let definition = commands::find(without_signs(words.next()?)).filter(|d| works(d))?;
         // Only text arguments can be written in chat, and the first other kind ends them.
         let mut words = words.filter(|word| !word.is_empty());
         let mut arguments = Vec::new();
         for argument in definition.arguments {
             let word = match argument.kind {
-                commands::Kind::Text => words.next().map(String::from),
+                commands::Kind::Text => words
+                    .next()
+                    .map(|word| without_signs(word).to_string())
+                    .filter(|word| !word.is_empty()),
+                commands::Kind::Word(known) => words
+                    .next()
+                    .map(|word| without_signs(word).to_string())
+                    .filter(|word| known.iter().any(|name| name.eq_ignore_ascii_case(word))),
+                commands::Kind::RankFilter => {
+                    let rest = words.by_ref().collect::<Vec<_>>().join(" ");
+                    (self.guild_ranks().typed(&rest)).filter(|rank| !rank.is_empty())
+                }
                 commands::Kind::Rank => Some(words.by_ref().collect::<Vec<_>>().join(" "))
                     .filter(|rank| !rank.is_empty()),
                 commands::Kind::DurationAndRest => {
@@ -169,7 +191,9 @@ impl Core {
                 response: Response::PrivateCard(commands::failure_card(title, &text)),
             }]
         };
-        let Some(definition) = commands::find(&name) else {
+        let Some(definition) =
+            commands::slash(self.settings.raw_commands()).find(|command| command.name == name)
+        else {
             return refusal(
                 "Unknown command",
                 format!("Hybridge has no /{name} command."),
@@ -202,7 +226,7 @@ impl Core {
             .chat_of(channel)
             .filter(|_| commands::works_in_game(definition) && self.bridge_account.can_speak());
         if let Some(chat) = chat
-            && !self.cooling_down(&caller, definition, now)
+            && !self.cooling_down(&caller, definition.name, now)
         {
             let content = std::iter::once(format!("/{name}"))
                 .chain(
@@ -210,7 +234,12 @@ impl Core {
                         .iter()
                         .zip(definition.arguments)
                         .filter(|(text, argument)| {
-                            argument.kind == commands::Kind::Text && !text.is_empty()
+                            matches!(
+                                argument.kind,
+                                commands::Kind::Text
+                                    | commands::Kind::RankFilter
+                                    | commands::Kind::Word(_)
+                            ) && !text.is_empty()
                         })
                         .map(|(text, _)| text.clone()),
                 )
@@ -254,7 +283,33 @@ impl Core {
     }
 }
 
-fn cooldown_owner(caller: &Caller) -> CooldownOwner {
+// Hypixel refuses a message that repeats the last one, so players put dots or other signs after a
+// command that they send again. An underscore can be a part of a name.
+pub(in crate::bridge) fn without_padding(command: &str) -> &str {
+    let mut rest = command.trim_end();
+    while let Some(word) = rest.split_whitespace().next_back()
+        && let Some(sign) = word.chars().next()
+        && is_sign(sign)
+        && word.chars().all(|other| other == sign)
+    {
+        rest = rest[..rest.len() - word.len()].trim_end();
+    }
+    if rest.ends_with("..") {
+        rest = rest.trim_end_matches('.');
+    }
+    rest
+}
+
+// Players put the signs right after a name too.
+pub(in crate::bridge) fn without_signs(word: &str) -> &str {
+    word.trim_end_matches(is_sign)
+}
+
+fn is_sign(character: char) -> bool {
+    character.is_ascii_punctuation() && character != '_'
+}
+
+pub(in crate::bridge) fn cooldown_owner(caller: &Caller) -> CooldownOwner {
     match caller {
         Caller::Discord(member) => CooldownOwner::Member(*member),
         Caller::Game(author) => CooldownOwner::Player(author.uuid),

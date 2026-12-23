@@ -61,9 +61,14 @@ An environment variable can set each setting too. It then locks that setting in 
 | `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none                                                                                  |
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, 1 to 5 characters without spaces that don't end in a dot after a letter or digit |
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                |
+| `soopy.enabled`                 | `HYBRIDGE__SOOPY__ENABLED`                 | `false`                                                                               |
+| `soopy.prefix`                  | `HYBRIDGE__SOOPY__PREFIX`                  | `-`, not the same as `commands.prefix`                                                |
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
 | `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                            |
+| `debug.raw_commands`            | `HYBRIDGE__DEBUG__RAW_COMMANDS`            | `false`, only with the variable                                                       |
+
+The setting `debug.raw_commands` is for test installs. While it is `true`, admins have [`/raw`](commands.md#raw-commands), which gives them full control of the bridge account.
 
 The setting `guild_notifications.logins` decides how Discord shows logins and logouts:
 
@@ -73,6 +78,8 @@ The setting `guild_notifications.logins` decides how Discord shows logins and lo
 - `off` posts none.
 
 With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod/pridge) mod joins the parts of a long Discord message in the game again.
+
+With `soopy.enabled`, players can also use the [Soopy commands](commands.md#soopy-commands). Their names then go to soopy.dev.
 
 The setting `hypixel_news.fishing_festival` announces only the regular festival of Marina's perk, and not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
 

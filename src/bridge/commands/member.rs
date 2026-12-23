@@ -4,7 +4,7 @@ use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_ga
 use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
 use crate::bridge::version_notice::VERSION;
-use crate::bridge::{Action, Card, CommandAnswer, Core};
+use crate::bridge::{Action, Card, CommandAnswer, Core, soopy};
 
 pub const STATUS: Definition = Definition {
     name: "status",
@@ -67,23 +67,32 @@ fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 
 fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let prefix = core.settings.command_prefix();
-    let answer = CommandAnswer::new(help_line(prefix), help_card(prefix));
+    let soopy = (core.settings.soopy_commands()).then(|| core.settings.soopy_prefix());
+    let answer = CommandAnswer::new(help_line(prefix, soopy), help_card(prefix, soopy));
     core.answer(invocation.requester, answer.private(), now)
 }
 
 // Admin commands exist only on Discord.
 fn reconnect(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     // A reconnect concerns everyone, so the answer is public.
-    let card = reconnect_card(core.connections.minecraft());
+    let (text, start) = if core.connections.end_stop() {
+        (
+            "Starting a new Minecraft session.",
+            Some(Action::StartMinecraft),
+        )
+    } else if core.connections.plan_reconnect() {
+        ("Reconnecting to Hypixel.", Some(Action::ReconnectMinecraft))
+    } else {
+        ("The bridge is already reconnecting to Hypixel.", None)
+    };
+    let card = Card::titled(RECONNECT.title, text, GREEN);
     let mut actions = core.answer(invocation.requester, CommandAnswer::on_discord(card), now);
-    if core.connections.plan_reconnect() {
-        actions.push(Action::ReconnectMinecraft);
-    }
+    actions.extend(start);
     actions
 }
 
 // Only the names, because an argument can differ in the game, such as the code of !link.
-fn help_line(prefix: &str) -> String {
+fn help_line(prefix: &str, soopy: Option<&str>) -> String {
     let names: Vec<String> = all()
         .filter(|definition| works_in_game(definition))
         .map(
@@ -94,10 +103,13 @@ fn help_line(prefix: &str) -> String {
         )
         .collect();
     let (last, others) = names.split_last().expect("some commands work in the game");
-    format!("The commands are {} and {last}.", others.join(", "))
+    let soopy = soopy.map_or_else(String::new, |prefix| {
+        format!(" Soopy commands start with {prefix}, such as {prefix}nw.")
+    });
+    format!("The commands are {} and {last}.{soopy}", others.join(", "))
 }
 
-fn help_card(prefix: &str) -> Card {
+fn help_card(prefix: &str, soopy: Option<&str>) -> Card {
     let mut text = String::new();
     for level in [Level::Everyone, Level::Officer, Level::Admin] {
         text.push_str(&format!("**For {}**\n", level.members()));
@@ -123,6 +135,7 @@ fn help_card(prefix: &str) -> Card {
             text.push_str(&format!("{written} · {}\n", definition.description));
         }
     }
+    text.extend(soopy.map(soopy::help_section));
     Card::titled(HELP.title, text.trim_end(), GREEN)
 }
 
@@ -169,14 +182,4 @@ fn status_card(minecraft: bool, discord: bool, uptime: Duration, queued: usize) 
     }
     let color = if minecraft && discord { GREEN } else { RED };
     Card::titled(STATUS.title, &description, color)
-}
-
-// While Hypixel is down, the bridge already reconnects by itself.
-fn reconnect_card(connected: bool) -> Card {
-    let text = if connected {
-        "Reconnecting to Hypixel."
-    } else {
-        "The bridge is already reconnecting to Hypixel."
-    };
-    Card::titled(RECONNECT.title, text, GREEN)
 }

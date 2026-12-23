@@ -1,25 +1,95 @@
 #!/usr/bin/env bash
 # Runs the bridge against real Hypixel and Discord with the accounts in .env.
-# Usage: scripts/live.sh start [image | --patch <file>] | stop | log [lines] | metrics | db <sql>
+# Usage: scripts/live.sh start [--volume <name>] [--without-members-intent] [image | --patch <file>]
+#        scripts/live.sh volume [--other-bot] <new volume> <image> [<source volume>]
+#        scripts/live.sh stop | log [lines] | metrics | db <sql>
 # --patch builds from a temporary copy of the repo with a unified diff applied, for a throwaway
 # change such as a test line. The repo itself stays as it is.
+# --without-members-intent runs the bot of LIVE_TOKEN_WITHOUT_MEMBERS_INTENT. Give it a volume of its
+# own, because each bot has its own emojis and the database records them.
+# volume makes a volume with a new database from the image, and copies the Microsoft login and the
+# emoji records from the source volume, hybridge-config by default. --other-bot leaves the emoji
+# records out, for a new volume that another bot than the source's will use. A login can change while
+# a bridge runs, so only the volume that ran last has the newest one.
 set -euo pipefail
 
 name=hybridge-live
+# Holds the saved logs, and the bot and the volume of the last start for live:discord and live:db.
+state=${XDG_STATE_HOME:-$HOME/.local/state}/hybridge-live
+
+usage() {
+	sed -n '/^# Usage:/,/ db <sql>$/s/^# //p' "$0" >&2
+	exit 2
+}
+
+env_value() {
+	sed -n "s/^$1=//p" .env | tail -n 1 | tr -d "\"'"
+}
+
+# Docker makes a missing volume without a word, so a typing mistake would start an empty bridge.
+need_volume() {
+	if ! docker volume inspect "$1" >/dev/null 2>&1; then
+		echo "there is no volume $1, make it with: scripts/live.sh volume" >&2
+		exit 2
+	fi
+}
+
+# Runs SQL from standard input. The arguments are the docker options and then the database.
+sqlite() {
+	docker build --quiet --tag hybridge:sqlite - >/dev/null <<-'EOF'
+		FROM alpine:3
+		RUN apk add --no-cache sqlite
+	EOF
+	docker run --rm --interactive --network none "${@:1:$#-1}" hybridge:sqlite sqlite3 "${@: -1}"
+}
 
 stop() {
 	# docker stop sends SIGTERM, so the bridge posts its waiting lines and the offline notice.
 	if docker container inspect "$name" >/dev/null 2>&1; then
 		docker stop "$name" >/dev/null
+		local log
+		log=$state/$(date +%Y%m%d-%H%M%S).log
+		# The log can hold names and chat lines.
+		(
+			umask 077
+			mkdir -p "$state"
+			docker logs "$name" >"$log" 2>&1
+		)
+		echo "log: $log"
 		docker rm "$name" >/dev/null
 	fi
 }
 
 case ${1:-} in
 start)
-	image=${2:-hybridge:live}
-	if [[ $image == --patch ]]; then
-		patch_file=$(realpath "${3:?usage: scripts/live.sh start --patch <file>}")
+	shift
+	image=hybridge:live
+	patch_file=
+	volume=hybridge-config
+	bot=HYBRIDGE__DISCORD__TOKEN
+	while [[ $# -gt 0 ]]; do
+		case $1 in
+		--volume)
+			volume=${2:?usage: scripts/live.sh start --volume <name>}
+			need_volume "$volume"
+			shift
+			;;
+		--without-members-intent) bot=LIVE_TOKEN_WITHOUT_MEMBERS_INTENT ;;
+		--patch)
+			patch_file=$(realpath "${2:?usage: scripts/live.sh start --patch <file>}")
+			shift
+			;;
+		-*) usage ;;
+		*) image=$1 ;;
+		esac
+		shift
+	done
+	token=$(env_value "$bot")
+	if [[ -z $token ]]; then
+		echo ".env needs $bot" >&2
+		exit 2
+	fi
+	if [[ -n $patch_file ]]; then
 		copy=$(mktemp -d)
 		trap 'rm -rf "$copy"' EXIT
 		git ls-files --cached --others --exclude-standard -z |
@@ -31,15 +101,20 @@ start)
 		docker build --quiet --tag hybridge:live . >/dev/null
 	fi
 	stop
-	# live:log shows chat lines and sends, which the bridge logs at debug level.
-	log_level=()
-	if ! grep --quiet '^RUST_LOG=' .env; then
-		log_level=(--env "RUST_LOG=info,hybridge::minecraft=debug")
-	fi
+	mkdir -p "$state"
+	echo "$bot" >"$state/bot"
+	echo "$volume" >"$state/volume"
+	# live:log shows chat lines, sends, and Discord requests, which the bridge logs at debug level.
+	log_level=$(env_value RUST_LOG)
+	log_level=${log_level:-info,hybridge::minecraft=debug},hybridge::discord::http=debug
 	# The published port and live:metrics expect the default metrics port.
-	docker run --detach --name "$name" --env-file .env "${log_level[@]}" \
+	# An --env without a value takes it from the environment, so the token never shows in the
+	# process list.
+	HYBRIDGE__DISCORD__TOKEN=$token RUST_LOG=$log_level \
+		docker run --detach --name "$name" --env-file .env \
+		--env HYBRIDGE__DISCORD__TOKEN --env RUST_LOG \
 		--env HYBRIDGE__METRICS__PORT=9090 --read-only --tmpfs /tmp --cap-drop ALL \
-		--volume hybridge-config:/config \
+		--volume "$volume:/config" \
 		--publish 127.0.0.1:8080:8080 --publish 127.0.0.1:9090:9090 \
 		"$image" >/dev/null
 	for _ in $(seq 60); do
@@ -57,6 +132,59 @@ start)
 	echo "not ready after 60 seconds, see: scripts/live.sh log" >&2
 	exit 1
 	;;
+volume)
+	shift
+	emojis=true
+	if [[ ${1:-} == --other-bot ]]; then
+		emojis=false
+		shift
+	fi
+	[[ $# -eq 2 || $# -eq 3 ]] || usage
+	volume=$1
+	image=$2
+	source=${3:-hybridge-config}
+	need_volume "$source"
+	if docker volume inspect "$volume" >/dev/null 2>&1; then
+		echo "the volume $volume already exists" >&2
+		exit 2
+	fi
+	container=
+	trap '[[ -z $container ]] || docker rm --force "$container" >/dev/null; docker volume rm "$volume" >/dev/null' EXIT
+	docker volume create "$volume" >/dev/null
+	# Without a network, the bridge makes its database but asks nobody on Discord for a login.
+	container=$(docker run --detach --network none --read-only --tmpfs /tmp --cap-drop ALL \
+		--env HYBRIDGE__DISCORD__TOKEN=none --volume "$volume:/config" "$image")
+	# A stop before the bridge listens would leave a run in the database that looks like a crash.
+	for _ in $(seq 30); do
+		if grep --quiet '"listening"' <<<"$(docker logs "$container" 2>&1)"; then
+			listening=true
+			break
+		fi
+		sleep 1
+	done
+	if [[ -z ${listening:-} ]]; then
+		docker logs "$container" >&2
+		echo "$image did not start" >&2
+		exit 1
+	fi
+	docker stop "$container" >/dev/null
+	{
+		echo ".bail on"
+		echo "ATTACH '/source/hybridge.db' AS source;"
+		echo "BEGIN;"
+		echo "INSERT INTO microsoft_token (id, token) SELECT id, token FROM source.microsoft_token;"
+		echo "SELECT 'Microsoft logins: ' || changes();"
+		if [[ $emojis == true ]]; then
+			echo "INSERT INTO mark_art (emoji, art) SELECT emoji, art FROM source.mark_art;"
+			echo "SELECT 'mark emojis: ' || changes();"
+			echo "INSERT INTO head_art (emoji, art, checked) SELECT emoji, art, checked FROM source.head_art;"
+			echo "SELECT 'head emojis: ' || changes();"
+		fi
+		echo "COMMIT;"
+	} | sqlite --volume "$volume:/config" --volume "$source:/source:ro" /config/hybridge.db
+	docker rm "$container" >/dev/null
+	trap - EXIT
+	;;
 stop)
 	stop
 	;;
@@ -65,8 +193,10 @@ log)
 		jq --raw-output --unbuffered 'select(
 			.level == "WARN" or .level == "ERROR"
 			or (.fields.message | IN("chat line", "sending a command", "alert", "readiness changed", "shutting down"))
+			or (.fields.message == "Discord request" and (.fields.status | startswith("2") | not))
 		) | select((.fields.message | tostring | contains("WrongType")) | not)
-		| "\(.timestamp[11:23]) \(.level) \(.fields.message): \(.fields.line // .fields.command // .fields.alert // .fields.ready // .fields.reason // .fields.error // .fields.errors // "")"' |
+		| "\(.timestamp[11:23]) \(.level) \(.fields.message): \(.fields.line // .fields.command // .fields.alert // .fields.ready // .fields.reason // .fields.error // .fields.errors
+			// (.fields | select(.route) | "\(.method) \(.route) \(.status)") // "")"' |
 		tail -n "${2:-40}"
 	;;
 metrics)
@@ -75,12 +205,11 @@ metrics)
 db)
 	# The bridge keeps its state in memory and writes whole tables, so stop it before a write.
 	sql=${2:?usage: scripts/live.sh db <sql>}
-	printf '%s\n' "$sql" |
-		docker run --rm --interactive --volume hybridge-config:/config alpine:3 \
-			sh -c 'apk add --quiet sqlite >/dev/null && sqlite3 /config/hybridge.db'
+	volume=$(cat "$state/volume" 2>/dev/null || echo hybridge-config)
+	echo "volume: $volume" >&2
+	printf '%s\n' "$sql" | sqlite --volume "$volume:/config" /config/hybridge.db
 	;;
 *)
-	echo "usage: scripts/live.sh start [image | --patch <file>] | stop | log [lines] | metrics | db <sql>" >&2
-	exit 2
+	usage
 	;;
 esac

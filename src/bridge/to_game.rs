@@ -79,6 +79,12 @@ impl Core {
                         ..Invocation::in_game(definition, arguments, caller, chat)
                     };
                     actions.extend(self.run_command(invocation, now));
+                } else if let Some(command) = self.soopy_command(typed)
+                    && self.bridge_account.can_speak()
+                {
+                    let caller = Caller::Discord(message.user);
+                    let requester = Requester::prefix(chat, origin);
+                    actions.extend(self.ask_soopy(command, &caller, requester, now));
                 }
                 actions
             }

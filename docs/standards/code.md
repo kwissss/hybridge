@@ -8,7 +8,7 @@
 - A button's ID names what the button does, never a state that the next draw changes, such as a page number. Discord fails a press on a button that the message no longer has without sending it to the bridge, so a second quick press on Next would fail. Previous and Next read `prev` and `next`, and the core keeps each list's page.
 - An adapter result that the core acts on keeps a failed call apart from an empty answer, as `MemberSearch::Failed` does. The core can then keep its state, such as a pending notice, for another try.
 - Each module in `src/bridge/` has one responsibility, for example `chat_line.rs` parses lines and `chat_posts.rs` turns relayed lines into posts. A new responsibility gets a new module.
-- Game text enters the core through `src/bridge/game_text.rs`, which drops empty lines and turns Hypixel's dashed dividers into a `Boundary`. A reader that needs the start or the end of an answer uses the boundaries. No other code compares text with dashes or checks for empty lines.
+- Game text enters the core through `src/bridge/game_text.rs`, which drops empty lines and turns Hypixel's dashed dividers into a `Boundary`. A reader that needs the start or the end of an answer uses the boundaries. No other code compares text with dashes or checks for empty lines. The one exception is `/raw`: it takes the text as the game sent it, before `game_text.rs`, and shows the dividers and the empty lines, because an admin copies its answer as a test fixture.
 - A line that Hypixel sends to every player, such as the MOTD at login or the Watchdog broadcast, is dropped in `Core::apply` before `in_flight_line`. A command in flight takes the lines that come while it waits, so a broadcast that reaches it ends up in its answer.
 - A change that contradicts an ADR in `docs/adr/` names the ADR and says why.
 - A metric about a decision of the core comes from an action, as `Action::RelayedToGame` and `Action::SetAccountState` do. The effects record it.
@@ -39,7 +39,8 @@
 ## Commands
 
 - A command is one `Definition` in the file of its family in `src/bridge/commands/`, listed in that file's `COMMANDS`. Its `run` says how it runs: the core answers, the core answers without showing it in the game, the core answers on Discord only, an officer action that the core runs, such as a ban, a guild command, or a query. A command keeps its rules in its `Definition`: the daily limit that an officer's use counts against, the setting that makes it wait for an approval request, whether a use with the prefix in a bridge channel gets the link hint, whether it runs in the game while game commands are off, and how the prefix splits its arguments, by each argument's kind. A guild command keeps its game line, how it reads Hypixel's reply, what it asks the officer first, the guild permission that its game line needs, and what its second argument is in its entry in `guild.rs`. Other code reads them from the definition and never decides them by the command's name.
-- A new family is a new file in `src/bridge/commands/`, and its `COMMANDS` join the chain in `all()` in `mod.rs`.
+- A Soopy command is no `Definition`, because soopy.dev answers it. The fixed list in `src/bridge/soopy.rs` says which ones run, and a command of Hybridge wins over a Soopy command. Its answer uses `CommandAnswer::outside`, so Discord shows the text with its markdown escaped.
+- A new family is a new file in `src/bridge/commands/`, and its `COMMANDS` join the chain in `all()` in `mod.rs`. Only `/raw` stays out of `all()`, because it exists only while a debug setting is on.
 
 ## Panel pages
 

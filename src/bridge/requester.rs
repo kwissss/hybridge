@@ -34,6 +34,9 @@ pub(super) struct CommandAnswer {
     // A list that a player in the game gets on Discord too, and the line for when no channel
     // takes it.
     unlisted: Option<String>,
+    // The line holds text of an outside service, so Discord shows its markdown as typed, and the
+    // game gets its links encoded.
+    outside: bool,
 }
 
 impl CommandAnswer {
@@ -55,12 +58,20 @@ impl CommandAnswer {
             card,
             private: false,
             unlisted: None,
+            outside: false,
         }
     }
 
     pub(super) fn private(self) -> Self {
         Self {
             private: true,
+            ..self
+        }
+    }
+
+    pub(super) fn outside(self) -> Self {
+        Self {
+            outside: true,
             ..self
         }
     }
@@ -144,6 +155,7 @@ impl Core {
             card,
             private,
             unlisted,
+            outside,
         } = answer;
         match requester.0 {
             Origin::Game(chat) => {
@@ -153,7 +165,7 @@ impl Core {
                 } else {
                     unlisted.or(line)
                 };
-                let mut actions = self.answer_line(chat, line, now);
+                let mut actions = self.answer_line(chat, line, outside, now);
                 if let (Some(channel), Some(card)) = (posted, card) {
                     actions.push(Action::PostCard { channel, card });
                 }
@@ -161,7 +173,7 @@ impl Core {
             }
             Origin::Unanswered => vec![],
             Origin::Prefix(chat, message) => {
-                let mut actions = self.answer_line(chat, line, now);
+                let mut actions = self.answer_line(chat, line, outside, now);
                 if let (Some(_), Some(card)) = (unlisted, card) {
                     actions.push(message.reply(card));
                 }
@@ -226,7 +238,15 @@ impl Core {
         }
     }
 
-    fn answer_line(&mut self, chat: Chat, line: Option<String>, now: Instant) -> Vec<Action> {
-        line.map_or_else(Vec::new, |line| self.reply_in_game(chat, line, now))
+    fn answer_line(
+        &mut self,
+        chat: Chat,
+        line: Option<String>,
+        outside: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        line.map_or_else(Vec::new, |line| {
+            self.reply_in_game(chat, line, outside, now)
+        })
     }
 }

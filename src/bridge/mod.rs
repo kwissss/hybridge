@@ -134,6 +134,7 @@ mod silence_watch;
 mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;
+mod soopy;
 mod stops;
 mod suggestions;
 mod sync_reasons;
@@ -179,10 +180,13 @@ pub use chat_posts::{AsPlayer, ChatEmbed, ChatPost, RelayedLines};
 use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
 pub use closed::stop_reason;
 use commands::Level;
+#[cfg(test)]
+pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::Asked;
-pub use commands::{Argument, Definition, Kind, all as all_commands};
+use commands::raw::RawLines;
+pub use commands::{Argument, Definition, Kind, slash as slash_commands};
 pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
 use departures::Departures;
@@ -255,8 +259,10 @@ use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
+pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
 use shown_guild::ShownGuild;
+use soopy::Soopy;
 pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
@@ -295,9 +301,10 @@ pub struct Core {
     send_queue: SendQueue,
     chat_posts: ChatPosts,
     chat_authors: ChatAuthors,
-    // By the command's name.
+    // When each one ends, by the command's name, or by soopy for all the Soopy commands.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     runner: Runner,
+    raw_lines: RawLines,
     // The members who wait for the `/g online` read in flight, which answers them all.
     online_asked: Vec<Asked>,
     // The members whose /top week waits for the guild data.
@@ -311,6 +318,7 @@ pub struct Core {
     fetches: FetchQueue,
     lookups: Lookups,
     lookup_commands: LookupCommands,
+    soopy: Soopy,
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
@@ -435,6 +443,7 @@ impl Core {
             chat_authors: ChatAuthors::default(),
             cooldowns: HashMap::new(),
             runner: Runner::default(),
+            raw_lines: RawLines::default(),
             online_asked: Vec::new(),
             top_week_asked: Vec::new(),
             started: None,
@@ -444,6 +453,7 @@ impl Core {
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),
+            soopy: Soopy::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
@@ -501,6 +511,8 @@ impl Core {
         }
         actions.extend(self.connection_tick(now));
         actions.extend(self.in_flight_expired(now));
+        actions.extend(self.raw_lines_tick(now));
+        actions.extend(self.soopy_tick(now));
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));

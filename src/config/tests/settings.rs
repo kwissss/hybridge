@@ -32,6 +32,8 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.auto_link", "false"),
         ("commands.prefix", "?"),
         ("commands.in_game", "false"),
+        ("soopy.enabled", "true"),
+        ("soopy.prefix", "."),
         ("relay.link_encoder", "none"),
         ("relay.filtered_words", "bad,very bad"),
         ("guild_notifications.logins", "off"),
@@ -141,6 +143,8 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
             "false",
             "true",
         ),
+        ("soopy.enabled", "true", "true", "true", "true", "false"),
+        ("soopy.prefix", ".", "+", ".", "+", "-"),
         (
             "relay.link_encoder",
             "none",
@@ -398,6 +402,27 @@ fn the_backup_count_is_seven_by_default_and_comes_from_its_variable() {
         [ConfigError::Invalid {
             source: env_source(variable),
             expected: "a whole number, 0 or more",
+        }]
+    );
+}
+
+#[test]
+fn raw_commands_are_off_by_default_and_come_from_their_variable() {
+    let shown = |env: &[(&str, &str)]| {
+        let rows = run(env, &[]).unwrap().rows();
+        rows.into_iter().find(|row| row.0 == "debug.raw_commands")
+    };
+    let row = |value: &str, source: &str| {
+        Some(("debug.raw_commands".into(), value.into(), source.into()))
+    };
+    assert_eq!(shown(&[TOKEN]), row("false", "default"));
+    let variable = "HYBRIDGE__DEBUG__RAW_COMMANDS";
+    assert_eq!(shown(&[TOKEN, (variable, "true")]), row("true", variable));
+    assert_eq!(
+        run(&[TOKEN, (variable, "maybe")], &[]).unwrap_err(),
+        [ConfigError::Invalid {
+            source: env_source(variable),
+            expected: "true or false",
         }]
     );
 }

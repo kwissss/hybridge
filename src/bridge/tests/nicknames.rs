@@ -198,7 +198,8 @@ fn without_manage_nicknames_nobody_is_renamed_until_the_bot_gets_it() {
         core.handle(manage_nicknames(false), now),
         [Action::SetCommands {
             server: SERVER,
-            shown: true
+            shown: true,
+            raw: false,
         }]
     );
     guild_info_sent(&mut core, now);
