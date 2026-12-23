@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use super::{Action, Core, Part, PlayerUuid};
 
 mod answers;
+mod dropped_roles;
 mod given_join_roles;
 mod leaving_roles;
 mod refusals;
@@ -38,6 +39,12 @@ pub(super) struct RoleRecords {
     // become leaving roles without a save, because the given join roles stand for them until
     // Discord answers.
     saved_leaving: WaitingRemovals,
+    // The dropped roles that the running sync run takes. Another one waits only in `leaving`, such
+    // as one that an admin dropped during the run without Manage Roles, and the end of the run
+    // does not clear it.
+    run_dropped: Vec<NonZeroU64>,
+    // The run passed over a member who keeps a dropped role, and that is not saved yet.
+    passed_over: bool,
     // The leaving roles of members that failed, by member and role. They go again only with a
     // full sync.
     failed: Vec<(NonZeroU64, NonZeroU64)>,
@@ -56,6 +63,8 @@ impl RoleRecords {
             giving: Vec::new(),
             saved_leaving: leaving.clone(),
             leaving,
+            run_dropped: Vec::new(),
+            passed_over: false,
             failed: Vec::new(),
             unqueued: Vec::new(),
             refused: Vec::new(),

@@ -124,7 +124,7 @@ impl Core {
             return;
         };
         let reach = self.bot_reach();
-        let kept: Vec<NonZeroU64> = (self.run_dropped().iter().copied())
+        let kept: Vec<NonZeroU64> = (self.role_records.run_dropped.iter().copied())
             .filter(|role| !taken.contains(role) && !reach.deleted(*role))
             .filter(|&role| {
                 // A join role that no answer counts as given yet is still the bridge's to take.

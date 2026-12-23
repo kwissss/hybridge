@@ -5,10 +5,10 @@ use crate::bridge::disabled::Feature;
 use crate::bridge::role_queue::Pending;
 use crate::bridge::{Action, Core, Link, Part, PlayerUuid, sync_reasons};
 
-// The leaving roles of the members, and the dropped roles that join them.
+// The leaving roles of the members.
 impl RoleRecords {
     // Whether one of the roles did not leave the member before. The others keep their reason.
-    pub(in crate::bridge) fn keep_member_roles(
+    pub(super) fn keep_member_roles(
         &mut self,
         member: NonZeroU64,
         roles: &[NonZeroU64],
@@ -32,47 +32,22 @@ impl RoleRecords {
         true
     }
 
-    pub(in crate::bridge) fn unsaved(&self) -> bool {
+    pub(super) fn unsaved(&self) -> bool {
         self.leaving != self.saved_leaving
     }
 
-    pub(in crate::bridge) fn leaving_roles(
-        &self,
-        member: NonZeroU64,
-    ) -> impl Iterator<Item = NonZeroU64> {
+    pub(super) fn leaving_roles(&self, member: NonZeroU64) -> impl Iterator<Item = NonZeroU64> {
         (self.leaving.members.iter())
             .filter(move |(of, ..)| *of == member)
             .flat_map(|(_, roles, _)| roles.iter().copied())
     }
 
-    pub(in crate::bridge) fn leaves(&self, member: NonZeroU64, role: NonZeroU64) -> bool {
+    pub(super) fn leaves(&self, member: NonZeroU64, role: NonZeroU64) -> bool {
         self.leaving_roles(member).any(|leaving| leaving == role)
     }
 
-    // Whether one of the roles did not wait before.
-    pub(in crate::bridge) fn keep_dropped(&mut self, dropped: &[NonZeroU64]) -> bool {
-        let before = self.leaving.dropped.len();
-        for role in dropped {
-            if !self.leaving.dropped.contains(role) {
-                self.leaving.dropped.push(*role);
-            }
-        }
-        self.leaving.dropped.len() != before
-    }
-
-    // Whether one of the roles waited.
-    pub(in crate::bridge) fn forget_dropped(&mut self, dropped: &[NonZeroU64]) -> bool {
-        let before = self.leaving.dropped.len();
-        self.leaving.dropped.retain(|role| !dropped.contains(role));
-        self.leaving.dropped.len() != before
-    }
-
-    pub(in crate::bridge) fn dropped(&self) -> &[NonZeroU64] {
-        &self.leaving.dropped
-    }
-
     // Whether one of the roles was leaving.
-    pub(in crate::bridge) fn forget_member_roles(
+    pub(super) fn forget_member_roles(
         &mut self,
         gone: impl Fn(NonZeroU64, NonZeroU64) -> bool,
     ) -> bool {
@@ -90,27 +65,11 @@ impl RoleRecords {
     }
 
     // A refused role waits for the end of its refusal instead of a full sync.
-    pub(in crate::bridge) fn removal_answered(
-        &mut self,
-        member: NonZeroU64,
-        role: NonZeroU64,
-        failed: bool,
-    ) {
+    pub(super) fn removal_answered(&mut self, member: NonZeroU64, role: NonZeroU64, failed: bool) {
         self.failed.retain(|&removal| removal != (member, role));
         if failed && self.leaves(member, role) {
             self.failed.push((member, role));
         }
-    }
-
-    // A full sync also takes the roles that failed before. One that has to wait for the member
-    // list goes once the list shows where the player is.
-    pub(in crate::bridge) fn try_failed_again(&mut self) {
-        self.failed.clear();
-    }
-
-    // A role sync run is a full sync for each member that it reaches.
-    pub(in crate::bridge) fn try_member_again(&mut self, member: NonZeroU64) {
-        self.failed.retain(|&(of, _)| of != member);
     }
 
     // The role sync queue knows the removals of this event now.
@@ -130,7 +89,7 @@ impl Core {
     // and while it counts as given. Another one stays until Discord confirms that the sync gave it,
     // because the member can still have it from an earlier link. The answer holds the join roles
     // that ended, which the sync gives once more.
-    pub(in crate::bridge) fn end_removals(
+    pub(super) fn end_removals(
         &mut self,
         links: &[Link],
     ) -> (Vec<(NonZeroU64, NonZeroU64)>, Vec<Action>) {
@@ -180,19 +139,26 @@ impl Core {
                 .is_none_or(|link| self.link_gives(link, role) == Some(false))
     }
 
+    // A full sync also takes the roles that failed before. One that has to wait for the member
+    // list goes once the list shows where the player is.
+    pub(in crate::bridge) fn try_removals_again(
+        &mut self,
+        dropped: &mut Vec<NonZeroU64>,
+    ) -> Vec<Action> {
+        self.role_records.failed.clear();
+        self.take_waiting_removals(dropped)
+    }
+
     // Once the bot has Manage Roles, each member's leaving roles go, and the roles that the
     // bridge no longer manages join `dropped`, which leaves the linked members. A role above the
     // bot's stays until the bot's role moves above it. Discord's answer ends each of them, so a
     // restart before it takes the role again.
-    pub(in crate::bridge) fn take_waiting_removals(
-        &mut self,
-        dropped: &mut Vec<NonZeroU64>,
-    ) -> Vec<Action> {
+    fn take_waiting_removals(&mut self, dropped: &mut Vec<NonZeroU64>) -> Vec<Action> {
         if !self.removals_go() {
             return Vec::new();
         }
         let (_, mut actions) = self.end_removals(&[]);
-        let carried = self.run_dropped();
+        let carried = self.role_records.run_dropped();
         for &role in &self.role_records.leaving.dropped {
             // An admin can set a dropped role again while it waits.
             let managed = self.settings.managed_roles().any(|managed| managed == role);
@@ -234,16 +200,6 @@ impl Core {
             .collect()
     }
 
-    // Before the first role job of a full sync that takes these roles, each linked member gets
-    // them as leaving roles of their own, so each answer ends its own.
-    pub(in crate::bridge) fn keep_dropped_for_links(&mut self, dropped: &[NonZeroU64]) -> Action {
-        self.role_records.forget_dropped(dropped);
-        for link in self.links.all() {
-            (self.role_records).keep_member_roles(link.discord, dropped, None);
-        }
-        self.save_waiting_removals()
-    }
-
     // Discord's first access after a restart can show Manage Roles already, which changes no
     // access, so the removals kept from before the restart go here.
     pub(in crate::bridge) fn send_kept_removals(&mut self) -> Vec<Action> {
@@ -255,7 +211,7 @@ impl Core {
         actions
     }
 
-    pub(in crate::bridge) fn save_waiting_removals(&mut self) -> Action {
+    pub(super) fn save_waiting_removals(&mut self) -> Action {
         self.role_records.saved_leaving = self.role_records.leaving.clone();
         Action::Save(Part::WaitingRoleRemovals(
             self.role_records.saved_leaving.clone(),

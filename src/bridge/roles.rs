@@ -62,11 +62,8 @@ impl Core {
     // with it, and those that failed go again.
     pub(super) fn sync_all_links(&mut self) -> Vec<Action> {
         let mut dropped = Vec::new();
-        self.role_records.try_failed_again();
-        let mut actions = self.take_waiting_removals(&mut dropped);
-        if !dropped.is_empty() {
-            actions.push(self.keep_dropped_for_links(&dropped));
-        }
+        let mut actions = self.try_removals_again(&mut dropped);
+        actions.extend(self.keep_dropped_for_links(&dropped));
         let links: Vec<Link> = self.links.all().to_vec();
         actions.extend(self.sync_links(&links, &dropped));
         actions
@@ -80,7 +77,7 @@ impl Core {
             .filter(|link| self.membership(link.uuid) == Membership::Outside)
             .cloned()
             .collect();
-        let dropped = self.run_dropped().to_vec();
+        let dropped = self.role_records.run_dropped().to_vec();
         self.sync_links(&links, &dropped)
     }
 
@@ -271,12 +268,7 @@ impl Core {
     // Without Manage Roles, a run would change no roles, so only the nicknames sync.
     pub(super) fn resync_all(&mut self, dropped: &[NonZeroU64]) -> Vec<Action> {
         if !self.can_run(Feature::RoleSync) {
-            let mut actions = Vec::new();
-            self.run_keeps_managed_roles();
-            if !dropped.is_empty() {
-                self.role_records.keep_dropped(dropped);
-                actions.push(self.save_waiting_removals());
-            }
+            let mut actions: Vec<Action> = self.dropped_wait(dropped).into_iter().collect();
             let links = self.links.all().to_vec();
             actions.extend(self.sync_links(&links, &[]));
             return actions;
@@ -303,8 +295,7 @@ impl Core {
             .managed_roles()
             .filter(|role| !self.settings.managed_roles().any(|now| now == *role))
             .collect();
-        self.role_records.try_failed_again();
-        let mut actions = self.take_waiting_removals(&mut dropped);
+        let mut actions = self.try_removals_again(&mut dropped);
         // Nickname sync turns on with its own run over the members that its preview renames, and
         // turning it off renames nobody.
         let nicknames_only = KEYS
