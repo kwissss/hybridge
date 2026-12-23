@@ -39,6 +39,7 @@ pub const RAW: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 // Only a debug setting turns these on, so `all` leaves them out.

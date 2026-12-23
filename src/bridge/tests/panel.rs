@@ -328,7 +328,7 @@ fn a_prefix_with_spaces_is_refused_privately() {
     let actions = core.handle(panel_press("text:commands.prefix", &["?"], "b2"), now);
     assert_eq!(
         audits(&actions),
-        ["Command prefix · Chat › Messages\n**Before:** `!`\n**After:** `?`"]
+        ["Command prefix · Chat › Commands\n**Before:** `!`\n**After:** `?`"]
     );
 }
 
@@ -337,8 +337,8 @@ fn the_prefix_button_shows_the_prefix_as_typed() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
     core.handle(panel_press("text:commands.prefix", &["hb!"], "b1"), now);
-    let messages = core.handle(panel_press("area:messages", &[], "b2"), now);
-    let shown = labels(panel_of(&messages));
+    let commands = core.handle(panel_press("area:commands", &[], "b2"), now);
+    let shown = labels(panel_of(&commands));
     assert!(shown.contains(&"hb!"), "{shown:?}");
 }
 

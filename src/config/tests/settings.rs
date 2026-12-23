@@ -32,6 +32,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.auto_link", "false"),
         ("commands.prefix", "?"),
         ("commands.in_game", "false"),
+        ("commands.fun", "false"),
         ("soopy.enabled", "true"),
         ("soopy.prefix", "."),
         ("relay.link_encoder", "none"),
@@ -143,6 +144,7 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
             "false",
             "true",
         ),
+        ("commands.fun", "false", "false", "false", "false", "true"),
         ("soopy.enabled", "true", "true", "true", "true", "false"),
         ("soopy.prefix", ".", "+", ".", "+", "-"),
         (

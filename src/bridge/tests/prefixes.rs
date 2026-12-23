@@ -14,26 +14,26 @@ fn a_reset_that_makes_both_prefixes_the_same_changes_nothing() {
     };
     let cases = [
         (
-            "messages",
+            "commands",
             start("-", "+"),
             vec![Key::Prefix, Key::SoopyCommands],
             None,
         ),
         (
-            "messages",
+            "commands",
             start(".", "!"),
             vec![Key::SoopyPrefix, Key::SoopyCommands],
             None,
         ),
         // The reset turns Soopy commands off too.
         (
-            "messages",
+            "commands",
             start("-", "+"),
             vec![Key::Prefix],
             Some(vec!["soopy.enabled", "soopy.prefix"]),
         ),
         (
-            "messages",
+            "commands",
             start("-", "+"),
             vec![Key::SoopyCommands],
             Some(vec!["commands.prefix", "soopy.prefix"]),

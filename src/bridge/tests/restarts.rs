@@ -58,7 +58,11 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
     drop(store);
 
     let store = Store::open(&database).unwrap();
-    let mut core = Core::new(demote_approval(), store.kept(wall(3)).unwrap());
+    let mut core = Core::new(
+        demote_approval(),
+        store.kept(wall(3)).unwrap(),
+        Box::new(|_| 0),
+    );
     let started = core.handle(Event::Tick, now);
     let ended = Action::EditMessage {
         message: post,
@@ -320,7 +324,7 @@ fn the_player_directory_survives_a_restart() {
         links: vec![link(8, "Alex")],
         ..store.kept(wall(0)).unwrap()
     };
-    let mut core = Core::new(settings(), kept);
+    let mut core = Core::new(settings(), kept, Box::new(|_| 0));
     let now = Instant::now();
     let mut actions = core.handle(Event::Tick, now);
     actions.extend(core.handle(mojang("Carl"), now + Duration::from_secs(2)));

@@ -88,7 +88,7 @@ fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
         (
             "text:commands.prefix",
             &[" ? "],
-            "Command prefix · Chat › Messages\n**Before:** `!`\n**After:** `?`",
+            "Command prefix · Chat › Commands\n**Before:** `!`\n**After:** `?`",
         ),
         (
             "text:relay.filtered_words",

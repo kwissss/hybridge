@@ -157,7 +157,7 @@ async fn main() -> ExitCode {
         config.raw_commands.value,
         &config.settings,
     );
-    let core = Core::new(settings, kept);
+    let core = Core::new(settings, kept, Box::new(|below| fastrand::u32(..below)));
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     let shutdown = events.clone();
     let instruments = Instruments::new();

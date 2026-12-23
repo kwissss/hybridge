@@ -3,8 +3,9 @@ use std::time::{Duration, Instant};
 use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
 use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
+use crate::bridge::in_game::GameLine;
 use crate::bridge::version_notice::VERSION;
-use crate::bridge::{Action, Card, CommandAnswer, Core, soopy};
+use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Settings, soopy};
 
 pub const STATUS: Definition = Definition {
     name: "status",
@@ -20,6 +21,7 @@ pub const STATUS: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 pub const HELP: Definition = Definition {
@@ -36,6 +38,7 @@ pub const HELP: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 pub const RECONNECT: Definition = Definition {
@@ -52,6 +55,7 @@ pub const RECONNECT: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[STATUS, HELP, RECONNECT];
@@ -66,9 +70,7 @@ fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 }
 
 fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let prefix = core.settings.command_prefix();
-    let soopy = (core.settings.soopy_commands()).then(|| core.settings.soopy_prefix());
-    let answer = CommandAnswer::new(help_line(prefix, soopy), help_card(prefix, soopy));
+    let answer = CommandAnswer::new(help_line(&core.settings), help_card(&core.settings));
     core.answer(invocation.requester, answer.private(), now)
 }
 
@@ -91,29 +93,47 @@ fn reconnect(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
     actions
 }
 
-// Only the names, because an argument can differ in the game, such as the code of !link.
-fn help_line(prefix: &str, soopy: Option<&str>) -> String {
+// Only the names, because an argument can differ in the game, such as the code of !link. The short
+// names go too when they do not fit.
+fn help_line(settings: &Settings) -> String {
+    let line = help_names(settings, true);
+    if line.len() > GameLine::room(Chat::Guild.chat_prefix()) {
+        help_names(settings, false)
+    } else {
+        line
+    }
+}
+
+fn help_names(settings: &Settings, short_names: bool) -> String {
+    let prefix = settings.command_prefix();
     let names: Vec<String> = all()
-        .filter(|definition| works_in_game(definition))
-        .map(
-            |definition| match aliases(definition, |alias| format!("{prefix}{alias}")) {
+        .filter(|definition| works_in_game(definition) && definition.is_on(settings))
+        .map(|definition| {
+            match aliases(definition, |alias| format!("{prefix}{alias}")).filter(|_| short_names) {
                 Some(aliases) => format!("{prefix}{} ({aliases})", definition.name),
                 None => format!("{prefix}{}", definition.name),
-            },
-        )
+            }
+        })
         .collect();
     let (last, others) = names.split_last().expect("some commands work in the game");
-    let soopy = soopy.map_or_else(String::new, |prefix| {
+    let soopy = soopy_prefix(settings).map_or_else(String::new, |prefix| {
         format!(" Soopy commands start with {prefix}, such as {prefix}nw.")
     });
     format!("The commands are {} and {last}.{soopy}", others.join(", "))
 }
 
-fn help_card(prefix: &str, soopy: Option<&str>) -> Card {
+fn soopy_prefix(settings: &Settings) -> Option<&str> {
+    settings.soopy_commands().then(|| settings.soopy_prefix())
+}
+
+fn help_card(settings: &Settings) -> Card {
+    let prefix = settings.command_prefix();
     let mut text = String::new();
     for level in [Level::Everyone, Level::Officer, Level::Admin] {
         text.push_str(&format!("**For {}**\n", level.members()));
-        for definition in all().filter(|definition| definition.level == level) {
+        for definition in
+            all().filter(|definition| definition.level == level && definition.is_on(settings))
+        {
             let usage =
                 definition
                     .arguments
@@ -135,7 +155,7 @@ fn help_card(prefix: &str, soopy: Option<&str>) -> Card {
             text.push_str(&format!("{written} · {}\n", definition.description));
         }
     }
-    text.extend(soopy.map(soopy::help_section));
+    text.extend(soopy_prefix(settings).map(soopy::help_section));
     Card::titled(HELP.title, text.trim_end(), GREEN)
 }
 

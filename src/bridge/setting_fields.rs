@@ -15,7 +15,7 @@ use super::{Core, Mark};
 // beside its title and line, or in a group's row "{title}: {value}". "{value}" in the note
 // becomes the setting's value.
 pub(super) struct Field {
-    title: &'static str,
+    pub(super) title: &'static str,
     note: &'static str,
     control: &'static str,
     // A heading and text over the settings of a group on the page, whose buttons share rows.

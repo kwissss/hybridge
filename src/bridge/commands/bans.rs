@@ -37,6 +37,7 @@ pub const BAN: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 pub const UNBAN: Definition = Definition {
@@ -53,6 +54,7 @@ pub const UNBAN: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    switch: None,
 };
 
 pub(super) const COMMANDS: &[Definition] = &[BAN, UNBAN];

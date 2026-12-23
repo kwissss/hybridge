@@ -524,6 +524,10 @@ _Avoid_: Poke, ping
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.
 _Avoid_: Stats command, API command
 
+**Fun command**:
+A command that answers with chance and changes nothing, such as `/coinflip` or `/dice`. One setting turns all fun commands on or off.
+_Avoid_: Game command, game of chance
+
 **Soopy command**:
 A SkyBlock command that soopy.dev, a service of someone else, answers. In the code, `Fetch::Soopy` carries it.
 _Avoid_: External command, Soopy lookup
