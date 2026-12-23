@@ -142,15 +142,19 @@ description = "Build the image and install the chart as a Deployment and as a St
 run = ["docker build -t hybridge:test .", "scripts/kind-test.sh"]
 
 [tasks."live:start"]
-description = "Build the image and run the bridge against real Hypixel and Discord with .env, then wait until it is ready (optional: an image, or --patch <diff> for a throwaway change)"
+description = "Build the image and run the bridge against real Hypixel and Discord with .env, then wait until it is ready (optional: --volume <name>, --without-members-intent for the bot without the Server Members intent, and an image, or --patch <diff> for a throwaway change)"
 run = "scripts/live.sh start"
 
+[tasks."live:volume"]
+description = "Make a volume with a new database from an image, with the Microsoft login and the emoji records of another volume (required: new volume, image; optional: --other-bot first, to leave out the emoji records; source volume, default hybridge-config). A login can change while a bridge runs, so only the volume that ran last has the newest one"
+run = "scripts/live.sh volume"
+
 [tasks."live:stop"]
-description = "Stop the live bridge with SIGTERM, so it posts its offline notice"
+description = "Stop the live bridge with SIGTERM, so it posts its offline notice, and save its log outside the repo"
 run = "scripts/live.sh stop"
 
 [tasks."live:log"]
-description = "Show chat lines, sends, alerts, and warnings of the live bridge (optional: number of lines)"
+description = "Show chat lines, sends, alerts, warnings, and failed Discord requests of the live bridge (optional: number of lines)"
 run = "scripts/live.sh log"
 
 [tasks."live:metrics"]
@@ -158,9 +162,9 @@ description = "Show the Prometheus metrics of the live bridge"
 run = "scripts/live.sh metrics"
 
 [tasks."live:db"]
-description = "Run SQL against the live bridge's database, for example to read or reset links; stop the bridge before a write"
+description = "Run SQL against the database of the last live:start, for example to read or reset links; stop the bridge before a write"
 run = "scripts/live.sh db"
 
 [tasks."live:discord"]
-description = "Show the latest messages of a Discord channel as the bot sees them (guild, officer, log, dm:<user-id>, or an ID; optional count)"
+description = "Show the latest messages of a Discord channel as the bot of the last live:start sees them (guild, officer, log, dm:<user-id>, or an ID; optional count)"
 run = "scripts/discord-tail.sh"
