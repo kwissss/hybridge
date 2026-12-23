@@ -49,6 +49,10 @@ fn error_messages() {
             },
             "HYBRIDGE__METRICS__ENABLED is not valid UTF-8",
         ),
+        (
+            ConfigError::SamePrefixes,
+            "commands.prefix and soopy.prefix must not be the same while soopy.enabled is true",
+        ),
     ];
     for (error, expected) in cases {
         let error: Box<dyn std::error::Error + Send + Sync> = Box::new(error);
@@ -290,6 +294,17 @@ fn errors() {
             }],
         ),
         (
+            "the default Soopy prefix as the command prefix",
+            &[
+                TOKEN,
+                CHANNEL,
+                ("HYBRIDGE__SOOPY__ENABLED", "true"),
+                ("HYBRIDGE__COMMANDS__PREFIX", "-"),
+            ],
+            &[],
+            &[ConfigError::SamePrefixes],
+        ),
+        (
             "empty command prefix",
             &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "")],
             &[],
@@ -348,5 +363,24 @@ fn errors() {
     ];
     for (name, env, files, expected) in cases {
         assert_eq!(run(env, files).unwrap_err(), *expected, "{name}");
+    }
+}
+
+// Hybridge still starts, because an admin changes a stored prefix only on Discord.
+#[test]
+fn equal_prefixes_stop_the_start_only_when_variables_can_part_them() {
+    let on = ("HYBRIDGE__SOOPY__ENABLED", "true");
+    let prefix = ("HYBRIDGE__COMMANDS__PREFIX", "-");
+    let stored = |key: &str, text: &str| vec![(key.to_string(), text.to_string())];
+    let cases = [
+        (vec![TOKEN, on, prefix], vec![], false),
+        (vec![TOKEN, prefix], vec![], true),
+        (vec![TOKEN, on], stored("commands.prefix", "-"), true),
+        (vec![TOKEN, on, prefix], stored("soopy.prefix", "-"), true),
+    ];
+    for (env, stored, starts) in cases {
+        let vars = (env.iter()).map(|(name, value)| (OsString::from(name), OsString::from(value)));
+        let config = resolve(vars, &stored, |_| unreachable!());
+        assert_eq!(config.is_ok(), starts, "{env:?} {stored:?}");
     }
 }

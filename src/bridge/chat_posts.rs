@@ -60,6 +60,8 @@ pub struct ChatPost {
 pub struct RelayLine {
     pub(super) author: Box<LineAuthor>,
     pub text: String,
+    // An outside service wrote the text, and no player wrote its markdown on purpose.
+    pub outside: bool,
 }
 
 // The name without the Hypixel rank before it, as in "[MVP+] Steve".
@@ -269,7 +271,11 @@ impl Core {
         chat: Option<Chat>,
         now: Instant,
     ) -> Vec<Action> {
-        line.text = shown_as_typed(&line.text);
+        line.text = if line.outside {
+            OutsideText::from(&line.text).to_string()
+        } else {
+            shown_as_typed(&line.text)
+        };
         let look = self.look(channel, &line.author, now);
         vec![self.post_chat(LinePost::new(channel, look, line, chat, now))]
     }

@@ -141,7 +141,6 @@ macro_rules! getter {
 #[cfg(test)]
 macro_rules! builders {
     ($($member:ident $builder:ident: $type:ty),*) => {
-        #[expect(dead_code, reason = "the tests need no builder for some settings")]
         impl Settings {
             $(pub(super) fn $builder(mut self, value: $type) -> Self {
                 self.$member = value;

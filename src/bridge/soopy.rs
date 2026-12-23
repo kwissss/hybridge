@@ -1,0 +1,173 @@
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use super::commands::run::cooldown_owner;
+use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::{Action, Caller, CommandAnswer, CooldownOwner, Core, Requester};
+
+// All the Soopy commands of one player share it, because an outside service answers them. It is as
+// long as a request can take, so a player who types a slow command again gets one answer.
+const COOLDOWN: Duration = Duration::from_secs(10);
+
+// The SkyBlock commands of https://soopy.dev/commands/list with their aliases. Its other commands
+// stay out: the bridge account would repeat any text from the web in guild chat, and Hypixel could
+// mute it. The list gives `catacomb` to `sblvl` too.
+const COMMANDS: [(&str, &[&str]); 50] = [
+    ("nw", &["networth"]),
+    ("skills", &[]),
+    ("skilllevel", &["sl"]),
+    ("skillaverage", &["sa"]),
+    ("overflowskills", &["oskills"]),
+    ("overflowskillaverage", &["osa"]),
+    ("skill", &[]),
+    ("calcskill", &[]),
+    ("sblvl", &["skyblocklevel", "sblevel"]),
+    ("dungeon", &["catacombs", "catacomb", "cata"]),
+    ("currdungeon", &["dungeonteam", "dungeonsteam"]),
+    ("classaverage", &["ca"]),
+    ("secrets", &[]),
+    ("floorstats", &[]),
+    ("runstillcata", &[]),
+    ("runstillclassaverage", &["rtca"]),
+    ("runstillclassaverageoverflow", &["rtcao"]),
+    ("runstillclasslvl", &[]),
+    ("kuudra", &[]),
+    ("slayer", &[]),
+    ("dojo", &[]),
+    ("faction", &[]),
+    ("bestiary", &[]),
+    ("trophyfishes", &["trophyfish"]),
+    ("hotm", &[]),
+    ("powder", &[]),
+    ("gemstones", &[]),
+    ("nucleus", &[]),
+    ("chevent", &["chevents"]),
+    ("collection", &["coll"]),
+    ("sack", &[]),
+    ("essence", &[]),
+    ("kills", &[]),
+    ("deaths", &[]),
+    ("pet", &[]),
+    ("weight", &[]),
+    ("bank", &["purse", "coins"]),
+    ("ehp", &[]),
+    ("auctions", &["ah"]),
+    ("bazzar", &["bz"]),
+    ("lowestbin", &["bin"]),
+    ("mayor", &[]),
+    ("nextmayor", &[]),
+    ("guild", &[]),
+    ("guildof", &[]),
+    ("lbpos", &[]),
+    ("stathistory", &[]),
+    ("irlworth", &[]),
+    ("whatdoing", &["stalk"]),
+    ("timesinceapiupdated", &[]),
+];
+
+#[derive(Default)]
+pub(super) struct Soopy {
+    cooldowns: HashMap<CooldownOwner, Instant>,
+    asked: Vec<(Fetch, Requester)>,
+}
+
+impl Core {
+    // The Soopy command that the message is, as Soopy reads it: the name and the arguments.
+    pub(super) fn soopy_command(&self, text: &str) -> Option<String> {
+        if !self.settings.soopy_commands() {
+            return None;
+        }
+        let mut words = text
+            .strip_prefix(self.settings.soopy_prefix())?
+            .split(char::is_whitespace);
+        let typed = words.next()?;
+        let (name, _) = COMMANDS.iter().find(|(name, aliases)| {
+            std::iter::once(name)
+                .chain(*aliases)
+                .any(|known| known.eq_ignore_ascii_case(typed))
+        })?;
+        let words = std::iter::once(*name).chain(words.filter(|word| !word.is_empty()));
+        Some(words.collect::<Vec<_>>().join(" "))
+    }
+
+    // A refused command gets no reply, so it cannot flood guild chat.
+    pub(super) fn ask_soopy(
+        &mut self,
+        command: String,
+        caller: &Caller,
+        requester: Requester,
+        now: Instant,
+    ) -> Vec<Action> {
+        let cooldowns = &mut self.soopy.cooldowns;
+        cooldowns.retain(|_, last| now.duration_since(*last) < COOLDOWN);
+        let owner = cooldown_owner(caller);
+        if cooldowns.contains_key(&owner) {
+            return vec![];
+        }
+        cooldowns.insert(owner, now);
+        let user = match caller {
+            Caller::Game(player) => player.name.plain().to_string(),
+            Caller::Discord(member) => match self.links.of_discord(*member) {
+                Some(link) => self.link_name(link).plain().to_string(),
+                None => {
+                    let hint = "Link your Minecraft account with /link to use Soopy commands.";
+                    return self.answer(requester, CommandAnswer::in_game(hint.into()), now);
+                }
+            },
+        };
+        let fetch = Fetch::Soopy { user, command };
+        if self.fetches.soopy_throttled(now) {
+            let answer = CommandAnswer::in_game(unavailable(&fetch));
+            return self.answer(requester, answer, now);
+        }
+        self.soopy.asked.push((fetch.clone(), requester));
+        self.fetch(fetch, now)
+    }
+
+    pub(super) fn soopy_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
+        let line = match soopy_text(&fetched) {
+            Some(text) => format!("Soopy: {text}"),
+            None => unavailable(&fetched.fetch),
+        };
+        let asked: Vec<_> = (self.soopy.asked)
+            .extract_if(.., |(fetch, _)| *fetch == fetched.fetch)
+            .collect();
+        asked
+            .into_iter()
+            .flat_map(|(_, requester)| {
+                let answer = CommandAnswer::in_game(line.clone()).outside();
+                self.answer(requester, answer, now)
+            })
+            .collect()
+    }
+}
+
+// Soopy's answer, or why it refused the command, on one line.
+fn soopy_text(fetched: &Fetched) -> Option<String> {
+    let response = fetched.result.as_ref().ok()?;
+    if response.status != 200 {
+        return None;
+    }
+    let json: Value = serde_json::from_str(&response.body).ok()?;
+    let text = json["raw"].as_str().or_else(|| json["cause"].as_str())?;
+    let words: Vec<&str> = text.split_whitespace().collect();
+    (!words.is_empty()).then(|| words.join(" "))
+}
+
+// The section of the help card. The names stand without the prefix, so that the card stays below
+// Discord's limit.
+pub(super) fn help_section(prefix: &str) -> String {
+    let names: Vec<String> = COMMANDS
+        .iter()
+        .map(|(name, aliases)| match aliases {
+            [] => (*name).into(),
+            _ => format!("{name} ({})", aliases.join(", ")),
+        })
+        .collect();
+    format!(
+        "**From Soopy**\nType `{prefix}` before one, such as `{prefix}nw`.\n{}",
+        names.join(", ")
+    )
+}

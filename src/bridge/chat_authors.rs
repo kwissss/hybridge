@@ -18,7 +18,14 @@ pub(super) struct ChatAuthors {
 pub(super) struct Line {
     number: u64,
     chat: Chat,
-    command: Option<(&'static Definition, Vec<String>)>,
+    command: Option<Typed>,
+}
+
+// The command that a chat line is.
+pub(super) enum Typed {
+    Command(&'static Definition, Vec<String>),
+    // For soopy.dev, the name and the arguments.
+    Soopy(String),
 }
 
 // The author of relayed lines, as far as the lookup of their chat line has come.
@@ -60,7 +67,7 @@ impl Core {
         name: &str,
         number: u64,
         chat: Chat,
-        command: Option<(&'static Definition, Vec<String>)>,
+        command: Option<Typed>,
         now: Instant,
     ) -> Vec<Action> {
         let line = Line {
@@ -93,7 +100,7 @@ impl Core {
         }
         let mut actions = Vec::new();
         // A muted account cannot answer, and Discord must not show a reply the game never saw.
-        let Some((definition, arguments)) = line.command else {
+        let Some(command) = line.command else {
             return actions;
         };
         if !self.bridge_account.can_speak() {
@@ -101,13 +108,16 @@ impl Core {
         }
         let requester = if self.settings.game_commands() {
             Requester::game(line.chat)
-        } else if definition.always_in_game {
+        } else if matches!(&command, Typed::Command(definition, _) if definition.always_in_game) {
             Requester::unanswered()
         } else {
             return actions;
         };
-        match found {
-            Ok(author) => {
+        match (found, command) {
+            (Ok(author), Typed::Soopy(command)) => {
+                actions.extend(self.ask_soopy(command, &Caller::Game(author), requester, now));
+            }
+            (Ok(author), Typed::Command(definition, arguments)) => {
                 let caller = Caller::Game(author);
                 let invocation = Invocation {
                     requester,
@@ -115,9 +125,10 @@ impl Core {
                 };
                 actions.extend(self.run_command(invocation, now));
             }
-            Err(unknown) => {
+            (Err(unknown), command) => {
                 let text = unknown.text();
-                if definition.name == LINK.name
+                if let Typed::Command(definition, arguments) = &command
+                    && definition.name == LINK.name
                     && let Some(code) = arguments.first()
                 {
                     actions.extend(self.link_code_unknown(code, &text, now));

@@ -16,6 +16,8 @@ const BULK_NAMES: usize = 10;
 const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 // A Mojang throttle without Retry-After pauses Mojang fetches for this long.
 const MOJANG_PAUSE: Duration = Duration::from_secs(60);
+// A Soopy throttle without Retry-After stops the Soopy commands for this long.
+const SOOPY_PAUSE: Duration = Duration::from_secs(60);
 // A Hypixel fetch that nobody waits for goes again after a 5xx, a timeout, or a connection
 // error, once after each of these waits.
 const RETRY_DELAYS: [Duration; 3] = [
@@ -47,6 +49,8 @@ pub enum Fetch {
     SkyBlockVersion,
     // The mayor of SkyBlock, and the election while voting is open.
     Election,
+    // A command that soopy.dev answers, with its arguments, and the name of the player who asks.
+    Soopy { user: String, command: String },
 }
 
 // Where a fetch goes, which picks its rate policy.
@@ -57,6 +61,8 @@ pub enum Source {
     Hypixel,
     // Hypixel news needs no API key, so no rate policy holds it.
     News,
+    // An outside service, whose commands fail while it throttles the bridge.
+    Soopy,
 }
 
 impl Fetch {
@@ -67,6 +73,7 @@ impl Fetch {
             Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
                 Source::Hypixel
             }
+            Fetch::Soopy { .. } => Source::Soopy,
         }
     }
 }
@@ -96,6 +103,7 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
     let api = match fetch.source() {
         Source::Mojang => "Mojang",
         Source::Hypixel | Source::News => "Hypixel",
+        Source::Soopy => return "Soopy didn't answer. Try again later.".into(),
     };
     format!("The {api} API is not available. Try again later.")
 }
@@ -107,6 +115,7 @@ pub(super) struct FetchQueue {
     asked: HashSet<Fetch>,
     mojang: Mojang,
     hypixel: Hypixel,
+    soopy_paused_until: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -174,7 +183,7 @@ impl FetchQueue {
             }
         }
         match fetch.source() {
-            Source::News => return vec![fetch],
+            Source::News | Source::Soopy => return vec![fetch],
             Source::Hypixel => self.hypixel.held.push_back(fetch),
             Source::Mojang => self.mojang.held.push_back(fetch),
         }
@@ -218,6 +227,17 @@ impl FetchQueue {
                 }
                 return None;
             }
+        }
+        // The player who asked gets a failure at once, so a throttled command does not go again.
+        if fetched.fetch.source() == Source::Soopy
+            && let Ok(response) = &fetched.result
+            && response.status == 429
+        {
+            // A wait past the end of the clock counts as none.
+            let until = (response.retry_after)
+                .and_then(|wait| now.checked_add(wait))
+                .unwrap_or(now + SOOPY_PAUSE);
+            self.soopy_paused_until = self.soopy_paused_until.max(Some(until));
         }
         if fetched.fetch.source() == Source::Hypixel {
             let hypixel = &mut self.hypixel;
@@ -264,6 +284,11 @@ impl FetchQueue {
             }
         }
         Some(fetched)
+    }
+
+    // Soopy refused a request, and the wait that it named has not ended.
+    pub fn soopy_throttled(&self, now: Instant) -> bool {
+        self.soopy_paused_until.is_some_and(|until| now < until)
     }
 
     pub fn tick(&mut self, now: Instant) -> Vec<Fetch> {
@@ -347,6 +372,7 @@ impl Core {
         let mut actions = match fetched.fetch.source() {
             Source::Mojang => self.directory_fetched(fetched, now),
             Source::News => self.news_fetched(fetched, now),
+            Source::Soopy => self.soopy_fetched(fetched, now),
             Source::Hypixel => {
                 let outcomes = self.lookups.fetched(fetched, now);
                 self.hypixel_outcomes(outcomes, now)

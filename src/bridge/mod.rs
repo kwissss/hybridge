@@ -134,6 +134,7 @@ mod silence_watch;
 mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;
+mod soopy;
 mod stops;
 mod suggestions;
 mod sync_reasons;
@@ -257,6 +258,7 @@ use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use setup::Recommended;
 use shown_guild::ShownGuild;
+use soopy::Soopy;
 pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
@@ -311,6 +313,7 @@ pub struct Core {
     fetches: FetchQueue,
     lookups: Lookups,
     lookup_commands: LookupCommands,
+    soopy: Soopy,
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
@@ -444,6 +447,7 @@ impl Core {
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),
+            soopy: Soopy::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),

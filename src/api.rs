@@ -1,8 +1,8 @@
 use std::time::Duration;
 
-use reqwest::Client;
-use reqwest::header::{CONTENT_TYPE, HeaderMap};
+use reqwest::header::{CONTENT_TYPE, HeaderMap, USER_AGENT};
 use reqwest::redirect::Policy;
+use reqwest::{Client, Url};
 use tracing::Instrument;
 
 use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit, Source};
@@ -11,6 +11,14 @@ use crate::telemetry::{self, HttpRequest, Outcome};
 const HYPIXEL: &str = "api.hypixel.net";
 const MOJANG: &str = "api.minecraftservices.com";
 const STATUS: &str = "status.hypixel.net";
+const SOOPY: &str = "soopy.dev";
+
+// With it, the owner of Soopy can find the project.
+const SOOPY_USER_AGENT: &str = concat!(
+    "Hybridge/",
+    env!("CARGO_PKG_VERSION"),
+    " (+https://github.com/kwissss/hybridge)"
+);
 
 // A member waits for the answer, so a slow API fails the lookup instead.
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -83,6 +91,11 @@ impl Api {
                 "/v2/resources/skyblock/election",
                 "/v2/resources/skyblock/election".into(),
             ),
+            Fetch::Soopy { .. } => (
+                SOOPY,
+                "/api/guildBot/runCommand",
+                "/api/guildBot/runCommand".into(),
+            ),
         };
         let url = format!("https://{host}{path}");
         let (method, request) = match &fetch {
@@ -93,6 +106,13 @@ impl Api {
                     .header(CONTENT_TYPE, "application/json")
                     .body(serde_json::to_string(names).expect("names serialize to JSON")),
             ),
+            // A member typed the command, so it is encoded.
+            Fetch::Soopy { user, command } => {
+                let query = [("user", user), ("cmd", command)];
+                let url = Url::parse_with_params(&url, query).expect("the URL is valid");
+                let request = self.client.get(url);
+                ("GET", request.header(USER_AGENT, SOOPY_USER_AGENT))
+            }
             _ if fetch.source() == Source::Hypixel => {
                 ("GET", self.hypixel.get(url).header("API-Key", &self.key))
             }

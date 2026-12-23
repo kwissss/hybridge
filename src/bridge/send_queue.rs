@@ -416,7 +416,13 @@ impl Core {
 
     // The echo of the reply never reaches Discord, so the core posts it there itself.
     // A reply can repeat a member's words, so it passes the filtered words too.
-    pub(super) fn reply_in_game(&mut self, chat: Chat, text: String, now: Instant) -> Vec<Action> {
+    pub(super) fn reply_in_game(
+        &mut self,
+        chat: Chat,
+        text: String,
+        outside: bool,
+        now: Instant,
+    ) -> Vec<Action> {
         let line = GameLine::chat(chat, &text, self.settings.filtered_words());
         // The bridge channel shows the answer as the game got it.
         let text = line.text_after(chat.chat_prefix()).to_string();
@@ -446,6 +452,7 @@ impl Core {
                 lookup,
             }),
             text,
+            outside,
         };
         self.post_line(channel, line, None, now)
     }

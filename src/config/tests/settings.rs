@@ -32,6 +32,8 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.auto_link", "false"),
         ("commands.prefix", "?"),
         ("commands.in_game", "false"),
+        ("soopy.enabled", "true"),
+        ("soopy.prefix", "."),
         ("relay.link_encoder", "none"),
         ("relay.filtered_words", "bad,very bad"),
         ("guild_notifications.logins", "off"),
@@ -141,6 +143,8 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
             "false",
             "true",
         ),
+        ("soopy.enabled", "true", "true", "true", "true", "false"),
+        ("soopy.prefix", ".", "+", ".", "+", "-"),
         (
             "relay.link_encoder",
             "none",

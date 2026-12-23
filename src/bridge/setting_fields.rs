@@ -285,10 +285,12 @@ fn for_switch(key: Key, note: String) -> String {
     };
     let title = belongs.switch.field().title;
     let mut chars = title.chars();
-    let switch: String = chars
-        .next()
-        .map(|first| first.to_lowercase().chain(chars).collect())
-        .unwrap_or_default();
+    // A label that starts with a capital letter, as in an audit entry, starts with a name.
+    let named = belongs.switch.label().starts_with(char::is_uppercase);
+    let switch: String = match chars.next() {
+        Some(first) if !named => first.to_lowercase().chain(chars).collect(),
+        _ => title.into(),
+    };
     if note.is_empty() {
         format!("For {switch}.")
     } else {
