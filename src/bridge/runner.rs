@@ -17,7 +17,7 @@ use super::{Action, Core, Rejection};
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
-const STOPPED: &str = "The bridge stopped before Hypixel answered.";
+pub(super) const STOPPED: &str = "The bridge stopped before Hypixel answered.";
 const TOOK_TOO_LONG: &str = "The bridge took too long to send it. Try again.";
 const COMMANDS_TOO_FAST: &str = "Hypixel got commands too fast. Try again in a few seconds.";
 const MESSAGES_TOO_FAST: &str = "Hypixel got messages too fast. Try again in a few seconds.";
@@ -487,17 +487,21 @@ impl Core {
     // A command that went out gets its own timeout.
     pub(super) fn in_flight_late(&mut self, now: Instant) -> Vec<Action> {
         let late = self.send_queue.late(now);
-        let reason = if self.connections.minecraft() {
-            TOOK_TOO_LONG
-        } else {
-            NOT_CONNECTED
-        };
+        let reason = self.late_reason();
         let mut actions = Vec::new();
         for entry in self.runner.unsent_asked(&late) {
             self.send_queue.remove(entry.queued);
             actions.extend(entry.work.fail_with(self, reason, now));
         }
         actions
+    }
+
+    pub(super) fn late_reason(&self) -> &'static str {
+        if self.connections.minecraft() {
+            TOOK_TOO_LONG
+        } else {
+            NOT_CONNECTED
+        }
     }
 
     fn fail_in_flight(

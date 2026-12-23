@@ -28,7 +28,7 @@ pub(super) struct World {
     manage_roles: bool,
     top: i64,
     off_server: BTreeSet<u64>,
-    // A member who comes back to the server gets no join role again.
+    // A member who comes back unseen can miss the join roles.
     pub was_off_server: BTreeSet<u64>,
     // The bridge takes no role that stopped being a join role.
     pub ever_join: BTreeSet<u64>,
@@ -143,7 +143,7 @@ impl World {
             }
             Step::Relist(_) => {}
             Step::Restart => self.restart(),
-            Step::Server { member } => self.changes_server(MEMBERS[member]),
+            Step::Server { member, seen } => self.changes_server(MEMBERS[member], seen),
         }
         self.problem.take().map_or(Ok(()), Err)
     }
@@ -426,12 +426,19 @@ impl World {
         self.take(actions);
     }
 
-    fn changes_server(&mut self, member: u64) {
+    fn changes_server(&mut self, member: u64, seen: bool) {
         if self.off_server.contains(&member) {
             while !self.jobs.is_empty() {
                 self.answer(0, 0);
             }
             self.off_server.remove(&member);
+            if seen {
+                self.was_off_server.remove(&member);
+                self.handle(Event::JoinedServer {
+                    server: SERVER,
+                    member: role(member),
+                });
+            }
         } else {
             self.off_server.insert(member);
             self.was_off_server.insert(member);

@@ -56,6 +56,13 @@ pub enum Event {
     // Every Discord server that the bot is in, also one with an outage, sent before each new
     // connection.
     Servers(Vec<NonZeroU64>),
+    // Whether the gateway login has the Server Members intent, sent before each new connection.
+    MembersIntent(bool),
+    // A user joined this Discord server. Discord sends it only with the Server Members intent.
+    JoinedServer {
+        server: NonZeroU64,
+        member: NonZeroU64,
+    },
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
@@ -411,6 +418,8 @@ pub enum Action {
     SetCommands {
         server: NonZeroU64,
         shown: bool,
+        // Whether /raw is among them.
+        raw: bool,
     },
     // A card that answers one Discord message, as a Discord reply to it.
     Reply {
@@ -558,6 +567,8 @@ pub enum Action {
         keep: u32,
     },
     ReconnectMinecraft,
+    // Start a session after a stop reason, when no session runs that could reconnect.
+    StartMinecraft,
     // The process exits, so the container runtime starts it again.
     Stop(StopReason),
     // Log the bridge account out and start a new Microsoft login.

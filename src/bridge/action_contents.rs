@@ -68,6 +68,7 @@ impl Action {
             | Action::RecordChange(_)
             | Action::BackUp { .. }
             | Action::ReconnectMinecraft
+            | Action::StartMinecraft
             | Action::Stop(_)
             | Action::Logout
             | Action::Fetch(_) => None,
@@ -119,6 +120,7 @@ impl Action {
             | Action::RecordChange(_)
             | Action::BackUp { .. }
             | Action::ReconnectMinecraft
+            | Action::StartMinecraft
             | Action::Stop(_)
             | Action::Logout
             | Action::Fetch(_) => false,

@@ -12,6 +12,7 @@ fn shown(server: NonZeroU64) -> Action {
     Action::SetCommands {
         server,
         shown: true,
+        raw: false,
     }
 }
 
@@ -19,6 +20,7 @@ fn hidden(server: NonZeroU64) -> Action {
     Action::SetCommands {
         server,
         shown: false,
+        raw: false,
     }
 }
 

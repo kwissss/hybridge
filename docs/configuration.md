@@ -66,6 +66,9 @@ An environment variable can set each setting too. It then locks that setting in 
 | `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                |
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
 | `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                            |
+| `debug.raw_commands`            | `HYBRIDGE__DEBUG__RAW_COMMANDS`            | `false`, only with the variable                                                       |
+
+The setting `debug.raw_commands` is for test installs. While it is `true`, admins have [`/raw`](commands.md#raw-commands), which gives them full control of the bridge account.
 
 The setting `guild_notifications.logins` decides how Discord shows logins and logouts:
 

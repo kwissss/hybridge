@@ -12,6 +12,7 @@ pub(super) mod member;
 pub(super) mod moderation;
 pub(super) mod online;
 pub(super) mod queries;
+pub(super) mod raw;
 pub(super) mod replies;
 pub(super) mod run;
 pub(super) mod skyblock;

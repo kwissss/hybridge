@@ -203,6 +203,7 @@ impl Core {
     // The login link goes to this reply too, so the admin can stay in their channel.
     fn log_out(&mut self, request: OfficerAction, reply: Reply) -> Vec<Action> {
         self.connections.plan_reconnect();
+        self.connections.end_stop();
         self.bridge_account.logged_out();
         let text = format!(
             "Logging out **{}**. The login link follows here and in the log channel.",

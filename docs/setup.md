@@ -41,7 +41,7 @@ Start with only Officer Chat. When the relay works, add the permissions for the 
    1. On the Installation page, turn off User Install.
    2. On the same page, set Install Link to None. Discord does not let an application with an install link become private.
    3. On the Bot page, turn off Public Bot.
-3. On the Bot page, under Privileged Gateway Intents, turn on the Message Content intent. The Server Members intent is optional: with it, the Link members page also suggests server members who have the same name as the player.
+3. On the Bot page, under Privileged Gateway Intents, turn on the Message Content intent. The Server Members intent is optional: with it, a linked member who rejoins the server gets their roles and nickname back at once, and the Link members page also suggests server members who have the same name as the player. Restart Hybridge after you turn it on.
 4. On the Bot page, click Reset Token, and copy the token. Discord shows it only once. Hybridge reads it from `HYBRIDGE__DISCORD__TOKEN`.
 5. On the OAuth2 page, under OAuth2 URL Generator, tick the scope `bot`. Then tick these bot permissions: View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Attach Files, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939641920&integration_type=0&scope=bot`.
 6. Open the generated URL, and add the bot to your server.

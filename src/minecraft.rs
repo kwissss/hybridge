@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use azalea::app::{App, Plugin, PluginGroup};
-use azalea::auto_reconnect::AutoReconnectDelay;
+use azalea::auto_reconnect::{AutoReconnectDelay, InternalReconnectAfter};
 use azalea::bot::DefaultBotPlugins;
 use azalea::ecs::schedule::{Schedules, SingleThreadedExecutor};
 use azalea::prelude::*;
@@ -67,6 +67,7 @@ pub async fn run(
     events: mpsc::Sender<Event>,
     to_minecraft: mpsc::Receiver<ToMinecraft>,
     mut logout: mpsc::Receiver<()>,
+    mut start: mpsc::Receiver<()>,
     store: Store,
     stop: LoginStop,
 ) {
@@ -117,7 +118,7 @@ pub async fn run(
             })
             .start(account, SERVER);
         tokio::pin!(client);
-        tokio::select! {
+        let log_out = tokio::select! {
             _ = &mut client => {
                 let relogin = {
                     let session = session
@@ -135,8 +136,15 @@ pub async fn run(
                 }
                 continue;
             }
-            Some(()) = logout.recv() => info!("logging out of Minecraft for /logout"),
-        }
+            Some(()) = start.recv() => {
+                info!("starting a new Minecraft session after a stop reason");
+                false
+            }
+            Some(()) = logout.recv() => {
+                info!("logging out of Minecraft for /logout");
+                true
+            }
+        };
         // azalea stops the client between reconnects too, also for a banned account.
         let running = session
             .lock()
@@ -154,6 +162,10 @@ pub async fn run(
                 }
             }
             None => warn!("no Minecraft client to stop"),
+        }
+        // The stop can last for days, so the new session starts with a new login from the kept token.
+        if !log_out {
+            continue;
         }
         blocking(&store, Store::clear_microsoft_token).await;
         info!("logged out of Minecraft, starting a new login");
@@ -303,9 +315,13 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 session.forced = false;
                 session.since = None;
                 set_reconnect_delay(&client, backoff(session.failures));
-                // azalea reconnects right after this handler, so the stop cannot wait for the core.
+                // azalea has planned its reconnect before this handler runs, so the stop cancels
+                // it here and cannot wait for the core.
                 if stop_reason(&reason).is_some() {
-                    client.ecs.write().remove_resource::<AutoReconnectDelay>();
+                    let mut ecs = client.ecs.write();
+                    ecs.remove_resource::<AutoReconnectDelay>();
+                    ecs.entity_mut(client.entity)
+                        .remove::<InternalReconnectAfter>();
                 }
                 // azalea reconnects with the account of the first login, whose name or session
                 // Hypixel no longer accepts, so only a new login can get in.

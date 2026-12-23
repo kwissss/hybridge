@@ -33,6 +33,10 @@ They work in guild chat, in officer chat, and in the bridge channels, with the p
 
 For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks and the text of the command, which can name another player. Nothing goes there while the setting is off.
 
+## Raw commands
+
+With `HYBRIDGE__DEBUG__RAW_COMMANDS=true`, admins also have `/raw <line>`. It sends any line into the game, such as `/raw g online`, and shows the lines that came back in the next 2 seconds. An admin can then also disband the guild or give it away, so use it only on a test install.
+
 ## Permissions
 
 Officers and admins are the members with the roles in the settings `discord.officer_roles` and `discord.admin_roles`. Command permissions in `/config` turn single officer commands on or off for a Discord role, and can also give a role `/forcelink`.

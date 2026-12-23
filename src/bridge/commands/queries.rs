@@ -196,19 +196,20 @@ fn shown(lines: &[&str]) -> String {
     match lines {
         [] => "Hypixel showed nothing.".to_string(),
         [line] => OutsideText::from(*line).to_string(),
-        _ => {
-            let mut text = lines.join("\n");
-            if text.len() > MAX_OUTPUT {
-                let cut = (0..=MAX_OUTPUT)
-                    .rev()
-                    .find(|&end| text.is_char_boundary(end))
-                    .unwrap_or(0);
-                text.truncate(cut);
-                text.push('…');
-            }
-            format!("```\n{text}\n```")
-        }
+        _ => code_block(lines.join("\n")),
     }
+}
+
+pub(super) fn code_block(mut text: String) -> String {
+    if text.len() > MAX_OUTPUT {
+        let cut = (0..=MAX_OUTPUT)
+            .rev()
+            .find(|&end| text.is_char_boundary(end))
+            .unwrap_or(0);
+        text.truncate(cut);
+        text.push('…');
+    }
+    format!("```\n{text}\n```")
 }
 
 impl Core {

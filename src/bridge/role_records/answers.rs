@@ -15,18 +15,18 @@ impl Core {
         in_summary: bool,
     ) -> (Vec<Action>, Vec<NonZeroU64>) {
         let mut actions = Vec::new();
-        let sent = self.role_queue.answered(member);
+        self.role_queue.answered(member);
         let (given, taken) = match outcome {
             SyncOutcome::Answered { given, taken, .. } => (
                 roles_with(RoleResult::Done, given),
                 roles_with(RoleResult::Done, taken),
             ),
-            // The member's roles went with them. A join role that the sync gave or left alone
-            // still counts as given, so it does not come again when the member comes back.
+            // The member's roles went with them, so the join roles go again when they come back.
             SyncOutcome::NotOnServer => {
-                let mut gone = sent.map(|sync| sync.remove).unwrap_or_default();
-                gone.extend(self.role_records.leaving_roles(member));
-                (Vec::new(), gone)
+                if let Some(link) = self.links.of_discord(member) {
+                    self.role_records.forget_join_roles(link.uuid);
+                }
+                (Vec::new(), Vec::new())
             }
         };
         self.join_roles_answered(member, &given, &taken);

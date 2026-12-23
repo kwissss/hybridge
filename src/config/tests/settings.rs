@@ -405,3 +405,24 @@ fn the_backup_count_is_seven_by_default_and_comes_from_its_variable() {
         }]
     );
 }
+
+#[test]
+fn raw_commands_are_off_by_default_and_come_from_their_variable() {
+    let shown = |env: &[(&str, &str)]| {
+        let rows = run(env, &[]).unwrap().rows();
+        rows.into_iter().find(|row| row.0 == "debug.raw_commands")
+    };
+    let row = |value: &str, source: &str| {
+        Some(("debug.raw_commands".into(), value.into(), source.into()))
+    };
+    assert_eq!(shown(&[TOKEN]), row("false", "default"));
+    let variable = "HYBRIDGE__DEBUG__RAW_COMMANDS";
+    assert_eq!(shown(&[TOKEN, (variable, "true")]), row("true", variable));
+    assert_eq!(
+        run(&[TOKEN, (variable, "maybe")], &[]).unwrap_err(),
+        [ConfigError::Invalid {
+            source: env_source(variable),
+            expected: "true or false",
+        }]
+    );
+}

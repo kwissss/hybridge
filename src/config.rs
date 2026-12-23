@@ -25,6 +25,8 @@ pub struct Config {
     // The scheduled backups to keep. It is no panel setting, because the disk belongs to the
     // operator. 0 turns the backups off.
     pub backups: Setting<u32>,
+    // It is no panel setting, because /raw gives each admin full control of the bridge account.
+    pub raw_commands: Setting<bool>,
     pub otlp: Otlp,
     // The settings that /config also changes, each with its value and source.
     pub settings: Vec<(Key, SettingValue, Source)>,
@@ -55,6 +57,7 @@ impl Config {
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
             row("backups.keep", &self.backups),
+            row("debug.raw_commands", &self.raw_commands),
         ];
         rows.extend_from_slice(self.otlp.rows());
         rows.extend(self.settings.iter().map(|(key, value, source)| {
@@ -381,6 +384,7 @@ pub fn resolve(
         });
     }
     let backups = r.optional("backups", "keep", DEFAULT_BACKUPS);
+    let raw_commands = r.optional("debug", "raw_commands", false);
     let otlp = otel::resolve(&r.env, &mut r.errors);
     for source in r.unknown_sources() {
         r.errors.push(ConfigError::Unknown { source });
@@ -391,6 +395,7 @@ pub fn resolve(
             hypixel,
             metrics,
             backups,
+            raw_commands,
             otlp,
             settings,
             unreadable: r.unreadable,

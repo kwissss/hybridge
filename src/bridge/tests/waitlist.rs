@@ -196,7 +196,8 @@ fn the_sign_up_message_is_posted_at_start_when_it_is_missing() {
             }),
             Action::SetCommands {
                 server: SERVER,
-                shown: true
+                shown: true,
+                raw: false,
             },
         ]
     );
@@ -214,7 +215,8 @@ fn no_sign_up_message_goes_to_a_channel_the_bot_cannot_post_in() {
         core.handle(sign_up_access(false), now),
         [Action::SetCommands {
             server: SERVER,
-            shown: true
+            shown: true,
+            raw: false,
         }]
     );
 }

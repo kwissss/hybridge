@@ -90,6 +90,18 @@ impl Core {
         self.sync_links(std::slice::from_ref(link), &[])
     }
 
+    pub(super) fn joined_server(&mut self, server: NonZeroU64, member: NonZeroU64) -> Vec<Action> {
+        if self.bridge_server() != Some(server) {
+            return Vec::new();
+        }
+        let Some(link) = self.links.of_discord(member).cloned() else {
+            return Vec::new();
+        };
+        let mut actions: Vec<Action> = self.join_roles_go_again(&link).into_iter().collect();
+        actions.extend(self.sync_link(&link));
+        actions
+    }
+
     // The roles that a linked member should have, against the roles that the bridge manages.
     // A join role goes to a member in the guild only once, and leaves with them. `again` holds the
     // given join roles that go once more, because staff can have taken them by hand.

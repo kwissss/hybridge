@@ -28,6 +28,8 @@ macro_rules! settings {
             version: &'static str,
             // The scheduled backups to keep, or 0 for none.
             backups: u32,
+            // Whether admins have /raw, which only a variable turns on.
+            raw_commands: bool,
         }
 
         impl Default for Settings {
@@ -41,6 +43,7 @@ macro_rules! settings {
                     server: None,
                     version: VERSION,
                     backups: 0,
+                    raw_commands: false,
                 }
             }
         }

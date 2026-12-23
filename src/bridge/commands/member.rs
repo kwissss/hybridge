@@ -75,11 +75,19 @@ fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
 // Admin commands exist only on Discord.
 fn reconnect(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     // A reconnect concerns everyone, so the answer is public.
-    let card = reconnect_card(core.connections.minecraft());
+    let (text, start) = if core.connections.end_stop() {
+        (
+            "Starting a new Minecraft session.",
+            Some(Action::StartMinecraft),
+        )
+    } else if core.connections.plan_reconnect() {
+        ("Reconnecting to Hypixel.", Some(Action::ReconnectMinecraft))
+    } else {
+        ("The bridge is already reconnecting to Hypixel.", None)
+    };
+    let card = Card::titled(RECONNECT.title, text, GREEN);
     let mut actions = core.answer(invocation.requester, CommandAnswer::on_discord(card), now);
-    if core.connections.plan_reconnect() {
-        actions.push(Action::ReconnectMinecraft);
-    }
+    actions.extend(start);
     actions
 }
 
@@ -174,14 +182,4 @@ fn status_card(minecraft: bool, discord: bool, uptime: Duration, queued: usize) 
     }
     let color = if minecraft && discord { GREEN } else { RED };
     Card::titled(STATUS.title, &description, color)
-}
-
-// While Hypixel is down, the bridge already reconnects by itself.
-fn reconnect_card(connected: bool) -> Card {
-    let text = if connected {
-        "Reconnecting to Hypixel."
-    } else {
-        "The bridge is already reconnecting to Hypixel."
-    };
-    Card::titled(RECONNECT.title, text, GREEN)
 }
