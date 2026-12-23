@@ -79,11 +79,11 @@ description = "Fail when the branch changes or removes a line of an existing tes
 run = "scripts/test-edits.py"
 
 [tasks."agents:clean"]
-description = "Remove the worktrees and branches of finished implementer subagents (required: integration branch, finished branches)"
+description = "Remove the worktrees, build caches, and branches of finished implementer subagents, and the worktree of the integration branch once it is merged or pushed (required: integration branch; optional: finished branches)"
 run = "scripts/agents-clean.sh"
 
 [tasks."agents:worktree"]
-description = "Run a command in a throwaway worktree with a warm build cache, and remove both at its end (required: ref, command)"
+description = "Make a lasting worktree of a branch with a warm build cache, and print both paths (required: branch), or run a command in a throwaway one (required: ref, command)"
 run = "scripts/agents-worktree.sh"
 
 [tasks.role-sequences]
