@@ -5,24 +5,24 @@ use super::{Action, AlertKind, Core, RED, alert};
 const STOPS: [(&str, &str); 6] = [
     (
         "You are permanently banned",
-        "The bridge account is banned, so Hybridge stops reconnecting. Restart Hybridge after the ban ends.",
+        "The bridge account is banned, so Hybridge stops reconnecting. Use /reconnect after the ban ends.",
     ),
     (
         "You are temporarily banned",
-        "The bridge account is banned, so Hybridge stops reconnecting. Restart Hybridge after the ban ends.",
+        "The bridge account is banned, so Hybridge stops reconnecting. Use /reconnect after the ban ends.",
     ),
     (
         "Your account has been blocked",
-        "Hypixel blocked the bridge account, so Hybridge stops reconnecting. Restart Hybridge after the block ends.",
+        "Hypixel blocked the bridge account, so Hybridge stops reconnecting. Use /reconnect after the block ends.",
     ),
     (
         "Your account is temporarily blocked",
-        "Hypixel blocked the bridge account, so Hybridge stops reconnecting. Restart Hybridge after the block ends.",
+        "Hypixel blocked the bridge account, so Hybridge stops reconnecting. Use /reconnect after the block ends.",
     ),
     // Two bridges with one account would log each other out without end.
     (
         "You logged in from another location",
-        "The bridge account logged in somewhere else, such as in another bridge, so Hybridge stops reconnecting. End the other login, then restart Hybridge.",
+        "The bridge account logged in somewhere else, such as in another bridge, so Hybridge stops reconnecting. End the other login, then use /reconnect.",
     ),
     (
         "of Minecraft is disabled on Hypixel",
@@ -40,7 +40,7 @@ pub fn stop_reason(reason: &str) -> Option<&'static str> {
 }
 
 impl Core {
-    pub(super) fn closed(&self, reason: &str) -> Vec<Action> {
+    pub(super) fn closed(&mut self, reason: &str) -> Vec<Action> {
         let mut actions = vec![Action::alert(
             AlertKind::ConnectionClosed,
             alert(
@@ -52,6 +52,7 @@ impl Core {
             ),
         )];
         if let Some(stop) = stop_reason(reason) {
+            self.connections.stop_reconnecting();
             actions.push(Action::alert(
                 AlertKind::ReconnectsStopped,
                 alert(stop.into(), RED),

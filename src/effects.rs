@@ -45,6 +45,7 @@ pub struct Effects {
     pub role_jobs: mpsc::Sender<Traced<RoleJob>>,
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
     pub logout: mpsc::Sender<()>,
+    pub start_minecraft: mpsc::Sender<()>,
     pub stop: mpsc::Sender<StopReason>,
     pub instruments: Instruments,
     pub stopping: bool,
@@ -164,6 +165,10 @@ impl Effects {
             // A full queue holds a /logout already, so a second adds nothing.
             Action::Logout => {
                 let _ = self.logout.try_send(());
+            }
+            // A full queue holds a start already.
+            Action::StartMinecraft => {
+                let _ = self.start_minecraft.try_send(());
             }
             Action::ReconnectMinecraft => self.to_game(ToMinecraft::Reconnect(Instant::now())),
             // A full queue holds a stop already.

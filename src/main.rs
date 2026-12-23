@@ -126,6 +126,7 @@ async fn main() -> ExitCode {
     // tick, so only a long disconnect fills the queue.
     let (to_minecraft, to_minecraft_rx) = mpsc::channel(64);
     let (logout, logout_rx) = mpsc::channel(1);
+    let (start_minecraft, start_minecraft_rx) = mpsc::channel(1);
     let (stop_requests, mut stop_rx) = mpsc::channel(1);
     let token = config.discord.token.value.expose().to_string();
     let api_key = config
@@ -188,6 +189,7 @@ async fn main() -> ExitCode {
                 events,
                 to_minecraft_rx,
                 logout_rx,
+                start_minecraft_rx,
                 store,
                 minecraft_login_stop,
             ));
@@ -206,6 +208,7 @@ async fn main() -> ExitCode {
         role_jobs,
         store_jobs,
         logout,
+        start_minecraft,
         stop: stop_requests,
         instruments,
         stopping: false,
