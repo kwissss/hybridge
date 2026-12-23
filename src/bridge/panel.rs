@@ -25,6 +25,7 @@ const NOT_ALLOWED: &str = "Only admins can change settings.";
 const OFFICERS_ONLY: &str = "Only officers can use this page.";
 const SAME_PREFIXES: &str =
     "The Soopy prefix and the command prefix can't be the same. Change one of them first.";
+const RESET_SAME_PREFIXES: &str = "A reset would make the Soopy prefix and the command prefix the same. Change the other settings one by one.";
 const OTHER_SERVER: &str =
     "This bridge belongs to another Discord server. Change its settings there.";
 
@@ -374,8 +375,14 @@ impl Core {
             }
             Control::ConfirmReset(area) => {
                 let keys = area.keys();
-                for &key in &keys {
-                    actions.extend(self.change(id, key, key.default_value(), &press, now));
+                let defaults: Vec<_> = (keys.iter())
+                    .map(|&key| (key, key.default_value()))
+                    .collect();
+                if self.makes_same_prefixes(&defaults) {
+                    return private(press.interaction, RESET_SAME_PREFIXES);
+                }
+                for (key, default) in defaults {
+                    actions.extend(self.change(id, key, default, &press, now));
                 }
                 actions.extend(self.recommended_reset(&keys));
             }
@@ -396,10 +403,12 @@ impl Core {
                     Ok(new) => new,
                     Err(problem) => return private(press.interaction, &problem),
                 };
-                if self.same_prefixes(*key, &new) {
+                let change = [(*key, new)];
+                if self.makes_same_prefixes(&change) {
                     return private(press.interaction, SAME_PREFIXES);
                 }
-                actions.extend(self.change(id, *key, new, &press, now));
+                let [(key, new)] = change;
+                actions.extend(self.change(id, key, new, &press, now));
             }
         }
         // Only a token whose answer updated the panel can edit it later. A form's modal and a
