@@ -154,15 +154,8 @@ impl Core {
     }
 
     // The UUID decides, so a new name keeps the offer.
-    fn offer_of(&self, uuid: PlayerUuid) -> Option<usize> {
-        self.waitlist
-            .offers
-            .iter()
-            .position(|offer| offer.uuid == uuid)
-    }
-
     pub(in crate::bridge) fn holds_offer(&self, uuid: PlayerUuid) -> bool {
-        self.offer_of(uuid).is_some()
+        self.waitlist.offers.iter().any(|offer| offer.uuid == uuid)
     }
 
     // Each open offer holds a slot, also when nobody else waits.
@@ -431,11 +424,8 @@ impl Core {
         uuid: PlayerUuid,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(index) = self.offer_of(uuid) else {
-            return vec![];
-        };
-        let ended = self.end_offer(index, End::Joined);
-        self.follow_up(vec![ended], now)
+        let ended = self.end_offers_of(uuid, End::Joined);
+        self.follow_up(ended, now)
     }
 
     fn expire_offers(&mut self, now: Instant) -> Vec<Action> {
@@ -444,8 +434,8 @@ impl Core {
     }
 
     // A player has two offers when their link moved to another member after the first one.
-    pub(super) fn end_banned_offers(&mut self, uuid: PlayerUuid) -> Vec<Change> {
-        self.end_offers(End::Banned, |offer| offer.uuid == uuid)
+    pub(super) fn end_offers_of(&mut self, uuid: PlayerUuid, end: End) -> Vec<Change> {
+        self.end_offers(end, |offer| offer.uuid == uuid)
     }
 
     fn end_offers(&mut self, end: End, ends: impl Fn(&Held) -> bool) -> Vec<Change> {
