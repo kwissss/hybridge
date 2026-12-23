@@ -20,13 +20,13 @@ The push, the PR, the issues, and the `live:*` tasks stay with the session that 
 ## For the session that started it
 
 - Start the subagent from inside the repo, because the worktree is not created elsewhere.
-- Merge in a worktree of the integration branch in the scratchpad, `git worktree add <scratchpad>/integration <branch>`, so the checkout of the maintainer keeps its branch.
+- Merge in a worktree of the integration branch, so the checkout of the maintainer keeps its branch. `mise run agents:worktree <branch>` makes it with a warm build cache, and prints its path and the `CARGO_TARGET_DIR` that each cargo and mise command in it needs. Keep the worktree until the PR is merged. A second call prints the same paths.
 - Merge a finished branch yourself with `git merge --no-ff --signoff <branch>`, and run the CI task that `AGENTS.md` names after it. Start a merger subagent only for a conflict.
 - When you start a merger subagent or the Standards reviewer, pass `model: "sonnet"`. Implementers and the Spec reviewer keep the model of the session.
 - When a subagent runs a code review, name the branch to review and say that the review covers its diff since `main`. A review of "main" reads the code that is already there. Give the spec reviewer the paths of the saved output from the reports.
 - A reviewer that runs code, for example to put a bug back or to run a test at another commit, does it with `mise run agents:worktree <ref> <command>...`, which leaves the worktrees of others alone and removes its own at the end.
 - Review each round of fixes as a diff of its own, from the last reviewed commit, and not only as a part of the whole branch. A fix is new code, and it can break what the first review found correct.
-- At the end, run `mise run agents:clean <integration branch> <finished branch>...`. It keeps a branch that is not merged or has uncommitted files, and says why. Then remove the worktree of the integration branch.
+- Once the PR is merged, run `git fetch` and `mise run agents:clean <integration branch> <finished branch>...`. It removes the worktree and the build cache of each branch, and each finished branch. It keeps a branch that is not merged or has uncommitted files, and says why. It also takes the worktree of an integration branch that is only pushed, so do not run it earlier.
 
 ## For a reviewer
 
