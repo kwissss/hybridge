@@ -82,7 +82,7 @@ impl Core {
     // with it, and those that failed go again.
     pub(super) fn sync_all_links(&mut self) -> Vec<Action> {
         let mut dropped = Vec::new();
-        self.waiting_removals.try_failed_again();
+        self.role_records.try_failed_again();
         let mut actions = self.take_waiting_removals(&mut dropped);
         if !dropped.is_empty() {
             actions.push(self.keep_dropped_for_links(&dropped));
@@ -311,7 +311,7 @@ impl Core {
         if given {
             actions.push(self.save_given_join_roles());
         }
-        actions.extend(self.waiting_removals.forget().map(Action::Save));
+        actions.extend(self.forget_role_records());
         actions
     }
 
@@ -322,7 +322,7 @@ impl Core {
             let mut actions = Vec::new();
             self.run_keeps_managed_roles();
             if !dropped.is_empty() {
-                self.waiting_removals.keep_dropped(dropped);
+                self.role_records.keep_dropped(dropped);
                 actions.push(self.save_waiting_removals());
             }
             let links = self.links.all().to_vec();
@@ -351,7 +351,7 @@ impl Core {
             .managed_roles()
             .filter(|role| !self.settings.managed_roles().any(|now| now == *role))
             .collect();
-        self.waiting_removals.try_failed_again();
+        self.role_records.try_failed_again();
         let mut actions = self.take_waiting_removals(&mut dropped);
         // Nickname sync turns on with its own run over the members that its preview renames, and
         // turning it off renames nobody.
@@ -371,7 +371,7 @@ impl Core {
     // of a sync run go too, because the run skips the member now. The UUID's join roles go too,
     // so a replaced link is unsynced before the new link syncs, which then gets them.
     pub(super) fn unsync(&mut self, link: &Link) -> Vec<Action> {
-        if !self.settings.role_sync_on() && self.waiting_removals.dropped().is_empty() {
+        if !self.settings.role_sync_on() && self.role_records.dropped().is_empty() {
             return Vec::new();
         }
         let take_join_roles = self.join_roles_to_take(link);
@@ -380,15 +380,15 @@ impl Core {
         if take_join_roles {
             remove.extend(self.settings.join_roles());
         }
-        remove.extend(self.waiting_removals.dropped());
+        remove.extend(self.role_records.dropped());
         for role in self.removals_with_sync(link.discord) {
             if !remove.contains(&role) {
                 remove.push(role);
             }
         }
         let mut actions = Vec::new();
-        (self.waiting_removals).keep_member_roles(link.discord, &remove, Some(link.uuid));
-        if self.waiting_removals.unsaved() {
+        (self.role_records).keep_member_roles(link.discord, &remove, Some(link.uuid));
+        if self.role_records.unsaved() {
             actions.push(self.save_waiting_removals());
         }
         if self.can_run(Feature::RoleSync) {

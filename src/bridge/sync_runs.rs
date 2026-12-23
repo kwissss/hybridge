@@ -99,7 +99,7 @@ impl Core {
             // A nicknames run removes no role, so the roles that the replaced run would drop
             // wait for the next role sync.
             Some(run) if kind == RunKind::Nicknames && !run.dropped.is_empty() => {
-                to_save = self.waiting_removals.keep_dropped(&run.dropped);
+                to_save = self.role_records.keep_dropped(&run.dropped);
                 SyncRun {
                     stale: run.current.is_some(),
                     current: run.current,
@@ -122,10 +122,10 @@ impl Core {
         // An admin can set a dropped role again while the run goes on.
         let managed: Vec<NonZeroU64> = self.settings.managed_roles().collect();
         run.forget_managed(&managed);
-        to_save |= self.waiting_removals.forget_dropped(&managed);
+        to_save |= self.role_records.forget_dropped(&managed);
         // A crash gives no time to save, so the roles wait from before the first job until the
         // run ends.
-        to_save |= self.waiting_removals.keep_dropped(&run.dropped);
+        to_save |= self.role_records.keep_dropped(&run.dropped);
         if to_save {
             actions.push(self.save_waiting_removals());
         }
@@ -209,7 +209,7 @@ impl Core {
                 None => {
                     run.total -= 1;
                     if self.links.of_discord(member).is_some() && !dropped.is_empty() {
-                        kept |= (self.waiting_removals).keep_member_roles(member, &dropped, None);
+                        kept |= (self.role_records).keep_member_roles(member, &dropped, None);
                     }
                 }
             }
@@ -228,7 +228,7 @@ impl Core {
         };
         match kind {
             RunKind::Roles => {
-                self.waiting_removals.try_member_again(member);
+                self.role_records.try_member_again(member);
                 self.sync_links(&[link], dropped)
             }
             // Every link syncs again once the bot has the permission back.
@@ -290,7 +290,7 @@ impl Core {
                         && !self.role_sync.given.contains(&(link.uuid, role)))
             })
             .collect();
-        (self.waiting_removals).keep_member_roles(member, &kept, None);
+        (self.role_records).keep_member_roles(member, &kept, None);
     }
 
     // The roles that the run would drop wait for the next sync, as the members not reached do.
@@ -306,10 +306,9 @@ impl Core {
         // An admin can drop one of these roles again before the run ends, so the end clears none.
         let dropped = std::mem::take(&mut run.dropped);
         if !dropped.is_empty() {
-            self.waiting_removals.forget_dropped(&dropped);
+            self.role_records.forget_dropped(&dropped);
             for member in keeping {
-                self.waiting_removals
-                    .keep_member_roles(member, &dropped, None);
+                self.role_records.keep_member_roles(member, &dropped, None);
             }
             return vec![self.save_waiting_removals()];
         }
@@ -338,7 +337,7 @@ impl Core {
             return vec![];
         };
         let mut actions = Vec::new();
-        if self.waiting_removals.forget_dropped(&run.dropped) {
+        if self.role_records.forget_dropped(&run.dropped) {
             actions.push(self.save_waiting_removals());
         }
         let Some(run) = &self.role_sync.run else {

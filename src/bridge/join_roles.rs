@@ -30,7 +30,7 @@ impl Core {
         (self.settings.join_roles().iter()).any(|&role| {
             self.join_role_ends(link.uuid, role)
                 && self.may_have_join_role(link, role)
-                && !self.waiting_removals.leaves(link.discord, role)
+                && !self.role_records.leaves(link.discord, role)
         })
     }
 
@@ -45,7 +45,7 @@ impl Core {
         let leaving: Vec<NonZeroU64> = (self.settings.join_roles().iter().copied())
             .filter(|&role| self.join_role_ends(link.uuid, role) && !reach.deleted(role))
             .collect();
-        (self.waiting_removals).keep_member_roles(link.discord, &leaving, None);
+        (self.role_records).keep_member_roles(link.discord, &leaving, None);
     }
 
     // The verified role stays with a link outside the guild, so there it is no join role that
@@ -103,8 +103,8 @@ impl Core {
             .filter(|&role| self.may_have_join_role(old, role))
             .collect();
         let mut actions = Vec::new();
-        (self.waiting_removals).keep_member_roles(old.discord, &leaving, Some(old.uuid));
-        if self.waiting_removals.unsaved() {
+        (self.role_records).keep_member_roles(old.discord, &leaving, Some(old.uuid));
+        if self.role_records.unsaved() {
             actions.push(self.save_waiting_removals());
         }
         if self.forget_join_roles(old.uuid) {

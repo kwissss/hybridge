@@ -23,7 +23,7 @@ impl Core {
             // still counts as given, so it does not come again when the member comes back.
             SyncOutcome::NotOnServer => {
                 let mut gone = sent.map(|sync| sync.remove).unwrap_or_default();
-                gone.extend(self.waiting_removals.leaving_roles(member));
+                gone.extend(self.role_records.leaving_roles(member));
                 (Vec::new(), gone)
             }
         };
@@ -35,7 +35,7 @@ impl Core {
             of != member || queue.pending(member, role) == Some(Pending::Give)
         });
         self.leaving_roles_answered(member, in_run, outcome, &taken);
-        if self.waiting_removals.unsaved() {
+        if self.role_records.unsaved() {
             actions.push(self.save_waiting_removals());
         }
         if let SyncOutcome::Answered {
@@ -98,17 +98,17 @@ impl Core {
             ..
         } = outcome
         else {
-            (self.waiting_removals).forget_member_roles(|of, _| of == member);
+            (self.role_records).forget_member_roles(|of, _| of == member);
             return;
         };
         // While a sync that gives the role again is on its way, the role still leaves after it.
         let gone: Vec<NonZeroU64> = (taken.iter().copied())
             .filter(|&role| !self.role_queue.gives(member, role))
             .collect();
-        let kept: Vec<NonZeroU64> = (self.waiting_removals.leaving_roles(member))
+        let kept: Vec<NonZeroU64> = (self.role_records.leaving_roles(member))
             .filter(|&role| self.given_to_keep(member, role, given))
             .collect();
-        (self.waiting_removals).forget_member_roles(|of, role| {
+        (self.role_records).forget_member_roles(|of, role| {
             of == member && (gone.contains(&role) || kept.contains(&role))
         });
         if in_run {
@@ -116,7 +116,7 @@ impl Core {
         }
         for (role, result) in results {
             let failed = *result == RoleResult::Failed;
-            (self.waiting_removals).removal_answered(member, *role, failed);
+            (self.role_records).removal_answered(member, *role, failed);
         }
     }
 

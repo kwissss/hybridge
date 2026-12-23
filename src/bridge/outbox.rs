@@ -18,7 +18,7 @@ impl Core {
         // there, so a job that takes a place and does not go would hold it until a restart.
         let actions = self.within_reach(actions);
         let mut actions = self.role_queue.admit(actions);
-        self.waiting_removals.removals_queued();
+        self.role_records.removals_queued();
         actions.extend(self.released_role_jobs());
         // After the role sync queue, because the bridge's server can change while a job waits.
         // Before the held posts, because an alert or an audit entry that waits for a head needs
@@ -41,9 +41,10 @@ impl Core {
     // takes no place in the queue.
     fn released_role_jobs(&mut self) -> Vec<Action> {
         let mut released = Vec::new();
-        let mut kept = false;
+        // Each save holds all the leaving roles, so the last one stands for the others.
+        let mut save = None;
         while let Some(job) = self.role_queue.next_waiting() {
-            kept |= self.keep_removals(&job);
+            save = self.keep_removals(&job).or(save);
             if self.server_left() {
                 continue;
             }
@@ -52,9 +53,7 @@ impl Core {
                 released.push(job);
             }
         }
-        if kept {
-            released.push(self.save_waiting_removals());
-        }
+        released.extend(save);
         released
     }
 

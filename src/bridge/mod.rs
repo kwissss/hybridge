@@ -114,6 +114,7 @@ mod rejections;
 mod requester;
 mod role_answers;
 mod role_queue;
+mod role_records;
 mod role_sync_pages;
 mod roles;
 mod routes;
@@ -145,7 +146,6 @@ mod topic_pages;
 mod trace_note;
 mod unhandled;
 mod version_notice;
-mod waiting_removals;
 mod waitlist;
 mod within_access;
 mod writes;
@@ -252,6 +252,8 @@ use rejections::Rejection;
 use requester::{CommandAnswer, Requester};
 pub use role_queue::ROLE_QUEUE;
 use role_queue::RoleQueue;
+use role_records::RoleRecords;
+pub use role_records::WaitingRemovals;
 use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
@@ -262,8 +264,6 @@ pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
 use version_notice::VersionNotice;
-use waiting_removals::WaitingRemovalState;
-pub use waiting_removals::WaitingRemovals;
 use waitlist::Waitlist;
 pub use waitlist::WaitlistState;
 
@@ -322,7 +322,7 @@ pub struct Core {
     shown_guild: ShownGuild,
     role_sync: RoleSync,
     role_queue: RoleQueue,
-    waiting_removals: WaitingRemovalState,
+    role_records: RoleRecords,
     mutes: Mutes,
     moderation: Moderation,
     panels: Panels,
@@ -408,7 +408,7 @@ impl Core {
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::new(given_join_roles),
             role_queue: RoleQueue::default(),
-            waiting_removals: WaitingRemovalState::new(waiting_role_removals),
+            role_records: RoleRecords::new(waiting_role_removals),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             // The variable's server leaves the kept one as it is.
