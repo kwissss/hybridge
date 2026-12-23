@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.1.5](https://github.com/kwissss/hybridge/compare/0.1.4...0.1.5) (2026-12-22)
+
+
+### Features
+
+* **commands:** add a switch for prefix commands in the game ([65dc278](https://github.com/kwissss/hybridge/commit/65dc278b1e3ab3263fc1c803eb98cdb7beede4bc))
+* **commands:** show the week's guild experience in /top and on the member card ([65dc278](https://github.com/kwissss/hybridge/commit/65dc278b1e3ab3263fc1c803eb98cdb7beede4bc))
+* **link-members:** suggest a nickname that contains the name only when it is the one match ([65dc278](https://github.com/kwissss/hybridge/commit/65dc278b1e3ab3263fc1c803eb98cdb7beede4bc))
+* **link-members:** suggest profile names without the Server Members intent ([4f1cc14](https://github.com/kwissss/hybridge/commit/4f1cc1464deee485041749d26b843ae3b93944f3))
+* **lookups:** look up the linked player when a Discord command names nobody ([65dc278](https://github.com/kwissss/hybridge/commit/65dc278b1e3ab3263fc1c803eb98cdb7beede4bc))
+* **news:** announce new mayors, elections, and SkyBlock festivals ([4f1cc14](https://github.com/kwissss/hybridge/commit/4f1cc1464deee485041749d26b843ae3b93944f3))
+* **panel:** show the version of Hybridge in /config ([65dc278](https://github.com/kwissss/hybridge/commit/65dc278b1e3ab3263fc1c803eb98cdb7beede4bc))
+* **store:** back up the database once a day ([4f1cc14](https://github.com/kwissss/hybridge/commit/4f1cc1464deee485041749d26b843ae3b93944f3))
+* **telemetry:** measure the wait in each queue with hybridge.queue.wait ([20b5048](https://github.com/kwissss/hybridge/commit/20b50488b1a203f35e408bcad273abdc66c669c9))
+* **telemetry:** write trace_id and span_id as top-level fields of the JSON logs, in place of span.trace_id ([83c6bb6](https://github.com/kwissss/hybridge/commit/83c6bb67d51c5f261d7adc51e76917232cdacecd))
+
+
+### Bug Fixes
+
+* **auto-link:** drop the answer of a member search after a move to another server ([4f1cc14](https://github.com/kwissss/hybridge/commit/4f1cc1464deee485041749d26b843ae3b93944f3))
+* **discord:** keep unreadable gateway events, which can hold an interaction token, out of the logs ([20b5048](https://github.com/kwissss/hybridge/commit/20b50488b1a203f35e408bcad273abdc66c669c9))
+* **discord:** try a post again after an error page that is not JSON ([20b5048](https://github.com/kwissss/hybridge/commit/20b50488b1a203f35e408bcad273abdc66c669c9))
+* **guild-data:** keep the new join date of a member who leaves and comes back ([65dc278](https://github.com/kwissss/hybridge/commit/65dc278b1e3ab3263fc1c803eb98cdb7beede4bc))
+* **links:** take the old player's join roles when a member links another player ([1c993bc](https://github.com/kwissss/hybridge/commit/1c993bccd2f574c16fe8eecc42590d40806d338f))
+* **login:** keep unreadable login answers and stored tokens, which can hold a token, out of the logs and alerts ([20b5048](https://github.com/kwissss/hybridge/commit/20b50488b1a203f35e408bcad273abdc66c669c9))
+* **member-list:** learn the rank of a new member soon after the join ([180f90c](https://github.com/kwissss/hybridge/commit/180f90c006b3924a99ffce4e849cc3ef73f8e36b))
+* **panel:** turn a page yellow for every problem that it shows ([180f90c](https://github.com/kwissss/hybridge/commit/180f90c006b3924a99ffce4e849cc3ef73f8e36b))
+* **role-sync:** count a role change only once Discord confirms it ([1c993bc](https://github.com/kwissss/hybridge/commit/1c993bccd2f574c16fe8eecc42590d40806d338f))
+* **role-sync:** keep the dropped roles of a sync run across a restart ([1c993bc](https://github.com/kwissss/hybridge/commit/1c993bccd2f574c16fe8eecc42590d40806d338f))
+* **telemetry:** end the span of an event when its last work ends ([83c6bb6](https://github.com/kwissss/hybridge/commit/83c6bb67d51c5f261d7adc51e76917232cdacecd))
+* **telemetry:** keep the full text of an error out of the exported logs and traces ([20b5048](https://github.com/kwissss/hybridge/commit/20b50488b1a203f35e408bcad273abdc66c669c9))
+* **telemetry:** mark the span of an event as failed when one of its actions fails ([83c6bb6](https://github.com/kwissss/hybridge/commit/83c6bb67d51c5f261d7adc51e76917232cdacecd))
+* **telemetry:** start the span of a queued action with its work ([20b5048](https://github.com/kwissss/hybridge/commit/20b50488b1a203f35e408bcad273abdc66c669c9))
+* **waitlist:** end a player's offer when they are banned ([180f90c](https://github.com/kwissss/hybridge/commit/180f90c006b3924a99ffce4e849cc3ef73f8e36b))
+
+
+### Performance Improvements
+
+* **telemetry:** leave the default attributes of tracing-opentelemetry out of spans ([83c6bb6](https://github.com/kwissss/hybridge/commit/83c6bb67d51c5f261d7adc51e76917232cdacecd))
+
 ## [0.1.4](https://github.com/kwissss/hybridge/compare/0.1.3...0.1.4) (2026-12-22)
 
 
