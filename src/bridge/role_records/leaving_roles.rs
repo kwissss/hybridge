@@ -5,7 +5,6 @@ use crate::bridge::disabled::Feature;
 use crate::bridge::role_queue::Pending;
 use crate::bridge::{Action, Core, Link, Part, PlayerUuid, sync_reasons};
 
-// The leaving roles of the members.
 impl RoleRecords {
     // Whether one of the roles did not leave the member before. The others keep their reason.
     pub(super) fn keep_member_roles(
@@ -30,10 +29,6 @@ impl RoleRecords {
             None => self.leaving.members.push((member, new, unlinked)),
         }
         true
-    }
-
-    pub(super) fn unsaved(&self) -> bool {
-        self.leaving != self.saved_leaving
     }
 
     pub(super) fn leaving_roles(&self, member: NonZeroU64) -> impl Iterator<Item = NonZeroU64> {
@@ -121,8 +116,8 @@ impl Core {
         let forgot =
             (self.role_records).forget_member_roles(|member, role| ended.contains(&(member, role)));
         let mut saves = Vec::new();
-        if forgot && self.role_records.unsaved() {
-            saves.push(self.save_waiting_removals());
+        if forgot {
+            saves.extend(self.save_changed_removals());
         }
         (again, saves)
     }
@@ -211,6 +206,11 @@ impl Core {
         actions
     }
 
+    pub(super) fn save_changed_removals(&mut self) -> Option<Action> {
+        let records = &self.role_records;
+        (records.leaving != records.saved_leaving).then(|| self.save_waiting_removals())
+    }
+
     pub(super) fn save_waiting_removals(&mut self) -> Action {
         self.role_records.saved_leaving = self.role_records.leaving.clone();
         Action::Save(Part::WaitingRoleRemovals(
@@ -239,6 +239,6 @@ impl Core {
             })
             .collect();
         self.role_records.keep_member_roles(*member, &roles, None);
-        (self.role_records.unsaved()).then(|| self.save_waiting_removals())
+        self.save_changed_removals()
     }
 }

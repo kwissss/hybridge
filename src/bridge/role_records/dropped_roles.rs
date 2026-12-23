@@ -74,8 +74,8 @@ impl Core {
         self.sync_links(&[link], &dropped)
     }
 
-    // The run has nothing to sync for this member. `passed_over` gives the save, one for all the
-    // members in a row.
+    // The run has nothing to sync for this member. `save_passed_over` gives the save, one for
+    // all the members in a row.
     pub(in crate::bridge) fn run_passes_over(&mut self, member: NonZeroU64) {
         if self.links.of_discord(member).is_none() {
             return;
@@ -86,7 +86,7 @@ impl Core {
     }
 
     // The run waits for a member's answer now, or it is at its end.
-    pub(in crate::bridge) fn passed_over(&mut self) -> Option<Action> {
+    pub(in crate::bridge) fn save_passed_over(&mut self) -> Option<Action> {
         (std::mem::take(&mut self.role_records.passed_over)).then(|| self.save_waiting_removals())
     }
 
@@ -114,7 +114,10 @@ impl Core {
 
     // Without Manage Roles, the dropped roles wait for it. An admin can drop a role again after
     // setting it during a run, so the end of the run must not clear it.
-    pub(in crate::bridge) fn dropped_wait(&mut self, dropped: &[NonZeroU64]) -> Option<Action> {
+    pub(in crate::bridge) fn keep_dropped_for_later(
+        &mut self,
+        dropped: &[NonZeroU64],
+    ) -> Option<Action> {
         let managed: Vec<NonZeroU64> = self.settings.managed_roles().collect();
         (self.role_records.run_dropped).retain(|role| !managed.contains(role));
         if dropped.is_empty() {

@@ -100,7 +100,6 @@ impl Core {
         self.role_records.given = given;
     }
 
-    // The sync of the link gives these roles.
     pub(in crate::bridge) fn join_roles_on_their_way(&mut self, link: &Link, add: &[NonZeroU64]) {
         (self.role_records.giving)
             .retain(|(member, role)| *member != link.discord || !add.contains(role));
@@ -111,7 +110,6 @@ impl Core {
         }
     }
 
-    // The save, if the given join roles changed.
     pub(super) fn save_given_join_roles(&mut self) -> Option<Action> {
         let records = &mut self.role_records;
         if records.given == records.saved_given {
@@ -154,12 +152,10 @@ impl Core {
     // The leaving roles are saved before the given join roles, so a crash in between loses none.
     fn roles_leave_ended_link(&mut self, link: &Link, leaving: &[NonZeroU64]) -> Vec<Action> {
         (self.role_records).keep_member_roles(link.discord, leaving, Some(link.uuid));
-        let mut saves = Vec::new();
-        if self.role_records.unsaved() {
-            saves.push(self.save_waiting_removals());
-        }
-        saves.extend(self.save_given_join_roles());
-        saves
+        let removals = self.save_changed_removals();
+        (removals.into_iter())
+            .chain(self.save_given_join_roles())
+            .collect()
     }
 }
 
