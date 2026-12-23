@@ -88,7 +88,9 @@ pub(super) static COMMANDS: Page = Page {
         "commands",
         Level::Admin,
         Mark::PageCommands,
-        Blocks::Settings("## Commands\nWhat members can type in guild chat and officer chat."),
+        Blocks::Settings(
+            "## Commands\nThe commands that members can use in the game and on Discord.",
+        ),
     )
 };
 

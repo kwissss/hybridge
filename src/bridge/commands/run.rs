@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use super::{Invocation, ModerationCommand, Run};
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
+use crate::bridge::setting_fields::set_on_host;
 use crate::bridge::{
     Action, Caller, CommandAnswer, CooldownOwner, Core, DiscordMessage, Level, MentionNames,
     MessageRef, Requester, Response, SlashCommand, commands, durations, in_game,
@@ -205,10 +206,11 @@ impl Core {
         if let Some(switch) = &definition.switch
             && !definition.is_on(&self.settings)
         {
-            let text = format!(
-                "{} are off. An admin can turn them on in /config.",
-                switch.key.field().title
-            );
+            let fix = match self.settings.locked(switch.key) {
+                Some(variable) => set_on_host(variable),
+                None => "An admin can turn them on in /config.".into(),
+            };
+            let text = format!("{} are off. {fix}", switch.key.field().title);
             return refusal(definition.title, text);
         }
         if commands::starts_officer_action(definition) {

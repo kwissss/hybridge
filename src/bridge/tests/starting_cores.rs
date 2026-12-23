@@ -1,31 +1,42 @@
 use super::*;
 
-// What a test core starts from: its settings, the state kept from an earlier run, or both.
+// What a test core starts from: its settings, the state kept from an earlier run, or both, and
+// the numbers that it draws.
 pub(super) trait Start {
-    fn start(self) -> (Settings, Kept);
+    fn start(self) -> (Settings, Kept, Random);
+}
+
+fn zeros() -> Random {
+    Box::new(|_| 0)
 }
 
 impl Start for Settings {
-    fn start(self) -> (Settings, Kept) {
-        (self, Kept::default())
+    fn start(self) -> (Settings, Kept, Random) {
+        (self, Kept::default(), zeros())
     }
 }
 
 impl Start for Kept {
-    fn start(self) -> (Settings, Kept) {
-        (settings(), self)
+    fn start(self) -> (Settings, Kept, Random) {
+        (settings(), self, zeros())
     }
 }
 
 impl Start for (Settings, Kept) {
-    fn start(self) -> (Settings, Kept) {
+    fn start(self) -> (Settings, Kept, Random) {
+        (self.0, self.1, zeros())
+    }
+}
+
+impl Start for (Settings, Kept, Random) {
+    fn start(self) -> (Settings, Kept, Random) {
         self
     }
 }
 
 pub(super) fn core_from(start: impl Start) -> Core {
-    let (settings, kept) = start.start();
-    Core::new(settings, kept, Box::new(|_| 0))
+    let (settings, kept, random) = start.start();
+    Core::new(settings, kept, random)
 }
 
 // The adapter's report of a login, with the bridge account's UUID.
@@ -97,10 +108,10 @@ pub(super) fn guild_info_answered(core: &mut Core, now: Instant) -> Instant {
 }
 
 // The guild info takes a second of its own after the read of the permissions.
-fn wall_clock_earlier(start: impl Start) -> (Settings, Kept) {
-    let (settings, kept) = start.start();
+fn wall_clock_earlier(start: impl Start) -> (Settings, Kept, Random) {
+    let (settings, kept, random) = start.start();
     let wall_start = settings.wall_start() - Duration::from_secs(1);
-    (settings.with_wall_start(wall_start), kept)
+    (settings.with_wall_start(wall_start), kept, random)
 }
 
 pub(super) fn settled_core() -> (Core, Instant) {
@@ -117,9 +128,9 @@ pub(super) fn connected_core() -> (Core, Instant) {
 // standing is not known. The wall clock starts a second early, so the core is ready
 // 2 seconds after the wall clock of the settings.
 pub(super) fn connected_core_with(start: impl Start) -> (Core, Instant) {
-    let (settings, kept) = start.start();
+    let (settings, kept, random) = start.start();
     let wall_start = settings.wall_start() - Duration::from_secs(1);
-    let mut core = core_from((settings.with_wall_start(wall_start), kept));
+    let mut core = core_from((settings.with_wall_start(wall_start), kept, random));
     let start = Instant::now();
     core.handle(Event::Connected(Side::Minecraft), start);
     core.handle(Event::Tick, start + Duration::from_secs(1));

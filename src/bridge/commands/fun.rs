@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::{Argument, Definition, Invocation, Kind, Level, Run, Switch};
 use crate::bridge::cards::{GREEN, RED};
 use crate::bridge::discord_text::OutsideText;
-use crate::bridge::repeated_text::{RepeatedText, cleaned};
+use crate::bridge::repeated_text::RepeatedText;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Key, Settings, in_game};
 
 // A number from 0 up to but not including the given one, each with the same chance.
@@ -190,8 +190,10 @@ fn pick(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     } else {
         typed.split_whitespace().collect()
     };
-    let options: Vec<&str> = (options.into_iter())
-        .filter(|option| !cleaned(option).is_empty())
+    let filtered = core.settings.filtered_words();
+    let mut options: Vec<RepeatedText> = (options.into_iter())
+        .map(|option| RepeatedText::new(option, &invocation.names, filtered))
+        .filter(|option| !option.is_empty())
         .collect();
     if options.len() < 2 {
         let prefix = core.settings.command_prefix();
@@ -199,14 +201,13 @@ fn pick(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
             format!(", give me two or more options, for example {prefix}pick Dungeons, Slayer.");
         return refused(core, invocation, &hint, now);
     }
-    let option = options[(core.random)(options.len() as u32) as usize];
-    let picked = RepeatedText::new(option, &invocation.names, core.settings.filtered_words());
+    let picked = options.swap_remove((core.random)(options.len() as u32) as usize);
     let line: String = std::iter::once(sentence(&picked.words))
         .filter(|words| !words.is_empty())
         .chain(picked.links)
         .map(|part| format!(" {part}"))
         .collect();
-    let rest = Rest {
+    let rest = AfterName {
         line: format!(", I pick{line}"),
         card: format!(", I pick {}", sentence(&picked.shown)),
     };
@@ -232,12 +233,12 @@ fn refused(core: &mut Core, invocation: Invocation, hint: &str, now: Instant) ->
 }
 
 // The two forms of an answer after the name of the member who asked, which starts every answer.
-struct Rest {
+struct AfterName {
     line: String,
     card: String,
 }
 
-impl From<&str> for Rest {
+impl From<&str> for AfterName {
     fn from(text: &str) -> Self {
         Self {
             line: text.into(),
@@ -249,7 +250,7 @@ impl From<&str> for Rest {
 fn answer(
     core: &mut Core,
     invocation: Invocation,
-    rest: Rest,
+    rest: AfterName,
     color: u32,
     now: Instant,
 ) -> Vec<Action> {

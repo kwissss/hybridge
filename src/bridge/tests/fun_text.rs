@@ -96,6 +96,55 @@ fn an_option_loses_the_space_after_a_colon_in_the_game() {
     }
 }
 
+// No answer in the game has these signs, but the card shows the option as typed.
+#[test]
+fn an_option_loses_the_separator_signs_in_the_game() {
+    let filtered = || settings().with_filtered_words(vec!["secret".into()]);
+    for (option, line, card) in [
+        ("Necron | Storm", "Necron Storm.", "Necron | Storm."),
+        ("Necron·Storm", "Necron Storm.", "Necron·Storm."),
+        ("|Necron|", "Necron.", "|Necron|."),
+        ("Boss:|Necron", "Boss:Necron.", "Boss:|Necron."),
+        ("Boss|: Necron", "Boss :Necron.", "Boss|: Necron."),
+        // Without the sign, each would become a filtered word or a link.
+        ("se|cret", "se cret.", "se|cret."),
+        (
+            "https:/·/evil.example",
+            "https:/ /evil.example.",
+            "https:/·/evil.example.",
+        ),
+        ("https:|//evil.example", "[link]", "https:|//evil.example."),
+        // The sign is a part of the address.
+        (
+            "https://example.com/a·b",
+            "[link]",
+            "https://example.com/a·b",
+        ),
+    ] {
+        let settings = filtered().with_link_encoder(LinkEncoder::Placeholder);
+        let (sent, shown) = picked_with_slash(settings, &format!("{option}, Slayer"));
+        assert_eq!(sent, format!("Alice, I pick {line}"), "{option}");
+        let card = card.replace('|', "\\|");
+        assert_eq!(shown, format!("Alice, I pick {card}"), "{option}");
+    }
+}
+
+#[test]
+fn an_option_of_only_separator_signs_is_no_option() {
+    for options in [
+        "|, Slayer, Dungeons",
+        "Slayer | Dungeons",
+        "·|·, Slayer, |, Dungeons",
+    ] {
+        let expected = "Alice, I pick Slayer.".to_string();
+        assert_eq!(
+            picked_with_slash(settings(), options),
+            (expected.clone(), expected),
+            "{options}"
+        );
+    }
+}
+
 #[test]
 fn an_option_with_a_mention_names_it_and_pings_nobody() {
     for (option, name) in [
@@ -208,6 +257,12 @@ fn options() -> impl Strategy<Value = String> {
             "1.2.3.4",
             "secret",
             "[LINK](x)",
+            "|",
+            "·",
+            "https:",
+            "//",
+            "se",
+            "cret",
         ])
         .prop_map(String::from),
         "[a-z ]{1,60}",
@@ -219,11 +274,21 @@ fn options() -> impl Strategy<Value = String> {
 fn assert_safe(line: &str) {
     assert!(line.starts_with("gc "), "{line}");
     assert!(line.len() <= 255, "{line}");
-    let bad = [": ", "://", "§"];
+    let bad = [": ", "http://", "https://", "§"];
     assert!(bad.iter().all(|bad| !line.contains(bad)), "{line}");
     let mut words = line.split(|c: char| !c.is_alphanumeric());
     assert!(words.all(|word| word != "secret"), "{line}");
     assert!(!line.contains(char::is_control), "{line:?}");
+    // The code of a link can hold a sign that no other part of an answer has.
+    let mut parts = line.split("[LINK](");
+    let first = parts.next().into_iter();
+    let texts = first.chain(parts.map(|part| part.split_once(')').map_or("", |(_, text)| text)));
+    let signs = ['|', '·'];
+    assert!(
+        !texts.into_iter().any(|text| text.contains(signs)),
+        "{line}"
+    );
+    assert!(!line.ends_with("I pick"), "{line}");
 }
 
 proptest! {
