@@ -383,8 +383,10 @@ impl Core {
         let Some(index) = self.offer_of(uuid) else {
             return vec![];
         };
-        let ended = self.remove_offer(index, "they joined the guild");
-        vec![ended, self.save_waitlist(now)]
+        let text = "You joined the guild, so this offer is closed.";
+        let mut actions = self.end_offer_and_edit_dm(index, text, GREEN, "they joined the guild");
+        actions.push(self.save_waitlist(now));
+        actions
     }
 
     fn expire_offers(&mut self, now: Instant) -> Vec<Action> {

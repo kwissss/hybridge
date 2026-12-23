@@ -44,6 +44,56 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
     );
 }
 
+fn offer_dm_closed_by_join() -> Action {
+    Action::EditMessage {
+        message: dm_ref(),
+        card: offer_card(
+            "You joined the guild, so this offer is closed.",
+            GREEN,
+            offer_buttons(),
+        ),
+        enabled: false,
+    }
+}
+
+#[test]
+fn a_join_closes_the_offer_dm_and_turns_off_its_buttons() {
+    let (mut core, now, dm) = core_with_offer_dm();
+    core.handle(posted(&dm, Some(dm_ref())), now);
+    let joined = core.handle(line(JOINED), now + Duration::from_secs(5));
+    let edits: Vec<_> = joined
+        .iter()
+        .filter(
+            |action| matches!(action, Action::EditMessage { message, .. } if *message == dm_ref()),
+        )
+        .collect();
+    assert_eq!(edits, [&offer_dm_closed_by_join()]);
+    for expected in [ended("they joined the guild"), saved_offers(&[9], vec![])] {
+        assert!(joined.contains(&expected), "{expected:?} in {joined:?}");
+    }
+}
+
+#[test]
+fn a_join_before_discord_named_the_offer_dm_closes_it_once_the_id_comes() {
+    let (mut core, now, dm) = core_with_offer_dm();
+    let later = now + Duration::from_secs(5);
+    let joined = core.handle(line(JOINED), later);
+    assert!(
+        joined.contains(&ended("they joined the guild")),
+        "{joined:?}"
+    );
+    assert!(
+        !joined
+            .iter()
+            .any(|action| matches!(action, Action::EditMessage { .. })),
+        "{joined:?}"
+    );
+    assert_eq!(
+        core.handle(posted(&dm, Some(dm_ref())), later),
+        [offer_dm_closed_by_join()]
+    );
+}
+
 #[test]
 fn later_moves_the_player_to_the_end_and_no_thanks_drops_them() {
     let (mut core, now) = core_with_offer();
