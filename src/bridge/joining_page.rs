@@ -47,7 +47,7 @@ impl Core {
     }
 
     fn queue(&self, panel: NonZeroU64, parts: &mut Parts) {
-        let queue = &self.waitlist.queue;
+        let queue = self.queued_members();
         let mut text = format!("### Waitlist\n{}", waiting(queue.len()));
         for offer in self.offer_lines() {
             text.push_str(&format!("\n🎟️ {offer}"));

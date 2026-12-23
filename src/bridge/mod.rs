@@ -91,7 +91,6 @@ mod mute_sync;
 mod name_changes;
 mod new_members;
 mod nicknames_page;
-mod offers;
 mod officer_action_gates;
 mod officer_actions;
 mod officer_replies;
@@ -237,7 +236,6 @@ pub use message_ref::MessageRef;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
-pub use offers::Offer;
 use panel::Panels;
 pub use panel::{CONFIG, Change};
 pub use panel_pages::config_areas;
@@ -265,7 +263,7 @@ use version_notice::VersionNotice;
 use waiting_removals::WaitingRemovalState;
 pub use waiting_removals::WaitingRemovals;
 use waitlist::Waitlist;
-pub use waitlist::WaitlistState;
+pub use waitlist::{Offer, WaitlistState};
 
 enum Caller {
     // After the player directory named the author of the chat line.
