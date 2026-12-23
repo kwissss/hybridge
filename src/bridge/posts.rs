@@ -26,8 +26,7 @@ pub(super) enum Owner {
     SignUp(NonZeroU64),
     // By the ID of the interaction that asked.
     Approval(NonZeroU64),
-    // By the member who has the offer.
-    Offer(NonZeroU64),
+    Offer,
     LoginNotice,
     GroupedNotices,
     Chat(LinePost),
@@ -107,9 +106,7 @@ impl Core {
             (Waiting::Owner(Owner::Approval(request)), message) => {
                 self.approval_posted(request, message)
             }
-            (Waiting::Owner(Owner::Offer(member)), message) => {
-                self.offer_dm_sent(member, message, now)
-            }
+            (Waiting::Owner(Owner::Offer), message) => self.offer_dm_sent(tag, message, now),
             (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
             (Waiting::Owner(Owner::GroupedNotices), message) => {
                 self.grouped_notices_posted(tag, message)

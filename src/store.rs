@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, OptionalExtension, Params, ToSql};
+use rusqlite::{Connection, Params, ToSql};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
@@ -35,6 +35,7 @@ mod motd;
 mod permissions;
 mod player_names;
 mod rank_rules;
+mod read;
 mod recommended_pressed;
 mod settings;
 mod skyblock_levels;
@@ -325,38 +326,6 @@ impl Store {
             Part::MarkArt(marks) => self.save_mark_art(marks),
             Part::HeadArt(heads) => self.save_head_art(heads),
         }
-    }
-
-    fn rows<T>(
-        &self,
-        what: &'static str,
-        sql: &str,
-        params: impl rusqlite::Params,
-        mut row: impl FnMut(&rusqlite::Row<'_>) -> rusqlite::Result<Option<T>>,
-    ) -> Result<Vec<T>, ReadError> {
-        let connection = self.connection();
-        connection
-            .prepare(sql)
-            .and_then(|mut statement| {
-                statement
-                    .query_map(params, |found| row(found))?
-                    .filter_map(Result::transpose)
-                    .collect()
-            })
-            .map_err(|err| ReadError { what, err })
-    }
-
-    // The row of a table that holds one row at most.
-    fn single<T>(
-        &self,
-        what: &'static str,
-        sql: &str,
-        row: impl FnOnce(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
-    ) -> Result<Option<T>, ReadError> {
-        self.connection()
-            .query_row(sql, [], row)
-            .optional()
-            .map_err(|err| ReadError { what, err })
     }
 
     // A failed write keeps the old state whole, because each write is one transaction.

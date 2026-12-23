@@ -421,9 +421,6 @@ impl Core {
                 linked += 1;
             }
         }
-        if linked > 0 {
-            actions.insert(0, self.save_links());
-        }
         let shows = Shows::Summary {
             linked,
             skipped: None,
