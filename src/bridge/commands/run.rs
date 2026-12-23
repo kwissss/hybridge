@@ -235,9 +235,14 @@ impl Core {
         }
         let caller = Caller::Discord(user);
         let (username, display_name) = (author.username.clone(), author.display_name.clone());
-        let chat = self
-            .chat_of(channel)
-            .filter(|_| commands::works_in_game(definition) && self.bridge_account.can_speak());
+        // A ban or a mute of the linked player keeps the command and its answer out of the game, as
+        // it keeps the member's messages out.
+        let chat = self.chat_of(channel).filter(|_| {
+            commands::works_in_game(definition)
+                && self.bridge_account.can_speak()
+                && self.ban_of(user, now).is_none()
+                && self.muted_for(user, now).is_none()
+        });
         if let Some(chat) = chat
             && !self.cooling_down(&caller, definition.name, now)
         {
