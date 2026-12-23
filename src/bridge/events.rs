@@ -56,6 +56,13 @@ pub enum Event {
     // Every Discord server that the bot is in, also one with an outage, sent before each new
     // connection.
     Servers(Vec<NonZeroU64>),
+    // Whether the gateway login has the Server Members intent, sent before each new connection.
+    MembersIntent(bool),
+    // A user joined this Discord server. Discord sends it only with the Server Members intent.
+    JoinedServer {
+        server: NonZeroU64,
+        member: NonZeroU64,
+    },
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,

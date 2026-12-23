@@ -56,6 +56,8 @@ pub(super) struct DiscordAccess {
     pub(super) left: Option<NonZeroU64>,
     // The slash commands that each server got or lost since the start.
     pub(super) commands: HashMap<NonZeroU64, Placed>,
+    // The gateway login lacks the Server Members intent, so no event tells who joins a server.
+    pub(super) joins_unseen: bool,
 }
 
 // The commands that the last call set on a server, and whether that call failed.
@@ -71,6 +73,7 @@ impl DiscordAccess {
             pinned,
             left,
             commands: HashMap::new(),
+            joins_unseen: false,
         }
     }
 

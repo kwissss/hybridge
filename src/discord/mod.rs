@@ -2,6 +2,7 @@ pub mod application;
 mod card;
 mod gateway_close;
 mod http;
+mod intents;
 pub mod members;
 pub mod panel;
 mod panel_components;
@@ -19,9 +20,11 @@ use tokio::sync::mpsc;
 use tokio::sync::mpsc::error::TrySendError;
 use tracing::{debug, error, info, warn};
 use twilight_cache_inmemory::DefaultInMemoryCache;
+use twilight_gateway::queue::InMemoryQueue;
 use twilight_gateway::{
-    Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
+    ConfigBuilder, Event as GatewayEvent, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
 };
+use twilight_http::Client;
 use twilight_model::application::interaction::modal::ModalInteractionComponent;
 use twilight_model::application::interaction::{
     Interaction as DiscordInteraction, InteractionData, InteractionType,
@@ -45,13 +48,20 @@ use slash_commands::{arguments, focused};
 
 pub async fn run_gateway(
     token: String,
+    client: Arc<Client>,
     application: Arc<Application>,
     events: mpsc::Sender<Event>,
     priority: Linked<Event>,
     instruments: Instruments,
 ) {
-    let intents = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
-    let mut shard = Shard::new(ShardId::ONE, token, intents);
+    // Both logins share the queue, which keeps Discord's pause between two of them.
+    let queue = InMemoryQueue::default();
+    let shard_with = |intents| {
+        let config = ConfigBuilder::new(token.clone(), intents).queue(queue.clone());
+        Shard::with_config(ShardId::ONE, config.build())
+    };
+    let mut intents = intents::login_intents(&client).await;
+    let mut shard = shard_with(intents);
     let cache = DefaultInMemoryCache::builder()
         .resource_types(panel::CACHED)
         .build();
@@ -65,6 +75,7 @@ pub async fn run_gateway(
         | EventTypeFlags::GUILD_CREATE
         | EventTypeFlags::GUILD_UPDATE
         | EventTypeFlags::GUILD_DELETE
+        | EventTypeFlags::MEMBER_ADD
         | EventTypeFlags::MEMBER_UPDATE
         | EventTypeFlags::CHANNEL_CREATE
         | EventTypeFlags::CHANNEL_UPDATE
@@ -75,7 +86,23 @@ pub async fn run_gateway(
         | EventTypeFlags::INTERACTION_CREATE;
     let mut own_id = None;
     let mut last_close = None;
-    while let Some(item) = shard.next_event(wanted).await {
+    loop {
+        let Some(item) = shard.next_event(wanted).await else {
+            let Some(fewer) = intents::after_close(intents, last_close.as_ref()) else {
+                break;
+            };
+            intents = fewer;
+            shard = shard_with(intents);
+            continue;
+        };
+        // The member stays out of the cache, which needs only the bot's own member.
+        if let Ok(GatewayEvent::MemberAdd(joined)) = &item {
+            let _ = priority.send(Event::JoinedServer {
+                server: joined.guild_id.into_nonzero(),
+                member: joined.user.id.into_nonzero(),
+            });
+            continue;
+        }
         if let Ok(GatewayEvent::InteractionCreate(interaction)) = &item {
             log_interaction(interaction);
         }
@@ -97,6 +124,8 @@ pub async fn run_gateway(
                 panel::forget_missing_servers(&cache, &ready);
                 let servers = ready.guilds.iter().map(|guild| guild.id.into_nonzero());
                 let _ = priority.send(Event::Servers(servers.collect()));
+                let members = intents.contains(Intents::GUILD_MEMBERS);
+                let _ = priority.send(Event::MembersIntent(members));
                 let _ = priority.send(Event::Connected(Side::Discord));
                 continue;
             }

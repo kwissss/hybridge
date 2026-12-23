@@ -137,6 +137,7 @@ mod rank_picker;
 mod rank_reach;
 mod recommended;
 mod refused_requests;
+mod rejoins;
 mod relay_counts;
 pub(crate) mod render_samples;
 mod replaced_links;

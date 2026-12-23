@@ -70,6 +70,11 @@ impl Core {
             Event::BotAccess { server, access } => self.bot_access(server, access, now),
             Event::RemovedFromServer(server) => self.removed_from_server(server),
             Event::Servers(servers) => self.servers_listed(&servers),
+            Event::MembersIntent(intent) => {
+                self.discord_access.joins_unseen = !intent;
+                vec![]
+            }
+            Event::JoinedServer { server, member } => self.joined_server(server, member),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey if self.settings.lookups() => {
                 let outcomes = self.lookups.check_key();
