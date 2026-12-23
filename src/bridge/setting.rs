@@ -101,7 +101,6 @@ settings! {
             "Commands in the game",
             "Answers commands in guild and officer chat. Link codes always work.",
         );
-    // The commands that soopy.dev answers.
     SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
         "soopy.enabled", "Soopy commands", Messages, None,
         on_button(

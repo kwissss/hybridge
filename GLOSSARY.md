@@ -525,7 +525,7 @@ A command that answers with data from the Hypixel API, such as a player's SkyBlo
 _Avoid_: Stats command, API command
 
 **Soopy command**:
-A SkyBlock command that soopy.dev, a service of someone else, answers. It has a prefix of its own, and it is off until an admin turns it on. In the code, `Fetch::Soopy` carries it.
+A SkyBlock command that soopy.dev, a service of someone else, answers. In the code, `Fetch::Soopy` carries it.
 _Avoid_: External command, Soopy lookup
 
 **Profile**:

@@ -21,7 +21,6 @@ pub(super) struct Line {
     command: Option<Typed>,
 }
 
-// The command that a chat line is.
 pub(super) enum Typed {
     Command(&'static Definition, Vec<String>),
     // For soopy.dev, the name and the arguments.
