@@ -52,9 +52,6 @@ impl Action {
 pub struct RoleSync {
     // The Discord members whom Discord refused to rename, until a restart.
     pub(super) refused: Vec<NonZeroU64>,
-    // The roles that Discord refused to give to a member or to take from them, by member and
-    // role, until a change that can end the refusal, or a restart.
-    pub(super) refused_roles: Vec<(NonZeroU64, NonZeroU64)>,
     // The linked members whose rename waits for the bot's access.
     held_renames: Vec<NonZeroU64>,
     pub(super) run: Option<SyncRun>,
@@ -264,7 +261,7 @@ impl Core {
         self.role_sync.refused.clear();
     }
 
-    // The records of the roles and the refusals belong to the bridge's old server.
+    // The records of the roles and the refused renames belong to the bridge's old server.
     pub(super) fn forget_server_roles(&mut self) -> Vec<Action> {
         self.role_sync = RoleSync::default();
         self.forget_role_records()

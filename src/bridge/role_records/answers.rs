@@ -6,13 +6,14 @@ use crate::bridge::{Action, Core, PlayerUuid, RoleResult, SyncOutcome};
 
 // What a role sync changed counts here, once Discord answered it.
 impl Core {
-    // `in_summary` tells whether the running sync run counts this answer.
+    // The saves, and the roles that Discord refused to take. `in_summary` tells whether the
+    // running sync run counts this answer.
     pub(in crate::bridge) fn roles_answered(
         &mut self,
         member: NonZeroU64,
         outcome: &SyncOutcome,
         in_summary: bool,
-    ) -> Vec<Action> {
+    ) -> (Vec<Action>, Vec<NonZeroU64>) {
         let mut actions = Vec::new();
         let sent = self.role_queue.answered(member);
         let (given, taken) = match outcome {
@@ -38,7 +39,8 @@ impl Core {
         if self.role_records.unsaved() {
             actions.push(self.save_waiting_removals());
         }
-        actions
+        let not_taken = self.keep_role_refusals(member, outcome, in_summary);
+        (actions, not_taken)
     }
 
     fn leaving_roles_answered(

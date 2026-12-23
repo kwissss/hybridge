@@ -5,6 +5,7 @@ use super::{Action, Core, Part, PlayerUuid};
 mod answers;
 mod given_join_roles;
 mod leaving_roles;
+mod refusals;
 
 // The leaving roles: the roles that the bridge must still take from members, kept until Discord
 // confirms that they are gone, they are deleted, a link gives them again, or the member is not on
@@ -42,6 +43,9 @@ pub(super) struct RoleRecords {
     failed: Vec<(NonZeroU64, NonZeroU64)>,
     // The removals that this event made, which the role sync queue does not know yet.
     unqueued: Vec<(NonZeroU64, NonZeroU64)>,
+    // The roles that Discord refused to give to a member or to take from them, by member and
+    // role, until a change that can end the refusal, or a restart.
+    refused: Vec<(NonZeroU64, NonZeroU64)>,
 }
 
 impl RoleRecords {
@@ -54,6 +58,7 @@ impl RoleRecords {
             leaving,
             failed: Vec::new(),
             unqueued: Vec::new(),
+            refused: Vec::new(),
         }
     }
 }

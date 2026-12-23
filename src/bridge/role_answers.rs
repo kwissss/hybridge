@@ -13,7 +13,7 @@ impl Core {
     ) -> Vec<Action> {
         // The summary of the run names the refused roles.
         let in_summary = in_run && self.run_counts(member);
-        let mut actions = self.roles_answered(member, outcome, in_summary);
+        let (mut actions, not_taken) = self.roles_answered(member, outcome, in_summary);
         if let SyncOutcome::Answered {
             nickname: NicknameResult::Refused,
             ..
@@ -21,7 +21,6 @@ impl Core {
         {
             self.nickname_refused(member);
         }
-        let not_taken = self.keep_role_refusals(member, outcome, in_summary);
         if !not_taken.is_empty() && !in_summary {
             actions.push(role_not_taken(member, &not_taken));
         }
@@ -29,34 +28,6 @@ impl Core {
             actions.extend(self.member_synced(member, outcome));
         }
         actions
-    }
-
-    // The roles that Discord refused to take. One that the member should have again needs no hand,
-    // so it is none of them, and a later removal asks Discord again. In a run, the summary decides
-    // that at its end.
-    fn keep_role_refusals(
-        &mut self,
-        member: NonZeroU64,
-        outcome: &SyncOutcome,
-        in_summary: bool,
-    ) -> Vec<NonZeroU64> {
-        let SyncOutcome::Answered { given, taken, .. } = outcome else {
-            return Vec::new();
-        };
-        let not_given = roles_with(RoleResult::Refused, given);
-        let mut not_taken = roles_with(RoleResult::Refused, taken);
-        not_taken.retain(|&role| in_summary || !self.should_have(member, role));
-        for role in not_given.into_iter().chain(not_taken.iter().copied()) {
-            if !self.role_sync.refused_roles.contains(&(member, role)) {
-                self.role_sync.refused_roles.push((member, role));
-            }
-        }
-        not_taken
-    }
-
-    pub(super) fn should_have(&self, member: NonZeroU64, role: NonZeroU64) -> bool {
-        (self.links.of_discord(member))
-            .is_some_and(|link| self.link_gives(link, role) == Some(true))
     }
 }
 

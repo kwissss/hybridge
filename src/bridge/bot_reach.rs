@@ -118,28 +118,7 @@ impl Core {
             settings: &self.settings,
             bot: self.access().bot(),
             refused: &self.role_sync.refused,
-            refused_roles: &self.role_sync.refused_roles,
-        }
-    }
-
-    // A refused role goes again only after a change that can end the refusal: of the bot's
-    // permissions, of its highest role, or of the position of that role. The access also comes
-    // before each slash command and press, without a change.
-    pub(super) fn forget_ended_role_refusals(&mut self, before: Option<&BotAccess>) {
-        let mut refused = std::mem::take(&mut self.role_sync.refused_roles);
-        if let (Some(before), Some(now)) = (before, self.access().bot()) {
-            let bot = |access: &BotAccess| {
-                (
-                    access.manage_roles,
-                    access.manage_nicknames,
-                    access.top_role,
-                )
-            };
-            refused.retain(|(_, role)| {
-                bot(before) == bot(now)
-                    && before.role_positions.get(role) == now.role_positions.get(role)
-            });
-            self.role_sync.refused_roles = refused;
+            refused_roles: self.role_records.refused_roles(),
         }
     }
 

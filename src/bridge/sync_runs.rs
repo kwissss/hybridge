@@ -150,8 +150,7 @@ impl Core {
         Some(self.summary_entry(run))
     }
 
-    // The summary leaves out a refused removal of a role that the member should have again. No
-    // notice names it then, so its record goes too, and a later removal asks Discord again.
+    // The summary leaves out a refused removal of a role that the member should have again.
     fn forget_undone_removals(&mut self) {
         let Some(mut run) = self.role_sync.run.take() else {
             return;
@@ -161,12 +160,7 @@ impl Core {
             let Failure::Roles { not_taken, .. } = failure else {
                 return true;
             };
-            let undone: Vec<NonZeroU64> = (not_taken.iter().copied())
-                .filter(|&role| self.should_have(*member, role))
-                .collect();
-            not_taken.retain(|role| !undone.contains(role));
-            (self.role_sync.refused_roles)
-                .retain(|(of, role)| of != member || !undone.contains(role));
+            self.forget_undone_refusals(*member, not_taken);
             matches!(failure, Failure::Roles { failed: true, .. })
                 || failure.refused().next().is_some()
         });
