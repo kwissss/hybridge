@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 
+use super::accounts::forcelink;
 use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_of, panel_press, rows, text};
 use super::panel_redraws::other;
+use super::role_queue::role_jobs;
 use super::*;
 
 const EXEMPT: u64 = 38;
@@ -321,4 +323,83 @@ fn a_rename_of_many_members_ends_when_the_bot_loses_manage_nicknames() {
     core.handle(without, now);
     let alex = super::renamed(id(8), true, NicknameResult::Done);
     assert_eq!(renamed(&core.handle(alex, now)), Vec::<u64>::new());
+}
+
+// Discord adds a role above the bot's to a member after the preview read their roles.
+#[test]
+fn a_member_who_keeps_their_nickname_leaves_the_total_of_the_renames() {
+    let (mut core, now) = nickname_core();
+    turn_on(&mut core, now);
+    let read = NicknameRead::Members(vec![
+        named(7, "steve_the_builder", &[]),
+        named(8, "alex_the_miner", &[]),
+    ]);
+    core.handle(Event::Nicknames(read), now);
+    core.handle(panel_press("nicknames:rename", &[], "b2"), now);
+    let kept = super::renamed(id(8), true, NicknameResult::Kept);
+    let actions = core.handle(kept, now + Duration::from_secs(3));
+    let shown = text(edit_of(&actions));
+    assert!(shown.contains("Renaming members… 0 of 1 done."), "{shown}");
+}
+
+// The role was dropped while nobody was linked, so no sync run took it yet. The rename starts a
+// role sync that takes it, and replaces that run at once.
+#[test]
+fn a_role_that_a_rename_run_does_not_take_still_leaves_at_the_next_sync() {
+    const DROPPED: u64 = 31;
+    let dropped = WaitingRemovals {
+        dropped: vec![id(DROPPED)],
+        members: Vec::new(),
+    };
+    let (settings, kept) = six_links();
+    let kept = Kept {
+        links: Vec::new(),
+        waiting_role_removals: dropped,
+        ..kept
+    };
+    let (mut core, now) = connected_core_with((settings, kept));
+    core.handle(
+        bot_access(BotAccess {
+            manage_roles: true,
+            manage_nicknames: true,
+            top_role: 20,
+            role_positions: HashMap::from([(id(DROPPED), 5)]),
+            ..BotAccess::default()
+        }),
+        now,
+    );
+    core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now);
+    core.handle(forcelink(3, &[ADMIN_ROLE], "8", "Alex"), now);
+    open(&mut core, now);
+    core.handle(panel_press("area:nicknames", &[], "b0"), now);
+    turn_on(&mut core, now);
+    let read = NicknameRead::Members(vec![
+        named(7, "steve_the_builder", &[]),
+        named(8, "alex_the_miner", &[]),
+    ]);
+    core.handle(Event::Nicknames(read), now);
+    let losing = |jobs: &[Action]| -> Vec<u64> {
+        (jobs.iter())
+            .filter_map(|job| match job {
+                Action::SyncRoles { member, remove, .. } => {
+                    remove.contains(&id(DROPPED)).then_some(member.get())
+                }
+                _ => None,
+            })
+            .collect()
+    };
+    let started = role_jobs(core.handle(panel_press("nicknames:rename", &[], "b2"), now));
+    assert_eq!(losing(&started), [7]);
+    for (answered, renamed) in [(7, 8), (8, 7)] {
+        let done = super::renamed(id(answered), true, NicknameResult::Done);
+        let next = role_jobs(core.handle(done, now));
+        assert!(
+            matches!(&next[..], [Action::SyncRoles { member, .. }] if member.get() == renamed),
+            "{next:?}"
+        );
+        assert_eq!(losing(&next), [0; 0]);
+    }
+    core.handle(super::renamed(id(7), true, NicknameResult::Done), now);
+    let listed = role_jobs(super::roles::read_members(&mut core, now));
+    assert_eq!(losing(&listed), [7, 8]);
 }

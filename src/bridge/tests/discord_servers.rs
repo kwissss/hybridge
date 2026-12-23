@@ -1,4 +1,5 @@
 use super::panel::{member_press, panel_of, panel_press, rows, text, values};
+use super::role_queue::waiting_removals;
 use super::setting_entries::audits;
 use super::*;
 
@@ -378,6 +379,29 @@ fn moving_to_another_server_asks_first_and_forgets_the_server() {
         pins(&next),
         [&Action::Save(Part::BridgeServer(Some(OTHER_SERVER)))]
     );
+}
+
+// The roles that must still leave belong to the server that the bridge leaves.
+#[test]
+fn moving_to_another_server_clears_the_waiting_role_removals() {
+    let role = |id| NonZeroU64::new(id).unwrap();
+    let (settings, kept) = pinned();
+    let kept = Kept {
+        waiting_role_removals: WaitingRemovals {
+            dropped: vec![role(33)],
+            members: vec![(role(7), vec![role(34)], None)],
+        },
+        ..kept
+    };
+    let (mut core, now) = ready_core_with((settings, kept));
+    core.handle(
+        member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    core.handle(panel_press("area:bridge_topic", &[], "b1"), now);
+    core.handle(panel_press("move:server", &[], "b2"), now);
+    let moved = core.handle(panel_press("confirm_move:server", &[], "b3"), now);
+    assert_eq!(waiting_removals(moved), [WaitingRemovals::default()]);
 }
 
 // The variable's server wins over the kept one, which then stays as it is.
