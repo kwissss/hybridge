@@ -1,6 +1,6 @@
 # Commands
 
-Each command is a slash command on Discord. A command without a `/` in the table also works with the prefix `!`, in the game and in the bridge channels, for example `!online`. `invite` takes the prefix too, but only in the bridge channels. Dots or other signs at the end, as in `!skills PolarBlunk ....`, are left out, because Hypixel refuses a message that repeats the last one. Soopy commands do the same.
+Each command is a slash command on Discord. A command without a `/` in the table also works with the prefix `!`, in the game and in the bridge channels, for example `!online`. `invite` takes the prefix too, but only in the bridge channels. Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same.
 
 | Command                                                                             | What it does                                                                                                                            |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |

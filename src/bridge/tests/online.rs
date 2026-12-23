@@ -9,7 +9,7 @@ fn online_slash(rank: &str, count: &str) -> Event {
 }
 
 // The captured list, with a second rank and member added.
-fn feed(core: &mut Core, now: Instant) -> Vec<Action> {
+pub(super) fn feed(core: &mut Core, now: Instant) -> Vec<Action> {
     let mut lines: Vec<&str> = ONLINE_LIST[..5].to_vec();
     lines.extend([
         "",
@@ -50,7 +50,7 @@ fn online_filters_by_rank_and_counts() {
         ("Officer", "true", "1 with the rank Officer online."),
     ];
     for (rank, count, description) in cases {
-        let (mut core, now) = settled_core();
+        let (mut core, now) = starting_cores::ranked_core_with(settings());
         core.handle(online_slash(rank, count), now);
         let actions = feed(&mut core, now + Duration::from_secs(1));
         assert_eq!(
@@ -220,7 +220,7 @@ fn the_game_gets_the_online_count_and_where_the_list_went() {
         ("Member", "", "Nobody with the rank Member is online."),
     ];
     for (rank, count, expected) in cases {
-        let (mut core, now) = settled_core();
+        let (mut core, now) = starting_cores::ranked_core_with(settings());
         let mut event = online_slash(rank, count);
         if let Event::SlashCommand(slash) = &mut event {
             slash.channel = GUILD_CHANNEL;
@@ -260,7 +260,7 @@ fn the_prefix_from_a_bridge_channel_gets_the_list_card_as_a_reply() {
         ),
     ];
     for (content, expected, card) in cases {
-        let (mut core, now) = settled_core();
+        let (mut core, now) = starting_cores::ranked_core_with(settings());
         let actions = core.handle(discord("Alice", content), now);
         let mut actions = echoed(&mut core, actions, now);
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));

@@ -219,25 +219,15 @@ fn skills_above_50_need_the_players_cap_unlocks() {
 }
 
 #[test]
-fn an_unknown_skill_class_or_slayer_gets_the_list_of_names() {
-    let cases = [
-        (
-            "!skills PolarBlunk farmingg",
-            "That is not a skill. Name one of Farming, Mining, Combat, Foraging, Fishing, \
-             Enchanting, Alchemy, Carpentry, Taming and Hunting.",
-        ),
-        (
-            "!catacombs PolarBlunk wizard",
-            "That is not a class. Name one of Healer, Mage, Berserk, Archer and Tank.",
-        ),
-        (
-            "!slayer PolarBlunk revenant",
-            "That is not a slayer. Name one of Zombie, Spider, Wolf, Enderman, Blaze and Vampire.",
-        ),
-    ];
-    for (command, expected) in cases {
-        let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);
-        assert_eq!(answer, expected, "{command}");
+fn an_unknown_skill_class_or_slayer_gets_the_whole_answer() {
+    for (whole, unknown) in [
+        ("!skills PolarBlunk", "farmingg"),
+        ("!catacombs PolarBlunk", "wizard"),
+        ("!slayer PolarBlunk", "revenant"),
+    ] {
+        let expected = game_answer(whole, HYPIXEL_MEMBER_PROFILES);
+        let answer = game_answer(&format!("{whole} {unknown}"), HYPIXEL_MEMBER_PROFILES);
+        assert_eq!(answer, expected, "{whole} {unknown}");
     }
 }
 

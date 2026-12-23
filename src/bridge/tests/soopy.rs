@@ -228,7 +228,7 @@ fn only_a_short_first_line_of_a_message_goes_to_soopy() {
             "-nw Refraction\r\nsee you".into(),
             vec!["Steve: nw Refraction"],
         ),
-        (format!("-nw {long}"), vec![]),
+        (format!("-guild {long}"), vec![]),
     ] {
         let (mut core, now) = soopy_core();
         let actions = core.handle(discord("Alice", &text), now);

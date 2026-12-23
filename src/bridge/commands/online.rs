@@ -231,11 +231,17 @@ impl Core {
             self.shown_guild.name_shown(name.clone());
         }
         let mut actions = Vec::new();
-        for (requester, options) in requesters {
+        for (requester, mut options) in requesters {
             if !whole {
                 actions.extend(self.fail_online(requester, NO_ANSWER, now));
                 continue;
             }
+            // Players put any characters after a command that they send again, so a word that is no
+            // rank of the guild counts as none.
+            options.rank = (options.rank).filter(|rank| {
+                self.guild_ranks().ranks().contains(rank)
+                    || list.groups.iter().any(|(listed, _)| listed == rank)
+            });
             let card = online_card(&list, &options, |name| {
                 self.link_of_player(name).map(|link| link.discord)
             });
