@@ -111,6 +111,10 @@ impl Requester {
         Self::slash(interaction, None)
     }
 
+    pub(super) fn is_slash(&self) -> bool {
+        matches!(self.0, Origin::Slash { .. })
+    }
+
     // The answer comes later, so a slash command gets a deferred response now, which the answer
     // then edits. Only the member sees a private one.
     pub(super) fn waits(self, private: bool) -> (Option<Action>, Requester) {

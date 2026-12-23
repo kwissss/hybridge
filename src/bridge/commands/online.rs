@@ -237,9 +237,10 @@ impl Core {
                 continue;
             }
             // Players put any characters after a command that they send again, so a word that is no
-            // rank of the guild counts as none.
+            // rank of the guild counts as none. A slash command has a field for the rank.
             options.rank = (options.rank).filter(|rank| {
-                !self.guild_ranks().lacks(rank)
+                requester.is_slash()
+                    || !self.guild_ranks().lacks(rank)
                     || list.groups.iter().any(|(listed, _)| listed == rank)
             });
             let card = online_card(&list, &options, |name| {

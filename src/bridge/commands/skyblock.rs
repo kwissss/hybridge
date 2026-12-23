@@ -187,30 +187,48 @@ const SLAYERS: [Slayer; 6] = [
     },
 ];
 
-// The second argument names one entry. An unknown word counts as none, because players put any
-// characters after a command that they send again.
+// The second argument names one entry. Players put any characters after a command that they send
+// again, so there an unknown word counts as none. A slash command has a field for the argument, so
+// its unknown name gets an answer that lists the names.
 fn pick<'a, T>(
     invocation: &Invocation,
     entries: &'a [T],
     name: fn(&T) -> &'static str,
-) -> Option<&'a T> {
-    let wanted = invocation.arguments.get(1)?;
-    (entries.iter()).find(|entry| name(entry).eq_ignore_ascii_case(wanted))
+) -> Result<Option<&'a T>, String> {
+    let Some(wanted) = invocation.arguments.get(1).filter(|text| !text.is_empty()) else {
+        return Ok(None);
+    };
+    let entry = (entries.iter()).find(|entry| name(entry).eq_ignore_ascii_case(wanted));
+    if entry.is_some() || !invocation.requester.is_slash() {
+        return Ok(entry);
+    }
+    let names: Vec<String> = entries.iter().map(|e| name(e).to_string()).collect();
+    Err(format!(
+        "That is not a {}. Name one of {}.",
+        invocation.definition.arguments[1].name,
+        and_list(&names)
+    ))
 }
 
 fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let skill = pick(&invocation, &SKILL_LIST, |s| s.name);
-    core.start_lookup(Lookup::Skills(skill), invocation, now)
+    match pick(&invocation, &SKILL_LIST, |s| s.name) {
+        Ok(skill) => core.start_lookup(Lookup::Skills(skill), invocation, now),
+        Err(text) => core.lookup_failure(&SKILLS, invocation.requester, text, now),
+    }
 }
 
 fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let class = pick(&invocation, &CLASSES, |c| *c);
-    core.start_lookup(Lookup::Catacombs(class.copied()), invocation, now)
+    match pick(&invocation, &CLASSES, |c| *c) {
+        Ok(class) => core.start_lookup(Lookup::Catacombs(class.copied()), invocation, now),
+        Err(text) => core.lookup_failure(&CATACOMBS, invocation.requester, text, now),
+    }
 }
 
 fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let slayer = pick(&invocation, &SLAYERS, |s| s.name);
-    core.start_lookup(Lookup::Slayer(slayer), invocation, now)
+    match pick(&invocation, &SLAYERS, |s| s.name) {
+        Ok(slayer) => core.start_lookup(Lookup::Slayer(slayer), invocation, now),
+        Err(text) => core.lookup_failure(&SLAYER, invocation.requester, text, now),
+    }
 }
 
 fn and_list(items: &[String]) -> String {
