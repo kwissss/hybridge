@@ -6,6 +6,7 @@ use twilight_model::application::interaction::Interaction as DiscordInteraction;
 use twilight_model::gateway::payload::incoming::{GuildCreate, Ready};
 use twilight_model::id::Id;
 
+use super::slash_commands::commands;
 use super::{panel, press, slash_command};
 use crate::bridge::{DiscordUser, Event, Interaction, MessageRef, Press, PressKind, SlashCommand};
 
@@ -356,4 +357,19 @@ fn a_press_sends_the_access_only_of_a_server_that_the_cache_holds_in_full() {
     assert_eq!(channels_at_a_press(&cache), None, "not listed");
     cache.update(&server_created(SERVER));
     assert_eq!(channels_at_a_press(&cache), known, "joined after Ready");
+}
+
+#[test]
+fn discord_gets_the_raw_command_only_while_raw_commands_are_on() {
+    let raw = |on: bool| {
+        commands(on)
+            .into_iter()
+            .find(|command| command.name == "raw")
+    };
+    assert_eq!(raw(false), None);
+    let command = raw(true).expect("the raw command");
+    let options: Vec<_> = (command.options.iter())
+        .map(|option| (option.name.as_str(), option.required, option.max_length))
+        .collect();
+    assert_eq!(options, [("line", Some(true), Some(255))]);
 }

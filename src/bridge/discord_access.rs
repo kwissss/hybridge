@@ -229,6 +229,7 @@ impl Core {
             .filter(|_| !self.another_server_can_take_over());
         let mut servers: Vec<_> = self.discord_access.servers.keys().copied().collect();
         servers.sort();
+        let raw = self.settings.raw_commands();
         let commands = &mut self.discord_access.commands;
         servers
             .into_iter()
@@ -247,7 +248,11 @@ impl Core {
                         failed: false,
                     },
                 );
-                Some(Action::SetCommands { server, shown })
+                Some(Action::SetCommands {
+                    server,
+                    shown,
+                    raw: shown && raw,
+                })
             })
             .collect()
     }

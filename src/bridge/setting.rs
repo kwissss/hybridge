@@ -302,6 +302,7 @@ impl Settings {
         wall_start: SystemTime,
         server: Option<NonZeroU64>,
         backups: u32,
+        raw_commands: bool,
         values: &[(Key, SettingValue, Source)],
     ) -> Self {
         let mut settings = Settings {
@@ -309,6 +310,7 @@ impl Settings {
             wall_start,
             server,
             backups,
+            raw_commands,
             ..Settings::default()
         };
         for (key, value, source) in values {
@@ -332,6 +334,10 @@ impl Settings {
 
     pub(super) fn backups(&self) -> u32 {
         self.backups
+    }
+
+    pub(super) fn raw_commands(&self) -> bool {
+        self.raw_commands
     }
 
     pub(super) fn version(&self) -> &'static str {
@@ -377,6 +383,11 @@ impl Settings {
 
     pub(super) fn with_backups(mut self, backups: u32) -> Self {
         self.backups = backups;
+        self
+    }
+
+    pub(super) fn with_raw_commands(mut self, raw_commands: bool) -> Self {
+        self.raw_commands = raw_commands;
         self
     }
 

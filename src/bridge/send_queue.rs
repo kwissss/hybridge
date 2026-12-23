@@ -81,6 +81,7 @@ struct InFlight {
 }
 
 pub(super) struct Sent {
+    id: LineId,
     pub(super) kind: &'static str,
     pub(super) line: GameLine,
     // An online line on its first try, whose text the core sets now. A second try keeps it.
@@ -141,6 +142,22 @@ impl SendQueue {
 
     pub(super) fn push(&mut self, kind: &'static str, line: GameLine) -> LineId {
         let line = self.line(kind, Sort::Other, line);
+        self.push_back(line)
+    }
+
+    // Hypixel answers a raw line of guild chat or officer chat as it answers each other one.
+    pub(super) fn push_raw(&mut self, line: GameLine) -> LineId {
+        let text = line.sent();
+        let first = text.split(' ').next().unwrap_or_default();
+        let sort = if [Chat::Guild, Chat::Officer]
+            .map(Chat::chat_prefix)
+            .contains(&first)
+        {
+            Sort::Chat
+        } else {
+            Sort::Other
+        };
+        let line = self.line("raw", sort, line);
         self.push_back(line)
     }
 
@@ -273,6 +290,7 @@ impl SendQueue {
         // Hypixel shows only a chat line back. The runner waits for the answer of a guild command.
         let answer_due = matches!(line.sort, Sort::Chat | Sort::Probe).then_some(now + ANSWER_WAIT);
         let sent = Sent {
+            id: line.id,
             kind: line.kind,
             line: line.text.clone(),
             new_probe: line.sort == Sort::Probe && !line.retried,
@@ -489,7 +507,10 @@ impl Core {
             (sent.line, version_save) = self.online_line_sent();
             self.send_queue.set_text_in_flight(sent.line.clone());
         }
-        self.runner.sent(&sent.line, sent.written, now);
+        // The runner knows its line by the text, which a raw line can share.
+        if !self.raw_lines.sent(sent.id, now) {
+            self.runner.sent(&sent.line, sent.written, now);
+        }
         self.trace.sent = Some(SentLine {
             kind: sent.kind,
             // Only when an earlier event queued the line.

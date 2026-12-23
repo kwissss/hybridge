@@ -15,6 +15,7 @@ impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         match event {
             Event::ChatLine(ChatText { text, colors }) => {
+                self.raw_lines.came(&text);
                 let line = ClassifiedLine::new(&text, &colors);
                 self.trace.received = Some(line_kind(line.as_ref()));
                 let Some(line) = line else {
@@ -103,6 +104,7 @@ impl Core {
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
                 actions.extend(self.in_flight_stopped(now));
+                actions.extend(self.raw_lines_stopped(now));
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error));
                 if self.connections.ready() {

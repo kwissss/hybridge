@@ -108,6 +108,11 @@ async fn main() -> ExitCode {
             "no guild channel is set, so nothing is relayed. Run /config in Discord to finish the setup"
         );
     }
+    if config.raw_commands.value {
+        warn!(
+            "raw commands are on, so each admin has full control of the bridge account with /raw. Turn them off outside a test install"
+        );
+    }
 
     let readiness = Arc::new(AtomicBool::new(false));
     let heartbeat = Arc::new(Heartbeat::new(Instant::now()));
@@ -148,6 +153,7 @@ async fn main() -> ExitCode {
         wall_start,
         config.discord.server.value,
         config.backups.value,
+        config.raw_commands.value,
         &config.settings,
     );
     let core = Core::new(settings, kept);
