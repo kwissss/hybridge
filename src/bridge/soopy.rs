@@ -65,6 +65,9 @@ const COMMANDS: [(&str, &[&str]); 50] = [
     ("timesinceapiupdated", &[]),
 ];
 
+// A longer line is chat that happens to start with a command, and chat must not go to soopy.dev.
+const LONGEST_COMMAND: usize = 100;
+
 #[derive(Default)]
 pub(super) struct Soopy {
     asked: Vec<(Fetch, Requester)>,
@@ -76,7 +79,8 @@ impl Core {
         if !self.settings.soopy_commands() {
             return None;
         }
-        let mut words = text
+        let line = text.lines().next()?;
+        let mut words = line
             .strip_prefix(self.settings.soopy_prefix())?
             .split(char::is_whitespace);
         let typed = words.next()?;
@@ -86,7 +90,8 @@ impl Core {
                 .any(|known| known.eq_ignore_ascii_case(typed))
         })?;
         let words = std::iter::once(*name).chain(words.filter(|word| !word.is_empty()));
-        Some(words.collect::<Vec<_>>().join(" "))
+        let command = words.collect::<Vec<_>>().join(" ");
+        (command.chars().count() <= LONGEST_COMMAND).then_some(command)
     }
 
     // A refused command gets no reply, so it cannot flood guild chat.

@@ -1,9 +1,9 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use twilight_http::Client;
+use twilight_http::{Client, Response};
 use twilight_model::guild::Member;
-use twilight_model::oauth::ApplicationFlags;
+use twilight_model::oauth::{Application, ApplicationFlags};
 
 use super::avatar;
 use super::http::send;
@@ -96,8 +96,13 @@ impl MemberFinder {
 }
 
 pub(super) async fn application_flags(client: &Client) -> Result<ApplicationFlags, CallError> {
-    let response = send(client, client.current_user_application()).await?;
-    let flags = response.model().await?.flags;
+    flags_of(send(client, client.current_user_application()).await?).await
+}
+
+pub(super) async fn flags_of(
+    application: Response<Application>,
+) -> Result<ApplicationFlags, CallError> {
+    let flags = application.model().await?.flags;
     flags.ok_or_else(|| "Discord sent no flags".into())
 }
 

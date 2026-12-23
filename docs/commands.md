@@ -31,7 +31,7 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. On Discord, a member must first link their Minecraft account. `/help` lists them while they are on.
 
-For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks and the text of the command, which can name another player. Nothing goes there while the setting is off.
+For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks and the text of the command, which can name another player. Only the first line of a message counts, and a command longer than 100 characters is only chat. Nothing goes there while the setting is off.
 
 ## Raw commands
 

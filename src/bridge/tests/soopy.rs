@@ -220,6 +220,23 @@ fn a_member_on_discord_asks_as_the_linked_player() {
 }
 
 #[test]
+fn only_a_short_first_line_of_a_message_goes_to_soopy() {
+    let long = "word ".repeat(30);
+    for (text, expected) in [
+        ("-nw\nsee you all later".to_string(), vec!["Steve: nw"]),
+        (
+            "-nw Refraction\r\nsee you".into(),
+            vec!["Steve: nw Refraction"],
+        ),
+        (format!("-nw {long}"), vec![]),
+    ] {
+        let (mut core, now) = soopy_core();
+        let actions = core.handle(discord("Alice", &text), now);
+        assert_eq!(asked(&actions), expected, "{text:?}");
+    }
+}
+
+#[test]
 fn a_member_without_a_link_is_told_to_link() {
     let (mut core, now) = settled_core_with(soopy_on());
     let actions = core.handle(discord("Alice", "-nw Refraction"), now);
