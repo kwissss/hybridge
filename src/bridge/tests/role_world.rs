@@ -121,15 +121,15 @@ impl World {
                 self.set("verified_role", id.as_slice());
             }
             Step::GuildRoles(ids) => {
+                self.roles.guild = ids.clone();
                 self.set("guild_member_roles", &ids);
-                self.roles.guild = ids;
             }
             Step::JoinRoles(ids) => {
-                self.set("join_roles", &ids);
-                let old = std::mem::replace(&mut self.roles.join, ids);
+                let old = std::mem::replace(&mut self.roles.join, ids.clone());
                 let join = &self.roles.join;
                 (self.former_join).extend(old.iter().filter(|id| !join.contains(id)));
                 self.ever_join.extend(join);
+                self.set("join_roles", &ids);
             }
             Step::Stop => {
                 self.stopped = true;
@@ -169,6 +169,7 @@ impl World {
 
     fn take(&mut self, actions: Vec<Action>) {
         for action in actions {
+            self.forget_undone();
             match &action {
                 Action::Save(Part::Links(links)) => self.saved.links = links.clone(),
                 Action::Save(Part::GivenJoinRoles(given)) => self.saved.given = given.clone(),
@@ -198,6 +199,17 @@ impl World {
                 }
                 _ => {}
             }
+        }
+    }
+
+    // No text names a refused removal once the member should have the role again, so it can go again.
+    fn forget_undone(&mut self) {
+        let undone: Vec<(u64, u64)> = (self.unnamed.iter().copied())
+            .filter(|(member, id)| self.wanted(*member).contains(id))
+            .collect();
+        for refusal in undone {
+            self.unnamed.remove(&refusal);
+            self.refused.remove(&refusal);
         }
     }
 
@@ -294,6 +306,7 @@ impl World {
                 }
             }
         }
+        self.forget_undone();
         self.handle(role_answer(&job, result));
         self.handle(Event::RoleJobDone);
     }

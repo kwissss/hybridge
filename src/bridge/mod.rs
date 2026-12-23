@@ -57,7 +57,6 @@ mod in_game;
 mod inactivity;
 mod invites;
 mod join_cards;
-mod join_roles;
 mod joining;
 mod joining_page;
 mod kept;
@@ -91,7 +90,6 @@ mod mute_sync;
 mod name_changes;
 mod new_members;
 mod nicknames_page;
-mod offers;
 mod officer_action_gates;
 mod officer_actions;
 mod officer_replies;
@@ -114,6 +112,7 @@ mod rejections;
 mod requester;
 mod role_answers;
 mod role_queue;
+mod role_records;
 mod role_sync_pages;
 mod roles;
 mod routes;
@@ -145,7 +144,6 @@ mod topic_pages;
 mod trace_note;
 mod unhandled;
 mod version_notice;
-mod waiting_removals;
 mod waitlist;
 mod within_access;
 mod writes;
@@ -237,7 +235,6 @@ pub use message_ref::MessageRef;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
-pub use offers::Offer;
 use panel::Panels;
 pub use panel::{CONFIG, Change};
 pub use panel_pages::config_areas;
@@ -252,6 +249,8 @@ use rejections::Rejection;
 use requester::{CommandAnswer, Requester};
 pub use role_queue::ROLE_QUEUE;
 use role_queue::RoleQueue;
+use role_records::RoleRecords;
+pub use role_records::WaitingRemovals;
 use roles::RoleSync;
 use runner::Runner;
 use send_queue::SendQueue;
@@ -262,10 +261,8 @@ pub use stops::StopReason;
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
 use version_notice::VersionNotice;
-use waiting_removals::WaitingRemovalState;
-pub use waiting_removals::WaitingRemovals;
 use waitlist::Waitlist;
-pub use waitlist::WaitlistState;
+pub use waitlist::{Offer, WaitlistState};
 
 enum Caller {
     // After the player directory named the author of the chat line.
@@ -322,7 +319,7 @@ pub struct Core {
     shown_guild: ShownGuild,
     role_sync: RoleSync,
     role_queue: RoleQueue,
-    waiting_removals: WaitingRemovalState,
+    role_records: RoleRecords,
     mutes: Mutes,
     moderation: Moderation,
     panels: Panels,
@@ -406,9 +403,9 @@ impl Core {
             member_searches: MemberSearches::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
-            role_sync: RoleSync::new(given_join_roles),
+            role_sync: RoleSync::default(),
             role_queue: RoleQueue::default(),
-            waiting_removals: WaitingRemovalState::new(waiting_role_removals),
+            role_records: RoleRecords::new(given_join_roles, waiting_role_removals),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             // The variable's server leaves the kept one as it is.

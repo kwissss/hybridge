@@ -1,4 +1,5 @@
 use super::accounts::{forcelink, unlink_slash};
+use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_press};
 use super::role_answers::{list_without_steve, removed};
 use super::role_queue::role_jobs;
@@ -131,7 +132,7 @@ fn a_refused_removal_of_a_run_that_starts_over_posts_an_alert() {
     assert_eq!(alerts(&core.handle(refused, now)), [&alert]);
 }
 
-// The role goes no second time when Steve unlinks again, so this alert is the only notice.
+// Steve should have the role again, so no notice asks staff to take it until he unlinks again.
 #[test]
 fn a_refused_removal_of_a_member_who_linked_again_posts_an_alert() {
     let (mut core, now) = connected_core_with(synced_settings());
@@ -139,9 +140,116 @@ fn a_refused_removal_of_a_member_who_linked_again_posts_an_alert() {
     let listed = role_jobs(read_members(&mut core, now));
     core.handle(confirmed(&listed[0]), now);
     let unlinked = role_jobs(core.handle(unlink_slash(7, "", &[]), now));
-    core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now);
+    let linked = role_jobs(core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now));
     let answered = core.handle(refuses_officer(&unlinked[0]), now);
+    assert_eq!(alerts(&answered), [] as [&Action; 0]);
+    core.handle(confirmed(&linked[0]), now);
+    let again = role_jobs(core.handle(unlink_slash(7, "", &[]), now));
+    assert!(removed(&again, OFFICER), "{again:?}");
+    let answered = core.handle(refuses_officer(&again[0]), now);
     assert_eq!(alerts(&answered), [&refused_alert()]);
+}
+
+// Discord refuses this role and changes the others.
+fn refuses(job: &Action, refused: u64) -> Event {
+    role_answer(job, |role| {
+        if role == refused {
+            RoleResult::Refused
+        } else {
+            RoleResult::Done
+        }
+    })
+}
+
+fn names_a_refusal(actions: &[Action]) -> bool {
+    format!("{actions:?}").contains("Discord refused to")
+}
+
+fn set_verified(core: &mut Core, now: Instant, ids: &[&str]) -> Vec<Action> {
+    open(core, now);
+    core.handle(panel_press("set:discord.verified_role", ids, "b1"), now)
+}
+
+#[test]
+fn a_refused_removal_of_a_role_that_is_set_again_posts_no_alert() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(bot_role_at(20, &POSITIONS), now);
+    let run = role_jobs(set_verified(&mut core, now, &[]));
+    set_verified(&mut core, now, &["31"]);
+    let answered = core.handle(refuses(&run[0], VERIFIED), now);
+    assert!(!names_a_refusal(&answered), "{answered:?}");
+    let next = role_jobs(answered);
+    core.handle(confirmed(&next[0]), now);
+
+    let again = role_jobs(set_verified(&mut core, now, &[]));
+    assert!(removed(&again, VERIFIED), "{again:?}");
+    let ended = core.handle(refuses(&again[0], VERIFIED), now);
+    assert!(names_a_refusal(&ended), "{ended:?}");
+}
+
+#[test]
+fn the_summary_of_a_replaced_run_leaves_out_a_role_that_is_set_again() {
+    let (settings, mut kept) = synced_settings();
+    kept.links.push(link(8, "Alex"));
+    kept.player_names = directory_knows(&["Steve", "Alex"]);
+    let (mut core, now) = connected_core_with((settings, kept));
+    core.handle(bot_role_at(20, &POSITIONS), now);
+    let steve = role_jobs(set_verified(&mut core, now, &[]));
+    let alex = role_jobs(core.handle(refuses(&steve[0], VERIFIED), now));
+    let replaced = set_verified(&mut core, now, &["31"]);
+    assert!(!names_a_refusal(&replaced), "{replaced:?}");
+    let steve = role_jobs(core.handle(confirmed(&alex[0]), now));
+    let alex = role_jobs(core.handle(confirmed(&steve[0]), now));
+    core.handle(confirmed(&alex[0]), now);
+
+    let steve = role_jobs(set_verified(&mut core, now, &[]));
+    assert!(removed(&steve, VERIFIED), "{steve:?}");
+    let alex = role_jobs(core.handle(refuses(&steve[0], VERIFIED), now));
+    let ended = core.handle(confirmed(&alex[0]), now);
+    assert!(
+        format!("{ended:?}").contains("Discord refused to change <@&31> for Steve."),
+        "{ended:?}"
+    );
+}
+
+// Staff already know of the role, so the bridge does not ask Discord again.
+#[test]
+fn a_refused_removal_that_a_summary_named_goes_no_second_time() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(bot_role_at(20, &POSITIONS), now);
+    let run = role_jobs(set_verified(&mut core, now, &[]));
+    assert!(removed(&run, VERIFIED), "{run:?}");
+    let ended = core.handle(refuses(&run[0], VERIFIED), now);
+    assert!(names_a_refusal(&ended), "{ended:?}");
+    let next = role_jobs(set_verified(&mut core, now, &["31"]));
+    core.handle(confirmed(&next[0]), now);
+    let again = role_jobs(set_verified(&mut core, now, &[]));
+    assert!(!again.is_empty() && !removed(&again, VERIFIED), "{again:?}");
+}
+
+#[test]
+fn the_summary_of_an_ended_run_leaves_out_the_role_of_a_new_rank() {
+    let (mut core, now) = connected_core_with(synced_settings());
+    core.handle(bot_role_at(20, &POSITIONS), now);
+    let listed = role_jobs(read_members(&mut core, now));
+    core.handle(confirmed(&listed[0]), now);
+    let run = role_jobs(set_verified(&mut core, now, &[]));
+    assert!(removed(&run, PLAIN), "{run:?}");
+    let demoted = "[VIP] Steve was demoted from Officer to Member";
+    let demoted = role_jobs(core.handle(line(demoted), now));
+    let ended = core.handle(refuses(&run[0], PLAIN), now);
+    assert!(
+        format!("{ended:?}").contains("Synced the roles of 1 member."),
+        "{ended:?}"
+    );
+    assert!(!names_a_refusal(&ended), "{ended:?}");
+    core.handle(confirmed(&demoted[0]), now);
+
+    let promoted = "[VIP] Steve was promoted from Member to Officer";
+    let promoted = role_jobs(core.handle(line(promoted), now));
+    assert!(removed(&promoted, PLAIN), "{promoted:?}");
+    let answered = core.handle(refuses(&promoted[0], PLAIN), now);
+    assert!(names_a_refusal(&answered), "{answered:?}");
 }
 
 #[test]

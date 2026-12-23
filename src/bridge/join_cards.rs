@@ -183,11 +183,11 @@ impl Core {
             None => {}
         }
         if self.waitlist_open() {
-            let queue = self.waitlist.queue.len();
+            let queue = self.queued_members().len();
             lines.push(match uuid.and_then(|uuid| self.queue_place(uuid)) {
                 Some(place) => format!("⏳ Number {place} on the waitlist."),
                 None if queue > 0 => format!("⏳ Not on the waitlist, and {}", waiting(queue)),
-                None if !self.waitlist.offers.is_empty() => {
+                None if self.offers_hold_slots() => {
                     "⏳ Not on the waitlist. Offers hold the free slots.".into()
                 }
                 None => "⏳ Not on the waitlist.".into(),
