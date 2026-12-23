@@ -525,7 +525,7 @@ A command that answers with data from the Hypixel API, such as a player's SkyBlo
 _Avoid_: Stats command, API command
 
 **Fun command**:
-A command that answers with chance and changes nothing, such as `/coinflip` or `/dice`. One setting turns all fun commands on or off.
+A command that answers with chance and changes nothing, such as `/coinflip` or `/dice`.
 _Avoid_: Game command, game of chance
 
 **Soopy command**:

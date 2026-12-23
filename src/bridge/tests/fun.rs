@@ -15,9 +15,7 @@ fn numbers(script: &[(u32, u32)]) -> Random {
 }
 
 pub(super) fn fun_core(settings: Settings, script: &[(u32, u32)]) -> (Core, Instant) {
-    let (mut core, now) = settled_core_with((settings, knows_steve()));
-    core.random = numbers(script);
-    (core, now)
+    settled_core_with((settings, knows_steve(), numbers(script)))
 }
 
 pub(super) fn steve_types(text: &str) -> Event {
@@ -268,6 +266,20 @@ fn a_member_waits_ten_seconds_before_the_same_fun_command() {
             assert_eq!(sends(actions).len(), answers, "{command} at {seconds} s");
         }
 
+        // With the prefix on Discord, the message itself goes into the game each time.
+        for (seconds, lines) in [(9, 1), (10, 2)] {
+            let (mut core, now) = settled_core_with(knows_steve());
+            let actions = core.handle(discord("Alice", &typed), now);
+            assert_eq!(sends_over_time(&mut core, actions, now).len(), 2);
+            let again = now + Duration::from_secs(seconds);
+            let actions = core.handle(discord("Alice", &typed), again);
+            assert_eq!(
+                sends_over_time(&mut core, actions, again).len(),
+                lines,
+                "{command} on Discord at {seconds} s"
+            );
+        }
+
         let (mut core, now) = settled_core_with(knows_steve());
         let (name, argument) = command.split_once(' ').unwrap_or((command, ""));
         let ask = || slash_with(OTHER_CHANNEL, name, &[argument]);
@@ -317,6 +329,22 @@ fn while_the_switch_is_off_a_fun_slash_command_says_so() {
         );
         assert_eq!(sends_over_time(&mut core, vec![], now), [], "{command}");
     }
+}
+
+// Nobody can turn them on in /config then.
+#[test]
+fn while_a_variable_turns_the_fun_commands_off_a_slash_command_names_it() {
+    let source = Source::Env {
+        var: "HYBRIDGE__COMMANDS__FUN".into(),
+    };
+    let locked =
+        (settings().with_fun_commands(false)).with_sources(vec![(Key::FunCommands, source)]);
+    let (mut core, now) = fun_core(locked, &[]);
+    let text = "Fun commands are off. Set by `HYBRIDGE__COMMANDS__FUN` on the host.";
+    assert_eq!(
+        core.handle(slash_with(GUILD_CHANNEL, "coinflip", &[]), now),
+        [reply("t1", answer("Coinflip", text, RED), true)]
+    );
 }
 
 #[test]

@@ -71,6 +71,7 @@ mod invites;
 mod join_requests;
 mod join_roles;
 mod joining_page;
+mod kept_out_slash_commands;
 mod kick_and_ban_approvals;
 mod kicks;
 mod last_seen;

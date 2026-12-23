@@ -205,7 +205,8 @@ impl Core {
                 format!("\n{note}")
             };
             return vec![Block::Text(format!(
-                "**{title}: {described}** 🔒{note}\n-# Set by `{variable}` on the host."
+                "**{title}: {described}** 🔒{note}\n-# {}",
+                set_on_host(variable)
             ))];
         }
         let mut blocks = Vec::new();
@@ -272,6 +273,11 @@ impl Core {
         }
         blocks
     }
+}
+
+// Where the value of a setting comes from that nobody can change on Discord.
+pub(super) fn set_on_host(variable: &str) -> String {
+    format!("Set by `{variable}` on the host.")
 }
 
 // The note of a setting that belongs to a switch starts with the switch's name. A setting of a
