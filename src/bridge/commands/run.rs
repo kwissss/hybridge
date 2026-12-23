@@ -285,7 +285,7 @@ pub(in crate::bridge) fn without_padding(command: &str) -> &str {
     rest
 }
 
-fn cooldown_owner(caller: &Caller) -> CooldownOwner {
+pub(in crate::bridge) fn cooldown_owner(caller: &Caller) -> CooldownOwner {
     match caller {
         Caller::Discord(member) => CooldownOwner::Member(*member),
         Caller::Game(author) => CooldownOwner::Player(author.uuid),

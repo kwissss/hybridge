@@ -11,7 +11,7 @@ const UNKNOWN_COMMAND: &str = r#"{"success":false,"cause":"Unknown Command"}"#;
 
 const NO_ANSWER: &str = "Soopy didn't answer. Try again later.";
 
-fn soopy_on() -> Settings {
+pub(super) fn soopy_on() -> Settings {
     settings().with_soopy_commands(true)
 }
 
@@ -32,11 +32,11 @@ pub(super) fn steve_types(text: &str) -> Event {
     line(&format!("Guild > [VIP] Steve [Member]: {text}"))
 }
 
-fn alex_types(text: &str) -> Event {
+pub(super) fn alex_types(text: &str) -> Event {
     line(&format!("Guild > [VIP] Alex [Member]: {text}"))
 }
 
-fn soopy(user: &str, command: &str) -> Fetch {
+pub(super) fn soopy(user: &str, command: &str) -> Fetch {
     Fetch::Soopy {
         user: user.into(),
         command: command.into(),
@@ -237,20 +237,6 @@ fn only_a_short_first_line_of_a_message_goes_to_soopy() {
 }
 
 #[test]
-fn a_member_without_a_link_is_told_to_link() {
-    let (mut core, now) = settled_core_with(soopy_on());
-    let actions = core.handle(discord("Alice", "-nw Refraction"), now);
-    assert_eq!(asked(&actions), [""; 0]);
-    assert_eq!(
-        sends_over_time(&mut core, actions, now),
-        [
-            gc("Alice: -nw Refraction"),
-            gc("Link your Minecraft account with /link to use Soopy commands."),
-        ]
-    );
-}
-
-#[test]
 fn a_muted_players_and_a_forwarded_command_do_not_run() {
     let muted = Kept {
         mutes: vec![(STEVE, Duration::from_secs(600))],
@@ -274,25 +260,6 @@ fn a_muted_players_and_a_forwarded_command_do_not_run() {
         sends_over_time(&mut core, actions, now),
         [gc("Alice: [forwarded] -nw")]
     );
-}
-
-// One player's Soopy commands share a cooldown, so nobody can send Soopy a burst of them.
-#[test]
-fn the_cooldown_holds_for_all_soopy_commands_of_a_player_and_after_a_failure() {
-    let (mut core, now) = soopy_core();
-    let at = |seconds| now + Duration::from_secs(seconds);
-    let first = core.handle(steve_types("-nw"), now);
-    assert_eq!(asked(&first), ["Steve: nw"]);
-    core.handle(fetched_with_limit(soopy("Steve", "nw"), 500, "", None), now);
-    for typed in ["-nw", "-mayor"] {
-        let refused = core.handle(steve_types(typed), at(9));
-        assert_eq!(asked(&refused), [""; 0], "{typed}");
-        assert_eq!(sends(refused), [], "{typed}");
-    }
-    let other = core.handle(alex_types("-nw"), at(9));
-    assert_eq!(asked(&other), ["Alex: nw"]);
-    let again = core.handle(steve_types("-mayor"), at(10));
-    assert_eq!(asked(&again), ["Steve: mayor"]);
 }
 
 #[test]

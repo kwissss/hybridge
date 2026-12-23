@@ -166,6 +166,7 @@ mod silent_connection;
 mod skyblock_events;
 mod skyblock_lookups;
 mod soopy;
+mod soopy_callers;
 mod starting_cores;
 mod stop_alerts;
 mod suggestions;

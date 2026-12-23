@@ -1,6 +1,6 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run};
+use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, RETRY, Run};
 use crate::bridge::Card;
 use crate::bridge::answer_style::thousands;
 use crate::bridge::cards::GREEN;
@@ -15,7 +15,7 @@ pub const SKILLS: Definition = Definition {
     title: "Skills",
     description: "Show a player's skill average, or one skill",
     level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
+    cooldown: RETRY,
     arguments: &[
         OPTIONAL_PLAYER,
         choice("skill", "One skill, such as farming"),
@@ -34,7 +34,7 @@ pub const CATACOMBS: Definition = Definition {
     title: "Catacombs",
     description: "Show a player's Catacombs level, or one class level",
     level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
+    cooldown: RETRY,
     arguments: &[OPTIONAL_PLAYER, choice("class", "One class, such as mage")],
     run: Run::Answer(catacombs),
     limit: None,
@@ -50,7 +50,7 @@ pub const SLAYER: Definition = Definition {
     title: "Slayers",
     description: "Show a player's slayer levels, or one slayer",
     level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
+    cooldown: RETRY,
     arguments: &[
         OPTIONAL_PLAYER,
         choice("slayer", "One slayer, such as zombie"),

@@ -29,9 +29,9 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 [Soopy](https://soopy.dev/commands) answers more SkyBlock commands, such as `-nw Refraction` for a networth. Soopy is a service of someone else, and not a part of Hybridge. The commands are off until an admin turns on Soopy commands on the Messages page of `/config`.
 
-They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. On Discord, a member must first link their Minecraft account. `/help` lists them while they are on.
+They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. A command without a player is about the player who types it. On Discord that needs a linked account, and a member without one names the player. `/help` lists them while they are on.
 
-For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks and the text of the command, which can name another player. Only the first line of a message counts, and a command longer than 100 characters is only chat. Nothing goes there while the setting is off.
+For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks, if Hybridge knows it, and the text of the command, which can name another player. Only the first line of a message counts, and a command longer than 100 characters is only chat. Nothing goes there while the setting is off.
 
 ## Raw commands
 

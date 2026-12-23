@@ -2,12 +2,13 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::commands::run::without_padding;
+use super::commands::RETRY;
+use super::commands::run::{cooldown_owner, without_padding};
 use super::fetch_queue::{Fetch, Fetched, unavailable};
-use super::{Action, Caller, CommandAnswer, Core, Requester};
+use super::{Action, Caller, CommandAnswer, CooldownOwner, Core, Requester};
 
 // All the Soopy commands of one player share it, because an outside service answers them. It is as
-// long as a request can take, so a player who types a slow command again gets one answer.
+// long as a request can take, and the answer cuts it to RETRY.
 const COOLDOWN: Duration = Duration::from_secs(10);
 
 // An item, a mob, or a guild can have a name of several words.
@@ -75,7 +76,7 @@ const LONGEST_COMMAND: usize = 100;
 
 #[derive(Default)]
 pub(super) struct Soopy {
-    asked: Vec<(Fetch, Requester)>,
+    asked: Vec<(Fetch, Requester, CooldownOwner)>,
 }
 
 impl Core {
@@ -120,15 +121,19 @@ impl Core {
         if self.cooling_down(caller, "soopy", now) {
             return vec![];
         }
-        self.start_cooldown(caller, "soopy", COOLDOWN, now);
+        self.start_cooldown(caller, "soopy", RETRY, now);
         let user = match caller {
             Caller::Game(player) => player.name.plain().to_string(),
             Caller::Discord(member) => match self.links.of_discord(*member) {
                 Some(link) => self.link_name(link).plain().to_string(),
-                None => {
-                    let hint = "Link your Minecraft account with /link to use Soopy commands.";
-                    return self.answer(requester, CommandAnswer::in_game(hint.into()), now);
+                None if needs_own_name(&command) => {
+                    let hint = format!(
+                        "Name a player, for example {}nw PolarBlunk, or link your Minecraft account with /link.",
+                        self.settings.soopy_prefix()
+                    );
+                    return self.answer(requester, CommandAnswer::in_game(hint), now);
                 }
+                None => String::new(),
             },
         };
         let fetch = Fetch::Soopy { user, command };
@@ -136,7 +141,9 @@ impl Core {
             let answer = CommandAnswer::in_game(unavailable(&fetch));
             return self.answer(requester, answer, now);
         }
-        self.soopy.asked.push((fetch.clone(), requester));
+        self.start_cooldown(caller, "soopy", COOLDOWN, now);
+        let asked = (fetch.clone(), requester, cooldown_owner(caller));
+        self.soopy.asked.push(asked);
         self.fetch(fetch, now)
     }
 
@@ -146,16 +153,31 @@ impl Core {
             None => unavailable(&fetched.fetch),
         };
         let asked: Vec<_> = (self.soopy.asked)
-            .extract_if(.., |(fetch, _)| *fetch == fetched.fetch)
+            .extract_if(.., |(fetch, ..)| *fetch == fetched.fetch)
             .collect();
         asked
             .into_iter()
-            .flat_map(|(_, requester)| {
+            .flat_map(|(_, requester, owner)| {
+                self.cooldowns.insert((owner, "soopy"), now + RETRY);
                 let answer = CommandAnswer::in_game(line.clone()).outside();
                 self.answer(requester, answer, now)
             })
             .collect()
     }
+}
+
+// Whether Soopy answers the command about the player who asks, because it names no other.
+fn needs_own_name(command: &str) -> bool {
+    let mut words = command.split(' ');
+    let name = words.next().unwrap_or_default();
+    let given = words.filter(|word| !word.eq_ignore_ascii_case("current"));
+    let before_player = match name {
+        "bazzar" | "calcskill" | "chevent" | "ehp" | "guild" | "irlworth" | "lowestbin"
+        | "mayor" | "nextmayor" | "skill" => return false,
+        "skilllevel" => 1,
+        _ => 0,
+    };
+    given.count() <= before_player
 }
 
 // Soopy's answer, or why it refused the command, on one line.
