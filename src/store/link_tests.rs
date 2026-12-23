@@ -1,3 +1,5 @@
+use std::io::{Read, pipe};
+
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
@@ -24,6 +26,42 @@ fn links_survive_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).links, [link(1_234_567_890_123_456_789)]);
+}
+
+// The log lines of a start on the database, and the links that it loads.
+fn started(folder: &Folder) -> (String, Vec<Link>) {
+    let (mut read, write) = pipe().unwrap();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(Arc::new(write))
+        .with_ansi(false)
+        .with_target(false)
+        .without_time()
+        .finish();
+    let links = tracing::subscriber::with_default(subscriber, || {
+        kept(&Store::open(&folder.database()).unwrap()).links
+    });
+    let mut lines = String::new();
+    read.read_to_string(&mut lines).unwrap();
+    (lines, links)
+}
+
+#[test]
+fn a_start_warns_of_the_links_that_it_cannot_read() {
+    let folder = Folder::new("unreadable-link");
+    let store = Store::open(&folder.database()).unwrap();
+    save(&store, Part::Links(vec![link(7)]));
+    drop(store);
+    assert_eq!(started(&folder), (String::new(), vec![link(7)]));
+    let connection = Connection::open(folder.database()).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO links (discord, uuid) \
+             VALUES (8, '00000000-0000-0000-0000-000000000008')",
+        )
+        .unwrap();
+    drop(connection);
+    let warning = " WARN left out the rows that cannot be read what=\"links\" rows=1\n";
+    assert_eq!(started(&folder), (warning.into(), vec![link(7)]));
 }
 
 #[test]

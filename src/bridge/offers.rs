@@ -13,7 +13,9 @@ use super::member_list::{ListWanted, Membership};
 use super::posts::Owner;
 use super::runner::{EntryCommand, Outcome};
 use super::send_queue::LineId;
-use super::{Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, Press, Response};
+use super::{
+    Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, PostTag, Press, Response,
+};
 
 // An offer holds the slot this long, because the player can be offline at the invite.
 const OFFER_TIME: Duration = Duration::from_secs(24 * 3600);
@@ -37,6 +39,8 @@ pub(super) struct Held {
     uuid: PlayerUuid,
     pub(super) until: Instant,
     dm: Option<MessageRef>,
+    // Until Discord names the DM or refuses it.
+    dm_tag: Option<PostTag>,
     // The lines of its invites, which can still wait in the send queue.
     invites: Vec<LineId>,
 }
@@ -99,6 +103,7 @@ impl Core {
                 uuid: offer.uuid,
                 until: now + offer.left,
                 dm: offer.dm,
+                dm_tag: None,
                 invites: Vec::new(),
             });
         }
@@ -203,11 +208,12 @@ impl Core {
 
     fn offer(&mut self, member: NonZeroU64, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
         let player = self.shown_name(&uuid);
-        let held = Held {
+        let mut held = Held {
             member,
             uuid,
             until: now + OFFER_TIME,
             dm: None,
+            dm_tag: None,
             invites: Vec::new(),
         };
         let ends = self.offer_end(&held);
@@ -224,12 +230,11 @@ impl Core {
         ];
         let audit = format!("Offered <@{member}> ({player}) a slot until {ends}.");
         let card = Card::new(GREEN, Some(uuid), sections, offer_buttons());
+        let (tag, dm) = self.posts.post(Owner::Offer, Post::Dm { member, card });
+        held.dm_tag = Some(tag);
         self.waitlist.offers.push(held);
         // After the offer, because a failed invite names its slot.
         let mut actions = self.invite_on_own(player.plain(), member);
-        let (_, dm) = self
-            .posts
-            .post(Owner::Offer(member), Post::Dm { member, card });
         actions.extend([dm, Action::audit(Card::titled("Waitlist", &audit, GREEN))]);
         actions
     }
@@ -277,20 +282,24 @@ impl Core {
 
     pub(super) fn offer_dm_sent(
         &mut self,
-        member: NonZeroU64,
+        tag: PostTag,
         message: Option<MessageRef>,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(index) = self.waitlist.offer_index(member) else {
+        let mut offers = self.waitlist.offers.iter();
+        let Some(index) = offers.position(|offer| offer.dm_tag == Some(tag)) else {
             return vec![];
         };
+        let offer = &mut self.waitlist.offers[index];
+        offer.dm_tag = None;
         if message.is_some() {
-            self.waitlist.offers[index].dm = message;
+            offer.dm = message;
             return vec![self.save_waitlist(now)];
         }
         let offer = &self.waitlist.offers[index];
         let text = format!(
-            "Hybridge couldn't DM <@{member}> about their waitlist offer. Tell them {} has a slot until {}.",
+            "Hybridge couldn't DM <@{}> about their waitlist offer. Tell them {} has a slot until {}.",
+            offer.member,
             self.shown_name(&offer.uuid),
             self.offer_end(offer)
         );
@@ -388,7 +397,7 @@ impl Core {
         {
             let text =
                 "The offer ended after 24 hours. Press Join on the sign-up message to wait again.";
-            actions.extend(self.end_offer_and_edit_dm(index, text, "24 hours passed"));
+            actions.extend(self.end_offer_and_edit_dm(index, text, RED, "24 hours passed"));
         }
         if !actions.is_empty() {
             actions.push(self.save_waitlist(now));
@@ -402,21 +411,33 @@ impl Core {
         let mut actions = Vec::new();
         while let Some(index) = self.offer_of(uuid) {
             let text = "The offer ended, because you are banned from the guild.";
-            actions.extend(self.end_offer_and_edit_dm(index, text, "they got banned"));
+            actions.extend(self.end_offer_and_edit_dm(index, text, RED, "they got banned"));
         }
         actions
     }
 
-    // The offer ends without a press, so its DM changes too.
-    fn end_offer_and_edit_dm(&mut self, index: usize, text: &str, how: &str) -> Vec<Action> {
+    // The offer ends without a press, so its DM changes too, once Discord has named it.
+    fn end_offer_and_edit_dm(
+        &mut self,
+        index: usize,
+        text: &str,
+        color: u32,
+        how: &str,
+    ) -> Vec<Action> {
         let offer = &self.waitlist.offers[index];
-        let edit = offer.dm.map(|message| Action::EditMessage {
-            message,
-            card: offer_card(offer.uuid, text, RED, offer_buttons()),
-            enabled: false,
-        });
-        let ended = self.remove_offer(index, how);
-        edit.into_iter().chain([ended]).collect()
+        let card = offer_card(offer.uuid, text, color, offer_buttons());
+        let mut actions = Vec::new();
+        if let Some(message) = offer.dm {
+            actions.push(Action::EditMessage {
+                message,
+                card,
+                enabled: false,
+            });
+        } else if let Some(tag) = offer.dm_tag {
+            self.posts.ended(tag, card);
+        }
+        actions.push(self.remove_offer(index, how));
+        actions
     }
 
     fn remove_offer(&mut self, index: usize, how: &str) -> Action {

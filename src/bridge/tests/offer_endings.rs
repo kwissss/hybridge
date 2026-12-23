@@ -220,7 +220,7 @@ fn a_ban_ends_the_offer_and_turns_off_its_dm_buttons() {
 }
 
 #[test]
-fn a_ban_before_discord_named_the_offer_dm_ends_the_offer_without_an_edit() {
+fn a_ban_before_discord_named_the_offer_dm_turns_off_its_buttons_once_the_id_comes() {
     let (mut core, now, dm) = core_with_offer_dm();
     let later = now + Duration::from_secs(5);
     let banned = core.handle(ban("Steve"), later);
@@ -231,7 +231,32 @@ fn a_ban_before_discord_named_the_offer_dm_ends_the_offer_without_an_edit() {
             .any(|action| matches!(action, Action::EditMessage { .. })),
         "{banned:?}"
     );
-    assert_eq!(core.handle(posted(&dm, Some(dm_ref())), later), []);
+    assert_eq!(
+        core.handle(posted(&dm, Some(dm_ref())), later),
+        [offer_banned()]
+    );
+}
+
+#[test]
+fn a_refused_offer_dm_changes_nothing_after_a_ban() {
+    let (mut core, now, dm) = core_with_offer_dm();
+    let later = now + Duration::from_secs(5);
+    let banned = core.handle(ban("Steve"), later);
+    assert!(banned.contains(&ended("they got banned")), "{banned:?}");
+    assert_eq!(core.handle(posted(&dm, None), later), []);
+}
+
+#[test]
+fn the_late_id_of_an_earlier_offer_dm_does_not_go_to_the_next_offer() {
+    let (mut core, now, dm) = core_with_offer_dm();
+    core.handle(line(INVITED), now + Duration::from_secs(4));
+    let later = now + Duration::from_secs(5);
+    core.handle(press("offer:later", 8), later);
+    let read = now + Duration::from_secs(10);
+    let offered = super::offers::feed(&mut core, super::offers::info("Members: 123/125"), read);
+    let again = audit("Offered <@8> (Steve) a slot until <t:1700086412:f>.", GREEN);
+    assert!(offered.contains(&again), "{offered:?}");
+    assert_eq!(core.handle(posted(&dm, Some(dm_ref())), read), []);
 }
 
 // The link moved from one member to another after the first offer, and later went away.
