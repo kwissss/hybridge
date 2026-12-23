@@ -34,7 +34,8 @@ pub(super) struct CommandAnswer {
     // A list that a player in the game gets on Discord too, and the line for when no channel
     // takes it.
     unlisted: Option<String>,
-    // An outside service wrote the line, so Discord shows its markdown as typed.
+    // The line holds text of an outside service, so Discord shows its markdown as typed, and the
+    // game gets its links encoded.
     outside: bool,
 }
 
@@ -109,10 +110,6 @@ impl Requester {
     // A press answers as a slash command from outside the bridge channels does.
     pub(super) fn press(interaction: Interaction) -> Self {
         Self::slash(interaction, None)
-    }
-
-    pub(super) fn is_slash(&self) -> bool {
-        matches!(self.0, Origin::Slash { .. })
     }
 
     // The answer comes later, so a slash command gets a deferred response now, which the answer

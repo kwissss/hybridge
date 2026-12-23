@@ -24,7 +24,7 @@ pub const ONLINE: Definition = Definition {
             description: "Only members with this guild rank",
             max_length: 32,
             required: false,
-            kind: Kind::Text,
+            kind: Kind::RankFilter,
         },
         Argument {
             name: "count",
@@ -231,18 +231,11 @@ impl Core {
             self.shown_guild.name_shown(name.clone());
         }
         let mut actions = Vec::new();
-        for (requester, mut options) in requesters {
+        for (requester, options) in requesters {
             if !whole {
                 actions.extend(self.fail_online(requester, NO_ANSWER, now));
                 continue;
             }
-            // Players put any characters after a command that they send again, so a word that is no
-            // rank of the guild counts as none. A slash command has a field for the rank.
-            options.rank = (options.rank).filter(|rank| {
-                requester.is_slash()
-                    || !self.guild_ranks().lacks(rank)
-                    || list.groups.iter().any(|(listed, _)| listed == rank)
-            });
             let card = online_card(&list, &options, |name| {
                 self.link_of_player(name).map(|link| link.discord)
             });

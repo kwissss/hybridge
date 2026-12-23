@@ -102,13 +102,20 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
                 | Kind::Choice(_)
                 | Kind::GuildMember
                 | Kind::Rank
+                | Kind::RankFilter
+                | Kind::Word(_)
                 | Kind::DurationAndRest => CommandOptionType::String,
                 Kind::Flag => CommandOptionType::Boolean,
                 Kind::Member => CommandOptionType::User,
             };
             let text = matches!(
                 argument.kind,
-                Kind::Text | Kind::GuildMember | Kind::Rank | Kind::DurationAndRest
+                Kind::Text
+                    | Kind::GuildMember
+                    | Kind::Rank
+                    | Kind::RankFilter
+                    | Kind::Word(_)
+                    | Kind::DurationAndRest
             );
             let choices = match argument.kind {
                 Kind::Choice(values) => Some(values.iter().map(|value| choice(value, value))),

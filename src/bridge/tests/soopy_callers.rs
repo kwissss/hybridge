@@ -130,3 +130,36 @@ fn a_lookup_with_a_corrected_name_runs_after_three_seconds() {
         assert!(fetches("polarblunk", 3), "{command}");
     }
 }
+
+#[test]
+fn a_name_that_mojang_holds_goes_to_soopy_after_three_seconds() {
+    let (mut core, now) = soopy_core();
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(steve_types("-nw PolarBlunk"), now);
+    let throttled = fetched_with_limit(Fetch::UuidOfName("polarblunk".into()), 429, "", None);
+    assert_eq!(asked(&core.handle(throttled, at(1))), [""; 0]);
+    assert_eq!(asked(&core.handle(Event::Tick, at(2))), [""; 0]);
+    let late = core.handle(Event::Tick, at(3));
+    assert_eq!(asked(&late), ["Steve: nw PolarBlunk"]);
+    assert_eq!(asked(&core.handle(Event::Tick, at(4))), [""; 0]);
+}
+
+// Hypixel treats a link in chat as advertising.
+#[test]
+fn a_link_of_soopy_goes_into_the_game_encoded() {
+    let on = soopy_on().with_link_encoder(LinkEncoder::Placeholder);
+    let (mut core, now) = settled_core_with((on, knows_refraction()));
+    let command = "stathistory Refraction skill_combat";
+    core.handle(discord("Alice", &format!("-{command}")), now);
+    // captured 2026-12-23
+    let body = r#"{"success":true,"msg":"[URL WAS HERE]","raw":"http://soopy.dev/img/49281736"}"#;
+    let answered = core.handle(fetched(soopy("", command), body), now);
+    let shown = "Soopy: http://soopy.dev/img/49281736";
+    let post = embeds_to(
+        GUILD_CHANNEL,
+        vec![embed("TIDEWATERRRRRRRR", GRAY, &[shown])],
+    );
+    assert!(answered.contains(&post), "{answered:?}");
+    let sent = sends_over_time(&mut core, answered, now);
+    assert_eq!(sent.last(), Some(&gc("Soopy: [link]")));
+}

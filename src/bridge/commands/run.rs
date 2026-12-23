@@ -83,7 +83,7 @@ impl Core {
     ) -> Option<(&'static commands::Definition, Vec<String>)> {
         let mut words =
             without_padding(text.strip_prefix(self.settings.command_prefix())?).split(' ');
-        let definition = commands::find(words.next()?).filter(|d| works(d))?;
+        let definition = commands::find(without_signs(words.next()?)).filter(|d| works(d))?;
         // Only text arguments can be written in chat, and the first other kind ends them.
         let mut words = words.filter(|word| !word.is_empty());
         let mut arguments = Vec::new();
@@ -93,6 +93,14 @@ impl Core {
                     .next()
                     .map(|word| without_signs(word).to_string())
                     .filter(|word| !word.is_empty()),
+                commands::Kind::Word(known) => words
+                    .next()
+                    .map(|word| without_signs(word).to_string())
+                    .filter(|word| known.iter().any(|name| name.eq_ignore_ascii_case(word))),
+                commands::Kind::RankFilter => {
+                    let rest = words.by_ref().collect::<Vec<_>>().join(" ");
+                    (self.guild_ranks().typed(&rest)).filter(|rank| !rank.is_empty())
+                }
                 commands::Kind::Rank => Some(words.by_ref().collect::<Vec<_>>().join(" "))
                     .filter(|rank| !rank.is_empty()),
                 commands::Kind::DurationAndRest => {
@@ -226,7 +234,12 @@ impl Core {
                         .iter()
                         .zip(definition.arguments)
                         .filter(|(text, argument)| {
-                            argument.kind == commands::Kind::Text && !text.is_empty()
+                            matches!(
+                                argument.kind,
+                                commands::Kind::Text
+                                    | commands::Kind::RankFilter
+                                    | commands::Kind::Word(_)
+                            ) && !text.is_empty()
                         })
                         .map(|(text, _)| text.clone()),
                 )

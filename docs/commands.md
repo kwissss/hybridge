@@ -2,7 +2,7 @@
 
 Each command is a slash command on Discord. A command without a `/` in the table also works with the prefix `!`, in the game and in the bridge channels, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. A name that can have several words, such as a rank, an item, or a guild, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. A name that can have several words, such as an item or a guild, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 | Command                                                                             | What it does                                                                                                                            |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |

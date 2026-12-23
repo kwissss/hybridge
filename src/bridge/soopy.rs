@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -69,14 +69,17 @@ const COMMANDS: [(&str, Option<usize>, usize, &[&str]); 50] = [
     ("timesinceapiupdated", Some(0), 1, &[]),
 ];
 
+// Mojang can hold a lookup for a minute, and the player waits.
+const NAME_WAIT: Duration = Duration::from_secs(3);
+
 // A longer line is chat that happens to start with a command, and chat must not go to soopy.dev.
 const LONGEST_COMMAND: usize = 100;
 
 #[derive(Default)]
 pub(super) struct Soopy {
     asked: Vec<(Fetch, Requester, CooldownOwner)>,
-    // The requests whose player the player directory looks up first.
-    pub finding: Waiting<Fetch>,
+    // The requests whose player the player directory looks up first, with when they were asked.
+    pub finding: Waiting<(Fetch, Instant)>,
 }
 
 impl Core {
@@ -92,22 +95,24 @@ impl Core {
             return None;
         }
         let mut words = line.split(char::is_whitespace);
-        let typed = words.next()?;
-        let (name, _, most, _) = COMMANDS.iter().find(|(name, .., aliases)| {
+        let typed = without_signs(words.next()?);
+        let (name, place, most, _) = COMMANDS.iter().find(|(name, .., aliases)| {
             std::iter::once(name)
                 .chain(*aliases)
                 .any(|known| known.eq_ignore_ascii_case(typed))
         })?;
         // Players put any characters after a command that they send again, and some stop Soopy's
         // answer.
-        let mut left = *most;
-        let arguments = words.filter(|word| {
-            if word.is_empty() || word.eq_ignore_ascii_case("current") {
-                return !word.is_empty();
+        let mut taken = 0;
+        let arguments = words.filter_map(|word| {
+            // Only the name of an item, a mob, or a guild can end in a sign.
+            let bare = without_signs(word);
+            if bare.is_empty() || bare.eq_ignore_ascii_case("current") {
+                return Some(bare).filter(|word| !word.is_empty());
             }
-            let fits = left > 0;
-            left = left.saturating_sub(1);
-            fits
+            let free_text = *most == ANY && *place != Some(taken);
+            taken += 1;
+            (taken <= *most).then_some(if free_text { word } else { bare })
         });
         let words = std::iter::once(*name).chain(arguments);
         Some(words.collect::<Vec<_>>().join(" "))
@@ -150,15 +155,22 @@ impl Core {
         self.soopy.asked.push((fetch.clone(), requester, owner));
         match named {
             Some(name) => {
-                self.soopy.finding.push(&name, fetch);
+                self.soopy.finding.push(&name, (fetch, now));
                 self.find_uuid(&name, now)
             }
             None => self.send_to_soopy(fetch, now),
         }
     }
 
-    // Soopy never answers for a name that does not exist. While Mojang does not answer, Soopy
-    // gets the name unchecked.
+    // While Mojang does not answer, Soopy gets the name unchecked.
+    pub(super) fn soopy_tick(&mut self, now: Instant) -> Vec<Action> {
+        let late = (self.soopy.finding).extract(|(_, asked)| now >= *asked + NAME_WAIT);
+        (late.into_iter())
+            .flat_map(|(fetch, _)| self.send_to_soopy(fetch, now))
+            .collect()
+    }
+
+    // Soopy never answers for a name that does not exist.
     pub(super) fn soopy_player_found(
         &mut self,
         fetch: Fetch,

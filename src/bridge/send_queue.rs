@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
 use super::in_game::GameLine;
+use super::links;
 use super::runner::Retry;
 use super::{
     Action, Chat, Core, LostMessage, LostReason, Mark, MessageRef, NO_RANK_COLOR, ONLINE_LINE,
@@ -441,9 +442,17 @@ impl Core {
         outside: bool,
         now: Instant,
     ) -> Vec<Action> {
-        let line = GameLine::chat(chat, &text, self.settings.filtered_words());
-        // The bridge channel shows the answer as the game got it.
-        let text = line.text_after(chat.chat_prefix()).to_string();
+        let filtered = self.settings.filtered_words();
+        let mut line = GameLine::chat(chat, &text, filtered);
+        // The bridge channel shows the answer as the game got it, but a link stays a link there.
+        let shown = line.text_after(chat.chat_prefix()).to_string();
+        let (words, found) = links::extract(&text, &[]);
+        if outside && !found.is_empty() {
+            let encoder = self.settings.link_encoder();
+            let encoded = found.iter().map(|link| links::encode(link, encoder));
+            let words: Vec<String> = std::iter::once(words).chain(encoded).collect();
+            line = GameLine::chat(chat, &words.join(" "), filtered);
+        }
         self.send_queue.push_reply(chat, line);
         let Some(channel) = self.bridge_channel(chat) else {
             return vec![];
@@ -469,7 +478,7 @@ impl Core {
                 },
                 lookup,
             }),
-            text,
+            text: shown,
             outside,
         };
         self.post_line(channel, line, None, now)

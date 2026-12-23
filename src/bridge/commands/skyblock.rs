@@ -20,7 +20,7 @@ pub const SKILLS: Definition = Definition {
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[
         OPTIONAL_PLAYER,
-        choice("skill", "One skill, such as farming"),
+        choice("skill", "One skill, such as farming", &SKILL_NAMES),
     ],
     run: Run::Answer(skills),
     limit: None,
@@ -37,7 +37,10 @@ pub const CATACOMBS: Definition = Definition {
     description: "Show a player's Catacombs level, or one class level",
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
-    arguments: &[OPTIONAL_PLAYER, choice("class", "One class, such as mage")],
+    arguments: &[
+        OPTIONAL_PLAYER,
+        choice("class", "One class, such as mage", &CLASSES),
+    ],
     run: Run::Answer(catacombs),
     limit: None,
     approval: None,
@@ -55,7 +58,7 @@ pub const SLAYER: Definition = Definition {
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[
         OPTIONAL_PLAYER,
-        choice("slayer", "One slayer, such as zombie"),
+        choice("slayer", "One slayer, such as zombie", &SLAYER_NAMES),
     ],
     run: Run::Answer(slayer),
     limit: None,
@@ -67,15 +70,34 @@ pub const SLAYER: Definition = Definition {
 
 pub(super) const COMMANDS: &[Definition] = &[SKILLS, CATACOMBS, SLAYER];
 
-const fn choice(name: &'static str, description: &'static str) -> Argument {
+const fn choice(
+    name: &'static str,
+    description: &'static str,
+    known: &'static [&'static str],
+) -> Argument {
     Argument {
         name,
         description,
         max_length: 16,
         required: false,
-        kind: Kind::Text,
+        kind: Kind::Word(known),
     }
 }
+
+macro_rules! names {
+    ($entries:ident) => {{
+        let mut names = [""; $entries.len()];
+        let mut at = 0;
+        while at < names.len() {
+            names[at] = $entries[at].name;
+            at += 1;
+        }
+        names
+    }};
+}
+
+const SKILL_NAMES: [&str; SKILL_LIST.len()] = names!(SKILL_LIST);
+const SLAYER_NAMES: [&str; SLAYERS.len()] = names!(SLAYERS);
 
 pub struct Skill {
     name: &'static str,
@@ -187,9 +209,7 @@ const SLAYERS: [Slayer; 6] = [
     },
 ];
 
-// The second argument names one entry. Players put any characters after a command that they send
-// again, so there an unknown word counts as none. A slash command has a field for the argument, so
-// its unknown name gets an answer that lists the names.
+// The second argument names one entry, and an unknown name gets an answer that lists the names.
 fn pick<'a, T>(
     invocation: &Invocation,
     entries: &'a [T],
@@ -199,7 +219,7 @@ fn pick<'a, T>(
         return Ok(None);
     };
     let entry = (entries.iter()).find(|entry| name(entry).eq_ignore_ascii_case(wanted));
-    if entry.is_some() || !invocation.requester.is_slash() {
+    if entry.is_some() {
         return Ok(entry);
     }
     let names: Vec<String> = entries.iter().map(|e| name(e).to_string()).collect();

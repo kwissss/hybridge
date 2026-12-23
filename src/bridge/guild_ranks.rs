@@ -128,10 +128,17 @@ impl GuildRanks {
         Some(Place(place.0 + 1)).filter(|below| below.0 < self.all.len())
     }
 
-    // Whether the rank is surely none of the guild's: only the guild data names the ranks that no
-    // member holds.
-    pub(super) fn lacks(&self, rank: &Rank) -> bool {
-        !self.api.is_empty() && self.place(rank).is_none()
+    // The rank that a player typed, before any characters that make a repeated command new. Only the
+    // guild data names the ranks that no member holds, so without it an unknown text can be a rank.
+    pub(super) fn typed(&self, text: &str) -> Option<String> {
+        let known = (self.all.iter().map(Rank::as_str)).filter(|rank| {
+            (text.get(..rank.len())).is_some_and(|start| start.eq_ignore_ascii_case(rank))
+                && !text[rank.len()..].starts_with(char::is_alphanumeric)
+        });
+        match known.max_by_key(|rank| rank.len()) {
+            Some(rank) => Some(rank.into()),
+            None => self.api.is_empty().then(|| text.into()),
+        }
     }
 
     // Highest first.

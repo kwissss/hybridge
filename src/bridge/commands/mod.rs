@@ -191,6 +191,11 @@ pub enum Kind {
     // A guild rank as text, for which Discord suggests the ranks below the bridge account's. It
     // can hold spaces, so with the prefix it takes the rest of the message.
     Rank,
+    // A guild rank as text, to filter by. With the prefix it is the longest start of the rest that
+    // names a rank of the guild.
+    RankFilter,
+    // One of these words as text. With the prefix, another word counts as none.
+    Word(&'static [&'static str]),
     // A duration as text, such as 2 weeks, before a text with spaces. With the prefix the two
     // share the rest of the message: the longest start that reads as a duration is this one.
     DurationAndRest,
