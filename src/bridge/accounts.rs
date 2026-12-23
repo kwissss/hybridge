@@ -20,7 +20,7 @@ pub struct Link {
 
 #[derive(Default)]
 pub struct Links {
-    pub(super) links: Vec<Link>,
+    links: Vec<Link>,
     // A code waits for !link in guild chat.
     pub(super) codes: HashMap<String, LinkCode>,
     pub(super) finding: Waiting<LinkFinding>,
@@ -64,7 +64,7 @@ impl Links {
 
     // One Discord member has one Minecraft account, and the other way round.
     // The links it replaces, the member's own link to another player too.
-    pub(super) fn set(&mut self, link: Link) -> Vec<Link> {
+    fn set(&mut self, link: Link) -> Vec<Link> {
         let (kept, replaced) = std::mem::take(&mut self.links)
             .into_iter()
             .partition(|other| other.discord != link.discord && other.uuid != link.uuid);
@@ -190,7 +190,7 @@ impl Core {
             discord: member,
             uuid,
         };
-        let replaced = self.links.set(link.clone());
+        let (linked, replaced) = self.make_link(link);
         let mut text = format!("<@{member}> is linked to {player}.");
         let (own, others): (Vec<&Link>, Vec<&Link>) =
             replaced.iter().partition(|old| old.discord == member);
@@ -209,7 +209,7 @@ impl Core {
         }
         let answer = CommandAnswer::on_discord(Card::titled(title, &text, GREEN)).private();
         let mut actions = self.answer(requester, answer, now);
-        actions.extend(self.relinked(&replaced, &link));
+        actions.extend(linked);
         actions.push(Action::audit(commands::audit_entry(
             title,
             admin,
@@ -259,9 +259,11 @@ impl Core {
         actions
     }
 
-    pub(super) fn relinked(&mut self, replaced: &[Link], link: &Link) -> Vec<Action> {
+    // Gives back the links that the new one replaces, too.
+    pub(super) fn make_link(&mut self, link: Link) -> (Vec<Action>, Vec<Link>) {
+        let replaced = self.links.set(link.clone());
         let mut ended = Vec::new();
-        for old in replaced {
+        for old in &replaced {
             ended.extend(if old.discord == link.discord {
                 self.join_roles_leave(old)
             } else {
@@ -269,8 +271,8 @@ impl Core {
             });
         }
         let mut actions = self.with_links_saved(ended);
-        actions.extend(self.sync_link(link));
-        actions
+        actions.extend(self.sync_link(&link));
+        (actions, replaced)
     }
 
     pub(super) fn remove_link(&mut self, link: &Link) -> Vec<Action> {
@@ -335,7 +337,7 @@ impl Core {
         Card::titled(commands::link::UNLINK.title, &text, GREEN)
     }
 
-    pub(super) fn save_links(&self) -> Action {
+    fn save_links(&self) -> Action {
         Action::Save(Part::Links(self.links.links.clone()))
     }
 }
