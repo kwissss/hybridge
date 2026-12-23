@@ -146,7 +146,7 @@ impl Core {
                     None => false,
                     Some(link) if self.gives_as_join_role(link, role) => {
                         let ends = links.contains(link)
-                            && self.role_sync.given.contains(&(link.uuid, role));
+                            && self.role_records.given.contains(&(link.uuid, role));
                         if ends {
                             again.push((*member, role));
                         }

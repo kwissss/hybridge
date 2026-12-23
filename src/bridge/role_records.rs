@@ -2,6 +2,8 @@ use std::num::NonZeroU64;
 
 use super::{Action, Core, Part, PlayerUuid};
 
+mod answers;
+mod given_join_roles;
 mod leaving_roles;
 
 // The leaving roles: the roles that the bridge must still take from members, kept until Discord
@@ -21,6 +23,15 @@ pub struct WaitingRemovals {
 // What the bridge knows about the roles of members. A role change counts here once Discord
 // confirms it. Only this module and its submodules change or save the records.
 pub(super) struct RoleRecords {
+    // The join roles that the bridge gave, by UUID, so that it never gives one twice. An unlink
+    // forgets them. Such a role is always a given join role of the linked player, a leaving role
+    // of the member, or both while it leaves a member who left the guild.
+    given: Vec<(PlayerUuid, NonZeroU64)>,
+    // The given join roles as the store has them.
+    saved_given: Vec<(PlayerUuid, NonZeroU64)>,
+    // The join roles that a sync on its way gives as such, by member and role. The verified role
+    // of a player whom the bridge has not found in the guild is none, also when it is a join role.
+    giving: Vec<(NonZeroU64, NonZeroU64)>,
     leaving: WaitingRemovals,
     // The leaving roles as the store has them. The join roles of a member who left the guild
     // become leaving roles without a save, because the given join roles stand for them until
@@ -34,8 +45,11 @@ pub(super) struct RoleRecords {
 }
 
 impl RoleRecords {
-    pub(super) fn new(leaving: WaitingRemovals) -> Self {
+    pub(super) fn new(given: Vec<(PlayerUuid, NonZeroU64)>, leaving: WaitingRemovals) -> Self {
         Self {
+            saved_given: given.clone(),
+            given,
+            giving: Vec::new(),
             saved_leaving: leaving.clone(),
             leaving,
             failed: Vec::new(),
@@ -47,11 +61,13 @@ impl RoleRecords {
 impl Core {
     // The records belong to the bridge's old server.
     pub(super) fn forget_role_records(&mut self) -> Vec<Action> {
-        let empty = RoleRecords::new(WaitingRemovals::default());
+        let empty = RoleRecords::new(Vec::new(), WaitingRemovals::default());
         let before = std::mem::replace(&mut self.role_records, empty);
-        (before.saved_leaving != WaitingRemovals::default())
-            .then(|| Action::Save(Part::WaitingRoleRemovals(WaitingRemovals::default())))
-            .into_iter()
+        let given = (!before.saved_given.is_empty()).then(|| Part::GivenJoinRoles(Vec::new()));
+        let leaving = (before.saved_leaving != WaitingRemovals::default())
+            .then(|| Part::WaitingRoleRemovals(WaitingRemovals::default()));
+        (given.into_iter().chain(leaving))
+            .map(Action::Save)
             .collect()
     }
 }

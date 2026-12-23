@@ -57,7 +57,6 @@ mod in_game;
 mod inactivity;
 mod invites;
 mod join_cards;
-mod join_roles;
 mod joining;
 mod joining_page;
 mod kept;
@@ -406,9 +405,9 @@ impl Core {
             member_searches: MemberSearches::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
-            role_sync: RoleSync::new(given_join_roles),
+            role_sync: RoleSync::default(),
             role_queue: RoleQueue::default(),
-            role_records: RoleRecords::new(waiting_role_removals),
+            role_records: RoleRecords::new(given_join_roles, waiting_role_removals),
             mutes: Mutes::new(mutes),
             panels: Panels::new(history),
             // The variable's server leaves the kept one as it is.

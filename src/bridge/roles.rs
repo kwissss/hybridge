@@ -48,17 +48,9 @@ impl Action {
     }
 }
 
-// The join roles that the bridge gave, by UUID, so that it never gives one twice, kept across a
-// restart. They change once Discord answers a sync, and an unlink forgets them. Such a role is
-// always a given join role of the linked player, a leaving role of the member, or both while it
-// leaves a member who left the guild.
-// Beside them, the Discord members whom Discord refused to rename, until a restart.
 #[derive(Default)]
 pub struct RoleSync {
-    pub(super) given: Vec<(PlayerUuid, NonZeroU64)>,
-    // The join roles that a sync on its way gives as such, by member and role. The verified role
-    // of a player whom the bridge has not found in the guild is none, also when it is a join role.
-    pub(super) giving: Vec<(NonZeroU64, NonZeroU64)>,
+    // The Discord members whom Discord refused to rename, until a restart.
     pub(super) refused: Vec<NonZeroU64>,
     // The roles that Discord refused to give to a member or to take from them, by member and
     // role, until a change that can end the refusal, or a restart.
@@ -66,15 +58,6 @@ pub struct RoleSync {
     // The linked members whose rename waits for the bot's access.
     held_renames: Vec<NonZeroU64>,
     pub(super) run: Option<SyncRun>,
-}
-
-impl RoleSync {
-    pub fn new(given: Vec<(PlayerUuid, NonZeroU64)>) -> Self {
-        Self {
-            given,
-            ..Self::default()
-        }
-    }
 }
 
 impl Core {
@@ -113,24 +96,10 @@ impl Core {
         self.sync_links(std::slice::from_ref(link), &[])
     }
 
-    // The role syncs of the links, with roles that the bridge no longer manages taken too, and
-    // one save of the given join roles if the bridge forgot one.
-    pub(super) fn sync_links(&mut self, links: &[Link], dropped: &[NonZeroU64]) -> Vec<Action> {
-        let (again, mut actions) = self.end_removals(links);
-        let before = self.role_sync.given.clone();
-        for link in links {
-            actions.extend(self.link_sync(link, dropped, &again));
-        }
-        if self.role_sync.given != before {
-            actions.push(self.save_given_join_roles());
-        }
-        actions
-    }
-
     // The roles that a linked member should have, against the roles that the bridge manages.
     // A join role goes to a member in the guild only once, and leaves with them. `again` holds the
     // given join roles that go once more, because staff can have taken them by hand.
-    fn link_sync(
+    pub(super) fn link_sync(
         &mut self,
         link: &Link,
         dropped: &[NonZeroU64],
@@ -181,14 +150,7 @@ impl Core {
                 self.join_roles_end(link);
             }
         }
-        self.role_sync
-            .giving
-            .retain(|(member, role)| *member != link.discord || !add.contains(role));
-        for &role in &add {
-            if self.gives_as_join_role(link, role) {
-                self.role_sync.giving.push((link.discord, role));
-            }
-        }
+        self.join_roles_on_their_way(link, &add);
         // An admin can set a dropped role as a join role, which only the guild members keep. A
         // member whom the bridge can't place yet keeps it as a leaving role of their own.
         let dropped =
@@ -302,17 +264,10 @@ impl Core {
         self.role_sync.refused.clear();
     }
 
-    // The given join roles, the waiting removals, and the refusals belong to the bridge's old
-    // server.
+    // The records of the roles and the refusals belong to the bridge's old server.
     pub(super) fn forget_server_roles(&mut self) -> Vec<Action> {
-        let given = !self.role_sync.given.is_empty();
         self.role_sync = RoleSync::default();
-        let mut actions = Vec::new();
-        if given {
-            actions.push(self.save_given_join_roles());
-        }
-        actions.extend(self.forget_role_records());
-        actions
+        self.forget_role_records()
     }
 
     // After a role sync setting changes, roles that the bridge no longer manages leave too.
@@ -367,30 +322,12 @@ impl Core {
     }
 
     // After /unlink, the member keeps no role that only a link gives. No later sync covers a
-    // member without a link, so the roles are saved before the first request. The dropped roles
-    // of a sync run go too, because the run skips the member now. The UUID's join roles go too,
-    // so a replaced link is unsynced before the new link syncs, which then gets them.
+    // member without a link, so the roles are saved before the first request.
     pub(super) fn unsync(&mut self, link: &Link) -> Vec<Action> {
         if !self.settings.role_sync_on() && self.role_records.dropped().is_empty() {
             return Vec::new();
         }
-        let take_join_roles = self.join_roles_to_take(link);
-        let forgot = self.forget_join_roles(link.uuid);
-        let mut remove: Vec<NonZeroU64> = self.settings.managed_roles().collect();
-        if take_join_roles {
-            remove.extend(self.settings.join_roles());
-        }
-        remove.extend(self.role_records.dropped());
-        for role in self.removals_with_sync(link.discord) {
-            if !remove.contains(&role) {
-                remove.push(role);
-            }
-        }
-        let mut actions = Vec::new();
-        (self.role_records).keep_member_roles(link.discord, &remove, Some(link.uuid));
-        if self.role_records.unsaved() {
-            actions.push(self.save_waiting_removals());
-        }
+        let (remove, mut actions) = self.link_ended(link);
         if self.can_run(Feature::RoleSync) {
             let reason = sync_reasons::unlinked(&self.link_name(link));
             actions.push(Action::sync_roles(
@@ -400,9 +337,6 @@ impl Core {
                 None,
                 reason,
             ));
-        }
-        if forgot {
-            actions.push(self.save_given_join_roles());
         }
         actions
     }

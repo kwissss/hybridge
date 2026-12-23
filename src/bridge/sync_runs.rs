@@ -270,29 +270,6 @@ impl Core {
         self.sync_next()
     }
 
-    // The dropped roles that Discord did not take from this member become leaving roles of their
-    // own, because the end of the run clears the roles that it drops. The answer leaves out a role
-    // that the bot could not change.
-    pub(super) fn keep_dropped_not_taken(&mut self, member: NonZeroU64, taken: &[NonZeroU64]) {
-        let Some(run) = self.role_sync.run.as_ref().filter(|run| run.counts(member)) else {
-            return;
-        };
-        let Some(link) = self.links.of_discord(member) else {
-            return;
-        };
-        let reach = self.bot_reach();
-        let kept: Vec<NonZeroU64> = (run.dropped.iter().copied())
-            .filter(|role| !taken.contains(role) && !reach.deleted(*role))
-            .filter(|&role| {
-                // A join role that no answer counts as given yet is still the bridge's to take.
-                self.link_gives(link, role) != Some(true)
-                    || (self.gives_as_join_role(link, role)
-                        && !self.role_sync.given.contains(&(link.uuid, role)))
-            })
-            .collect();
-        (self.role_records).keep_member_roles(member, &kept, None);
-    }
-
     // The roles that the run would drop wait for the next sync, as the members not reached do.
     // The member in flight keeps theirs until the answer.
     fn stop_sync_run(&mut self) -> Vec<Action> {
