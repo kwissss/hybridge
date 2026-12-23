@@ -558,6 +558,8 @@ pub enum Action {
         keep: u32,
     },
     ReconnectMinecraft,
+    // Start a session after a stop reason, when no session runs that could reconnect.
+    StartMinecraft,
     // The process exits, so the container runtime starts it again.
     Stop(StopReason),
     // Log the bridge account out and start a new Microsoft login.

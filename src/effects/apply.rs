@@ -63,6 +63,7 @@ impl Effects {
             | Action::PrepareWebhook(_)
             | Action::Logout
             | Action::ReconnectMinecraft
+            | Action::StartMinecraft
             | Action::Stop(_)
             | Action::Fetch(_)
             | Action::UploadHeadEmoji { .. }
@@ -140,6 +141,7 @@ mod tests {
             role_jobs: role_sync::spawn(client, linked().0).0,
             store_jobs: mpsc::channel(1).0,
             logout: mpsc::channel(1).0,
+            start_minecraft: mpsc::channel(1).0,
             stop: mpsc::channel(1).0,
             instruments: Instruments::new(),
             stopping: false,

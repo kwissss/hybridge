@@ -67,6 +67,7 @@ pub async fn run(
     events: mpsc::Sender<Event>,
     to_minecraft: mpsc::Receiver<ToMinecraft>,
     mut logout: mpsc::Receiver<()>,
+    mut start: mpsc::Receiver<()>,
     store: Store,
     stop: LoginStop,
 ) {
@@ -117,7 +118,7 @@ pub async fn run(
             })
             .start(account, SERVER);
         tokio::pin!(client);
-        tokio::select! {
+        let log_out = tokio::select! {
             _ = &mut client => {
                 let relogin = {
                     let session = session
@@ -135,8 +136,15 @@ pub async fn run(
                 }
                 continue;
             }
-            Some(()) = logout.recv() => info!("logging out of Minecraft for /logout"),
-        }
+            Some(()) = start.recv() => {
+                info!("starting a new Minecraft session after a stop reason");
+                false
+            }
+            Some(()) = logout.recv() => {
+                info!("logging out of Minecraft for /logout");
+                true
+            }
+        };
         // azalea stops the client between reconnects too, also for a banned account.
         let running = session
             .lock()
@@ -154,6 +162,10 @@ pub async fn run(
                 }
             }
             None => warn!("no Minecraft client to stop"),
+        }
+        // The stop can last for days, so the new session starts with a new login from the kept token.
+        if !log_out {
+            continue;
         }
         blocking(&store, Store::clear_microsoft_token).await;
         info!("logged out of Minecraft, starting a new login");

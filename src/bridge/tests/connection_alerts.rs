@@ -147,13 +147,19 @@ fn a_closed_connection_alerts_and_a_final_reason_says_that_hybridge_stops() {
         (
             "You are temporarily banned for 29d from this server!",
             Some(
-                "The bridge account is banned, so Hybridge stops reconnecting. Restart Hybridge after the ban ends.",
+                "The bridge account is banned, so Hybridge stops reconnecting. Use /reconnect after the ban ends.",
+            ),
+        ),
+        (
+            "Your account has been blocked",
+            Some(
+                "Hypixel blocked the bridge account, so Hybridge stops reconnecting. Use /reconnect after the block ends.",
             ),
         ),
         (
             "You logged in from another location!",
             Some(
-                "The bridge account logged in somewhere else, such as in another bridge, so Hybridge stops reconnecting. End the other login, then restart Hybridge.",
+                "The bridge account logged in somewhere else, such as in another bridge, so Hybridge stops reconnecting. End the other login, then use /reconnect.",
             ),
         ),
     ];

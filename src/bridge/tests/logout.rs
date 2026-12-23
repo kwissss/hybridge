@@ -152,3 +152,29 @@ fn logout_works_while_hypixel_is_down() {
     let actions = core.handle(submit("Bridgy"), now);
     assert_eq!(actions.last(), Some(&Action::Logout), "{actions:?}");
 }
+
+// The logout starts a session of its own, so a second one would interrupt its login.
+#[test]
+fn reconnect_after_a_logout_that_follows_a_stop_reason_starts_no_session() {
+    use super::moderation::{press, submit};
+    let (mut core, now) = ready_core();
+    core.handle(account_login("Bridgy"), now);
+    let reason = "You logged in from another location!";
+    core.handle(Event::Closed(reason.into()), now);
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    core.handle(admin_slash("logout", "t1"), now);
+    core.handle(press("confirm:600", "b1"), now);
+    core.handle(submit("Bridgy"), now);
+    assert_eq!(
+        core.handle(slash_with_roles("reconnect", 7, "t2", &[ADMIN_ROLE]), now),
+        [reply(
+            "t2",
+            answer(
+                "Reconnect",
+                "The bridge is already reconnecting to Hypixel.",
+                GREEN
+            ),
+            false
+        )]
+    );
+}
