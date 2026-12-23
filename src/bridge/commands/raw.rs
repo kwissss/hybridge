@@ -42,7 +42,7 @@ pub const RAW: Definition = Definition {
 };
 
 // Only a debug setting turns these on, so `all` leaves them out.
-pub const COMMANDS: &[Definition] = &[RAW];
+pub(super) const COMMANDS: &[Definition] = &[RAW];
 
 // A raw line that waits in the send queue, or that went out and gathers the game's lines.
 struct RawLine {

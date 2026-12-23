@@ -12,7 +12,7 @@ use twilight_model::id::Id;
 use super::http::send;
 use super::post::Poster;
 use super::retries::{Failure, failure, retried};
-use crate::bridge::{Argument, CONFIG, Definition, Kind, RAW_COMMANDS, all_commands, config_areas};
+use crate::bridge::{Argument, CONFIG, Definition, Kind, config_areas, slash_commands};
 use crate::telemetry;
 
 impl Poster {
@@ -60,8 +60,7 @@ pub(super) fn commands(raw: bool) -> Vec<Command> {
         // Discord sets the version, so any value works on creation.
         version: Id::new(1),
     };
-    let mut commands: Vec<Command> = all_commands()
-        .chain(RAW_COMMANDS.iter().filter(|_| raw))
+    let mut commands: Vec<Command> = slash_commands(raw)
         .map(|definition| {
             command(
                 definition.name,
@@ -159,10 +158,7 @@ fn option(name: &str, description: &str, kind: CommandOptionType) -> CommandOpti
 // optional argument is an empty text.
 pub fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
     // /config takes its area as its one option.
-    let Some(definition) = all_commands()
-        .chain(RAW_COMMANDS)
-        .find(|definition| definition.name == name)
-    else {
+    let Some(definition) = slash_commands(true).find(|definition| definition.name == name) else {
         return options
             .iter()
             .filter_map(|option| match &option.value {

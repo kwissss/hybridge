@@ -240,6 +240,11 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(bans::COMMANDS)
 }
 
+// The slash commands, where only a debug setting turns on the raw ones.
+pub fn slash(raw: bool) -> impl Iterator<Item = &'static Definition> {
+    all().chain(raw::COMMANDS.iter().filter(move |_| raw))
+}
+
 // The command as the member wrote it, for an audit entry.
 pub fn written(definition: &Definition, arguments: &[String]) -> String {
     std::iter::once(format!("/{}", definition.name))
