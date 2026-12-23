@@ -27,6 +27,8 @@ pub struct Config {
     pub backups: Setting<u32>,
     // It is no panel setting, because /raw gives each admin full control of the bridge account.
     pub raw_commands: Setting<bool>,
+    // The ID of the one webhook whose messages count as those of a member, for live tests.
+    pub test_webhook: Setting<Option<NonZeroU64>>,
     pub otlp: Otlp,
     // The settings that /config also changes, each with its value and source.
     pub settings: Vec<(Key, SettingValue, Source)>,
@@ -58,6 +60,7 @@ impl Config {
             row("metrics.port", &self.metrics.port),
             row("backups.keep", &self.backups),
             row("debug.raw_commands", &self.raw_commands),
+            row("debug.test_webhook", &self.test_webhook),
         ];
         rows.extend_from_slice(self.otlp.rows());
         rows.extend(self.settings.iter().map(|(key, value, source)| {
@@ -385,6 +388,7 @@ pub fn resolve(
     }
     let backups = r.optional("backups", "keep", DEFAULT_BACKUPS);
     let raw_commands = r.optional("debug", "raw_commands", false);
+    let test_webhook = r.optional("debug", "test_webhook", None);
     let otlp = otel::resolve(&r.env, &mut r.errors);
     for source in r.unknown_sources() {
         r.errors.push(ConfigError::Unknown { source });
@@ -396,6 +400,7 @@ pub fn resolve(
             metrics,
             backups,
             raw_commands,
+            test_webhook,
             otlp,
             settings,
             unreadable: r.unreadable,

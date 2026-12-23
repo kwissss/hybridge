@@ -68,8 +68,11 @@ An environment variable can set each setting too. It then locks that setting in 
 | `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                |
 | `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                            |
 | `debug.raw_commands`            | `HYBRIDGE__DEBUG__RAW_COMMANDS`            | `false`, only with the variable                                                       |
+| `debug.test_webhook`            | `HYBRIDGE__DEBUG__TEST_WEBHOOK`            | none, only with the variable                                                          |
 
 The setting `debug.raw_commands` is for test installs. While it is `true`, admins have [`/raw`](commands.md#raw-commands), which gives them full control of the bridge account.
+
+The setting `debug.test_webhook` is for test installs too. It takes the ID of one Discord webhook. Hybridge then treats the messages of that webhook in the bridge channels as those of a member without roles, so a script can test the chat and the commands with the prefix.
 
 The setting `guild_notifications.logins` decides how Discord shows logins and logouts:
 

@@ -99,7 +99,7 @@ impl Value for u32 {
 }
 
 impl Value for NonZeroU64 {
-    const EXPECTED: &'static str = "a Discord server ID";
+    const EXPECTED: &'static str = "a Discord ID";
     fn parse(text: &str) -> Option<Self> {
         text.parse().ok()
     }

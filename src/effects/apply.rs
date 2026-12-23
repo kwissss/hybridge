@@ -129,6 +129,7 @@ mod tests {
                 client.clone(),
                 Heads::new(),
                 application.clone(),
+                None,
             )),
             posts,
             edits,

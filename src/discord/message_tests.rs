@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::num::NonZeroU64;
 
 use serde_json::{Value, json};
 use twilight_cache_inmemory::DefaultInMemoryCache;
@@ -7,7 +8,8 @@ use twilight_model::gateway::payload::incoming::{ChannelCreate, RoleCreate};
 use twilight_model::guild::Role;
 use twilight_model::id::Id;
 
-use super::{discord_message, panel};
+use super::message::discord_message;
+use super::panel;
 use crate::bridge::{Attachment, MentionNames};
 
 const SERVER: u64 = 800;
@@ -52,7 +54,7 @@ fn a_message_names_only_the_channel_that_it_mentions() {
     cache.update(&ChannelCreate(channel(42, SERVER, "bridge")));
     cache.update(&ChannelCreate(channel(43, SERVER, "general")));
     cache.update(&ChannelCreate(channel(44, SERVER, "staff")));
-    let received = discord_message(message("see <#43> please"), &cache, None);
+    let received = discord_message(message("see <#43> please"), &cache, None, None);
     assert_eq!(
         received.names.channels,
         HashMap::from([(43, "general".to_string())])
@@ -66,7 +68,7 @@ fn a_message_names_no_channel_of_another_server() {
         .build();
     cache.update(&ChannelCreate(channel(43, SERVER, "general")));
     cache.update(&ChannelCreate(channel(90, 900, "secret")));
-    let received = discord_message(message("<#43> <#90>"), &cache, None);
+    let received = discord_message(message("<#43> <#90>"), &cache, None, None);
     assert_eq!(
         received.names.channels,
         HashMap::from([(43, "general".to_string())])
@@ -157,6 +159,7 @@ fn a_forward_holds_the_message_that_it_forwards() {
         })]),
         &cache,
         None,
+        None,
     );
     assert!(received.forwarded);
     assert_eq!(received.content, "<@8> <@&60> <@&61> raid in <#43>");
@@ -185,7 +188,7 @@ fn a_forward_with_two_snapshots_holds_the_first() {
         json!({ "content": "first" }),
         json!({ "content": "second" }),
     ];
-    let received = discord_message(forward(&snapshots), &cache, None);
+    let received = discord_message(forward(&snapshots), &cache, None, None);
     assert!(received.forwarded);
     assert_eq!(received.content, "first");
 }
@@ -196,8 +199,27 @@ fn a_message_holds_the_names_of_its_stickers() {
     let mut value = serde_json::to_value(message("look")).expect("a message as JSON");
     value["sticker_items"] = json!([{ "id": "200", "name": "Wave", "format_type": 1 }]);
     let sticker = serde_json::from_value(value).expect("a gateway message");
-    let received = discord_message(sticker, &cache, None);
+    let received = discord_message(sticker, &cache, None, None);
     assert_eq!(received.sticker_names, ["Wave"]);
     assert_eq!(received.content, "look");
     assert!(!received.forwarded);
+}
+
+// The bridge posts through a webhook of its own, so any other one stays a bot.
+#[test]
+fn only_the_test_webhook_writes_as_a_member() {
+    let cache = DefaultInMemoryCache::builder().build();
+    let from_webhook = |webhook: Option<u64>, test_webhook: Option<u64>| {
+        let mut message = message("!coinflip");
+        message.webhook_id = webhook.map(Id::new);
+        message.author.bot = webhook.is_some();
+        let test_webhook = test_webhook.and_then(NonZeroU64::new);
+        discord_message(message, &cache, None, test_webhook)
+            .author
+            .bot
+    };
+    assert!(!from_webhook(Some(70), Some(70)), "the test webhook");
+    assert!(from_webhook(Some(71), Some(70)), "another webhook");
+    assert!(from_webhook(Some(70), None), "no test webhook is set");
+    assert!(!from_webhook(None, Some(70)), "a member");
 }

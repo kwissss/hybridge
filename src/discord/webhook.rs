@@ -48,13 +48,16 @@ pub struct Webhooks {
     client: Arc<Client>,
     // The lock also keeps two posts from making two webhooks in one channel.
     known: Mutex<HashMap<NonZeroU64, Webhook>>,
+    // Never used for posts, because the bridge reads its messages and would answer its own.
+    test_webhook: Option<NonZeroU64>,
 }
 
 impl Webhooks {
-    pub fn new(client: Arc<Client>) -> Self {
+    pub fn new(client: Arc<Client>, test_webhook: Option<NonZeroU64>) -> Self {
         Self {
             client,
             known: Mutex::new(HashMap::new()),
+            test_webhook,
         }
     }
 
@@ -150,7 +153,10 @@ impl Webhooks {
         let channel = Id::from(channel);
         let listed = send(&self.client, self.client.channel_webhooks(channel)).await?;
         let owned = (listed.models().await?.into_iter())
-            .filter(|webhook| webhook.application_id == Some(application))
+            .filter(|webhook| {
+                webhook.application_id == Some(application)
+                    && Some(webhook.id.into_nonzero()) != self.test_webhook
+            })
             .find_map(|webhook| Some((webhook.id, webhook.token?)));
         if let Some(webhook) = owned {
             return Ok(webhook);

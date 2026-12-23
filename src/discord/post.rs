@@ -151,9 +151,14 @@ pub struct Poster {
 }
 
 impl Poster {
-    pub fn new(client: Arc<Client>, heads: Heads, application: Arc<Application>) -> Self {
+    pub fn new(
+        client: Arc<Client>,
+        heads: Heads,
+        application: Arc<Application>,
+        test_webhook: Option<NonZeroU64>,
+    ) -> Self {
         Self {
-            webhooks: Webhooks::new(client.clone()),
+            webhooks: Webhooks::new(client.clone(), test_webhook),
             client,
             application,
             heads,

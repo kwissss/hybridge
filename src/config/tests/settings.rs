@@ -428,3 +428,17 @@ fn raw_commands_are_off_by_default_and_come_from_their_variable() {
         }]
     );
 }
+
+#[test]
+fn the_test_webhook_is_none_by_default_and_comes_from_its_variable() {
+    let shown = |env: &[(&str, &str)]| {
+        let rows = run(env, &[]).unwrap().rows();
+        rows.into_iter().find(|row| row.0 == "debug.test_webhook")
+    };
+    let row = |value: &str, source: &str| {
+        Some(("debug.test_webhook".into(), value.into(), source.into()))
+    };
+    assert_eq!(shown(&[TOKEN]), row("none", "default"));
+    let variable = "HYBRIDGE__DEBUG__TEST_WEBHOOK";
+    assert_eq!(shown(&[TOKEN, (variable, "70")]), row("70", variable));
+}

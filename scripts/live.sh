@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Runs the bridge against real Hypixel and Discord with the accounts in .env.
-# Usage: scripts/live.sh start [--volume <name>] [--without-members-intent] [image | --patch <file>]
+# Usage: scripts/live.sh start [--volume <name>] [--without-members-intent] [--test-webhook]
+#                             [image | --patch <file>]
 #        scripts/live.sh volume [--other-bot] <new volume> <image> [<source volume>]
 #        scripts/live.sh stop | log [lines] | metrics | db <sql>
 # --patch builds from a temporary copy of the repo with a unified diff applied, for a throwaway
 # change such as a test line. The repo itself stays as it is.
 # --without-members-intent runs the bot of LIVE_TOKEN_WITHOUT_MEMBERS_INTENT. Give it a volume of its
 # own, because each bot has its own emojis and the database records them.
+# --test-webhook lets the bridge read the messages of scripts/live-webhook.sh say as a member's.
 # volume makes a volume with a new database from the image, and copies the Microsoft login and the
 # emoji records from the source volume, hybridge-config by default. --other-bot leaves the emoji
 # records out, for a new volume that another bot than the source's will use. A login can change while
@@ -67,6 +69,7 @@ start)
 	patch_file=
 	volume=hybridge-config
 	bot=HYBRIDGE__DISCORD__TOKEN
+	test_webhook=false
 	while [[ $# -gt 0 ]]; do
 		case $1 in
 		--volume)
@@ -75,6 +78,7 @@ start)
 			shift
 			;;
 		--without-members-intent) bot=LIVE_TOKEN_WITHOUT_MEMBERS_INTENT ;;
+		--test-webhook) test_webhook=true ;;
 		--patch)
 			patch_file=$(realpath "${2:?usage: scripts/live.sh start --patch <file>}")
 			shift
@@ -104,6 +108,11 @@ start)
 	mkdir -p "$state"
 	echo "$bot" >"$state/bot"
 	echo "$volume" >"$state/volume"
+	options=()
+	if [[ $test_webhook == true ]]; then
+		webhook=$("$(dirname "$0")/live-webhook.sh" id)
+		options+=(--env "HYBRIDGE__DEBUG__TEST_WEBHOOK=$webhook")
+	fi
 	# live:log shows chat lines, sends, and Discord requests, which the bridge logs at debug level.
 	log_level=$(env_value RUST_LOG)
 	log_level=${log_level:-info,hybridge::minecraft=debug},hybridge::discord::http=debug
@@ -113,7 +122,7 @@ start)
 	HYBRIDGE__DISCORD__TOKEN=$token RUST_LOG=$log_level \
 		docker run --detach --name "$name" --env-file .env \
 		--env HYBRIDGE__DISCORD__TOKEN --env RUST_LOG \
-		--env HYBRIDGE__METRICS__PORT=9090 --read-only --tmpfs /tmp --cap-drop ALL \
+		"${options[@]}" --env HYBRIDGE__METRICS__PORT=9090 --read-only --tmpfs /tmp --cap-drop ALL \
 		--volume "$volume:/config" \
 		--publish 127.0.0.1:8080:8080 --publish 127.0.0.1:9090:9090 \
 		"$image" >/dev/null
