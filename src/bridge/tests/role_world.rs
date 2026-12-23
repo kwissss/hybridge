@@ -1,5 +1,5 @@
 // Discord and the guild as a role sync finds them: what each member has, who is in the guild, and
-// what Discord answers. `role_sequences.rs` compares the core with it.
+// what Discord answers. `role_checks.rs` compares the core with it.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::accounts::{forcelink, unlink_slash};
@@ -7,8 +7,6 @@ use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_press};
 use super::queries::INFO;
 use super::replaced_links::last_name;
-use super::role_answers::removed;
-use super::role_queue::role_jobs;
 use super::role_steps::{
     Change, HIGHEST, MEMBERS, PLAYERS, POSITIONS, Place, Saved, Step, SyncedRoles,
 };
@@ -16,12 +14,12 @@ use super::roles::role;
 use super::*;
 
 pub(super) struct World {
-    core: Core,
-    now: Instant,
+    pub core: Core,
+    pub now: Instant,
     pub roles: SyncedRoles,
     pub saved: Saved,
     pub has: BTreeMap<u64, BTreeSet<u64>>,
-    places: [Place; 2],
+    pub places: [Place; 2],
     jobs: VecDeque<Action>,
     // The guild's first member list since the start came.
     listed: bool,
@@ -31,16 +29,16 @@ pub(super) struct World {
     top: i64,
     off_server: BTreeSet<u64>,
     // A member who comes back to the server gets no join role again.
-    was_off_server: BTreeSet<u64>,
+    pub was_off_server: BTreeSet<u64>,
     // The bridge takes no role that stopped being a join role.
-    ever_join: BTreeSet<u64>,
-    former_join: BTreeSet<u64>,
+    pub ever_join: BTreeSet<u64>,
+    pub former_join: BTreeSet<u64>,
     // Join roles whose answer a crash lost, which staff must take.
-    lost: BTreeSet<(u64, u64)>,
+    pub lost: BTreeSet<(u64, u64)>,
     // The roles that Discord refused to change since the bot's last change of access.
     refused: BTreeSet<(u64, u64)>,
     // The refused removals that no text named yet.
-    unnamed: BTreeSet<(u64, u64)>,
+    pub unnamed: BTreeSet<(u64, u64)>,
     pub stopped: bool,
     problem: Option<String>,
 }
@@ -445,80 +443,15 @@ impl World {
         self.off_server.clear();
     }
 
-    fn wanted(&self, member: u64) -> BTreeSet<u64> {
+    pub(super) fn wanted(&self, member: u64) -> BTreeSet<u64> {
         (self.saved.links.iter())
             .find(|link| link.discord.get() == member)
             .map(|link| self.roles.wanted(self.places[player_of(link)]))
             .unwrap_or_default()
     }
-
-    // `leaving` allows the roles that the bridge still knows it must take.
-    pub(super) fn wrong_role(&self, leaving: bool) -> Result<(), String> {
-        let current = self.roles.current();
-        for member in MEMBERS {
-            let has = self.has.get(&member).cloned().unwrap_or_default();
-            let wanted = self.wanted(member);
-            let missing: Vec<&u64> = (wanted.difference(&has))
-                .filter(|id| {
-                    !(self.was_off_server.contains(&member) && self.roles.join.contains(id))
-                })
-                .collect();
-            let extra: Vec<&u64> = (has.difference(&wanted))
-                .filter(|&&id| !(leaving && self.saved.leaves(member, id)))
-                .filter(|&&id| !self.lost.contains(&(member, id)))
-                .filter(|id| !self.former_join.contains(id))
-                .filter(|id| current.contains(id) || !self.ever_join.contains(id))
-                .collect();
-            if !missing.is_empty() || !extra.is_empty() {
-                return Err(format!(
-                    "member {member} misses {missing:?} and keeps {extra:?}, places {:?}, {:?}",
-                    self.places, self.saved
-                ));
-            }
-        }
-        Ok(())
-    }
-
-    // Staff must learn of each refused role that stays on a member who should not have it.
-    pub(super) fn silent_refusal(&self) -> Result<(), String> {
-        let silent = self.unnamed.iter().find(|(member, id)| {
-            self.has.get(member).is_some_and(|has| has.contains(id))
-                && !self.wanted(*member).contains(id)
-        });
-        silent.map_or(Ok(()), |(member, id)| {
-            Err(format!(
-                "no text names role {id}, which member {member} keeps"
-            ))
-        })
-    }
-
-    // Staff now give each join role by hand, and the bridge must take none of them.
-    pub(super) fn role_taken_twice(&mut self) -> Result<(), String> {
-        for link in self.saved.links.clone() {
-            let player = player_of(&link);
-            if self.places[player] != Place::Outside {
-                continue;
-            }
-            let member = link.discord.to_string();
-            let again = forcelink(3, &[ADMIN_ROLE], &member, PLAYERS[player]);
-            let mut jobs = role_jobs(self.core.handle(again, self.now));
-            let unlink = unlink_slash(link.discord.get(), "", &[]);
-            jobs.extend(role_jobs(self.core.handle(unlink, self.now)));
-            let synced = SyncedRoles {
-                join: Vec::new(),
-                ..self.roles.clone()
-            };
-            for id in &self.roles.join {
-                if !synced.current().contains(id) && removed(&jobs, *id) {
-                    return Err(format!("the join role {id} goes a second time: {jobs:?}"));
-                }
-            }
-        }
-        Ok(())
-    }
 }
 
-fn player_of(of: &Link) -> usize {
+pub(super) fn player_of(of: &Link) -> usize {
     (PLAYERS.iter())
         .position(|player| link(1, player).uuid == of.uuid)
         .expect("a player of the model")
