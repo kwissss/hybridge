@@ -143,6 +143,7 @@ mod refused_requests;
 mod rejoins;
 mod relay_counts;
 pub(crate) mod render_samples;
+mod repeated_commands;
 mod replaced_links;
 
 pub(crate) use guild_experience::{day, saved_days};

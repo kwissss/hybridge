@@ -6,7 +6,8 @@ use super::*;
 // expected levels come from the tables of Hypixel's /v2/resources/skyblock/skills
 // (version 0.28.0.12) and of the SkyBlock wiki for Catacombs and slayers.
 const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
-const HYPIXEL_MEMBER_PROFILES: &str = include_str!("fixtures/hypixel_member_profiles.json");
+pub(super) const HYPIXEL_MEMBER_PROFILES: &str =
+    include_str!("fixtures/hypixel_member_profiles.json");
 const HYPIXEL_EMPTY_PROFILE: &str = include_str!("fixtures/hypixel_empty_profile.json");
 // Written by hand: no recorded profile had the Skills API turned off.
 const HYPIXEL_SKILLS_OFF: &str = include_str!("fixtures/hypixel_skills_off.json");
@@ -24,7 +25,7 @@ fn matches(pattern: &str, answer: &str) -> bool {
 
 // The answer in the game to a command from Steve in guild chat, with the profiles in
 // this body.
-fn game_answer(command: &str, profiles: &str) -> String {
+pub(super) fn game_answer(command: &str, profiles: &str) -> String {
     let (mut core, now) = ready_core_with(knows_steve());
     let mut actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Member]: {command}")),

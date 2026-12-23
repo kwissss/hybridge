@@ -81,9 +81,8 @@ impl Core {
         text: &str,
         works: fn(&commands::Definition) -> bool,
     ) -> Option<(&'static commands::Definition, Vec<String>)> {
-        let mut words = text
-            .strip_prefix(self.settings.command_prefix())?
-            .split(' ');
+        let mut words =
+            without_padding(text.strip_prefix(self.settings.command_prefix())?).split(' ');
         let definition = commands::find(words.next()?).filter(|d| works(d))?;
         // Only text arguments can be written in chat, and the first other kind ends them.
         let mut words = words.filter(|word| !word.is_empty());
@@ -266,6 +265,24 @@ impl Core {
         };
         self.run_command(invocation, now)
     }
+}
+
+// Hypixel refuses a message that repeats the last one, so players put dots or other signs after a
+// command that they send again. An underscore can be a part of a name.
+pub(in crate::bridge) fn without_padding(command: &str) -> &str {
+    let mut rest = command.trim_end();
+    while let Some(word) = rest.split_whitespace().next_back()
+        && let Some(sign) = word.chars().next()
+        && sign.is_ascii_punctuation()
+        && sign != '_'
+        && word.chars().all(|other| other == sign)
+    {
+        rest = rest[..rest.len() - word.len()].trim_end();
+    }
+    if rest.ends_with("..") {
+        rest = rest.trim_end_matches('.');
+    }
+    rest
 }
 
 fn cooldown_owner(caller: &Caller) -> CooldownOwner {

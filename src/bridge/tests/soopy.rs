@@ -24,11 +24,11 @@ fn linked_steve() -> Kept {
     }
 }
 
-fn soopy_core() -> (Core, Instant) {
+pub(super) fn soopy_core() -> (Core, Instant) {
     settled_core_with((soopy_on(), linked_steve()))
 }
 
-fn steve_types(text: &str) -> Event {
+pub(super) fn steve_types(text: &str) -> Event {
     line(&format!("Guild > [VIP] Steve [Member]: {text}"))
 }
 
@@ -44,7 +44,7 @@ fn soopy(user: &str, command: &str) -> Fetch {
 }
 
 // The commands that went to Soopy, each as "user: command".
-fn asked(actions: &[Action]) -> Vec<String> {
+pub(super) fn asked(actions: &[Action]) -> Vec<String> {
     actions
         .iter()
         .filter_map(|action| match action {

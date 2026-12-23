@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::commands::run::without_padding;
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::{Action, Caller, CommandAnswer, Core, Requester};
 
@@ -80,8 +81,7 @@ impl Core {
             return None;
         }
         let line = text.lines().next()?;
-        let mut words = line
-            .strip_prefix(self.settings.soopy_prefix())?
+        let mut words = without_padding(line.strip_prefix(self.settings.soopy_prefix())?)
             .split(char::is_whitespace);
         let typed = words.next()?;
         let (name, _) = COMMANDS.iter().find(|(name, aliases)| {
