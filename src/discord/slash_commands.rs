@@ -12,17 +12,17 @@ use twilight_model::id::Id;
 use super::http::send;
 use super::post::Poster;
 use super::retries::{Failure, failure, retried};
-use crate::bridge::{Argument, CONFIG, Definition, Kind, all_commands, config_areas};
+use crate::bridge::{Argument, CONFIG, Definition, Kind, RAW_COMMANDS, all_commands, config_areas};
 use crate::telemetry;
 
 impl Poster {
     // Commands for one server appear at once, unlike global commands. False when the call
     // failed and Discord did not refuse it, so a later call can work.
-    pub async fn set_commands(&self, server: NonZeroU64, shown: bool) -> bool {
+    pub async fn set_commands(&self, server: NonZeroU64, shown: bool, raw: bool) -> bool {
         let Some(application) = self.application.id().await else {
             return false;
         };
-        let commands = &if shown { commands() } else { Vec::new() };
+        let commands = &if shown { commands(raw) } else { Vec::new() };
         let client = &self.client.interaction(application);
         let set = retried(|| async move {
             let request = client.set_guild_commands(Id::from(server), commands);
@@ -41,7 +41,7 @@ impl Poster {
     deprecated,
     reason = "twilight's Command still has the deprecated dm_permission field, and a literal must set it"
 )]
-fn commands() -> Vec<Command> {
+pub(super) fn commands(raw: bool) -> Vec<Command> {
     let command = |name: &str, description: &str, options: Vec<CommandOption>| Command {
         application_id: None,
         contexts: None,
@@ -61,6 +61,7 @@ fn commands() -> Vec<Command> {
         version: Id::new(1),
     };
     let mut commands: Vec<Command> = all_commands()
+        .chain(RAW_COMMANDS.iter().filter(|_| raw))
         .map(|definition| {
             command(
                 definition.name,
@@ -158,7 +159,10 @@ fn option(name: &str, description: &str, kind: CommandOptionType) -> CommandOpti
 // optional argument is an empty text.
 pub fn arguments(name: &str, options: &[CommandDataOption]) -> Vec<String> {
     // /config takes its area as its one option.
-    let Some(definition) = all_commands().find(|definition| definition.name == name) else {
+    let Some(definition) = all_commands()
+        .chain(RAW_COMMANDS)
+        .find(|definition| definition.name == name)
+    else {
         return options
             .iter()
             .filter_map(|option| match &option.value {

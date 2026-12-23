@@ -411,6 +411,8 @@ pub enum Action {
     SetCommands {
         server: NonZeroU64,
         shown: bool,
+        // Whether /raw is among them.
+        raw: bool,
     },
     // A card that answers one Discord message, as a Discord reply to it.
     Reply {

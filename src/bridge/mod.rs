@@ -182,6 +182,8 @@ use commands::Level;
 pub use commands::approvals::PendingApproval;
 use commands::moderation::Moderation;
 use commands::online::Asked;
+pub use commands::raw::COMMANDS as RAW_COMMANDS;
+use commands::raw::RawLines;
 pub use commands::{Argument, Definition, Kind, all as all_commands};
 pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
@@ -298,6 +300,7 @@ pub struct Core {
     // By the command's name.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     runner: Runner,
+    raw_lines: RawLines,
     // The members who wait for the `/g online` read in flight, which answers them all.
     online_asked: Vec<Asked>,
     // The members whose /top week waits for the guild data.
@@ -435,6 +438,7 @@ impl Core {
             chat_authors: ChatAuthors::default(),
             cooldowns: HashMap::new(),
             runner: Runner::default(),
+            raw_lines: RawLines::default(),
             online_asked: Vec::new(),
             top_week_asked: Vec::new(),
             started: None,
@@ -501,6 +505,7 @@ impl Core {
         }
         actions.extend(self.connection_tick(now));
         actions.extend(self.in_flight_expired(now));
+        actions.extend(self.raw_lines_tick(now));
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));
