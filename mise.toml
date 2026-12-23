@@ -94,6 +94,11 @@ run = 'ROLE_SEQUENCES="${ROLE_SEQUENCES:-14000}" cargo nextest run --locked role
 description = "Run the tests with branch coverage and write an HTML report on src/bridge, src/config, and src/store (optional: all, for every file)"
 run = "scripts/coverage.sh"
 
+[tasks.mutants]
+description = "Break the changed lines of the committed branch in small ways, and list the breaks that no test catches (optional: base, origin/main by default)"
+tools = { "github:sourcefrog/cargo-mutants" = "27.1.0" }
+run = "scripts/mutants.sh"
+
 [tasks.image-test]
 description = "Build the image and start it as another UID with a read-only root filesystem"
 # One tag per worktree, so that parallel runs in other worktrees do not test each other's build.

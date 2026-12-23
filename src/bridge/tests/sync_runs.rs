@@ -1,3 +1,4 @@
+use super::accounts::unlink_slash;
 use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_of, panel_press, rows, text};
 use super::role_queue::waiting_removals;
@@ -148,6 +149,57 @@ fn the_summary_names_the_members_that_failed_and_why() {
     assert!(text(&shown).contains(summary), "{}", text(&shown));
 }
 
+#[test]
+fn the_summary_names_ten_members_and_counts_the_others() {
+    let players: Vec<String> = (1..=11).map(|count| format!("Player{count}")).collect();
+    let ten = "Player1, Player2, Player3, Player4, Player5, Player6, Player7, Player8, Player9, \
+         Player10";
+    for (count, names) in [(10, ten.to_string()), (11, format!("{ten}, and 1 more"))] {
+        let players: Vec<&str> = players[..count].iter().map(String::as_str).collect();
+        let (settings, kept) = three_links();
+        let kept = Kept {
+            links: (101..)
+                .zip(&players)
+                .map(|(member, player)| link(member, player))
+                .collect(),
+            player_names: directory_knows(&players),
+            ..kept
+        };
+        let (mut core, now) = core_with_bot_access((settings, kept));
+        open(&mut core, now);
+        core.handle(
+            panel_press("set:discord.verified_role", &[&NEW_ROLE.to_string()], "b1"),
+            now,
+        );
+        let mut last = Vec::new();
+        for member in (101..).take(count) {
+            let gone = Event::MemberSynced {
+                member: id(member),
+                in_run: true,
+                outcome: SyncOutcome::NotOnServer,
+            };
+            last = core.handle(gone, now);
+        }
+        assert_eq!(
+            entries(&last),
+            [format!(
+                "**Role sync**\nSynced the roles of 0 members.\n\
+                 -# Not on the Discord server: {names}."
+            )]
+        );
+    }
+}
+
+#[test]
+fn a_member_who_unlinks_before_their_turn_leaves_the_total() {
+    let (mut core, now, _) = new_verified_role();
+    core.handle(unlink_slash(8, "", &[]), now);
+    let (next, shown) = answered(&mut core, answer(7, RoleResult::Done), seconds(now, 3));
+    assert_eq!(syncs(&next), [&synced(9)]);
+    let shown = text(&shown);
+    assert!(shown.contains("Syncing roles… 1 of 2 done."), "{shown}");
+}
+
 // The next sync does not send a refused role again, so the summary does not say so.
 #[test]
 fn the_summary_names_a_refused_role_as_refused() {
@@ -277,7 +329,7 @@ fn dropped(roles: &[u64]) -> WaitingRemovals {
     }
 }
 
-fn takes(actions: &[Action], role: u64) -> Vec<u64> {
+pub(super) fn takes(actions: &[Action], role: u64) -> Vec<u64> {
     syncs(actions)
         .into_iter()
         .filter_map(|action| match action {
