@@ -1,6 +1,13 @@
 use super::soopy::{alex_types, asked, soopy, soopy_core, soopy_on, steve_types};
 use super::*;
 
+fn knows_refraction() -> Kept {
+    Kept {
+        player_names: auto_links::directory_knows(&["Refraction"]),
+        ..Kept::default()
+    }
+}
+
 #[test]
 fn a_member_without_a_link_names_the_player() {
     for (typed, expected) in [
@@ -13,7 +20,7 @@ fn a_member_without_a_link_names_the_player() {
         ("-chevent", "chevent"),
         ("-bz enchanted diamond", "bazzar enchanted diamond"),
     ] {
-        let (mut core, now) = settled_core_with(soopy_on());
+        let (mut core, now) = settled_core_with((soopy_on(), knows_refraction()));
         let actions = core.handle(discord("Alice", typed), now);
         assert_eq!(asked(&actions), [format!(": {expected}")], "{typed}");
     }
@@ -30,31 +37,82 @@ fn a_member_without_a_link_names_the_player() {
     }
 }
 
-// Soopy never answers for a name that does not exist, so the corrected command cannot wait for it.
+fn mojang_asked(actions: &[Action], name: &str) -> bool {
+    actions.contains(&Action::Fetch(Fetch::UuidOfName(name.into())))
+}
+
+// Soopy never answers for a name that does not exist.
+#[test]
+fn a_name_that_no_player_has_does_not_go_to_soopy() {
+    let (mut core, now) = soopy_core();
+    let at = |seconds| now + Duration::from_secs(seconds);
+    let typed = core.handle(steve_types("-nw poarblunk"), now);
+    assert!(mojang_asked(&typed, "poarblunk"), "{typed:?}");
+    assert_eq!(asked(&typed), [""; 0]);
+    let answered = core.handle(no_player("poarblunk"), at(1));
+    assert_eq!(asked(&answered), [""; 0]);
+    assert_eq!(
+        sends_over_time(&mut core, answered, at(1)),
+        [gc("No player is named poarblunk.")]
+    );
+
+    let corrected = core.handle(steve_types("-nw PolarBlunk x7f"), at(5));
+    assert!(mojang_asked(&corrected, "polarblunk"), "{corrected:?}");
+    let found = core.handle(auto_links::mojang("PolarBlunk"), at(6));
+    assert_eq!(asked(&found), ["Steve: nw PolarBlunk"]);
+    // The directory knows the name now.
+    let again = core.handle(steve_types("-sl combat polarblunk"), at(9));
+    assert_eq!(asked(&again), ["Steve: skilllevel combat polarblunk"]);
+}
+
+#[test]
+fn soopy_gets_an_unknown_name_while_mojang_does_not_answer() {
+    let (mut core, now) = soopy_core();
+    core.handle(steve_types("-nw PolarBlunk"), now);
+    let failed = fetched_with_limit(Fetch::UuidOfName("polarblunk".into()), 400, "", None);
+    let actions = core.handle(failed, now + Duration::from_secs(1));
+    assert_eq!(asked(&actions), ["Steve: nw PolarBlunk"]);
+}
+
+#[test]
+fn a_word_that_is_no_name_does_not_go_to_soopy() {
+    let (mut core, now) = soopy_core();
+    let actions = core.handle(steve_types("-nw a+b"), now);
+    assert_eq!(asked(&actions), [""; 0]);
+    assert_eq!(
+        sends_over_time(&mut core, actions, now),
+        [gc("That is not a valid player name.")]
+    );
+}
+
 #[test]
 fn a_corrected_soopy_command_replaces_the_one_that_waits() {
     let (mut core, now) = soopy_core();
     let at = |seconds| now + Duration::from_secs(seconds);
-    let first = core.handle(steve_types("-nw poarblunk"), now);
-    assert_eq!(asked(&first), ["Steve: nw poarblunk"]);
+    // One waits for Mojang, and the next one for Soopy.
+    core.handle(steve_types("-nw poarblunk"), now);
     let refused = core.handle(steve_types("-mayor"), at(2));
     assert_eq!(asked(&refused), [""; 0]);
     assert_eq!(sends(refused), []);
     let other = core.handle(alex_types("-nw"), at(2));
     assert_eq!(asked(&other), ["Alex: nw"]);
+    let next = core.handle(steve_types("-nw Alex"), at(3));
+    assert_eq!(asked(&next), ["Steve: nw Alex"]);
+    let late = core.handle(no_player("poarblunk"), at(4));
+    assert_eq!(sends(late), []);
 
-    let corrected = core.handle(steve_types("-nw polarblunk"), at(3));
-    assert_eq!(asked(&corrected), ["Steve: nw polarblunk"]);
+    let corrected = core.handle(steve_types("-nw Refraction"), at(6));
+    assert_eq!(asked(&corrected), ["Steve: nw Refraction"]);
     // A different command does not replace it.
-    let mayor = core.handle(steve_types("-mayor"), at(6));
+    let mayor = core.handle(steve_types("-mayor"), at(9));
     assert_eq!(asked(&mayor), ["Steve: mayor"]);
-    let failed = fetched_with_limit(soopy("Steve", "nw poarblunk"), 500, "", None);
+    let failed = fetched_with_limit(soopy("Steve", "nw Alex"), 500, "", None);
     assert_eq!(sends(core.handle(failed, at(10))), []);
-    let body = r#"{"success":true,"raw":"polarblunk's networth: $1"}"#;
-    let answered = core.handle(fetched(soopy("Steve", "nw polarblunk"), body), at(11));
+    let body = r#"{"success":true,"raw":"Refraction's networth: $1"}"#;
+    let answered = core.handle(fetched(soopy("Steve", "nw Refraction"), body), at(11));
     assert_eq!(
         sends_over_time(&mut core, answered, at(11)),
-        [gc("Soopy: polarblunk's networth: $1")]
+        [gc("Soopy: Refraction's networth: $1")]
     );
 }
 

@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use super::commands::CORRECTION_COOLDOWN;
 use super::commands::run::{cooldown_owner, without_padding, without_signs};
+use super::directory::{Missing, Player, Unknown, Waiting};
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::{Action, Caller, CommandAnswer, CooldownOwner, Core, Requester};
 
@@ -74,6 +75,8 @@ const LONGEST_COMMAND: usize = 100;
 #[derive(Default)]
 pub(super) struct Soopy {
     asked: Vec<(Fetch, Requester, CooldownOwner)>,
+    // The requests whose player the player directory looks up first.
+    pub finding: Waiting<Fetch>,
 }
 
 impl Core {
@@ -122,32 +125,62 @@ impl Core {
             return vec![];
         }
         self.start_cooldown(caller, "soopy", CORRECTION_COOLDOWN, now);
-        let user = match caller {
-            Caller::Game(player) => player.name.plain().to_string(),
-            Caller::Discord(member) => match self.links.of_discord(*member) {
-                Some(link) => self.link_name(link).plain().to_string(),
-                None if needs_own_name(&command) => {
-                    let hint = format!(
-                        "Name a player, for example {}nw PolarBlunk, or link your Minecraft account with /link.",
-                        self.settings.soopy_prefix()
-                    );
-                    return self.answer(requester, CommandAnswer::in_game(hint), now);
-                }
-                None => String::new(),
-            },
+        let own = match caller {
+            Caller::Game(player) => Some(player.name.plain().to_string()),
+            Caller::Discord(member) => (self.links.of_discord(*member))
+                .map(|link| self.link_name(link).plain().to_string()),
         };
-        let fetch = Fetch::Soopy { user, command };
-        if self.fetches.soopy_throttled(now) {
-            let answer = CommandAnswer::in_game(unavailable(&fetch));
-            return self.answer(requester, answer, now);
+        let player = player_place(&command).map(|place| arguments(&command).nth(place));
+        if own.is_none() && player == Some(None) {
+            let hint = format!(
+                "Name a player, for example {}nw PolarBlunk, or link your Minecraft account with /link.",
+                self.settings.soopy_prefix()
+            );
+            return self.answer(requester, CommandAnswer::in_game(hint), now);
         }
-        // Soopy never answers for a name that does not exist, so a corrected command replaces the
-        // one that still waits.
+        let named = player.flatten().map(String::from);
+        // Soopy needs the player who asks only when the command names none.
+        let user = own.unwrap_or_default();
+        let fetch = Fetch::Soopy { user, command };
+        // A corrected command replaces the one that still waits.
         let owner = cooldown_owner(caller);
         self.soopy.asked.retain(|(waiting, _, asker)| {
             *asker != owner || command_name(waiting) != command_name(&fetch)
         });
         self.soopy.asked.push((fetch.clone(), requester, owner));
+        match named {
+            Some(name) => {
+                self.soopy.finding.push(&name, fetch);
+                self.find_uuid(&name, now)
+            }
+            None => self.send_to_soopy(fetch, now),
+        }
+    }
+
+    // Soopy never answers for a name that does not exist. While Mojang does not answer, Soopy
+    // gets the name unchecked.
+    pub(super) fn soopy_player_found(
+        &mut self,
+        fetch: Fetch,
+        found: Result<Player, Unknown>,
+        now: Instant,
+    ) -> Vec<Action> {
+        match found {
+            Err(unknown) if unknown.missing != Missing::Unavailable => {
+                self.answer_soopy(&fetch, unknown.text().plain(), now)
+            }
+            _ => self.send_to_soopy(fetch, now),
+        }
+    }
+
+    fn send_to_soopy(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
+        // A corrected command replaced it.
+        if !self.soopy.asked.iter().any(|(asked, ..)| *asked == fetch) {
+            return vec![];
+        }
+        if self.fetches.soopy_throttled(now) {
+            return self.answer_soopy(&fetch, &unavailable(&fetch), now);
+        }
         self.fetch(fetch, now)
     }
 
@@ -156,13 +189,17 @@ impl Core {
             Some(text) => format!("Soopy: {text}"),
             None => unavailable(&fetched.fetch),
         };
+        self.answer_soopy(&fetched.fetch, &line, now)
+    }
+
+    fn answer_soopy(&mut self, fetch: &Fetch, line: &str, now: Instant) -> Vec<Action> {
         let asked: Vec<_> = (self.soopy.asked)
-            .extract_if(.., |(fetch, ..)| *fetch == fetched.fetch)
+            .extract_if(.., |(asked, ..)| asked == fetch)
             .collect();
         asked
             .into_iter()
             .flat_map(|(_, requester, _)| {
-                let answer = CommandAnswer::in_game(line.clone()).outside();
+                let answer = CommandAnswer::in_game(line.into()).outside();
                 self.answer(requester, answer, now)
             })
             .collect()
@@ -176,15 +213,15 @@ fn command_name(fetch: &Fetch) -> Option<&str> {
     }
 }
 
-// Whether Soopy answers the command about the player who asks, because it names no other.
-fn needs_own_name(command: &str) -> bool {
-    let mut words = command.split(' ');
-    let name = words.next().unwrap_or_default();
-    let given = words.filter(|word| !word.eq_ignore_ascii_case("current"));
-    let player = (COMMANDS.iter())
-        .find(|(known, ..)| *known == name)
-        .and_then(|(_, player, ..)| *player);
-    player.is_some_and(|place| given.count() <= place)
+fn arguments(command: &str) -> impl Iterator<Item = &str> {
+    (command.split(' ').skip(1)).filter(|word| !word.eq_ignore_ascii_case("current"))
+}
+
+// The place of the player in the arguments, for a command that is about a player.
+fn player_place(command: &str) -> Option<usize> {
+    let name = command.split(' ').next()?;
+    let (_, place, ..) = COMMANDS.iter().find(|(known, ..)| *known == name)?;
+    *place
 }
 
 // Soopy's answer, or why it refused the command, on one line.
