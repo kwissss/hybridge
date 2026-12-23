@@ -16,6 +16,22 @@ fi
 # there, because a copy that shares its blocks works only on the same file system.
 checkout=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 
+# Copies the build cache of the main checkout into the folder, or says why there is none and fails.
+copy_cache() {
+	if [[ ! -d $checkout/target/debug ]]; then
+		echo "no cache: $checkout/target/debug does not exist" >&2
+		return 1
+	fi
+	echo probe >"$1/probe"
+	if ! cp --reflink=always "$1/probe" "$1/copy" 2>/dev/null; then
+		rm -f "$1/probe" "$1/copy"
+		echo "no cache: the file system of $checkout/target has no reflinks, and a full copy is too large" >&2
+		return 1
+	fi
+	rm "$1/probe" "$1/copy"
+	cp -a --reflink=always "$checkout/target/debug" "$1/"
+}
+
 if [[ $# -eq 1 ]]; then
 	branch=$1
 	git rev-parse --verify --quiet "refs/heads/$branch" >/dev/null || {
@@ -43,22 +59,12 @@ if [[ $# -eq 1 ]]; then
 
 	cache=$checkout/target/worktrees/$name
 	if [[ ! -d $cache ]]; then
-		if [[ ! -d $checkout/target/debug ]]; then
-			echo "no cache: $checkout/target/debug does not exist" >&2
-			exit
-		fi
 		mkdir -p "$checkout/target/worktrees"
 		# The copy gets its name once it is complete, so a stopped copy never counts as a cache.
 		new=$(mktemp -d "$checkout/target/worktrees/new.XXXXXX")
 		trap 'rm -rf "$new"' EXIT
 		trap 'exit 130' INT TERM
-		echo probe >"$new/probe"
-		if ! cp --reflink=always "$new/probe" "$new/copy" 2>/dev/null; then
-			echo "no cache: the file system of $checkout/target has no reflinks, and a full copy is too large" >&2
-			exit
-		fi
-		rm "$new/probe" "$new/copy"
-		cp -a --reflink=always "$checkout/target/debug" "$new/"
+		copy_cache "$new" || exit 0
 		mv -T "$new" "$cache"
 	fi
 	echo "CARGO_TARGET_DIR=$cache"
@@ -84,8 +90,6 @@ trap 'exit 130' INT TERM
 
 git worktree add --quiet --detach "$run/tree" "$commit"
 mkdir "$run/target"
-if [[ -d $checkout/target/debug ]]; then
-	cp -a --reflink=auto "$checkout/target/debug" "$run/target/"
-fi
+copy_cache "$run/target" || true
 cd "$run/tree"
 CARGO_TARGET_DIR=$run/target "$@"
