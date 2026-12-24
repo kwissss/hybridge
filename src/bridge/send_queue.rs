@@ -3,11 +3,11 @@ use std::time::{Duration, Instant};
 
 use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
-use super::lost_messages::Origin;
+use super::lost_messages::{LostReplies, Origin};
 use super::runner::Retry;
 use super::{
-    Action, Chat, Core, LostReason, Mark, MessageRef, ONLINE_LINE, ReactionEmoji, Rejection,
-    SEND_INTERVAL, SentLine,
+    Action, Chat, Core, LostReason, Mark, ONLINE_LINE, ReactionEmoji, Rejection, SEND_INTERVAL,
+    SentLine,
 };
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
@@ -86,6 +86,7 @@ pub(super) struct SendQueue {
     last_send: Option<Instant>,
     in_flight: Option<InFlight>,
     late_answers: LateAnswers,
+    lost_replies: LostReplies,
     // Each repeated reply gets a new mark, so the next one is no repeat either.
     repeat_marks: u32,
     // The time of the event that the core handles, which names that event.
@@ -162,13 +163,13 @@ impl SendQueue {
         self.push_back(line);
     }
 
-    pub(super) fn push_message(&mut self, message: MessageRef, chat: Chat, parts: Vec<GameLine>) {
+    pub(super) fn push_message(&mut self, origin: Origin, parts: Vec<GameLine>) {
         let count = parts.len();
         for (index, text) in parts.into_iter().enumerate() {
             let line = Line {
-                origin: Some(Origin { message, chat }),
+                origin: Some(origin),
                 last_part: index + 1 == count,
-                ..self.line(chat.chat_prefix(), Sort::Chat, text)
+                ..self.line(origin.chat.chat_prefix(), Sort::Chat, text)
             };
             self.push_back(line);
         }
@@ -240,16 +241,16 @@ impl SendQueue {
             sent,
             given_up: now,
         });
-        self.lose_message(line.origin, LostReason::NoAnswer, error)
+        self.lose_message(line.origin, LostReason::NoAnswer, error, now)
     }
 
     // Hypixel answers no line of a lost connection.
-    pub(super) fn connection_lost(&mut self, error: ReactionEmoji) -> Vec<Action> {
+    pub(super) fn connection_lost(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
         self.late_answers.clear();
         let Some(in_flight) = self.in_flight.take_if(|sent| sent.answer_due.is_some()) else {
             return Vec::new();
         };
-        self.lose_message(in_flight.line.origin, LostReason::Disconnected, error)
+        self.lose_message(in_flight.line.origin, LostReason::Disconnected, error, now)
     }
 
     pub(super) fn late(&self, now: Instant) -> Vec<LineId> {
@@ -263,7 +264,7 @@ impl SendQueue {
             .into_iter()
             .partition(|line| line.sort == Sort::Chat && line.late(now));
         self.lines = kept;
-        self.unsent(late, LostReason::TooOld, error)
+        self.unsent(late, LostReason::TooOld, error, now)
     }
 
     pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
@@ -307,12 +308,12 @@ impl SendQueue {
     }
 
     // The line in flight goes again first, once, and a second refusal fails it.
-    fn line_refused_for_speed(&mut self, error: ReactionEmoji) -> Vec<Action> {
+    fn line_refused_for_speed(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
         let Some(InFlight { mut line, .. }) = self.in_flight.take() else {
             return Vec::new();
         };
         if line.retried {
-            return self.lose_message(line.origin, LostReason::TooFast, error);
+            return self.lose_message(line.origin, LostReason::TooFast, error, now);
         }
         line.retried = true;
         self.lines.push_front(line);
@@ -354,7 +355,12 @@ impl SendQueue {
     }
 
     // The rest of a rejected message is dropped, and a repeated reply goes again once.
-    pub(super) fn rejected(&mut self, repeat: bool, error: ReactionEmoji) -> Rejected {
+    pub(super) fn rejected(
+        &mut self,
+        repeat: bool,
+        error: ReactionEmoji,
+        now: Instant,
+    ) -> Rejected {
         let Some(InFlight { line, .. }) = self.in_flight.take() else {
             return Rejected {
                 actions: Vec::new(),
@@ -375,7 +381,7 @@ impl SendQueue {
             LostReason::Refused
         };
         Rejected {
-            actions: self.lose_message(line.origin, reason, error),
+            actions: self.lose_message(line.origin, reason, error, now),
         }
     }
 
@@ -385,19 +391,20 @@ impl SendQueue {
         origin: Option<Origin>,
         reason: LostReason,
         error: ReactionEmoji,
+        now: Instant,
     ) -> Vec<Action> {
         let Some(origin) = origin else {
             return Vec::new();
         };
         self.lines.retain(|line| line.origin != Some(origin));
-        origin.lost(reason, error).into()
+        self.lost_replies.lost(origin, reason, error, now)
     }
 
     // Queued messages never reach the game, so their senders learn it. A message whose last line is
     // on its way does not count as lost, because nobody knows whether it arrives.
-    pub(super) fn drop_all(&mut self, error: ReactionEmoji) -> Vec<Action> {
+    pub(super) fn drop_all(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
         let queued = std::mem::take(&mut self.lines);
-        self.unsent(queued, LostReason::Stopping, error)
+        self.unsent(queued, LostReason::Stopping, error, now)
     }
 
     pub(super) fn remove(&mut self, id: LineId) {
@@ -410,6 +417,7 @@ impl SendQueue {
         lines: VecDeque<Line>,
         reason: LostReason,
         error: ReactionEmoji,
+        now: Instant,
     ) -> Vec<Action> {
         let mut origins: Vec<Origin> = Vec::new();
         for origin in lines.into_iter().filter_map(|line| line.origin) {
@@ -422,7 +430,7 @@ impl SendQueue {
             sent.line.origin.take_if(|origin| origins.contains(origin));
         }
         (origins.into_iter())
-            .flat_map(|origin| origin.lost(reason, error))
+            .flat_map(|origin| self.lost_replies.lost(origin, reason, error, now))
             .collect()
     }
 }
@@ -437,7 +445,7 @@ impl Core {
             .map(|(command, _)| command);
         let Some(command) = command else {
             let error = self.mark_reaction(Mark::Error);
-            return self.send_queue.line_refused_for_speed(error);
+            return self.send_queue.line_refused_for_speed(error, now);
         };
         match self.runner.retry(command) {
             Some(retry) => {

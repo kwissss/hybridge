@@ -1,3 +1,4 @@
+use super::lost_replies::{TOO_MANY_AT_ONCE, lost_reply};
 use super::moderation::{officer_slash, result, slash_interaction};
 use super::*;
 
@@ -38,7 +39,11 @@ fn a_message_refused_for_speed_goes_again_once_half_a_second_later() {
         );
         assert_eq!(
             core.handle(red(refusal), at(500)),
-            [rejected(MESSAGE_ID), lost(MESSAGE_ID, LostReason::TooFast)],
+            [
+                rejected(MESSAGE_ID),
+                lost(MESSAGE_ID, LostReason::TooFast),
+                lost_reply(1000, TOO_MANY_AT_ONCE)
+            ],
             "{label}"
         );
         assert_eq!(sends(core.handle(Event::Tick, at(10_000))), [], "{label}");
