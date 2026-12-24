@@ -1,4 +1,23 @@
-use super::{Chat, MessageRef};
+use super::{Action, Chat, MessageRef, ReactionEmoji};
+
+// The Discord message that a line is a part of, and the chat that it goes to.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) struct Origin {
+    pub(super) message: MessageRef,
+    pub(super) chat: Chat,
+}
+
+impl Origin {
+    pub(super) fn lost(self, reason: LostReason, error: ReactionEmoji) -> [Action; 2] {
+        let Origin { message, chat } = self;
+        let lost = LostMessage {
+            message,
+            chat,
+            reason,
+        };
+        [message.react(error), Action::MessageLost(lost)]
+    }
+}
 
 // A Discord message that did not reach the game.
 #[derive(Debug, Clone, Copy, PartialEq)]

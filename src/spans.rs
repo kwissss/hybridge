@@ -224,6 +224,7 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
         Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
+            | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::SetReadiness(_)
