@@ -7,7 +7,7 @@ use tracing::subscriber::DefaultGuard;
 use tracing::{Instrument, Span};
 use tracing_subscriber::layer::SubscriberExt;
 
-use super::{traces, while_queued};
+use super::{traces, with_action_span};
 use crate::bridge::{Action, TraceNote};
 use crate::spans::{ActionSpan, Traces};
 
@@ -54,7 +54,7 @@ pub(crate) fn in_an_action<T>(work: impl FnOnce() -> T) -> T {
 // Runs work that queues the job of an action, whose span starts with the job.
 pub(crate) async fn in_a_queued_action(work: impl Future<Output = ()>) {
     let (event, action) = event_and_its_action();
-    while_queued(action, work).instrument(event).await;
+    with_action_span(action, work).instrument(event).await;
 }
 
 // In the order in which the spans closed.

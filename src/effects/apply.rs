@@ -1,85 +1,15 @@
-use tracing::Instrument;
-
 use super::Effects;
-use crate::bridge::{Action, PanelResponse, Response};
+use crate::bridge::Action;
 use crate::spans::ActionSpan;
-use crate::telemetry::while_queued;
+use crate::telemetry::with_action_span;
 
 impl Effects {
-    // The span of an action whose work waits in a queue starts with that work. An action that only
-    // records a metric or writes a log line has no span.
+    // An action that only records a metric or writes a log line has no span.
     pub async fn apply(&self, action: Action, span: Option<ActionSpan>) {
-        let queued = self.queues(&action);
-        let work = self.run(action, queued);
+        let work = self.run(action);
         match span {
-            Some(span) if queued => while_queued(span, work).await,
-            Some(span) => work.instrument(span.start()).await,
+            Some(span) => with_action_span(span, work).await,
             None => work.await,
-        }
-    }
-
-    // Whether the work of the action waits in a queue whose jobs carry the action's span.
-    fn queues(&self, action: &Action) -> bool {
-        match action {
-            Action::SaveSetting(_)
-            | Action::ForgetSettings(_)
-            | Action::RecordChange(_)
-            | Action::BackUp { .. }
-            | Action::Save(_)
-            | Action::SendInGame(_)
-            | Action::SyncRoles { .. }
-            | Action::ReadLinkedMembers { .. }
-            | Action::ReadNicknames { .. }
-            | Action::EditPanel { .. }
-            | Action::EditResponse { .. } => true,
-            Action::PanelRespond {
-                response: PanelResponse::Update(_),
-                ..
-            }
-            | Action::Respond {
-                response: Response::UpdateCard(_),
-                ..
-            } => self.edits_pending(),
-            // A stop sends its own posts at once.
-            Action::PostChat(_)
-            | Action::PostCard { .. }
-            | Action::Reply { .. }
-            | Action::Post { .. }
-            | Action::SetCommands { .. }
-            | Action::AddReaction { .. }
-            | Action::RemoveReaction { .. }
-            | Action::DeleteMessage { .. }
-            | Action::DirectMessage { .. }
-            | Action::EditMessage { .. }
-            | Action::LinkNotice { .. }
-            | Action::Alert {
-                channel: Some(_), ..
-            }
-            | Action::Audit {
-                channel: Some(_), ..
-            } => !self.stopping,
-            Action::Alert { channel: None, .. }
-            | Action::Audit { channel: None, .. }
-            | Action::PanelRespond { .. }
-            | Action::Respond { .. }
-            | Action::PrepareWebhook(_)
-            | Action::Logout
-            | Action::ReconnectMinecraft
-            | Action::StartMinecraft
-            | Action::Stop(_)
-            | Action::Fetch(_)
-            | Action::UploadHeadEmoji { .. }
-            | Action::DeleteEmoji { .. }
-            | Action::UploadMark { .. }
-            | Action::FindMember { .. }
-            | Action::ReadServerMembers { .. }
-            | Action::SetAccountState(_)
-            | Action::RelayedToGame(_)
-            | Action::MessageLost(_)
-            | Action::AnsweredLate { .. }
-            | Action::LogUnhandled { .. }
-            | Action::LogCutList(_)
-            | Action::SetReadiness(_) => false,
         }
     }
 }
@@ -98,7 +28,10 @@ mod tests {
     use twilight_http::Client;
 
     use crate::api::Api;
-    use crate::bridge::{Action, MemberSync, ROLE_QUEUE, ReactionEmoji, SentLine, TraceNote};
+    use crate::bridge::{
+        Action, ChatEmbed, ChatPost, MemberSync, ROLE_QUEUE, ReactionEmoji, RelayedLines, SentLine,
+        TraceNote,
+    };
     use crate::discord::application::Application;
     use crate::discord::members::MemberFinder;
     use crate::discord::panel::PanelPoster;
@@ -257,6 +190,40 @@ mod tests {
         drop(jobs);
         worker.await.expect("the queue ends");
         assert_the_second_starts_after_the_first(&finished(&exporter), "prepare_webhook");
+    }
+
+    // twilight refuses a text over Discord's limit, so the request is recorded but never sent.
+    fn too_long_a_post() -> Action {
+        Action::PostChat(ChatPost {
+            channel: NonZeroU64::MIN,
+            lines: RelayedLines::Embeds(vec![ChatEmbed {
+                name: "Steve".into(),
+                head: None,
+                color: None,
+                text: "x".repeat(4097),
+                footer: None,
+                time: None,
+            }]),
+            relayed: Vec::new(),
+        })
+    }
+
+    #[tokio::test]
+    async fn the_span_of_a_post_during_a_stop_lasts_from_its_start_to_its_end() {
+        let (exporter, _guard) = exporting();
+        let (mut effects, _queues) = effects();
+        effects.stopping = true;
+        handle_one(&effects, too_long_a_post()).await;
+        let spans = finished(&exporter);
+        let [request, post, event] = &spans[..] else {
+            panic!("{spans:?}");
+        };
+        assert_eq!(post.name, "post_chat");
+        assert_eq!(post.parent_span_id, event.span_context.span_id());
+        assert_eq!(request.parent_span_id, post.span_context.span_id());
+        assert!(post.start_time <= request.start_time, "{spans:?}");
+        assert!(post.end_time >= request.end_time, "{spans:?}");
+        assert!(event.end_time >= post.end_time, "{spans:?}");
     }
 
     #[tokio::test]
