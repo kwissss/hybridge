@@ -80,9 +80,9 @@ impl BanCards {
 }
 
 impl Core {
-    // The action ended without a decision. If it was a kick, its player may be banned and stay in
-    // the guild.
-    pub(super) fn undecided(&mut self, action: &OfficerAction) {
+    // The action ended without running, and nobody cancelled, denied, or refused it. If it was a
+    // kick, its player may be banned and stay in the guild.
+    pub(super) fn never_ran(&mut self, action: &OfficerAction) {
         let kick = matches!(action.definition.limit, Some(DailyLimit::Kick));
         let Some(uuid) = action.player_uuid().filter(|_| kick) else {
             return;
