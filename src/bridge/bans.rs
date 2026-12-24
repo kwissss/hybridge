@@ -134,6 +134,13 @@ impl Core {
         }
     }
 
+    // The running ban of the player linked to a Discord member.
+    pub(super) fn ban_of(&self, member: NonZeroU64, now: Instant) -> Option<&Ban> {
+        let ban = self.bans.of(self.links.of_discord(member)?.uuid)?;
+        // A message or a command can come before the event that removes an ended ban.
+        (ban.until.is_none_or(|until| self.wall_time(now) < until)).then_some(ban)
+    }
+
     // The answer to a message of a Discord member whose linked player is banned.
     pub(super) fn banned_reply(
         &self,
@@ -141,13 +148,8 @@ impl Core {
         display: &OutsideText,
         now: Instant,
     ) -> Option<Card> {
-        let link = self.links.of_discord(member)?;
-        let ban = self.bans.of(link.uuid)?;
-        // The message can come before the event that removes an ended ban.
-        if ban.until.is_some_and(|until| self.wall_time(now) >= until) {
-            return None;
-        }
-        let name = self.link_name(link);
+        let ban = self.ban_of(member, now)?;
+        let name = self.shown_name(&ban.uuid);
         let until = until_text(ban);
         let text = format!(
             "{display}, {name} is banned from the guild{until}, so this message didn't reach the game. Ask an officer about the ban."

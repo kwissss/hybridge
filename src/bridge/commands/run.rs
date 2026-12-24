@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use super::{Invocation, ModerationCommand, Run};
 use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
+use crate::bridge::setting_fields::set_on_host;
 use crate::bridge::{
     Action, Caller, CommandAnswer, CooldownOwner, Core, DiscordMessage, Level, MentionNames,
     MessageRef, Requester, Response, SlashCommand, commands, durations, in_game,
@@ -83,13 +84,14 @@ impl Core {
     ) -> Option<(&'static commands::Definition, Vec<String>)> {
         let mut words =
             without_padding(text.strip_prefix(self.settings.command_prefix())?).split(' ');
-        let definition = commands::find(without_signs(words.next()?)).filter(|d| works(d))?;
+        let definition = commands::find(without_signs(words.next()?))
+            .filter(|d| works(d) && d.is_on(&self.settings))?;
         // Only text arguments can be written in chat, and the first other kind ends them.
         let mut words = words.filter(|word| !word.is_empty());
         let mut arguments = Vec::new();
         for argument in definition.arguments {
             let word = match argument.kind {
-                commands::Kind::Text => words
+                commands::Kind::Text | commands::Kind::Choice(_) => words
                     .next()
                     .map(|word| without_signs(word).to_string())
                     .filter(|word| !word.is_empty()),
@@ -101,8 +103,10 @@ impl Core {
                     let rest = words.by_ref().collect::<Vec<_>>().join(" ");
                     (self.guild_ranks().typed(&rest)).filter(|rank| !rank.is_empty())
                 }
-                commands::Kind::Rank => Some(words.by_ref().collect::<Vec<_>>().join(" "))
-                    .filter(|rank| !rank.is_empty()),
+                commands::Kind::Rank | commands::Kind::Rest => {
+                    Some(words.by_ref().collect::<Vec<_>>().join(" "))
+                        .filter(|text| !text.is_empty())
+                }
                 commands::Kind::DurationAndRest => {
                     let rest = words.by_ref().collect::<Vec<_>>().join(" ");
                     let (length, rest) = durations::split(&rest);
@@ -199,6 +203,16 @@ impl Core {
                 format!("Hybridge has no /{name} command."),
             );
         };
+        if let Some(switch) = &definition.switch
+            && !definition.is_on(&self.settings)
+        {
+            let fix = match self.settings.locked(switch.key) {
+                Some(variable) => set_on_host(variable),
+                None => "An admin can turn them on in /config.".into(),
+            };
+            let text = format!("{} are off. {fix}", switch.key.field().title);
+            return refusal(definition.title, text);
+        }
         if commands::starts_officer_action(definition) {
             let command = ModerationCommand {
                 definition,
@@ -222,9 +236,15 @@ impl Core {
             return run(self, invocation, now);
         }
         let caller = Caller::Discord(user);
-        let chat = self
-            .chat_of(channel)
-            .filter(|_| commands::works_in_game(definition) && self.bridge_account.can_speak());
+        let (username, display_name) = (author.username.clone(), author.display_name.clone());
+        // A ban or a mute of the linked player keeps the command and its answer out of the game, as
+        // it keeps the member's messages out.
+        let chat = self.chat_of(channel).filter(|_| {
+            commands::works_in_game(definition)
+                && self.bridge_account.can_speak()
+                && self.ban_of(user, now).is_none()
+                && self.muted_for(user, now).is_none()
+        });
         if let Some(chat) = chat
             && !self.cooling_down(&caller, definition.name, now)
         {
@@ -237,6 +257,8 @@ impl Core {
                             matches!(
                                 argument.kind,
                                 commands::Kind::Text
+                                    | commands::Kind::Choice(_)
+                                    | commands::Kind::Rest
                                     | commands::Kind::RankFilter
                                     | commands::Kind::Word(_)
                             ) && !text.is_empty()
@@ -276,8 +298,9 @@ impl Core {
             caller,
             requester: Requester::slash(interaction, chat),
             level,
-            username: String::new(),
-            display_name: String::new(),
+            username,
+            display_name,
+            names: MentionNames::default(),
         };
         self.run_command(invocation, now)
     }

@@ -92,23 +92,26 @@ settings! {
             "Links members whose Hypixel profile names their Discord account.",
         );
     Prefix command_prefix with_command_prefix: Prefix(String) -> &str = DEFAULT_PREFIX.into(),
-        "commands.prefix", "command prefix", Messages,
+        "commands.prefix", "command prefix", Commands,
         short_form("Command prefix", "1 to 5 characters, no spaces", 5),
         on_button("Command prefix", "Goes before a command in chat.");
     GameCommands game_commands with_game_commands: Flag(bool) = true,
-        "commands.in_game", "commands in the game", Messages, None,
+        "commands.in_game", "commands in the game", Commands, None,
         on_button(
             "Commands in the game",
             "Answers commands in guild and officer chat. Link codes always work.",
         );
+    FunCommands fun_commands with_fun_commands: Flag(bool) = true,
+        "commands.fun", "fun commands", Commands, None,
+        on_button("Fun commands", "The commands 8ball, coinflip, dice, and pick.");
     SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
-        "soopy.enabled", "Soopy commands", Messages, None,
+        "soopy.enabled", "Soopy commands", Commands, None,
         on_button(
             "Soopy commands",
             "More SkyBlock commands, such as nw. Player names go to soopy.dev.",
         );
     SoopyPrefix soopy_prefix with_soopy_prefix: Prefix(String) -> &str = "-".into(),
-        "soopy.prefix", "Soopy prefix", Messages,
+        "soopy.prefix", "Soopy prefix", Commands,
         short_form("Soopy prefix", "1 to 5 characters, no spaces", 5),
         on_button("Soopy prefix", "goes before each one in chat.");
     FilteredWords filtered_words with_filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),

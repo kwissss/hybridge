@@ -415,10 +415,10 @@ fn the_soopy_prefix_is_never_the_command_prefix_while_soopy_is_on() {
 }
 
 #[test]
-fn the_messages_page_says_what_goes_to_soopy_above_the_prefix() {
+fn the_commands_page_says_what_goes_to_soopy_above_the_prefix() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    let page = core.handle(panel_press("area:messages", &[], "b1"), now);
+    let page = core.handle(panel_press("area:commands", &[], "b1"), now);
     let text = super::panel::text(panel_of(&page));
     assert!(
         text.contains(

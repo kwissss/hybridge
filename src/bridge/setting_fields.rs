@@ -15,7 +15,7 @@ use super::{Core, Mark};
 // beside its title and line, or in a group's row "{title}: {value}". "{value}" in the note
 // becomes the setting's value.
 pub(super) struct Field {
-    title: &'static str,
+    pub(super) title: &'static str,
     note: &'static str,
     control: &'static str,
     // A heading and text over the settings of a group on the page, whose buttons share rows.
@@ -205,7 +205,8 @@ impl Core {
                 format!("\n{note}")
             };
             return vec![Block::Text(format!(
-                "**{title}: {described}** 🔒{note}\n-# Set by `{variable}` on the host."
+                "**{title}: {described}** 🔒{note}\n-# {}",
+                set_on_host(variable)
             ))];
         }
         let mut blocks = Vec::new();
@@ -272,6 +273,11 @@ impl Core {
         }
         blocks
     }
+}
+
+// Where the value of a setting comes from that nobody can change on Discord.
+pub(super) fn set_on_host(variable: &str) -> String {
+    format!("Set by `{variable}` on the host.")
 }
 
 // The note of a setting that belongs to a switch starts with the switch's name. A setting of a

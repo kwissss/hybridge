@@ -2,7 +2,7 @@
 
 Each command is a slash command on Discord. A command without a `/` in the table also works with the prefix `!`, in the game and in the bridge channels, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. A name that can have several words, such as an item or a guild, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 | Command                                                                             | What it does                                                                                                                            |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -11,6 +11,10 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `online [rank] [count]`                                                             | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `/list`                                                                             | lists every guild member by rank                                                                                                        |
 | `boop <player>`                                                                     | boops a player on Hypixel                                                                                                               |
+| `8ball <question>`                                                                  | answers a question like a magic 8ball                                                                                                   |
+| `coinflip`                                                                          | flips a coin                                                                                                                            |
+| `dice [high]`                                                                       | rolls SkyBlock's Archfiend Dice, or the High Class one, just for show                                                                   |
+| `pick <options>`                                                                    | picks one of your options                                                                                                               |
 | `status`                                                                            | shows the connections, the uptime, and the version                                                                                      |
 | `help`                                                                              | lists the commands                                                                                                                      |
 | `/config [area]`                                                                    | opens the settings panel                                                                                                                |
@@ -27,9 +31,15 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
+## Fun commands
+
+`8ball`, `coinflip`, `dice`, and `pick` are for fun, and nobody wins or pays anything. `pick` takes two or more options with commas between them, such as `!pick Dungeons, Slayer`. Without a comma, each word is an option.
+
+They are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`.
+
 ## Soopy commands
 
-[Soopy](https://soopy.dev/commands) answers more SkyBlock commands, such as `-nw Refraction` for a networth. Soopy is a service of someone else, and not a part of Hybridge. The commands are off until an admin turns on Soopy commands on the Messages page of `/config`.
+[Soopy](https://soopy.dev/commands) answers more SkyBlock commands, such as `-nw Refraction` for a networth. Soopy is a service of someone else, and not a part of Hybridge. The commands are off until an admin turns on Soopy commands on the Commands page of `/config`.
 
 They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. A command without a player is about the player who types it. On Discord that needs a linked account, and a member without one names the player. `/help` lists them while they are on.
 

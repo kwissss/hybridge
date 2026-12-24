@@ -7,7 +7,7 @@ use super::*;
 // lacks the three setup marks, which take the last free places.
 #[test]
 fn a_head_never_takes_the_place_of_a_mark() {
-    let others: Vec<String> = (0..1960).map(|n| format!("logo{n}")).collect();
+    let others: Vec<String> = (0..1959).map(|n| format!("logo{n}")).collect();
     let mut emojis: Vec<(&str, u64)> = [&MARKS[3..], &PAGE_MARKS].concat();
     emojis.extend(others.iter().map(String::as_str).zip(1000..));
     emojis.extend([(ALEX.as_str(), 1), (BOB.as_str(), 2)]);
@@ -72,10 +72,10 @@ fn when_heads_fill_the_app_each_mark_takes_the_place_of_a_head() {
     assert_eq!(uploads(&actions).len(), Mark::ALL.len(), "{actions:?}");
 }
 
-// The marks take the 39 free places, so Steve's head needs a head's place while they upload.
+// The marks take the 40 free places, so Steve's head needs a head's place while they upload.
 #[test]
 fn marks_that_upload_count_against_the_limit() {
-    let mut start = heads(1960);
+    let mut start = heads(1959);
     start.push((ALEX.as_str().into(), 7));
     let (mut core, now) = ready_core_with((
         settings().with_login_notices(LoginNotices::On),

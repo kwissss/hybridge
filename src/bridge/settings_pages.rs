@@ -56,8 +56,7 @@ pub(super) static MESSAGES: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "Messages\nPrefix {} · Links {} · Filtered {}",
-                core.shown(Key::Prefix),
+                "Messages\nLinks {} · Filtered {}",
                 core.shown(Key::LinkEncoder),
                 core.shown(Key::FilteredWords),
             )
@@ -69,6 +68,29 @@ pub(super) static MESSAGES: Page = Page {
         Level::Admin,
         Mark::PageMessages,
         Blocks::Settings("## Messages\nHow chat goes between the game and Discord."),
+    )
+};
+
+pub(super) static COMMANDS: Page = Page {
+    summary: Some(Summary {
+        text: |core, _| {
+            format!(
+                "Commands\nPrefix {} · In the game {} · Fun {} · Soopy {}",
+                core.shown(Key::Prefix),
+                core.shown(Key::GameCommands),
+                core.shown(Key::FunCommands),
+                core.shown(Key::SoopyCommands),
+            )
+        },
+        button: EDIT,
+    }),
+    ..Page::new(
+        "commands",
+        Level::Admin,
+        Mark::PageCommands,
+        Blocks::Settings(
+            "## Commands\nThe commands that members can use in the game and on Discord.",
+        ),
     )
 };
 

@@ -113,6 +113,13 @@ async fn main() -> ExitCode {
             "raw commands are on, so each admin has full control of the bridge account with /raw. Turn them off outside a test install"
         );
     }
+    let test_webhook = config.test_webhook.value;
+    if let Some(webhook) = test_webhook {
+        warn!(
+            webhook,
+            "the messages of the test webhook count as those of a member. Turn it off outside a test install"
+        );
+    }
 
     let readiness = Arc::new(AtomicBool::new(false));
     let heartbeat = Arc::new(Heartbeat::new(Instant::now()));
@@ -143,6 +150,7 @@ async fn main() -> ExitCode {
         discord.clone(),
         Heads::new(),
         application.clone(),
+        test_webhook,
     ));
     let (posts, mut post_worker) = effects::spawn_queue();
     let (edits, mut edit_worker) = effects::spawn_queue();
@@ -157,13 +165,14 @@ async fn main() -> ExitCode {
         config.raw_commands.value,
         &config.settings,
     );
-    let core = Core::new(settings, kept);
+    let core = Core::new(settings, kept, Box::new(|below| fastrand::u32(..below)));
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     let shutdown = events.clone();
     let instruments = Instruments::new();
     let ready = application.clone();
     let gateway = tokio::spawn(discord::run_gateway(
         token,
+        test_webhook,
         discord,
         application,
         events.clone(),

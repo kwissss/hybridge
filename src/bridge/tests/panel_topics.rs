@@ -73,6 +73,7 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
             "channels",
             "chat_look",
             "chat_topic",
+            "commands",
             "joining",
             "limits",
             "link_members",
@@ -258,8 +259,12 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
     let chat = core.handle(panel_press("area:chat_topic", &[], "b1"), now);
     let chat = super::panel::text(panel_of(&chat));
     assert!(
+        chat.contains("\n### 📨\u{2002}Messages\n-# Links Pridge · Filtered 0 words\n"),
+        "{chat}"
+    );
+    assert!(
         chat.contains(
-            "\n### 📨\u{2002}Messages\n-# Prefix `!` · Links Pridge · Filtered 0 words\n"
+            "\n### ⌨️\u{2002}Commands\n-# Prefix `!` · In the game on · Fun on · Soopy off\n"
         ),
         "{chat}"
     );
@@ -281,10 +286,10 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
 }
 
 #[test]
-fn the_messages_page_has_the_switch_for_commands_in_the_game_after_the_prefix() {
+fn the_commands_page_has_the_switch_for_commands_in_the_game_after_the_prefix() {
     let (mut core, now) = ranked_core_with(settings());
     open(&mut core, now);
-    let page = core.handle(panel_press("area:messages", &[], "b1"), now);
+    let page = core.handle(panel_press("area:commands", &[], "b1"), now);
     let text = super::panel::text(panel_of(&page));
     let prefix = text.find("**Command prefix**").expect("the prefix");
     let switch = text
@@ -297,7 +302,7 @@ fn the_messages_page_has_the_switch_for_commands_in_the_game_after_the_prefix() 
     let off = core.handle(panel_press("toggle:commands.in_game", &[], "b2"), now);
     assert_eq!(
         super::setting_entries::audits(&off),
-        ["Commands in the game · Chat › Messages\n**Before:** on\n**After:** off"]
+        ["Commands in the game · Chat › Commands\n**Before:** on\n**After:** off"]
     );
 }
 

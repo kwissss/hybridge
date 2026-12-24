@@ -92,7 +92,7 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__DISCORD__SERVER"),
-                expected: "a Discord server ID",
+                expected: "a Discord ID",
             }],
         ),
         (

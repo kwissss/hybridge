@@ -32,6 +32,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.auto_link", "false"),
         ("commands.prefix", "?"),
         ("commands.in_game", "false"),
+        ("commands.fun", "false"),
         ("soopy.enabled", "true"),
         ("soopy.prefix", "."),
         ("relay.link_encoder", "none"),
@@ -143,6 +144,7 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
             "false",
             "true",
         ),
+        ("commands.fun", "false", "false", "false", "false", "true"),
         ("soopy.enabled", "true", "true", "true", "true", "false"),
         ("soopy.prefix", ".", "+", ".", "+", "-"),
         (
@@ -425,4 +427,18 @@ fn raw_commands_are_off_by_default_and_come_from_their_variable() {
             expected: "true or false",
         }]
     );
+}
+
+#[test]
+fn the_test_webhook_is_none_by_default_and_comes_from_its_variable() {
+    let shown = |env: &[(&str, &str)]| {
+        let rows = run(env, &[]).unwrap().rows();
+        rows.into_iter().find(|row| row.0 == "debug.test_webhook")
+    };
+    let row = |value: &str, source: &str| {
+        Some(("debug.test_webhook".into(), value.into(), source.into()))
+    };
+    assert_eq!(shown(&[TOKEN]), row("none", "default"));
+    let variable = "HYBRIDGE__DEBUG__TEST_WEBHOOK";
+    assert_eq!(shown(&[TOKEN, (variable, "70")]), row("70", variable));
 }

@@ -102,6 +102,7 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
                 | Kind::Choice(_)
                 | Kind::GuildMember
                 | Kind::Rank
+                | Kind::Rest
                 | Kind::RankFilter
                 | Kind::Word(_)
                 | Kind::DurationAndRest => CommandOptionType::String,
@@ -113,6 +114,7 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
                 Kind::Text
                     | Kind::GuildMember
                     | Kind::Rank
+                    | Kind::Rest
                     | Kind::RankFilter
                     | Kind::Word(_)
                     | Kind::DurationAndRest

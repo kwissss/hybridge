@@ -302,7 +302,7 @@ fn break_number_groups(text: &str) -> String {
 
 // Replaces each filtered word or phrase, as whole words in any case, and says
 // whether it replaced anything.
-fn censor(text: &str, filtered_words: &[String]) -> (String, bool) {
+pub(super) fn censor(text: &str, filtered_words: &[String]) -> (String, bool) {
     let words = |text: &str| -> Vec<(usize, usize)> {
         let mut words = Vec::new();
         let mut start = None;
@@ -387,6 +387,12 @@ fn split(line: &str, room: usize, reserve: usize) -> Vec<String> {
     }
 }
 
+// The name that the game shows before a member's messages.
+pub fn speaker(display_name: &str, username: &str, filtered_words: &[String]) -> String {
+    let (name, _) = censor(&in_game_name(display_name, username), filtered_words);
+    without_separators(&name)
+}
+
 // Bridge mods split a relayed line at these characters to find the author.
 fn in_game_name(display_name: &str, username: &str) -> String {
     match without_separators(display_name).trim() {
@@ -403,7 +409,7 @@ fn without_separators(name: &str) -> String {
 
 // Discord writes mentions and timestamps as tokens such as <@123>, which the game cannot
 // resolve.
-fn replace_tokens(content: &str, names: &MentionNames) -> String {
+pub(super) fn replace_tokens(content: &str, names: &MentionNames) -> String {
     let mut text = String::new();
     let mut rest = content;
     while let Some(start) = rest.find('<') {
@@ -465,7 +471,7 @@ fn token_replacement(inner: &str, names: &MentionNames) -> Option<String> {
 const LONGEST_EMOJI: usize = 12;
 
 // Minecraft has no glyphs for emoji, and Hypixel drops them.
-fn emoji_names(text: &str) -> String {
+pub(super) fn emoji_names(text: &str) -> String {
     let mut result = String::new();
     let mut rest = text;
     'outer: while let Some(first) = rest.chars().next() {
