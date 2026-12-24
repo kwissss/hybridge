@@ -195,3 +195,11 @@ fn the_top_of_the_week_shows_its_list_and_the_age_of_the_data() {
 fn a_join_request_shows_the_head_beside_its_first_section() {
     check_card("join_request", &render_samples::join_request());
 }
+
+#[test]
+fn an_expired_join_request_shows_the_invite_button() {
+    check_card(
+        "expired_join_request",
+        &render_samples::expired_join_request(),
+    );
+}

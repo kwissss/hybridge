@@ -180,7 +180,7 @@ fn a_kicks_question_and_name_check_escape_the_name() {
     );
 }
 
-fn admin_slash(name: &str, arguments: &[&str], token: &str) -> Event {
+pub(super) fn admin_slash(name: &str, arguments: &[&str], token: &str) -> Event {
     let mut slash = officer_slash(name, arguments, token);
     if let Event::SlashCommand(slash) = &mut slash {
         slash.roles = vec![NonZeroU64::new(ADMIN_ROLE).unwrap()];

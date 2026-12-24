@@ -7,7 +7,7 @@ use super::commands::Level;
 use super::commands::approvals::approval_button;
 use super::commands::confirmations::{check_form, confirmation_button};
 use super::commands::moderation::invitation_button;
-use super::join_cards::accept_button;
+use super::join_cards::{accept_button, invite_button};
 use super::link_notice::NoticeButton;
 use super::panel::is_panel_control;
 use super::waitlist::{offer_button, sign_up_button};
@@ -45,6 +45,9 @@ impl Core {
         }
         if let Some(player) = accept_button(&id) {
             return self.accept_pressed(press, player.into(), now);
+        }
+        if let Some(player) = invite_button(&id) {
+            return self.join_invite_pressed(press, player.into(), now);
         }
         if let Some(inviter) = invitation_button(&id) {
             return self.invitation_pressed(press, inviter.into(), now);
