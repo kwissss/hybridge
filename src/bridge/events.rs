@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
+use std::time::Duration;
 
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
@@ -432,6 +433,12 @@ pub enum Action {
         message: NonZeroU64,
         emoji: ReactionEmoji,
     },
+    // Takes back a reaction of the bot.
+    RemoveReaction {
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        emoji: ReactionEmoji,
+    },
     // Posted in the log channel, and logged. Without a log channel, only logged.
     Alert {
         channel: Option<NonZeroU64>,
@@ -530,6 +537,12 @@ pub enum Action {
     RelayedToGame(Chat),
     // Logged, and counted for the metric of lost messages.
     MessageLost(LostMessage),
+    // Logged. The game showed a line of the message this long after its send, when the bridge had
+    // given up on it.
+    AnsweredLate {
+        message: MessageRef,
+        after: Duration,
+    },
     // An unhandled line, with the times it came since its last entry.
     LogUnhandled {
         line: String,

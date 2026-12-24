@@ -46,6 +46,7 @@ impl Effects {
             | Action::Post { .. }
             | Action::SetCommands { .. }
             | Action::AddReaction { .. }
+            | Action::RemoveReaction { .. }
             | Action::DeleteMessage { .. }
             | Action::DirectMessage { .. }
             | Action::EditMessage { .. }
@@ -74,6 +75,7 @@ impl Effects {
             | Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
+            | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::SetReadiness(_) => false,

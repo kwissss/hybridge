@@ -40,6 +40,31 @@ fn a_reaction_goes_only_where_the_bot_may_react() {
     }
 }
 
+// Discord refuses the removal of a reaction that the bot could not add.
+#[test]
+fn a_reaction_is_taken_back_only_where_the_bot_may_react() {
+    use ChannelPermission::{AddReactions, ReadMessageHistory};
+    let cases = [
+        (true, true, true),
+        (false, true, false),
+        (true, false, false),
+    ];
+    for (react, history, expected) in cases {
+        let (mut core, now) = ready_core();
+        let permissions = [(AddReactions, react), (ReadMessageHistory, history)];
+        core.handle(in_guild_channel(&permissions), now);
+        core.handle(discord_with_id(1, "one"), now);
+        core.handle(Event::Tick, now + Duration::from_secs(3));
+        let actions = core.handle(echo("Alice: one"), now + Duration::from_secs(4));
+        assert!(
+            actions.contains(&Action::RelayedToGame(Chat::Guild)),
+            "{actions:?}"
+        );
+        let removed = (actions.iter()).any(|a| matches!(a, Action::RemoveReaction { .. }));
+        assert_eq!(removed, expected, "{react} {history}");
+    }
+}
+
 // A reply, or a post in its place, in the guild channel: a card, or the link notice where the
 // member takes no DM.
 fn answers(actions: Vec<Action>) -> Vec<(&'static str, NonZeroU64)> {
