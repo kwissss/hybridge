@@ -51,6 +51,8 @@ pub(super) struct PurgeRun {
     pub(super) total: usize,
     pub(super) kicked: usize,
     pub(super) failed: Vec<PlayerUuid>,
+    // The members who got an inactivity notice or its grace after the review.
+    pub(super) away: Vec<PlayerUuid>,
     pub(super) stopped: Option<&'static str>,
 }
 
@@ -116,10 +118,7 @@ impl Core {
                 continue;
             };
             let facts = self.member_facts(uuid);
-            let in_grace = facts
-                .link
-                .is_some_and(|link| self.inactivity_notices.in_grace(link.discord));
-            if protected || facts.away.is_some() || in_grace || facts.bridge_account {
+            if protected || self.has_notice_or_grace(uuid) || facts.bridge_account {
                 continue;
             }
             let experience = facts.experience.filter(|_| min_experience.is_some());
@@ -174,6 +173,13 @@ impl Core {
         })
     }
 
+    fn has_notice_or_grace(&self, uuid: PlayerUuid) -> bool {
+        self.link_of_uuid(uuid).is_some_and(|link| {
+            self.inactivity_notice(link.discord).is_some()
+                || self.inactivity_notices.in_grace(link.discord)
+        })
+    }
+
     pub(super) fn start_purge(
         &mut self,
         panel: NonZeroU64,
@@ -198,6 +204,7 @@ impl Core {
             current: None,
             kicked: 0,
             failed: Vec::new(),
+            away: Vec::new(),
             stopped: None,
         });
         self.purge_next(now)
@@ -215,6 +222,15 @@ impl Core {
         let Some(uuid) = run.left.pop_front() else {
             return vec![];
         };
+        // The review can be minutes old, and a kick can't be undone.
+        let away = self.has_notice_or_grace(uuid);
+        let Some(run) = self.purge.run.as_mut() else {
+            return vec![];
+        };
+        if away {
+            run.away.push(uuid);
+            return self.purge_next(now);
+        }
         run.current = Some(uuid);
         let admin = run.admin.clone();
         let player = self.shown_name(&uuid);
