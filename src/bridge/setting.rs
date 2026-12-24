@@ -164,14 +164,15 @@ settings! {
             "Auto-accept",
             "Accepts join requests from linked players who aren't banned.",
         );
-    // The SkyBlock level that auto-accept asks for. 0 asks for none.
+    // The SkyBlock level that auto-accept and the waitlist ask for. 0 asks for none.
     MinLevel min_level with_min_level: Level(u16) = 0,
         "joining.min_level", "minimum SkyBlock level", Joining,
-        short_form("Minimum SkyBlock level", "Level for auto-accept, 0 for none", 3),
+        short_form("Minimum SkyBlock level", "For auto-accept and waitlist, 0 for none", 3),
         on_button(
             "Minimum level",
             "only players at this SkyBlock level or higher.",
-        );
+        )
+        .also_for("the waitlist");
     Welcome welcome with_welcome: Flag(bool) = false,
         "joining.welcome", "welcome message", Joining, None,
         on_button("Welcome", "Greets each new member in guild chat.");

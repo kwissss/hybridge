@@ -67,6 +67,9 @@ impl Core {
                     let level = needed(&profile, &player).map(|found| found.best_level);
                     actions.extend(self.join_request(&player, check, Some(level), now));
                 }
+                for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
+                    actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, now));
+                }
                 actions.extend(self.rank_level_found(uuid, &profile, now));
                 actions
             }

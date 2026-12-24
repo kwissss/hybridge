@@ -413,7 +413,7 @@ fn a_setting_that_belongs_to_a_switch_shows_under_it() {
             Key::AutoAccept,
             Key::MinLevel,
             ("**Auto-accept", "**↳ Minimum level"),
-            ["For auto-accept: only players at this SkyBlock level or higher."; 2],
+            ["For auto-accept and the waitlist: only players at this SkyBlock level or higher."; 2],
         ),
         (
             "joining",

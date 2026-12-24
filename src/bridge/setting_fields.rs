@@ -23,6 +23,8 @@ pub(super) struct Field {
     // Whether the title and note show over the control. The page's heading can explain a
     // control instead, which keeps the page within Discord's component limit.
     line: bool,
+    // What the setting covers besides the switch that it belongs to.
+    also_for: Option<&'static str>,
 }
 
 pub(super) const fn field(title: &'static str, note: &'static str, control: &'static str) -> Field {
@@ -32,6 +34,7 @@ pub(super) const fn field(title: &'static str, note: &'static str, control: &'st
         control,
         group: None,
         line: true,
+        also_for: None,
     }
 }
 
@@ -43,6 +46,13 @@ impl Field {
     pub(super) const fn in_group(self, group: &'static str) -> Field {
         Field {
             group: Some(group),
+            ..self
+        }
+    }
+
+    pub(super) const fn also_for(self, what: &'static str) -> Field {
+        Field {
+            also_for: Some(what),
             ..self
         }
     }
@@ -293,10 +303,13 @@ fn for_switch(key: Key, note: String) -> String {
     let mut chars = title.chars();
     // A label that starts with a capital letter, as in an audit entry, starts with a name.
     let named = belongs.switch.label().starts_with(char::is_uppercase);
-    let switch: String = match chars.next() {
+    let mut switch: String = match chars.next() {
         Some(first) if !named => first.to_lowercase().chain(chars).collect(),
         _ => title.into(),
     };
+    if let Some(also) = key.field().also_for {
+        switch.push_str(&format!(" and {also}"));
+    }
     if note.is_empty() {
         format!("For {switch}.")
     } else {
