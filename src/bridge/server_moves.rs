@@ -2,7 +2,6 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
-use super::member_searches::MemberSearches;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::setting::{KEYS, Key};
@@ -85,8 +84,7 @@ impl Core {
         actions.extend(self.recommended_reset(&keys));
         actions.extend(self.permissions.forget().map(Action::Save));
         actions.extend(self.forget_server_roles());
-        self.member_searches = MemberSearches::default();
-        self.auto_links.forget_search();
+        self.forget_member_searches();
         actions.extend(self.forget_sign_up(on_server, now));
         actions.extend(self.close_all_panels());
         actions
