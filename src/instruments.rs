@@ -230,6 +230,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::LinkNotice { .. } => "link_notice",
         Action::FindMember { .. } => "find_member",
         Action::SyncRoles { .. } => "sync_roles",
+        Action::ReadLinkedMembers { .. } => "read_linked_members",
         Action::ReadNicknames { .. } => "read_nicknames",
         Action::ReadServerMembers { .. } => "read_server_members",
         Action::Post { .. } => "post",

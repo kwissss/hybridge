@@ -62,7 +62,12 @@ impl Core {
     // with it, and those that failed go again.
     pub(super) fn sync_all_links(&mut self) -> Vec<Action> {
         let mut dropped = Vec::new();
-        let mut actions = self.try_removals_again(&mut dropped);
+        // The outbox names the server and the members.
+        let mut actions = vec![Action::ReadLinkedMembers {
+            server: None,
+            members: Vec::new(),
+        }];
+        actions.extend(self.try_removals_again(&mut dropped));
         actions.extend(self.keep_dropped_for_links(&dropped));
         let links: Vec<Link> = self.links.all().to_vec();
         actions.extend(self.sync_links(&links, &dropped));

@@ -3,6 +3,7 @@ mod card;
 mod gateway_close;
 mod http;
 mod intents;
+mod linked_members;
 pub mod members;
 mod message;
 pub mod panel;

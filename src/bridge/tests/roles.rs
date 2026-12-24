@@ -1,3 +1,4 @@
+use super::full_syncs::read_of;
 use super::*;
 
 pub(super) const VERIFIED: u64 = 31;
@@ -73,6 +74,7 @@ fn core_with_member_list() -> (Core, Instant) {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
+            read_of(&[7]),
             sync(
                 &[VERIFIED, MEMBER, OFFICER],
                 &[PLAIN],
@@ -383,11 +385,14 @@ fn a_whole_member_list_replaces_the_old_one() {
         .collect();
     assert_eq!(
         without_sends(without_saves(actions)),
-        [sync(
-            &[VERIFIED, MEMBER, PLAIN],
-            &[OFFICER],
-            "Steve is Member in the guild"
-        )]
+        [
+            read_of(&[7]),
+            sync(
+                &[VERIFIED, MEMBER, PLAIN],
+                &[OFFICER],
+                "Steve is Member in the guild"
+            )
+        ]
     );
 }
 
@@ -468,6 +473,7 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
+            read_of(&[7]),
             sync(
                 &[VERIFIED, MEMBER, EVENTS, OFFICER],
                 &[PLAIN],
@@ -519,6 +525,7 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
+            read_of(&[7]),
             sync(&[], &[], "Steve is Officer in the guild"),
             Action::SetAccountState(AccountState::Speaking),
             account_lookup(),

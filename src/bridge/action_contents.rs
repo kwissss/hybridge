@@ -51,6 +51,7 @@ impl Action {
             | Action::LinkNotice { .. }
             | Action::FindMember { .. }
             | Action::SyncRoles { .. }
+            | Action::ReadLinkedMembers { .. }
             | Action::ReadNicknames { .. }
             | Action::ReadServerMembers { .. }
             | Action::UploadHeadEmoji { .. }
@@ -97,6 +98,7 @@ impl Action {
             | Action::DeleteMessage { .. }
             | Action::FindMember { .. }
             | Action::SyncRoles { .. }
+            | Action::ReadLinkedMembers { .. }
             | Action::ReadNicknames { .. }
             | Action::ReadServerMembers { .. }
             | Action::EditPanel { .. } => true,

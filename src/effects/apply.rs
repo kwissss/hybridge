@@ -28,6 +28,7 @@ impl Effects {
             | Action::Save(_)
             | Action::SendInGame(_)
             | Action::SyncRoles { .. }
+            | Action::ReadLinkedMembers { .. }
             | Action::ReadNicknames { .. }
             | Action::EditPanel { .. }
             | Action::EditResponse { .. } => true,

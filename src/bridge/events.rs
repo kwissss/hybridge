@@ -479,6 +479,12 @@ pub enum Action {
     },
     // Event::MemberSynced answers.
     SyncRoles(MemberSync),
+    // Reads the roles and nicknames of these members with one request, ahead of their role syncs.
+    // Only Event::RoleJobDone answers.
+    ReadLinkedMembers {
+        server: Option<NonZeroU64>,
+        members: Vec<NonZeroU64>,
+    },
     // Reads the names and roles of these members on the Discord server, after the role syncs
     // before it. Event::Nicknames answers.
     ReadNicknames {
