@@ -4,11 +4,12 @@ use super::*;
 // the lookups read. The member profiles keep PolarBlunk's three profiles, and the empty
 // profile keeps only Cucumber, which has no dungeon or slayer data. The
 // expected levels come from the tables of Hypixel's /v2/resources/skyblock/skills
-// (version 0.28.0.12) and of the SkyBlock wiki for Catacombs and slayers.
-const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
+// (version 0.28.0.12) and of the SkyBlock wiki for Catacombs and slayers. The secrets of
+// the Apple profile were recorded on 2026-12-25.
+pub(super) const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
 pub(super) const HYPIXEL_MEMBER_PROFILES: &str =
     include_str!("fixtures/hypixel_member_profiles.json");
-const HYPIXEL_EMPTY_PROFILE: &str = include_str!("fixtures/hypixel_empty_profile.json");
+pub(super) const HYPIXEL_EMPTY_PROFILE: &str = include_str!("fixtures/hypixel_empty_profile.json");
 // Written by hand: no recorded profile had the Skills API turned off.
 const HYPIXEL_SKILLS_OFF: &str = include_str!("fixtures/hypixel_skills_off.json");
 
@@ -26,14 +27,19 @@ fn matches(pattern: &str, answer: &str) -> bool {
 // The answer in the game to a command from Steve in guild chat, with the profiles in
 // this body.
 pub(super) fn game_answer(command: &str, profiles: &str) -> String {
+    game_answer_about("polarblunk", MOJANG_POLARBLUNK, command, profiles)
+}
+
+// The same for a player whom Mojang knows by this name.
+pub(super) fn game_answer_about(name: &str, mojang: &str, command: &str, profiles: &str) -> String {
     let (mut core, now) = ready_core_with(knows_steve());
     let mut actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Member]: {command}")),
         now,
     );
-    if actions.contains(&Action::Fetch(Fetch::UuidOfName("polarblunk".into()))) {
-        let fetch = Fetch::UuidOfName("polarblunk".into());
-        actions.extend(core.handle(fetched(fetch, MOJANG_POLARBLUNK), now));
+    let fetch = Fetch::UuidOfName(name.into());
+    if actions.contains(&Action::Fetch(fetch.clone())) {
+        actions.extend(core.handle(fetched(fetch, mojang), now));
         let fetch = Fetch::Profiles(POLARBLUNK);
         actions.extend(core.handle(fetched(fetch, profiles), now));
     }
@@ -56,12 +62,12 @@ fn skills_show_the_skill_average_and_each_skill_level() {
 }
 
 #[test]
-fn catacombs_show_the_catacombs_level_and_each_class_level() {
+fn catacombs_show_the_secrets_the_class_average_and_each_class_level() {
     let answer = game_answer("!catacombs PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Catacombs level for PolarBlunk (Apple) is 40, with Healer 32, Mage 33, Berserk 35, \
-         Archer 34 and Tank 37."
+        "Catacombs level for PolarBlunk (Apple) is 40, with 8,322 secrets, class average 34.2, \
+         Healer 32, Mage 33, Berserk 35, Archer 34 and Tank 37."
     );
     assert!(!answer.contains(": "), "{answer}");
 }
@@ -127,8 +133,8 @@ fn slayer_answers_show_each_level_or_one_slayer_in_pridge_shape() {
     let answer = game_answer("!slayer PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Slayer levels for PolarBlunk (Apple) are Zombie 9, Spider 9, Wolf 8, Enderman 8, \
-         Blaze 6 and Vampire 5."
+        "Slayer levels for PolarBlunk (Apple) are Zombie 9 (1.4M XP), Spider 9 (3.5M XP), \
+         Wolf 8 (817.8K XP), Enderman 8 (678.8K XP), Blaze 6 (33.6K XP) and Vampire 5 (13K XP)."
     );
     assert!(!answer.contains(": "), "{answer}");
     let cases = [
@@ -160,8 +166,8 @@ fn slayer_answers_show_each_level_or_one_slayer_in_pridge_shape() {
     }
 }
 
-// PolarBlunk's recorded Apple profile with its cap unlocks changed.
-fn apple_with(change: impl FnOnce(&mut serde_json::Value)) -> String {
+// PolarBlunk's recorded Apple profile with this change.
+pub(super) fn apple_with(change: impl FnOnce(&mut serde_json::Value)) -> String {
     let mut body: serde_json::Value = serde_json::from_str(HYPIXEL_MEMBER_PROFILES).unwrap();
     change(&mut body["profiles"][1]["members"][POLARBLUNK.as_str()]);
     body.to_string()
@@ -228,13 +234,13 @@ fn an_unknown_skill_class_or_slayer_gets_the_whole_answer() {
         ),
         (
             "!catacombs PolarBlunk wizard",
-            "Catacombs level for PolarBlunk (Apple) is 40, with Healer 32, Mage 33, Berserk 35, \
-             Archer 34 and Tank 37.",
+            "Catacombs level for PolarBlunk (Apple) is 40, with 8,322 secrets, class average 34.2, \
+             Healer 32, Mage 33, Berserk 35, Archer 34 and Tank 37.",
         ),
         (
             "!slayer PolarBlunk revenant",
-            "Slayer levels for PolarBlunk (Apple) are Zombie 9, Spider 9, Wolf 8, Enderman 8, \
-             Blaze 6 and Vampire 5.",
+            "Slayer levels for PolarBlunk (Apple) are Zombie 9 (1.4M XP), Spider 9 (3.5M XP), \
+             Wolf 8 (817.8K XP), Enderman 8 (678.8K XP), Blaze 6 (33.6K XP) and Vampire 5 (13K XP).",
         ),
     ];
     for (command, expected) in cases {

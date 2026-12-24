@@ -96,6 +96,7 @@ mod login_notices;
 mod login_replies;
 mod logout;
 mod lookup_fetches;
+mod lookup_overviews;
 mod lookups;
 mod lost_messages;
 mod lost_replies;
