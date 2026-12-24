@@ -256,7 +256,7 @@ fn the_page_and_the_preview_show_the_held_members() {
     assert!(
         page.ends_with(
             "### On hold\n\
-             After a demotion, the bridge doesn't promote a member until someone else does.\n\
+             These members were demoted, so automatic ranks skip them until somebody promotes them.\n\
              Bob, Carl"
         ),
         "{page}"

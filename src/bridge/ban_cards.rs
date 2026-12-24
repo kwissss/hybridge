@@ -15,6 +15,7 @@ use super::{
 
 const KICK: &str = "ban-kick:";
 const TITLE: &str = "Banned player";
+const CARD_ENDED: &str = "This card ended. If the player is still in the guild, use /kick.";
 
 // The player whom the Kick button kicks.
 pub(super) fn ban_kick_button(id: &str) -> Option<PlayerUuid> {
@@ -136,7 +137,7 @@ impl Core {
         let Some(ban) = self.bans.of(uuid).filter(|ban| ban.left_to_officer) else {
             return vec![Action::Respond {
                 interaction: press.interaction,
-                response: Response::UpdateCard(failure_card(TITLE, "This card ended.")),
+                response: Response::UpdateCard(failure_card(TITLE, CARD_ENDED)),
             }];
         };
         let kick = ModerationCommand {

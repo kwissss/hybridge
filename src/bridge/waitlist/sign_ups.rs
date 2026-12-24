@@ -9,6 +9,7 @@ use crate::bridge::{Action, Card, Core, PlayerUuid, Press};
 
 // Each press on Join can send a request, so all of them wait this long after a failed one.
 const FAILED_PAUSE: Duration = Duration::from_secs(60);
+const ONCE_REACHED: &str = "Press Join again once you reach it.";
 const NOT_CHECKED: &str = "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
 pub(super) const LEFT_FIRST: &str = "You pressed Leave, so you didn't join the waitlist.";
 
@@ -86,12 +87,14 @@ impl Core {
             (Ok(uuid), _) if uuid != asked => Some((NOT_CHECKED.into(), RED)),
             (Ok(_), Err(_)) => Some((NOT_CHECKED.into(), RED)),
             (Ok(_), Ok(None)) => Some((
-                format!("You have no SkyBlock profile. The guild asks for SkyBlock level {min}."),
+                format!(
+                    "You have no SkyBlock profile, and the guild asks for level {min}. {ONCE_REACHED}"
+                ),
                 RED,
             )),
             (Ok(_), Ok(Some(found))) if found.best_level < u64::from(min) => Some((
                 format!(
-                    "You're level {}. The guild asks for {min}.",
+                    "You're level {}, and the guild asks for {min}. {ONCE_REACHED}",
                     found.best_level
                 ),
                 RED,

@@ -62,8 +62,8 @@ impl Core {
         let names = held.iter().map(ToString::to_string).collect();
         (!held.is_empty()).then(|| {
             format!(
-                "### On hold\nAfter a demotion, the bridge doesn't promote a member until \
-                 someone else does.\n{}",
+                "### On hold\nThese members were demoted, so automatic ranks skip them until \
+                 somebody promotes them.\n{}",
                 first_named(names)
             )
         })

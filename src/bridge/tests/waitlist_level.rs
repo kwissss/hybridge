@@ -155,7 +155,7 @@ fn a_player_below_the_minimum_level_cannot_join_the_queue() {
         core.handle(steve_has(18_099), now),
         [replaced(
             "b1",
-            "You're level 180. The guild asks for 200.",
+            "You're level 180, and the guild asks for 200. Press Join again once you reach it.",
             RED
         )]
     );
@@ -180,7 +180,7 @@ fn a_player_without_a_skyblock_profile_cannot_join_the_queue() {
         core.handle(fetched(profiles(STEVE), HYPIXEL_NO_PROFILES), now),
         [replaced(
             "b1",
-            "You have no SkyBlock profile. The guild asks for SkyBlock level 200.",
+            "You have no SkyBlock profile, and the guild asks for level 200. Press Join again once you reach it.",
             RED
         )]
     );

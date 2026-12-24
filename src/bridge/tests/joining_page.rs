@@ -66,7 +66,7 @@ fn the_minimum_level_comes_from_a_form() {
                 id: format!("cfg:{PANEL}:text:joining.min_level"),
                 title: "Minimum SkyBlock level".into(),
                 fields: vec![FormField {
-                    label: "For auto-accept and waitlist, 0 for none".into(),
+                    label: "For auto-accept and the waitlist, 0 for none".into(),
                     value: "0".into(),
                     long: false,
                     max_length: 3,

@@ -237,7 +237,11 @@ fn a_press_on_a_ban_card_that_ended_kicks_nobody() {
     core.handle(officer_slash("unban", &["Steve"], "t2"), now);
     assert_eq!(
         core.handle(pressed_kick("b1"), now),
-        [updated(answer("Banned player", "This card ended.", RED))]
+        [updated(answer(
+            "Banned player",
+            "This card ended. If the player is still in the guild, use /kick.",
+            RED
+        ))]
     );
 }
 
