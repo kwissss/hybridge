@@ -94,7 +94,7 @@ fn a_guild_notification_comes_after_the_lines_before_it() {
         without_last_seen(core.handle(line("Guild > [VIP] Steve: bye all"), now)),
         [chat_post(
             GUILD_CHANNEL,
-            vec![embed("Steve", GRAY, &["bye all"])],
+            said_card("Steve", GRAY, &["bye all"]),
             Chat::Guild,
             1
         )]

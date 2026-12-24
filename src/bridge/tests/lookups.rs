@@ -61,7 +61,7 @@ pub(super) fn failed(text: &str) -> Card {
     answer("SkyBlock Level", text, RED)
 }
 
-// PolarBlunk's selected profile, Apple, has 53923 experience. The embed shows the facts of
+// PolarBlunk's selected profile, Apple, has 53923 experience. The card shows the facts of
 // the game line.
 pub(super) fn polarblunk_level() -> Card {
     let facts = facts_section(&[
@@ -123,14 +123,11 @@ fn game_level_replies_in_one_line_and_on_discord() {
         [
             chat_post(
                 GUILD_CHANNEL,
-                vec![embed("Steve", GRAY, &["!level PolarBlunk"])],
+                said_card("Steve", GRAY, &["!level PolarBlunk"]),
                 Chat::Guild,
                 1
             ),
-            embeds_to(
-                GUILD_CHANNEL,
-                vec![embed("TIDEWATERRRRRRRR", GRAY, &[reply])]
-            ),
+            line_card_to(GUILD_CHANNEL, said_card("TIDEWATERRRRRRRR", GRAY, &[reply])),
         ]
     );
 }
@@ -226,11 +223,11 @@ fn a_member_who_left_a_co_op_reads_the_remaining_profile() {
     core.handle(level_slash("polarblunk", "t1"), now);
     core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let actions = core.handle(answered(profiles(POLARBLUNK), 200, body), now);
-    let [Action::EditResponse { card: embed, .. }] = actions.as_slice() else {
+    let [Action::EditResponse { card, .. }] = actions.as_slice() else {
         panic!("expected exactly one EditResponse action");
     };
     assert_eq!(
-        facts_of(embed),
+        facts_of(card),
         [
             ("SkyBlock Level".to_string(), "285".to_string()),
             ("Total XP".into(), "28,567".into()),

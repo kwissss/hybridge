@@ -270,7 +270,7 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
     );
     assert!(
         chat.contains(
-            "\n### 🎨\u{2002}Chat look\n-# Look embed · Hypixel rank off · Guild rank off\n"
+            "\n### 🎨\u{2002}Chat look\n-# Look card · Hypixel rank off · Guild rank off\n"
         ),
         "{chat}"
     );

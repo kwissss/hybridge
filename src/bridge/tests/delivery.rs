@@ -362,7 +362,7 @@ fn a_muted_bridge_account_raises_one_alert() {
             5,
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![embed("Steve", GRAY, &["still here"])],
+                said_card("Steve", GRAY, &["still here"]),
                 Chat::Guild,
                 1,
             )],

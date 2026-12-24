@@ -10,14 +10,10 @@ use twilight_http::{Client, Response as Posted};
 use twilight_model::channel::message::component::{
     ActionRow, Button as DiscordButton, ButtonStyle, Component,
 };
-use twilight_model::channel::message::embed::{EmbedAuthor, EmbedFooter};
-use twilight_model::channel::message::{
-    AllowedMentions, Embed as DiscordEmbed, EmojiReactionType, Message, MessageFlags,
-};
+use twilight_model::channel::message::{AllowedMentions, EmojiReactionType, Message, MessageFlags};
 use twilight_model::http::attachment::Attachment;
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
-use twilight_model::util::Timestamp;
 
 use super::application::Application;
 use super::card;
@@ -26,8 +22,8 @@ use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
-    Art, AsPlayer, Button, Card, CardHead, ChatEmbed, HeadEmoji, HeadUpload, Mark, MessageRef,
-    PlayerUuid, ReactionEmoji, RelayedLines,
+    Art, AsPlayer, Button, Card, CardHead, HeadEmoji, HeadUpload, Mark, MessageRef, PlayerUuid,
+    ReactionEmoji, RelayedLines,
 };
 use crate::heads::{Head, Heads, art};
 
@@ -68,13 +64,12 @@ const fn same(one: &[u8], other: &[u8]) -> bool {
 
 type Failure = Box<dyn std::error::Error + Send + Sync>;
 
-// None when Discord refused the post. A card has no embeds, and its head can come as a file.
+// None when Discord refused the post. The card's head can come as a file.
 pub async fn create_message(
     client: &Client,
     channel: NonZeroU64,
-    embeds: &[DiscordEmbed],
-    components: Option<&[Component]>,
-    card: Option<&[Attachment]>,
+    components: &[Component],
+    attachments: &[Attachment],
     reply: Option<NonZeroU64>,
 ) -> Option<Posted<Message>> {
     // The default allows no pings, so "@everyone" from the game pings nobody.
@@ -82,17 +77,11 @@ pub async fn create_message(
     let posted = retried(|| async move {
         let mut request = client
             .create_message(Id::from(channel))
-            .allowed_mentions(Some(no_pings));
-        request = match card {
+            .allowed_mentions(Some(no_pings))
             // twilight checks the components against the flags set before them.
-            Some(attachments) => request
-                .flags(MessageFlags::IS_COMPONENTS_V2)
-                .attachments(attachments),
-            None => request.embeds(embeds),
-        };
-        if let Some(components) = components {
-            request = request.components(components);
-        }
+            .flags(MessageFlags::IS_COMPONENTS_V2)
+            .attachments(attachments)
+            .components(components);
         if let Some(message) = reply {
             request = request.reply(Id::from(message));
         }
@@ -191,16 +180,9 @@ impl Poster {
         (components, card::attachments(head))
     }
 
-    // The embed and card looks post as the bot, and a post as the player goes through the webhook.
+    // The card look posts as the bot, and a post as the player goes through the webhook.
     pub async fn post_lines(&self, channel: NonZeroU64, lines: &RelayedLines, head: Head) -> Sent {
         let posted = match lines {
-            RelayedLines::Embeds(embeds) => {
-                let embeds: Vec<DiscordEmbed> = embeds.iter().map(discord_embed).collect();
-                match create_message(&self.client, channel, &embeds, None, None, None).await {
-                    Some(posted) => message_id(posted).await,
-                    None => None,
-                }
-            }
             RelayedLines::Card(card) => self.post_card(channel, card, head).await,
             RelayedLines::PlayerCard { player, card } => {
                 let components = card::components(card, &Head::Missing, true);
@@ -261,15 +243,8 @@ impl Poster {
     ) -> Option<NonZeroU64> {
         let components = card::components(card, &head, true);
         let attachments = card::attachments(head);
-        let posted = create_message(
-            &self.client,
-            channel,
-            &[],
-            Some(&components),
-            Some(&attachments),
-            reply,
-        )
-        .await?;
+        let posted =
+            create_message(&self.client, channel, &components, &attachments, reply).await?;
         message_id(posted).await
     }
 
@@ -487,34 +462,4 @@ fn unknown_message(err: &Error) -> bool {
             ..
         }
     )
-}
-
-// Discord shows the timestamp in the footer, in each reader's own time zone.
-fn discord_embed(embed: &ChatEmbed) -> DiscordEmbed {
-    let time = (embed.time).and_then(|time| Timestamp::from_secs(time as i64).ok());
-    DiscordEmbed {
-        author: Some(EmbedAuthor {
-            icon_url: embed.head.clone(),
-            name: embed.name.clone(),
-            proxy_icon_url: None,
-            url: None,
-        }),
-        color: embed.color,
-        description: Some(embed.text.clone()).filter(|text| !text.is_empty()),
-        fields: Vec::new(),
-        flags: None,
-        footer: embed.footer.as_ref().map(|text| EmbedFooter {
-            icon_url: None,
-            proxy_icon_url: None,
-            text: text.clone(),
-        }),
-        image: None,
-        kind: "rich".into(),
-        provider: None,
-        thumbnail: None,
-        timestamp: time,
-        title: None,
-        url: None,
-        video: None,
-    }
 }
