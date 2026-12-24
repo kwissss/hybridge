@@ -71,6 +71,8 @@ impl Core {
                     actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, now));
                 }
                 actions.extend(self.rank_level_found(uuid, &profile, now));
+                // After the run took the same answer, so its level is not saved twice.
+                actions.extend(self.next_rank_profile(uuid, &profile, now));
                 actions
             }
             Answer::DiscordName(uuid, named) => {

@@ -195,3 +195,8 @@ fn the_top_of_the_week_shows_its_list_and_the_age_of_the_data() {
 fn a_join_request_shows_the_head_beside_its_first_section() {
     check_card("join_request", &render_samples::join_request());
 }
+
+#[test]
+fn the_next_rank_marks_each_met_condition() {
+    check_card("next_rank", &render_samples::next_rank());
+}

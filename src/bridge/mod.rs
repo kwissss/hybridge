@@ -194,6 +194,7 @@ pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 pub use commands::fun::Random;
 use commands::moderation::Moderation;
+use commands::next_rank::NextRanks;
 use commands::online::Asked;
 use commands::raw::RawLines;
 pub use commands::{Argument, Definition, Kind, slash as slash_commands};
@@ -331,6 +332,7 @@ pub struct Core {
     fetches: FetchQueue,
     lookups: Lookups,
     lookup_commands: LookupCommands,
+    next_ranks: NextRanks,
     soopy: Soopy,
     links: Links,
     auto_links: AutoLinks,
@@ -474,6 +476,7 @@ impl Core {
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),
+            next_ranks: NextRanks::default(),
             soopy: Soopy::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),

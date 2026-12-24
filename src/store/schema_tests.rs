@@ -141,6 +141,7 @@ fn the_stored_words_stay_as_released() {
             "slayer",
             "online",
             "list",
+            "nextrank",
             "boop",
             "8ball",
             "coinflip",

@@ -114,6 +114,8 @@ mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod new_member_ranks;
+mod next_rank_runs;
+mod next_ranks;
 mod nickname_previews;
 mod nicknames;
 mod offer_endings;
