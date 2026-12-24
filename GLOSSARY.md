@@ -396,6 +396,10 @@ _Avoid_: Application, guild application
 The bridge's record that keeps a player out of the guild, with a reason, the officer who set it, and an optional end. Hypixel does not know about bans, so the bridge kicks a banned player who joins.
 _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 
+**Ban card**:
+The card in the officer channel, or else in the log channel, about a banned player who is still in the guild, with a Kick button. It posts when nobody answers whether to kick the player, and it ends when the player leaves or the ban ends.
+_Avoid_: Ban alert, kick reminder
+
 **Daily limit**:
 The most kicks, mutes, or bans that one officer can run through the bridge in the last 24 hours, each with its own limit.
 _Avoid_: Quota, rate limit, cooldown

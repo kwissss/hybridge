@@ -4,7 +4,7 @@ use super::database_tests::backups;
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::STEVE;
-use crate::bridge::{Ban, RankRule, SkyBlockLevel};
+use crate::bridge::{Ban, BanCard, MessageRef, RankRule, SkyBlockLevel};
 
 // A database as a release with the first entries of MIGRATIONS left it.
 fn database_at(folder: &Folder, version: usize) -> Connection {
@@ -142,6 +142,48 @@ fn a_database_of_version_3_keeps_its_values_and_has_no_rank_holds() {
     save(&store, Part::RankHolds(held));
     assert_eq!(kept(&store).rank_holds, [STEVE]);
     assert_eq!(backups(&folder), ["hybridge.db.v3.bak"]);
+}
+
+#[test]
+fn a_database_of_version_4_keeps_its_bans_and_has_no_ban_cards() {
+    let folder = Folder::new("migrate-ban-cards");
+    let connection = database_at(&folder, 4);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO rank_holds (uuid) VALUES ('{0}');
+             INSERT INTO bans (uuid, reason, officer, at, left_to_officer, place)
+             VALUES ('{0}', 'griefing', 7, 0, 1, 0);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    assert_eq!(state.rank_holds, [STEVE]);
+    assert_eq!(
+        state.bans,
+        [Ban {
+            uuid: STEVE,
+            reason: "griefing".into(),
+            officer: member(7),
+            at: UNIX_EPOCH,
+            until: None,
+            left_to_officer: true,
+        }]
+    );
+    assert_eq!(state.ban_cards, []);
+    let card = BanCard {
+        uuid: STEVE,
+        post: MessageRef {
+            channel: member(43),
+            message: member(5000),
+        },
+    };
+    save(&store, Part::BanCards(vec![card.clone()]));
+    assert_eq!(kept(&store).ban_cards, [card]);
+    assert_eq!(backups(&folder), ["hybridge.db.v4.bak"]);
 }
 
 #[test]

@@ -6,8 +6,8 @@ use tracing::{Dispatch, Instrument, dispatcher, info_span};
 use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
 use crate::bridge::{
-    Ban, DailyLimit, Downtime, HeadArt, InactivityNotice, LimitUse, MessageRef, MotdSchedule,
-    Offer, PendingApproval, RankRule, Recommended, RolePermissions, WaitlistState,
+    Ban, BanCard, DailyLimit, Downtime, HeadArt, InactivityNotice, LimitUse, MessageRef,
+    MotdSchedule, Offer, PendingApproval, RankRule, Recommended, RolePermissions, WaitlistState,
 };
 use crate::microsoft_login::blocking;
 use crate::telemetry::test_spans::{exporting, statuses};
@@ -71,6 +71,28 @@ fn bans_survive_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).bans, [steve, alex]);
+}
+
+#[test]
+fn ban_cards_survive_a_restart() {
+    let folder = Folder::new("ban-cards");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).ban_cards, []);
+    let card = |uuid: PlayerUuid, message: u64| BanCard {
+        uuid,
+        post: MessageRef {
+            channel: member(43),
+            message: member(message),
+        },
+    };
+    let (steve, alex) = (card(STEVE, 1_234_567_890_123_456_789), card(ALEX, 2));
+    save(&store, Part::BanCards(vec![steve.clone()]));
+    save(&store, Part::BanCards(vec![steve.clone(), alex.clone()]));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).ban_cards, [steve, alex]);
+    save(&store, Part::BanCards(Vec::new()));
+    assert_eq!(kept(&store).ban_cards, []);
 }
 
 #[test]

@@ -11,6 +11,7 @@ mod auto_rank_levels;
 mod auto_ranks;
 mod auto_ranks_page;
 mod backups;
+mod ban_cards;
 mod bans;
 mod bans_page;
 mod blank_marks;
@@ -171,6 +172,8 @@ pub use auto_rank_levels::SkyBlockLevel;
 use auto_ranks::AutoRanks;
 pub use auto_ranks::RankRule;
 use backups::Backups;
+pub use ban_cards::BanCard;
+use ban_cards::BanCards;
 pub use bans::Ban;
 use bans::Bans;
 use blank_marks::BlankMarks;
@@ -350,6 +353,7 @@ pub struct Core {
     purge: purge::Purge,
     auto_ranks: AutoRanks,
     bans: Bans,
+    ban_cards: BanCards,
     joining: Joining,
     invites: Invites,
     join_cards: JoinCards,
@@ -389,6 +393,7 @@ impl Core {
             last_seen,
             downtimes,
             bans,
+            ban_cards,
             waitlist,
             motd_schedule,
             inactivity_notices,
@@ -436,6 +441,7 @@ impl Core {
             ),
             last_seen: LastSeen::new(last_seen, downtimes),
             directory: Directory::new(player_names),
+            ban_cards: BanCards::new(ban_cards, &bans),
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),
             inactivity_notices: InactivityNotices::new(inactivity_notices),
@@ -530,6 +536,9 @@ impl Core {
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));
+        if !stopping {
+            actions.extend(self.ban_cards_tick());
+        }
         actions.extend(self.expire_inactivity_notices(now));
         actions.extend(self.expire_join_requests(now));
         actions.extend(self.expire_notice_replies(now));

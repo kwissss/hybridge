@@ -2,10 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Action, Art, Ban, Change, Departure, Downtime, ExperienceDay, HeadArt, InactivityNotice,
-    Invite, JoinDate, LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid,
-    RankRule, Recommended, Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals,
-    WaitlistState,
+    Action, Art, Ban, BanCard, Change, Departure, Downtime, ExperienceDay, HeadArt,
+    InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule, PendingApproval, PlayerName,
+    PlayerUuid, RankRule, Recommended, Refusal, RolePermissions, Seen, SkyBlockLevel,
+    WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -87,6 +87,7 @@ kept_state! {
     // The times when the bridge was not running, which last seen times do not cover.
     Downtimes downtimes: Vec<Downtime>,
     Bans bans: Vec<Ban>,
+    BanCards ban_cards: Vec<BanCard>,
     Waitlist waitlist: WaitlistState,
     MotdSchedule motd_schedule: Option<MotdSchedule>,
     InactivityNotices inactivity_notices: Vec<InactivityNotice>,
