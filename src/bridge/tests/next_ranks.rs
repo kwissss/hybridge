@@ -59,7 +59,7 @@ pub(super) fn answered(
 }
 
 pub(super) fn answer_card(actions: Vec<Action>) -> Card {
-    let cards = actions.into_iter().filter_map(|action| match action {
+    let mut cards = actions.into_iter().filter_map(|action| match action {
         Action::EditResponse { card, .. }
         | Action::Respond {
             response: Response::Card(card),
@@ -67,7 +67,7 @@ pub(super) fn answer_card(actions: Vec<Action>) -> Card {
         } => Some(card),
         _ => None,
     });
-    cards.last().expect("a card")
+    cards.next_back().expect("a card")
 }
 
 // Alex is 231 days in the guild, with 60,000 guild experience in 7 days.
