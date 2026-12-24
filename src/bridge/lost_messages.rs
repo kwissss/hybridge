@@ -25,7 +25,8 @@ impl Origin {
     }
 }
 
-// A Discord message that did not reach the game.
+// A Discord message that the bridge gave up on. When only Hypixel's answer is missing, the game can
+// still show it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LostMessage {
     pub message: MessageRef,

@@ -46,7 +46,7 @@ impl Instruments {
                 .build(),
             lost: meter
                 .u64_counter("hybridge.messages.lost")
-                .with_description("Discord messages that did not reach the game")
+                .with_description("Discord messages for the game that the bridge gave up on")
                 .build(),
             dropped: meter
                 .u64_counter("hybridge.queue.dropped")
