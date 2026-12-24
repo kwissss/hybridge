@@ -73,6 +73,7 @@ mod invitations;
 mod invite_rank_limits;
 mod invite_ranks;
 mod invites;
+mod join_request_stats;
 mod join_requests;
 mod join_roles;
 mod joining_page;

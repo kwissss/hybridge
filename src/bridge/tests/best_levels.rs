@@ -2,7 +2,7 @@ use super::auto_accept::auto_accept;
 use super::auto_links::MOJANG_POLARBLUNK;
 use super::auto_rank_runs::{logged_in, on, read};
 use super::auto_ranks::{profile, rule};
-use super::join_requests::{NOT_BANNED, polarblunk_request, request_post};
+use super::join_requests::{NO_STATS, NOT_BANNED, polarblunk_request, request_post};
 use super::lookups::level_slash;
 use super::*;
 
@@ -18,7 +18,7 @@ fn new_profile_selected(uuid: PlayerUuid) -> String {
 }
 
 // PolarBlunk asks to join, and Hypixel answers with these profiles.
-fn polarblunk_asks(start: impl Start, profiles: &str) -> Vec<Action> {
+pub(super) fn polarblunk_asks(start: impl Start, profiles: &str) -> Vec<Action> {
     let (mut core, now) = connected_core_with(start);
     core.handle(polarblunk_request(), now);
     let mojang = fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK);
@@ -37,7 +37,12 @@ fn auto_accept_takes_a_player_whose_best_profile_has_the_minimum_level() {
 
 #[test]
 fn the_join_request_card_shows_the_level_of_the_best_profile() {
-    let facts = ["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."];
+    let facts = [
+        "🔗 Linked to <@9>.",
+        NOT_BANNED,
+        "📈 SkyBlock level 539.",
+        NO_STATS,
+    ];
     let card = request_post("PolarBlunk", &facts, "", true);
     let (settings, kept) = auto_accept(0);
     assert_eq!(
@@ -56,7 +61,12 @@ fn a_deleted_profile_with_a_higher_level_does_not_count() {
     let profiles =
         new_profile_selected(POLARBLUNK).replace(r#""leveling":{"experience":53923}"#, deleted);
     assert!(profiles.contains("deletion_notice"));
-    let facts = ["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 285."];
+    let facts = [
+        "🔗 Linked to <@9>.",
+        NOT_BANNED,
+        "📈 SkyBlock level 285.",
+        NO_STATS,
+    ];
     let note = "Auto-accept didn't take this player, because their SkyBlock level is 285, below the minimum of 286.";
     let card = request_post("PolarBlunk", &facts, note, true);
     assert_eq!(
