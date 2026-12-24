@@ -20,6 +20,8 @@ pub(super) fn polarblunk_request() -> Event {
 
 pub(super) const NOT_LINKED: &str = "🔗 Not linked to a Discord account.";
 pub(super) const NOT_BANNED: &str = "✅ Not banned.";
+// A profile with no field but its level, and so no skill experience.
+pub(super) const NO_STATS: &str = "Catacombs 0 · Slayers 0/0/0/0/0/0";
 
 // Hypixel reads /guild accept as a join request only inside a guild, so an accept waits until
 // the member list shows the account in one.
@@ -185,7 +187,12 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
         [known(
             request_post(
                 "PolarBlunk",
-                &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
+                &[
+                    "🔗 Linked to <@9>.",
+                    NOT_BANNED,
+                    "📈 SkyBlock level 539.",
+                    NO_STATS
+                ],
                 "",
                 true
             ),
@@ -219,7 +226,12 @@ fn the_card_names_the_player_whom_the_first_lookup_found() {
         [known(
             request_post(
                 "PolarBlunk",
-                &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
+                &[
+                    "🔗 Linked to <@9>.",
+                    NOT_BANNED,
+                    "📈 SkyBlock level 539.",
+                    NO_STATS
+                ],
                 "",
                 true
             ),

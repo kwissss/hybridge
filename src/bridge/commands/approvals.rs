@@ -239,6 +239,9 @@ impl Core {
             .filter_map(|id| self.moderation.approvals.remove(&id))
             .collect();
         let posted = ended.iter().any(|(_, _, post)| post.is_some());
+        for (request, _, _) in &ended {
+            self.never_ran(request);
+        }
         let mut actions: Vec<Action> = ended
             .into_iter()
             .flat_map(|(request, _, _)| {

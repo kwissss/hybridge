@@ -3,8 +3,9 @@ use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW};
 use super::commands;
+use super::commands::skyblock::levels_line;
 use super::discord_text::OutsideText;
-use super::lookups::{Asking, Question};
+use super::lookups::{Asking, Profile, Question};
 use super::posts::Owner;
 use super::waitlist::waiting;
 use super::{Action, Button, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag};
@@ -39,6 +40,22 @@ impl JoinCheck {
     }
 }
 
+// What the card shows of the player's best profile.
+pub struct Progress {
+    pub level: u64,
+    // The skill average, Catacombs, and the slayers.
+    levels: String,
+}
+
+impl Progress {
+    pub(super) fn of(profile: &Profile) -> Self {
+        Self {
+            level: profile.best_level,
+            levels: levels_line(&profile.best_member),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum End {
     Joined,
@@ -60,7 +77,7 @@ struct Posted {
 #[derive(Default)]
 pub struct JoinCards {
     posted: Vec<Posted>,
-    // The SkyBlock level for a card, with the player's name.
+    // The progress for a card, with the player's name.
     pub(super) asking: Asking<(String, JoinCheck)>,
 }
 
@@ -90,27 +107,27 @@ fn edit(posted: &Posted, message: MessageRef, end: End, joined: &str) -> Action 
 }
 
 impl Core {
-    // Officers see join requests where they talk, or else where alerts go. Without a level, the
+    // Officers see join requests where they talk, or else where alerts go. Without the progress, the
     // card waits for one lookup, unless lookups are not configured.
     pub(super) fn join_request(
         &mut self,
         player: &str,
         check: JoinCheck,
-        level: Option<Result<u64, String>>,
+        progress: Option<Result<Progress, String>>,
         now: Instant,
     ) -> Vec<Action> {
         let channel = self.access().officer_or_log_channel();
         let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
             return vec![];
         };
-        if let (None, Some(uuid)) = (&level, check.uuid)
+        if let (None, Some(uuid)) = (&progress, check.uuid)
             && self.settings.lookups()
         {
             self.join_cards.asking.push(uuid, (player.into(), check));
             return self.ask_hypixel(Question::Profile(uuid), now);
         }
         let uuid = check.uuid;
-        let mut facts = vec![self.request_facts(uuid, &check.ban, level)];
+        let mut facts = vec![self.request_facts(uuid, &check.ban, progress)];
         facts.extend(uuid.and_then(|uuid| self.history(uuid)));
         if !check.note.is_empty() {
             facts.push(check.note);
@@ -150,7 +167,7 @@ impl Core {
         &self,
         uuid: Option<PlayerUuid>,
         ban: &Result<Option<String>, String>,
-        level: Option<Result<u64, String>>,
+        progress: Option<Result<Progress, String>>,
     ) -> String {
         let link = self.mark(Mark::Link);
         let mut lines = vec![match uuid.and_then(|uuid| self.link_of_uuid(uuid)) {
@@ -172,8 +189,11 @@ impl Core {
             }
         });
         let level_mark = self.mark(Mark::SkyBlockLevel);
-        match level {
-            Some(Ok(level)) => lines.push(format!("{level_mark} SkyBlock level {level}.")),
+        match progress {
+            Some(Ok(Progress { level, levels })) => {
+                lines.push(format!("{level_mark} SkyBlock level {level}."));
+                lines.push(levels);
+            }
             Some(Err(text)) => {
                 lines.push(format!(
                     "{level_mark} Couldn't check the SkyBlock level. {}",
