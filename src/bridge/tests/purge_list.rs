@@ -28,8 +28,8 @@ fn without_a_key_the_list_holds_the_members_not_seen_for_longer_than_the_conditi
     assert_eq!(
         text(panel),
         "## Purge\nKicks members who fail a stay condition, once you check the list. \
-         Protected ranks are never on it. Members with an inactivity notice are never on it. \
-         Once the notice runs out or they end it, they stay off it for 3 more days.\n\
+         Protected ranks and members with an inactivity notice are never on it. Once a \
+         notice runs out or its member ends it, they stay off the list for 3 more days.\n\
          **1 member fails the stay conditions.** Check the list first.\n\
          Alex · Member · seen <t:1690000000:R>"
     );
@@ -447,8 +447,8 @@ fn the_time_that_the_bridge_was_offline_does_not_count_as_away() {
     assert_eq!(
         review(&mut core, later),
         "## Purge\nKicks members who fail a stay condition, once you check the list. \
-         Protected ranks are never on it. Members with an inactivity notice are never on it. \
-         Once the notice runs out or they end it, they stay off it for 3 more days.\n\
+         Protected ranks and members with an inactivity notice are never on it. Once a \
+         notice runs out or its member ends it, they stay off the list for 3 more days.\n\
          **1 member fails the stay conditions.** Check the list first.\n\
          Bob · Member · seen <t:1697408000:R>\n\
          -# 1 member is not on the list yet, because Hybridge was offline for part of the time since it last saw them."
