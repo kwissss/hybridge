@@ -190,6 +190,7 @@ mod unlinks;
 mod version_notice;
 mod waitlist;
 mod waitlist_guild_info;
+mod waitlist_level;
 mod welcome;
 mod writes;
 

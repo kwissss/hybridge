@@ -46,7 +46,7 @@ fn each_setting_with_text_opens_its_own_form() {
             "joining.min_level",
             form(
                 "Minimum SkyBlock level",
-                "Level for auto-accept, 0 for none",
+                "For auto-accept and waitlist, 0 for none",
                 "0",
                 false,
                 3,
