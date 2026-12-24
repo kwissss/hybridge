@@ -65,8 +65,8 @@ pub(super) trait EntryCommand: Send + 'static {
     fn player(&self) -> &str;
 
     // Whether a reply of Hypixel's shows that the command worked.
-    fn succeeded(&self) -> fn(&Reply) -> bool {
-        guild::of(self.definition()).succeeded
+    fn succeeded(&self, reply: &Reply) -> bool {
+        (guild::of(self.definition()).succeeded)(reply)
     }
 
     fn credit(&self, _outcome: &Outcome) -> Option<Credit> {
@@ -84,7 +84,7 @@ impl<T: EntryCommand> GuildCommand for T {
     fn read(&self, line: &ReplyLine) -> Option<Outcome> {
         let guild = guild::of(self.definition());
         let player = self.player();
-        let (reply, success) = replies::answer(self.succeeded(), player, line)?;
+        let (reply, success) = replies::answer(|reply| self.succeeded(reply), player, line)?;
         let forbidden = !success && replies::lacks_permission(&reply);
         let reply = (guild.explain)(player, reply);
         Some(match (success, forbidden) {
