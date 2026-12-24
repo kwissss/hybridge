@@ -1,0 +1,290 @@
+{
+  "page": {
+    "id": "qhddg0t7xyb0",
+    "name": "Hypixel",
+    "url": "https://status.hypixel.net",
+    "time_zone": "America/New_York",
+    "updated_at": "2026-12-24T14:39:10.685-05:00"
+  },
+  "scheduled_maintenances": [
+    {
+      "id": "64k317jqkfdc",
+      "name": "SkyBlock Maintenance",
+      "status": "completed",
+      "created_at": "2026-12-01T16:10:34.844-05:00",
+      "updated_at": "2026-12-08T10:34:51.282-05:00",
+      "monitoring_at": null,
+      "resolved_at": "2026-12-08T10:34:51.237-05:00",
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/4dly05q7zv3t",
+      "started_at": "2026-12-01T16:10:34.831-05:00",
+      "page_id": "qhddg0t7xyb0",
+      "incident_updates": [
+        {
+          "id": "7srx7h9gryd3",
+          "status": "completed",
+          "body": "The scheduled maintenance has been completed.",
+          "incident_id": "64k317jqkfdc",
+          "created_at": "2026-12-08T10:34:51.237-05:00",
+          "updated_at": "2026-12-08T10:34:51.237-05:00",
+          "display_at": "2026-12-08T10:34:51.237-05:00",
+          "affected_components": [
+            {
+              "code": "jngfwszr7mcj",
+              "name": "Minecraft Server Games - SkyBlock",
+              "old_status": "under_maintenance",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": true,
+          "custom_tweet": null,
+          "tweet_id": null
+        },
+        {
+          "id": "8cqt2j9zsn77",
+          "status": "in_progress",
+          "body": "Scheduled maintenance is currently in progress. We will provide updates as necessary.",
+          "incident_id": "64k317jqkfdc",
+          "created_at": "2026-12-08T08:00:08.987-05:00",
+          "updated_at": "2026-12-08T08:00:08.987-05:00",
+          "display_at": "2026-12-08T08:00:08.987-05:00",
+          "affected_components": [
+            {
+              "code": "jngfwszr7mcj",
+              "name": "Minecraft Server Games - SkyBlock",
+              "old_status": "operational",
+              "new_status": "under_maintenance"
+            }
+          ],
+          "deliver_notifications": true,
+          "custom_tweet": null,
+          "tweet_id": null
+        },
+        {
+          "id": "1hnjy8pfs55n",
+          "status": "scheduled",
+          "body": "Maintenance will begin as scheduled in 60 minutes.",
+          "incident_id": "64k317jqkfdc",
+          "created_at": "2026-12-08T07:00:31.861-05:00",
+          "updated_at": "2026-12-08T07:00:31.861-05:00",
+          "display_at": "2026-12-08T07:00:31.861-05:00",
+          "affected_components": null,
+          "deliver_notifications": true,
+          "custom_tweet": null,
+          "tweet_id": null
+        },
+        {
+          "id": "s30nx8rb4zy3",
+          "status": "scheduled",
+          "body": "SkyBlock will be undergoing maintenance to deploy the 0.28 update. During this time, SkyBlock will be unavailable. We are estimating this maintenance to take up to 6 hours, assuming no unforeseen issues occur.",
+          "incident_id": "64k317jqkfdc",
+          "created_at": "2026-12-01T16:10:34.952-05:00",
+          "updated_at": "2026-12-02T17:55:00.958-05:00",
+          "display_at": "2026-12-01T16:10:34.952-05:00",
+          "affected_components": [
+            {
+              "code": "jngfwszr7mcj",
+              "name": "Minecraft Server Games - SkyBlock",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": true,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "jngfwszr7mcj",
+          "name": "SkyBlock",
+          "status": "operational",
+          "created_at": "2020-12-19T09:25:37.258-05:00",
+          "updated_at": "2026-12-08T10:34:51.174-05:00",
+          "position": 1,
+          "description": null,
+          "showcase": false,
+          "start_date": "2020-12-19",
+          "group_id": "w1rfw20svcd4",
+          "page_id": "qhddg0t7xyb0",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-12-08T08:00:00.000-05:00",
+      "scheduled_until": "2026-12-08T14:00:00.000-05:00"
+    },
+    {
+      "id": "1ncw8rg2jpq3",
+      "name": "Forums Maintenance",
+      "status": "completed",
+      "created_at": "2026-11-19T08:35:01.936-05:00",
+      "updated_at": "2026-11-19T10:22:22.248-05:00",
+      "monitoring_at": null,
+      "resolved_at": "2026-11-19T10:22:22.204-05:00",
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/1ff5yfbgtql1",
+      "started_at": "2026-11-19T08:35:01.929-05:00",
+      "page_id": "qhddg0t7xyb0",
+      "incident_updates": [
+        {
+          "id": "66d2966k9on4",
+          "status": "completed",
+          "body": "The scheduled maintenance has been completed.",
+          "incident_id": "1ncw8rg2jpq3",
+          "created_at": "2026-11-19T10:22:22.204-05:00",
+          "updated_at": "2026-11-19T10:22:22.204-05:00",
+          "display_at": "2026-11-19T10:22:22.204-05:00",
+          "affected_components": [
+            {
+              "code": "200q0q2bh1xk",
+              "name": "Forums",
+              "old_status": "under_maintenance",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": true,
+          "custom_tweet": null,
+          "tweet_id": null
+        },
+        {
+          "id": "y11lhbwrhtcb",
+          "status": "in_progress",
+          "body": "Scheduled maintenance is currently in progress. We will provide updates as necessary.",
+          "incident_id": "1ncw8rg2jpq3",
+          "created_at": "2026-11-19T08:50:07.290-05:00",
+          "updated_at": "2026-11-19T08:50:07.290-05:00",
+          "display_at": "2026-11-19T08:50:07.290-05:00",
+          "affected_components": [
+            {
+              "code": "200q0q2bh1xk",
+              "name": "Forums",
+              "old_status": "operational",
+              "new_status": "under_maintenance"
+            }
+          ],
+          "deliver_notifications": true,
+          "custom_tweet": null,
+          "tweet_id": null
+        },
+        {
+          "id": "993lq3xt12h7",
+          "status": "scheduled",
+          "body": "The Hypixel Forums are undergoing scheduled maintenance and will be inaccessible during this time.",
+          "incident_id": "1ncw8rg2jpq3",
+          "created_at": "2026-11-19T08:35:02.127-05:00",
+          "updated_at": "2026-11-19T08:35:02.127-05:00",
+          "display_at": "2026-11-19T08:35:02.127-05:00",
+          "affected_components": [
+            {
+              "code": "200q0q2bh1xk",
+              "name": "Forums",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [
+        {
+          "id": "200q0q2bh1xk",
+          "name": "Forums",
+          "status": "operational",
+          "created_at": "2020-10-07T15:24:28.086-04:00",
+          "updated_at": "2026-11-20T18:19:18.527-05:00",
+          "position": 6,
+          "description": "https://hypixel.net",
+          "showcase": false,
+          "start_date": "2019-12-31",
+          "group_id": null,
+          "page_id": "qhddg0t7xyb0",
+          "group": false,
+          "only_show_if_degraded": false
+        }
+      ],
+      "scheduled_for": "2026-11-19T08:50:00.000-05:00",
+      "scheduled_until": "2026-11-19T13:50:00.000-05:00"
+    },
+    {
+      "id": "xpsq1wn7k94b",
+      "name": "Wiki Maintenance",
+      "status": "completed",
+      "created_at": "2025-10-19T09:41:21.266-04:00",
+      "updated_at": "2025-10-19T11:08:36.248-04:00",
+      "monitoring_at": null,
+      "resolved_at": "2025-10-19T11:08:36.229-04:00",
+      "impact": "maintenance",
+      "shortlink": "https://stspg.io/kc1r3j95j01d",
+      "started_at": "2025-10-19T09:41:21.261-04:00",
+      "page_id": "qhddg0t7xyb0",
+      "incident_updates": [
+        {
+          "id": "ls5rv360n6d8",
+          "status": "completed",
+          "body": "The scheduled maintenance has been completed.",
+          "incident_id": "xpsq1wn7k94b",
+          "created_at": "2025-10-19T11:08:36.229-04:00",
+          "updated_at": "2025-10-19T11:08:36.229-04:00",
+          "display_at": "2025-10-19T11:08:36.229-04:00",
+          "affected_components": [
+            {
+              "code": "r0wzfx2bn1fs",
+              "name": "Wiki",
+              "old_status": "under_maintenance",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        },
+        {
+          "id": "95dcjdzrvw00",
+          "status": "in_progress",
+          "body": "Scheduled maintenance is currently in progress. We will provide updates as necessary.",
+          "incident_id": "xpsq1wn7k94b",
+          "created_at": "2025-10-19T10:00:22.486-04:00",
+          "updated_at": "2025-10-19T10:00:22.486-04:00",
+          "display_at": "2025-10-19T10:00:22.486-04:00",
+          "affected_components": [
+            {
+              "code": "r0wzfx2bn1fs",
+              "name": "Wiki",
+              "old_status": "operational",
+              "new_status": "under_maintenance"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        },
+        {
+          "id": "dwr3p158p2hq",
+          "status": "scheduled",
+          "body": "The Hypixel SkyBlock Wiki will be undergoing scheduled maintenance for a routine systems upgrade. During the maintenance, the wiki website may become unavailable or not function as expected.",
+          "incident_id": "xpsq1wn7k94b",
+          "created_at": "2025-10-19T09:41:21.320-04:00",
+          "updated_at": "2025-10-19T09:41:21.320-04:00",
+          "display_at": "2025-10-19T09:41:21.320-04:00",
+          "affected_components": [
+            {
+              "code": "r0wzfx2bn1fs",
+              "name": "Wiki",
+              "old_status": "operational",
+              "new_status": "operational"
+            }
+          ],
+          "deliver_notifications": false,
+          "custom_tweet": null,
+          "tweet_id": null
+        }
+      ],
+      "components": [],
+      "scheduled_for": "2025-10-19T10:00:00.000-04:00",
+      "scheduled_until": "2025-10-19T14:00:00.000-04:00"
+    }
+  ]
+}

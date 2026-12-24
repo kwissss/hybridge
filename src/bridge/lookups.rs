@@ -62,6 +62,7 @@ impl Question {
             | Fetch::UuidsOfNames(_)
             | Fetch::NameOfUuid(_)
             | Fetch::HypixelStatus
+            | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
             | Fetch::Soopy { .. } => None,
@@ -238,6 +239,7 @@ impl Lookups {
             | Fetch::UuidsOfNames(_)
             | Fetch::NameOfUuid(_)
             | Fetch::HypixelStatus
+            | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
             | Fetch::Soopy { .. } => (Duration::ZERO, false),

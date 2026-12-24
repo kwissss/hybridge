@@ -61,6 +61,7 @@ mod head_emojis;
 mod help;
 mod hypixel_filters;
 mod hypixel_key_checks;
+mod hypixel_maintenance;
 mod hypixel_news;
 mod hypixel_profile_links;
 mod inactivity;
