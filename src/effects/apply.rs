@@ -29,7 +29,7 @@ mod tests {
 
     use crate::api::Api;
     use crate::bridge::{
-        Action, ChatEmbed, ChatPost, MemberSync, ROLE_QUEUE, ReactionEmoji, RelayedLines, SentLine,
+        Action, Card, ChatPost, MemberSync, ROLE_QUEUE, ReactionEmoji, RelayedLines, SentLine,
         TraceNote,
     };
     use crate::discord::application::Application;
@@ -196,14 +196,7 @@ mod tests {
     fn too_long_a_post() -> Action {
         Action::PostChat(ChatPost {
             channel: NonZeroU64::MIN,
-            lines: RelayedLines::Embeds(vec![ChatEmbed {
-                name: "Steve".into(),
-                head: None,
-                color: None,
-                text: "x".repeat(4097),
-                footer: None,
-                time: None,
-            }]),
+            lines: RelayedLines::Card(Card::new(0, None, vec!["x".repeat(4097)], Vec::new())),
             relayed: Vec::new(),
         })
     }

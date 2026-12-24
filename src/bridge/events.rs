@@ -380,22 +380,9 @@ pub struct DiscordUser {
 #[derive(Debug, PartialEq)]
 pub struct Reply {
     pub author: DiscordUser,
-    pub bridge_post: Option<BridgePost>,
+    // The text of the first section of a post of the bridge itself, empty when it is no card.
+    pub bridge_post: Option<String>,
     pub message: NonZeroU64,
-}
-
-// A post of the bridge itself.
-#[derive(Debug, PartialEq)]
-pub enum BridgePost {
-    Embeds(Vec<PostedEmbed>),
-    // The text of the card's first section.
-    Card(String),
-}
-
-#[derive(Debug, PartialEq)]
-pub struct PostedEmbed {
-    pub author: String,
-    pub icon_url: Option<String>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -413,7 +400,7 @@ pub enum LinkEncoder {
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    // Relayed lines in the card or embed look.
+    // Relayed lines in the card look.
     PostChat(ChatPost),
     PostCard {
         channel: NonZeroU64,

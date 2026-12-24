@@ -126,7 +126,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
     let again = core.handle(admin_slash("logout", "t2"), now);
     let [
         Action::Respond {
-            response: Response::Card(embed) | Response::PrivateCard(embed),
+            response: Response::Card(card) | Response::PrivateCard(card),
             ..
         },
         Action::Audit { .. },
@@ -135,7 +135,7 @@ fn logout_asks_for_the_account_name_then_starts_a_new_login() {
         panic!("{again:?}");
     };
     assert_eq!(
-        card_text(embed),
+        card_text(card),
         "No bridge account is logged in. The login link is in the log channel."
     );
 }

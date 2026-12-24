@@ -222,6 +222,75 @@ fn the_kick_from_a_ban_card_waits_for_approval() {
     );
 }
 
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
+// The kick that the ban asked about waits for a second officer.
+fn kick_waits_for_approval() -> (Core, Instant) {
+    let (mut core, now) = steve_banned((settings().with_kick_approval(true), ranked_kept()));
+    core.handle(press("confirm:600", "b1"), now);
+    core.handle(name_check(600, 800, "m1", "Steve"), now);
+    (core, now)
+}
+
+#[test]
+fn a_kick_of_a_banned_player_that_nobody_approves_posts_one_ban_card() {
+    let (mut core, now) = kick_waits_for_approval();
+    let early = core.handle(Event::Tick, now + DAY - Duration::from_secs(1));
+    assert_eq!(posts(early), []);
+    assert_eq!(posts(core.handle(Event::Tick, now + DAY)), [ban_card()]);
+    let later = core.handle(Event::Tick, now + DAY + Duration::from_secs(1));
+    assert_eq!(posts(later), []);
+}
+
+// The officer cancelled the kick, so only a kick may bring the card back.
+#[test]
+fn a_demotion_of_a_banned_player_that_nobody_approves_posts_no_ban_card() {
+    let (mut core, now) = steve_banned((settings().with_demote_approval(true), ranked_kept()));
+    core.handle(press("cancel:600", "b1"), now);
+    let asked = core.handle(officer_slash("demote", &["Steve"], "t2"), now);
+    assert_eq!(posts(asked).len(), 1);
+    let ended = core.handle(Event::Tick, now + DAY);
+    assert!(
+        ended
+            .iter()
+            .any(|action| matches!(action, Action::DirectMessage { .. })),
+        "{ended:?}"
+    );
+    assert_eq!(posts(ended), []);
+}
+
+#[test]
+fn a_denied_kick_of_a_banned_player_posts_no_ban_card() {
+    let (mut core, now) = kick_waits_for_approval();
+    let deny = press_by("deny:800", SECOND_OFFICER, OFFICER_ROLE, "b2");
+    let mut actions = core.handle(deny, now);
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, Action::DirectMessage { .. })),
+        "{actions:?}"
+    );
+    actions.extend(core.handle(Event::Tick, now + DAY));
+    assert_eq!(posts(actions), []);
+}
+
+#[test]
+fn a_kick_confirmed_while_the_bridge_is_offline_posts_one_ban_card() {
+    let (mut core, now) = steve_banned(ranked_kept());
+    core.handle(press("confirm:600", "b1"), now);
+    core.handle(Event::Disconnected(Side::Minecraft), now);
+    let mut actions = core.handle(submit("Steve"), now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let cards = posts(actions);
+    assert_eq!(
+        cards.iter().filter(|post| **post == ban_card()).count(),
+        1,
+        "{cards:?}"
+    );
+    let later = core.handle(Event::Tick, now + Duration::from_secs(2));
+    assert!(!posts(later).contains(&ban_card()));
+}
+
 #[test]
 fn an_unanswered_question_from_the_kick_button_posts_no_second_ban_card() {
     let (mut core, now) = card_posted(ranked_kept());

@@ -40,6 +40,12 @@ impl Key {
     }
 
     pub fn parse(self, text: &str) -> Result<SettingValue, String> {
+        // The databases and variables of older installs can hold these words.
+        let text = match (self, text.trim()) {
+            (Key::ChatLook, "embed") => "card",
+            (Key::LoginNotices, "latest") => "grouped",
+            _ => text,
+        };
         self.kind().parse(text)
     }
 

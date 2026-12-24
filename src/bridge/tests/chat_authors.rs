@@ -131,7 +131,7 @@ fn a_reply_to_a_player_post_names_the_author_whom_the_line_looked_up() {
 // The card look with the time under the lines.
 fn card_with_time() -> Settings {
     settings()
-        .with_chat_look(ChatLook::Card)
+        .with_card_head(HeadSize::Small)
         .with_chat_time(true)
 }
 

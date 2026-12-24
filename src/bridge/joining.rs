@@ -9,7 +9,7 @@ use super::directory::{Player, Unknown, Waiting};
 use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
 use super::in_game::GameLine;
-use super::join_cards::JoinCheck;
+use super::join_cards::{JoinCheck, Progress};
 use super::lookups::{Asking, Question};
 use super::runner::{EntryCommand, Outcome};
 use super::{Action, AlertKind, Chat, Core, PlayerUuid};
@@ -41,7 +41,7 @@ pub(super) fn welcome_template(text: &str, filtered_words: &[String]) -> Result<
 #[derive(Default)]
 pub struct Joining {
     pub(super) finding: Waiting<JoinFinding>,
-    // The SkyBlock level that auto-accept checks, with the player's name.
+    // The progress whose SkyBlock level auto-accept checks, with the player's name.
     pub(super) asking: Asking<String>,
 }
 
@@ -124,8 +124,8 @@ impl Core {
                     ban,
                     note: String::new(),
                 };
-                let level = self.settings.lookups().then_some(Err(text));
-                return self.join_request(&unknown.name, check, level, now);
+                let progress = self.settings.lookups().then_some(Err(text));
+                return self.join_request(&unknown.name, check, progress, now);
             }
         };
         if let Some(ban) = self.bans.of(uuid) {
@@ -263,15 +263,15 @@ impl Core {
         self.ask_hypixel(Question::Profile(uuid), now)
     }
 
-    pub(super) fn join_level_found(
+    pub(super) fn join_progress_found(
         &mut self,
         player: &str,
         uuid: PlayerUuid,
-        level: Result<u64, String>,
+        progress: Result<Progress, String>,
         now: Instant,
     ) -> Vec<Action> {
-        match level {
-            Ok(level) => self.auto_accept(player, uuid, Some(level), now),
+        match progress {
+            Ok(progress) => self.auto_accept(player, uuid, Some(progress), now),
             Err(text) => {
                 let why = "Hybridge couldn't check the SkyBlock level";
                 self.not_taken(player, uuid, why, Some(Err(text)), now)
@@ -279,25 +279,26 @@ impl Core {
         }
     }
 
-    // The level is None when no minimum applies.
+    // The progress is None when no minimum applies.
     fn auto_accept(
         &mut self,
         player: &str,
         uuid: PlayerUuid,
-        level: Option<u64>,
+        progress: Option<Progress>,
         now: Instant,
     ) -> Vec<Action> {
         let Some(member) = self.link_of_uuid(uuid).map(|link| link.discord) else {
             let why = "they have no linked Discord account";
-            return self.not_taken(player, uuid, why, level.map(Ok), now);
+            return self.not_taken(player, uuid, why, progress.map(Ok), now);
         };
         let min = self.settings.min_level();
-        let reason = match level {
-            Some(level) if level < u64::from(min) => {
+        let reason = match progress {
+            Some(progress) if progress.level < u64::from(min) => {
+                let level = progress.level;
                 let why = format!("their SkyBlock level is {level}, below the minimum of {min}");
-                return self.not_taken(player, uuid, &why, Some(Ok(level)), now);
+                return self.not_taken(player, uuid, &why, Some(Ok(progress)), now);
             }
-            Some(level) => format!(
+            Some(Progress { level, .. }) => format!(
                 "Linked to <@{member}>, not banned, and SkyBlock level {level} of at least {min}."
             ),
             None => format!("Linked to <@{member}>, and not banned."),
@@ -328,11 +329,11 @@ impl Core {
         player: &str,
         uuid: PlayerUuid,
         why: &str,
-        level: Option<Result<u64, String>>,
+        progress: Option<Result<Progress, String>>,
         now: Instant,
     ) -> Vec<Action> {
         let note = format!("Auto-accept didn't take this player, because {why}.");
-        self.join_request(player, JoinCheck::unbanned(uuid, note), level, now)
+        self.join_request(player, JoinCheck::unbanned(uuid, note), progress, now)
     }
 }
 

@@ -1,3 +1,4 @@
+use super::head_emojis::{head, listed};
 use super::*;
 
 const POST: NonZeroU64 = NonZeroU64::new(900).unwrap();
@@ -48,24 +49,13 @@ fn reply_to(reply: Reply) -> Event {
     }))
 }
 
-fn embed_post(icon_url: Option<&str>) -> Reply {
-    Reply {
-        author: bot(),
-        bridge_post: Some(BridgePost::Embeds(vec![PostedEmbed {
-            author: "[MVP+] Steve".into(),
-            icon_url: icon_url.map(String::from),
-        }])),
-        message: POST,
-    }
-}
-
 // A webhook posts as the player, so the bridge finds the player of a reply to it by the message
-// ID of the post. The bot's embed and card name the player themselves.
+// ID of the post. The bot's card names the player itself.
 #[test]
 fn a_reply_to_a_relayed_line_names_the_player_in_each_look() {
     let card = |first: &str| Reply {
         author: bot(),
-        bridge_post: Some(BridgePost::Card(first.into())),
+        bridge_post: Some(first.into()),
         message: POST,
     };
     let cases = [
@@ -74,8 +64,6 @@ fn a_reply_to_a_relayed_line_names_the_player_in_each_look() {
             ChatLook::Card,
             card(&format!("<:{STEVE}:77>\u{2002}**[MVP+] Steve**")),
         ),
-        (ChatLook::Embed, embed_post(Some(HEAD))),
-        (ChatLook::Embed, embed_post(None)),
         (
             ChatLook::AsPlayer,
             Reply {
@@ -111,7 +99,7 @@ fn a_reply_to_a_post_from_before_a_restart_names_the_player() {
             ChatLook::Card,
             Reply {
                 author: bot(),
-                bridge_post: Some(BridgePost::Card("**[MVP+] Steve**".into())),
+                bridge_post: Some("**[MVP+] Steve**".into()),
                 message: POST,
             },
         ),
@@ -134,31 +122,24 @@ fn a_reply_to_a_post_from_before_a_restart_names_the_player() {
     }
 }
 
-// Only a chat embed has no icon or the head of the named player.
-#[test]
-fn a_reply_to_an_embed_with_another_icon_names_nobody() {
-    let (mut core, now) = connected_core_with((ranked(ChatLook::Embed), steve_known()));
-    let reply = embed_post(Some("https://example.com/other.png"));
-    assert_eq!(
-        sends(core.handle(reply_to(reply), now)),
-        [gc("Alice: hello")]
-    );
-}
+const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42> to post chat lines as the player, so it posts them as cards for now. Give the bot Manage Webhooks in that channel, or pick another chat look on the Chat look page of /config.";
 
-const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42> to post chat lines as the player, so it posts them as embeds for now. Give the bot Manage Webhooks in that channel, or pick another chat look on the Chat look page of /config.";
-
-// The embed in place of a webhook's post has the head and the settings of the look.
-fn embed_instead(text: &str) -> Action {
+// The card in place of a webhook's post has the small head and no time, whatever the settings of
+// the card look say.
+fn card_instead(name: &str, text: &str, color: u32, tag: Option<&str>) -> Action {
+    let mut sections = vec![format!("{}**{name}**", head(STEVE, 77)), text.into()];
+    sections.extend(tag.map(|tag| format!("-# {tag}")));
     Action::PostChat(ChatPost {
         channel: GUILD_CHANNEL,
-        lines: RelayedLines::Embeds(vec![ChatEmbed {
-            name: "Steve".into(),
-            head: Some(HEAD.into()),
-            color: Some(AQUA),
-            text: text.into(),
-            footer: Some("SWEAT".into()),
-            time: None,
-        }]),
+        lines: RelayedLines::Card(Card {
+            color: Some(color),
+            head: None,
+            waits: None,
+            sections,
+            buttons: Vec::new(),
+            footnote: None,
+            spaced: true,
+        }),
         relayed: vec![Relayed {
             chat: Chat::Guild,
             messages: 1,
@@ -166,28 +147,41 @@ fn embed_instead(text: &str) -> Action {
     })
 }
 
+fn steves_card(text: &str) -> Action {
+    card_instead("Steve", text, AQUA, Some("SWEAT"))
+}
+
+// The bot has the head emoji of the player whom the bridge knows.
+fn core_with_head(settings: Settings, kept: Kept) -> Core {
+    let mut core = core_from((settings, kept));
+    core.handle(listed(&[(STEVE.as_str(), 77)]), Instant::now());
+    core
+}
+
 fn as_the_player() -> Core {
     let settings = settings()
         .with_chat_look(ChatLook::AsPlayer)
-        .with_chat_guild_rank(true);
-    core_from((settings, steve_known()))
+        .with_chat_guild_rank(true)
+        .with_card_head(HeadSize::Large)
+        .with_chat_time(true);
+    core_with_head(settings, steve_known())
 }
 
 #[test]
-fn without_manage_webhooks_a_post_as_the_player_goes_as_an_embed_with_one_alert() {
+fn without_manage_webhooks_a_post_as_the_player_goes_as_a_card_with_one_alert() {
     for player_post in [PlayerPost::Text, PlayerPost::Card] {
         let settings = settings()
             .with_chat_look(ChatLook::AsPlayer)
             .with_player_post(player_post)
             .with_chat_guild_rank(true);
-        let mut core = core_from((settings, steve_known()));
+        let mut core = core_with_head(settings, steve_known());
         let now = Instant::now();
         let first = relay(&mut core, steve_says("hi all"));
         let refused = Event::WebhookRefused(tag_of(&first));
         assert_eq!(
             core.handle(refused, now + Duration::from_secs(2)),
             [
-                embed_instead("hi all"),
+                steves_card("hi all"),
                 alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
             ],
             "{player_post:?}"
@@ -196,34 +190,18 @@ fn without_manage_webhooks_a_post_as_the_player_goes_as_an_embed_with_one_alert(
         let posted = core.handle(steve_says("anyone?"), later);
         assert_eq!(
             without_last_seen(posted),
-            [embed_instead("anyone?")],
+            [steves_card("anyone?")],
             "{player_post:?}"
         );
     }
 }
 
 #[test]
-fn a_name_that_discord_refuses_for_a_webhook_posts_an_embed() {
-    let mut core = core_from(settings().with_chat_look(ChatLook::AsPlayer));
+fn a_name_that_discord_refuses_for_a_webhook_posts_a_card() {
+    let known = seen_members(&[(STEVE, "DiscordFan", 1_600_000_000)]);
+    let mut core = core_with_head(settings().with_chat_look(ChatLook::AsPlayer), known);
     let actions = relay(&mut core, line("Guild > DiscordFan [Member]: hi"));
-    assert_eq!(
-        actions,
-        [Action::PostChat(ChatPost {
-            channel: GUILD_CHANNEL,
-            lines: RelayedLines::Embeds(vec![ChatEmbed {
-                name: "DiscordFan".into(),
-                head: Some("https://nmsr.nickac.dev/face/DiscordFan?width=128".into()),
-                color: Some(GRAY),
-                text: "hi".into(),
-                footer: None,
-                time: None,
-            }]),
-            relayed: vec![Relayed {
-                chat: Chat::Guild,
-                messages: 1,
-            }],
-        })]
-    );
+    assert_eq!(actions, [card_instead("DiscordFan", "hi", GRAY, None)]);
 }
 
 #[test]
@@ -236,7 +214,7 @@ fn the_chat_look_page_picks_the_look() {
     );
     assert_eq!(
         super::setting_entries::audits(&actions),
-        ["Chat look · Chat › Chat look\n**Before:** embed\n**After:** as the player"]
+        ["Chat look · Chat › Chat look\n**Before:** card\n**After:** as the player"]
     );
     assert_eq!(
         untagged(relay(&mut core, steve_says("hi all"))),
@@ -267,11 +245,9 @@ fn manage_webhooks(granted: bool) -> Event {
 }
 
 #[test]
-fn without_manage_webhooks_posts_as_the_player_go_as_embeds_until_the_bot_gets_it() {
+fn without_manage_webhooks_posts_as_the_player_go_as_cards_until_the_bot_gets_it() {
     let mut core = as_the_player();
     let now = Instant::now();
-    let first = relay(&mut core, steve_says("hi all"));
-    core.handle(Event::WebhookRefused(tag_of(&first)), now);
     core.handle(manage_webhooks(false), now);
     let opened = core.handle(
         super::panel::member_press("open:chat_look", &[], &[ADMIN_ROLE], false, "t1"),
@@ -281,9 +257,14 @@ fn without_manage_webhooks_posts_as_the_player_go_as_embeds_until_the_bot_gets_i
     assert!(page.starts_with("## Chat look\n"), "{page}");
     assert!(
         page.contains(
-            "> ⚠️ **Posting as the player is off** until the bot has Manage Webhooks in <#42>."
+            "> ⚠️ **Posting as the player is off** until the bot has Manage Webhooks in <#42>. \
+             Chat lines show as cards for now."
         ),
         "{page}"
+    );
+    assert_eq!(
+        relay(&mut core, steve_says("hello?")),
+        [steves_card("hello?")]
     );
     core.handle(manage_webhooks(true), now);
     assert_eq!(
@@ -305,7 +286,7 @@ fn without_manage_webhooks_posts_as_the_player_go_as_embeds_until_the_bot_gets_i
     );
 }
 
-const WEBHOOKS_FULL: &str = "<#42> has no room for another webhook, so chat lines show there as embeds for now. Delete a webhook in that channel, then wait up to an hour.";
+const WEBHOOKS_FULL: &str = "<#42> has no room for another webhook, so chat lines show there as cards for now. Delete a webhook in that channel, then wait up to an hour.";
 
 fn posted_as_steve(text: &str) -> Action {
     untagged_post(Post::Chat(ChatPost {
@@ -334,18 +315,18 @@ fn after_a_full_channel(now: Instant) -> Core {
     let first = without_last_seen(core.handle(steve_says("hi all"), now));
     assert_eq!(
         core.handle(Event::WebhooksFull(tag_of(&first)), now),
-        [embed_instead("hi all"), full_channel_alert()]
+        [steves_card("hi all"), full_channel_alert()]
     );
     core
 }
 
 #[test]
-fn in_a_channel_full_of_webhooks_the_lines_go_as_embeds_with_one_alert() {
+fn in_a_channel_full_of_webhooks_the_lines_go_as_cards_with_one_alert() {
     let now = Instant::now();
     let mut core = after_a_full_channel(now);
     for (seconds, text) in [(10, "anyone?"), (3599, "still there?")] {
         let line = core.handle(steve_says(text), now + Duration::from_secs(seconds));
-        assert_eq!(without_last_seen(line), [embed_instead(text)]);
+        assert_eq!(without_last_seen(line), [steves_card(text)]);
     }
 }
 
@@ -358,9 +339,9 @@ fn a_channel_still_full_after_an_hour_gets_one_more_try_and_no_second_alert() {
         let retried = without_last_seen(core.handle(steve_says("anyone?"), later));
         let refused = Event::WebhooksFull(tag_of(&retried));
         assert_eq!(untagged(retried), [posted_as_steve("anyone?")]);
-        assert_eq!(core.handle(refused, later), [embed_instead("anyone?")]);
+        assert_eq!(core.handle(refused, later), [steves_card("anyone?")]);
         let next = core.handle(steve_says("hello?"), later + Duration::from_secs(10));
-        assert_eq!(without_last_seen(next), [embed_instead("hello?")]);
+        assert_eq!(without_last_seen(next), [steves_card("hello?")]);
     }
 }
 
@@ -378,7 +359,7 @@ fn a_channel_that_fills_up_again_after_a_post_as_the_player_gets_a_new_alert() {
     let next = without_last_seen(core.handle(steve_says("hello?"), later));
     assert_eq!(
         core.handle(Event::WebhooksFull(tag_of(&next)), later),
-        [embed_instead("hello?"), full_channel_alert()]
+        [steves_card("hello?"), full_channel_alert()]
     );
 }
 
@@ -391,7 +372,7 @@ fn a_full_channel_without_manage_webhooks_gets_the_alert_about_the_permission() 
     assert_eq!(
         core.handle(Event::WebhookRefused(tag_of(&retried)), later),
         [
-            embed_instead("anyone?"),
+            steves_card("anyone?"),
             alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
         ]
     );

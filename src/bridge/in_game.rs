@@ -3,8 +3,8 @@ use std::time::{Duration, UNIX_EPOCH};
 use emojis::SkinTone;
 
 use super::chat_line::Chat;
-use super::chat_posts::{carded_player, relayed_player, webhook_player};
-use super::{BridgePost, DiscordMessage, LinkEncoder, MentionNames, calendar, links};
+use super::chat_posts::{carded_player, webhook_player};
+use super::{DiscordMessage, LinkEncoder, MentionNames, calendar, links};
 
 // Hypixel disconnects the bridge account for a longer line, in bytes of UTF-8. ADR 0003 has
 // the live tests.
@@ -160,8 +160,8 @@ pub fn render(
     let author = &message.author;
     let mut speaker = clean(&in_game_name(&author.display_name, &author.username));
     if let Some(reply) = &message.reply_to {
-        // Only chat embeds and chat cards name a player. A post holds one player, so its first
-        // embed names it. A webhook's post as the player can show the ranks around the name.
+        // Only the chat cards of the bridge's own posts name a player. A webhook's post as the
+        // player can show the ranks around the name.
         let target = match &reply.bridge_post {
             _ if relayed.is_some() => relayed.map(&mut clean),
             None => {
@@ -172,11 +172,7 @@ pub fn render(
                     String::from,
                 )))
             }
-            Some(BridgePost::Card(text)) => carded_player(text).map(|name| clean(&name)),
-            Some(BridgePost::Embeds(embeds)) => embeds
-                .first()
-                .and_then(|embed| relayed_player(&embed.author, embed.icon_url.as_deref()))
-                .map(&mut clean),
+            Some(text) => carded_player(text).map(|name| clean(&name)),
         };
         if let Some(target) = target {
             speaker = format!("{speaker} [to] {target}");

@@ -1,16 +1,13 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use super::chat_authors::Author;
-use super::chat_look::{LineAuthor, NameColors};
 use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
-use super::links;
-use super::lost_messages::Origin;
+use super::lost_messages::{LostReplies, Origin};
 use super::runner::Retry;
 use super::{
-    Action, Chat, Core, LinkEncoder, LostReason, Mark, MessageRef, NO_RANK_COLOR, ONLINE_LINE,
-    ReactionEmoji, Rejection, RelayLine, SEND_INTERVAL, SentLine,
+    Action, Chat, Core, LostReason, Mark, ONLINE_LINE, ReactionEmoji, Rejection, SEND_INTERVAL,
+    SentLine,
 };
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
@@ -89,6 +86,7 @@ pub(super) struct SendQueue {
     last_send: Option<Instant>,
     in_flight: Option<InFlight>,
     late_answers: LateAnswers,
+    lost_replies: LostReplies,
     // Each repeated reply gets a new mark, so the next one is no repeat either.
     repeat_marks: u32,
     // The time of the event that the core handles, which names that event.
@@ -165,13 +163,13 @@ impl SendQueue {
         self.push_back(line);
     }
 
-    pub(super) fn push_message(&mut self, message: MessageRef, chat: Chat, parts: Vec<GameLine>) {
+    pub(super) fn push_message(&mut self, origin: Origin, parts: Vec<GameLine>) {
         let count = parts.len();
         for (index, text) in parts.into_iter().enumerate() {
             let line = Line {
-                origin: Some(Origin { message, chat }),
+                origin: Some(origin),
                 last_part: index + 1 == count,
-                ..self.line(chat.chat_prefix(), Sort::Chat, text)
+                ..self.line(origin.chat.chat_prefix(), Sort::Chat, text)
             };
             self.push_back(line);
         }
@@ -243,16 +241,16 @@ impl SendQueue {
             sent,
             given_up: now,
         });
-        self.lose_message(line.origin, LostReason::NoAnswer, error)
+        self.lose_message(line.origin, LostReason::NoAnswer, error, now)
     }
 
     // Hypixel answers no line of a lost connection.
-    pub(super) fn connection_lost(&mut self, error: ReactionEmoji) -> Vec<Action> {
+    pub(super) fn connection_lost(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
         self.late_answers.clear();
         let Some(in_flight) = self.in_flight.take_if(|sent| sent.answer_due.is_some()) else {
             return Vec::new();
         };
-        self.lose_message(in_flight.line.origin, LostReason::Disconnected, error)
+        self.lose_message(in_flight.line.origin, LostReason::Disconnected, error, now)
     }
 
     pub(super) fn late(&self, now: Instant) -> Vec<LineId> {
@@ -266,7 +264,7 @@ impl SendQueue {
             .into_iter()
             .partition(|line| line.sort == Sort::Chat && line.late(now));
         self.lines = kept;
-        self.unsent(late, LostReason::TooOld, error)
+        self.unsent(late, LostReason::TooOld, error, now)
     }
 
     pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
@@ -310,12 +308,12 @@ impl SendQueue {
     }
 
     // The line in flight goes again first, once, and a second refusal fails it.
-    fn line_refused_for_speed(&mut self, error: ReactionEmoji) -> Vec<Action> {
+    fn line_refused_for_speed(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
         let Some(InFlight { mut line, .. }) = self.in_flight.take() else {
             return Vec::new();
         };
         if line.retried {
-            return self.lose_message(line.origin, LostReason::TooFast, error);
+            return self.lose_message(line.origin, LostReason::TooFast, error, now);
         }
         line.retried = true;
         self.lines.push_front(line);
@@ -357,7 +355,12 @@ impl SendQueue {
     }
 
     // The rest of a rejected message is dropped, and a repeated reply goes again once.
-    pub(super) fn rejected(&mut self, repeat: bool, error: ReactionEmoji) -> Rejected {
+    pub(super) fn rejected(
+        &mut self,
+        repeat: bool,
+        error: ReactionEmoji,
+        now: Instant,
+    ) -> Rejected {
         let Some(InFlight { line, .. }) = self.in_flight.take() else {
             return Rejected {
                 actions: Vec::new(),
@@ -378,7 +381,7 @@ impl SendQueue {
             LostReason::Refused
         };
         Rejected {
-            actions: self.lose_message(line.origin, reason, error),
+            actions: self.lose_message(line.origin, reason, error, now),
         }
     }
 
@@ -388,19 +391,20 @@ impl SendQueue {
         origin: Option<Origin>,
         reason: LostReason,
         error: ReactionEmoji,
+        now: Instant,
     ) -> Vec<Action> {
         let Some(origin) = origin else {
             return Vec::new();
         };
         self.lines.retain(|line| line.origin != Some(origin));
-        origin.lost(reason, error).into()
+        self.lost_replies.lost(origin, reason, error, now)
     }
 
     // Queued messages never reach the game, so their senders learn it. A message whose last line is
     // on its way does not count as lost, because nobody knows whether it arrives.
-    pub(super) fn drop_all(&mut self, error: ReactionEmoji) -> Vec<Action> {
+    pub(super) fn drop_all(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
         let queued = std::mem::take(&mut self.lines);
-        self.unsent(queued, LostReason::Stopping, error)
+        self.unsent(queued, LostReason::Stopping, error, now)
     }
 
     pub(super) fn remove(&mut self, id: LineId) {
@@ -413,6 +417,7 @@ impl SendQueue {
         lines: VecDeque<Line>,
         reason: LostReason,
         error: ReactionEmoji,
+        now: Instant,
     ) -> Vec<Action> {
         let mut origins: Vec<Origin> = Vec::new();
         for origin in lines.into_iter().filter_map(|line| line.origin) {
@@ -425,85 +430,12 @@ impl SendQueue {
             sent.line.origin.take_if(|origin| origins.contains(origin));
         }
         (origins.into_iter())
-            .flat_map(|origin| origin.lost(reason, error))
+            .flat_map(|origin| self.lost_replies.lost(origin, reason, error, now))
             .collect()
     }
 }
 
 impl Core {
-    // The slash reply already shows the answer on Discord, so it goes to the game only.
-    pub(super) fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
-        if let Some(chat) = chat {
-            let line = GameLine::chat(chat, &text, self.settings.filtered_words());
-            self.send_queue.push_reply(chat, line);
-        }
-    }
-
-    // The line of an answer, where outside text gets its links encoded, or their placeholders when
-    // the encoded links do not fit.
-    pub(super) fn answer_game_line(&self, chat: Chat, text: &str, outside: bool) -> GameLine {
-        let filtered = self.settings.filtered_words();
-        let (words, found) = links::extract(text, &[]);
-        if !outside || found.is_empty() {
-            return GameLine::chat(chat, text, filtered);
-        }
-        let with_links = |encoder| {
-            let encoded = found.iter().map(|link| links::encode(link, encoder));
-            let words: Vec<String> = std::iter::once(words.clone()).chain(encoded).collect();
-            words.join(" ")
-        };
-        let mut line = with_links(self.settings.link_encoder());
-        if GameLine::chat_text_length(&line, filtered) > GameLine::room(chat.chat_prefix()) {
-            line = with_links(LinkEncoder::Placeholder);
-        }
-        GameLine::chat(chat, &line, filtered)
-    }
-
-    // The echo of the reply never reaches Discord, so the core posts it there itself.
-    // A reply can repeat a member's words, so it passes the filtered words too.
-    pub(super) fn reply_in_game(
-        &mut self,
-        chat: Chat,
-        text: String,
-        outside: bool,
-        now: Instant,
-    ) -> Vec<Action> {
-        // The bridge channel shows the answer as the game got it, but a link stays a link there.
-        let shown = GameLine::chat(chat, &text, self.settings.filtered_words())
-            .text_after(chat.chat_prefix())
-            .to_string();
-        let line = self.answer_game_line(chat, &text, outside);
-        self.send_queue.push_reply(chat, line);
-        let Some(channel) = self.bridge_channel(chat) else {
-            return vec![];
-        };
-        let account = self
-            .bridge_account
-            .name()
-            .map(|name| name.plain().to_string())
-            .unwrap_or_default();
-        let lookup = self
-            .bridge_account
-            .uuid()
-            .map_or(Author::Unknown, Author::Found);
-        let line = RelayLine {
-            author: Box::new(LineAuthor {
-                name: account,
-                rank: None,
-                tag: None,
-                colors: NameColors {
-                    rank: NO_RANK_COLOR,
-                    plus: None,
-                    tag: None,
-                },
-                lookup,
-            }),
-            text: shown,
-            outside,
-        };
-        self.post_line(channel, line, None, now)
-    }
-
     // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
     // its answer, or else to the last line. A command that went out longer than the answer wait
     // ago got its answer, read or not, so a refusal after a later line is not its.
@@ -513,7 +445,7 @@ impl Core {
             .map(|(command, _)| command);
         let Some(command) = command else {
             let error = self.mark_reaction(Mark::Error);
-            return self.send_queue.line_refused_for_speed(error);
+            return self.send_queue.line_refused_for_speed(error, now);
         };
         match self.runner.retry(command) {
             Some(retry) => {

@@ -100,12 +100,11 @@ pub fn server_access(
     Some(access(guild, permissions, cache, bot))
 }
 
-const CHANNEL_PERMISSIONS: [(ChannelPermission, Permissions); 5] = [
+const CHANNEL_PERMISSIONS: [(ChannelPermission, Permissions); 4] = [
     (
         ChannelPermission::ManageWebhooks,
         Permissions::MANAGE_WEBHOOKS,
     ),
-    (ChannelPermission::EmbedLinks, Permissions::EMBED_LINKS),
     (ChannelPermission::AddReactions, Permissions::ADD_REACTIONS),
     (
         ChannelPermission::ReadMessageHistory,

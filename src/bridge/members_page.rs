@@ -6,7 +6,6 @@ use super::cards::unix;
 use super::commands::{Level, valid_player_name};
 use super::components::{MENU_OPTIONS, Paging, Parts, missing_list_line};
 use super::discord_text::OutsideText;
-use super::guild_data::{GuildDataState, old_guild_data_note};
 use super::hypixel_answers::Asked;
 use super::last_seen::Presence;
 use super::member_card::ShownCard;
@@ -34,8 +33,36 @@ pub(super) static PAGE: Page = Page {
     )
 };
 
+// How the list is sorted.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Order {
+    #[default]
+    Rank,
+    // The member who has been away the longest comes first.
+    LastSeen,
+}
+
+impl Order {
+    const ALL: [Self; 2] = [Self::Rank, Self::LastSeen];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Rank => "Rank",
+            Self::LastSeen => "Last seen",
+        }
+    }
+
+    fn value(self) -> &'static str {
+        match self {
+            Self::Rank => "rank",
+            Self::LastSeen => "last_seen",
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct MembersView {
+    order: Order,
     // Counted from 0.
     page: usize,
     // The part of a name that the panel last looked for, while it matched no member or several.
@@ -47,7 +74,7 @@ pub(super) struct MembersView {
 impl Core {
     fn members_opened(&mut self, now: Instant) -> Vec<Action> {
         self.want_member_list(ListWanted::Recent, now);
-        self.ask_guild_data(Asked::BySomebody, now)
+        vec![]
     }
 
     pub(super) fn members_control(
@@ -63,8 +90,10 @@ impl Core {
         if action == "card" || action == "match" {
             let value = press.values.first().map(String::as_str).unwrap_or_default();
             return match PlayerUuid::parse(value) {
-                Some(uuid) => self.pick_member(panel, Some(uuid), value, press),
-                None if valid_player_name(value) => self.pick_member(panel, None, value, press),
+                Some(uuid) => self.pick_member(panel, Some(uuid), value, press, now),
+                None if valid_player_name(value) => {
+                    self.pick_member(panel, None, value, press, now)
+                }
                 None => Answer::Redraw(vec![]),
             };
         }
@@ -88,18 +117,29 @@ impl Core {
                 if let Some(view) = self.panels.view_mut::<MembersView>(panel) {
                     view.found = None;
                 }
-                return self.pick_member(panel, uuid, &player, press);
+                return self.pick_member(panel, uuid, &player, press, now);
             }
             if let Some(view) = self.panels.view_mut::<MembersView>(panel) {
                 view.found = Some(part.into());
             }
         }
+        if action == "order" {
+            let picked = press.values.first().map(String::as_str);
+            if let Some(order) =
+                (Order::ALL.into_iter()).find(|order| Some(order.value()) == picked)
+                && let Some(view) = self.panels.view_mut::<MembersView>(panel)
+            {
+                view.order = order;
+                view.page = 0;
+            }
+            return Answer::Redraw(vec![]);
+        }
         let Some(view) = self.panels.view::<MembersView>(panel) else {
             return Answer::Redraw(vec![]);
         };
-        let members = self.members_by_rank();
-        let rows = self.member_rows(&members);
-        let turned = member_paging(&members, &rows, view.page).turned(action);
+        let members = self.members_in(view.order);
+        let rows = self.member_rows(&members, view.order);
+        let turned = member_paging(&members, &rows, view.order, view.page).turned(action);
         if let (Some(page), Some(view)) = (turned, self.panels.view_mut::<MembersView>(panel)) {
             view.page = page;
         }
@@ -113,11 +153,17 @@ impl Core {
         uuid: Option<PlayerUuid>,
         name: &str,
         press: &Press,
+        now: Instant,
     ) -> Answer {
         match uuid {
             Some(uuid) => {
                 self.member_picked(panel, uuid, press);
-                Answer::Redraw(vec![])
+                // An officer can open many cards in a row, so a failed read pauses the next ones.
+                Answer::Redraw(if self.guild_data.failed_lately(now) {
+                    vec![]
+                } else {
+                    self.ask_guild_data(Asked::BySomebody, now)
+                })
             }
             None => Answer::Refusal(format!(
                 "Hybridge is still looking up {}. Pick them again in a minute.",
@@ -154,35 +200,31 @@ impl Core {
             blocks.push(Block::Text(text));
             return blocks;
         }
-        let members = self.members_by_rank();
+        let view = self.panels.view::<MembersView>(panel);
+        let (order, page) = view.map_or_else(Default::default, |view| (view.order, view.page));
+        let members = self.members_in(order);
         let online = members
             .iter()
             .filter_map(|member| member.uuid)
             .filter(|uuid| matches!(self.presence(*uuid), Presence::Online))
             .count();
-        let rows = self.member_rows(&members);
-        let view = self.panels.view::<MembersView>(panel);
-        let page = view.map_or(0, |view| view.page);
-        let paging = member_paging(&members, &rows, page);
+        let rows = self.member_rows(&members, order);
+        let paging = member_paging(&members, &rows, order, page);
         let mut lines = vec![format!("{} members · {online} online now", members.len())];
         let mut heading = None;
         let shown = paging.shown(&members);
         for (member, row) in shown.iter().zip(paging.shown(&rows)) {
-            if heading != Some(member.rank) {
+            if order == Order::Rank && heading != Some(member.rank) {
                 heading = Some(member.rank);
                 lines.push(rank_heading(member));
             }
             lines.push(row.clone());
         }
-        let state = self.guild_data.state();
-        if let GuildDataState::Old(at) = state {
-            lines.push(old_guild_data_note(self.wall_time(at)));
-        } else if state != GuildDataState::Unread
-            && let Some(why) = state.waiting()
-        {
-            lines.push(format!("-# {why}"));
-        }
         lines.extend(paging.line());
+        if !shown.is_empty() {
+            blocks.push(Block::Text("**Sort by**".into()));
+            blocks.push(order_menu(panel, order));
+        }
         blocks.push(Block::Text(lines.join("\n")));
         if !shown.is_empty() {
             blocks.push(picker(panel, "card", "Pick a member on this page", shown));
@@ -200,6 +242,22 @@ impl Core {
             blocks.extend(self.found_members(panel, part));
         }
         blocks
+    }
+
+    // Members whom the bridge never saw come after those with a last seen time, and online
+    // members come last. Members in the same place keep their order by rank.
+    fn members_in(&self, order: Order) -> Vec<Member<'_>> {
+        let mut members = self.members_by_rank();
+        if order == Order::LastSeen {
+            members.sort_by_cached_key(|member| {
+                match member.uuid.map(|uuid| self.presence(uuid)) {
+                    Some(Presence::Seen(at)) => (0, Some(at)),
+                    Some(Presence::NotSeen) | None => (1, None),
+                    Some(Presence::Online) => (2, None),
+                }
+            });
+        }
+        members
     }
 
     // The members whose name has the part in it, in any case.
@@ -230,25 +288,31 @@ impl Core {
         ]
     }
 
-    fn member_rows(&self, members: &[Member]) -> Vec<String> {
+    fn member_rows(&self, members: &[Member], order: Order) -> Vec<String> {
         members
             .iter()
-            .map(|member| self.member_row(member))
+            .map(|member| self.member_row(member, order))
             .collect()
     }
 
     // A pending member has no UUID yet, so nothing shows their last seen time or link.
-    fn member_row(&self, member: &Member) -> String {
-        let shown = &member.name;
+    fn member_row(&self, member: &Member, order: Order) -> String {
+        let (shown, not_seen) = match order {
+            Order::Rank => (member.name.to_string(), ""),
+            Order::LastSeen => {
+                let rank = (member.rank).map_or("rank not known yet".into(), ToString::to_string);
+                (format!("{} · {rank}", member.name), " · not seen yet")
+            }
+        };
         let offline = self.mark(Mark::Offline);
         let Some(uuid) = member.uuid else {
-            return format!("{offline} {shown}");
+            return format!("{offline} {shown}{not_seen}");
         };
         let facts = self.member_facts(uuid);
         let mut row = match facts.presence {
             Presence::Online => format!("{} {shown}", self.mark(Mark::Online)),
             Presence::Seen(at) => format!("{offline} {shown} · seen <t:{}:R>", unix(at)),
-            Presence::NotSeen => format!("{offline} {shown}"),
+            Presence::NotSeen => format!("{offline} {shown}{not_seen}"),
         };
         if let Some(link) = facts.link {
             row.push_str(&format!(" · <@{}>", link.discord));
@@ -256,8 +320,8 @@ impl Core {
         if let Some(notice) = facts.away {
             row.push_str(&format!(" · away until <t:{}:f>", unix(notice.until)));
         }
-        if let Some((week, joined)) = facts.week_experience().zip(facts.joined) {
-            row.push_str(&format!(" · {week} · joined <t:{}:D>", unix(joined)));
+        if let Some(joined) = facts.joined {
+            row.push_str(&format!(" · joined <t:{}:D>", unix(joined)));
         }
         row
     }
@@ -270,14 +334,16 @@ fn rank_heading(member: &Member) -> String {
     }
 }
 
-// Each row with its line break, and with the heading of its rank where the rank starts.
-fn member_paging(members: &[Member], rows: &[String], page: usize) -> Paging {
+// Each row with its line break, and in the order by rank with the heading of its rank where the
+// rank starts.
+fn member_paging(members: &[Member], rows: &[String], order: Order, page: usize) -> Paging {
     let lengths = members
         .iter()
         .zip(rows)
         .enumerate()
         .map(|(index, (member, row))| {
-            let starts = index == 0 || members[index - 1].rank != member.rank;
+            let starts =
+                order == Order::Rank && (index == 0 || members[index - 1].rank != member.rank);
             let heading = if starts {
                 rank_heading(member).len() + 1
             } else {
@@ -286,6 +352,17 @@ fn member_paging(members: &[Member], rows: &[String], page: usize) -> Paging {
             row.len() + 1 + heading
         });
     Paging::new(lengths, page)
+}
+
+fn order_menu(panel: NonZeroU64, order: Order) -> Block {
+    Block::Select(Select::Choice {
+        id: Control::Page(Area::Members, "order".into()).id(panel),
+        placeholder: "Sort by".into(),
+        options: Order::ALL
+            .map(|order| (order.label().into(), order.value().into()))
+            .into(),
+        selected: order.value().into(),
+    })
 }
 
 // A menu of members that opens the card of the picked one. Discord takes each ID once in a

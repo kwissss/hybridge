@@ -47,7 +47,7 @@ fn an_unmute_ends_the_block_at_once() {
     core.handle(line("[MVP++] Boss has muted [VIP] Steve for 2h 30m"), now);
     let actions = core.handle(discord("Alice", "hi"), now);
     assert!(
-        actions.iter().any(|action| matches!(action, Action::Reply { card: embed, .. } if embed.sections[0].contains("for 2h 30m more"))),
+        actions.iter().any(|action| matches!(action, Action::Reply { card, .. } if card.sections[0].contains("for 2h 30m more"))),
         "{actions:?}"
     );
     assert_eq!(

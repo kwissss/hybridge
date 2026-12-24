@@ -75,7 +75,7 @@ fn sent(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
 
 const INFO: &str = "g info";
 
-const GATED: [Gated; 13] = [
+const GATED: [Gated; 12] = [
     Gated {
         page: "channels",
         line: "> ⚠️ **The guild channel is off** until the bot can view and post in <#42>.",
@@ -161,7 +161,7 @@ const GATED: [Gated; 13] = [
     },
     Gated {
         page: "chat_look",
-        line: "> ⚠️ **Posting as the player is off** until the bot has Manage Webhooks in <#43>.",
+        line: "> ⚠️ **Posting as the player is off** until the bot has Manage Webhooks in <#43>. Chat lines show as cards for now.",
         under: Some("Chat look"),
         withheld: || {
             let start = synced(settings().with_chat_look(ChatLook::AsPlayer));
@@ -191,36 +191,6 @@ const GATED: [Gated; 13] = [
                             }),
                             ..
                         }
-                    )
-                })
-        },
-    },
-    Gated {
-        page: "chat_look",
-        line: "> ⚠️ **The embed look is off** until the bot has Embed Links in <#42>.",
-        under: Some("Chat look"),
-        withheld: || {
-            let start = (settings().with_chat_look(ChatLook::Embed), ranked_kept());
-            let (mut core, now) = ranked_core_with(start);
-            let withheld = with_access(BotAccess {
-                channel_permissions: [((GUILD_CHANNEL, ChannelPermission::EmbedLinks), false)]
-                    .into(),
-                ..BotAccess::default()
-            });
-            let actions = core.handle(withheld, now);
-            (core, now, actions)
-        },
-        grant: || with_access(BotAccess::default()),
-        runs: |core, _, _| {
-            relay(core, line("Guild > Steve [Member]: hi"))
-                .iter()
-                .any(|action| {
-                    matches!(
-                        action,
-                        Action::PostChat(ChatPost {
-                            lines: RelayedLines::Embeds(_),
-                            ..
-                        })
                     )
                 })
         },
@@ -439,12 +409,6 @@ fn the_large_head_shows_as_off_only_while_the_card_look_needs_attach_files() {
         ("with Attach Files", large(), true, false),
         ("small heads", card(HeadSize::Small), false, false),
         ("no heads", card(HeadSize::Off), false, false),
-        (
-            "the embed look",
-            large().with_chat_look(ChatLook::Embed),
-            false,
-            false,
-        ),
         (
             "the look as the player",
             large().with_chat_look(ChatLook::AsPlayer),
