@@ -271,6 +271,7 @@ fn the_card_look_shows_the_head_before_the_name() {
         [Action::PostChat(ChatPost {
             channel: GUILD_CHANNEL,
             lines: RelayedLines::Card(expected),
+            pings: Vec::new(),
             relayed: vec![Relayed {
                 chat: Chat::Guild,
                 messages: 1,

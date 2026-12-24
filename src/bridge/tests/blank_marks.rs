@@ -46,6 +46,7 @@ fn chat(card: Card) -> ChatPost {
     ChatPost {
         channel: GUILD_CHANNEL,
         lines: RelayedLines::Card(card),
+        pings: Vec::new(),
         relayed: vec![Relayed {
             chat: Chat::Guild,
             messages: 1,

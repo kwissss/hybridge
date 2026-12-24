@@ -8,12 +8,13 @@ use tokio::sync::Mutex;
 use twilight_http::Client;
 use twilight_http::error::Error;
 use twilight_http::request::AuditLogReason;
+use twilight_model::channel::message::MessageFlags;
 use twilight_model::channel::message::component::Component;
-use twilight_model::channel::message::{AllowedMentions, MessageFlags};
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
 use super::http::{code, send, status};
+use super::post::allowed_mentions;
 use super::retries::retried;
 use crate::bridge::AsPlayer;
 use crate::telemetry;
@@ -67,8 +68,9 @@ impl Webhooks {
         channel: NonZeroU64,
         player: &AsPlayer,
         body: Body<'_>,
+        pings: &[NonZeroU64],
     ) -> Sent {
-        let no_pings = &AllowedMentions::default();
+        let mentions = &allowed_mentions(pings);
         // Someone can delete the webhook, and then the bot makes a new one.
         let deleted = &AtomicBool::new(false);
         let posted = retried(|| async move {
@@ -80,7 +82,7 @@ impl Webhooks {
                 let request = (self.client.execute_webhook(id, &token))
                     .username(&player.name)
                     .avatar_url(&player.avatar)
-                    .allowed_mentions(Some(no_pings));
+                    .allowed_mentions(Some(mentions));
                 // twilight checks the components against the flags set before them.
                 let request = match body {
                     Body::Text(text) => request.content(text),

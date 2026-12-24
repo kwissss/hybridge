@@ -334,6 +334,10 @@ _Avoid_: Icon, icon set, status emoji
 How the bridge shows lines from the game in a bridge channel: as a card, or as a post as the player, which goes through a webhook with the player's name and head. In the code, the look of a post is a `Look`.
 _Avoid_: Chat style, chat format, message style, option
 
+**Name ping**:
+`@` and the full name of a linked guild member in a line from the game, which Discord shows as a mention that pings the member.
+_Avoid_: Mention, tag, highlight
+
 **Author**:
 The player who wrote a line in guild chat or officer chat. In the code, the author of relayed lines is a `LineAuthor`.
 _Avoid_: Sender, speaker

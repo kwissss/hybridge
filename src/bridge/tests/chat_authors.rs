@@ -162,6 +162,7 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
         [Action::PostChat(ChatPost {
             channel: GUILD_CHANNEL,
             lines: RelayedLines::Card(expected),
+            pings: Vec::new(),
             relayed: vec![Relayed {
                 chat: Chat::Guild,
                 messages: 1,
@@ -185,6 +186,7 @@ fn head_card_post(head: Option<CardHead>) -> Action {
     Action::PostChat(ChatPost {
         channel: GUILD_CHANNEL,
         lines: RelayedLines::Card(card),
+        pings: Vec::new(),
         relayed: vec![Relayed {
             chat: Chat::Guild,
             messages: 1,

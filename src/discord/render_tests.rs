@@ -2,6 +2,7 @@ use twilight_model::channel::message::component::Component;
 
 use super::card;
 use super::panel_components::components;
+use super::post::allowed_mentions;
 use crate::bridge::tests::render_samples;
 use crate::bridge::{Card, CardHead, Panel, component_count};
 use crate::heads::Head;
@@ -194,6 +195,23 @@ fn the_top_of_the_week_shows_its_list_and_the_age_of_the_data() {
 #[test]
 fn a_join_request_shows_the_head_beside_its_first_section() {
     check_card("join_request", &render_samples::join_request());
+}
+
+// With an empty "parse", Discord pings only the listed users, whatever the text holds.
+#[test]
+fn a_post_allows_only_its_named_members_to_be_pinged() {
+    let member = |id| std::num::NonZeroU64::new(id).unwrap();
+    let cases = [
+        (vec![], serde_json::json!({ "parse": [] })),
+        (
+            vec![member(9), member(8)],
+            serde_json::json!({ "parse": [], "users": ["9", "8"] }),
+        ),
+    ];
+    for (pings, expected) in cases {
+        let mentions = serde_json::to_value(allowed_mentions(&pings)).unwrap();
+        assert_eq!(mentions, expected);
+    }
 }
 
 #[test]
