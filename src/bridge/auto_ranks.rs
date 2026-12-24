@@ -5,7 +5,7 @@ use super::answer_style::thousands;
 use super::audit_entries::OwnAudited;
 use super::cards::{YELLOW, alert};
 use super::commands::Definition;
-use super::commands::guild::{Reply, SETRANK, promoted};
+use super::commands::guild::{self, Reply, SETRANK};
 use super::disabled::{Feature, notice};
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
@@ -65,24 +65,29 @@ pub(super) struct Promotion {
     pub(super) rule: RankRule,
 }
 
-// The line of an officer's demotion can come while the promotion is out, and it is not the answer.
-struct AutoPromotion(OwnAudited);
+// An officer can give the member another rank while the promotion is out, and the line of that is
+// not the answer.
+struct AutoPromotion {
+    entry: OwnAudited,
+    to: Rank,
+}
 
 impl EntryCommand for AutoPromotion {
     fn definition(&self) -> &'static Definition {
-        self.0.definition
+        self.entry.definition
     }
 
     fn player(&self) -> &str {
-        &self.0.player
+        &self.entry.player
     }
 
-    fn succeeded(&self) -> fn(&Reply) -> bool {
-        promoted
+    fn succeeded(&self, reply: &Reply) -> bool {
+        (guild::of(self.entry.definition).succeeded)(reply)
+            && reply.line.ends_with(&format!(" to {}", self.to.as_str()))
     }
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
-        Box::new(self.0).answered(core, outcome, now)
+        Box::new(self.entry).answered(core, outcome, now)
     }
 }
 
@@ -383,13 +388,17 @@ impl Core {
             );
             let player = promotion.name.plain();
             let line = self.guild_line(&SETRANK, player, promotion.to.as_str());
-            let promote = AutoPromotion(OwnAudited {
+            let entry = OwnAudited {
                 definition: &SETRANK,
                 titles: ("Automatic rank", "Member promoted"),
                 player: player.to_string(),
                 uuid: Some(promotion.uuid),
                 reason,
-            });
+            };
+            let promote = AutoPromotion {
+                entry,
+                to: promotion.to,
+            };
             match line {
                 Ok(line) => {
                     let queued = self.run_in_game(line, promote);

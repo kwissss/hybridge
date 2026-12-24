@@ -190,6 +190,29 @@ fn a_demotion_is_no_answer_to_a_promotion_that_went_out() {
     assert_eq!(sends_over_time(&mut core, refused, later), []);
 }
 
+// The rank of the waiting line can be lower than the officer's, and automatic ranks only go up.
+#[test]
+fn a_promotion_by_an_officer_takes_back_the_one_that_still_waits() {
+    let (mut core, now) = run_with_two_promotions();
+    let promoted = core.handle(line("[MVP] Carl was promoted from Elite to Officer"), now);
+    assert_eq!(sends_over_time(&mut core, promoted, now), []);
+}
+
+#[test]
+fn a_promotion_that_went_out_is_answered_by_the_line_with_its_rank() {
+    let (mut core, now) = run_with_two_promotions();
+    let other = core.handle(line("[MVP+] Alex was promoted from Member to Officer"), now);
+    assert!(
+        !format!("{other:?}").contains("Member promoted"),
+        "{other:?}"
+    );
+    let lowered = core.handle(line("[MVP+] Alex was demoted from Officer to Elite"), now);
+    assert!(
+        format!("{lowered:?}").contains("Member promoted"),
+        "{lowered:?}"
+    );
+}
+
 fn hold_ended(uuid: PlayerUuid) -> Action {
     Action::Save(Part::RankHolds(RowChanges {
         written: vec![],

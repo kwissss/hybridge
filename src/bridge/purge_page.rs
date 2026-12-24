@@ -56,7 +56,7 @@ impl Core {
 
     fn purge_page(&self, panel: NonZeroU64) -> Parts<'_> {
         let mut parts = Parts::from(vec![Block::Text(
-            "## Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks are never on it. Members with an inactivity notice are never on it. Once the notice runs out or they end it, they stay off it for 3 more days.".into(),
+            "## Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks and members with an inactivity notice are never on it. Once a notice runs out or its member ends it, they stay off the list for 3 more days.".into(),
         )]);
         if let Some(run) = &self.purge.run {
             parts.extend(self.run_blocks(panel, run));

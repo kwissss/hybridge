@@ -12,6 +12,13 @@ impl Core {
         kind: Notification,
         uuid: PlayerUuid,
     ) -> Vec<Action> {
+        // The run chose its promotion for the old rank. Later, it would undo a demotion, or lower a
+        // member whom an officer promoted higher.
+        if matches!(kind, Notification::Promoted | Notification::Demoted)
+            && let Some(queued) = self.auto_ranks.promoting.remove(&uuid)
+        {
+            self.withdraw(queued);
+        }
         match kind {
             Notification::Demoted if !self.bridge_account.is(uuid) => self.hold(uuid),
             // A promotion by anyone and a leave end the hold. The bridge can miss a leave while it
@@ -27,10 +34,6 @@ impl Core {
     fn hold(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         if !self.auto_ranks.holds.insert(uuid) {
             return vec![];
-        }
-        // Hypixel would run the promotion after the demotion, and its line would end the hold.
-        if let Some(queued) = self.auto_ranks.promoting.remove(&uuid) {
-            self.withdraw(queued);
         }
         vec![Action::Save(Part::RankHolds(RowChanges {
             written: vec![uuid],

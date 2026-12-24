@@ -65,7 +65,7 @@ pub(in crate::bridge) fn rejects(line: &str) -> bool {
 
 // The reply among the parts of a chat line, and whether the command succeeded.
 pub(in crate::bridge) fn answer(
-    succeeded: fn(&Reply) -> bool,
+    succeeded: impl Fn(&Reply) -> bool,
     player: &str,
     line: &ReplyLine,
 ) -> Option<(String, bool)> {
