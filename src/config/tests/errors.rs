@@ -255,7 +255,7 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__RELAY__CHAT_LOOK"),
-                expected: "card, embed, or player",
+                expected: "card or player",
             }],
         ),
         (

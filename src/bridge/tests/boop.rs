@@ -182,9 +182,9 @@ fn answers(actions: Vec<Action>) -> Vec<Action> {
 #[test]
 fn a_boop_answers_whoever_asked() {
     let bridge_line = |channel| {
-        vec![embeds_to(
+        vec![line_card_to(
             channel,
-            vec![embed("TIDEWATERRRRRRRR", GRAY, &["Booped Alex."])],
+            said_card("TIDEWATERRRRRRRR", GRAY, &["Booped Alex."]),
         )]
     };
     let deferred_and_edited = || {

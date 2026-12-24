@@ -2,18 +2,18 @@ use super::*;
 
 #[test]
 fn chat_lines() {
-    let steve = |lines: &[&str]| embed("Steve", GRAY, lines);
+    let steve = |lines: &[&str]| said_card("Steve", GRAY, lines);
     let cases = [
         (
             "captured: own guild chat line",
             "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: hybridge test 1795900973: guild chat at 10:30",
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![embed(
+                said_card(
                     "TIDEWATERRRRRRRR",
                     GRAY,
                     &["hybridge test 1795900973: guild chat at 10:30"],
-                )],
+                ),
                 Chat::Guild,
                 1,
             )],
@@ -35,7 +35,7 @@ fn chat_lines() {
             "Guild > [MVP+] Steve [Officer]: hello there",
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![steve(&["hello there"])],
+                steve(&["hello there"]),
                 Chat::Guild,
                 1,
             )],
@@ -45,7 +45,7 @@ fn chat_lines() {
             "Guild > Alex_99 [Member]: hi",
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![embed("Alex_99", GRAY, &["hi"])],
+                said_card("Alex_99", GRAY, &["hi"]),
                 Chat::Guild,
                 1,
             )],
@@ -53,19 +53,14 @@ fn chat_lines() {
         (
             "no guild rank",
             "Guild > [VIP] Steve: hi",
-            vec![chat_post(
-                GUILD_CHANNEL,
-                vec![steve(&["hi"])],
-                Chat::Guild,
-                1,
-            )],
+            vec![chat_post(GUILD_CHANNEL, steve(&["hi"]), Chat::Guild, 1)],
         ),
         (
             "colon in the message",
             "Guild > [MVP++] Steve [GM]: time: 10:30",
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![steve(&["time: 10:30"])],
+                steve(&["time: 10:30"]),
                 Chat::Guild,
                 1,
             )],
@@ -73,12 +68,7 @@ fn chat_lines() {
         (
             "officer chat",
             "Officer > [VIP] Steve [Officer]: hi",
-            vec![chat_post(
-                OFFICER_CHANNEL,
-                vec![steve(&["hi"])],
-                Chat::Officer,
-                1,
-            )],
+            vec![chat_post(OFFICER_CHANNEL, steve(&["hi"]), Chat::Officer, 1)],
         ),
         ("party chat", "Party > [VIP] Steve: hi", vec![]),
         ("private message", "From [VIP] Steve: hi", vec![]),
@@ -98,7 +88,7 @@ fn chat_lines() {
 }
 
 #[test]
-fn embed_color_is_the_rank_color() {
+fn the_side_color_is_the_rank_color() {
     let captured = |text: &str, colors: &[(usize, u32)]| {
         Event::ChatLine(ChatText {
             text: text.into(),
@@ -147,7 +137,7 @@ fn embed_color_is_the_rank_color() {
             relay(&mut core, event),
             [chat_post(
                 channel,
-                vec![embed("TIDEWATERRRRRRRR", 0x55FF55, &[text])],
+                said_card("TIDEWATERRRRRRRR", 0x55FF55, &[text]),
                 chat,
                 1
             )],
@@ -161,7 +151,7 @@ fn each_line_posts_at_once() {
     let mut core = core_from(settings());
     let now = Instant::now();
     let post =
-        |channel, name, text, chat| chat_post(channel, vec![embed(name, GRAY, &[text])], chat, 1);
+        |channel, name, text, chat| chat_post(channel, said_card(name, GRAY, &[text]), chat, 1);
     let steps = [
         (
             "Guild > [VIP] Steve: one",
@@ -196,7 +186,7 @@ fn chat_with_a_list_dot_is_still_chat() {
         relay(&mut core, line("Guild > [VIP] Steve [Member]: hi ● there")),
         [chat_post(
             GUILD_CHANNEL,
-            vec![embed("Steve", GRAY, &["hi ● there"])],
+            said_card("Steve", GRAY, &["hi ● there"]),
             Chat::Guild,
             1
         )]
@@ -231,7 +221,7 @@ fn bridge_account_lines_stay_in_the_game() {
             line("Guild > [MVP+] Steve [Officer]: hello"),
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![embed("Steve", GRAY, &["hello"])],
+                said_card("Steve", GRAY, &["hello"]),
                 Chat::Guild,
                 1,
             )],
@@ -264,7 +254,7 @@ fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
             line("Guild > [VIP+] TIDEWATERRRRRRRR [GM]: hi"),
             vec![chat_post(
                 GUILD_CHANNEL,
-                vec![embed("TIDEWATERRRRRRRR", GRAY, &["hi"])],
+                said_card("TIDEWATERRRRRRRR", GRAY, &["hi"]),
                 Chat::Guild,
                 1,
             )],
@@ -299,7 +289,7 @@ fn empty_lines_in_a_burst_of_chat_lines_change_nothing() {
     let steve = |text| {
         chat_post(
             GUILD_CHANNEL,
-            vec![embed("Steve", GRAY, &[text])],
+            said_card("Steve", GRAY, &[text]),
             Chat::Guild,
             1,
         )

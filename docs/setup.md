@@ -48,7 +48,7 @@ Start with only Officer Chat. When the relay works, add the permissions for the 
 7. If a bridge channel is private, add the bot's role to the channel, and allow View Channel.
 8. If you want role sync, move the bot's role above the roles that it gives.
 
-The bot also runs with fewer permissions. Without Manage Webhooks, it cannot post chat lines as the player, so it posts them as embeds and sends an alert. Without Embed Links, it posts cards in place of embeds, and without Attach Files, cards have no large head. `/config` shows each feature that is disabled because the bot lacks a permission or a channel.
+The bot also runs with fewer permissions. Without Manage Webhooks, it cannot post chat lines as the player, so it posts them as cards and sends an alert. Without Attach Files, cards have no large head. `/config` shows each feature that is disabled because the bot lacks a permission or a channel.
 
 ## Hypixel API key
 

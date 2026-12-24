@@ -30,7 +30,7 @@ impl Action {
                 ..
             } => match lines {
                 RelayedLines::Card(card) | RelayedLines::PlayerCard { card, .. } => Some(card),
-                RelayedLines::Embeds(_) | RelayedLines::Player { .. } => None,
+                RelayedLines::Player { .. } => None,
             },
             Action::Respond { response, .. } => match response {
                 Response::Card(card) | Response::UpdateCard(card) | Response::PrivateCard(card) => {

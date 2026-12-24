@@ -314,7 +314,7 @@ fn a_prefix_with_spaces_is_refused_privately() {
     let actions = core.handle(panel_press("text:commands.prefix", &["a b"], "b1"), now);
     let [
         Action::Respond {
-            response: Response::PrivateCard(embed),
+            response: Response::PrivateCard(card),
             ..
         },
     ] = actions.as_slice()
@@ -322,7 +322,7 @@ fn a_prefix_with_spaces_is_refused_privately() {
         panic!("{actions:?}");
     };
     assert_eq!(
-        card_text(embed),
+        card_text(card),
         "Write the prefix as 1 to 5 characters without spaces."
     );
     let actions = core.handle(panel_press("text:commands.prefix", &["?"], "b2"), now);

@@ -2,15 +2,12 @@ use std::num::NonZeroU64;
 
 use twilight_cache_inmemory::DefaultInMemoryCache;
 use twilight_model::channel::Message;
-use twilight_model::channel::message::MessageFlags;
 use twilight_model::channel::message::component::Component;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ChannelMarker, UserMarker};
 
 use super::{discord_user, guild_member_roles};
-use crate::bridge::{
-    Attachment, BridgePost, DiscordMessage, DiscordUser, MentionNames, PostedEmbed, Reply,
-};
+use crate::bridge::{Attachment, DiscordMessage, DiscordUser, MentionNames, Reply};
 
 pub(super) fn discord_message(
     mut message: Message,
@@ -71,24 +68,8 @@ pub(super) fn discord_message(
             target.member.as_ref(),
             target.webhook_id.is_some(),
         ),
-        bridge_post: (Some(target.author.id) == own_id).then(|| {
-            let card = target
-                .flags
-                .is_some_and(|flags| flags.contains(MessageFlags::IS_COMPONENTS_V2));
-            if card {
-                return BridgePost::Card(first_text(&target.components).unwrap_or_default());
-            }
-            let embeds = target.embeds.iter();
-            let authors = embeds.filter_map(|embed| embed.author.as_ref());
-            BridgePost::Embeds(
-                authors
-                    .map(|author| PostedEmbed {
-                        author: author.name.clone(),
-                        icon_url: author.icon_url.clone(),
-                    })
-                    .collect(),
-            )
-        }),
+        bridge_post: (Some(target.author.id) == own_id)
+            .then(|| first_text(&target.components).unwrap_or_default()),
         message: target.id.into_nonzero(),
     });
     let author = discord_user(&message.author, message.member.as_ref(), webhook.is_some());

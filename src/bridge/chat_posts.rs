@@ -14,28 +14,15 @@ use super::{Action, AlertKind, Card, Chat, ChatLook, Core, MessageRef, PlayerUui
 
 // Hypixel shows players without a rank in gray.
 pub const NO_RANK_COLOR: u32 = 0xAAAAAA;
-// After Discord refuses the webhook of a channel, its lines go as embeds this long, and then the
+// After Discord refuses the webhook of a channel, its lines go as cards this long, and then the
 // bridge tries the webhook again.
 const REFUSAL: Duration = Duration::from_secs(3600);
 // Replies to older posts name nobody.
 const REMEMBERED_POSTS: usize = 1000;
 
-// The one embed of the bridge: relayed chat lines in the embed look. The guild rank's tag goes
-// in the footer, and the time in Unix seconds is the embed's timestamp.
-#[derive(Debug, PartialEq)]
-pub struct ChatEmbed {
-    pub name: String,
-    pub head: Option<String>,
-    pub color: Option<u32>,
-    pub text: String,
-    pub footer: Option<String>,
-    pub time: Option<u64>,
-}
-
 // The line of a post, in the chat look.
 #[derive(Debug, PartialEq)]
 pub enum RelayedLines {
-    Embeds(Vec<ChatEmbed>),
     Card(Card),
     PlayerCard { player: AsPlayer, card: Card },
     Player { player: AsPlayer, text: String },
@@ -70,14 +57,6 @@ fn without_rank(name: &str) -> &str {
         Some((_, rest)) if name.starts_with('[') => rest,
         _ => name,
     }
-}
-
-// Reads the player name back from an embed of the embed look. A chat embed without a head has no
-// icon, and with one it has the head of the named player.
-pub fn relayed_player<'a>(author_line: &'a str, icon_url: Option<&str>) -> Option<&'a str> {
-    let name = without_rank(author_line);
-    let head = icon_url.is_none_or(|icon| icon == chat_line_head(name));
-    (head && valid_player_name(name)).then_some(name)
 }
 
 // Reads the player name back from the name of a webhook's post as the player, such as
@@ -199,14 +178,6 @@ impl LinePost {
         let text = self.text.clone();
         let avatar = chat_line_head(&self.author.name);
         match self.look.shape {
-            Shape::Embed { head, time } => RelayedLines::Embeds(vec![ChatEmbed {
-                name: self.look.name(&self.author),
-                head: head.then_some(avatar),
-                color: self.look.color(self.author.colors),
-                text,
-                footer: self.look.tag(&self.author).map(String::from),
-                time: time.then(|| unix(at)),
-            }]),
             Shape::Card { head, .. } => {
                 let mut sections = vec![self.title(), text];
                 sections.extend(self.footer(&format!("<t:{}:t>", unix(at))));
@@ -280,7 +251,7 @@ impl Core {
         vec![self.post_chat(LinePost::new(channel, look, line, chat, now))]
     }
 
-    // A post in the embed or card look names its player itself, and the core waits for the
+    // A post in the card look names its player itself, and the core waits for the
     // message ID of a webhook's post.
     fn post_chat(&mut self, line: LinePost) -> Action {
         let post = ChatPost {
@@ -334,7 +305,7 @@ impl Core {
         self.chat_posts.refused.remove(&channel);
     }
 
-    // Without a webhook, the lines go as embeds, and the alert says once how to fix it.
+    // Without a webhook, the lines go as cards, and the alert says once how to fix it.
     pub(super) fn webhook_refused(
         &mut self,
         mut line: LinePost,
@@ -348,20 +319,19 @@ impl Core {
             WebhookRefusal::NoPermission => recent,
             WebhookRefusal::ChannelFull => last.is_some_and(|(_, last)| last == refusal),
         };
-        line.look = self.postable_look(channel, line.look.instead_of_webhook());
-        let instead = line.look.shape.plural();
+        line.look = line.look.instead_of_webhook();
         let mut actions = vec![self.post_chat(line)];
         if !alerted {
             let text = match refusal {
                 WebhookRefusal::NoPermission => format!(
                     "Hybridge needs the Manage Webhooks permission in <#{channel}> to post chat \
-                     lines as the player, so it posts them as {instead} for now. Give the bot \
+                     lines as the player, so it posts them as cards for now. Give the bot \
                      Manage Webhooks in that channel, or pick another chat look on the Chat look \
                      page of /config."
                 ),
                 WebhookRefusal::ChannelFull => format!(
                     "<#{channel}> has no room for another webhook, so chat lines show there as \
-                     {instead} for now. Delete a webhook in that channel, then wait up to an hour."
+                     cards for now. Delete a webhook in that channel, then wait up to an hour."
                 ),
             };
             actions.push(Action::alert(AlertKind::WebhookRefused, alert(text, RED)));

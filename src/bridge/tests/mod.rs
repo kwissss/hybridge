@@ -325,8 +325,8 @@ fn settings() -> Settings {
         .with_auto_link(false)
         .with_hypixel_status(false)
         .with_skyblock_updates(false)
-        // Most tests check relayed lines as embeds of the name, which chat_looks.rs varies.
-        .with_chat_look(ChatLook::Embed)
+        // A relayed line then waits for no head, and chat_looks.rs varies the look.
+        .with_card_head(HeadSize::Off)
         .with_chat_guild_rank(false)
         .with_wall_start(std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000))
 }
@@ -352,31 +352,35 @@ fn line(text: &str) -> Event {
 
 const GRAY: u32 = 0xAAAAAA;
 
-// A relayed line in the embed look of the tests' settings: the name without the rank.
-fn embed(name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
-    ChatEmbed {
-        name: name.into(),
-        head: Some(format!("https://nmsr.nickac.dev/face/{name}?width=128")),
+// A relayed line in the look of the tests' settings: the name without the rank or the head.
+fn said_card(name: &str, color: u32, lines: &[&str]) -> Card {
+    Card {
         color: Some(color),
-        text: lines.join("\n"),
-        footer: None,
-        time: None,
+        head: None,
+        waits: None,
+        sections: vec![
+            format!("**{}**", name.replace('_', "\\_")),
+            lines.join("\n"),
+        ],
+        buttons: Vec::new(),
+        footnote: None,
+        spaced: true,
     }
 }
 
-fn embeds_to(channel: NonZeroU64, embeds: Vec<ChatEmbed>) -> Action {
+fn line_card_to(channel: NonZeroU64, card: Card) -> Action {
     Action::PostChat(ChatPost {
         channel,
-        lines: RelayedLines::Embeds(embeds),
+        lines: RelayedLines::Card(card),
         relayed: Vec::new(),
     })
 }
 
 // A post of chat lines from the game, which count for the metric of relayed messages.
-fn chat_post(channel: NonZeroU64, embeds: Vec<ChatEmbed>, chat: Chat, messages: u32) -> Action {
+fn chat_post(channel: NonZeroU64, card: Card, chat: Chat, messages: u32) -> Action {
     Action::PostChat(ChatPost {
         channel,
-        lines: RelayedLines::Embeds(embeds),
+        lines: RelayedLines::Card(card),
         relayed: vec![Relayed { chat, messages }],
     })
 }

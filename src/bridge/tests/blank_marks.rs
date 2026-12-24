@@ -15,7 +15,7 @@ fn blank_core_with(settings: Settings) -> (Core, Instant) {
         (STEVE, "Steve", 1_600_000_000),
         (ALEX, "Alex", 1_600_000_000),
     ]);
-    let (mut core, now) = ready_core_with((settings.with_chat_look(ChatLook::Card), seen));
+    let (mut core, now) = ready_core_with((settings.with_card_head(HeadSize::Small), seen));
     core.handle(listed(&[(ALEX.as_str(), 78)]), now);
     let blank = Event::MarkUploaded {
         mark: Mark::Blank,
@@ -155,7 +155,7 @@ fn a_notification_whose_head_is_uploading_goes_out_at_once_with_the_blank_emoji(
 #[test]
 fn without_the_blank_mark_a_post_waits_for_its_head() {
     let seen = seen_members(&[(STEVE, "Steve", 1_600_000_000)]);
-    let (mut core, now) = ready_core_with((settings().with_chat_look(ChatLook::Card), seen));
+    let (mut core, now) = ready_core_with((settings().with_card_head(HeadSize::Small), seen));
     core.handle(listed(&[]), now);
     assert_eq!(
         without_last_seen(core.handle(says("Steve", "hi"), now)),

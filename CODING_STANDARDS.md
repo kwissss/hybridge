@@ -75,7 +75,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: judgment
 - A time shown on Discord uses a Discord timestamp (`<t:…>`)
   - Check: judgment
-- A post, answer, alert, or audit entry on Discord is a card, never an embed. The embed chat look is the one exception, and its embed lives only in `src/bridge/chat_posts.rs`
+- A post, answer, alert, or audit entry on Discord is a card, never an embed
   - Check: judgment
 - A comment states a constraint, not what the code does
   - Check: judgment

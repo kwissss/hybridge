@@ -40,6 +40,11 @@ impl Key {
     }
 
     pub fn parse(self, text: &str) -> Result<SettingValue, String> {
+        // The store or a variable can still hold the word of the removed embed look.
+        let text = match (self, text.trim()) {
+            (Key::ChatLook, "embed") => "card",
+            _ => text,
+        };
         self.kind().parse(text)
     }
 

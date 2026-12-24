@@ -236,22 +236,14 @@ fn filtered_words_are_censored_in_forwarded_text_and_sticker_names() {
 
 #[test]
 fn replies_name_the_target() {
-    let chat = |name: &str| PostedEmbed {
-        author: name.into(),
-        icon_url: Some(format!("https://nmsr.nickac.dev/face/{name}?width=128")),
-    };
-    let bridge_post = |embeds: Vec<PostedEmbed>| Reply {
+    let bridge_card = |text: &str| Reply {
         author: DiscordUser {
             display_name: "hybridge".into(),
             username: "hybridge".into(),
             bot: true,
         },
-        bridge_post: Some(BridgePost::Embeds(embeds)),
+        bridge_post: Some(text.into()),
         message: MESSAGE_ID,
-    };
-    let bridge_card = |text: &str| Reply {
-        bridge_post: Some(BridgePost::Card(text.into())),
-        ..bridge_post(Vec::new())
     };
     let cases = [
         (
@@ -273,29 +265,8 @@ fn replies_name_the_target() {
             "Alice [to] Bob: hi",
         ),
         (
-            "reply to a relayed guild chat line",
-            bridge_post(vec![chat("Steve_99")]),
-            "Alice [to] Steve_99: hi",
-        ),
-        (
-            "reply to a post with one player in two embeds",
-            bridge_post(vec![chat("Steve"), chat("Steve")]),
-            "Alice [to] Steve: hi",
-        ),
-        (
-            "reply to a command answer of the bridge",
-            bridge_post(vec![PostedEmbed {
-                author: "Online Members: 1 of 1".into(),
-                icon_url: None,
-            }]),
-            "Alice: hi",
-        ),
-        (
-            "reply to guild notifications of the bridge",
-            bridge_post(vec![PostedEmbed {
-                author: "Steve joined.".into(),
-                icon_url: Some("https://nmsr.nickac.dev/face/Steve?width=128".into()),
-            }]),
+            "reply to a post of the bridge that is no card",
+            bridge_card(""),
             "Alice: hi",
         ),
         (
