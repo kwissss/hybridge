@@ -61,6 +61,7 @@ mod joining;
 mod joining_page;
 mod kept;
 mod last_seen;
+mod late_answers;
 mod left_server;
 mod limits;
 mod line_kinds;
@@ -76,11 +77,13 @@ mod lookup_answers;
 mod lookups;
 mod lost_messages;
 mod marks;
+mod member_answers;
 mod member_card;
 mod member_card_control;
 mod member_facts;
 mod member_list;
 mod member_searches;
+mod member_sync;
 mod members_page;
 mod message_ref;
 mod motd;
@@ -129,6 +132,7 @@ mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod setup;
+mod shared_searches;
 mod shown_guild;
 mod shown_name;
 mod silence_watch;
@@ -237,6 +241,7 @@ use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
 use member_searches::MemberSearches;
+pub use member_sync::MemberSync;
 pub use message_ref::MessageRef;
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
@@ -263,6 +268,7 @@ use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
+use shared_searches::SharedSearches;
 use shown_guild::ShownGuild;
 use soopy::Soopy;
 pub use stops::StopReason;
@@ -326,6 +332,7 @@ pub struct Core {
     auto_links: AutoLinks,
     profile_names: ProfileNames,
     member_searches: MemberSearches,
+    shared_searches: SharedSearches,
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
@@ -412,6 +419,7 @@ impl Core {
             auto_links: AutoLinks::new(link_notices, link_refusals),
             profile_names: ProfileNames::default(),
             member_searches: MemberSearches::default(),
+            shared_searches: SharedSearches::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::default(),

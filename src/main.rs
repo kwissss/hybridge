@@ -410,7 +410,7 @@ async fn run_core(
         let fields = spans::event_fields(&event);
         let now = Instant::now();
         let (actions, note) = core.handle_traced(event, now);
-        if let Some(span) = traces.event(name, fields, actions.len(), cause, &note, now) {
+        if let Some(span) = traces.event(name, fields, &actions, cause, &note, now) {
             async {
                 for action in actions {
                     let span = traces.action(&action, &note, now);

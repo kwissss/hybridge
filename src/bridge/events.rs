@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
+use std::time::Duration;
 
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
-    Link, LostMessage, Mark, MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
-    StopReason,
+    Link, LostMessage, Mark, MemberSync, MessageRef, Panel, Part, PlayerUuid, Post, PostTag,
+    ReactionEmoji, StopReason,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -81,11 +82,19 @@ pub enum Event {
         username: String,
         search: MemberSearch,
     },
-    // The answer to a read of the linked members' nicknames.
-    Nicknames(NicknameRead),
-    ServerMembers(ServerMemberRead),
+    // The answer to a read of the linked members' nicknames. As in the answers below, `server` is
+    // the one of its action.
+    Nicknames {
+        server: Option<NonZeroU64>,
+        read: NicknameRead,
+    },
+    ServerMembers {
+        server: Option<NonZeroU64>,
+        read: ServerMemberRead,
+    },
     // What Discord did with a role sync of this member. `in_run` is the one of its action.
     MemberSynced {
+        server: Option<NonZeroU64>,
         member: NonZeroU64,
         in_run: bool,
         outcome: SyncOutcome,
@@ -432,6 +441,12 @@ pub enum Action {
         message: NonZeroU64,
         emoji: ReactionEmoji,
     },
+    // Takes back a reaction of the bot.
+    RemoveReaction {
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        emoji: ReactionEmoji,
+    },
     // Posted in the log channel, and logged. Without a log channel, only logged.
     Alert {
         channel: Option<NonZeroU64>,
@@ -462,20 +477,13 @@ pub enum Action {
         server: Option<NonZeroU64>,
         username: String,
     },
-    // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
-    // unless the member has a role in `roles_keeping_name` after the role changes. Those are the
-    // roles at or above the bot's highest role, whose holders Discord refuses to rename, and the
-    // nickname exempt roles.
-    // Event::MemberSynced answers. Discord's audit log shows `reason` beside each change.
-    SyncRoles {
+    // Event::MemberSynced answers.
+    SyncRoles(MemberSync),
+    // Reads the roles and nicknames of these members with one request, ahead of their role syncs.
+    // Only Event::RoleJobDone answers.
+    ReadLinkedMembers {
         server: Option<NonZeroU64>,
-        member: NonZeroU64,
-        add: Vec<NonZeroU64>,
-        remove: Vec<NonZeroU64>,
-        nickname: Option<String>,
-        roles_keeping_name: Vec<NonZeroU64>,
-        in_run: bool,
-        reason: String,
+        members: Vec<NonZeroU64>,
     },
     // Reads the names and roles of these members on the Discord server, after the role syncs
     // before it. Event::Nicknames answers.
@@ -530,6 +538,12 @@ pub enum Action {
     RelayedToGame(Chat),
     // Logged, and counted for the metric of lost messages.
     MessageLost(LostMessage),
+    // Logged. The game showed a line of the message this long after its send, when the bridge had
+    // given up on it.
+    AnsweredLate {
+        message: MessageRef,
+        after: Duration,
+    },
     // An unhandled line, with the times it came since its last entry.
     LogUnhandled {
         line: String,

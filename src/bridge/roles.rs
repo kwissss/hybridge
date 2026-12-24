@@ -5,7 +5,7 @@ use super::member_list::Membership;
 use super::setting::{KEYS, Key};
 use super::sync_reasons;
 use super::sync_runs::{RunKind, SyncRun};
-use super::{Action, Core, Link, PlayerUuid, Settings};
+use super::{Action, Core, Link, MemberSync, PlayerUuid, Settings};
 
 // Each role and the nicknames of role sync are off without their setting.
 impl Settings {
@@ -35,7 +35,7 @@ impl Action {
         nickname: Option<String>,
         reason: String,
     ) -> Action {
-        Action::SyncRoles {
+        Action::SyncRoles(MemberSync {
             server: None,
             member,
             add,
@@ -44,7 +44,7 @@ impl Action {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason,
-        }
+        })
     }
 }
 
@@ -61,8 +61,14 @@ impl Core {
     // The leaving roles, such as those of the members that a stopped sync run did not reach, go
     // with it, and those that failed go again.
     pub(super) fn sync_all_links(&mut self) -> Vec<Action> {
+        self.trace.full_sync = true;
         let mut dropped = Vec::new();
-        let mut actions = self.try_removals_again(&mut dropped);
+        // The outbox names the server and the members.
+        let mut actions = vec![Action::ReadLinkedMembers {
+            server: None,
+            members: Vec::new(),
+        }];
+        actions.extend(self.try_removals_again(&mut dropped));
         actions.extend(self.keep_dropped_for_links(&dropped));
         let links: Vec<Link> = self.links.all().to_vec();
         actions.extend(self.sync_links(&links, &dropped));

@@ -8,24 +8,24 @@ use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, AlertLevel, ChatPost, Event, Fetched, HeadUpload, MemberSearch, MessageRef,
-    PanelResponse, Post, Relayed, Response, ServerMemberRead, Side, StopReason,
+    Action, AlertKind, AlertLevel, ChatPost, Event, Fetched, HeadUpload, MemberSearch,
+    PanelResponse, Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
 use crate::discord::post::{Poster, Sent};
-use crate::discord::role_sync::RoleJob;
+use crate::discord::role_sync::{QueuedJob, RoleJob};
 use crate::instruments::{Instruments, Queue, chat_name};
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
-use crate::telemetry::{self, LOGIN_CODE, Linked, Traced};
+use crate::telemetry::{self, LOGIN_CODE, Linked, Traced, start_action_span};
 
 mod apply;
 mod edits;
 mod posts;
 mod queue;
 
-use posts::card_of;
+use posts::{card_of, count_relayed};
 use queue::Owed;
 pub use queue::{PostJob, spawn_queue};
 
@@ -42,7 +42,7 @@ pub struct Effects {
     pub readiness: Arc<AtomicBool>,
     pub panel_poster: Arc<PanelPoster>,
     pub member_finder: Arc<MemberFinder>,
-    pub role_jobs: mpsc::Sender<Traced<RoleJob>>,
+    pub role_jobs: mpsc::Sender<Traced<QueuedJob>>,
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
     pub logout: mpsc::Sender<()>,
     pub start_minecraft: mpsc::Sender<()>,
@@ -55,21 +55,25 @@ impl Effects {
     // The core waits for the answer, so a panic in the work answers with the failed form.
     fn reply(&self, failed: Event, work: impl Future<Output = Event> + Send + 'static) {
         let priority = self.priority.clone();
-        let work = tokio::spawn(work.in_current_span());
-        tokio::spawn(
-            async move {
-                let _ = priority.send(work.await.unwrap_or(failed));
-            }
-            .in_current_span(),
-        );
+        start_action_span().in_scope(|| {
+            let work = tokio::spawn(work.in_current_span());
+            tokio::spawn(
+                async move {
+                    let _ = priority.send(work.await.unwrap_or(failed));
+                }
+                .in_current_span(),
+            );
+        });
     }
 
-    async fn run(&self, action: Action, queued: bool) {
+    async fn run(&self, action: Action) {
+        // Before the action adds an edit of its own.
+        let deferred = self.edits_pending();
         match action {
             Action::PanelRespond {
                 interaction,
                 response: PanelResponse::Update(panel),
-            } if queued => {
+            } if deferred => {
                 let panel_poster = self.panel_poster.clone();
                 let edited = interaction.clone();
                 self.update(interaction, async move {
@@ -81,10 +85,7 @@ impl Effects {
                 response,
             } => {
                 let panel_poster = self.panel_poster.clone();
-                self.answer(
-                    async move { panel_poster.respond(interaction, response).await },
-                    async {},
-                );
+                self.answer(async move { panel_poster.respond(interaction, response).await });
             }
             Action::EditPanel { interaction, panel } => {
                 let panel_poster = self.panel_poster.clone();
@@ -120,10 +121,13 @@ impl Effects {
                 relayed,
             }) => {
                 let instruments = self.instruments.clone();
-                let head = self.head(card_of(&lines));
-                self.post(|poster| async move {
-                    if let Sent::Posted(_) = poster.post_lines(channel, &lines, head.await).await {
-                        count_relayed(&instruments, relayed);
+                self.post(|poster| {
+                    let head = self.head(card_of(&lines));
+                    async move {
+                        let sent = poster.post_lines(channel, &lines, head.await).await;
+                        if let Sent::Posted(_) = sent {
+                            count_relayed(&instruments, relayed);
+                        }
                     }
                 })
                 .await;
@@ -134,9 +138,9 @@ impl Effects {
                 message,
                 card,
             } => {
-                let head = self.head(Some(&card));
-                self.post(|poster| async move {
-                    poster.reply(channel, message, &card, head.await).await
+                self.post(|poster| {
+                    let head = self.head(Some(&card));
+                    async move { poster.reply(channel, message, &card, head.await).await }
                 })
                 .await;
             }
@@ -145,9 +149,11 @@ impl Effects {
             // same channel from making a second webhook meanwhile.
             Action::PrepareWebhook(channel) => {
                 let poster = self.poster.clone();
-                tokio::spawn(
-                    async move { poster.prepare_webhook(channel).await }.in_current_span(),
-                );
+                start_action_span().in_scope(|| {
+                    tokio::spawn(
+                        async move { poster.prepare_webhook(channel).await }.in_current_span(),
+                    );
+                });
             }
             // Discord applies overlapping requests in any order, and the last set of one server
             // must win, so they go through the post queue. A lost job counts as a failed call.
@@ -164,16 +170,17 @@ impl Effects {
             }
             // A full queue holds a /logout already, so a second adds nothing.
             Action::Logout => {
-                let _ = self.logout.try_send(());
+                let _ = start_action_span().in_scope(|| self.logout.try_send(()));
             }
             // A full queue holds a start already.
             Action::StartMinecraft => {
-                let _ = self.start_minecraft.try_send(());
+                let _ = start_action_span().in_scope(|| self.start_minecraft.try_send(()));
             }
-            Action::ReconnectMinecraft => self.to_game(ToMinecraft::Reconnect(Instant::now())),
+            Action::ReconnectMinecraft => start_action_span()
+                .in_scope(|| self.to_game(ToMinecraft::Reconnect(Instant::now()))),
             // A full queue holds a stop already.
             Action::Stop(reason) => {
-                let _ = self.stop.try_send(reason);
+                let _ = start_action_span().in_scope(|| self.stop.try_send(reason));
             }
             // A slow API must not hold up the relay, so each fetch runs on its own.
             Action::Fetch(fetch) => {
@@ -196,59 +203,31 @@ impl Effects {
                 )
                 .await;
             }
+            Action::RemoveReaction {
+                channel,
+                message,
+                emoji,
+            } => {
+                self.post(
+                    |poster| async move { poster.remove_reaction(channel, message, emoji).await },
+                )
+                .await;
+            }
             Action::Alert {
                 channel,
                 card,
                 kind,
             } => {
-                let alert = card.sections.join("\n");
                 // The login code keeps its own target, which the log export leaves out.
-                match (kind, kind.level()) {
+                let log = |alert: &str| match (kind, kind.level()) {
                     (AlertKind::LoginPrompt, _) => warn!(target: LOGIN_CODE, alert, "alert"),
                     (_, AlertLevel::Info) => info!(alert, "alert"),
                     (_, AlertLevel::Warn) => warn!(alert, "alert"),
                     (_, AlertLevel::Error) => error!(alert, "alert"),
-                }
-                if let Some(channel) = channel {
-                    self.post_card(channel, card).await;
-                }
+                };
+                self.logged_card(channel, card, log).await;
             }
-            // The owner of a lost post acts as on a failed one.
-            Action::Post { tag, post } => {
-                let owed = Owed::new(self.priority.clone(), Event::Posted { tag, message: None });
-                let instruments = self.instruments.clone();
-                let head = self.head(match &post {
-                    Post::Chat(chat) => card_of(&chat.lines),
-                    Post::Card { card, .. } | Post::Dm { card, .. } => Some(card),
-                });
-                self.post(|poster| async move {
-                    let head = head.await;
-                    let message = match post {
-                        Post::Chat(ChatPost {
-                            channel,
-                            lines,
-                            relayed,
-                        }) => match poster.post_lines(channel, &lines, head).await {
-                            Sent::Posted(message) => {
-                                count_relayed(&instruments, relayed);
-                                Some(MessageRef { channel, message })
-                            }
-                            Sent::Refused => return owed.pay(Some(Event::WebhookRefused(tag))),
-                            Sent::Full => return owed.pay(Some(Event::WebhooksFull(tag))),
-                            Sent::Failed => None,
-                        },
-                        Post::Card { channel, card } => poster
-                            .post_card(channel, &card, head)
-                            .await
-                            .map(|message| MessageRef { channel, message }),
-                        Post::Dm { member, card } => {
-                            poster.direct_message(member, &card, head).await
-                        }
-                    };
-                    owed.pay(Some(Event::Posted { tag, message }));
-                })
-                .await;
-            }
+            Action::Post { tag, post } => self.tagged_post(tag, post).await,
             // A post waits for the head, so the upload does not wait behind the post queue.
             Action::UploadHeadEmoji {
                 uuid,
@@ -272,7 +251,11 @@ impl Effects {
             }
             Action::DeleteEmoji { emoji } => {
                 let poster = self.poster.clone();
-                tokio::spawn(async move { poster.delete_app_emoji(emoji).await }.in_current_span());
+                start_action_span().in_scope(|| {
+                    tokio::spawn(
+                        async move { poster.delete_app_emoji(emoji).await }.in_current_span(),
+                    );
+                });
             }
             Action::UploadMark { mark, replaces } => {
                 let poster = self.poster.clone();
@@ -286,9 +269,11 @@ impl Effects {
                     .await;
             }
             Action::DirectMessage { member, card } => {
-                let head = self.head(Some(&card));
-                self.post(|poster| async move {
-                    poster.direct_message(member, &card, head.await).await;
+                self.post(|poster| {
+                    let head = self.head(Some(&card));
+                    async move {
+                        poster.direct_message(member, &card, head.await).await;
+                    }
                 })
                 .await;
             }
@@ -297,11 +282,13 @@ impl Effects {
                 card,
                 enabled,
             } => {
-                let head = self.head(Some(&card));
                 let priority = self.priority.clone();
-                self.post(|poster| async move {
-                    if poster.edit_card(message, &card, enabled, head.await).await {
-                        let _ = priority.send(Event::MessagesDeleted(vec![message.message]));
+                self.post(|poster| {
+                    let head = self.head(Some(&card));
+                    async move {
+                        if poster.edit_card(message, &card, enabled, head.await).await {
+                            let _ = priority.send(Event::MessagesDeleted(vec![message.message]));
+                        }
                     }
                 })
                 .await;
@@ -328,7 +315,7 @@ impl Effects {
                 };
                 let owed = Owed::new(self.priority.clone(), failed);
                 let panel_poster = self.panel_poster.clone();
-                self.queue(async move {
+                self.queue(|| async move {
                     let mut refused = false;
                     if dm {
                         let to = link.discord;
@@ -376,40 +363,24 @@ impl Effects {
             }
             Action::ReadServerMembers { server } => {
                 let finder = self.member_finder.clone();
-                self.reply(Event::ServerMembers(ServerMemberRead::Failed), async move {
-                    Event::ServerMembers(finder.read_all(server).await)
+                let answer = move |read| Event::ServerMembers { server, read };
+                self.reply(answer(ServerMemberRead::Failed), async move {
+                    answer(finder.read_all(server).await)
                 });
             }
-            Action::SyncRoles {
-                server,
-                member,
-                add,
-                remove,
-                nickname,
-                roles_keeping_name,
-                in_run,
-                reason,
-            } => {
-                let job = RoleJob::Sync {
-                    server,
-                    member,
-                    add,
-                    remove,
-                    nickname,
-                    roles_keeping_name,
-                    in_run,
-                    reason,
-                };
-                self.role_job(job);
+            Action::SyncRoles(sync) => {
+                self.role_job(QueuedJob::Answered(RoleJob::Sync(sync)));
+            }
+            Action::ReadLinkedMembers { server, members } => {
+                self.role_job(QueuedJob::ReadLinkedMembers { server, members });
             }
             Action::ReadNicknames { server, members } => {
-                self.role_job(RoleJob::ReadNicknames { server, members });
+                let read = RoleJob::ReadNicknames { server, members };
+                self.role_job(QueuedJob::Answered(read));
             }
             Action::Audit { channel, card } => {
-                info!(text = card.sections.join("\n"), "audit entry");
-                if let Some(channel) = channel {
-                    self.post_card(channel, card).await;
-                }
+                self.logged_card(channel, card, |text| info!(text, "audit entry"))
+                    .await;
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
             Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),
@@ -418,9 +389,16 @@ impl Effects {
                     reason = lost.reason.name(),
                     chat = chat_name(lost.chat),
                     message_id = %lost.message.message,
-                    "a Discord message did not reach the game"
+                    "gave up on a Discord message for the game"
                 );
                 self.instruments.lost(lost.chat, lost.reason);
+            }
+            Action::AnsweredLate { message, after } => {
+                info!(
+                    message_id = %message.message,
+                    after_ms = after.as_millis() as u64,
+                    "the game showed a Discord message late"
+                );
             }
             Action::LogUnhandled { line, count } => {
                 info!(target: "hybridge::unhandled", line, count, "unhandled line");
@@ -431,7 +409,7 @@ impl Effects {
             Action::Respond {
                 interaction,
                 response: Response::UpdateCard(card),
-            } if queued => {
+            } if deferred => {
                 let (poster, edited) = (self.poster.clone(), interaction.clone());
                 self.update(interaction, async move {
                     poster.edit_response(&edited, &card).await
@@ -442,10 +420,7 @@ impl Effects {
                 response,
             } => {
                 let poster = self.poster.clone();
-                self.answer(
-                    async move { poster.respond(interaction, response).await },
-                    async {},
-                );
+                self.answer(async move { poster.respond(interaction, response).await });
             }
             Action::EditResponse { interaction, card } => {
                 let poster = self.poster.clone();
@@ -460,13 +435,17 @@ impl Effects {
 
     // The core sends no more role jobs than the queue holds, so a full queue is a bug. The core
     // counts the lost job as done, so the queue gets its place back.
-    fn role_job(&self, job: RoleJob) {
+    fn role_job(&self, job: QueuedJob) {
         let failed = job.failed();
-        if let Err(TrySendError::Full(_)) = self.role_jobs.try_send(Traced::current(job)) {
-            telemetry::warn_failed!("the role sync queue is full", "a role job is lost");
-            self.instruments.dropped(Queue::RoleSync);
-            self.priority.send(failed);
-            self.priority.send(Event::RoleJobDone);
+        if let Err(TrySendError::Full(lost)) = self.role_jobs.try_send(Traced::current(job)) {
+            lost.root().in_scope(|| {
+                telemetry::warn_failed!("the role sync queue is full", "a role job is lost");
+                self.instruments.dropped(Queue::RoleSync);
+                if let Some(failed) = failed {
+                    self.priority.send(failed);
+                }
+                self.priority.send(Event::RoleJobDone);
+            });
         }
     }
 
@@ -476,11 +455,5 @@ impl Effects {
             telemetry::warn_failed!("the queue to Minecraft is full", "a line is lost");
             self.instruments.dropped(Queue::ToMinecraft);
         }
-    }
-}
-
-fn count_relayed(instruments: &Instruments, relayed: Vec<Relayed>) {
-    for Relayed { chat, messages } in relayed {
-        instruments.relayed(Side::Discord, chat, messages);
     }
 }

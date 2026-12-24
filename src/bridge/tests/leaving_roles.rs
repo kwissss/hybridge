@@ -40,7 +40,7 @@ fn losing(jobs: &[Action], id: u64) -> Vec<u64> {
     (jobs.iter())
         .filter(|job| removed(std::slice::from_ref(job), id))
         .map(|job| match job {
-            Action::SyncRoles { member, .. } => member.get(),
+            Action::SyncRoles(MemberSync { member, .. }) => member.get(),
             other => panic!("not a role sync: {other:?}"),
         })
         .collect()
@@ -52,6 +52,7 @@ fn failed(job: &Action) -> Event {
 
 fn not_on_server(member: u64, in_run: bool) -> Event {
     Event::MemberSynced {
+        server: Some(SERVER),
         member: role(member),
         in_run,
         outcome: SyncOutcome::NotOnServer,

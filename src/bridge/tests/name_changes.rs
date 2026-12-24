@@ -52,7 +52,7 @@ fn name_change_notice() -> Action {
 }
 
 fn new_nickname() -> Action {
-    Action::SyncRoles {
+    Action::SyncRoles(MemberSync {
         server: Some(SERVER),
         member: member(),
         add: Vec::new(),
@@ -61,7 +61,7 @@ fn new_nickname() -> Action {
         roles_keeping_name: Vec::new(),
         in_run: false,
         reason: "Steve is Member in the guild".into(),
-    }
+    })
 }
 
 fn saves_links(actions: &[Action]) -> bool {
@@ -205,7 +205,7 @@ fn a_name_change_replaces_no_other_link() {
     assert!(
         !actions
             .iter()
-            .any(|action| matches!(action, Action::SyncRoles { member, .. } if member.get() == 8)),
+            .any(|action| matches!(action, Action::SyncRoles(sync) if sync.member.get() == 8)),
         "{actions:?}"
     );
     // Steve's link is still the one member 7 made, and member 8 keeps theirs.
@@ -276,7 +276,7 @@ fn role_syncs(actions: &[Action]) -> Vec<&Action> {
 }
 
 fn removes_a_role(action: &Action) -> bool {
-    matches!(action, Action::SyncRoles { remove, .. } if !remove.is_empty())
+    matches!(action, Action::SyncRoles(MemberSync { remove, .. }) if !remove.is_empty())
 }
 
 fn core_with_synced_roles() -> (Core, Instant) {
@@ -285,7 +285,7 @@ fn core_with_synced_roles() -> (Core, Instant) {
 }
 
 fn steve_is_member() -> Action {
-    Action::SyncRoles {
+    Action::SyncRoles(MemberSync {
         server: Some(SERVER),
         member: member(),
         add: vec![GUILD_MEMBER, MEMBER_RANK],
@@ -294,7 +294,7 @@ fn steve_is_member() -> Action {
         roles_keeping_name: Vec::new(),
         in_run: false,
         reason: "Steve is Member in the guild".into(),
-    }
+    })
 }
 
 fn mojang_names_steve() -> Event {
@@ -459,7 +459,7 @@ fn a_linked_member_who_left_loses_the_roles_however_the_wait_for_a_listed_name_e
                 On(event) => core.handle(event, now),
             };
         }
-        let removal = Action::SyncRoles {
+        let removal = Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: member(),
             add: Vec::new(),
@@ -468,7 +468,7 @@ fn a_linked_member_who_left_loses_the_roles_however_the_wait_for_a_listed_name_e
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: format!("{name} isn't in the guild"),
-        };
+        });
         assert_eq!(role_syncs(&ended).last(), Some(&&removal), "{case}");
     }
 }

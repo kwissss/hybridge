@@ -1,4 +1,5 @@
 use super::accounts::forcelink;
+use super::full_syncs::read_of;
 use super::own_permissions::read_sent;
 use super::role_answers::{added, removed, saved_join_roles};
 use super::role_queue::role_jobs;
@@ -33,6 +34,7 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
     assert_eq!(
         listed,
         [
+            read_of(&[7]),
             sync(
                 &[VERIFIED, MEMBER, OFFICER, EVENTS, JOIN],
                 &[PLAIN],
@@ -45,7 +47,7 @@ fn join_roles_are_given_once_and_taken_when_the_member_leaves() {
         ]
     );
     assert_eq!(
-        core.handle(confirmed(&listed[0]), now),
+        core.handle(confirmed(&listed[1]), now),
         [given(&[EVENTS, JOIN])]
     );
     // Steve took a join role off, which the bridge does not give back.
@@ -91,6 +93,7 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
     assert_eq!(
         listed,
         [
+            read_of(&[7]),
             sync(
                 &[VERIFIED, MEMBER, OFFICER, JOIN],
                 &[PLAIN],
@@ -103,7 +106,7 @@ fn join_roles_given_before_a_restart_are_not_given_again() {
         ]
     );
     assert_eq!(
-        core.handle(confirmed(&listed[0]), now),
+        core.handle(confirmed(&listed[1]), now),
         [given(&[EVENTS, JOIN])]
     );
 }
@@ -166,7 +169,7 @@ fn link_code(core: &mut Core, member: u64, now: Instant) -> String {
 fn a_member_who_links_in_the_guild_gets_the_join_roles() {
     let (mut core, now) = core_with_bot_access(join_role_settings(Vec::new()));
     let listed = read_members(&mut core, now);
-    core.handle(confirmed(&listed[0]), now);
+    core.handle(confirmed(&listed[1]), now);
     let code = link_code(&mut core, 8, now);
     let actions = core.handle(
         line(&format!("Guild > [VIP] Steve [Officer]: !link {code}")),
@@ -180,7 +183,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
     assert_eq!(
         syncs,
         [
-            Action::SyncRoles {
+            Action::SyncRoles(MemberSync {
                 server: Some(SERVER),
                 member: role(7),
                 add: Vec::new(),
@@ -191,8 +194,8 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Unlinked from Steve".into(),
-            },
-            Action::SyncRoles {
+            }),
+            Action::SyncRoles(MemberSync {
                 server: Some(SERVER),
                 member: role(8),
                 add: [VERIFIED, MEMBER, OFFICER, EVENTS, JOIN].map(role).to_vec(),
@@ -201,7 +204,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Steve is Officer in the guild".into(),
-            },
+            }),
         ]
     );
     core.handle(confirmed(&syncs[0]), now);
@@ -215,14 +218,14 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
 fn an_unlink_takes_the_join_roles_and_forgets_them() {
     let (mut core, now) = connected_core_with(join_role_settings(Vec::new()));
     let listed = read_members(&mut core, now);
-    core.handle(confirmed(&listed[0]), now);
+    core.handle(confirmed(&listed[1]), now);
     let mut unlink = slash("unlink", 7, "t1");
     if let Event::SlashCommand(slash) = &mut unlink {
         slash.arguments = vec![String::new()];
     }
     let actions = core.handle(unlink, now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: None,
             member: role(7),
             add: Vec::new(),
@@ -233,7 +236,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
-        }),
+        })),
         "{actions:?}"
     );
     assert!(actions.contains(&given(&[])), "{actions:?}");
@@ -282,7 +285,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
         .collect();
     assert_eq!(
         syncs,
-        [&Action::SyncRoles {
+        [&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
@@ -293,7 +296,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
-        }]
+        })]
     );
     assert!(actions.contains(&given(&[])), "{actions:?}");
 }

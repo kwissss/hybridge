@@ -13,6 +13,9 @@ use super::{
 
 impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
+        if self.answers_for_old_server(&event) {
+            return self.old_server_answered(event);
+        }
         match event {
             Event::ChatLine(ChatText { text, colors }) => {
                 self.raw_lines.came(&text);
@@ -129,20 +132,9 @@ impl Core {
                 self.end_groups_before(message);
                 vec![]
             }
-            // After a move to another server, a late answer is about the members of the old one, and
-            // `forget_server` ended the searches there.
-            Event::MemberFound {
-                server: Some(server),
-                ..
-            } if self.is_other_server(server) => vec![],
             Event::MemberFound {
                 username, search, ..
-            } => {
-                // First, because auto-link then stops waiting for this answer.
-                let mut actions = self.member_searched(&username, &search, now);
-                actions.extend(self.member_found(&username, search, now));
-                actions
-            }
+            } => self.member_found(&username, search, now),
             Event::DirectMessageFailed {
                 link,
                 refused,
@@ -152,16 +144,17 @@ impl Core {
                 member,
                 in_run,
                 outcome,
+                ..
             } => self.role_sync_answered(member, in_run, &outcome),
             Event::RoleJobDone => {
                 self.role_queue.job_done();
                 vec![]
             }
-            Event::Nicknames(read) => {
+            Event::Nicknames { read, .. } => {
                 self.nicknames_read(read);
                 vec![]
             }
-            Event::ServerMembers(read) => self.server_members_read(read, now),
+            Event::ServerMembers { read, .. } => self.server_members_read(read, now),
             Event::Posted { tag, message } => self.posted(tag, message, now),
             Event::CommandsFailed { server, shown } => {
                 self.commands_failed(server, shown);

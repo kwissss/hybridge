@@ -110,7 +110,7 @@ fn another_member_who_links_the_old_player_gets_the_join_roles() {
     core.handle(confirmed(&first), now);
     let jobs = [only(role_jobs(core.handle(links("8", "Steve"), now)))];
     assert!(
-        matches!(&jobs[0], Action::SyncRoles { member, .. } if *member == role(8)),
+        matches!(&jobs[0], Action::SyncRoles(MemberSync { member, .. }) if *member == role(8)),
         "{jobs:?}"
     );
     assert!(added(&jobs, EVENTS) && added(&jobs, JOIN), "{jobs:?}");
@@ -312,9 +312,7 @@ fn a_crash_while_a_link_ends_leaves_no_given_join_role_of_the_old_player() {
             let mut jobs = role_jobs(read_members(&mut core, now));
             jobs.extend(role_jobs(core.handle(last_name(), now)));
             jobs.extend(role_jobs(core.handle(links("8", "Steve"), now)));
-            jobs.retain(
-                |job| matches!(job, Action::SyncRoles { member, .. } if *member == role(8)),
-            );
+            jobs.retain(|job| matches!(job, Action::SyncRoles(sync) if sync.member == role(8)));
             for id in JOIN_ROLES {
                 assert!(added(&jobs, id), "{id} {:?} cut {cut}: {jobs:?}", ends());
             }

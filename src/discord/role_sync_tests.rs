@@ -1,7 +1,10 @@
 use std::num::NonZeroU64;
 
+use twilight_model::oauth::ApplicationFlags;
+
+use super::linked_members::{LinkedMember, LinkedMembers, before_read};
 use super::role_sync::{Changes, RoleJob, changes, role_answer, role_failure};
-use crate::bridge::{Event, NicknameResult, RoleResult, SyncOutcome};
+use crate::bridge::{Event, MemberSync, NicknameResult, RoleResult, SyncOutcome};
 
 fn ids(values: &[u64]) -> Vec<NonZeroU64> {
     values
@@ -159,7 +162,7 @@ fn a_role_sync_answers_for_each_role() {
 fn a_lost_role_sync_answers_failed_for_every_role() {
     let [verified, plain] = [31, 34].map(|id| ids(&[id])[0]);
     let lost = |nickname| {
-        RoleJob::Sync {
+        RoleJob::Sync(MemberSync {
             server: None,
             member: ids(&[7])[0],
             add: vec![verified],
@@ -168,10 +171,11 @@ fn a_lost_role_sync_answers_failed_for_every_role() {
             roles_keeping_name: vec![],
             in_run: false,
             reason: String::new(),
-        }
+        })
         .failed()
     };
     let answer = |nickname| Event::MemberSynced {
+        server: None,
         member: ids(&[7])[0],
         in_run: false,
         outcome: SyncOutcome::Answered {
@@ -182,4 +186,90 @@ fn a_lost_role_sync_answers_failed_for_every_role() {
     };
     assert_eq!(lost(Some("Steve".into())), answer(NicknameResult::Failed));
     assert_eq!(lost(None), answer(NicknameResult::Done));
+}
+
+// A sync that gives 31, takes 34, and sets the nickname Steve, unless the member has 40.
+fn steve_sync(server: u64) -> MemberSync {
+    MemberSync {
+        server: NonZeroU64::new(server),
+        member: ids(&[7])[0],
+        add: ids(&[31]),
+        remove: ids(&[34]),
+        nickname: Some("Steve".into()),
+        roles_keeping_name: ids(&[40]),
+        in_run: false,
+        reason: String::new(),
+    }
+}
+
+// The read of server 800 that found member 7 with these roles and this nickname.
+fn read_with(roles: &[u64], nickname: Option<&str>) -> LinkedMembers {
+    let steve = LinkedMember {
+        roles: ids(roles),
+        nickname: nickname.map(Into::into),
+    };
+    LinkedMembers::from_list(ids(&[800])[0], Ok(vec![(ids(&[7])[0], steve)]))
+}
+
+fn as_wanted(nickname: NicknameResult) -> SyncOutcome {
+    SyncOutcome::Answered {
+        given: vec![(ids(&[31])[0], RoleResult::Done)],
+        taken: vec![(ids(&[34])[0], RoleResult::Done)],
+        nickname,
+    }
+}
+
+#[test]
+fn a_listed_member_in_sync_needs_no_request_and_any_other_a_read() {
+    let done = Some(as_wanted(NicknameResult::Done));
+    let kept = Some(as_wanted(NicknameResult::Kept));
+    let cases = [
+        ("in sync", &[31, 35][..], Some("Steve"), done),
+        ("a role that keeps the name", &[31, 40], None, kept),
+        ("a missing role", &[35], Some("Steve"), None),
+        ("a role to take", &[31, 34], Some("Steve"), None),
+        ("another nickname", &[31], None, None),
+    ];
+    for (case, roles, nickname, expected) in cases {
+        let answer = read_with(roles, nickname).answer(&steve_sync(800));
+        assert_eq!(answer, expected, "{case}");
+    }
+
+    let mut other = steve_sync(800);
+    other.member = ids(&[8])[0];
+    assert_eq!(read_with(&[31], Some("Steve")).answer(&other), None);
+}
+
+#[test]
+fn an_entry_serves_one_role_sync() {
+    let mut read = read_with(&[31], Some("Steve"));
+    assert!(read.answer(&steve_sync(800)).is_some());
+    assert_eq!(read.answer(&steve_sync(800)), None);
+}
+
+#[test]
+fn an_entry_answers_no_role_sync_on_another_server() {
+    let mut read = read_with(&[31], Some("Steve"));
+    assert_eq!(read.answer(&steve_sync(801)), None);
+}
+
+#[test]
+fn without_the_intent_or_the_list_every_member_needs_a_read() {
+    let intent = ApplicationFlags::GATEWAY_GUILD_MEMBERS_LIMITED;
+    assert!(before_read(Ok(intent)).is_none(), "the list is read");
+    let without = [
+        ("no intent", before_read(Ok(ApplicationFlags::empty()))),
+        ("unreadable flags", before_read(Err("no answer".into()))),
+        (
+            "a failed list",
+            Some(LinkedMembers::from_list(
+                ids(&[800])[0],
+                Err("no answer".into()),
+            )),
+        ),
+    ];
+    for (case, read) in without {
+        let mut read = read.unwrap_or_else(|| panic!("{case} rules out the list"));
+        assert_eq!(read.answer(&steve_sync(800)), None, "{case}");
+    }
 }

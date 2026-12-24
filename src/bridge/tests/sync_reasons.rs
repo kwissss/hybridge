@@ -7,7 +7,7 @@ fn reasons(actions: &[Action]) -> Vec<&str> {
     actions
         .iter()
         .filter_map(|action| match action {
-            Action::SyncRoles { reason, .. } => Some(reason.as_str()),
+            Action::SyncRoles(MemberSync { reason, .. }) => Some(reason.as_str()),
             _ => None,
         })
         .collect()

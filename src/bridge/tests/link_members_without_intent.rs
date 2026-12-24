@@ -23,7 +23,13 @@ fn searches(actions: &[Action]) -> Vec<String> {
 }
 
 fn no_intent(core: &mut Core, now: Instant) -> Vec<String> {
-    searches(&core.handle(Event::ServerMembers(ServerMemberRead::NoIntent), now))
+    searches(&core.handle(
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::NoIntent,
+        },
+        now,
+    ))
 }
 
 fn failed(username: &str) -> Event {
@@ -195,7 +201,10 @@ fn with_the_intent_no_search_goes_out() {
     let (mut core, now) = guild_core(&guild);
     admin_opens(&mut core, now);
     core.handle(
-        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::Members(guild.server.clone()),
+        },
         now,
     );
     let profile = named(Some("lantern.moth"));
@@ -312,6 +321,67 @@ fn auto_link_and_the_page_share_one_search() {
     );
 }
 
+// Auto-link searches for Lanternmoth's account, and then an admin opens the page and Quill's
+// profile is read. Returns the searches after that read.
+fn opened_during_an_auto_link_search() -> (Core, Instant, Vec<String>) {
+    let (mut core, now) = connected_core_with((
+        settings().with_auto_link(true),
+        Kept {
+            player_names: directory_knows(&["Lanternmoth", "Quill"]),
+            bridge_server: Some(SERVER),
+            ..Kept::default()
+        },
+    ));
+    core.handle(Event::Connected(Side::Discord), now);
+    core.handle(account_login("TIDEWATERRRRRRRR"), now);
+    let guild = super::link_members::guild_list(&["Lanternmoth", "Quill"]);
+    super::members_page::feed(&mut core, guild, now);
+    let own = profile_read(&mut core, "Lanternmoth", "lantern.moth", now);
+    assert_eq!(searches(&own), ["lantern.moth"]);
+    admin_opens(&mut core, now);
+    assert_eq!(no_intent(&mut core, now), [""; 0]);
+    let next = profile_read(&mut core, "Quill", "quillwrites", now);
+    (core, now, searches(&next))
+}
+
+fn profile_read(core: &mut Core, player: &str, account: &str, now: Instant) -> Vec<Action> {
+    let read = fetched(Fetch::Player(uuid_for(player)), &named(Some(account)));
+    core.handle(read, now)
+}
+
+#[test]
+fn the_page_keeps_an_answer_that_only_auto_link_asked_for() {
+    let (mut core, now, beside) = opened_during_an_auto_link_search();
+    assert_eq!(beside, ["quillwrites"]);
+    let answered = core.handle(found("lantern.moth", None), now);
+    assert_eq!(searches(&answered), [""; 0]);
+    let page = list(&mut core, now);
+    assert!(page.contains("accounts… 1 of 2"), "{page}");
+    // Auto-link now checks Quill, and waits for the search of the page.
+    let shared = profile_read(&mut core, "Quill", "quillwrites", now);
+    assert_eq!(searches(&shared), [""; 0]);
+    let linked = core.handle(found("quillwrites", Some(102)), now);
+    assert!(
+        linked.contains(&Action::Save(Part::Links(vec![link(102, "Quill")]))),
+        "{linked:?}"
+    );
+}
+
+#[test]
+fn a_failed_search_of_auto_link_pauses_the_page_and_not_auto_link() {
+    let (mut core, now, _) = opened_during_an_auto_link_search();
+    core.handle(found("quillwrites", None), now);
+    let after = core.handle(failed("lantern.moth"), now);
+    assert_eq!(searches(&after), [""; 0]);
+    let page = list(&mut core, now);
+    assert!(
+        page.contains("Lanternmoth · Discord didn't answer"),
+        "{page}"
+    );
+    let own = profile_read(&mut core, "Quill", "quillwrites", now);
+    assert_eq!(searches(&own), ["quillwrites"]);
+}
+
 #[test]
 fn an_answer_that_comes_after_the_removal_from_the_server_does_not_count() {
     let (mut core, now, _) = opened(&each_source());
@@ -352,7 +422,13 @@ fn opened_on_another_server(core: &mut Core, now: Instant) -> Vec<Action> {
         on_the_other_server(member_press("open:link_members", &[], &[], true, "t3")),
         now,
     );
-    core.handle(Event::ServerMembers(ServerMemberRead::NoIntent), now)
+    core.handle(
+        Event::ServerMembers {
+            server: Some(OTHER_SERVER),
+            read: ServerMemberRead::NoIntent,
+        },
+        now,
+    )
 }
 
 fn find_on_the_other_server(username: &str) -> Action {

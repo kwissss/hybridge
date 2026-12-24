@@ -260,7 +260,7 @@ fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_na
     );
     let actions = core.handle(super::auto_links::mojang("Alex"), now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: None,
             member: super::auto_links::id(8),
             add: vec![member, officer],
@@ -269,7 +269,7 @@ fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_na
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Alex is Officer in the guild".into(),
-        }),
+        })),
         "{actions:?}"
     );
 }

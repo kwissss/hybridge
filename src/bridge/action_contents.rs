@@ -46,10 +46,12 @@ impl Action {
             | Action::PrepareWebhook(_)
             | Action::SetCommands { .. }
             | Action::AddReaction { .. }
+            | Action::RemoveReaction { .. }
             | Action::Save(_)
             | Action::LinkNotice { .. }
             | Action::FindMember { .. }
             | Action::SyncRoles { .. }
+            | Action::ReadLinkedMembers { .. }
             | Action::ReadNicknames { .. }
             | Action::ReadServerMembers { .. }
             | Action::UploadHeadEmoji { .. }
@@ -59,6 +61,7 @@ impl Action {
             | Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
+            | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::PanelRespond { .. }
@@ -88,12 +91,14 @@ impl Action {
             | Action::PrepareWebhook(_)
             | Action::Reply { .. }
             | Action::AddReaction { .. }
+            | Action::RemoveReaction { .. }
             | Action::LinkNotice { .. }
             | Action::DirectMessage { .. }
             | Action::EditMessage { .. }
             | Action::DeleteMessage { .. }
             | Action::FindMember { .. }
             | Action::SyncRoles { .. }
+            | Action::ReadLinkedMembers { .. }
             | Action::ReadNicknames { .. }
             | Action::ReadServerMembers { .. }
             | Action::EditPanel { .. } => true,
@@ -110,6 +115,7 @@ impl Action {
             | Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
+            | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::Respond { .. }

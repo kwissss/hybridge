@@ -107,6 +107,8 @@ const KEPT_EVENT_SPANS: usize = 1024;
 pub struct Traces {
     events: EventSpans,
     sends: EventSpans,
+    // The root span of the full sync that the event at hand started.
+    full_sync: Option<Span>,
 }
 
 impl Traces {
@@ -116,18 +118,22 @@ impl Traces {
         &mut self,
         name: &'static str,
         mut fields: Fields,
-        actions: usize,
+        actions: &[Action],
         cause: SpanContext,
         note: &TraceNote,
         now: Instant,
     ) -> Option<Span> {
-        if actions == 0 && note.ended.is_empty() {
+        self.full_sync = None;
+        if actions.is_empty() && note.ended.is_empty() {
             return None;
         }
         if let Some(kind) = note.received {
             fields.push(("hybridge.minecraft.line.kind", kind.into()));
         }
-        let span = event(name, &fields, actions, cause);
+        let span = event(name, &fields, actions.len(), cause);
+        if note.full_sync {
+            self.full_sync = full_sync(actions, &span);
+        }
         self.events
             .record(now, Arc::new(OnceLock::from(context(&span))));
         for &sent in &note.ended {
@@ -140,7 +146,7 @@ impl Traces {
     }
 
     // An event sends at most one line, so the note's line is the line of a send. Call it inside the
-    // span of the event, which the span of the action goes under.
+    // span of the event, which the span of the action goes under unless it is a job of a full sync.
     pub fn action(
         &mut self,
         action: &Action,
@@ -148,6 +154,11 @@ impl Traces {
         now: Instant,
     ) -> Option<ActionSpan> {
         let mut span = action_span(action)?;
+        if let Some(root) = &self.full_sync
+            && syncs_members(action)
+        {
+            span.root = root.clone();
+        }
         if let (Action::SendInGame(_), Some(sent)) = (action, &note.sent) {
             span.fields
                 .push(("hybridge.minecraft.command", sent.kind.into()));
@@ -155,6 +166,30 @@ impl Traces {
         }
         Some(span)
     }
+}
+
+// A full sync outlives its event by far, so it has a trace of its own. Role jobs that wait in the
+// core go out with later events, and stay under those.
+fn full_sync(actions: &[Action], event: &Span) -> Option<Span> {
+    let jobs = (actions.iter())
+        .filter(|action| syncs_members(action))
+        .count();
+    (jobs > 0).then(|| {
+        let span = info_span!(
+            parent: None,
+            "sync_all_links",
+            hybridge.actions = jobs as i64,
+        );
+        span.add_link(context(event));
+        span
+    })
+}
+
+fn syncs_members(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::SyncRoles(_) | Action::ReadLinkedMembers { .. }
+    )
 }
 
 // The context of a span that may start later, on another thread.
@@ -187,10 +222,10 @@ fn context(span: &Span) -> SpanContext {
     span.context().span().span_context().clone()
 }
 
-// The span of an action before it starts. It holds the span of the event, which so stays open while
-// the action waits in a queue.
+// The span of an action before it starts. It holds the root span above it, the event's or that of a
+// full sync, which so stays open while the action waits in a queue.
 pub struct ActionSpan {
-    event: Span,
+    root: Span,
     name: &'static str,
     fields: Fields,
     messages: Option<u32>,
@@ -198,9 +233,13 @@ pub struct ActionSpan {
 }
 
 impl ActionSpan {
+    pub fn root(&self) -> &Span {
+        &self.root
+    }
+
     pub fn start(self) -> Span {
         let span = info_span!(
-            parent: &self.event,
+            parent: &self.root,
             "action",
             otel.name = self.name,
             hybridge.discord.channel.id = Empty,
@@ -224,6 +263,7 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
         Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
+            | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::SetReadiness(_)
@@ -257,7 +297,7 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
         _ => {}
     }
     Some(ActionSpan {
-        event: Span::current(),
+        root: Span::current(),
         name: action_name(action),
         fields,
         messages,

@@ -83,6 +83,7 @@ fn a_sync_that_finds_the_member_off_the_server_lets_the_next_one_give_the_join_r
     let first = role_jobs(core.handle(line(demoted), now));
     assert!(!added(&first, EVENTS), "{first:?}");
     let gone = Event::MemberSynced {
+        server: Some(SERVER),
         member: role(7),
         in_run: false,
         outcome: SyncOutcome::NotOnServer,

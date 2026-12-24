@@ -46,7 +46,7 @@ impl Instruments {
                 .build(),
             lost: meter
                 .u64_counter("hybridge.messages.lost")
-                .with_description("Discord messages that did not reach the game")
+                .with_description("Discord messages for the game that the bridge gave up on")
                 .build(),
             dropped: meter
                 .u64_counter("hybridge.queue.dropped")
@@ -198,8 +198,8 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::MemberFound { .. } => "member_found",
         Event::MemberSynced { .. } => "member_synced",
         Event::RoleJobDone => "role_job_done",
-        Event::Nicknames(_) => "nicknames",
-        Event::ServerMembers(_) => "server_members",
+        Event::Nicknames { .. } => "nicknames",
+        Event::ServerMembers { .. } => "server_members",
         Event::Posted { .. } => "posted",
         Event::CommandsFailed { .. } => "commands_failed",
         Event::WebhookRefused(_) => "webhook_refused",
@@ -223,12 +223,14 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::SetCommands { .. } => "set_commands",
         Action::Reply { .. } => "reply",
         Action::AddReaction { .. } => "add_reaction",
+        Action::RemoveReaction { .. } => "remove_reaction",
         Action::Alert { .. } => "alert",
         Action::Audit { .. } => "audit",
         Action::Save(part) => part.name(),
         Action::LinkNotice { .. } => "link_notice",
         Action::FindMember { .. } => "find_member",
         Action::SyncRoles { .. } => "sync_roles",
+        Action::ReadLinkedMembers { .. } => "read_linked_members",
         Action::ReadNicknames { .. } => "read_nicknames",
         Action::ReadServerMembers { .. } => "read_server_members",
         Action::Post { .. } => "post",
@@ -241,6 +243,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::SetAccountState(_) => "set_account_state",
         Action::RelayedToGame(_) => "relayed_to_game",
         Action::MessageLost(_) => "message_lost",
+        Action::AnsweredLate { .. } => "answered_late",
         Action::LogUnhandled { .. } => "log_unhandled",
         Action::LogCutList(_) => "log_cut_list",
         Action::Respond { .. } => "respond",

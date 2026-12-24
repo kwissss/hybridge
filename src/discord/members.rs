@@ -3,6 +3,8 @@ use std::sync::Arc;
 
 use twilight_http::{Client, Response};
 use twilight_model::guild::Member;
+use twilight_model::id::Id;
+use twilight_model::id::marker::GuildMarker;
 use twilight_model::oauth::{Application, ApplicationFlags};
 
 use super::avatar;
@@ -69,28 +71,34 @@ impl MemberFinder {
         }
     }
 
-    // Discord lists the members by ID, a page at a time, and only for a bot with the Server
-    // Members intent.
     async fn list(&self, server: Option<NonZeroU64>) -> Result<Vec<ServerMember>, CallError> {
-        let server = known_server(server)?;
-        let mut found = Vec::new();
-        let mut after = None;
-        loop {
-            let mut request = self.client.guild_members(server).limit(PAGE);
-            if let Some(after) = after {
-                request = request.after(after);
-            }
-            let page = send(&self.client, request).await?.models().await?;
-            let full = page.len() == usize::from(PAGE);
-            after = page.last().map(|member| member.user.id);
-            found.extend(
-                page.into_iter()
-                    .filter(|member| !member.user.bot)
-                    .map(server_member),
-            );
-            if !full {
-                return Ok(found);
-            }
+        list_members(&self.client, known_server(server)?, |member| {
+            (!member.user.bot).then(|| server_member(member))
+        })
+        .await
+    }
+}
+
+// What `keep` makes of each member of the server. Discord lists the members by ID, a page at a
+// time, and only for a bot with the Server Members intent.
+pub(super) async fn list_members<T>(
+    client: &Client,
+    server: Id<GuildMarker>,
+    keep: impl Fn(Member) -> Option<T>,
+) -> Result<Vec<T>, CallError> {
+    let mut found = Vec::new();
+    let mut after = None;
+    loop {
+        let mut request = client.guild_members(server).limit(PAGE);
+        if let Some(after) = after {
+            request = request.after(after);
+        }
+        let page = send(client, request).await?.models().await?;
+        let full = page.len() == usize::from(PAGE);
+        after = page.last().map(|member| member.user.id);
+        found.extend(page.into_iter().filter_map(&keep));
+        if !full {
+            return Ok(found);
         }
     }
 }

@@ -2,11 +2,10 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
-use super::member_searches::MemberSearches;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::setting::{KEYS, Key};
-use super::{Action, Core, Part};
+use super::{Action, Core, Event, Part};
 use crate::config::Source;
 
 const MOVE_QUESTION: &str = "Move the bridge to another server?\n\
@@ -69,6 +68,46 @@ impl Core {
         Some(actions)
     }
 
+    // Whether this answer is about the members of a server that is not the bridge's. The bridge
+    // has no server after a move until the next /config, and after the deletion of the guild
+    // channel that named it.
+    pub(super) fn answers_for_old_server(&self, event: &Event) -> bool {
+        match event {
+            // A move forgets the searches, so an answer that a feature still waits for while the
+            // bridge has no server is no answer from before the move.
+            Event::MemberFound { server, .. } => {
+                server.is_some_and(|server| self.is_other_server(server))
+            }
+            Event::Nicknames { server, .. }
+            | Event::ServerMembers { server, .. }
+            | Event::MemberSynced { server, .. } => {
+                server.is_some() && *server != self.bridge_server()
+            }
+            _ => false,
+        }
+    }
+
+    // A role sync on the old server changes no record, but its job is done.
+    pub(super) fn old_server_answered(&mut self, event: Event) -> Vec<Action> {
+        let Event::MemberSynced {
+            member,
+            in_run,
+            outcome,
+            ..
+        } = event
+        else {
+            return vec![];
+        };
+        // Otherwise the queue takes the member's next answer for this one.
+        self.role_queue.answered(member);
+        // A move ends the run, so a run that is there while the bridge has no server waits for
+        // this answer.
+        if in_run && self.bridge_server().is_none() {
+            return self.member_synced(member, &outcome);
+        }
+        vec![]
+    }
+
     // The channels and roles of the old server mean nothing on the next one, so the next
     // /config starts them over. A variable's setting stays, and only its stored value goes.
     pub(super) fn forget_server(&mut self, on_server: bool, now: Instant) -> Vec<Action> {
@@ -85,8 +124,7 @@ impl Core {
         actions.extend(self.recommended_reset(&keys));
         actions.extend(self.permissions.forget().map(Action::Save));
         actions.extend(self.forget_server_roles());
-        self.member_searches = MemberSearches::default();
-        self.auto_links.forget_search();
+        self.forget_member_searches();
         actions.extend(self.forget_sign_up(on_server, now));
         actions.extend(self.close_all_panels());
         actions

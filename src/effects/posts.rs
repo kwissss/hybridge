@@ -5,23 +5,31 @@ use tokio::sync::mpsc::error::TrySendError;
 use tracing::Instrument;
 
 use super::Effects;
-use super::queue::Ahead;
-use crate::bridge::{Card, RelayedLines};
-use crate::discord::post::Poster;
+use super::queue::{Ahead, Owed};
+use crate::bridge::{
+    Card, ChatPost, Event, MessageRef, Post, PostTag, Relayed, RelayedLines, Side,
+};
+use crate::discord::post::{Poster, Sent};
 use crate::heads::Head;
-use crate::instruments::Queue;
-use crate::telemetry::{self, Traced};
+use crate::instruments::{Instruments, Queue};
+use crate::telemetry::{self, Traced, start_action_span};
 
 impl Effects {
     // Discord needs an interaction reply within 3 seconds, so the core loop never waits for
     // room in the post queue. On a stop, the stop's own posts go out ahead of the queue, each on a
-    // task of its own, so a panic ends only its post and the rest of the stop goes on.
-    pub(super) async fn queue(&self, job: impl Future<Output = ()> + Send + 'static) {
+    // task of its own, so a panic ends only its post and the rest of the stop goes on. `start` also
+    // does what comes before the job's turn, such as the download of a head, because on a stop that
+    // goes under the action's span too.
+    pub(super) async fn queue<F>(&self, start: impl FnOnce() -> F)
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
         if self.stopping {
-            let _ = tokio::spawn(job.in_current_span()).await;
+            let post = async { tokio::spawn(start().in_current_span()).await };
+            let _ = post.instrument(start_action_span()).await;
             return;
         }
-        let job = Traced::current(job).run(Queue::Posts);
+        let job = Traced::current(start()).run(Queue::Posts);
         if let Err(TrySendError::Full(_)) = self.posts.try_send(Box::pin(job)) {
             telemetry::warn_failed!("the queue of Discord posts is full", "a post is lost");
             self.instruments.dropped(Queue::Posts);
@@ -32,13 +40,77 @@ impl Effects {
     where
         F: Future<Output = ()> + Send + 'static,
     {
-        self.queue(job(self.poster.clone())).await
+        self.queue(|| job(self.poster.clone())).await
     }
 
     pub(super) async fn post_card(&self, channel: NonZeroU64, card: Card) {
+        self.post(|poster| self.card_job(poster, channel, card))
+            .await;
+    }
+
+    // A card that also goes into the log, and only there without a channel.
+    pub(super) async fn logged_card(
+        &self,
+        channel: Option<NonZeroU64>,
+        card: Card,
+        log: impl FnOnce(&str),
+    ) {
+        let text = card.sections.join("\n");
+        let Some(channel) = channel else {
+            return start_action_span().in_scope(|| log(&text));
+        };
+        self.post(|poster| {
+            log(&text);
+            self.card_job(poster, channel, card)
+        })
+        .await;
+    }
+
+    fn card_job(
+        &self,
+        poster: Arc<Poster>,
+        channel: NonZeroU64,
+        card: Card,
+    ) -> impl Future<Output = ()> + Send + use<> {
         let head = self.head(Some(&card));
-        self.post(|poster| async move {
+        async move {
             poster.post_card(channel, &card, head.await).await;
+        }
+    }
+
+    // The owner of a lost post acts as on a failed one.
+    pub(super) async fn tagged_post(&self, tag: PostTag, post: Post) {
+        let owed = Owed::new(self.priority.clone(), Event::Posted { tag, message: None });
+        let instruments = self.instruments.clone();
+        self.post(|poster| {
+            let head = self.head(match &post {
+                Post::Chat(chat) => card_of(&chat.lines),
+                Post::Card { card, .. } | Post::Dm { card, .. } => Some(card),
+            });
+            async move {
+                let head = head.await;
+                let message = match post {
+                    Post::Chat(ChatPost {
+                        channel,
+                        lines,
+                        relayed,
+                    }) => match poster.post_lines(channel, &lines, head).await {
+                        Sent::Posted(message) => {
+                            count_relayed(&instruments, relayed);
+                            Some(MessageRef { channel, message })
+                        }
+                        Sent::Refused => return owed.pay(Some(Event::WebhookRefused(tag))),
+                        Sent::Full => return owed.pay(Some(Event::WebhooksFull(tag))),
+                        Sent::Failed => None,
+                    },
+                    Post::Card { channel, card } => poster
+                        .post_card(channel, &card, head)
+                        .await
+                        .map(|message| MessageRef { channel, message }),
+                    Post::Dm { member, card } => poster.direct_message(member, &card, head).await,
+                };
+                owed.pay(Some(Event::Posted { tag, message }));
+            }
         })
         .await;
     }
@@ -59,5 +131,11 @@ pub(super) fn card_of(lines: &RelayedLines) -> Option<&Card> {
     match lines {
         RelayedLines::Card(card) => Some(card),
         _ => None,
+    }
+}
+
+pub(super) fn count_relayed(instruments: &Instruments, relayed: Vec<Relayed>) {
+    for Relayed { chat, messages } in relayed {
+        instruments.relayed(Side::Discord, chat, messages);
     }
 }

@@ -180,12 +180,12 @@ impl World {
                 Action::Alert { card, .. } | Action::Audit { card, .. } => {
                     self.named(&card.sections.join("\n"))
                 }
-                Action::SyncRoles {
+                Action::SyncRoles(MemberSync {
                     member,
                     add,
                     remove,
                     ..
-                } => {
+                }) => {
                     let asks = |id: &NonZeroU64| self.refused.contains(&(member.get(), id.get()));
                     if add.iter().chain(remove).any(asks) {
                         self.problem = Some(format!("a refused role goes again: {action:?}"));
@@ -195,6 +195,7 @@ impl World {
                     }
                     self.jobs.push_back(action);
                 }
+                Action::ReadLinkedMembers { .. } => self.jobs.push_back(action),
                 _ => {}
             }
         }
@@ -248,22 +249,29 @@ impl World {
     }
 
     pub(super) fn answer(&mut self, failed: u8, refused: u8) {
-        let Some(job) = self.jobs.pop_front() else {
-            return;
+        // A read of the linked members changes nothing on Discord, and only frees its place.
+        let job = loop {
+            match self.jobs.pop_front() {
+                Some(Action::ReadLinkedMembers { .. }) => self.handle(Event::RoleJobDone),
+                Some(job) => break job,
+                None => return,
+            }
         };
-        let Action::SyncRoles {
+        let Action::SyncRoles(MemberSync {
+            server,
             member,
             add,
             remove,
             in_run,
             ..
-        } = &job
+        }) = &job
         else {
             panic!("not a role sync: {job:?}");
         };
         let of = member.get();
         if self.off_server.contains(&of) {
             self.handle(Event::MemberSynced {
+                server: *server,
                 member: *member,
                 in_run: *in_run,
                 outcome: SyncOutcome::NotOnServer,
@@ -402,7 +410,7 @@ impl World {
     pub(super) fn restart(&mut self) {
         let unanswered: BTreeSet<(u64, u64)> = (self.jobs.drain(..))
             .flat_map(|job| match job {
-                Action::SyncRoles { member, add, .. } => (add.into_iter())
+                Action::SyncRoles(MemberSync { member, add, .. }) => (add.into_iter())
                     .map(|id| (member.get(), id.get()))
                     .collect(),
                 _ => Vec::new(),

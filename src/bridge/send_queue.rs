@@ -4,11 +4,13 @@ use std::time::{Duration, Instant};
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
 use super::in_game::GameLine;
+use super::late_answers::{LateAnswers, UnansweredLine};
 use super::links;
+use super::lost_messages::Origin;
 use super::runner::Retry;
 use super::{
-    Action, Chat, Core, LinkEncoder, LostMessage, LostReason, Mark, MessageRef, NO_RANK_COLOR,
-    ONLINE_LINE, ReactionEmoji, Rejection, RelayLine, SEND_INTERVAL, SentLine,
+    Action, Chat, Core, LinkEncoder, LostReason, Mark, MessageRef, NO_RANK_COLOR, ONLINE_LINE,
+    ReactionEmoji, Rejection, RelayLine, SEND_INTERVAL, SentLine,
 };
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
@@ -29,25 +31,6 @@ enum Sort {
     Probe,
     // A guild command, whose answer the runner reads, or another line, such as `limbo`.
     Other,
-}
-
-// The Discord message that a line is a part of, and the chat that it goes to.
-#[derive(Clone, Copy, PartialEq)]
-struct Origin {
-    message: MessageRef,
-    chat: Chat,
-}
-
-impl Origin {
-    fn lost(self, reason: LostReason, error: ReactionEmoji) -> [Action; 2] {
-        let Origin { message, chat } = self;
-        let lost = LostMessage {
-            message,
-            chat,
-            reason,
-        };
-        [message.react(error), Action::MessageLost(lost)]
-    }
 }
 
 struct Line {
@@ -78,6 +61,7 @@ impl Line {
 // waits for one of them, so that the answer cannot land on the next line.
 struct InFlight {
     line: Line,
+    sent: Instant,
     answer_due: Option<Instant>,
 }
 
@@ -104,6 +88,7 @@ pub(super) struct SendQueue {
     lines: VecDeque<Line>,
     last_send: Option<Instant>,
     in_flight: Option<InFlight>,
+    late_answers: LateAnswers,
     // Each repeated reply gets a new mark, so the next one is no repeat either.
     repeat_marks: u32,
     // The time of the event that the core handles, which names that event.
@@ -244,17 +229,26 @@ impl SendQueue {
 
     // A chat line that Hypixel did not answer in time failed like a rejected one.
     pub(super) fn unanswered(&mut self, now: Instant, error: ReactionEmoji) -> Vec<Action> {
-        let Some(in_flight) = self
+        let Some(InFlight { line, sent, .. }) = self
             .in_flight
             .take_if(|sent| sent.answer_due.is_some_and(|due| now >= due))
         else {
             return Vec::new();
         };
-        self.lose_message(in_flight.line.origin, LostReason::NoAnswer, error)
+        self.late_answers.remember(UnansweredLine {
+            text: line.text,
+            origin: line.origin,
+            last_part: line.last_part,
+            error,
+            sent,
+            given_up: now,
+        });
+        self.lose_message(line.origin, LostReason::NoAnswer, error)
     }
 
     // Hypixel answers no line of a lost connection.
     pub(super) fn connection_lost(&mut self, error: ReactionEmoji) -> Vec<Action> {
+        self.late_answers.clear();
         let Some(in_flight) = self.in_flight.take_if(|sent| sent.answer_due.is_some()) else {
             return Vec::new();
         };
@@ -297,7 +291,11 @@ impl SendQueue {
             new_probe: line.sort == Sort::Probe && !line.retried,
             written: line.written,
         };
-        self.in_flight = Some(InFlight { line, answer_due });
+        self.in_flight = Some(InFlight {
+            line,
+            sent: now,
+            answer_due,
+        });
         Some(sent)
     }
 
@@ -341,13 +339,21 @@ impl SendQueue {
         self.in_flight.take_if(|sent| sent.line.id == id);
     }
 
-    // The bridge account's own line came back from the game. The chat of a relayed message
-    // comes back with its last part only, so the message counts once.
-    pub(super) fn delivered(&mut self) -> Option<Chat> {
-        let line = self.in_flight.take()?.line;
-        (line.origin)
-            .filter(|_| line.last_part)
-            .map(|origin| origin.chat)
+    // The bridge account's own line came back from the game.
+    pub(super) fn delivered(&mut self, chat: Chat, text: &str, now: Instant) -> Vec<Action> {
+        let shown = GameLine::in_chat(chat, text);
+        let of_line_in_flight =
+            (self.in_flight.as_ref()).is_some_and(|sent| sent.line.text.sent() == shown);
+        if !of_line_in_flight && let Some(actions) = self.late_answers.answered(&shown, now) {
+            return actions;
+        }
+        // Hypixel can change a text, so a line that matches none is the answer to the line in
+        // flight.
+        let Some(InFlight { line, .. }) = self.in_flight.take() else {
+            return Vec::new();
+        };
+        let relayed = (line.origin).and_then(|origin| origin.relayed(line.last_part));
+        relayed.into_iter().collect()
     }
 
     // The rest of a rejected message is dropped, and a repeated reply goes again once.

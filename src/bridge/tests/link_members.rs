@@ -106,7 +106,10 @@ pub(super) fn page_core(guild: &Guild) -> (Core, Instant) {
     let (mut core, now) = guild_core(guild);
     let opened = admin_opens(&mut core, now);
     core.handle(
-        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::Members(guild.server.clone()),
+        },
         now,
     );
     answer_profiles(&mut core, opened, guild, now);
@@ -276,7 +279,13 @@ fn the_page_says_how_far_the_profile_reads_got_and_when_the_intent_is_missing() 
         shown.contains("-# Reading Hypixel profiles… 0 of 5"),
         "{shown}"
     );
-    core.handle(Event::ServerMembers(ServerMemberRead::NoIntent), now);
+    core.handle(
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::NoIntent,
+        },
+        now,
+    );
     let first = uuid_for("Fern_Glade");
     core.handle(fetched(Fetch::Player(first), &named(None)), now);
     let shown = text(panel_of(&press(&mut core, "list", &[], now)));
@@ -302,7 +311,13 @@ fn the_page_is_yellow_only_while_the_bot_lacks_the_server_members_intent() {
     for (read, color) in reads {
         let (mut core, now) = guild_core(&each_source());
         admin_opens(&mut core, now);
-        core.handle(Event::ServerMembers(read.clone()), now);
+        core.handle(
+            Event::ServerMembers {
+                server: Some(SERVER),
+                read: read.clone(),
+            },
+            now,
+        );
         assert_eq!(
             shown(&mut core, "list", &[], now).color,
             color,
@@ -338,7 +353,7 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
                 link(109, "OldFern"),
                 link(101, "Lanternmoth")
             ])),
-            Action::SyncRoles {
+            Action::SyncRoles(MemberSync {
                 server: Some(SERVER),
                 member: id(101),
                 add: vec![id(VERIFIED)],
@@ -347,7 +362,7 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
                 roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Lanternmoth is Member in the guild".into(),
-            },
+            }),
         ]
     );
     let summary = panel_of(&actions);
@@ -383,7 +398,10 @@ fn a_page_opened_before_the_member_list_waits_for_it_and_then_reads_the_profiles
     assert!(opened.contains(READING_LIST), "{opened}");
     assert!(!opened.contains("is linked"), "{opened}");
     core.handle(
-        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::Members(guild.server.clone()),
+        },
         now,
     );
     let listed = feed(&mut core, guild_list(guild.players), now);
@@ -404,7 +422,10 @@ fn names_that_come_after_the_page_opened_get_their_profiles_read() {
     let (mut core, now) = unlisted_core(&guild, &["OldFern"]);
     admin_opens(&mut core, now);
     core.handle(
-        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::Members(guild.server.clone()),
+        },
         now,
     );
     feed(&mut core, guild_list(guild.players), now);
@@ -431,7 +452,10 @@ fn a_player_who_joins_while_the_page_is_open_gets_their_profile_read() {
     feed(&mut core, guild_list(guild.players), now);
     let opened = admin_opens(&mut core, now);
     core.handle(
-        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::Members(guild.server.clone()),
+        },
         now,
     );
     answer_profiles(&mut core, opened, &guild, now);

@@ -260,7 +260,7 @@ fn a_refused_join_role_goes_again_only_after_the_bots_role_moves() {
     core.handle(bot_role_at(20, &POSITIONS), now);
     let gives = |jobs: &[Action]| {
         (jobs.iter())
-            .any(|job| matches!(job, Action::SyncRoles { add, .. } if add.contains(&role(JOIN))))
+            .any(|job| matches!(job, Action::SyncRoles(sync) if sync.add.contains(&role(JOIN))))
     };
     let listed = role_jobs(read_members(&mut core, now));
     assert!(gives(&listed), "{listed:?}");

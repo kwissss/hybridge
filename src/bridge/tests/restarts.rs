@@ -132,7 +132,7 @@ fn removals_before_a_restart(folder: &Folder) -> (Settings, Kept) {
 }
 
 fn alex_unsynced() -> Action {
-    Action::SyncRoles {
+    Action::SyncRoles(MemberSync {
         server: Some(SERVER),
         member: NonZeroU64::new(8).unwrap(),
         add: Vec::new(),
@@ -141,11 +141,11 @@ fn alex_unsynced() -> Action {
         roles_keeping_name: Vec::new(),
         in_run: false,
         reason: "Unlinked from Alex".into(),
-    }
+    })
 }
 
 fn steve_without_verified() -> Action {
-    Action::SyncRoles {
+    Action::SyncRoles(MemberSync {
         server: Some(SERVER),
         member: NonZeroU64::new(7).unwrap(),
         add: Vec::new(),
@@ -154,7 +154,7 @@ fn steve_without_verified() -> Action {
         roles_keeping_name: Vec::new(),
         in_run: true,
         reason: "Linked to Steve in Minecraft".into(),
-    }
+    })
 }
 
 fn role_syncs(actions: Vec<Action>) -> Vec<Action> {

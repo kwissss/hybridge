@@ -2,8 +2,8 @@ use std::num::NonZeroU64;
 
 use super::RoleRecords;
 use crate::bridge::disabled::Feature;
-use crate::bridge::role_queue::Pending;
-use crate::bridge::{Action, Core, Link, Part, PlayerUuid, sync_reasons};
+use crate::bridge::member_sync::Pending;
+use crate::bridge::{Action, Core, Link, MemberSync, Part, PlayerUuid, sync_reasons};
 
 impl RoleRecords {
     // Whether one of the roles did not leave the member before. The others keep their reason.
@@ -222,7 +222,7 @@ impl Core {
     // bot has it, a linked member syncs again, which takes the managed roles, so only the other
     // roles wait, such as the join roles of a member who left the guild.
     pub(in crate::bridge) fn keep_removals(&mut self, job: &Action) -> Option<Action> {
-        let Action::SyncRoles { member, remove, .. } = job else {
+        let Action::SyncRoles(MemberSync { member, remove, .. }) = job else {
             return None;
         };
         if self.can_run(Feature::RoleSync) {

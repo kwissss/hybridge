@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 
 use super::RoleRecords;
 use crate::bridge::member_list::Membership;
-use crate::bridge::role_queue::Pending;
+use crate::bridge::member_sync::Pending;
 use crate::bridge::{Action, Core, Link, Part, PlayerUuid};
 
 // Which join roles a sync gives, which ones count as given, and when they leave.

@@ -1,3 +1,4 @@
+use super::full_syncs::read_of;
 use super::*;
 
 pub(super) const VERIFIED: u64 = 31;
@@ -30,7 +31,7 @@ pub(super) fn synced_settings() -> (Settings, Kept) {
 }
 
 pub(super) fn sync(add: &[u64], remove: &[u64], reason: &str) -> Action {
-    Action::SyncRoles {
+    Action::SyncRoles(MemberSync {
         server: Some(SERVER),
         member: role(7),
         add: add.iter().map(|&id| role(id)).collect(),
@@ -39,7 +40,7 @@ pub(super) fn sync(add: &[u64], remove: &[u64], reason: &str) -> Action {
         roles_keeping_name: Vec::new(),
         in_run: false,
         reason: reason.into(),
-    }
+    })
 }
 
 pub(super) fn account_lookup() -> Action {
@@ -47,7 +48,7 @@ pub(super) fn account_lookup() -> Action {
 }
 
 // The format of the captured /g members output, with Steve added as an officer.
-const MEMBERS: [&str; 11] = [
+pub(super) const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
     "Guild Name: Quiet Harbor Lanterns",
     "",
@@ -73,6 +74,7 @@ fn core_with_member_list() -> (Core, Instant) {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
+            read_of(&[7]),
             sync(
                 &[VERIFIED, MEMBER, OFFICER],
                 &[PLAIN],
@@ -147,7 +149,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
     );
     let actions = core.handle(super::auto_links::mojang("Alex"), now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(8),
             add: [VERIFIED, MEMBER, OFFICER].map(role).to_vec(),
@@ -156,7 +158,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Alex is Officer in the guild".into(),
-        }),
+        })),
         "{actions:?}"
     );
 }
@@ -170,7 +172,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     }
     let actions = core.handle(event, now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
@@ -179,7 +181,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
-        }),
+        })),
         "{actions:?}"
     );
     let (mut core, now) = core_with_bot_access(synced_settings());
@@ -205,7 +207,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     );
     let actions = core.handle(super::auto_links::mojang("Alex"), now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(8),
             add: vec![role(VERIFIED)],
@@ -214,7 +216,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Linked to Alex in Minecraft".into(),
-        }),
+        })),
         "{actions:?}"
     );
 }
@@ -383,11 +385,14 @@ fn a_whole_member_list_replaces_the_old_one() {
         .collect();
     assert_eq!(
         without_sends(without_saves(actions)),
-        [sync(
-            &[VERIFIED, MEMBER, PLAIN],
-            &[OFFICER],
-            "Steve is Member in the guild"
-        )]
+        [
+            read_of(&[7]),
+            sync(
+                &[VERIFIED, MEMBER, PLAIN],
+                &[OFFICER],
+                "Steve is Member in the guild"
+            )
+        ]
     );
 }
 
@@ -416,7 +421,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
         now,
     );
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
@@ -425,7 +430,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
-        }),
+        })),
         "{actions:?}"
     );
 }
@@ -468,6 +473,7 @@ fn every_guild_member_role_is_given_in_the_guild_and_taken_on_leaving() {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
+            read_of(&[7]),
             sync(
                 &[VERIFIED, MEMBER, EVENTS, OFFICER],
                 &[PLAIN],
@@ -519,6 +525,7 @@ fn without_manage_roles_no_role_changes_until_the_bot_gets_it() {
     assert_eq!(
         without_sends(without_saves(actions)),
         [
+            read_of(&[7]),
             sync(&[], &[], "Steve is Officer in the guild"),
             Action::SetAccountState(AccountState::Speaking),
             account_lookup(),

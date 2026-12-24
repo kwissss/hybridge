@@ -82,7 +82,7 @@ fn works_as_before(core: &mut Core, now: Instant) {
     assert!(
         matches!(
             syncs.as_slice(),
-            [Action::SyncRoles { add, in_run: true, .. }] if !add.is_empty()
+            [Action::SyncRoles(MemberSync { add, in_run: true, .. })] if !add.is_empty()
         ),
         "{syncs:?}"
     );
@@ -233,7 +233,7 @@ fn no_role_job_leaves_while_the_server_is_left() {
     assert!(
         matches!(
             back.as_slice(),
-            [Action::SyncRoles { member, remove, .. }] if *member == role(7) && !remove.is_empty()
+            [Action::SyncRoles(sync)] if sync.member == role(7) && !sync.remove.is_empty()
         ),
         "{back:?}"
     );
@@ -348,7 +348,7 @@ fn a_member_found_on_the_old_server_gets_no_link_on_the_new_one() {
     );
 }
 
-// 301 linked players, of whom 45 wait in the core for room in the role sync queue.
+// 300 linked players, of whom 45 wait in the core for room in the role sync queue.
 #[test]
 fn waiting_role_jobs_go_nowhere_after_the_removal_and_take_no_place() {
     let (mut core, now) = core_with_many_links(|settings| settings);
@@ -356,7 +356,7 @@ fn waiting_role_jobs_go_nowhere_after_the_removal_and_take_no_place() {
         super::panel::member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
-    assert_eq!(role_jobs(read_members(&mut core, now)).len(), 256);
+    assert_eq!(role_jobs(read_members(&mut core, now)).len(), 255);
     left(&mut core, now);
     assert_eq!(released(&mut core, 256, now), []);
     let back = role_jobs(core.handle(bot_has_role_sync_permissions(), now));

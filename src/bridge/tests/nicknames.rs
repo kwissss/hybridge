@@ -58,7 +58,7 @@ fn name_of(member: u64) -> &'static str {
 
 // The sync of a listed member, which the member list gives.
 fn nickname(member: u64, nickname: Option<&str>) -> Action {
-    Action::SyncRoles {
+    Action::SyncRoles(MemberSync {
         server: Some(SERVER),
         member: id(member),
         add: Vec::new(),
@@ -67,13 +67,13 @@ fn nickname(member: u64, nickname: Option<&str>) -> Action {
         roles_keeping_name: Vec::new(),
         in_run: false,
         reason: format!("{} is Member in the guild", name_of(member)),
-    }
+    })
 }
 
 // A rename on its own, such as one that waited for the bot's access.
 fn renamed(member: u64) -> Action {
     let mut action = nickname(member, Some(name_of(member)));
-    if let Action::SyncRoles { reason, .. } = &mut action {
+    if let Action::SyncRoles(MemberSync { reason, .. }) = &mut action {
         *reason = format!("Linked to {} in Minecraft", name_of(member));
     }
     action
@@ -112,7 +112,7 @@ fn losing_the_exempt_role_sets_the_minecraft_name_at_the_next_sync() {
     let promoted = "[VIP] Steve was promoted from Member to Officer";
     let actions = core.handle(line(promoted), now);
     let mut sync = keeping_name(nickname(STEVE_MEMBER, Some("Steve")), &[EXEMPT]);
-    if let Action::SyncRoles { reason, .. } = &mut sync {
+    if let Action::SyncRoles(MemberSync { reason, .. }) = &mut sync {
         *reason = "Steve is Officer in the guild".into();
     }
     assert!(actions.contains(&sync), "{actions:?}");

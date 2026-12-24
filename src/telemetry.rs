@@ -37,7 +37,7 @@ mod root_end;
 pub(crate) mod test_spans;
 
 pub(crate) use failure::{FULL_ERROR, NOT_THE_JSON, StatusText, failed, log_error, warn_failed};
-pub use queued::{Traced, queue_waited, while_queued};
+pub use queued::{Traced, queue_waited, start_action_span, with_action_span};
 use root_end::RootEnd;
 
 // The bucket boundaries that the OpenTelemetry conventions advise for HTTP durations.

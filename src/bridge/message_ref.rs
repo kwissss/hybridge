@@ -24,4 +24,12 @@ impl MessageRef {
             emoji,
         }
     }
+
+    pub(super) fn take_back(self, emoji: ReactionEmoji) -> Action {
+        Action::RemoveReaction {
+            channel: self.channel,
+            message: self.message,
+            emoji,
+        }
+    }
 }

@@ -18,13 +18,14 @@ pub(super) fn with_join_roles() -> (Settings, Kept) {
 }
 
 pub(super) fn added(jobs: &[Action], id: u64) -> bool {
-    jobs.iter()
-        .any(|job| matches!(job, Action::SyncRoles { add, .. } if add.contains(&role(id))))
+    jobs.iter().any(
+        |job| matches!(job, Action::SyncRoles(MemberSync { add, .. }) if add.contains(&role(id))),
+    )
 }
 
 pub(super) fn removed(jobs: &[Action], id: u64) -> bool {
     jobs.iter()
-        .any(|job| matches!(job, Action::SyncRoles { remove, .. } if remove.contains(&role(id))))
+        .any(|job| matches!(job, Action::SyncRoles(sync) if sync.remove.contains(&role(id))))
 }
 
 // The join roles of each save.
@@ -162,6 +163,7 @@ fn a_member_who_left_the_guild_and_the_server_holds_no_join_role() {
     core.handle(confirmed(&jobs[0]), now);
     core.handle(line(LEFT), now);
     let gone = Event::MemberSynced {
+        server: Some(SERVER),
         member: role(7),
         in_run: false,
         outcome: SyncOutcome::NotOnServer,
