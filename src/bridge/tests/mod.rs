@@ -20,6 +20,7 @@ mod backups;
 mod banned_joins;
 mod banned_messages;
 mod bans;
+mod best_levels;
 mod blank_marks;
 mod boop;
 mod bot_reach;
