@@ -14,7 +14,7 @@ use crate::bridge::{
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
 use crate::discord::post::{Poster, Sent};
-use crate::discord::role_sync::RoleJob;
+use crate::discord::role_sync::{QueuedJob, RoleJob};
 use crate::instruments::{Instruments, Queue, chat_name};
 use crate::minecraft::ToMinecraft;
 use crate::store::StoreJob;
@@ -42,7 +42,7 @@ pub struct Effects {
     pub readiness: Arc<AtomicBool>,
     pub panel_poster: Arc<PanelPoster>,
     pub member_finder: Arc<MemberFinder>,
-    pub role_jobs: mpsc::Sender<Traced<RoleJob>>,
+    pub role_jobs: mpsc::Sender<Traced<QueuedJob>>,
     pub store_jobs: mpsc::Sender<Traced<StoreJob>>,
     pub logout: mpsc::Sender<()>,
     pub start_minecraft: mpsc::Sender<()>,
@@ -356,9 +356,15 @@ impl Effects {
                     answer(finder.read_all(server).await)
                 });
             }
-            Action::SyncRoles(sync) => self.role_job(RoleJob::Sync(sync)),
+            Action::SyncRoles(sync) => {
+                self.role_job(QueuedJob::Answered(RoleJob::Sync(sync)));
+            }
+            Action::ReadLinkedMembers { server, members } => {
+                self.role_job(QueuedJob::ReadLinkedMembers { server, members });
+            }
             Action::ReadNicknames { server, members } => {
-                self.role_job(RoleJob::ReadNicknames { server, members });
+                let read = RoleJob::ReadNicknames { server, members };
+                self.role_job(QueuedJob::Answered(read));
             }
             Action::Audit { channel, card } => {
                 info!(text = card.sections.join("\n"), "audit entry");
@@ -422,13 +428,17 @@ impl Effects {
 
     // The core sends no more role jobs than the queue holds, so a full queue is a bug. The core
     // counts the lost job as done, so the queue gets its place back.
-    fn role_job(&self, job: RoleJob) {
+    fn role_job(&self, job: QueuedJob) {
         let failed = job.failed();
-        if let Err(TrySendError::Full(_)) = self.role_jobs.try_send(Traced::current(job)) {
-            telemetry::warn_failed!("the role sync queue is full", "a role job is lost");
-            self.instruments.dropped(Queue::RoleSync);
-            self.priority.send(failed);
-            self.priority.send(Event::RoleJobDone);
+        if let Err(TrySendError::Full(lost)) = self.role_jobs.try_send(Traced::current(job)) {
+            lost.root().in_scope(|| {
+                telemetry::warn_failed!("the role sync queue is full", "a role job is lost");
+                self.instruments.dropped(Queue::RoleSync);
+                if let Some(failed) = failed {
+                    self.priority.send(failed);
+                }
+                self.priority.send(Event::RoleJobDone);
+            });
         }
     }
 

@@ -195,6 +195,7 @@ impl World {
                     }
                     self.jobs.push_back(action);
                 }
+                Action::ReadLinkedMembers { .. } => self.jobs.push_back(action),
                 _ => {}
             }
         }
@@ -248,8 +249,13 @@ impl World {
     }
 
     pub(super) fn answer(&mut self, failed: u8, refused: u8) {
-        let Some(job) = self.jobs.pop_front() else {
-            return;
+        // A read of the linked members changes nothing on Discord, and only frees its place.
+        let job = loop {
+            match self.jobs.pop_front() {
+                Some(Action::ReadLinkedMembers { .. }) => self.handle(Event::RoleJobDone),
+                Some(job) => break job,
+                None => return,
+            }
         };
         let Action::SyncRoles(MemberSync {
             server,

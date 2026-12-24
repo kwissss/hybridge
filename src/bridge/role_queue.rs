@@ -11,7 +11,7 @@ pub const ROLE_QUEUE: usize = 256;
 
 // The role jobs that wait in the core for room in the role sync queue, oldest first, and the
 // jobs that the queue holds or runs. A member has at most one waiting sync, and at
-// most one read of the nicknames waits, so the jobs that wait stay bounded by the links.
+// most one read of each kind waits, so the jobs that wait stay bounded by the links.
 #[derive(Default)]
 pub(super) struct RoleQueue {
     waiting: VecDeque<Action>,
@@ -86,8 +86,9 @@ impl RoleQueue {
         });
     }
 
-    // A later sync of a member joins the member's waiting sync. A read reads after the role syncs
-    // before it, so a repeated read moves to the end.
+    // A later sync of a member joins the member's waiting sync. A read of the nicknames reads after
+    // the role syncs before it, so a repeated one moves to the end. A read of the linked members
+    // goes ahead of every waiting sync, because the syncs behind it can join those.
     fn wait(&mut self, job: Action) {
         match job {
             Action::SyncRoles(sync) => {
@@ -99,6 +100,11 @@ impl RoleQueue {
                     Some(earlier) => earlier.join(sync),
                     None => self.waiting.push_back(Action::SyncRoles(sync)),
                 }
+            }
+            Action::ReadLinkedMembers { .. } => {
+                self.waiting
+                    .retain(|waiting| !matches!(waiting, Action::ReadLinkedMembers { .. }));
+                self.waiting.push_front(job);
             }
             read => {
                 self.waiting
@@ -116,7 +122,7 @@ impl Core {
     pub(super) fn queue_role_jobs(&mut self, actions: Vec<Action>) -> Vec<Action> {
         // Before the queue, because only an answer of the role worker frees a place there, so a
         // job that takes a place and does not go would hold it until a restart.
-        let actions = self.within_reach(actions);
+        let actions = named_reads(self.within_reach(actions));
         let mut actions = self.role_queue.admit(actions);
         self.role_records.removals_queued();
         actions.extend(self.released_role_jobs());
@@ -145,9 +151,31 @@ impl Core {
     }
 }
 
+// A read of the linked members names the members whose role syncs leave with it. One without such
+// a sync would be a request for nothing.
+fn named_reads(mut actions: Vec<Action>) -> Vec<Action> {
+    let mut synced = Vec::new();
+    for action in &actions {
+        if let Action::SyncRoles(sync) = action
+            && sync.changes_anything()
+            && !synced.contains(&sync.member)
+        {
+            synced.push(sync.member);
+        }
+    }
+    actions.retain_mut(|action| match action {
+        Action::ReadLinkedMembers { members, .. } => {
+            members.clone_from(&synced);
+            !members.is_empty()
+        }
+        _ => true,
+    });
+    actions
+}
+
 fn is_role_job(action: &Action) -> bool {
     matches!(
         action,
-        Action::SyncRoles { .. } | Action::ReadNicknames { .. }
+        Action::SyncRoles { .. } | Action::ReadLinkedMembers { .. } | Action::ReadNicknames { .. }
     )
 }

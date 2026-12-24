@@ -47,6 +47,7 @@ impl Core {
                     card.stamp(self.wall_time(now));
                 }
                 Action::SyncRoles(MemberSync { server, .. })
+                | Action::ReadLinkedMembers { server, .. }
                 | Action::ReadNicknames { server, .. }
                 | Action::ReadServerMembers { server }
                 | Action::FindMember { server, .. } => {

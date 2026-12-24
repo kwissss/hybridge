@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::sync::Arc;
 
 use super::http::{send, status};
+use super::linked_members::LinkedMembers;
 use crate::bridge::{
     Event, MemberSync, NamedMember, NicknameRead, NicknameResult, ROLE_QUEUE, RoleResult,
     SyncOutcome,
@@ -34,9 +35,7 @@ impl RoleSyncer {
         if !sync.changes_anything() {
             return role_answer(add, remove, &[], NicknameResult::Done);
         }
-        let rename =
-            (sync.nickname.as_deref()).map(|nickname| (nickname, &sync.roles_keeping_name[..]));
-        let failed = || SyncOutcome::failed(add, remove, rename.is_some());
+        let failed = || SyncOutcome::failed(add, remove, sync.nickname.is_some());
         let server = match known_server(sync.server) {
             Ok(server) => server,
             Err(err) => {
@@ -58,7 +57,7 @@ impl RoleSyncer {
             }
         };
         let roles: Vec<NonZeroU64> = found.roles.into_iter().map(Id::into_nonzero).collect();
-        let calls = changes(&roles, found.nick.as_deref(), add, remove, rename);
+        let calls = calls(sync, &roles, found.nick.as_deref());
         let mut name_kept = calls.name_kept;
         let mut unchanged = Vec::new();
         for role in calls.add {
@@ -91,7 +90,7 @@ impl RoleSyncer {
                 }
                 telemetry::warn_failed!(err, %role, "cannot take a synced role");
                 // The member still has the role, so it still keeps their name.
-                name_kept |= rename.is_some_and(|(_, keeping)| keeping.contains(&role));
+                name_kept |= sync.nickname.is_some() && sync.roles_keeping_name.contains(&role);
                 unchanged.push((role, role_failure(status(&err))));
             }
         }
@@ -219,6 +218,12 @@ pub struct Changes<'a> {
     pub name_kept: bool,
 }
 
+pub fn calls<'a>(sync: &'a MemberSync, roles: &[NonZeroU64], nick: Option<&str>) -> Changes<'a> {
+    let rename =
+        (sync.nickname.as_deref()).map(|nickname| (nickname, &sync.roles_keeping_name[..]));
+    changes(roles, nick, &sync.add, &sync.remove, rename)
+}
+
 pub fn changes<'a>(
     roles: &[NonZeroU64],
     nick: Option<&str>,
@@ -296,24 +301,70 @@ impl RoleJob {
     }
 }
 
+// A job in the role sync queue. Each one frees its place with Event::RoleJobDone.
+pub enum QueuedJob {
+    // Ahead of the role syncs of these members. The core waits for no answer to it.
+    ReadLinkedMembers {
+        server: Option<NonZeroU64>,
+        members: Vec<NonZeroU64>,
+    },
+    Answered(RoleJob),
+}
+
+impl QueuedJob {
+    // The answer that the core waits for when the job panicked or was lost, if it waits for one.
+    pub fn failed(&self) -> Option<Event> {
+        match self {
+            QueuedJob::ReadLinkedMembers { .. } => None,
+            QueuedJob::Answered(job) => Some(job.failed()),
+        }
+    }
+}
+
 // Role calls run in their own task, one after another, so a full sync of a big guild never
 // holds up chat and commands. After each job, the task asks the core for one more, and the core
-// keeps the rest. Each job runs on a task of its own, so a panic ends only its job.
+// keeps the rest. Each job runs on a task of its own, so a panic ends only its job. What a read
+// of the linked members found goes once the queue is empty, so no later sync uses it.
 // The task ends once the sender is gone and the queue is empty, so a stop can wait for it.
 pub fn spawn(
     client: Arc<Client>,
     priority: Linked<Event>,
-) -> (mpsc::Sender<Traced<RoleJob>>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<Traced<RoleJob>>(ROLE_QUEUE);
-    let syncer = Arc::new(RoleSyncer::new(client));
+) -> (mpsc::Sender<Traced<QueuedJob>>, JoinHandle<()>) {
+    let (jobs, mut queue) = mpsc::channel::<Traced<QueuedJob>>(ROLE_QUEUE);
+    let syncer = Arc::new(RoleSyncer::new(client.clone()));
     let worker = tokio::spawn(async move {
+        let mut linked = LinkedMembers::default();
         while let Some(queued) = queue.recv().await {
             let (job, span) = queued.start(crate::instruments::Queue::RoleSync);
-            let failed = job.failed();
-            let syncer = syncer.clone();
-            let run = async move { run(&syncer, job).await }.instrument(span.clone());
-            let event = tokio::spawn(run).await.unwrap_or(failed);
-            span.in_scope(|| priority.send(event));
+            match job {
+                QueuedJob::ReadLinkedMembers { server, members } => {
+                    let client = client.clone();
+                    let read = async move { LinkedMembers::read(&client, server, &members).await };
+                    linked =
+                        (tokio::spawn(read.instrument(span.clone())).await).unwrap_or_default();
+                }
+                QueuedJob::Answered(job) => {
+                    let known = match &job {
+                        RoleJob::Sync(sync) => {
+                            linked.answer(sync).map(|outcome| synced(sync, outcome))
+                        }
+                        RoleJob::ReadNicknames { .. } => None,
+                    };
+                    let event = match known {
+                        Some(event) => event,
+                        None => {
+                            let failed = job.failed();
+                            let syncer = syncer.clone();
+                            let run = async move { run(&syncer, job).await };
+                            (tokio::spawn(run.instrument(span.clone())).await).unwrap_or(failed)
+                        }
+                    };
+                    span.in_scope(|| priority.send(event));
+                }
+            }
+            if queue.is_empty() {
+                linked = LinkedMembers::default();
+            }
             span.in_scope(|| priority.send(Event::RoleJobDone));
         }
     });

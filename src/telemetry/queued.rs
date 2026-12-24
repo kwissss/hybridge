@@ -40,8 +40,8 @@ pub async fn while_queued(span: ActionSpan, work: impl Future<Output = ()>) {
 }
 
 // A job on a work queue with the span of the action that queued it. The span starts when the
-// worker takes the job, so it lasts as long as the work, and until then it keeps the event's span
-// open.
+// worker takes the job, so it lasts as long as the work, and until then it keeps the root
+// span above it open, which is the event's or that of a full sync.
 pub struct Traced<T> {
     job: T,
     span: Option<ActionSpan>,
@@ -57,6 +57,11 @@ impl<T> Traced<T> {
             span: WAITING.try_with(Cell::take).ok().flatten(),
             entered: Instant::now(),
         }
+    }
+
+    // The root span that the job's own span would go under, for a job that its queue loses.
+    pub fn root(&self) -> Span {
+        (self.span.as_ref()).map_or_else(Span::none, |span| span.root().clone())
     }
 
     // For the worker, at the moment that it takes the job from the queue.

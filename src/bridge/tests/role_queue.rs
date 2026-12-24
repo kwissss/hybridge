@@ -48,12 +48,13 @@ fn member_of(action: &Action) -> u64 {
     }
 }
 
-// 300 linked players outside the guild, with Discord IDs 1001 to 1300, and Steve's link last,
-// so one member list syncs more members than the queue holds.
+// 299 linked players outside the guild, with Discord IDs 1001 to 1299, and Steve's link last,
+// so one member list syncs more members than the queue holds. The read of the members takes a
+// place in it too.
 pub(super) fn core_with_many_links(change: impl FnOnce(Settings) -> Settings) -> (Core, Instant) {
     core_with_bot_access({
         let (settings, kept) = synced_settings();
-        let mut links: Vec<Link> = (1..=300)
+        let mut links: Vec<Link> = (1..=299)
             .map(|n| link(1000 + n, &format!("p{n}")))
             .collect();
         links.push(link(7, "Steve"));
@@ -65,9 +66,9 @@ pub(super) fn core_with_many_links(change: impl FnOnce(Settings) -> Settings) ->
 fn a_full_role_queue_holds_the_rest_in_the_core_and_a_chat_line_still_relays() {
     let (mut core, now) = core_with_many_links(|settings| settings);
     let synced = role_jobs(read_members(&mut core, now));
-    assert_eq!(synced.len(), QUEUE);
+    assert_eq!(synced.len(), QUEUE - 1);
     assert_eq!(member_of(&synced[0]), 1001);
-    assert_eq!(member_of(&synced[QUEUE - 1]), 1256);
+    assert_eq!(member_of(&synced[QUEUE - 2]), 1255);
 
     let relayed = core.handle(line("Guild > [VIP] Steve: hello"), now);
     assert!(
@@ -80,9 +81,9 @@ fn a_full_role_queue_holds_the_rest_in_the_core_and_a_chat_line_still_relays() {
 
     // Each finished job makes room for one more.
     let next = released(&mut core, 1, now);
-    assert_eq!(next.iter().map(member_of).collect::<Vec<_>>(), [1257]);
+    assert_eq!(next.iter().map(member_of).collect::<Vec<_>>(), [1256]);
     let rest: Vec<u64> = released(&mut core, 50, now).iter().map(member_of).collect();
-    let mut expected: Vec<u64> = (1258..=1300).collect();
+    let mut expected: Vec<u64> = (1257..=1299).collect();
     expected.push(7);
     assert_eq!(rest, expected);
 }
@@ -135,7 +136,7 @@ fn a_waiting_sync_keeps_its_latest_reasons_within_512_characters() {
 fn a_member_waits_with_at_most_one_sync() {
     let (mut core, now) =
         core_with_many_links(|settings| settings.with_nickname_exempt_roles(vec![role(EVENTS)]));
-    assert_eq!(role_jobs(read_members(&mut core, now)).len(), QUEUE);
+    assert_eq!(role_jobs(read_members(&mut core, now)).len(), QUEUE - 1);
     for _ in 0..5 {
         for change in [
             "demoted from Officer to Member",
@@ -146,7 +147,7 @@ fn a_member_waits_with_at_most_one_sync() {
         }
     }
     let jobs = released(&mut core, 1000, now);
-    // 301 links with 1 job each, of which 256 went at once.
+    // 300 links with 1 job each, of which 255 went at once.
     assert_eq!(jobs.len(), 45);
     assert_eq!(member_of(&jobs[44]), 7);
 }
@@ -280,7 +281,7 @@ fn a_waiting_removal_of_a_join_role_waits_for_manage_roles() {
 #[test]
 fn a_dropped_waiting_sync_takes_no_place_in_the_queue() {
     let (mut core, now) = core_with_many_links(|settings| settings.with_sync_nicknames(false));
-    assert_eq!(role_jobs(read_members(&mut core, now)).len(), QUEUE);
+    assert_eq!(role_jobs(read_members(&mut core, now)).len(), QUEUE - 1);
     core.handle(manage_roles(false), now);
     assert_eq!(released(&mut core, QUEUE, now), []);
     let run = role_jobs(core.handle(manage_roles(true), now));

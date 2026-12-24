@@ -158,7 +158,7 @@ The other [standard variables](https://opentelemetry.io/docs/specs/otel/configur
 
 If a log collector already reads stdout, set `OTEL_LOGS_EXPORTER=none`. Otherwise, each log line arrives twice.
 
-Each event that makes Hybridge do something, such as a chat line or a slash command, gets a trace with its actions and requests. The exports leave out the login code, and they hold the full text of an error only in an alert. The logs on stdout have both.
+Each event that makes Hybridge do something, such as a chat line or a slash command, gets a trace with its actions and requests. The role sync of all linked members after a member list has a trace of its own, `sync_all_links`. The exports leave out the login code, and they hold the full text of an error only in an alert. The logs on stdout have both.
 
 ## Verify a release
 

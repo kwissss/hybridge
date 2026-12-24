@@ -10,6 +10,8 @@ pub struct TraceNote {
     pub sent: Option<SentLine>,
     // The events that sent the lines of the guild commands in flight that ended in this event.
     pub ended: Vec<Instant>,
+    // The event started a role sync of every linked member, which gets a trace of its own.
+    pub full_sync: bool,
 }
 
 // The line that the event sent to the game.

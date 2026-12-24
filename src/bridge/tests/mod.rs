@@ -46,6 +46,7 @@ mod escaped_outside_text;
 mod expected_cards;
 mod feature_permissions;
 mod finding_members;
+mod full_syncs;
 mod fun;
 mod fun_text;
 mod game_commands;

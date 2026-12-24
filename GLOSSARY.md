@@ -504,6 +504,10 @@ _Avoid_: Verify, for the link itself
 The role sync or nickname sync of many linked members at once, one member at a time. A sync of one member, such as after a new link, is no run.
 _Avoid_: Bulk sync, batch
 
+**Full sync**:
+The role sync of every linked member after each member list. It has no progress and no summary, unlike a sync run.
+_Avoid_: Bulk sync, sync run
+
 **Leaving role**:
 A Discord role that the bridge must still take from a member, kept until Discord confirms that it is gone or a link gives it again. In the code, `WaitingRemovals` holds them.
 _Avoid_: Pending removal
