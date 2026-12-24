@@ -9,7 +9,7 @@ use super::grouped_notices::{GroupLine, Who};
 use super::held_posts::HeadWait;
 use super::invites::SentInvite;
 use super::login_notices::login_text;
-use super::{Action, Card, Core, GREEN, LoginNotices, PostTag, RED, notification};
+use super::{Action, Card, Core, GREEN, LoginNotices, RED, notification};
 
 // The guild notifications that wait for the UUID of their player, one lookup for each line.
 #[derive(Default)]
@@ -33,8 +33,6 @@ pub(super) struct Line {
     welcomed: bool,
     // The card went out before the lookup to keep its place, and waits for it as a held post.
     held: bool,
-    // The login notice of the card, which keeps only the latest.
-    notice: Option<PostTag>,
 }
 
 impl Line {
@@ -72,7 +70,6 @@ impl Core {
             at: self.wall_time(now),
             welcomed: false,
             held: false,
-            notice: None,
         };
         let Some(player) = player else {
             let card = self.notification_card(&line, None, None);
@@ -95,11 +92,9 @@ impl Core {
         let mut actions = self.find_uuid(&player, now);
         let waiting = |line: &Line| line.number == number;
         if self.notifications.finding.find_mut(waiting).is_some() {
-            let (notice, posted) = self.post_notification(kind, held, grouped, now);
-            actions.extend(posted);
+            actions.extend(self.post_notification(kind, held, grouped, now));
             if let Some(line) = self.notifications.finding.find_mut(waiting) {
                 line.held = true;
-                line.notice = notice;
             }
         }
         actions
@@ -146,61 +141,46 @@ impl Core {
             .as_ref()
             .and_then(|officer| officer.kick.clone());
         actions.extend(self.leave_notification(kind, text, player, kick, line.at, now));
-        let found = match kind {
-            Notification::JoinedGuild => {
-                actions.extend(self.guild_join_found(found, line.at, line.welcomed, now));
-                None
-            }
-            _ => Some(found),
-        };
+        if kind == Notification::JoinedGuild {
+            actions.extend(self.guild_join_found(found, line.at, line.welcomed, now));
+        }
         // The notice names the officer, so the bridge account's head would mislead.
         let head = player
             .filter(|player| line.officer.is_none() || !self.bridge_account.is(player.uuid))
             .map(|player| player.uuid);
-        let notice = match line.held {
+        match line.held {
             true => {
                 let invited = invite.as_ref().map(invited_by).into_iter().collect();
                 self.held_card_found(HeadWait::Notification(line.number), head, invited);
                 actions.extend(self.grouped_player_found(line.number, head, now));
-                line.notice
             }
             false => {
                 let card =
                     self.notification_card(&line, head.map(HeadWait::Emoji), invite.as_ref());
                 let grouped = line.grouped(head.map_or(Who::Unknown, Who::Player));
-                let (notice, posted) = self.post_notification(kind, card, grouped, now);
-                actions.extend(posted);
-                notice
+                actions.extend(self.post_notification(kind, card, grouped, now));
             }
-        };
-        if let (Some(tag), Some(found)) = (notice, found) {
-            actions.extend(self.login_notice_found(tag, line.now, found));
         }
         actions
     }
 
-    // The tag of a login notice that keeps only the latest, and the post.
     fn post_notification(
         &mut self,
         kind: Notification,
         card: Card,
         grouped: GroupLine,
         now: Instant,
-    ) -> (Option<PostTag>, Vec<Action>) {
+    ) -> Vec<Action> {
         let Some(channel) = self.notification_channel() else {
-            return (None, vec![]);
+            return vec![];
         };
         if !kind.is_login_notice() {
-            return (None, self.post_card(channel, card));
+            return self.post_card(channel, card);
         }
         match self.settings.login_notices() {
-            LoginNotices::Off => (None, vec![]),
-            LoginNotices::On => (None, self.post_card(channel, card)),
-            LoginNotices::Grouped => (None, self.grouped_notice(channel, grouped, now)),
-            LoginNotices::Latest => {
-                let (tag, actions) = self.login_notice(channel, card, now);
-                (Some(tag), actions)
-            }
+            LoginNotices::Off => vec![],
+            LoginNotices::On => self.post_card(channel, card),
+            LoginNotices::Grouped => self.grouped_notice(channel, grouped, now),
         }
     }
 
