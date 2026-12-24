@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the bridge against real Hypixel and Discord with the accounts in .env.
 # Usage: scripts/live.sh start [--volume <name>] [--without-members-intent] [--test-webhook]
-#                             [image | --patch <file>]
+#                             [--trace] [image | --patch <file>]
 #        scripts/live.sh volume [--other-bot] <new volume> <image> [<source volume>]
 #        scripts/live.sh stop | log [lines] | metrics | db <sql>
 # --patch builds from a temporary copy of the repo with a unified diff applied, for a throwaway
@@ -9,6 +9,7 @@
 # --without-members-intent runs the bot of LIVE_TOKEN_WITHOUT_MEMBERS_INTENT. Give it a volume of its
 # own, because each bot has its own emojis and the database records them.
 # --test-webhook lets the bridge read the messages of scripts/live-webhook.sh say as a member's.
+# --trace sends the traces to the Jaeger container, for scripts/live-traces.py.
 # volume makes a volume with a new database from the image, and copies the Microsoft login and the
 # emoji records from the source volume, hybridge-config by default. --other-bot leaves the emoji
 # records out, for a new volume that another bot than the source's will use. A login can change while
@@ -16,8 +17,11 @@
 set -euo pipefail
 
 name=hybridge-live
-# Holds the saved logs, and the bot and the volume of the last start for live:discord and live:db.
+# Holds the saved logs, the bot and the volume of the last start for live:discord and live:db, and
+# the time of the last start with --trace for live:traces.
 state=${XDG_STATE_HOME:-$HOME/.local/state}/hybridge-live
+# Only the main checkout has .env.
+env_file=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.env
 
 usage() {
 	sed -n '/^# Usage:/,/ db <sql>$/s/^# //p' "$0" >&2
@@ -25,7 +29,7 @@ usage() {
 }
 
 env_value() {
-	sed -n "s/^$1=//p" .env | tail -n 1 | tr -d "\"'"
+	sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d "\"'"
 }
 
 # Docker makes a missing volume without a word, so a typing mistake would start an empty bridge.
@@ -70,6 +74,8 @@ start)
 	volume=hybridge-config
 	bot=HYBRIDGE__DISCORD__TOKEN
 	test_webhook=false
+	trace=false
+	options=()
 	while [[ $# -gt 0 ]]; do
 		case $1 in
 		--volume)
@@ -79,6 +85,17 @@ start)
 			;;
 		--without-members-intent) bot=LIVE_TOKEN_WITHOUT_MEMBERS_INTENT ;;
 		--test-webhook) test_webhook=true ;;
+		--trace)
+			trace=true
+			# The name jaeger resolves only on a network that a person made.
+			network=$(docker inspect --format '{{if .State.Running}}{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}{{end}}' jaeger 2>/dev/null |
+				grep --extended-regexp --invert-match '^(bridge|host|none)?$' | head -n 1 || true)
+			if [[ -z $network ]]; then
+				echo "no running container jaeger on a network of its own, start it, or make it with: docker run --detach --name jaeger --network <network> --publish 127.0.0.1:16686:16686 jaegertracing/jaeger" >&2
+				exit 2
+			fi
+			options+=(--network "$network" --env OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://jaeger:4318/v1/traces)
+			;;
 		--patch)
 			patch_file=$(realpath "${2:?usage: scripts/live.sh start --patch <file>}")
 			shift
@@ -90,7 +107,7 @@ start)
 	done
 	token=$(env_value "$bot")
 	if [[ -z $token ]]; then
-		echo ".env needs $bot" >&2
+		echo "$env_file needs $bot" >&2
 		exit 2
 	fi
 	if [[ -n $patch_file ]]; then
@@ -108,7 +125,10 @@ start)
 	mkdir -p "$state"
 	echo "$bot" >"$state/bot"
 	echo "$volume" >"$state/volume"
-	options=()
+	if [[ $trace == true ]]; then
+		# Whole seconds would include the last spans of a bridge that this start replaced.
+		date --utc +%FT%T.%NZ >"$state/traced"
+	fi
 	if [[ $test_webhook == true ]]; then
 		webhook=$("$(dirname "$0")/live-webhook.sh" id)
 		options+=(--env "HYBRIDGE__DEBUG__TEST_WEBHOOK=$webhook")
@@ -120,7 +140,7 @@ start)
 	# An --env without a value takes it from the environment, so the token never shows in the
 	# process list.
 	HYBRIDGE__DISCORD__TOKEN=$token RUST_LOG=$log_level \
-		docker run --detach --name "$name" --env-file .env \
+		docker run --detach --name "$name" --env-file "$env_file" \
 		--env HYBRIDGE__DISCORD__TOKEN --env RUST_LOG \
 		"${options[@]}" --env HYBRIDGE__METRICS__PORT=9090 --read-only --tmpfs /tmp --cap-drop ALL \
 		--volume "$volume:/config" \

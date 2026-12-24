@@ -4,7 +4,8 @@
 # Usage: scripts/discord-tail.sh <guild|officer|log|dm:<user-id>|channel-id> [count]
 set -euo pipefail
 
-env_file=.env
+# Only the main checkout has .env.
+env_file=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.env
 target=${1:?usage: scripts/discord-tail.sh <guild|officer|log|dm:<user-id>|channel-id> [count]}
 count=${2:-10}
 
