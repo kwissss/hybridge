@@ -1,15 +1,17 @@
+use super::member_card::{facts, picks};
 use super::members_page::{
-    BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, fetches, officer_opens, opened_with_key,
-    steve_and_bob_offline, steve_offline,
+    BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, fetches, officer_opens, officer_presses,
+    opened_with_key, steve_offline,
 };
-use super::panel::member_press;
+use super::panel::{member_press, panel_of, text};
 use super::*;
 
 // Hypixel's answer about Notch, who is in no guild.
 const HYPIXEL_NO_GUILD: &str = include_str!("fixtures/hypixel_no_guild.json");
 
+// The guild data gives the join date, and the member card shows the guild experience.
 #[test]
-fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
+fn a_row_shows_the_join_date_without_the_guild_experience() {
     let (mut core, later) = opened_with_key();
     // The member list edited the page, and the next edit can come 2 seconds later.
     let answer = core.handle(
@@ -18,12 +20,12 @@ fn with_a_key_the_page_shows_guild_experience_and_the_join_date() {
     );
     assert_eq!(
         edited(&answer),
-        "## Member list\n3 members · 1 online now\n\
+        "## Member list\n**Sort by**\n3 members · 1 online now\n\
          **Guild Master**\n\
-         🟢 TIDEWATERRRRRRRR · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
+         🟢 TIDEWATERRRRRRRR · joined <t:1690000000:D>\n\
          **Member**\n\
          ⚫ Bob\n\
-         ⚫ Steve · seen <t:1690000000:R> · 12,345 guild experience in 7 days · joined <t:1700000000:D>"
+         ⚫ Steve · seen <t:1690000000:R> · joined <t:1700000000:D>"
     );
 }
 
@@ -50,202 +52,158 @@ fn the_member_card_shows_the_guild_experience_once_the_guild_data_is_there() {
 }
 
 #[test]
-fn a_second_opening_within_an_hour_uses_the_cached_guild() {
+fn a_second_card_within_an_hour_uses_the_cached_guild() {
     let (mut core, later) = opened_with_key();
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
-    guild_info_sent(&mut core, later);
-    let again = later + Duration::from_secs(59 * 60);
-    let opened = officer_opens(&mut core, again);
-    assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
-    sends_over_time(&mut core, opened, again);
-    let listed = feed(&mut core, steve_offline(), again + Duration::from_secs(6));
-    assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
-    let shown = edited(&listed);
+    let card = picks(&mut core, STEVE.as_str(), later + Duration::from_secs(3599));
+    assert_eq!(fetches(&card), Vec::<&Fetch>::new());
+    let shown = facts(&card);
     assert!(
-        shown.contains("⚫ Steve · seen <t:1690000000:R> · 12,345 guild experience in 7 days"),
+        shown.contains("12,345 guild experience in 7 days"),
         "{shown}"
     );
 }
 
 #[test]
-fn after_an_hour_only_an_opening_reads_the_guild_again() {
+fn after_an_hour_only_a_card_reads_the_guild_again() {
     let (mut core, later) = opened_with_key();
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
     let ticks: Vec<Action> = (1..=120)
         .flat_map(|minute| core.handle(Event::Tick, later + Duration::from_secs(minute * 60)))
         .collect();
     assert_eq!(fetches(&ticks), Vec::<&Fetch>::new());
-    let opened = officer_opens(&mut core, later + Duration::from_secs(121 * 60));
-    assert_eq!(fetches(&opened), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
+    let again = later + Duration::from_secs(121 * 60);
+    let opened = officer_opens(&mut core, again);
+    assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
+    let card = picks(&mut core, STEVE.as_str(), again);
+    assert_eq!(fetches(&card), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
 }
 
 #[test]
-fn without_a_key_the_page_asks_no_api() {
+fn without_a_key_the_page_and_the_card_ask_no_api() {
     let (mut core, now) = ready_core_with(settings().with_lookups(false));
     let opened = officer_opens(&mut core, now);
     assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
     sends_over_time(&mut core, opened, now);
-    let listed = feed(&mut core, steve_offline(), now + Duration::from_secs(6));
+    let later = now + Duration::from_secs(6);
+    let listed = feed(&mut core, steve_offline(), later);
     // Only Mojang hears of Steve, whose name the directory does not know.
     assert_eq!(fetches(&listed), [&Fetch::UuidOfName("steve".into())]);
     assert!(edited(&listed).ends_with("⚫ Steve"));
+    let card = picks(&mut core, STEVE.as_str(), later);
+    assert_eq!(fetches(&card), Vec::<&Fetch>::new());
 }
 
 #[test]
-fn a_failed_guild_answer_shows_the_game_data_with_a_note() {
-    let (mut core, later) = opened_with_key();
-    let answer = core.handle(
+fn the_list_shows_no_note_about_missing_guild_data() {
+    for answer in [
         fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
-        later + Duration::from_secs(2),
-    );
-    assert_eq!(
-        edited(&answer),
-        "## Member list\n3 members · 1 online now\n\
-         **Guild Master**\n\
-         🟢 TIDEWATERRRRRRRR\n\
-         **Member**\n\
-         ⚫ Bob\n\
-         ⚫ Steve · seen <t:1690000000:R>\n\
-         -# The Hypixel API didn't answer, so the guild data is missing."
-    );
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_NO_GUILD),
+    ] {
+        let (mut core, later) = opened_with_key();
+        core.handle(answer, later);
+        let shown = text(panel_of(&officer_presses(&mut core, "members:prev", later)));
+        assert_eq!(
+            shown,
+            "## Member list\n**Sort by**\n3 members · 1 online now\n\
+             **Guild Master**\n\
+             🟢 TIDEWATERRRRRRRR\n\
+             **Member**\n\
+             ⚫ Bob\n\
+             ⚫ Steve · seen <t:1690000000:R>"
+        );
+    }
 }
 
 #[test]
-fn a_failed_read_after_a_good_one_keeps_the_good_data_with_a_note() {
+fn a_failed_read_after_a_good_one_keeps_the_good_data() {
     let (mut core, later) = opened_with_key();
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), later);
-    guild_info_sent(&mut core, later);
     let again = later + Duration::from_secs(61 * 60);
-    let opened = officer_opens(&mut core, again);
-    assert_eq!(fetches(&opened), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
-    sends_over_time(&mut core, opened, again);
-    feed(&mut core, steve_offline(), again + Duration::from_secs(6));
-    let answer = core.handle(
-        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
-        again + Duration::from_secs(8),
-    );
-    assert_eq!(
-        edited(&answer),
-        "## Member list\n2 members · 1 online now\n\
-         **Guild Master**\n\
-         🟢 TIDEWATERRRRRRRR · 0 guild experience in 7 days · joined <t:1690000000:D>\n\
-         **Member**\n\
-         ⚫ Steve · seen <t:1690000000:R> · 12,345 guild experience in 7 days · joined <t:1700000000:D>\n\
-         -# The Hypixel API didn't answer, so the guild data is from <t:1700000008:R>."
-    );
-}
-
-#[test]
-fn an_answer_without_a_guild_shows_the_game_data_with_its_own_note() {
-    let (mut core, later) = opened_with_key();
-    let answer = core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_NO_GUILD),
-        later + Duration::from_secs(2),
-    );
-    assert_eq!(
-        edited(&answer),
-        "## Member list\n3 members · 1 online now\n\
-         **Guild Master**\n\
-         🟢 TIDEWATERRRRRRRR\n\
-         **Member**\n\
-         ⚫ Bob\n\
-         ⚫ Steve · seen <t:1690000000:R>\n\
-         -# Hypixel shows the bridge account in no guild, so the guild data is missing."
-    );
-}
-
-#[test]
-fn a_failed_read_after_an_answer_without_a_guild_keeps_its_note() {
-    let (mut core, later) = opened_with_key();
+    let card = picks(&mut core, STEVE.as_str(), again);
+    assert_eq!(fetches(&card), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
     core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_NO_GUILD),
-        later,
-    );
-    guild_info_sent(&mut core, later);
-    let again = later + Duration::from_secs(61 * 60);
-    let opened = officer_opens(&mut core, again);
-    assert_eq!(fetches(&opened), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
-    let mut actions = opened;
-    actions.extend(core.handle(
         fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
         again,
-    ));
-    sends_over_time(&mut core, actions, again);
-    let listed = feed(&mut core, steve_offline(), again + Duration::from_secs(6));
-    let shown = edited(&listed);
+    );
+    let card = picks(&mut core, STEVE.as_str(), again);
+    let shown = facts(&card);
     assert!(
-        shown.ends_with(
-            "\n-# Hypixel shows the bridge account in no guild, so the guild data is missing."
-        ),
+        shown.contains("12,345 guild experience in 7 days"),
         "{shown}"
     );
+    let list = text(panel_of(&officer_presses(&mut core, "members:back", again)));
+    assert!(list.ends_with("· joined <t:1700000000:D>"), "{list}");
 }
 
-#[test]
-fn a_body_that_does_not_parse_shows_that_the_api_did_not_answer() {
-    let (mut core, later) = opened_with_key();
-    let answer = core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT), "<html>Bad Gateway</html>"),
-        later + Duration::from_secs(2),
-    );
-    let shown = edited(&answer);
-    assert!(
-        shown.ends_with("\n-# The Hypixel API didn't answer, so the guild data is missing."),
-        "{shown}"
-    );
-}
-
-#[test]
-fn an_opening_within_an_hour_uses_the_cached_answer_without_a_guild() {
-    let (mut core, later) = opened_with_key();
-    core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_NO_GUILD),
-        later,
-    );
-    guild_info_sent(&mut core, later);
-    let again = later + Duration::from_secs(59 * 60);
-    let opened = officer_opens(&mut core, again);
-    assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
-    sends_over_time(&mut core, opened, again);
-    let listed = feed(&mut core, steve_offline(), again + Duration::from_secs(6));
-    let shown = edited(&listed);
-    assert!(
-        shown.ends_with(
-            "\n-# Hypixel shows the bridge account in no guild, so the guild data is missing."
-        ),
-        "{shown}"
-    );
-}
-
-#[test]
-fn the_members_page_and_automatic_ranks_wait_for_the_guild_data_with_the_same_words() {
-    let reading = "-# Still reading the guild data from the Hypixel API.";
-    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
-    let opened = officer_opens(&mut core, now);
-    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    sends_over_time(&mut core, opened, now);
-    let listed = feed(
-        &mut core,
-        steve_and_bob_offline(),
-        now + Duration::from_secs(6),
-    );
-    let shown = edited(&listed);
-    assert!(shown.ends_with(reading), "{shown}");
+// The Automatic ranks page is open, the guild answer is on its way, and the member list came.
+fn ladder_opened() -> (Core, Instant) {
     let rules = vec![
         super::auto_ranks::rule("Member", None, None, None),
         super::auto_ranks::rule("Elite", Some(50_000), None, None),
     ];
     let (mut core, now) = ready_core_with((settings(), super::auto_ranks::members(rules)));
+    ladder_opens(&mut core, now);
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    (core, now + Duration::from_secs(6))
+}
+
+// The fetches that the opening sends.
+fn ladder_opens(core: &mut Core, now: Instant) -> Vec<Fetch> {
     let opened = core.handle(
         member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
         now,
     );
-    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    sends_over_time(&mut core, opened, now);
-    let later = now + Duration::from_secs(6);
-    feed(&mut core, super::auto_ranks::ranked_list(), later);
+    let sent = fetches(&opened).into_iter().cloned().collect();
+    sends_over_time(core, opened, now);
+    let list = super::auto_ranks::ranked_list();
+    feed(core, list, now + Duration::from_secs(6));
+    sent
+}
+
+#[test]
+fn the_automatic_ranks_preview_says_why_the_guild_data_is_missing() {
+    const NO_GUILD: &str =
+        "Hypixel shows the bridge account in no guild, so the guild data is missing.";
+    const FAILED: &str = "The Hypixel API didn't answer, so the guild data is missing.";
+    let (mut core, later) = ladder_opened();
     let shown = super::auto_ranks::preview(&mut core, later);
-    assert!(shown.contains(reading), "{shown}");
+    assert!(
+        shown.contains("-# Still reading the guild data from the Hypixel API."),
+        "{shown}"
+    );
+    for (body, why) in [
+        (HYPIXEL_NO_GUILD, NO_GUILD),
+        ("<html>Bad Gateway</html>", FAILED),
+    ] {
+        let (mut core, later) = ladder_opened();
+        core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), body), later);
+        let shown = super::auto_ranks::preview(&mut core, later);
+        assert!(shown.contains(why), "{body}: {shown}");
+    }
+}
+
+#[test]
+fn an_answer_without_a_guild_counts_for_an_hour_and_after_a_failed_read() {
+    let no_guild = "Hypixel shows the bridge account in no guild, so the guild data is missing.";
+    let (mut core, later) = ladder_opened();
+    core.handle(
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_NO_GUILD),
+        later,
+    );
+    for (minutes, reads) in [(59, vec![]), (61, vec![Fetch::Guild(BRIDGE_ACCOUNT)])] {
+        let again = later + Duration::from_secs(minutes * 60);
+        let opened = ladder_opens(&mut core, again);
+        assert_eq!(opened, reads, "{minutes} minutes");
+        if !reads.is_empty() {
+            core.handle(
+                fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
+                again,
+            );
+        }
+        let shown = super::auto_ranks::preview(&mut core, again + Duration::from_secs(6));
+        assert!(shown.contains(no_guild), "{minutes} minutes: {shown}");
+    }
 }
 
 #[test]

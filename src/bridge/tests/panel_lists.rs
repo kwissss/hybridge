@@ -6,6 +6,7 @@ use super::player_directory::guild_with;
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::*;
 use crate::bridge::bans::Ban;
+use crate::bridge::components::{COMPONENTS, component_count};
 use crate::bridge::inactivity::InactivityNotice;
 use crate::bridge::waitlist::WaitlistState;
 
@@ -310,7 +311,7 @@ fn a_list_of_sections_names_the_rest_that_does_not_fit() {
 const TEXT: usize = 4000;
 
 // Every fact of a row filled in at its longest: a name that escapes each underscore, a link and
-// an uploaded mark with 19-digit IDs, a last seen time, an inactivity notice, and guild data.
+// an uploaded mark with 19-digit IDs, a last seen time, an inactivity notice, and a join date.
 fn full_rows(count: usize) -> (Core, Instant, Panel, Vec<String>) {
     let names: Vec<String> = (1..=count)
         .map(|n| format!("A_B_C_D_E_F_G_{n:02}"))
@@ -338,6 +339,14 @@ fn full_rows(count: usize) -> (Core, Instant, Panel, Vec<String>) {
                 until: unix_time(4_000_000_000),
             })
             .collect(),
+        join_dates: uuids
+            .iter()
+            .map(|uuid| JoinDate {
+                uuid: *uuid,
+                joined: unix_time(1_680_000_000),
+                celebrated: None,
+            })
+            .collect(),
         ..seen_members(&seen)
     };
     let (mut core, now) = ready_core_with(kept);
@@ -358,41 +367,47 @@ fn full_rows(count: usize) -> (Core, Instant, Panel, Vec<String>) {
                 .map(|name| listed(&format!("[VIP] {name} ●  "), &[false])),
         );
     }
-    feed(&mut core, list_of(rows), later);
-    let experience: Vec<(PlayerUuid, u64)> = uuids.iter().map(|uuid| (*uuid, 1_234_567)).collect();
-    let answer = core.handle(
-        fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild_with(&experience)),
-        later + Duration::from_secs(2),
-    );
-    (
-        core,
-        later + Duration::from_secs(2),
-        panel_in(&answer),
-        names,
-    )
+    let first = panel_in(&feed(&mut core, list_of(rows), later));
+    (core, later, first, names)
 }
 
 #[test]
-fn each_page_of_full_member_rows_with_uploaded_marks_fits_in_discords_text_limit() {
-    let (mut core, now, first, names) = full_rows(60);
-    let row = "<:offline:1200000000000000004> A\\_B\\_C\\_D\\_E\\_F\\_G\\_01 · seen <t:1690000000:R> \
-               · <@1100000000000000000> · away until <t:4000000000:f> · 1,234,567 guild \
-               experience in 7 days · joined <t:1680000000:D>";
-    assert!(text(&first).contains(row), "{}", text(&first));
-    let mut pages = vec![first];
-    while turns(pages.last().unwrap())
-        .last()
-        .is_some_and(|(_, _, end)| !end)
-    {
-        let token = format!("b{}", pages.len());
-        pages.push(press(&mut core, "cfg:900:members:next", now, &token));
-    }
-    let shown: String = pages.iter().map(text).collect();
-    for name in &names {
-        assert!(shown.contains(&name.replace('_', "\\_")), "{name}");
-    }
-    for page in &pages {
-        let length = text(page).chars().count();
-        assert!(length <= TEXT, "{length}: {}", text(page));
+fn each_page_of_full_member_rows_with_uploaded_marks_fits_in_discords_limits() {
+    for (order, rank) in [("rank", ""), ("last_seen", " · Veteran")] {
+        let (mut core, now, _, names) = full_rows(60);
+        let sort = member_press(
+            "cfg:900:members:order",
+            &[order],
+            &[ADMIN_ROLE],
+            false,
+            "b0",
+        );
+        let first = panel_in(&core.handle(sort, now));
+        let row = format!(
+            "<:offline:1200000000000000004> A\\_B\\_C\\_D\\_E\\_F\\_G\\_01{rank} · \
+             seen <t:1690000000:R> · <@1100000000000000000> · away until <t:4000000000:f> · \
+             joined <t:1680000000:D>"
+        );
+        assert!(text(&first).contains(&row), "{}", text(&first));
+        let mut pages = vec![first];
+        while turns(pages.last().unwrap())
+            .last()
+            .is_some_and(|(_, _, end)| !end)
+        {
+            let token = format!("b{}", pages.len());
+            pages.push(press(&mut core, "cfg:900:members:next", now, &token));
+        }
+        // An admin's page with more matches than a menu holds is the largest form.
+        let find = member_press("cfg:900:members:found", &["a"], &[ADMIN_ROLE], false, "b9");
+        pages.push(panel_in(&core.handle(find, now)));
+        let shown: String = pages.iter().map(text).collect();
+        for name in &names {
+            assert!(shown.contains(&name.replace('_', "\\_")), "{name}");
+        }
+        for page in &pages {
+            let length = text(page).chars().count();
+            assert!(length <= TEXT, "{length}: {}", text(page));
+            assert!(component_count(page) <= COMPONENTS, "{order}: {page:?}");
+        }
     }
 }
