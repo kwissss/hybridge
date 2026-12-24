@@ -135,37 +135,24 @@ impl Core {
         actions
             .into_iter()
             .filter_map(|mut action| {
-                if let Action::SyncRoles {
-                    member,
-                    add,
-                    remove,
-                    nickname,
-                    roles_keeping_name,
-                    in_run,
-                    ..
-                } = &mut action
-                {
-                    let before = (add.len(), remove.len(), nickname.is_some());
-                    add.retain(|&role| roles && reach.can_change_for(*member, role));
-                    remove.retain(|&role| roles && reach.can_change_for(*member, role));
-                    if !reach.can_rename(*member, None) || !(nicknames || *in_run) {
-                        *nickname = None;
+                if let Action::SyncRoles(sync) = &mut action {
+                    let member = sync.member;
+                    let changed = sync.changes_anything();
+                    (sync.add).retain(|&role| roles && reach.can_change_for(member, role));
+                    (sync.remove).retain(|&role| roles && reach.can_change_for(member, role));
+                    if !reach.can_rename(member, None) || !(nicknames || sync.in_run) {
+                        sync.nickname = None;
                     }
-                    if nickname.is_some() {
-                        *roles_keeping_name = reach.roles_out_of_reach();
-                        if !(*in_run && self.renames_from_preview(*member)) {
-                            roles_keeping_name.extend(self.settings.nickname_exempt_roles());
-                            roles_keeping_name.sort_unstable();
-                            roles_keeping_name.dedup();
+                    if sync.nickname.is_some() {
+                        let keeping = &mut sync.roles_keeping_name;
+                        *keeping = reach.roles_out_of_reach();
+                        if !(sync.in_run && self.renames_from_preview(member)) {
+                            keeping.extend(self.settings.nickname_exempt_roles());
+                            keeping.sort_unstable();
+                            keeping.dedup();
                         }
                     }
-                    let taken = before != (add.len(), remove.len(), nickname.is_some());
-                    if taken
-                        && !*in_run
-                        && add.is_empty()
-                        && remove.is_empty()
-                        && nickname.is_none()
-                    {
+                    if changed && !sync.in_run && !sync.changes_anything() {
                         return None;
                     }
                 }

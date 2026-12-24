@@ -180,7 +180,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
     assert_eq!(
         syncs,
         [
-            Action::SyncRoles {
+            Action::SyncRoles(MemberSync {
                 server: Some(SERVER),
                 member: role(7),
                 add: Vec::new(),
@@ -191,8 +191,8 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Unlinked from Steve".into(),
-            },
-            Action::SyncRoles {
+            }),
+            Action::SyncRoles(MemberSync {
                 server: Some(SERVER),
                 member: role(8),
                 add: [VERIFIED, MEMBER, OFFICER, EVENTS, JOIN].map(role).to_vec(),
@@ -201,7 +201,7 @@ fn a_member_who_links_in_the_guild_gets_the_join_roles() {
                 roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Steve is Officer in the guild".into(),
-            },
+            }),
         ]
     );
     core.handle(confirmed(&syncs[0]), now);
@@ -222,7 +222,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
     }
     let actions = core.handle(unlink, now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: None,
             member: role(7),
             add: Vec::new(),
@@ -233,7 +233,7 @@ fn an_unlink_takes_the_join_roles_and_forgets_them() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
-        }),
+        })),
         "{actions:?}"
     );
     assert!(actions.contains(&given(&[])), "{actions:?}");
@@ -282,7 +282,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
         .collect();
     assert_eq!(
         syncs,
-        [&Action::SyncRoles {
+        [&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
@@ -293,7 +293,7 @@ fn a_member_who_unlinks_without_manage_roles_loses_the_roles_once_the_bot_gets_i
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
-        }]
+        })]
     );
     assert!(actions.contains(&given(&[])), "{actions:?}");
 }

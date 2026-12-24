@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
 use super::role_sync::{Changes, RoleJob, changes, role_answer, role_failure};
-use crate::bridge::{Event, NicknameResult, RoleResult, SyncOutcome};
+use crate::bridge::{Event, MemberSync, NicknameResult, RoleResult, SyncOutcome};
 
 fn ids(values: &[u64]) -> Vec<NonZeroU64> {
     values
@@ -159,7 +159,7 @@ fn a_role_sync_answers_for_each_role() {
 fn a_lost_role_sync_answers_failed_for_every_role() {
     let [verified, plain] = [31, 34].map(|id| ids(&[id])[0]);
     let lost = |nickname| {
-        RoleJob::Sync {
+        RoleJob::Sync(MemberSync {
             server: None,
             member: ids(&[7])[0],
             add: vec![verified],
@@ -168,7 +168,7 @@ fn a_lost_role_sync_answers_failed_for_every_role() {
             roles_keeping_name: vec![],
             in_run: false,
             reason: String::new(),
-        }
+        })
         .failed()
     };
     let answer = |nickname| Event::MemberSynced {

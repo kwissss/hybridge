@@ -418,7 +418,7 @@ fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
     open(&mut core, now);
     let actions = core.handle(panel_press("set:discord.verified_role", &["32"], "b1"), now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: NonZeroU64::new(8).unwrap(),
             add: vec![NonZeroU64::new(32).unwrap()],
@@ -427,7 +427,7 @@ fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
             roles_keeping_name: Vec::new(),
             in_run: true,
             reason: "Linked to 8667ba71b85a4004af54457a9734eed7 in Minecraft".into(),
-        }),
+        })),
         "{actions:?}"
     );
 }

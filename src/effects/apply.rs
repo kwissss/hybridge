@@ -96,7 +96,7 @@ mod tests {
     use twilight_http::Client;
 
     use crate::api::Api;
-    use crate::bridge::{Action, ROLE_QUEUE, ReactionEmoji, SentLine, TraceNote};
+    use crate::bridge::{Action, MemberSync, ROLE_QUEUE, ReactionEmoji, SentLine, TraceNote};
     use crate::discord::application::Application;
     use crate::discord::members::MemberFinder;
     use crate::discord::panel::PanelPoster;
@@ -192,7 +192,7 @@ mod tests {
 
     // A sync without a change needs no request.
     fn empty_sync() -> Action {
-        Action::SyncRoles {
+        Action::SyncRoles(MemberSync {
             server: None,
             member: NonZeroU64::MIN,
             add: Vec::new(),
@@ -201,7 +201,7 @@ mod tests {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "a test".into(),
-        }
+        })
     }
 
     fn reaction() -> Action {

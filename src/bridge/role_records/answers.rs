@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 
+use crate::bridge::member_sync::Pending;
 use crate::bridge::role_answers::roles_with;
-use crate::bridge::role_queue::Pending;
 use crate::bridge::{Action, Core, PlayerUuid, RoleResult, SyncOutcome};
 
 // What a role sync changed counts here, once Discord answered it.

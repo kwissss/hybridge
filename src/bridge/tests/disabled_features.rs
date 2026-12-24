@@ -156,7 +156,7 @@ const GATED: [Gated; 13] = [
         runs: |_, actions, _| {
             actions
                 .iter()
-                .any(|action| matches!(action, Action::SyncRoles { add, .. } if add == &[id(31)]))
+                .any(|action| matches!(action, Action::SyncRoles(sync) if sync.add == [id(31)]))
         },
     },
     Gated {
@@ -243,7 +243,11 @@ const GATED: [Gated; 13] = [
         grant: || with_access(BotAccess::default()),
         runs: |_, actions, _| {
             actions.iter().any(|action| {
-                matches!(action, Action::SyncRoles { nickname: Some(name), .. } if name == "Steve")
+                matches!(
+                    action,
+                    Action::SyncRoles(MemberSync { nickname: Some(name), .. })
+                        if name == "Steve"
+                )
             })
         },
     },

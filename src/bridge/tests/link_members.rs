@@ -353,7 +353,7 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
                 link(109, "OldFern"),
                 link(101, "Lanternmoth")
             ])),
-            Action::SyncRoles {
+            Action::SyncRoles(MemberSync {
                 server: Some(SERVER),
                 member: id(101),
                 add: vec![id(VERIFIED)],
@@ -362,7 +362,7 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
                 roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Lanternmoth is Member in the guild".into(),
-            },
+            }),
         ]
     );
     let summary = panel_of(&actions);

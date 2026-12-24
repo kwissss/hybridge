@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::{Action, Core, Interaction, routes};
+use super::{Action, Core, Interaction, MemberSync, routes};
 
 impl Core {
     // The one way out of the core: it takes the actions of an event and gives back the ones that
@@ -72,7 +72,7 @@ impl Core {
                     }
                     card.stamp(self.wall_time(now));
                 }
-                Action::SyncRoles { server, .. }
+                Action::SyncRoles(MemberSync { server, .. })
                 | Action::ReadNicknames { server, .. }
                 | Action::ReadServerMembers { server }
                 | Action::FindMember { server, .. } => {

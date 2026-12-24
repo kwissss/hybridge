@@ -1,7 +1,8 @@
 use std::collections::VecDeque;
 use std::num::NonZeroU64;
 
-use super::{Action, sync_reasons};
+use super::member_sync::Pending;
+use super::{Action, MemberSync};
 
 // The role sync queue between the core and the role worker holds this many jobs. The core sends
 // no more than fit, so it never waits for the queue, and Discord's rate limits, which hold up the
@@ -16,19 +17,7 @@ pub(super) struct RoleQueue {
     waiting: VecDeque<Action>,
     // The role worker runs them in this order. None for a read, and for a sync that Discord
     // answered.
-    sent: VecDeque<Option<SentSync>>,
-}
-
-struct SentSync {
-    member: NonZeroU64,
-    add: Vec<NonZeroU64>,
-    remove: Vec<NonZeroU64>,
-}
-
-#[derive(Clone, Copy, PartialEq)]
-pub(super) enum Pending {
-    Give,
-    Take,
+    sent: VecDeque<Option<MemberSync>>,
 }
 
 impl RoleQueue {
@@ -56,25 +45,13 @@ impl RoleQueue {
 
     // What each sync without an answer does to this role of the member, oldest first.
     fn unanswered(&self, member: NonZeroU64, role: NonZeroU64) -> impl Iterator<Item = Pending> {
-        let sent = (self.sent.iter().flatten()).map(|sync| (sync.member, &sync.add, &sync.remove));
         let waiting = self.waiting.iter().filter_map(|job| match job {
-            Action::SyncRoles {
-                member,
-                add,
-                remove,
-                ..
-            } => Some((*member, add, remove)),
+            Action::SyncRoles(sync) => Some(sync),
             _ => None,
         });
-        (sent.chain(waiting))
-            .filter(move |(of, ..)| *of == member)
-            .filter_map(move |(_, add, remove)| {
-                if add.contains(&role) {
-                    Some(Pending::Give)
-                } else {
-                    remove.contains(&role).then_some(Pending::Take)
-                }
-            })
+        (self.sent.iter().flatten().chain(waiting))
+            .filter(move |sync| sync.member == member)
+            .filter_map(move |sync| sync.pending(role))
     }
 
     // A role job keeps its place among the actions while the queue has room and no job waits
@@ -104,86 +81,24 @@ impl RoleQueue {
 
     pub(super) fn job_sent(&mut self, job: &Action) {
         self.sent.push_back(match job {
-            Action::SyncRoles {
-                member,
-                add,
-                remove,
-                ..
-            } => Some(SentSync {
-                member: *member,
-                add: add.clone(),
-                remove: remove.clone(),
-            }),
+            Action::SyncRoles(sync) => Some(sync.clone()),
             _ => None,
         });
     }
 
-    // A later sync of a member joins the member's waiting sync, with the later sync's roles
-    // winning, as if both ran one after the other, and with both reasons. A read reads after the
-    // role syncs before it, so a repeated read moves to the end.
+    // A later sync of a member joins the member's waiting sync. A read reads after the role syncs
+    // before it, so a repeated read moves to the end.
     fn wait(&mut self, job: Action) {
         match job {
-            Action::SyncRoles {
-                server,
-                member,
-                add,
-                remove,
-                nickname,
-                roles_keeping_name,
-                in_run,
-                reason,
-            } => {
+            Action::SyncRoles(sync) => {
                 let earlier = self.waiting.iter_mut().find_map(|waiting| match waiting {
-                    Action::SyncRoles {
-                        member: waiting_member,
-                        add,
-                        remove,
-                        nickname,
-                        roles_keeping_name,
-                        in_run,
-                        reason,
-                        ..
-                    } if *waiting_member == member => {
-                        Some((add, remove, nickname, roles_keeping_name, in_run, reason))
-                    }
+                    Action::SyncRoles(earlier) if earlier.member == sync.member => Some(earlier),
                     _ => None,
                 });
-                let Some((
-                    earlier_add,
-                    earlier_remove,
-                    earlier_nickname,
-                    earlier_roles_keeping_name,
-                    earlier_in_run,
-                    earlier_reason,
-                )) = earlier
-                else {
-                    self.waiting.push_back(Action::SyncRoles {
-                        server,
-                        member,
-                        add,
-                        remove,
-                        nickname,
-                        roles_keeping_name,
-                        in_run,
-                        reason,
-                    });
-                    return;
-                };
-                earlier_add.retain(|role| !remove.contains(role));
-                earlier_remove.retain(|role| !add.contains(role));
-                for (roles, earlier) in [(add, earlier_add), (remove, earlier_remove)] {
-                    for role in roles {
-                        if !earlier.contains(&role) {
-                            earlier.push(role);
-                        }
-                    }
+                match earlier {
+                    Some(earlier) => earlier.join(sync),
+                    None => self.waiting.push_back(Action::SyncRoles(sync)),
                 }
-                if nickname.is_some() {
-                    *earlier_nickname = nickname;
-                    *earlier_roles_keeping_name = roles_keeping_name;
-                }
-                *earlier_in_run |= in_run;
-                sync_reasons::join(earlier_reason, reason);
             }
             read => {
                 self.waiting

@@ -154,13 +154,13 @@ impl Core {
             let kind = run.kind;
             let mut sync = self.member_sync(kind, member);
             let found = sync.iter_mut().find_map(|action| match action {
-                Action::SyncRoles { in_run, .. } => Some(in_run),
+                Action::SyncRoles(sync) => Some(sync),
                 _ => None,
             });
             let run = self.role_sync.run.as_mut().expect("the run is still there");
             match found {
-                Some(in_run) => {
-                    *in_run = true;
+                Some(sync) => {
+                    sync.in_run = true;
                     run.current = Some(member);
                 }
                 // Nothing to sync, such as for a member who unlinked since the start.

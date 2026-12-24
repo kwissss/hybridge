@@ -143,7 +143,7 @@ fn rename_saves_the_setting_and_renames_one_member_at_a_time() {
         .collect();
     assert_eq!(
         syncs,
-        [&Action::SyncRoles {
+        [&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: id(7),
             add: Vec::new(),
@@ -152,7 +152,7 @@ fn rename_saves_the_setting_and_renames_one_member_at_a_time() {
             roles_keeping_name: vec![id(ABOVE_BOT)],
             in_run: true,
             reason: "Linked to Steve in Minecraft".into(),
-        }]
+        })]
     );
     let shown = text(panel_of(&actions));
     assert!(shown.contains("Renaming members… 0 of 1 done."), "{shown}");
@@ -327,9 +327,9 @@ fn a_rename_of_many_members_ends_when_the_bot_loses_manage_nicknames() {
     let renamed = |actions: &[Action]| -> Vec<u64> {
         (actions.iter())
             .filter_map(|action| match action {
-                Action::SyncRoles {
+                Action::SyncRoles(MemberSync {
                     member, nickname, ..
-                } => nickname.is_some().then_some(member.get()),
+                }) => nickname.is_some().then_some(member.get()),
                 _ => None,
             })
             .collect()
@@ -416,7 +416,7 @@ fn a_role_that_a_rename_run_does_not_take_still_leaves_at_the_next_sync() {
         let done = super::renamed(id(answered), true, NicknameResult::Done);
         let next = role_jobs(core.handle(done, now));
         assert!(
-            matches!(&next[..], [Action::SyncRoles { member, .. }] if member.get() == renamed),
+            matches!(&next[..], [Action::SyncRoles(sync)] if sync.member.get() == renamed),
             "{next:?}"
         );
         assert_eq!(takes(&next, DROPPED), [0; 0]);

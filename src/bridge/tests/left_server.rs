@@ -82,7 +82,7 @@ fn works_as_before(core: &mut Core, now: Instant) {
     assert!(
         matches!(
             syncs.as_slice(),
-            [Action::SyncRoles { add, in_run: true, .. }] if !add.is_empty()
+            [Action::SyncRoles(MemberSync { add, in_run: true, .. })] if !add.is_empty()
         ),
         "{syncs:?}"
     );
@@ -233,7 +233,7 @@ fn no_role_job_leaves_while_the_server_is_left() {
     assert!(
         matches!(
             back.as_slice(),
-            [Action::SyncRoles { member, remove, .. }] if *member == role(7) && !remove.is_empty()
+            [Action::SyncRoles(sync)] if sync.member == role(7) && !sync.remove.is_empty()
         ),
         "{back:?}"
     );

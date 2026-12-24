@@ -5,7 +5,7 @@ use super::member_list::Membership;
 use super::setting::{KEYS, Key};
 use super::sync_reasons;
 use super::sync_runs::{RunKind, SyncRun};
-use super::{Action, Core, Link, PlayerUuid, Settings};
+use super::{Action, Core, Link, MemberSync, PlayerUuid, Settings};
 
 // Each role and the nicknames of role sync are off without their setting.
 impl Settings {
@@ -35,7 +35,7 @@ impl Action {
         nickname: Option<String>,
         reason: String,
     ) -> Action {
-        Action::SyncRoles {
+        Action::SyncRoles(MemberSync {
             server: None,
             member,
             add,
@@ -44,7 +44,7 @@ impl Action {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason,
-        }
+        })
     }
 }
 

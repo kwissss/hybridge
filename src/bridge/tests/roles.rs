@@ -30,7 +30,7 @@ pub(super) fn synced_settings() -> (Settings, Kept) {
 }
 
 pub(super) fn sync(add: &[u64], remove: &[u64], reason: &str) -> Action {
-    Action::SyncRoles {
+    Action::SyncRoles(MemberSync {
         server: Some(SERVER),
         member: role(7),
         add: add.iter().map(|&id| role(id)).collect(),
@@ -39,7 +39,7 @@ pub(super) fn sync(add: &[u64], remove: &[u64], reason: &str) -> Action {
         roles_keeping_name: Vec::new(),
         in_run: false,
         reason: reason.into(),
-    }
+    })
 }
 
 pub(super) fn account_lookup() -> Action {
@@ -147,7 +147,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
     );
     let actions = core.handle(super::auto_links::mojang("Alex"), now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(8),
             add: [VERIFIED, MEMBER, OFFICER].map(role).to_vec(),
@@ -156,7 +156,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Alex is Officer in the guild".into(),
-        }),
+        })),
         "{actions:?}"
     );
 }
@@ -170,7 +170,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     }
     let actions = core.handle(event, now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
@@ -179,7 +179,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
-        }),
+        })),
         "{actions:?}"
     );
     let (mut core, now) = core_with_bot_access(synced_settings());
@@ -205,7 +205,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
     );
     let actions = core.handle(super::auto_links::mojang("Alex"), now);
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(8),
             add: vec![role(VERIFIED)],
@@ -214,7 +214,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Linked to Alex in Minecraft".into(),
-        }),
+        })),
         "{actions:?}"
     );
 }
@@ -416,7 +416,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
         now,
     );
     assert!(
-        actions.contains(&Action::SyncRoles {
+        actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
@@ -425,7 +425,7 @@ fn a_replaced_link_takes_the_roles_of_the_old_member() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
-        }),
+        })),
         "{actions:?}"
     );
 }

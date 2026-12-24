@@ -84,7 +84,7 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
                 link(109, "OldFern"),
                 link(101, "Lanternmoth")
             ])),
-            Action::SyncRoles {
+            Action::SyncRoles(MemberSync {
                 server: Some(SERVER),
                 member: id(101),
                 add: vec![id(31)],
@@ -93,7 +93,7 @@ fn the_review_shows_one_card_for_each_member_and_moves_on_after_link_and_skip() 
                 roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Lanternmoth is Member in the guild".into(),
-            },
+            }),
         ]
     );
     assert_eq!(
