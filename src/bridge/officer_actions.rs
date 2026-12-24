@@ -228,6 +228,9 @@ impl EntryCommand for OfficerAction {
         }
         let saved = core.keep_invite(&self, &outcome, now);
         let ended = core.invited_from_card(&self, &outcome);
+        if !matches!(outcome, Outcome::Answered(_)) {
+            core.left_open(&self);
+        }
         let (reply, card, audit) = self.answer(outcome, core.wall_time(now));
         let answer = reply.and_then(|reply| core.answer_officer(reply, card));
         (answer.into_iter())
