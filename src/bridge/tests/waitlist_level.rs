@@ -68,6 +68,84 @@ fn steve_is_queued(core: &mut Core, now: Instant) -> bool {
     core.handle(press("waitlist:leave", 8), now)[0] == private("You left the waitlist.")
 }
 
+const LEFT_FIRST: &str = "You pressed Leave, so you didn't join the waitlist.";
+
+#[test]
+fn a_leave_during_the_level_check_withdraws_the_sign_up() {
+    let (mut core, now) = connected_core_with(level_200());
+    steve_waits(&mut core, now);
+    assert_eq!(core.handle(pressed(8, "b2"), now), [deferred("b2")]);
+    assert_eq!(
+        core.handle(press("waitlist:leave", 8), now),
+        [
+            private(LEFT_FIRST),
+            replaced("b1", LEFT_FIRST, GREEN),
+            replaced("b2", LEFT_FIRST, GREEN),
+        ]
+    );
+    assert_eq!(core.handle(steve_has(20_000), now), []);
+    assert!(!steve_is_queued(&mut core, now));
+}
+
+#[test]
+fn a_join_after_a_leave_during_the_level_check_counts() {
+    let (mut core, now) = connected_core_with(level_200());
+    steve_waits(&mut core, now);
+    core.handle(press("waitlist:leave", 8), now);
+    assert_eq!(core.handle(pressed(8, "b2"), now), [deferred("b2")]);
+    assert_eq!(
+        core.handle(steve_has(20_000), now),
+        steve_joins("b2").as_slice()
+    );
+}
+
+// Otherwise Join and Leave in turn would send a request each time during an outage.
+#[test]
+fn a_level_check_that_fails_after_a_leave_still_pauses_the_checks() {
+    let (mut core, now) = connected_core_with(level_200());
+    steve_waits(&mut core, now);
+    core.handle(press("waitlist:leave", 8), now);
+    assert_eq!(
+        core.handle(answered(profiles(STEVE), 500, ""), now),
+        Vec::<Action>::new()
+    );
+    assert_eq!(
+        core.handle(press("waitlist:join", 8), now),
+        [refused(TRY_AGAIN)]
+    );
+}
+
+// Alex takes over the link to Steve while Steve's own press waits for the level.
+#[test]
+fn a_leave_keeps_the_sign_up_of_another_member_who_waits_for_the_same_level() {
+    let (mut core, now) = connected_core_with(level_200());
+    steve_waits(&mut core, now);
+    core.handle(forcelink(3, &[ADMIN_ROLE], "9", "Steve"), now);
+    assert_eq!(core.handle(pressed(9, "b2"), now), [deferred("b2")]);
+    core.handle(press("waitlist:leave", 8), now);
+    let found = core.handle(steve_has(20_000), now);
+    assert_eq!(found[0], replaced("b2", JOINED, GREEN));
+    assert_eq!(found[1], saved(&[9], Some(sign_up_ref())));
+}
+
+// The minimum level goes away while the first press waits, so the second one joins at once.
+#[test]
+fn a_leave_from_the_queue_withdraws_a_sign_up_that_still_waits() {
+    let (mut core, now) = ready_core_with(level_200());
+    steve_waits(&mut core, now);
+    core.handle(
+        member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    core.handle(panel_press("text:joining.min_level", &["0"], "b3"), now);
+    core.handle(pressed(8, "b2"), now);
+    let left = core.handle(press("waitlist:leave", 8), now);
+    assert_eq!(left[0], private("You left the waitlist."));
+    assert_eq!(left[1], replaced("b1", LEFT_FIRST, GREEN));
+    assert_eq!(core.handle(steve_has(20_000), now), []);
+    assert!(!steve_is_queued(&mut core, now));
+}
+
 // 100 experience is one SkyBlock level.
 #[test]
 fn a_player_below_the_minimum_level_cannot_join_the_queue() {

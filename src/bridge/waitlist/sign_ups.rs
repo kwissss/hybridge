@@ -10,11 +10,13 @@ use crate::bridge::{Action, Card, Core, PlayerUuid, Press};
 // Each press on Join can send a request, so all of them wait this long after a failed one.
 const FAILED_PAUSE: Duration = Duration::from_secs(60);
 const NOT_CHECKED: &str = "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
+pub(super) const LEFT_FIRST: &str = "You pressed Leave, so you didn't join the waitlist.";
 
 #[derive(Default)]
 pub(in crate::bridge) struct LevelChecks {
-    // The presses on Join that wait for the player's level.
-    pub(in crate::bridge) asking: Asking<SignUp>,
+    // The presses on Join that wait for the player's level. A press is None once its member
+    // pressed Leave. It still takes the answer, because a failed one pauses the checks.
+    pub(in crate::bridge) asking: Asking<Option<SignUp>>,
     failed_at: Option<Instant>,
 }
 
@@ -43,26 +45,40 @@ impl Core {
         let (wait, requester) = sign_up.requester.waits(true);
         checks.asking.push(
             uuid,
-            SignUp {
+            Some(SignUp {
                 requester,
                 ..sign_up
-            },
+            }),
         );
         let mut actions: Vec<Action> = wait.into_iter().collect();
         actions.extend(self.ask_hypixel(Question::Profile(uuid), now));
         actions
     }
 
+    // Each press on Join that still waits for the member's level gets its final answer.
+    pub(super) fn withdraw_sign_ups(&mut self, member: NonZeroU64, now: Instant) -> Vec<Action> {
+        let asking = &mut self.waitlist.level_checks.asking;
+        let withdrawn: Vec<SignUp> = (asking.entries())
+            .filter_map(|entry| entry.take_if(|sign_up| sign_up.member == member))
+            .collect();
+        (withdrawn.into_iter())
+            .flat_map(|sign_up| self.sign_up_answer(sign_up.requester, LEFT_FIRST, GREEN, now))
+            .collect()
+    }
+
     // The queue, the link, the bans, and the settings can change while the bridge waits for the
     // level, so each check runs again.
     pub(in crate::bridge) fn sign_up_level_found(
         &mut self,
-        sign_up: SignUp,
+        sign_up: Option<SignUp>,
         asked: PlayerUuid,
         profile: &Result<Option<Profile>, String>,
         now: Instant,
     ) -> Vec<Action> {
         self.waitlist.level_checks.failed_at = profile.is_err().then_some(now);
+        let Some(sign_up) = sign_up else {
+            return vec![];
+        };
         let min = self.settings.min_level();
         let refused = match (self.may_sign_up(sign_up.member), profile) {
             (Err(refused), _) => Some(refused),
