@@ -52,6 +52,7 @@ fn post(lines: RelayedLines, messages: u32) -> Action {
     let post = ChatPost {
         channel: GUILD_CHANNEL,
         lines,
+        pings: Vec::new(),
         relayed: vec![Relayed {
             chat: Chat::Guild,
             messages,

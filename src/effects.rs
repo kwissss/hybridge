@@ -8,8 +8,8 @@ use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, AlertLevel, ChatPost, Event, Fetched, HeadUpload, MemberSearch,
-    PanelResponse, Response, ServerMemberRead, Side, StopReason,
+    Action, AlertKind, AlertLevel, Event, Fetched, HeadUpload, MemberSearch, PanelResponse,
+    Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
@@ -115,18 +115,14 @@ impl Effects {
                     .send(Traced::current(StoreJob::BackUp { day, keep }))
                     .await;
             }
-            Action::PostChat(ChatPost {
-                channel,
-                lines,
-                relayed,
-            }) => {
+            Action::PostChat(post) => {
                 let instruments = self.instruments.clone();
                 self.post(|poster| {
-                    let head = self.head(card_of(&lines));
+                    let head = self.head(card_of(&post.lines));
                     async move {
-                        let sent = poster.post_lines(channel, &lines, head.await).await;
+                        let sent = poster.post_lines(&post, head.await).await;
                         if let Sent::Posted(_) = sent {
-                            count_relayed(&instruments, relayed);
+                            count_relayed(&instruments, post.relayed);
                         }
                     }
                 })

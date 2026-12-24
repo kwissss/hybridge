@@ -197,6 +197,7 @@ mod tests {
         Action::PostChat(ChatPost {
             channel: NonZeroU64::MIN,
             lines: RelayedLines::Card(Card::new(0, None, vec!["x".repeat(4097)], Vec::new())),
+            pings: Vec::new(),
             relayed: Vec::new(),
         })
     }

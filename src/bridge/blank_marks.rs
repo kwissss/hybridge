@@ -54,6 +54,7 @@ impl Core {
             Action::PostChat(ChatPost {
                 channel,
                 lines: RelayedLines::Card(card),
+                pings,
                 relayed,
             }) => {
                 let (card, before) = blanked(card);
@@ -61,6 +62,7 @@ impl Core {
                 let post = ChatPost {
                     channel,
                     lines,
+                    pings,
                     relayed,
                 };
                 (Post::Chat(post), before)

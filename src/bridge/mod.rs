@@ -93,6 +93,7 @@ mod motd_page;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
+mod name_pings;
 mod new_members;
 mod nicknames_page;
 mod officer_action_gates;

@@ -22,8 +22,8 @@ use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
-    Art, AsPlayer, Button, Card, CardHead, HeadEmoji, HeadUpload, Mark, MessageRef, PlayerUuid,
-    ReactionEmoji, RelayedLines,
+    Art, AsPlayer, Button, Card, CardHead, ChatPost, HeadEmoji, HeadUpload, Mark, MessageRef,
+    PlayerUuid, ReactionEmoji, RelayedLines,
 };
 use crate::heads::{Head, Heads, art};
 
@@ -64,6 +64,14 @@ const fn same(one: &[u8], other: &[u8]) -> bool {
 
 type Failure = Box<dyn std::error::Error + Send + Sync>;
 
+// Discord pings nobody else, so "@everyone" from the game pings nobody.
+pub(super) fn allowed_mentions(pings: &[NonZeroU64]) -> AllowedMentions {
+    AllowedMentions {
+        users: pings.iter().copied().map(Id::from).collect(),
+        ..AllowedMentions::default()
+    }
+}
+
 // None when Discord refused the post. The card's head can come as a file.
 pub async fn create_message(
     client: &Client,
@@ -71,13 +79,13 @@ pub async fn create_message(
     components: &[Component],
     attachments: &[Attachment],
     reply: Option<NonZeroU64>,
+    pings: &[NonZeroU64],
 ) -> Option<Posted<Message>> {
-    // The default allows no pings, so "@everyone" from the game pings nobody.
-    let no_pings = &AllowedMentions::default();
+    let mentions = &allowed_mentions(pings);
     let posted = retried(|| async move {
         let mut request = client
             .create_message(Id::from(channel))
-            .allowed_mentions(Some(no_pings))
+            .allowed_mentions(Some(mentions))
             // twilight checks the components against the flags set before them.
             .flags(MessageFlags::IS_COMPONENTS_V2)
             .attachments(attachments)
@@ -181,28 +189,29 @@ impl Poster {
     }
 
     // The card look posts as the bot, and a post as the player goes through the webhook.
-    pub async fn post_lines(&self, channel: NonZeroU64, lines: &RelayedLines, head: Head) -> Sent {
-        let posted = match lines {
-            RelayedLines::Card(card) => self.post_card(channel, card, head).await,
+    pub async fn post_lines(&self, post: &ChatPost, head: Head) -> Sent {
+        let posted = match &post.lines {
+            RelayedLines::Card(card) => {
+                self.send_card(post.channel, card, head, None, &post.pings)
+                    .await
+            }
             RelayedLines::PlayerCard { player, card } => {
                 let components = card::components(card, &Head::Missing, true);
-                return self
-                    .as_player(channel, player, Body::Card(&components))
-                    .await;
+                return self.as_player(post, player, Body::Card(&components)).await;
             }
             RelayedLines::Player { player, text } => {
-                return self.as_player(channel, player, Body::Text(text)).await;
+                return self.as_player(post, player, Body::Text(text)).await;
             }
         };
         posted.map_or(Sent::Failed, Sent::Posted)
     }
 
-    async fn as_player(&self, channel: NonZeroU64, player: &AsPlayer, body: Body<'_>) -> Sent {
+    async fn as_player(&self, post: &ChatPost, player: &AsPlayer, body: Body<'_>) -> Sent {
         let Some(application) = self.application.id().await else {
             return Sent::Failed;
         };
         (self.webhooks)
-            .execute(application, channel, player, body)
+            .execute(application, post.channel, player, body, &post.pings)
             .await
     }
 
@@ -226,12 +235,13 @@ impl Poster {
         card: &Card,
         head: Head,
     ) -> Option<NonZeroU64> {
-        self.send_card(channel, card, head, None).await
+        self.send_card(channel, card, head, None, &[]).await
     }
 
     // A Discord reply to the message, which the bridge does not need to find again.
     pub async fn reply(&self, channel: NonZeroU64, message: NonZeroU64, card: &Card, head: Head) {
-        self.send_card(channel, card, head, Some(message)).await;
+        self.send_card(channel, card, head, Some(message), &[])
+            .await;
     }
 
     async fn send_card(
@@ -240,11 +250,19 @@ impl Poster {
         card: &Card,
         head: Head,
         reply: Option<NonZeroU64>,
+        pings: &[NonZeroU64],
     ) -> Option<NonZeroU64> {
         let components = card::components(card, &head, true);
         let attachments = card::attachments(head);
-        let posted =
-            create_message(&self.client, channel, &components, &attachments, reply).await?;
+        let posted = create_message(
+            &self.client,
+            channel,
+            &components,
+            &attachments,
+            reply,
+            pings,
+        )
+        .await?;
         message_id(posted).await
     }
 

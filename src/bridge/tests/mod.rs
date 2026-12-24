@@ -116,6 +116,7 @@ mod motd_saves;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
+mod name_pings;
 mod new_member_ranks;
 mod nickname_previews;
 mod nicknames;
@@ -376,6 +377,7 @@ fn line_card_to(channel: NonZeroU64, card: Card) -> Action {
     Action::PostChat(ChatPost {
         channel,
         lines: RelayedLines::Card(card),
+        pings: Vec::new(),
         relayed: Vec::new(),
     })
 }
@@ -385,6 +387,7 @@ fn chat_post(channel: NonZeroU64, card: Card, chat: Chat, messages: u32) -> Acti
     Action::PostChat(ChatPost {
         channel,
         lines: RelayedLines::Card(card),
+        pings: Vec::new(),
         relayed: vec![Relayed { chat, messages }],
     })
 }

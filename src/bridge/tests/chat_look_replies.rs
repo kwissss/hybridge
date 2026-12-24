@@ -140,6 +140,7 @@ fn card_instead(name: &str, text: &str, color: u32, tag: Option<&str>) -> Action
             footnote: None,
             spaced: true,
         }),
+        pings: Vec::new(),
         relayed: vec![Relayed {
             chat: Chat::Guild,
             messages: 1,
@@ -227,6 +228,7 @@ fn the_chat_look_page_picks_the_look() {
                 },
                 text: "hi all".into(),
             },
+            pings: Vec::new(),
             relayed: vec![Relayed {
                 chat: Chat::Guild,
                 messages: 1,
@@ -278,6 +280,7 @@ fn without_manage_webhooks_posts_as_the_player_go_as_cards_until_the_bot_gets_it
                 },
                 text: "anyone?".into(),
             },
+            pings: Vec::new(),
             relayed: vec![Relayed {
                 chat: Chat::Guild,
                 messages: 1,
@@ -298,6 +301,7 @@ fn posted_as_steve(text: &str) -> Action {
             },
             text: text.into(),
         },
+        pings: Vec::new(),
         relayed: vec![Relayed {
             chat: Chat::Guild,
             messages: 1,

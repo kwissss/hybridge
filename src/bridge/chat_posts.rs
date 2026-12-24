@@ -40,6 +40,8 @@ pub struct AsPlayer {
 pub struct ChatPost {
     pub channel: NonZeroU64,
     pub lines: RelayedLines,
+    // The only Discord members that the post may ping.
+    pub pings: Vec<NonZeroU64>,
     pub relayed: Vec<Relayed>,
 }
 
@@ -112,6 +114,7 @@ pub struct LinePost {
     pub(super) look: Look,
     author: Box<LineAuthor>,
     text: String,
+    pings: Vec<NonZeroU64>,
     relayed: Vec<Relayed>,
 }
 
@@ -130,6 +133,7 @@ impl LinePost {
             look,
             author: line.author,
             text: line.text,
+            pings: Vec::new(),
             relayed: chat
                 .map(|chat| Relayed { chat, messages: 1 })
                 .into_iter()
@@ -247,8 +251,20 @@ impl Core {
         } else {
             shown_as_typed(&line.text)
         };
+        // Only a line from the game names its chat, and an answer of the bridge pings nobody.
+        let pings = if chat.is_some() {
+            let (text, pings) = self.with_name_pings(&line.text);
+            line.text = text;
+            pings
+        } else {
+            Vec::new()
+        };
         let look = self.look(channel, &line.author, now);
-        vec![self.post_chat(LinePost::new(channel, look, line, chat, now))]
+        let post = LinePost {
+            pings,
+            ..LinePost::new(channel, look, line, chat, now)
+        };
+        vec![self.post_chat(post)]
     }
 
     // A post in the card look names its player itself, and the core waits for the
@@ -257,6 +273,7 @@ impl Core {
         let post = ChatPost {
             channel: line.channel,
             lines: line.lines(self.wall_time(line.at)),
+            pings: line.pings.clone(),
             relayed: line.relayed.clone(),
         };
         if !line.look.as_player() {
