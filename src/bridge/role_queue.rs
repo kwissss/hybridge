@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::num::NonZeroU64;
 
 use super::member_sync::Pending;
-use super::{Action, MemberSync};
+use super::{Action, Core, MemberSync};
 
 // The role sync queue between the core and the role worker holds this many jobs. The core sends
 // no more than fit, so it never waits for the queue, and Discord's rate limits, which hold up the
@@ -56,7 +56,7 @@ impl RoleQueue {
 
     // A role job keeps its place among the actions while the queue has room and no job waits
     // before it. The other role jobs wait.
-    pub(super) fn admit(&mut self, actions: Vec<Action>) -> Vec<Action> {
+    fn admit(&mut self, actions: Vec<Action>) -> Vec<Action> {
         let mut out = Vec::with_capacity(actions.len());
         for action in actions {
             if !is_role_job(&action) {
@@ -73,13 +73,13 @@ impl RoleQueue {
 
     // The oldest waiting job while the queue has room. The job takes its place in the queue only
     // with `job_sent`, because the check of the bot's reach can leave nothing of it.
-    pub(super) fn next_waiting(&mut self) -> Option<Action> {
+    fn next_waiting(&mut self) -> Option<Action> {
         (self.sent.len() < ROLE_QUEUE)
             .then(|| self.waiting.pop_front())
             .flatten()
     }
 
-    pub(super) fn job_sent(&mut self, job: &Action) {
+    fn job_sent(&mut self, job: &Action) {
         self.sent.push_back(match job {
             Action::SyncRoles(sync) => Some(sync.clone()),
             _ => None,
@@ -106,6 +106,42 @@ impl RoleQueue {
                 self.waiting.push_back(read);
             }
         }
+    }
+}
+
+impl Core {
+    // The one step of the outbox for the role jobs of an event. It gives back the other actions
+    // and the role jobs that leave now, with the waiting jobs that have room and the save of
+    // their leaving roles.
+    pub(super) fn queue_role_jobs(&mut self, actions: Vec<Action>) -> Vec<Action> {
+        // Before the queue, because only an answer of the role worker frees a place there, so a
+        // job that takes a place and does not go would hold it until a restart.
+        let actions = self.within_reach(actions);
+        let mut actions = self.role_queue.admit(actions);
+        self.role_records.removals_queued();
+        actions.extend(self.released_role_jobs());
+        actions
+    }
+
+    // The jobs that waited go out after the event's actions. The bot's role and permissions can
+    // change while a job waits, so it passes `within_reach` again, and a job that does not go
+    // takes no place in the queue.
+    fn released_role_jobs(&mut self) -> Vec<Action> {
+        let mut released = Vec::new();
+        // Each save holds all the leaving roles, so the last one stands for the others.
+        let mut save = None;
+        while let Some(job) = self.role_queue.next_waiting() {
+            save = self.keep_removals(&job).or(save);
+            if self.server_left() {
+                continue;
+            }
+            if let Some(job) = self.within_reach(vec![job]).pop() {
+                self.role_queue.job_sent(&job);
+                released.push(job);
+            }
+        }
+        released.extend(save);
+        released
     }
 }
 
