@@ -40,9 +40,10 @@ impl Key {
     }
 
     pub fn parse(self, text: &str) -> Result<SettingValue, String> {
-        // The store or a variable can still hold the word of the removed embed look.
+        // The databases and variables of older installs can hold these words.
         let text = match (self, text.trim()) {
             (Key::ChatLook, "embed") => "card",
+            (Key::LoginNotices, "latest") => "grouped",
             _ => text,
         };
         self.kind().parse(text)

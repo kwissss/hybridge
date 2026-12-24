@@ -31,7 +31,7 @@ An environment variable can set each setting too. It then locks that setting in 
 | `relay.chat_color`              | `HYBRIDGE__RELAY__CHAT_COLOR`              | `rank`, `plus`, `guild_rank`, or `none`                                               |
 | `relay.link_encoder`            | `HYBRIDGE__RELAY__LINK_ENCODER`            | `pridge` or `none`                                                                    |
 | `relay.filtered_words`          | `HYBRIDGE__RELAY__FILTERED_WORDS`          | none, as `word,two words`                                                             |
-| `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `grouped`, `latest`, `on`, or `off`                                                   |
+| `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `grouped`, `on`, or `off`                                                             |
 | `guild_notifications.channel`   | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL`   | the guild channel                                                                     |
 | `joining.auto_accept`           | `HYBRIDGE__JOINING__AUTO_ACCEPT`           | `false`                                                                               |
 | `joining.min_level`             | `HYBRIDGE__JOINING__MIN_LEVEL`             | `0`                                                                                   |
@@ -76,7 +76,6 @@ The setting `debug.test_webhook` is for test installs too. It takes the ID of on
 The setting `guild_notifications.logins` decides how Discord shows logins and logouts:
 
 - `grouped` gathers them in one post.
-- `latest` posts each one, and deletes the member's previous one from the last hour.
 - `on` posts each one and keeps them all.
 - `off` posts none.
 

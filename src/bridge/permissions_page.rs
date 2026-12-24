@@ -5,7 +5,6 @@ use super::commands::{self, Definition, Level};
 use super::components::BUTTONS_IN_A_ROW;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, PagePress, Summary};
 use super::panel_view::{Block, PanelButton, Select, Style, page_button};
-use super::permissions::RolePermissions;
 use super::{Core, Mark, Rank};
 
 pub(super) static PAGE: Page = Page {
@@ -68,15 +67,15 @@ impl Core {
         Some(text)
     }
 
-    fn role_line(&self, row: &RolePermissions) -> String {
+    pub(super) fn role_line(&self, role: NonZeroU64) -> String {
         let commands = self
-            .commands_text(row.role)
+            .commands_text(role)
             .unwrap_or_else(|| "no commands".into());
-        let ranks = match self.rank_ceiling(&[row.role]) {
+        let ranks = match self.rank_ceiling(&[role]) {
             Some(rank) => format!("gives ranks up to {rank}"),
             None => "no rank ceiling".into(),
         };
-        format!("<@&{}> · {commands} · {ranks}", row.role)
+        format!("<@&{role}> · {commands} · {ranks}")
     }
 
     fn permissions_page(&self, panel: NonZeroU64) -> Vec<Block> {
@@ -90,7 +89,7 @@ impl Core {
         blocks.push(Block::Text(if rows.is_empty() {
             "No role has permissions yet.".into()
         } else {
-            let lines: Vec<String> = rows.iter().map(|row| self.role_line(row)).collect();
+            let lines: Vec<String> = rows.iter().map(|row| self.role_line(row.role)).collect();
             lines.join("\n")
         }));
         let picked = (self.panels.view::<PermissionsView>(panel)).and_then(|view| view.role);

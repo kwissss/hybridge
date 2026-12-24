@@ -247,7 +247,7 @@ fn the_stored_words_stay_as_released() {
             ("relay.player_post", "text or card"),
             ("relay.chat_color", "rank, plus, guild_rank, or none"),
             ("relay.link_encoder", "pridge or none"),
-            ("guild_notifications.logins", "on, grouped, latest, or off"),
+            ("guild_notifications.logins", "on, grouped, or off"),
         ]
     );
 }

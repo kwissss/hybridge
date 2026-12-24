@@ -152,7 +152,7 @@ settings! {
         "guild_notifications.logins", "login notices", Notifications, None,
         field(
             "Logins",
-            "Grouped fills one post for up to an hour. Latest only replaces a player's notice from the last hour.",
+            "Grouped fills one post for up to an hour.",
             "Pick one",
         );
     AutoAccept auto_accept with_auto_accept: Flag(bool) = false,

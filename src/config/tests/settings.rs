@@ -300,7 +300,6 @@ fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
         ("relay.link_encoder", "none"),
         ("guild_notifications.logins", "on"),
         ("guild_notifications.logins", "grouped"),
-        ("guild_notifications.logins", "latest"),
         ("guild_notifications.logins", "off"),
     ];
     for (name, word) in rows {
@@ -313,6 +312,23 @@ fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
             (word.into(), &env_source(&var)),
             "{name}"
         );
+    }
+}
+
+#[test]
+fn latest_as_the_login_notices_reads_as_grouped_without_a_warning() {
+    let var = "HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS";
+    let cases = [
+        (with_stored(&[TOKEN, (var, "latest")], &[]), env_source(var)),
+        (
+            with_stored(&[TOKEN], &[("guild_notifications.logins", "latest")]),
+            Source::Discord,
+        ),
+    ];
+    for (config, source) in cases {
+        let (value, from) = config.setting(Key::LoginNotices);
+        assert_eq!((value.show(), from), ("grouped".into(), &source));
+        assert_eq!(config.unreadable, [], "{source}");
     }
 }
 

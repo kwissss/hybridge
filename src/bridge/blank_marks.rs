@@ -1,11 +1,10 @@
-use std::collections::HashMap;
 use std::time::Instant;
 
 use super::head_emojis::{Ready, put_head};
 use super::held_posts::HeadWait;
 use super::marks::Mark;
 use super::posts::Owner;
-use super::{Action, Card, ChatPost, Core, MessageRef, PlayerUuid, Post, PostTag, RelayedLines};
+use super::{Action, Card, ChatPost, Core, MessageRef, PlayerUuid, Post, RelayedLines};
 
 // A post that went out with the blank mark in its head's place, with its card as it was
 // before the mark went in.
@@ -26,15 +25,13 @@ pub(super) enum BlankMarked {
 pub(super) struct BlankMarks {
     // Posts whose head is still uploading.
     posted: Vec<(MessageRef, BlankMarkPost)>,
-    // Posts of another owner, such as a login notice, until Discord names their message.
-    tagged: HashMap<PostTag, BlankMarkPost>,
 }
 
 impl Core {
     // A card post to a channel whose head is uploading goes out at once with the blank mark, so
     // the posts behind it do not wait. Without the blank mark, the post waits for its head. The
-    // edit needs the message ID, so the post becomes a tagged post. A post that is tagged already
-    // keeps its owner, who calls `forget_blank_mark` when it replaces or deletes the message.
+    // edit needs the message ID, so the post becomes a tagged post. No post that is tagged
+    // already has a card that waits for an uploading head.
     pub(super) fn post_with_blank_mark(
         &mut self,
         action: Action,
@@ -68,16 +65,6 @@ impl Core {
                 };
                 (Post::Chat(post), before)
             }
-            Action::Post {
-                tag,
-                post: Post::Card { channel, card },
-            } => {
-                let (card, before) = blanked(card);
-                let blank = BlankMarkPost { uuid, card: before };
-                self.blank_marks.tagged.insert(tag, blank);
-                let post = Post::Card { channel, card };
-                return BlankMarked::Posted(Action::Post { tag, post });
-            }
             other => return BlankMarked::Waits(other),
         };
         let owner = Owner::BlankMark(BlankMarkPost { uuid, card });
@@ -95,26 +82,6 @@ impl Core {
             return vec![];
         };
         self.head_edit(message, post, now)
-    }
-
-    // The post with this tag has its message, or None when it failed.
-    pub(super) fn tagged_blank_mark_posted(
-        &mut self,
-        tag: PostTag,
-        message: Option<MessageRef>,
-        now: Instant,
-    ) -> Vec<Action> {
-        match self.blank_marks.tagged.remove(&tag) {
-            Some(post) => self.blank_mark_posted(post, message, now),
-            None => vec![],
-        }
-    }
-
-    pub(super) fn forget_blank_mark(&mut self, tag: PostTag, message: MessageRef) {
-        self.blank_marks.tagged.remove(&tag);
-        self.blank_marks
-            .posted
-            .retain(|(posted, _)| *posted != message);
     }
 
     pub(super) fn fill_blank_marks(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
