@@ -29,7 +29,6 @@ pub struct BotAccess {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ChannelPermission {
     ManageWebhooks,
-    EmbedLinks,
     AddReactions,
     ReadMessageHistory,
     AttachFiles,
@@ -39,7 +38,6 @@ impl ChannelPermission {
     pub(super) fn name(self) -> &'static str {
         match self {
             ChannelPermission::ManageWebhooks => "Manage Webhooks",
-            ChannelPermission::EmbedLinks => "Embed Links",
             ChannelPermission::AddReactions => "Add Reactions",
             ChannelPermission::ReadMessageHistory => "Read Message History",
             ChannelPermission::AttachFiles => "Attach Files",
