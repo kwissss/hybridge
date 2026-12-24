@@ -14,7 +14,8 @@ impl Core {
     ) -> Vec<Action> {
         match kind {
             Notification::Demoted if !self.bridge_account.is(uuid) => self.hold(uuid),
-            // The bridge can miss a leave while it is offline, so a join ends a hold too.
+            // A promotion by anyone and a leave end the hold. The bridge can miss a leave while it
+            // is offline, so a join ends it too.
             Notification::Promoted
             | Notification::LeftGuild
             | Notification::Kicked
