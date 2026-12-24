@@ -291,6 +291,54 @@ fn a_kick_confirmed_while_the_bridge_is_offline_posts_one_ban_card() {
     assert!(!posts(later).contains(&ban_card()));
 }
 
+// The officer confirmed the kick, and its line went out.
+#[test]
+fn a_confirmed_kick_that_does_not_go_through_posts_one_ban_card() {
+    let ways: [(&str, Duration, Event); 3] = [
+        ("no answer", Duration::from_secs(60), Event::Tick),
+        (
+            "lost connection",
+            Duration::from_secs(1),
+            Event::Disconnected(Side::Minecraft),
+        ),
+        (
+            "refused by Hypixel",
+            Duration::from_secs(1),
+            line("You do not have permission to use this command!"),
+        ),
+    ];
+    for (label, wait, end) in ways {
+        let (mut core, now) = steve_banned(ranked_kept());
+        core.handle(press("confirm:600", "b1"), now);
+        let mut sent = core.handle(submit("Steve"), now);
+        sent.extend(core.handle(Event::Tick, now));
+        assert!(
+            sent.contains(&Action::SendInGame("g kick Steve griefing".into())),
+            "{label}"
+        );
+        assert_eq!(posts(sent), [], "{label}");
+        let mut actions = core.handle(end, now + wait);
+        for second in 1..=60 {
+            actions.extend(core.handle(Event::Tick, now + wait + Duration::from_secs(second)));
+        }
+        let cards = posts(actions);
+        let cards = cards.iter().filter(|post| **post == ban_card());
+        assert_eq!(cards.count(), 1, "{label}");
+    }
+}
+
+#[test]
+fn a_failed_kick_from_a_ban_card_posts_no_second_ban_card() {
+    let (mut core, now) = card_posted(ranked_kept());
+    core.handle(pressed_kick("b1"), now);
+    core.handle(press("confirm:700", "b2"), now);
+    let mut actions = core.handle(name_check(700, 800, "m1", "Steve"), now);
+    actions.extend(core.handle(Event::Tick, now));
+    assert!(actions.contains(&Action::SendInGame("g kick Steve griefing".into())));
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(60)));
+    assert!(!posts(actions).contains(&ban_card()));
+}
+
 #[test]
 fn an_unanswered_question_from_the_kick_button_posts_no_second_ban_card() {
     let (mut core, now) = card_posted(ranked_kept());

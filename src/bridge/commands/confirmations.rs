@@ -192,7 +192,7 @@ impl Core {
         }
         if !self.connections.minecraft() {
             let refused = refuse(self, NOT_CONNECTED);
-            self.never_ran(&request);
+            self.left_open(&request);
             return refused
                 .into_iter()
                 .chain([request.audit(NOT_CONNECTED, RED)])
@@ -240,7 +240,7 @@ impl Core {
     }
 
     fn confirmation_expired(&mut self, request: &OfficerAction) -> Action {
-        self.never_ran(request);
+        self.left_open(request);
         request.audit(EXPIRED, YELLOW)
     }
 }

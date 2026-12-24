@@ -240,7 +240,7 @@ impl Core {
             .collect();
         let posted = ended.iter().any(|(_, _, post)| post.is_some());
         for (request, _, _) in &ended {
-            self.never_ran(request);
+            self.left_open(request);
         }
         let mut actions: Vec<Action> = ended
             .into_iter()
