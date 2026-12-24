@@ -1,0 +1,179 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 5793266,
+    "components": [
+      {
+        "type": 10,
+        "content": "## Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks and members with an inactivity notice are never on it."
+      },
+      {
+        "type": 10,
+        "content": "**60 members fail the stay conditions.** Check the list first.\n**Spared** · Player\\_21 · Member · seen <t:1690000000:R>\nPlayer\\_22 · Member · seen <t:1690000000:R>\nPlayer\\_23 · Member · seen <t:1690000000:R>\nPlayer\\_24 · Member · seen <t:1690000000:R>\nPlayer\\_25 · Member · seen <t:1690000000:R>\nPlayer\\_26 · Member · seen <t:1690000000:R>\nPlayer\\_27 · Member · seen <t:1690000000:R>\nPlayer\\_28 · Member · seen <t:1690000000:R>\nPlayer\\_29 · Member · seen <t:1690000000:R>\nPlayer\\_30 · Member · seen <t:1690000000:R>\nPlayer\\_31 · Member · seen <t:1690000000:R>\nPlayer\\_32 · Member · seen <t:1690000000:R>\nPlayer\\_33 · Member · seen <t:1690000000:R>\nPlayer\\_34 · Member · seen <t:1690000000:R>\nPlayer\\_35 · Member · seen <t:1690000000:R>\nPlayer\\_36 · Member · seen <t:1690000000:R>\nPlayer\\_37 · Member · seen <t:1690000000:R>\nPlayer\\_38 · Member · seen <t:1690000000:R>\nPlayer\\_39 · Member · seen <t:1690000000:R>\n**Spared** · Player\\_40 · Member · seen <t:1690000000:R>\n-# Page 2 of 3"
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 3,
+            "options": [
+              {
+                "default": true,
+                "label": "Player_21",
+                "value": "00000000000000000000000000000015"
+              },
+              {
+                "default": false,
+                "label": "Player_22",
+                "value": "00000000000000000000000000000016"
+              },
+              {
+                "default": false,
+                "label": "Player_23",
+                "value": "00000000000000000000000000000017"
+              },
+              {
+                "default": false,
+                "label": "Player_24",
+                "value": "00000000000000000000000000000018"
+              },
+              {
+                "default": false,
+                "label": "Player_25",
+                "value": "00000000000000000000000000000019"
+              },
+              {
+                "default": false,
+                "label": "Player_26",
+                "value": "0000000000000000000000000000001a"
+              },
+              {
+                "default": false,
+                "label": "Player_27",
+                "value": "0000000000000000000000000000001b"
+              },
+              {
+                "default": false,
+                "label": "Player_28",
+                "value": "0000000000000000000000000000001c"
+              },
+              {
+                "default": false,
+                "label": "Player_29",
+                "value": "0000000000000000000000000000001d"
+              },
+              {
+                "default": false,
+                "label": "Player_30",
+                "value": "0000000000000000000000000000001e"
+              },
+              {
+                "default": false,
+                "label": "Player_31",
+                "value": "0000000000000000000000000000001f"
+              },
+              {
+                "default": false,
+                "label": "Player_32",
+                "value": "00000000000000000000000000000020"
+              },
+              {
+                "default": false,
+                "label": "Player_33",
+                "value": "00000000000000000000000000000021"
+              },
+              {
+                "default": false,
+                "label": "Player_34",
+                "value": "00000000000000000000000000000022"
+              },
+              {
+                "default": false,
+                "label": "Player_35",
+                "value": "00000000000000000000000000000023"
+              },
+              {
+                "default": false,
+                "label": "Player_36",
+                "value": "00000000000000000000000000000024"
+              },
+              {
+                "default": false,
+                "label": "Player_37",
+                "value": "00000000000000000000000000000025"
+              },
+              {
+                "default": false,
+                "label": "Player_38",
+                "value": "00000000000000000000000000000026"
+              },
+              {
+                "default": false,
+                "label": "Player_39",
+                "value": "00000000000000000000000000000027"
+              },
+              {
+                "default": true,
+                "label": "Player_40",
+                "value": "00000000000000000000000000000028"
+              }
+            ],
+            "custom_id": "cfg:900:purge:spare:2",
+            "disabled": false,
+            "max_values": 20,
+            "min_values": 0,
+            "placeholder": "Spare members on this page"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:purge:prev",
+            "label": "Previous",
+            "style": 2
+          },
+          {
+            "type": 2,
+            "custom_id": "cfg:900:purge:next",
+            "label": "Next",
+            "style": 2
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:purge:kick",
+            "label": "Kick 58 members",
+            "style": 4
+          }
+        ]
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 2
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "cfg:900:purge:cancel",
+            "label": "Back",
+            "style": 2
+          }
+        ]
+      }
+    ]
+  }
+]

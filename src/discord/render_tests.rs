@@ -154,6 +154,11 @@ fn a_long_list_shows_its_first_page_and_the_paging_buttons() {
 }
 
 #[test]
+fn a_full_page_of_the_purge_list_shows_the_menu_with_the_spared_members_picked() {
+    check_panel("purge_review", &render_samples::purge_review());
+}
+
+#[test]
 fn the_nickname_preview_shows_its_list_and_the_rename_button() {
     check_panel("nickname_preview", &render_samples::nickname_preview());
 }

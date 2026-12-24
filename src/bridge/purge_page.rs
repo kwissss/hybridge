@@ -1,9 +1,8 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::Press;
 use super::answer_style::plural;
-use super::{Core, Mark};
+use super::{Core, FormField, Mark, PanelResponse, Press};
 
 use super::commands::Level;
 use super::components::{Paging, Parts};
@@ -11,10 +10,13 @@ use super::connection::NOT_CONNECTED;
 use super::hypixel_answers::Asked;
 use super::officer_actions::Asker;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
-use super::panel_view::{Block, Style, page_button};
+use super::panel_view::{Block, PanelButton, Select, Style, page_button};
 use super::purge::{PurgeRun, Review};
 use super::setting::{Key, SettingValue};
 use super::setting_fields::SettingRows;
+
+const SPARED: &str = "**Spared** · ";
+const WRONG_COUNT: &str = "Wrong number, so nobody was kicked. Press the Kick button to try again.";
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -61,7 +63,7 @@ impl Core {
             return parts;
         }
         if let Some(review) = self.purge_review(panel) {
-            parts.extend(review_blocks(panel, review));
+            parts.extend(self.review_blocks(panel, review));
             return parts;
         }
         parts.push(Block::Divider { big: false });
@@ -126,13 +128,22 @@ impl Core {
         }
         let view = self.panels.view_mut::<PurgeView>(panel);
         if let Some(review) = view.and_then(|view| view.review.as_mut())
-            && let Some(page) = review_paging(review).turned(action)
+            && let Some(page) = review_paging(review, review.page).turned(action)
         {
             review.page = page;
             return Answer::Redraw(vec![]);
         }
+        if let Some(page) = action.strip_prefix("spare:") {
+            let view = self.panels.view_mut::<PurgeView>(panel);
+            if let Some(review) = view.and_then(|view| view.review.as_mut())
+                && let Ok(page) = page.parse()
+            {
+                spare(review, page, &press.values);
+            }
+            return Answer::Redraw(vec![]);
+        }
         match action {
-            "review" | "kick" if self.purge.run.is_some() => {
+            "review" | "kick" | "kick_count" if self.purge.run.is_some() => {
                 Answer::Refusal("A purge is running. Stop it or wait for it to end.".into())
             }
             "review" => match self.purge_list(now) {
@@ -150,8 +161,24 @@ impl Core {
                 }
                 Answer::Redraw(vec![])
             }
-            "kick" if !self.connections.minecraft() => Answer::Refusal(NOT_CONNECTED.into()),
-            "kick" => Answer::Redraw(self.start_purge(panel, Asker::on_panel(press), now)),
+            "kick" | "kick_count" if !self.connections.minecraft() => {
+                Answer::Refusal(NOT_CONNECTED.into())
+            }
+            "kick" => match self.purge_review(panel) {
+                Some(review) => Answer::Form(count_form(panel, review)),
+                None => Answer::Redraw(vec![]),
+            },
+            "kick_count" => {
+                let Some(review) = self.purge_review(panel) else {
+                    return Answer::Redraw(vec![]);
+                };
+                let count = review.to_kick().count();
+                let typed = press.values.first().map(|value| value.trim().parse());
+                if count == 0 || typed != Some(Ok(count)) {
+                    return Answer::Refusal(WRONG_COUNT.into());
+                }
+                Answer::Redraw(self.start_purge(panel, Asker::on_panel(press), now))
+            }
             "stop" => {
                 self.stop_purge("Stopped.");
                 Answer::Redraw(vec![])
@@ -165,42 +192,46 @@ impl Core {
     }
 }
 
-fn review_blocks(panel: NonZeroU64, review: &Review) -> Vec<Block> {
-    let count = review.members.len();
-    if count == 0 {
-        let mut text = "No member fails the stay conditions.".to_string();
-        text.push_str(&notes(review));
-        return vec![Block::Text(text)];
+// A kick can't be undone, so the admin types how many members the purge kicks.
+fn count_form(panel: NonZeroU64, review: &Review) -> PanelResponse {
+    PanelResponse::Form {
+        id: Control::Page(Area::Purge, "kick_count".into()).id(panel),
+        title: kick_label(review),
+        fields: vec![FormField {
+            label: "How many members to kick".into(),
+            value: String::new(),
+            long: false,
+            max_length: 4,
+            required: true,
+        }],
     }
-    let paging = review_paging(review);
-    let mut lines = vec![if count == 1 {
-        "**1 member fails the stay conditions.** Check the list first.".to_string()
-    } else {
-        format!("**{count} members fail the stay conditions.** Check the list first.")
-    }];
-    lines.extend(
-        paging
-            .shown(&review.members)
-            .iter()
-            .map(|(_, row)| row.clone()),
-    );
-    lines.extend(paging.line());
-    let mut text = lines.join("\n");
-    text.push_str(&notes(review));
-    let mut blocks = vec![Block::Text(text)];
-    blocks.extend(paging.buttons(panel, Area::Purge));
-    blocks.push(Block::Buttons(vec![page_button(
-        panel,
-        Area::Purge,
-        "kick",
-        &format!("Kick {}", plural(count as u64, "member")),
-        Style::Danger,
-    )]));
-    blocks
 }
 
-fn review_paging(review: &Review) -> Paging {
-    Paging::of_rows(review.members.iter().map(|(_, row)| row), review.page)
+fn kick_label(review: &Review) -> String {
+    format!("Kick {}", plural(review.to_kick().count() as u64, "member"))
+}
+
+// The lengths leave the marks out, so a page keeps its members when one of them is spared.
+fn review_paging(review: &Review, page: usize) -> Paging {
+    Paging::of_rows(review.members.iter().map(|(_, row)| row), page)
+}
+
+// The picks are all the spared members of the menu's page.
+fn spare(review: &mut Review, page: usize, picks: &[String]) {
+    let Some(index) = page.checked_sub(1) else {
+        return;
+    };
+    let paging = review_paging(review, index);
+    if paging.number() != page {
+        return;
+    }
+    for (uuid, _) in paging.shown(&review.members) {
+        if picks.iter().any(|pick| pick == uuid.as_str()) {
+            review.spared.insert(*uuid);
+        } else {
+            review.spared.remove(uuid);
+        }
+    }
 }
 
 // The members whom the list leaves out for now, and why.
@@ -224,6 +255,70 @@ fn notes(review: &Review) -> String {
 }
 
 impl Core {
+    fn review_blocks(&self, panel: NonZeroU64, review: &Review) -> Vec<Block> {
+        let count = review.members.len();
+        if count == 0 {
+            let mut text = "No member fails the stay conditions.".to_string();
+            text.push_str(&notes(review));
+            return vec![Block::Text(text)];
+        }
+        let paging = review_paging(review, review.page);
+        let shown = paging.shown(&review.members);
+        let mut lines = vec![if count == 1 {
+            "**1 member fails the stay conditions.** Check the list first.".to_string()
+        } else {
+            format!("**{count} members fail the stay conditions.** Check the list first.")
+        }];
+        lines.extend(shown.iter().map(|(uuid, row)| {
+            let mark = if review.spared.contains(uuid) {
+                SPARED
+            } else {
+                ""
+            };
+            format!("{mark}{row}")
+        }));
+        lines.extend(paging.line());
+        let mut text = lines.join("\n");
+        text.push_str(&notes(review));
+        let mut blocks = vec![Block::Text(text), self.spare_menu(panel, review, &paging)];
+        blocks.extend(paging.buttons(panel, Area::Purge));
+        blocks.push(Block::Buttons(vec![PanelButton {
+            disabled: review.to_kick().next().is_none(),
+            ..page_button(
+                panel,
+                Area::Purge,
+                "kick",
+                &kick_label(review),
+                Style::Danger,
+            )
+        }]));
+        blocks
+    }
+
+    // The ID names the page, unlike the ID of a button that turns pages. A pick holds only the
+    // members who stay picked, so one that comes in after a press of Next must not put back the
+    // spared members of the next page.
+    fn spare_menu(&self, panel: NonZeroU64, review: &Review, paging: &Paging) -> Block {
+        let shown = paging.shown(&review.members);
+        let action = format!("spare:{}", paging.number());
+        Block::Select(Select::Choices {
+            id: Control::Page(Area::Purge, action).id(panel),
+            placeholder: "Spare members on this page".into(),
+            options: shown
+                .iter()
+                .map(|(uuid, _)| {
+                    let name = self.shown_name(uuid);
+                    (name.plain().to_string(), uuid.to_string())
+                })
+                .collect(),
+            selected: shown
+                .iter()
+                .filter(|(uuid, _)| review.spared.contains(uuid))
+                .map(|(uuid, _)| uuid.to_string())
+                .collect(),
+        })
+    }
+
     fn run_blocks(&self, panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
         let done = run.kicked + run.failed.len();
         if let Some(current) = &run.current {

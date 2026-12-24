@@ -109,6 +109,19 @@ fn button(button: &PanelButton) -> Component {
     })
 }
 
+fn menu_options(options: &[(String, String)], selected: &[String]) -> Vec<SelectMenuOption> {
+    options
+        .iter()
+        .map(|(label, value)| SelectMenuOption {
+            default: selected.contains(value),
+            description: None,
+            emoji: None,
+            label: label.clone(),
+            value: value.clone(),
+        })
+        .collect()
+}
+
 fn menu(select: &Select) -> Component {
     let base = |custom_id: &str, kind: SelectMenuType, placeholder: &str| SelectMenu {
         channel_types: None,
@@ -156,18 +169,17 @@ fn menu(select: &Select) -> Component {
             selected,
         } => SelectMenu {
             min_values: Some(1),
-            options: Some(
-                options
-                    .iter()
-                    .map(|(label, value)| SelectMenuOption {
-                        default: value == selected,
-                        description: None,
-                        emoji: None,
-                        label: label.clone(),
-                        value: value.clone(),
-                    })
-                    .collect(),
-            ),
+            options: Some(menu_options(options, std::slice::from_ref(selected))),
+            ..base(id, SelectMenuType::Text, placeholder)
+        },
+        Select::Choices {
+            id,
+            placeholder,
+            options,
+            selected,
+        } => SelectMenu {
+            max_values: Some(options.len() as u8),
+            options: Some(menu_options(options, selected)),
             ..base(id, SelectMenuType::Text, placeholder)
         },
         Select::Member { id, placeholder } => base(id, SelectMenuType::User, placeholder),

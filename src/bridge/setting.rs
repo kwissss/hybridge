@@ -255,7 +255,7 @@ settings! {
         );
     HypixelStatus hypixel_status with_hypixel_status: Flag(bool) = true,
         "hypixel_news.status", "Hypixel status news", News, None,
-        on_button("Hypixel status", "Posts Hypixel outages and fixes.");
+        on_button("Hypixel status", "Posts Hypixel outages, fixes, and maintenance.");
     SkyBlockUpdates skyblock_updates with_skyblock_updates: Flag(bool) = true,
         "hypixel_news.skyblock_updates", "SkyBlock update news", News, None,
         on_button("SkyBlock updates", "Posts each new SkyBlock version.");

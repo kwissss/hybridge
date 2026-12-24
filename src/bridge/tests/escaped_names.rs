@@ -68,7 +68,7 @@ fn the_purge_escapes_the_names_of_its_kicks() {
     let seen = seen_members(&[(ALEX, "_Alex_1_", LONG_AGO), (BOB, "_Bob_2_", LONG_AGO)]);
     let (mut core, now) = listed_without_key((stay(Some(30), None), seen), list);
     core.handle(panel_press("purge:review", &[], "b1"), now);
-    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    let actions = core.handle(panel_press("purge:kick_count", &["2"], "b2"), now);
     let shown = text(panel_of(&actions));
     assert!(
         shown.ends_with("Kicking **\\_Alex\\_1\\_**… 0 of 2 done."),
@@ -100,7 +100,7 @@ fn the_audit_entry_of_a_purge_kick_escapes_the_reply() {
     let seen = seen_members(&[(ALEX, "_Alex_1_", LONG_AGO)]);
     let (mut core, now) = listed_without_key((stay(Some(30), None), seen), list);
     core.handle(panel_press("purge:review", &[], "b1"), now);
-    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    let actions = core.handle(panel_press("purge:kick_count", &["1"], "b2"), now);
     sends_over_time(&mut core, actions, now);
     let kicked = "[MVP+] _Alex_1_ was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
     let facts = [
