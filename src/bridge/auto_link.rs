@@ -63,10 +63,6 @@ impl AutoLinks {
         }
     }
 
-    pub(super) fn searching(&self, username: &str) -> bool {
-        matches!(&self.current, Some((_, Some(searched))) if searched == username)
-    }
-
     // The search was on a server that is no longer the bridge's, so the next member list checks the
     // player again.
     pub(super) fn forget_search(&mut self) {
@@ -206,22 +202,16 @@ impl Core {
             actions.extend(self.auto_link_next(now));
             return actions;
         };
-        self.auto_links.current = Some((uuid, Some(username.clone())));
-        // The answer to a search of Link members for the same name counts here too.
-        if !self.member_searches.searching(&username) {
-            actions.push(Action::FindMember {
-                server: None,
-                username,
-            });
-        }
+        actions.extend(self.find_member(&username));
+        self.auto_links.current = Some((uuid, Some(username)));
         actions
     }
 
     // A link made by hand in the meantime wins, and an auto-link never replaces a link.
-    pub(super) fn member_found(
+    pub(super) fn auto_link_found(
         &mut self,
         username: &str,
-        search: MemberSearch,
+        search: Option<&MemberSearch>,
         now: Instant,
     ) -> Vec<Action> {
         let Some((uuid, Some(searched))) = &self.auto_links.current else {
@@ -231,17 +221,12 @@ impl Core {
             return vec![];
         }
         let (uuid, searched) = (*uuid, searched.clone());
-        // An answer from before the removal says nothing about the members after the return.
-        let search = match self.server_left() {
-            true => MemberSearch::Failed,
-            false => search,
-        };
-        // After a failed search, the next member list checks the player again, with the refusal as
-        // it was.
+        // After a failed search or an answer that does not count, the next member list checks the
+        // player again, with the refusal as it was.
         let member = match search {
-            MemberSearch::Member(member) => Some(member.discord),
-            MemberSearch::NoMember => None,
-            MemberSearch::Failed => {
+            Some(MemberSearch::Member(member)) => Some(member.discord),
+            Some(MemberSearch::NoMember) => None,
+            Some(MemberSearch::Failed) | None => {
                 self.auto_links.checked.remove(&uuid);
                 return self.auto_link_next(now);
             }

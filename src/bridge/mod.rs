@@ -77,6 +77,7 @@ mod lookup_answers;
 mod lookups;
 mod lost_messages;
 mod marks;
+mod member_answers;
 mod member_card;
 mod member_card_control;
 mod member_facts;
@@ -130,6 +131,7 @@ mod setting_spec;
 mod setting_value;
 mod settings_pages;
 mod setup;
+mod shared_searches;
 mod shown_guild;
 mod shown_name;
 mod silence_watch;
@@ -264,6 +266,7 @@ use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use setting_controls::same_prefixes;
 pub use setup::Recommended;
+use shared_searches::SharedSearches;
 use shown_guild::ShownGuild;
 use soopy::Soopy;
 pub use stops::StopReason;
@@ -327,6 +330,7 @@ pub struct Core {
     auto_links: AutoLinks,
     profile_names: ProfileNames,
     member_searches: MemberSearches,
+    shared_searches: SharedSearches,
     member_list: MemberList,
     shown_guild: ShownGuild,
     role_sync: RoleSync,
@@ -413,6 +417,7 @@ impl Core {
             auto_links: AutoLinks::new(link_notices, link_refusals),
             profile_names: ProfileNames::default(),
             member_searches: MemberSearches::default(),
+            shared_searches: SharedSearches::default(),
             member_list: MemberList::default(),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::default(),
