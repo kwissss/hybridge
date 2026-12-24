@@ -69,7 +69,6 @@ macro_rules! words {
 
 pick_one!(ChatLook {
     Card: "card", "card", "Card";
-    Embed: "embed", "embed", "Embed";
     AsPlayer: "player", "as the player", "As the player";
 });
 

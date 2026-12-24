@@ -22,7 +22,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
     let asked = core.handle(admin_slash("leave", &[]), now);
     let [
         Action::Respond {
-            response: Response::PrivateCard(embed),
+            response: Response::PrivateCard(card),
             ..
         },
     ] = asked.as_slice()
@@ -30,7 +30,7 @@ fn leave_asks_for_the_guild_name_before_it_runs() {
         panic!("{asked:?}");
     };
     assert_eq!(
-        card_text(embed),
+        card_text(card),
         "Leave **Quiet Harbor Lanterns**? Guild chat stops until the bridge account joins a guild again."
     );
     assert_eq!(

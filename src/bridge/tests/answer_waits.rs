@@ -1,3 +1,4 @@
+use super::lost_replies::{REPEATED, lost_reply};
 use super::*;
 
 #[test]
@@ -22,6 +23,7 @@ fn a_late_rejection_drops_only_the_message_that_caused_it() {
             vec![
                 rejected(one),
                 lost(one, LostReason::Repeat),
+                lost_reply(1, REPEATED),
                 gc("Alice: two"),
             ],
         ),

@@ -164,7 +164,7 @@ fn lists_the_members_by_rank(label: &str, list: Vec<Event>) {
     let shown = edited(&feed(&mut core, list, later));
     assert_eq!(
         shown,
-        "## Member list\n4 members · 2 online now\n\
+        "## Member list\n**Sort by**\n4 members · 2 online now\n\
          **Guild Master**\n\
          🟢 TIDEWATERRRRRRRR\n\
          **Officer**\n\
@@ -337,21 +337,24 @@ pub(super) fn steve_and_bob_offline() -> Vec<Event> {
     ])
 }
 
-// The page is open, the guild answer is on its way, and the member list came.
+// The page is open and the member list came. An officer looked at Steve's card and went back to
+// the list, so the guild answer is on its way.
 pub(super) fn opened_with_key() -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
+    let (mut core, now) = ready_core_with(Kept {
+        last_guild_data_read: Some(wall(0)),
+        ..seen_members(&[(STEVE, "Steve", 1_690_000_000)])
+    });
     let opened = officer_opens(&mut core, now);
-    assert_eq!(
-        fetches(&opened),
-        [&Fetch::KeyCheck, &Fetch::Guild(BRIDGE_ACCOUNT)],
-        "{opened:?}"
-    );
+    assert_eq!(fetches(&opened), [&Fetch::KeyCheck], "{opened:?}");
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
     sends_over_time(&mut core, opened, now);
     let later = now + Duration::from_secs(6);
     let listed = feed(&mut core, steve_and_bob_offline(), later);
     // Steve's last seen row gives his UUID, so only Bob's name asks Mojang.
     assert_eq!(fetches(&listed), [&Fetch::UuidOfName("bob".into())]);
+    let card = super::member_card::picks(&mut core, STEVE.as_str(), later);
+    assert_eq!(fetches(&card), [&Fetch::Guild(BRIDGE_ACCOUNT)], "{card:?}");
+    officer_presses(&mut core, "members:back", later);
     (core, later)
 }
 
@@ -474,7 +477,7 @@ fn the_page_shows_the_last_read_list_at_once() {
     )));
     assert!(
         shown.starts_with(
-            "## Member list\n4 members · 2 online now\n\
+            "## Member list\n**Sort by**\n4 members · 2 online now\n\
              **Guild Master**\n\
              🟢 TIDEWATERRRRRRRR\n\
              **Officer**\n\

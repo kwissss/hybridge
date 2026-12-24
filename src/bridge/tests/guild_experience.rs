@@ -1,4 +1,5 @@
 use super::auto_rank_runs::logged_in;
+use super::member_card::picks;
 use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, fetches, officer_opens};
 use super::player_directory::guild_with;
 use super::restarts::Folder;
@@ -99,15 +100,16 @@ fn without_a_key_the_guild_data_is_never_read() {
     assert!(!guild_read(&actions), "{actions:?}");
 }
 
-// A page's read counts as the day's read.
+// A member card's read counts as the day's read.
 #[test]
-fn a_read_for_the_members_page_holds_back_the_daily_read() {
+fn a_read_for_a_member_card_holds_back_the_daily_read() {
     let kept = Kept {
         last_guild_data_read: Some(wall(10)),
         ..Kept::default()
     };
     let (mut core, later, _) = logged_in((settings(), kept));
-    let opened = officer_opens(&mut core, at(later, 20));
+    officer_opens(&mut core, at(later, 20));
+    let opened = picks(&mut core, STEVE.as_str(), at(later, 20));
     assert!(guild_read(&opened), "{opened:?}");
     assert!(
         opened.contains(&Action::Save(Part::LastGuildDataRead(Some(wall(20))))),
@@ -202,22 +204,24 @@ fn a_day_of_another_form_is_not_saved() {
     );
 }
 
-// A page that opens within the hour of the cached answer reads nothing from the API, so the day
+// A member card that opens within the hour of the cached answer reads nothing from the API, so the day
 // counts from the read that went out.
 #[test]
-fn a_cached_answer_for_the_members_page_does_not_move_the_last_read() {
+fn a_cached_answer_for_a_member_card_does_not_move_the_last_read() {
     let kept = Kept {
         last_guild_data_read: Some(wall(10)),
         ..Kept::default()
     };
     let (mut core, later, _) = logged_in((settings(), kept));
-    let opened = officer_opens(&mut core, at(later, 20));
+    officer_opens(&mut core, at(later, 20));
+    let opened = picks(&mut core, STEVE.as_str(), at(later, 20));
     assert!(guild_read(&opened), "{opened:?}");
     core.handle(
         fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD),
         at(later, 20),
     );
-    let again = officer_opens(&mut core, at(later, 30));
+    officer_opens(&mut core, at(later, 30));
+    let again = picks(&mut core, STEVE.as_str(), at(later, 30));
     assert!(!guild_read(&again), "{again:?}");
     assert!(
         !again

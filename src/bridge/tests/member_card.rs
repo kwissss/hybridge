@@ -81,7 +81,7 @@ fn each_members_page_has_a_select_menu_of_its_members() {
             .collect()
     };
     assert_eq!(
-        selects(panel_of(&page)),
+        selects(panel_of(&page))[1..],
         [&Select::Choice {
             id: "cfg:900:members:card".into(),
             placeholder: "Pick a member on this page".into(),
@@ -107,7 +107,7 @@ fn the_select_menu_of_the_second_page_holds_only_its_members() {
     feed(&mut core, list_of(list), later);
     let page = officer_presses(&mut core, "members:next", later);
     assert_eq!(
-        selects(panel_of(&page)),
+        selects(panel_of(&page))[1..],
         [&Select::Choice {
             id: "cfg:900:members:card".into(),
             placeholder: "Pick a member on this page".into(),
@@ -221,8 +221,11 @@ fn back_returns_to_the_member_list() {
     picks(&mut core, STEVE.as_str(), later);
     let list = officer_presses(&mut core, "members:back", later);
     let shown = super::panel::text(panel_of(&list));
-    assert!(shown.starts_with("## Member list\n4 members"), "{shown}");
-    assert_eq!(selects(panel_of(&list)).len(), 1);
+    assert!(
+        shown.starts_with("## Member list\n**Sort by**\n4 members"),
+        "{shown}"
+    );
+    assert_eq!(selects(panel_of(&list)).len(), 2);
 }
 
 #[test]

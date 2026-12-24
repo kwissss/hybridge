@@ -19,7 +19,6 @@ pub(super) enum Feature {
     Waitlist,
     RoleSync,
     ChatLook,
-    EmbedLook,
     LargeHead,
     NicknameSync,
     AutoAccept,
@@ -39,7 +38,7 @@ impl Feature {
             Notifications => Some(Key::NotificationChannel),
             LogChannel => Some(Key::LogChannel),
             Waitlist | WaitlistOffers => Some(Key::WaitlistChannel),
-            ChatLook | EmbedLook => Some(Key::ChatLook),
+            ChatLook => Some(Key::ChatLook),
             LargeHead => Some(Key::CardHead),
             NicknameSync => Some(Key::SyncNicknames),
             AutoAccept => Some(Key::AutoAccept),
@@ -151,7 +150,6 @@ impl Core {
         let bridge: Vec<NonZeroU64> = [guild, officer].into_iter().flatten().collect();
         let in_bridge = |permission| Need::Channels(permission, bridge.clone());
         let webhooks = in_bridge(ChannelPermission::ManageWebhooks);
-        let embed_links = in_bridge(ChannelPermission::EmbedLinks);
         let attach_files = in_bridge(ChannelPermission::AttachFiles);
         vec![
             channel(GuildChannel, Area::Channels, guild, "The guild channel is"),
@@ -197,13 +195,6 @@ impl Core {
                     "Posting as the player is",
                 )
             },
-            row(
-                EmbedLook,
-                Area::ChatLook,
-                settings.chat_look() == super::ChatLook::Embed,
-                embed_links,
-                "The embed look is",
-            ),
             row(
                 LargeHead,
                 Area::ChatLook,
@@ -317,7 +308,14 @@ impl Core {
             Need::Channels(permission, channels) => channels
                 .iter()
                 .find(|&&channel| !self.access().has_in(channel, *permission))
-                .map(|channel| format!("until the bot has {} in <#{channel}>.", permission.name())),
+                .map(|channel| {
+                    let instead = match row.feature {
+                        Feature::ChatLook => " Chat lines show as cards for now.",
+                        _ => "",
+                    };
+                    let permission = permission.name();
+                    format!("until the bot has {permission} in <#{channel}>.{instead}")
+                }),
             Need::Game(permission) => Some(format!(
                 "until the bridge account's rank has {}.",
                 permission.name()

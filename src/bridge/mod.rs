@@ -40,6 +40,7 @@ mod emoji_slots;
 mod event_routes;
 mod events;
 mod fetch_queue;
+mod game_answers;
 mod game_permissions;
 mod game_text;
 mod grouped_notices;
@@ -186,7 +187,7 @@ use chat_authors::ChatAuthors;
 pub use chat_line::Chat;
 use chat_line::ChatLine;
 pub use chat_look::{ChatColor, ChatLook, HeadSize, PlayerPost};
-pub use chat_posts::{AsPlayer, ChatEmbed, ChatPost, RelayedLines};
+pub use chat_posts::{AsPlayer, ChatPost, RelayedLines};
 use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
 pub use closed::stop_reason;
 use commands::Level;
@@ -207,10 +208,10 @@ use directory::{Directory, Player};
 use discord_access::DiscordAccess;
 pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
-    AccountState, Action, Attachment, Autocomplete, BridgePost, Button, ChatText, DiscordMessage,
-    DiscordUser, Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames,
-    NamedMember, NicknameRead, NicknameResult, PanelResponse, PostedEmbed, Press, PressKind,
-    Relayed, Reply, Response, RoleResult, Side, SlashCommand, SyncOutcome,
+    AccountState, Action, Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser,
+    Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, NamedMember,
+    NicknameRead, NicknameResult, PanelResponse, Press, PressKind, Relayed, Reply, Response,
+    RoleResult, Side, SlashCommand, SyncOutcome,
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};

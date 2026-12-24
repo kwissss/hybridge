@@ -37,7 +37,7 @@ pub struct Card {
     pub sections: Vec<String>,
     pub buttons: Vec<Button>,
     pub footnote: Option<String>,
-    // The sections sit apart with a small gap, as an embed's lines do, instead of a divider.
+    // The sections sit apart with a small gap instead of a divider.
     pub spaced: bool,
 }
 
