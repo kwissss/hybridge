@@ -58,7 +58,7 @@ impl Core {
         let mut held: Vec<ShownName> = (self.auto_ranks.holds.iter())
             .map(|uuid| self.shown_name(uuid))
             .collect();
-        held.sort_by_key(|name| name.plain().to_ascii_lowercase());
+        held.sort_by_key(|name| name.sort_key());
         let names = held.iter().map(ToString::to_string).collect();
         (!held.is_empty()).then(|| {
             format!(

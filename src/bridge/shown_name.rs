@@ -14,6 +14,10 @@ impl ShownName {
     pub(super) fn plain(&self) -> &str {
         self.0.plain()
     }
+
+    pub(super) fn sort_key(&self) -> String {
+        self.plain().to_ascii_lowercase()
+    }
 }
 
 impl fmt::Display for ShownName {
