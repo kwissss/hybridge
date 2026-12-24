@@ -252,6 +252,7 @@ impl World {
             return;
         };
         let Action::SyncRoles {
+            server,
             member,
             add,
             remove,
@@ -264,6 +265,7 @@ impl World {
         let of = member.get();
         if self.off_server.contains(&of) {
             self.handle(Event::MemberSynced {
+                server: *server,
                 member: *member,
                 in_run: *in_run,
                 outcome: SyncOutcome::NotOnServer,

@@ -162,6 +162,7 @@ fn a_member_who_left_the_guild_and_the_server_holds_no_join_role() {
     core.handle(confirmed(&jobs[0]), now);
     core.handle(line(LEFT), now);
     let gone = Event::MemberSynced {
+        server: Some(SERVER),
         member: role(7),
         in_run: false,
         outcome: SyncOutcome::NotOnServer,

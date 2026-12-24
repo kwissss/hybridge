@@ -81,11 +81,19 @@ pub enum Event {
         username: String,
         search: MemberSearch,
     },
-    // The answer to a read of the linked members' nicknames.
-    Nicknames(NicknameRead),
-    ServerMembers(ServerMemberRead),
+    // The answer to a read of the linked members' nicknames. As in the answers below, `server` is
+    // the one of its action.
+    Nicknames {
+        server: Option<NonZeroU64>,
+        read: NicknameRead,
+    },
+    ServerMembers {
+        server: Option<NonZeroU64>,
+        read: ServerMemberRead,
+    },
     // What Discord did with a role sync of this member. `in_run` is the one of its action.
     MemberSynced {
+        server: Option<NonZeroU64>,
         member: NonZeroU64,
         in_run: bool,
         outcome: SyncOutcome,

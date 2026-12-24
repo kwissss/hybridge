@@ -52,6 +52,7 @@ fn failed(job: &Action) -> Event {
 
 fn not_on_server(member: u64, in_run: bool) -> Event {
     Event::MemberSynced {
+        server: Some(SERVER),
         member: role(member),
         in_run,
         outcome: SyncOutcome::NotOnServer,

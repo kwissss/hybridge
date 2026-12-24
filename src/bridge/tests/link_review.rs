@@ -289,7 +289,10 @@ fn link_links_the_member_that_the_card_shows() {
     let (mut core, now) = guild_core(&guild);
     admin_opens(&mut core, now);
     core.handle(
-        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::Members(guild.server.clone()),
+        },
         now,
     );
     let none = super::auto_links::named(None);

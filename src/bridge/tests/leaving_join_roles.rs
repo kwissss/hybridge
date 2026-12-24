@@ -203,6 +203,7 @@ fn a_member_who_left_the_server_has_no_refused_join_role_anymore() {
     let (mut core, now, _) = left_with_events(RoleResult::Refused);
     let again = only(role_jobs(core.handle(steve_links_again(), now)));
     let gone = Event::MemberSynced {
+        server: Some(SERVER),
         member: role(7),
         in_run: false,
         outcome: SyncOutcome::NotOnServer,

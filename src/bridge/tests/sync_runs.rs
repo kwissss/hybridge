@@ -134,6 +134,7 @@ fn the_summary_names_the_members_that_failed_and_why() {
     let (mut core, now, _) = new_verified_role();
     core.handle(super::renamed(id(7), true, NicknameResult::Refused), now);
     let alex = Event::MemberSynced {
+        server: Some(SERVER),
         member: id(8),
         in_run: true,
         outcome: SyncOutcome::NotOnServer,
@@ -174,6 +175,7 @@ fn the_summary_names_ten_members_and_counts_the_others() {
         let mut last = Vec::new();
         for member in (101..).take(count) {
             let gone = Event::MemberSynced {
+                server: Some(SERVER),
                 member: id(member),
                 in_run: true,
                 outcome: SyncOutcome::NotOnServer,
