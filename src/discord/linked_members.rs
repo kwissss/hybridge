@@ -86,7 +86,7 @@ impl LinkedMembers {
         }
         let member = self.found.remove(&sync.member)?;
         let calls = calls(sync, &member.roles, member.nickname.as_deref());
-        if !calls.add.is_empty() || !calls.remove.is_empty() || calls.nickname.is_some() {
+        if calls.change_anything() {
             return None;
         }
         let nickname = if calls.name_kept {
