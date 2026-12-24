@@ -3,9 +3,8 @@ use std::time::{Duration, Instant};
 use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
 use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
-use crate::bridge::in_game::GameLine;
 use crate::bridge::version_notice::VERSION;
-use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Settings, soopy};
+use crate::bridge::{Action, Card, CommandAnswer, Core, Settings, soopy};
 
 pub const STATUS: Definition = Definition {
     name: "status",
@@ -93,27 +92,12 @@ fn reconnect(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
     actions
 }
 
-// Only the names, because an argument can differ in the game, such as the code of !link. The short
-// names go too when they do not fit.
+// Only the names, because an argument can differ in the game, such as the code of !link.
 fn help_line(settings: &Settings) -> String {
-    let line = help_names(settings, true);
-    if line.len() > GameLine::room(Chat::Guild.chat_prefix()) {
-        help_names(settings, false)
-    } else {
-        line
-    }
-}
-
-fn help_names(settings: &Settings, short_names: bool) -> String {
     let prefix = settings.command_prefix();
     let names: Vec<String> = all()
         .filter(|definition| works_in_game(definition) && definition.is_on(settings))
-        .map(|definition| {
-            match aliases(definition, |alias| format!("{prefix}{alias}")).filter(|_| short_names) {
-                Some(aliases) => format!("{prefix}{} ({aliases})", definition.name),
-                None => format!("{prefix}{}", definition.name),
-            }
-        })
+        .map(|definition| format!("{prefix}{}", definition.name))
         .collect();
     let (last, others) = names.split_last().expect("some commands work in the game");
     let soopy = soopy_prefix(settings).map_or_else(String::new, |prefix| {
@@ -149,23 +133,17 @@ fn help_card(settings: &Settings) -> Card {
                 true => format!("`/{usage}` or `{prefix}{usage}`"),
                 false => format!("`/{usage}`"),
             };
-            if let Some(aliases) = aliases(definition, |alias| format!("`{prefix}{alias}`")) {
-                written.push_str(&format!(" ({aliases})"));
+            let aliases: Vec<String> = (definition.aliases.iter())
+                .map(|alias| format!("`{prefix}{alias}`"))
+                .collect();
+            if !aliases.is_empty() {
+                written.push_str(&format!(" ({})", aliases.join(", ")));
             }
             text.push_str(&format!("{written} · {}\n", definition.description));
         }
     }
     text.extend(soopy_prefix(settings).map(soopy::help_section));
     Card::titled(HELP.title, text.trim_end(), GREEN)
-}
-
-fn aliases(definition: &Definition, written: impl Fn(&str) -> String) -> Option<String> {
-    let aliases: Vec<String> = definition
-        .aliases
-        .iter()
-        .map(|alias| written(alias))
-        .collect();
-    (!aliases.is_empty()).then(|| aliases.join(", "))
 }
 
 fn state(up: bool) -> &'static str {

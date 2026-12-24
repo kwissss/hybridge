@@ -11,9 +11,8 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     );
 }
 
-// Without the short names, every command fits into the line that Hypixel takes.
 #[test]
-fn help_in_the_game_leaves_out_the_short_names_when_they_do_not_fit() {
+fn help_in_the_game_fits_one_line_with_a_long_prefix_and_soopy_commands() {
     let settings = settings()
         .with_command_prefix("hb!".into())
         .with_soopy_commands(true);
@@ -33,7 +32,7 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [gc(
-            "The commands are !level (!lvl), !skills (!skill, !sa), !catacombs (!cata, !dungeons), !slayer (!slayers), !online, !nextrank, !boop (!bp), !status, !help, !link, !unlink, !inactivity and !back."
+            "The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !status, !help, !link, !unlink, !inactivity and !back."
         )]
     );
     let actions = core.handle(slash("help", 7, "t1"), now);
