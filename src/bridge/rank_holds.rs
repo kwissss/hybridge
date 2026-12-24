@@ -27,6 +27,10 @@ impl Core {
         if !self.auto_ranks.holds.insert(uuid) {
             return vec![];
         }
+        // Hypixel would run the promotion after the demotion, and its line would end the hold.
+        if let Some(queued) = self.auto_ranks.promoting.remove(&uuid) {
+            self.withdraw(queued);
+        }
         vec![Action::Save(Part::RankHolds(RowChanges {
             written: vec![uuid],
             removed: vec![],

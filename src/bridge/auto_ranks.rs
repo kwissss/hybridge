@@ -9,6 +9,7 @@ use super::disabled::{Feature, notice};
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
+use super::send_queue::LineId;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
 
@@ -103,6 +104,8 @@ pub(super) struct AutoRanks {
     pub(super) levels: HashMap<PlayerUuid, SkyBlockLevel>,
     pub(super) fetching: HashSet<PlayerUuid>,
     // The members whom somebody demoted since their last promotion.
+    // The line of each promotion of the last run, which can still wait in the send queue.
+    pub(super) promoting: HashMap<PlayerUuid, LineId>,
     pub(super) holds: HashSet<PlayerUuid>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
@@ -347,6 +350,7 @@ impl Core {
                 AlertKind::AutoRanksSkipped,
                 alert(text, YELLOW),
             ));
+            self.auto_ranks.promoting.clear();
             return actions;
         }
         self.auto_ranks.missed = false;
@@ -366,7 +370,13 @@ impl Core {
                 uuid: Some(promotion.uuid),
                 reason,
             };
-            actions.extend(self.run_or_fail(line, promote, now));
+            match line {
+                Ok(line) => {
+                    let queued = self.run_in_game(line, promote);
+                    self.auto_ranks.promoting.insert(promotion.uuid, queued);
+                }
+                refused => actions.extend(self.run_or_fail(refused, promote, now)),
+            }
         }
         actions
     }
