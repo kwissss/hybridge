@@ -17,6 +17,12 @@ impl Origin {
         };
         [message.react(error), Action::MessageLost(lost)]
     }
+
+    // The game showed a line of the message. The message counts once, with its last part. When the
+    // bridge gave up on an earlier part, the parts after it never went, so the message stays lost.
+    pub(super) fn relayed(self, last_part: bool) -> Option<Action> {
+        last_part.then_some(Action::RelayedToGame(self.chat))
+    }
 }
 
 // A Discord message that did not reach the game.

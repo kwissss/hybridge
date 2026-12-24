@@ -339,10 +339,9 @@ impl SendQueue {
         self.in_flight.take_if(|sent| sent.line.id == id);
     }
 
-    // The bridge account's own line came back from the game. The chat of a relayed message
-    // comes back with its last part only, so the message counts once.
+    // The bridge account's own line came back from the game.
     pub(super) fn delivered(&mut self, chat: Chat, text: &str, now: Instant) -> Vec<Action> {
-        let shown = format!("{} {text}", chat.chat_prefix());
+        let shown = GameLine::in_chat(chat, text);
         let of_line_in_flight =
             (self.in_flight.as_ref()).is_some_and(|sent| sent.line.text.sent() == shown);
         if !of_line_in_flight && let Some(actions) = self.late_answers.answered(&shown, now) {
@@ -353,10 +352,8 @@ impl SendQueue {
         let Some(InFlight { line, .. }) = self.in_flight.take() else {
             return Vec::new();
         };
-        (line.origin.into_iter())
-            .filter(|_| line.last_part)
-            .map(|origin| Action::RelayedToGame(origin.chat))
-            .collect()
+        let relayed = (line.origin).and_then(|origin| origin.relayed(line.last_part));
+        relayed.into_iter().collect()
     }
 
     // The rest of a rejected message is dropped, and a repeated reply goes again once.

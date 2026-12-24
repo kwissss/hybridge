@@ -20,22 +20,18 @@ pub(super) struct UnansweredLine {
 
 impl UnansweredLine {
     fn answered(self, now: Instant) -> Vec<Action> {
-        let Some(Origin { message, chat }) = self.origin else {
+        let Some(origin) = self.origin else {
             return Vec::new();
         };
+        let message = origin.message;
         let late = Action::AnsweredLate {
             message,
             after: now.duration_since(self.sent),
         };
-        // The parts after it never went, so the message stays lost.
-        if !self.last_part {
-            return vec![late];
+        match origin.relayed(self.last_part) {
+            Some(relayed) => vec![message.take_back(self.error), relayed, late],
+            None => vec![late],
         }
-        vec![
-            message.take_back(self.error),
-            Action::RelayedToGame(chat),
-            late,
-        ]
     }
 }
 
