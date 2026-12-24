@@ -80,8 +80,8 @@ impl BanCards {
 }
 
 impl Core {
-    // The action ended without a result in the game, and nobody cancelled, denied, or refused it
-    // on Discord. If it was a kick, its player may be banned and stay in the guild.
+    // The action did not succeed in the game, and nobody cancelled, denied, or refused it on
+    // Discord. If it was a kick, its player may be banned and stay in the guild.
     pub(super) fn left_open(&mut self, action: &OfficerAction) {
         let kick = matches!(action.definition.limit, Some(DailyLimit::Kick));
         let Some(uuid) = action.player_uuid().filter(|_| kick) else {

@@ -328,6 +328,37 @@ fn a_confirmed_kick_that_does_not_go_through_posts_one_ban_card() {
 }
 
 #[test]
+fn a_confirmed_kick_that_never_goes_out_posts_one_ban_card() {
+    let (mut core, now) = steve_banned(ranked_kept());
+    core.handle(press("confirm:600", "b1"), now);
+    // The mute takes the next turn of the send queue, so the kick still waits.
+    core.handle(officer_slash("mute", &["Steve", "1h"], "t2"), now);
+    let mut actions = core.handle(submit("Steve"), now);
+    actions.extend(core.handle(Event::Disconnected(Side::Minecraft), now));
+    for second in 1..=120 {
+        actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
+    }
+    assert!(!actions.contains(&Action::SendInGame("g kick Steve griefing".into())));
+    let cards = posts(actions);
+    let cards = cards.iter().filter(|post| **post == ban_card());
+    assert_eq!(cards.count(), 1);
+}
+
+#[test]
+fn a_kick_that_hypixel_refuses_twice_for_speed_posts_one_ban_card() {
+    let (mut core, now) = steve_banned(ranked_kept());
+    let at = |second| now + Duration::from_secs(second);
+    core.handle(press("confirm:600", "b1"), now);
+    core.handle(submit("Steve"), now);
+    let mut once = core.handle(line(TOO_FAST), at(1));
+    once.extend(core.handle(Event::Tick, at(2)));
+    assert!(once.contains(&Action::SendInGame("g kick Steve griefing".into())));
+    assert_eq!(posts(once), []);
+    let twice = posts(core.handle(line(TOO_FAST), at(3)));
+    assert!(twice.contains(&ban_card()), "{twice:?}");
+}
+
+#[test]
 fn a_failed_kick_from_a_ban_card_posts_no_second_ban_card() {
     let (mut core, now) = card_posted(ranked_kept());
     core.handle(pressed_kick("b1"), now);
