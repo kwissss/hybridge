@@ -8,8 +8,8 @@ use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, AlertLevel, ChatPost, Event, Fetched, HeadUpload, MemberSearch, MessageRef,
-    PanelResponse, Post, Relayed, Response, ServerMemberRead, Side, StopReason,
+    Action, AlertKind, AlertLevel, ChatPost, Event, Fetched, HeadUpload, MemberSearch,
+    PanelResponse, Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
@@ -25,7 +25,7 @@ mod edits;
 mod posts;
 mod queue;
 
-use posts::card_of;
+use posts::{card_of, count_relayed};
 use queue::Owed;
 pub use queue::{PostJob, spawn_queue};
 
@@ -196,6 +196,16 @@ impl Effects {
                 )
                 .await;
             }
+            Action::RemoveReaction {
+                channel,
+                message,
+                emoji,
+            } => {
+                self.post(
+                    |poster| async move { poster.remove_reaction(channel, message, emoji).await },
+                )
+                .await;
+            }
             Action::Alert {
                 channel,
                 card,
@@ -213,42 +223,7 @@ impl Effects {
                     self.post_card(channel, card).await;
                 }
             }
-            // The owner of a lost post acts as on a failed one.
-            Action::Post { tag, post } => {
-                let owed = Owed::new(self.priority.clone(), Event::Posted { tag, message: None });
-                let instruments = self.instruments.clone();
-                let head = self.head(match &post {
-                    Post::Chat(chat) => card_of(&chat.lines),
-                    Post::Card { card, .. } | Post::Dm { card, .. } => Some(card),
-                });
-                self.post(|poster| async move {
-                    let head = head.await;
-                    let message = match post {
-                        Post::Chat(ChatPost {
-                            channel,
-                            lines,
-                            relayed,
-                        }) => match poster.post_lines(channel, &lines, head).await {
-                            Sent::Posted(message) => {
-                                count_relayed(&instruments, relayed);
-                                Some(MessageRef { channel, message })
-                            }
-                            Sent::Refused => return owed.pay(Some(Event::WebhookRefused(tag))),
-                            Sent::Full => return owed.pay(Some(Event::WebhooksFull(tag))),
-                            Sent::Failed => None,
-                        },
-                        Post::Card { channel, card } => poster
-                            .post_card(channel, &card, head)
-                            .await
-                            .map(|message| MessageRef { channel, message }),
-                        Post::Dm { member, card } => {
-                            poster.direct_message(member, &card, head).await
-                        }
-                    };
-                    owed.pay(Some(Event::Posted { tag, message }));
-                })
-                .await;
-            }
+            Action::Post { tag, post } => self.tagged_post(tag, post).await,
             // A post waits for the head, so the upload does not wait behind the post queue.
             Action::UploadHeadEmoji {
                 uuid,
@@ -422,6 +397,13 @@ impl Effects {
                 );
                 self.instruments.lost(lost.chat, lost.reason);
             }
+            Action::AnsweredLate { message, after } => {
+                info!(
+                    message_id = %message.message,
+                    after_ms = after.as_millis() as u64,
+                    "the game showed a Discord message late"
+                );
+            }
             Action::LogUnhandled { line, count } => {
                 info!(target: "hybridge::unhandled", line, count, "unhandled line");
             }
@@ -476,11 +458,5 @@ impl Effects {
             telemetry::warn_failed!("the queue to Minecraft is full", "a line is lost");
             self.instruments.dropped(Queue::ToMinecraft);
         }
-    }
-}
-
-fn count_relayed(instruments: &Instruments, relayed: Vec<Relayed>) {
-    for Relayed { chat, messages } in relayed {
-        instruments.relayed(Side::Discord, chat, messages);
     }
 }

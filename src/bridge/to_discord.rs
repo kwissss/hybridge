@@ -23,9 +23,13 @@ impl Core {
             ..
         } = line;
         match chat {
-            Some(ChatLine::Message { name, .. }) if self.bridge_account_named(&name) => {
-                let relayed = self.send_queue.delivered().map(Action::RelayedToGame);
-                let mut actions: Vec<Action> = relayed.into_iter().collect();
+            Some(ChatLine::Message {
+                chat,
+                name,
+                message,
+                ..
+            }) if self.bridge_account_named(&name) => {
+                let mut actions = self.send_queue.delivered(chat, &message, now);
                 actions.extend(self.account_spoke(now));
                 actions
             }

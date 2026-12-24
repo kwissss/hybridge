@@ -428,22 +428,48 @@ impl Poster {
         message: NonZeroU64,
         emoji: ReactionEmoji,
     ) {
-        let emoji = match emoji {
-            ReactionEmoji::Unicode(name) => RequestReactionType::Unicode { name },
-            ReactionEmoji::Mark(mark, id) => RequestReactionType::Custom {
-                id: Id::from(id),
-                name: Some(mark.name()),
-            },
-        };
         let result = send(
             &self.client,
-            self.client
-                .create_reaction(Id::from(channel), Id::from(message), &emoji),
+            self.client.create_reaction(
+                Id::from(channel),
+                Id::from(message),
+                &request_emoji(emoji),
+            ),
         )
         .await;
         if let Err(err) = result {
             telemetry::warn_failed!(err, "cannot add a reaction");
         }
+    }
+
+    pub async fn remove_reaction(
+        &self,
+        channel: NonZeroU64,
+        message: NonZeroU64,
+        emoji: ReactionEmoji,
+    ) {
+        let result = send(
+            &self.client,
+            self.client.delete_current_user_reaction(
+                Id::from(channel),
+                Id::from(message),
+                &request_emoji(emoji),
+            ),
+        )
+        .await;
+        if let Err(err) = result {
+            telemetry::warn_failed!(err, "cannot remove a reaction");
+        }
+    }
+}
+
+fn request_emoji(emoji: ReactionEmoji) -> RequestReactionType<'static> {
+    match emoji {
+        ReactionEmoji::Unicode(name) => RequestReactionType::Unicode { name },
+        ReactionEmoji::Mark(mark, id) => RequestReactionType::Custom {
+            id: Id::from(id),
+            name: Some(mark.name()),
+        },
     }
 }
 

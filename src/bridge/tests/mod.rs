@@ -75,6 +75,7 @@ mod kept_out_slash_commands;
 mod kick_and_ban_approvals;
 mod kicks;
 mod last_seen;
+mod late_answers;
 mod late_lines;
 mod leaving_join_roles;
 mod leaving_roles;

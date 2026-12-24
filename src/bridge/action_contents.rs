@@ -46,6 +46,7 @@ impl Action {
             | Action::PrepareWebhook(_)
             | Action::SetCommands { .. }
             | Action::AddReaction { .. }
+            | Action::RemoveReaction { .. }
             | Action::Save(_)
             | Action::LinkNotice { .. }
             | Action::FindMember { .. }
@@ -59,6 +60,7 @@ impl Action {
             | Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
+            | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::PanelRespond { .. }
@@ -88,6 +90,7 @@ impl Action {
             | Action::PrepareWebhook(_)
             | Action::Reply { .. }
             | Action::AddReaction { .. }
+            | Action::RemoveReaction { .. }
             | Action::LinkNotice { .. }
             | Action::DirectMessage { .. }
             | Action::EditMessage { .. }
@@ -110,6 +113,7 @@ impl Action {
             | Action::SetAccountState(_)
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
+            | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::Respond { .. }

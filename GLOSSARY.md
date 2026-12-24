@@ -254,7 +254,7 @@ A line that an admin sends into the game as typed, with `/raw`, while a debug se
 _Avoid_: Raw message
 
 **Lost message**:
-A Discord message that the send queue gave up on, so it did not reach the game. A message that a mute or a ban of its author keeps out never enters the send queue, so it is no lost message.
+A Discord message that the send queue gave up on, because it did not reach the game or the game's answer did not come in time. When the game shows it late, it counts as relayed too. A message that a mute or a ban of its author keeps out never enters the send queue, so it is no lost message.
 _Avoid_: Dropped message
 
 **Outbox**:

@@ -5,11 +5,13 @@ use tokio::sync::mpsc::error::TrySendError;
 use tracing::Instrument;
 
 use super::Effects;
-use super::queue::Ahead;
-use crate::bridge::{Card, RelayedLines};
-use crate::discord::post::Poster;
+use super::queue::{Ahead, Owed};
+use crate::bridge::{
+    Card, ChatPost, Event, MessageRef, Post, PostTag, Relayed, RelayedLines, Side,
+};
+use crate::discord::post::{Poster, Sent};
 use crate::heads::Head;
-use crate::instruments::Queue;
+use crate::instruments::{Instruments, Queue};
 use crate::telemetry::{self, Traced};
 
 impl Effects {
@@ -43,6 +45,41 @@ impl Effects {
         .await;
     }
 
+    // The owner of a lost post acts as on a failed one.
+    pub(super) async fn tagged_post(&self, tag: PostTag, post: Post) {
+        let owed = Owed::new(self.priority.clone(), Event::Posted { tag, message: None });
+        let instruments = self.instruments.clone();
+        let head = self.head(match &post {
+            Post::Chat(chat) => card_of(&chat.lines),
+            Post::Card { card, .. } | Post::Dm { card, .. } => Some(card),
+        });
+        self.post(|poster| async move {
+            let head = head.await;
+            let message = match post {
+                Post::Chat(ChatPost {
+                    channel,
+                    lines,
+                    relayed,
+                }) => match poster.post_lines(channel, &lines, head).await {
+                    Sent::Posted(message) => {
+                        count_relayed(&instruments, relayed);
+                        Some(MessageRef { channel, message })
+                    }
+                    Sent::Refused => return owed.pay(Some(Event::WebhookRefused(tag))),
+                    Sent::Full => return owed.pay(Some(Event::WebhooksFull(tag))),
+                    Sent::Failed => None,
+                },
+                Post::Card { channel, card } => poster
+                    .post_card(channel, &card, head)
+                    .await
+                    .map(|message| MessageRef { channel, message }),
+                Post::Dm { member, card } => poster.direct_message(member, &card, head).await,
+            };
+            owed.pay(Some(Event::Posted { tag, message }));
+        })
+        .await;
+    }
+
     pub(super) fn head(&self, card: Option<&Card>) -> impl Future<Output = Head> + Send + use<> {
         let drawing = card.map(|card| Ahead::start(self.poster.head(card)));
         async move {
@@ -59,5 +96,11 @@ pub(super) fn card_of(lines: &RelayedLines) -> Option<&Card> {
     match lines {
         RelayedLines::Card(card) => Some(card),
         _ => None,
+    }
+}
+
+pub(super) fn count_relayed(instruments: &Instruments, relayed: Vec<Relayed>) {
+    for Relayed { chat, messages } in relayed {
+        instruments.relayed(Side::Discord, chat, messages);
     }
 }
