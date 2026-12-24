@@ -19,7 +19,12 @@ impl GameLine {
     // A line of guild chat or officer chat, cut to fit.
     pub fn chat(chat: Chat, text: &str, filtered_words: &[String]) -> Self {
         let text = chat_text(text, filtered_words);
-        Self(cut_line(format!("{} {text}", chat.chat_prefix())))
+        Self(cut_line(Self::in_chat(chat, &text)))
+    }
+
+    // The whole line of a text in guild chat or officer chat.
+    pub fn in_chat(chat: Chat, text: &str) -> String {
+        format!("{} {text}", chat.chat_prefix())
     }
 
     // A line with free text at its end, such as a kick's reason.
@@ -126,7 +131,6 @@ pub fn render(
     // the post's message ID.
     relayed: Option<&str>,
 ) -> Rendered {
-    let prefix = chat.chat_prefix();
     let mut censored = false;
     let mut censor = |text: &str| {
         let (text, hit) = censor(text, filtered_words);
@@ -178,7 +182,7 @@ pub fn render(
             speaker = format!("{speaker} [to] {target}");
         }
     }
-    let room = GameLine::room(prefix);
+    let room = GameLine::room(chat.chat_prefix());
     // Without room for its placeholder, a link would vanish without a trace.
     let reserve: usize = links
         .iter()
@@ -213,7 +217,7 @@ pub fn render(
     Rendered {
         lines: parts
             .into_iter()
-            .map(|part| GameLine(format!("{prefix} {part}")))
+            .map(|part| GameLine(GameLine::in_chat(chat, &part)))
             .collect(),
         censored,
         cut,

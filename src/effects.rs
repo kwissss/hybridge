@@ -389,7 +389,7 @@ impl Effects {
                     reason = lost.reason.name(),
                     chat = chat_name(lost.chat),
                     message_id = %lost.message.message,
-                    "a Discord message did not reach the game"
+                    "gave up on a Discord message for the game"
                 );
                 self.instruments.lost(lost.chat, lost.reason);
             }

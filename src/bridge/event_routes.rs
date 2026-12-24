@@ -14,11 +14,7 @@ use super::{
 impl Core {
     pub(super) fn apply(&mut self, event: Event, now: Instant) -> Vec<Action> {
         if self.answers_for_old_server(&event) {
-            // The answer still ends its job, or the queue takes the member's next answer for it.
-            if let Event::MemberSynced { member, .. } = event {
-                self.role_queue.answered(member);
-            }
-            return vec![];
+            return self.old_server_answered(event);
         }
         match event {
             Event::ChatLine(ChatText { text, colors }) => {

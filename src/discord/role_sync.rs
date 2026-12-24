@@ -218,6 +218,12 @@ pub struct Changes<'a> {
     pub name_kept: bool,
 }
 
+impl Changes<'_> {
+    pub fn change_anything(&self) -> bool {
+        !self.add.is_empty() || !self.remove.is_empty() || self.nickname.is_some()
+    }
+}
+
 pub fn calls<'a>(sync: &'a MemberSync, roles: &[NonZeroU64], nick: Option<&str>) -> Changes<'a> {
     let rename =
         (sync.nickname.as_deref()).map(|nickname| (nickname, &sync.roles_keeping_name[..]));

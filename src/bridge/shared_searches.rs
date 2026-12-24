@@ -17,9 +17,9 @@ impl Core {
         })
     }
 
-    // None for an answer that does not count. After a move away and back, a late answer can come
-    // that nobody waits for. An answer from before the bot's return to the server says nothing
-    // about the members after it.
+    // None for an answer that does not count. After a move away and back, an answer from before
+    // the move can come, and nobody waits for it. An answer from before the bot's return to the
+    // server says nothing about the members after it.
     pub(super) fn counted_answer(
         &mut self,
         username: &str,

@@ -68,18 +68,44 @@ impl Core {
         Some(actions)
     }
 
-    // Whether this is a late answer about the members of the bridge's old server. After a move,
-    // the bridge has no server until the next /config, and `is_other_server` is false then, so it
-    // would let the answer through.
+    // Whether this answer is about the members of a server that is not the bridge's. The bridge
+    // has no server after a move until the next /config, and after the deletion of the guild
+    // channel that named it.
     pub(super) fn answers_for_old_server(&self, event: &Event) -> bool {
-        let (Event::MemberFound { server, .. }
-        | Event::Nicknames { server, .. }
-        | Event::ServerMembers { server, .. }
-        | Event::MemberSynced { server, .. }) = event
+        match event {
+            // A move forgets the searches, so an answer that a feature still waits for while the
+            // bridge has no server is no answer from before the move.
+            Event::MemberFound { server, .. } => {
+                server.is_some_and(|server| self.is_other_server(server))
+            }
+            Event::Nicknames { server, .. }
+            | Event::ServerMembers { server, .. }
+            | Event::MemberSynced { server, .. } => {
+                server.is_some() && *server != self.bridge_server()
+            }
+            _ => false,
+        }
+    }
+
+    // A role sync on the old server changes no record, but its job is done.
+    pub(super) fn old_server_answered(&mut self, event: Event) -> Vec<Action> {
+        let Event::MemberSynced {
+            member,
+            in_run,
+            outcome,
+            ..
+        } = event
         else {
-            return false;
+            return vec![];
         };
-        server.is_some() && *server != self.bridge_server()
+        // Otherwise the queue takes the member's next answer for this one.
+        self.role_queue.answered(member);
+        // A move ends the run, so a run that is there while the bridge has no server waits for
+        // this answer.
+        if in_run && self.bridge_server().is_none() {
+            return self.member_synced(member, &outcome);
+        }
+        vec![]
     }
 
     // The channels and roles of the old server mean nothing on the next one, so the next
