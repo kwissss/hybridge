@@ -38,7 +38,12 @@ const FUN: [(&str, &str, &str, &str); 2] = [
         "Pick",
         "Alice, I pick Dungeons.",
     ),
-    ("8ball", "Will it drop?", "8ball", "Alice, it is certain."),
+    (
+        "8ball",
+        "Will it drop?",
+        "8ball",
+        "Alice, RNGesus says yes.",
+    ),
 ];
 
 #[test]

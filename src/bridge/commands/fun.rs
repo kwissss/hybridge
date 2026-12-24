@@ -95,18 +95,18 @@ pub(super) const COMMANDS: &[Definition] = &[
 ];
 
 const ANSWERS: [&str; 12] = [
-    "it is certain",
-    "without a doubt",
-    "you can count on it",
-    "most likely",
+    "RNGesus says yes",
+    "yep, easy",
+    "I'd bet my purse on it",
+    "it's basically guaranteed",
     "signs point to yes",
-    "don't count on it",
-    "my sources say no",
-    "the outlook is not good",
-    "very doubtful",
-    "ask again later",
-    "it is too early to tell",
-    "better not tell you now",
+    "RNGesus says no",
+    "not with your luck",
+    "you'll drop a Handle first",
+    "not a chance",
+    "RNGesus left you on read",
+    "ask me after one more run",
+    "I was AFK, ask again",
 ];
 
 fn eight_ball(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -115,7 +115,7 @@ fn eight_ball(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
         .is_none_or(|text| text.trim().is_empty())
     {
         let hint = |prefix: &str| {
-            format!(", ask a question, for example {prefix}8ball Will my dragon pet drop?")
+            format!(", ask me something first, like {prefix}8ball Will I drop a Handle today?")
         };
         return refused(core, invocation, hint, now);
     }
@@ -198,7 +198,9 @@ fn pick(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         .collect();
     if options.len() < 2 {
         let hint = |prefix: &str| {
-            format!(", give me two or more options, for example {prefix}pick Dungeons, Slayer.")
+            format!(
+                ", give me at least two things to pick from, like {prefix}pick Dungeons, Slayer."
+            )
         };
         return refused(core, invocation, hint, now);
     }

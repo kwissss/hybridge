@@ -131,18 +131,18 @@ fn an_unknown_kind_of_dice_gets_the_two_forms() {
 #[test]
 fn the_8ball_gives_each_of_its_answers() {
     let answers = [
-        "it is certain",
-        "without a doubt",
-        "you can count on it",
-        "most likely",
+        "RNGesus says yes",
+        "yep, easy",
+        "I'd bet my purse on it",
+        "it's basically guaranteed",
         "signs point to yes",
-        "don't count on it",
-        "my sources say no",
-        "the outlook is not good",
-        "very doubtful",
-        "ask again later",
-        "it is too early to tell",
-        "better not tell you now",
+        "RNGesus says no",
+        "not with your luck",
+        "you'll drop a Handle first",
+        "not a chance",
+        "RNGesus left you on read",
+        "ask me after one more run",
+        "I was AFK, ask again",
     ];
     for (number, text) in (0..).zip(answers) {
         let script = [(12, number)];
@@ -153,7 +153,7 @@ fn the_8ball_gives_each_of_its_answers() {
 
 #[test]
 fn the_8ball_asks_for_a_question() {
-    let hint = ", ask a question, for example !8ball Will my dragon pet drop?";
+    let hint = ", ask me something first, like !8ball Will I drop a Handle today?";
     answers_everywhere(&[], "8ball", "8ball", hint, RED);
     let (mut core, now) = fun_core(settings(), &[]);
     let actions = core.handle(slash_with(OTHER_CHANNEL, "8ball", &["  "]), now);
@@ -197,7 +197,7 @@ fn pick_takes_options_between_commas_or_else_between_spaces() {
 
 #[test]
 fn pick_with_fewer_than_two_options_says_how_to_write_them() {
-    let hint = ", give me two or more options, for example !pick Dungeons, Slayer.";
+    let hint = ", give me at least two things to pick from, like !pick Dungeons, Slayer.";
     for command in ["pick", "pick Dungeons", "pick Slayer run,", "pick ,,"] {
         let (mut core, now) = fun_core(settings(), &[]);
         let actions = core.handle(steve_types(&format!("!{command}")), now);
