@@ -33,10 +33,21 @@ tokio::task_local! {
     static WAITING: Cell<Option<ActionSpan>>;
 }
 
-// Runs the work that queues the job of an action. The job takes the action's span with it, and
-// what the work does before the job's turn goes under the span of the event.
-pub async fn while_queued(span: ActionSpan, work: impl Future<Output = ()>) {
+// Runs the work of an action with its span, which has not started. The code that puts a job in a
+// queue gives the span to the job, and the code that runs work at once starts it. What comes
+// before that goes under the span of the event.
+pub async fn with_action_span(span: ActionSpan, work: impl Future<Output = ()>) {
     WAITING.scope(Cell::new(Some(span)), work).await;
+}
+
+fn take_action_span() -> Option<ActionSpan> {
+    WAITING.try_with(Cell::take).ok().flatten()
+}
+
+// For work that waits in no queue. An action without a span gives Span::none, which leaves the
+// span of the event as the current one.
+pub fn start_action_span() -> Span {
+    take_action_span().map_or_else(Span::none, ActionSpan::start)
 }
 
 // A job on a work queue with the span of the action that queued it. The span starts when the
@@ -49,12 +60,12 @@ pub struct Traced<T> {
 }
 
 impl<T> Traced<T> {
-    // A job outside while_queued gets no span, such as the wait of the queue of edits for the
-    // first answer to an interaction, which has the action's span itself.
+    // A job gets no span when the action's span has started already, such as the wait of the queue
+    // of edits for the first answer to an interaction, which has the span itself.
     pub fn current(job: T) -> Self {
         Self {
             job,
-            span: WAITING.try_with(Cell::take).ok().flatten(),
+            span: take_action_span(),
             entered: Instant::now(),
         }
     }

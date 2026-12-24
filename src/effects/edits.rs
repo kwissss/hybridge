@@ -7,13 +7,17 @@ use tracing::Instrument;
 use super::Effects;
 use crate::bridge::{Interaction, Response};
 use crate::instruments::Queue;
-use crate::telemetry::{self, Traced};
+use crate::telemetry::{self, Traced, start_action_span};
 
 impl Effects {
     // An interaction's first answer goes out at once on its own task, because Discord drops it
     // after 3 seconds, and a slow one must not hold up the core loop. Each later edit with the
     // interaction's token waits in the queue of edits behind the first answer.
-    pub(super) fn answer(
+    pub(super) fn answer(&self, answer: impl Future<Output = ()> + Send + 'static) {
+        start_action_span().in_scope(|| self.answer_then(answer, async {}));
+    }
+
+    fn answer_then(
         &self,
         first: impl Future<Output = ()> + Send + 'static,
         then: impl Future<Output = ()> + Send + 'static,
@@ -32,8 +36,8 @@ impl Effects {
     ) {
         let poster = self.poster.clone();
         // Discord shows no loading state for a deferred update, so the message keeps its old
-        // content until the edit.
-        self.answer(
+        // content until the edit. The edit is the action's work, so it takes the span.
+        self.answer_then(
             async move { poster.respond(interaction, Response::Unchanged).await },
             edit,
         );
