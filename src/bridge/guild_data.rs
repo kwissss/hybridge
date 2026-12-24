@@ -152,8 +152,8 @@ impl GuildData {
 
 impl Core {
     // Hypixel's API policy allows guild activity tracking with the guild owner's key at about one
-    // request an hour at most. So only the opening of a page that shows the guild data, /top
-    // week, the daily run of automatic ranks, and this read a day after the last one read it,
+    // request an hour at most. So only the opening of a page or a member card that shows the
+    // guild data, /top week, the daily run of automatic ranks, and this read a day after the last one read it,
     // never another timer. Outside a guild the read would fail and use up the day, so it waits
     // for the member list to show the account in one.
     pub(super) fn guild_data_tick(&mut self, now: Instant) -> Vec<Action> {
@@ -182,8 +182,8 @@ impl Core {
         self.ask_guild_data(asked, now)
     }
 
-    // The Members page shows the member list that the bridge keeps, so it reads only the guild
-    // data.
+    // A member card and /top week show the member list that the bridge keeps, so they read only
+    // the guild data.
     pub(super) fn ask_guild_data(&mut self, asked: Asked, now: Instant) -> Vec<Action> {
         let Some(uuid) = self.account_uuid_with_lookups_on() else {
             self.guild_data.last = None;

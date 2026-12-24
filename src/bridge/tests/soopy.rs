@@ -86,8 +86,8 @@ fn a_listed_command_asks_soopy_and_answers_in_its_chat_and_on_discord() {
         assert_eq!(sends(actions), []);
         let answered = core.handle(fetched(soopy("Steve", "nw Refraction"), NETWORTH), now);
         let expected = "Soopy: Refraction's networth: $198,384,237,223 (#50)";
-        let echo = vec![embed("TIDEWATERRRRRRRR", GRAY, &[expected])];
-        assert_eq!(posts(&answered), [&embeds_to(channel, echo)]);
+        let echo = said_card("TIDEWATERRRRRRRR", GRAY, &[expected]);
+        assert_eq!(posts(&answered), [&line_card_to(channel, echo)]);
         assert_eq!(
             sends_over_time(&mut core, answered, now),
             [Action::SendInGame(format!("{prefix} {expected}"))]
@@ -104,9 +104,9 @@ fn discord_shows_the_answer_without_its_markdown() {
     let echo = r"Soopy: \_Foo\_'s networth: \*\*1\*\* \| \<\@7>";
     assert_eq!(
         posts(&answered),
-        [&embeds_to(
+        [&line_card_to(
             GUILD_CHANNEL,
-            vec![embed("TIDEWATERRRRRRRR", GRAY, &[echo])]
+            said_card("TIDEWATERRRRRRRR", GRAY, &[echo])
         )]
     );
     assert_eq!(

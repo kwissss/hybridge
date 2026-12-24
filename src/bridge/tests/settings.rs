@@ -76,7 +76,6 @@ fn each_page_shows_each_of_its_settings() {
     // look only under the looks that it applies to.
     let looks = [
         (ChatLook::Card, PlayerPost::Text),
-        (ChatLook::Embed, PlayerPost::Text),
         (ChatLook::AsPlayer, PlayerPost::Card),
     ];
     let mut cores: Vec<(Core, Instant)> = looks
@@ -124,7 +123,6 @@ fn each_page_shows_each_of_its_settings() {
         (Key::SoopyPrefix, "commands"),
         (Key::ChatLook, "chat_look"),
         (Key::CardHead, "chat_look"),
-        (Key::EmbedHead, "chat_look"),
         (Key::PlayerPost, "chat_look"),
         (Key::ChatTime, "chat_look"),
         (Key::ChatHypixelRank, "chat_look"),
@@ -224,24 +222,16 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
         (
             "chat_look",
             "relay.chat_look",
-            "embed",
+            "card",
+            &[("Card", "card"), ("As the player", "player")],
             &[
-                ("Card", "card"),
-                ("Embed", "embed"),
-                ("As the player", "player"),
-            ],
-            &[
-                (
-                    "card",
-                    "Chat look · Chat › Chat look\n**Before:** embed\n**After:** card",
-                ),
                 (
                     "player",
                     "Chat look · Chat › Chat look\n**Before:** card\n**After:** as the player",
                 ),
                 (
-                    "embed",
-                    "Chat look · Chat › Chat look\n**Before:** as the player\n**After:** embed",
+                    "card",
+                    "Chat look · Chat › Chat look\n**Before:** as the player\n**After:** card",
                 ),
             ],
         ),
@@ -357,7 +347,7 @@ fn each_choice_of_a_pick_one_setting_shows_its_label_and_its_name() {
     ];
     // The look under which each setting of the chat look shows.
     let start = |name: &str| match name {
-        "relay.card_head" => settings().with_chat_look(ChatLook::Card),
+        "relay.card_head" => settings().with_card_head(HeadSize::Small),
         "relay.player_post" => settings().with_chat_look(ChatLook::AsPlayer),
         _ => settings(),
     };
@@ -427,9 +417,9 @@ fn a_setting_that_belongs_to_a_switch_shows_under_it() {
         (
             "chat_look",
             Key::ChatLook,
-            Key::EmbedHead,
+            Key::CardHead,
             ("**Chat look", "**↳ Head"),
-            ["The player's head before the name."; 2],
+            ["The player's head on the card."; 2],
         ),
     ];
     let from_variable = |key: Key| {

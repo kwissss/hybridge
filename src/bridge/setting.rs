@@ -130,9 +130,6 @@ settings! {
     CardHead card_head with_card_head: Pick(HeadSize) = HeadSize::Small,
         "relay.card_head", "card head", ChatLook, None,
         field("Head", "The player's head on the card.", "Pick one");
-    EmbedHead embed_head with_embed_head: Flag(bool) = true,
-        "relay.embed_head", "embed head", ChatLook, None,
-        on_button("Head", "The player's head before the name.");
     PlayerPost player_post with_player_post: Pick(PlayerPost) = PlayerPost::Text,
         "relay.player_post", "player message", ChatLook, None,
         field("Message", "Plain text or a card.", "Pick one");
@@ -295,7 +292,6 @@ impl Key {
             Key::NicknameExemptRoles => (Key::SyncNicknames, |_, _| true),
             Key::SoopyPrefix => (Key::SoopyCommands, |_, _| true),
             Key::CardHead
-            | Key::EmbedHead
             | Key::PlayerPost
             | Key::ChatTime
             | Key::ChatHypixelRank

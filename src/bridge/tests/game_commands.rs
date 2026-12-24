@@ -20,19 +20,19 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
         [
             chat_post(
                 OFFICER_CHANNEL,
-                vec![embed("Steve", GRAY, &["!status"])],
+                said_card("Steve", GRAY, &["!status"]),
                 Chat::Officer,
                 1
             ),
-            embeds_to(
+            line_card_to(
                 OFFICER_CHANNEL,
-                vec![embed(
+                said_card(
                     "TIDEWATERRRRRRRR",
                     GRAY,
                     &[&format!(
                         "Hypixel connected, Discord connected, up 5s, version {VERSION}"
                     )]
-                )]
+                )
             ),
         ]
     );
@@ -178,9 +178,9 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
         posted,
         [format!(
             "{:?}",
-            embeds_to(
+            line_card_to(
                 GUILD_CHANNEL,
-                vec![embed("TIDEWATERRRRRRRR", GRAY, &[answer])]
+                said_card("TIDEWATERRRRRRRR", GRAY, &[answer])
             )
         )]
     );

@@ -155,10 +155,7 @@ fn a_link_of_soopy_goes_into_the_game_encoded() {
     let body = r#"{"success":true,"msg":"[URL WAS HERE]","raw":"http://soopy.dev/img/49281736"}"#;
     let answered = core.handle(fetched(soopy("", command), body), now);
     let shown = "Soopy: http://soopy.dev/img/49281736";
-    let post = embeds_to(
-        GUILD_CHANNEL,
-        vec![embed("TIDEWATERRRRRRRR", GRAY, &[shown])],
-    );
+    let post = line_card_to(GUILD_CHANNEL, said_card("TIDEWATERRRRRRRR", GRAY, &[shown]));
     assert!(answered.contains(&post), "{answered:?}");
     let sent = sends_over_time(&mut core, answered, now);
     assert_eq!(sent.last(), Some(&gc("Soopy: [link]")));

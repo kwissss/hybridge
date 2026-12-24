@@ -117,7 +117,7 @@ fn none_encoder_writes_placeholders_at_the_end() {
 fn links_in_discord_markup_never_go_out_raw() {
     let cases = [
         (
-            "link without embed",
+            "link without a preview",
             "<https://example.com> nice",
             "Alice: nice [link]",
         ),

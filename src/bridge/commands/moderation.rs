@@ -327,7 +327,7 @@ impl Core {
             invitation,
             ..self.asked(definition, &arguments, officer, work)
         };
-        // The card is in Discord's layout components, which take no embed, so the officer
+        // The card is in Discord's layout components, so the officer
         // gets the reply on their own.
         self.pass_gates(action, Reply::New(interaction), now)
     }
