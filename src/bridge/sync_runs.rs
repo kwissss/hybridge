@@ -389,7 +389,7 @@ impl Core {
     }
 }
 
-fn first_named(names: Vec<String>) -> String {
+pub(super) fn first_named(names: Vec<String>) -> String {
     let mut text = names[..names.len().min(NAMED)].join(", ");
     if names.len() > NAMED {
         text.push_str(&format!(", and {} more", names.len() - NAMED));

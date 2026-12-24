@@ -141,6 +141,7 @@ mod purge_kicks;
 mod purge_list;
 mod queries;
 mod queued_sends;
+mod rank_holds;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;

@@ -3,8 +3,8 @@ use std::os::unix::fs::PermissionsExt;
 use super::database_tests::backups;
 use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::Ban;
 use crate::bridge::tests::STEVE;
+use crate::bridge::{Ban, RankRule, SkyBlockLevel};
 
 // A database as a release with the first entries of MIGRATIONS left it.
 fn database_at(folder: &Folder, version: usize) -> Connection {
@@ -97,6 +97,51 @@ fn a_database_of_version_2_keeps_its_values_and_has_no_left_server() {
     save(&store, Part::LeftServer(Some(member(800))));
     assert_eq!(kept(&store).left_server, Some(member(800)));
     assert_eq!(backups(&folder), ["hybridge.db.v2.bak"]);
+}
+
+#[test]
+fn a_database_of_version_3_keeps_its_values_and_has_no_rank_holds() {
+    let folder = Folder::new("migrate-rank-holds");
+    let connection = database_at(&folder, 3);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO left_server (id, server) VALUES (1, 800);
+             INSERT INTO rank_rules (rank, experience, place) VALUES ('Elite', 50000, 0);
+             INSERT INTO skyblock_levels (uuid, level, at) VALUES ('{}', 234, 0);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    assert_eq!(state.left_server, Some(member(800)));
+    assert_eq!(
+        state.rank_rules,
+        [RankRule {
+            rank: "Elite".into(),
+            experience: Some(50_000),
+            days: None,
+            level: None,
+        }]
+    );
+    assert_eq!(
+        state.skyblock_levels,
+        [SkyBlockLevel {
+            uuid: STEVE,
+            level: 234,
+            at: UNIX_EPOCH,
+        }]
+    );
+    assert_eq!(state.rank_holds, []);
+    let held = RowChanges {
+        written: vec![STEVE],
+        removed: vec![],
+    };
+    save(&store, Part::RankHolds(held));
+    assert_eq!(kept(&store).rank_holds, [STEVE]);
+    assert_eq!(backups(&folder), ["hybridge.db.v3.bak"]);
 }
 
 #[test]
