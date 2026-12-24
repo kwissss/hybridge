@@ -24,15 +24,15 @@ pub const LIST: Definition = Definition {
     switch: None,
 };
 
+pub(super) const NOT_READ: &str =
+    "The bridge has not read the member list yet. Try again in a minute.";
+
 pub(super) const COMMANDS: &[Definition] = &[LIST];
 
 // The list that the bridge keeps, so the command adds no request to Hypixel.
 fn list(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     if !core.member_list_known() {
-        let card = failure_card(
-            LIST.title,
-            "The bridge has not read the member list yet. Try again in a minute.",
-        );
+        let card = failure_card(LIST.title, NOT_READ);
         return core.answer(
             invocation.requester,
             CommandAnswer::on_discord(card).private(),

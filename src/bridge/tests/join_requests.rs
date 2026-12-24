@@ -1,4 +1,5 @@
 use super::auto_links::{MOJANG_POLARBLUNK, directory_knows, link};
+use super::expired_requests::{offers_invite, without_button};
 use super::moderation::{
     audit, button_interaction, officer_slash, press, result, slash_interaction,
 };
@@ -274,12 +275,8 @@ pub(super) const CARD: MessageRef = MessageRef {
 };
 
 fn ended(header: &str, color: u32) -> Action {
-    ended_at(CARD, header, color)
-}
-
-fn ended_at(message: MessageRef, header: &str, color: u32) -> Action {
     Action::EditMessage {
-        message,
+        message: CARD,
         card: Card {
             footnote: None,
             spaced: false,
@@ -329,12 +326,8 @@ fn the_card_says_that_the_request_expired_after_five_minutes() {
     let later = now + Duration::from_secs(300);
     assert_eq!(
         edits(core.handle(Event::Tick, later)),
-        [ended(
-            "## ⌛ Join request\nThe request from **Steve** expired.",
-            RED
-        )]
+        [offers_invite(CARD)]
     );
-    assert_eq!(edits(core.handle(line(JOINED), later)), []);
 }
 
 #[test]
@@ -478,17 +471,14 @@ fn two_requests_from_one_player_keep_their_own_cards() {
     // Discord may name the second card first.
     core.handle(posted(&second, Some(second_card)), now + minute);
     core.handle(posted(&first, Some(CARD)), now + minute);
-    let expired = |message| {
-        let header = "## ⌛ Join request\nThe request from **Steve** expired.";
-        ended_at(message, header, RED)
-    };
     assert_eq!(
         edits(core.handle(Event::Tick, now + 5 * minute)),
-        [expired(CARD)]
+        [without_button(CARD)],
+        "only the newest card offers an invite"
     );
     assert_eq!(
         edits(core.handle(Event::Tick, now + 6 * minute)),
-        [expired(second_card)]
+        [offers_invite(second_card)]
     );
 }
 

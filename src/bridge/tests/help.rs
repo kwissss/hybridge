@@ -6,7 +6,7 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc The commands are !level (!lvl), !skills (!skill, !sa), !catacombs (!cata, !dungeons), !slayer (!slayers), !online, !boop (!bp), !8ball (!8b), !coinflip (!cf, !coin), !dice (!roll), !pick (!choose), !status, !help, !link, !unlink, !inactivity and !back.".into()
+            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !8ball, !coinflip, !dice, !pick, !status, !help, !link, !unlink, !inactivity and !back.".into()
         )]
     );
 }
@@ -21,7 +21,7 @@ fn help_in_the_game_leaves_out_the_short_names_when_they_do_not_fit() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: hb!help"), now)),
         [gc(
-            "The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
+            "The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
         )]
     );
 }
@@ -33,7 +33,7 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [gc(
-            "The commands are !level (!lvl), !skills (!skill, !sa), !catacombs (!cata, !dungeons), !slayer (!slayers), !online, !boop (!bp), !status, !help, !link, !unlink, !inactivity and !back."
+            "The commands are !level (!lvl), !skills (!skill, !sa), !catacombs (!cata, !dungeons), !slayer (!slayers), !online, !nextrank, !boop (!bp), !status, !help, !link, !unlink, !inactivity and !back."
         )]
     );
     let actions = core.handle(slash("help", 7, "t1"), now);
@@ -76,6 +76,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/slayer [player] [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
              `/online [rank] [count]` · List the guild members who are online\n\
              `/list` · List every guild member by rank\n\
+             `/nextrank [player]` · Show what a guild member needs for the next rank\n\
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
              `/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
              `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
@@ -171,6 +172,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "lvl",
             "member",
             "mute",
+            "nextrank",
             "online",
             "pick",
             "promote",
