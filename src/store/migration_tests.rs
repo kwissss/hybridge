@@ -4,7 +4,7 @@ use super::database_tests::backups;
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::STEVE;
-use crate::bridge::{Ban, RankRule, SkyBlockLevel};
+use crate::bridge::{Ban, InactivityGrace, InactivityNotice, RankRule, SkyBlockLevel};
 
 // A database as a release with the first entries of MIGRATIONS left it.
 fn database_at(folder: &Folder, version: usize) -> Connection {
@@ -142,6 +142,42 @@ fn a_database_of_version_3_keeps_its_values_and_has_no_rank_holds() {
     save(&store, Part::RankHolds(held));
     assert_eq!(kept(&store).rank_holds, [STEVE]);
     assert_eq!(backups(&folder), ["hybridge.db.v3.bak"]);
+}
+
+#[test]
+fn a_database_of_version_4_keeps_its_values_and_has_no_inactivity_graces() {
+    let folder = Folder::new("migrate-inactivity-graces");
+    let connection = database_at(&folder, 4);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO inactivity (member, reason, until) VALUES (9, 'vacation', 1702592000);
+             INSERT INTO rank_holds (uuid) VALUES ('{}');",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    let end = UNIX_EPOCH + Duration::from_secs(1_702_592_000);
+    assert_eq!(
+        state.inactivity_notices,
+        [InactivityNotice {
+            member: member(9),
+            reason: "vacation".into(),
+            until: end,
+        }]
+    );
+    assert_eq!(state.rank_holds, [STEVE]);
+    assert_eq!(state.inactivity_graces, []);
+    let grace = InactivityGrace {
+        member: member(9),
+        until: end,
+    };
+    save(&store, Part::InactivityGraces(vec![grace.clone()]));
+    assert_eq!(kept(&store).inactivity_graces, [grace]);
+    assert_eq!(backups(&folder), ["hybridge.db.v4.bak"]);
 }
 
 #[test]

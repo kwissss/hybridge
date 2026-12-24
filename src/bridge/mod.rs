@@ -220,8 +220,8 @@ use head_emojis::HeadEmojis;
 pub use head_emojis::{HeadArt, HeadEmoji, HeadUpload};
 use held_posts::HeldPosts;
 use hypixel_news::HypixelNews;
-pub use inactivity::InactivityNotice;
 use inactivity::InactivityNotices;
+pub use inactivity::{InactivityGrace, InactivityNotice};
 pub use invites::Invite;
 use invites::Invites;
 use join_cards::JoinCards;
@@ -392,6 +392,7 @@ impl Core {
             waitlist,
             motd_schedule,
             inactivity_notices,
+            inactivity_graces,
             limit_uses,
             join_dates,
             departures,
@@ -438,7 +439,7 @@ impl Core {
             directory: Directory::new(player_names),
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),
-            inactivity_notices: InactivityNotices::new(inactivity_notices),
+            inactivity_notices: InactivityNotices::new(inactivity_notices, inactivity_graces),
             motd: Motd::new(motd_schedule),
             limit_uses: LimitUses::new(limit_uses),
             permissions: Permissions::new(role_permissions),
