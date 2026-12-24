@@ -110,11 +110,15 @@ pub(crate) fn top_week() -> Card {
     super::top_week::full_top()
 }
 
-// Steve's join request for the officers, with his head and the Accept and Deny buttons.
+// Steve's join request for the officers, with his head, his SkyBlock progress, and the Accept
+// button.
 pub(crate) fn join_request() -> Card {
-    let (mut core, now) = connected_core_with(settings().with_lookups(false));
+    let (mut core, now) = connected_core();
     core.handle(account_login("TIDEWATERRRRRRRR"), now);
-    let actions = super::auto_accept::steve_requests(&mut core, now);
+    super::auto_accept::steve_requests(&mut core, now);
+    let profiles = super::skyblock_lookups::HYPIXEL_MEMBER_PROFILES
+        .replace(POLARBLUNK.as_str(), STEVE.as_str());
+    let actions = core.handle(fetched(Fetch::Profiles(STEVE), &profiles), now);
     actions
         .into_iter()
         .find_map(|action| match action {
