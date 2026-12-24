@@ -236,7 +236,6 @@ use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use link_suggestions::ProfileNames;
 pub use link_suggestions::{ServerMember, ServerMemberRead};
-use login_notices::LoginNoticeState;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
@@ -358,7 +357,6 @@ pub struct Core {
     invites: Invites,
     join_cards: JoinCards,
     posts: Posts,
-    login_notices: LoginNoticeState,
     grouped_notices: GroupedNotices,
     waitlist: Waitlist,
     inactivity_notices: InactivityNotices,
@@ -482,7 +480,6 @@ impl Core {
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),
             posts: Posts::default(),
-            login_notices: LoginNoticeState::default(),
             grouped_notices: GroupedNotices::default(),
             unhandled: Unhandled::default(),
             news: HypixelNews::new(skyblock_version),
