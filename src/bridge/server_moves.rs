@@ -5,7 +5,7 @@ use super::Press;
 use super::panel_pages::{Area, Control};
 use super::panel_view::{Block, Style, button};
 use super::setting::{KEYS, Key};
-use super::{Action, Core, Part};
+use super::{Action, Core, Event, Part};
 use crate::config::Source;
 
 const MOVE_QUESTION: &str = "Move the bridge to another server?\n\
@@ -66,6 +66,20 @@ impl Core {
         actions.insert(0, self.close_panel(panel, by.interaction.clone()));
         actions.extend(self.forget_server(true, now));
         Some(actions)
+    }
+
+    // Whether this is a late answer about the members of the bridge's old server. After a move,
+    // the bridge has no server until the next /config, and `is_other_server` is false then, so it
+    // would let the answer through.
+    pub(super) fn answers_for_old_server(&self, event: &Event) -> bool {
+        let (Event::MemberFound { server, .. }
+        | Event::Nicknames { server, .. }
+        | Event::ServerMembers { server, .. }
+        | Event::MemberSynced { server, .. }) = event
+        else {
+            return false;
+        };
+        server.is_some() && *server != self.bridge_server()
     }
 
     // The channels and roles of the old server mean nothing on the next one, so the next

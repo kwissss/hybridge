@@ -298,6 +298,7 @@ impl RoleJob {
     pub fn failed(&self) -> Event {
         match self {
             RoleJob::Sync {
+                server,
                 member,
                 add,
                 remove,
@@ -305,11 +306,15 @@ impl RoleJob {
                 in_run,
                 ..
             } => Event::MemberSynced {
+                server: *server,
                 member: *member,
                 in_run: *in_run,
                 outcome: SyncOutcome::failed(add, remove, nickname.is_some()),
             },
-            RoleJob::ReadNicknames { .. } => Event::Nicknames(NicknameRead::Failed),
+            RoleJob::ReadNicknames { server, .. } => Event::Nicknames {
+                server: *server,
+                read: NicknameRead::Failed,
+            },
         }
     }
 }
@@ -357,13 +362,15 @@ async fn run(syncer: &RoleSyncer, job: RoleJob) -> Event {
                 .sync(server, member, &add, &remove, rename, &reason)
                 .await;
             Event::MemberSynced {
+                server,
                 member,
                 in_run,
                 outcome,
             }
         }
-        RoleJob::ReadNicknames { server, members } => {
-            Event::Nicknames(syncer.read_nicknames(server, &members).await)
-        }
+        RoleJob::ReadNicknames { server, members } => Event::Nicknames {
+            server,
+            read: syncer.read_nicknames(server, &members).await,
+        },
     }
 }

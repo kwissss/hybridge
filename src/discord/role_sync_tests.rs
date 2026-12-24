@@ -172,6 +172,7 @@ fn a_lost_role_sync_answers_failed_for_every_role() {
         .failed()
     };
     let answer = |nickname| Event::MemberSynced {
+        server: None,
         member: ids(&[7])[0],
         in_run: false,
         outcome: SyncOutcome::Answered {

@@ -23,7 +23,13 @@ fn searches(actions: &[Action]) -> Vec<String> {
 }
 
 fn no_intent(core: &mut Core, now: Instant) -> Vec<String> {
-    searches(&core.handle(Event::ServerMembers(ServerMemberRead::NoIntent), now))
+    searches(&core.handle(
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::NoIntent,
+        },
+        now,
+    ))
 }
 
 fn failed(username: &str) -> Event {
@@ -195,7 +201,10 @@ fn with_the_intent_no_search_goes_out() {
     let (mut core, now) = guild_core(&guild);
     admin_opens(&mut core, now);
     core.handle(
-        Event::ServerMembers(ServerMemberRead::Members(guild.server.clone())),
+        Event::ServerMembers {
+            server: Some(SERVER),
+            read: ServerMemberRead::Members(guild.server.clone()),
+        },
         now,
     );
     let profile = named(Some("lantern.moth"));
@@ -413,7 +422,13 @@ fn opened_on_another_server(core: &mut Core, now: Instant) -> Vec<Action> {
         on_the_other_server(member_press("open:link_members", &[], &[], true, "t3")),
         now,
     );
-    core.handle(Event::ServerMembers(ServerMemberRead::NoIntent), now)
+    core.handle(
+        Event::ServerMembers {
+            server: Some(OTHER_SERVER),
+            read: ServerMemberRead::NoIntent,
+        },
+        now,
+    )
 }
 
 fn find_on_the_other_server(username: &str) -> Action {

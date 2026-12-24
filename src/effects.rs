@@ -351,8 +351,9 @@ impl Effects {
             }
             Action::ReadServerMembers { server } => {
                 let finder = self.member_finder.clone();
-                self.reply(Event::ServerMembers(ServerMemberRead::Failed), async move {
-                    Event::ServerMembers(finder.read_all(server).await)
+                let answer = move |read| Event::ServerMembers { server, read };
+                self.reply(answer(ServerMemberRead::Failed), async move {
+                    answer(finder.read_all(server).await)
                 });
             }
             Action::SyncRoles {

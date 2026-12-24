@@ -41,13 +41,16 @@ fn named(member: u64, name: &str, roles: &[u64]) -> NamedMember {
 }
 
 pub(super) fn read_answered() -> Event {
-    Event::Nicknames(NicknameRead::Members(vec![
-        named(7, "steve_the_builder", &[]),
-        named(8, "Alex", &[]),
-        named(9, "bobby", &[EXEMPT]),
-        named(10, "carl", &[ABOVE_BOT]),
-        named(11, "dave", &[]),
-    ]))
+    Event::Nicknames {
+        server: Some(SERVER),
+        read: NicknameRead::Members(vec![
+            named(7, "steve_the_builder", &[]),
+            named(8, "Alex", &[]),
+            named(9, "bobby", &[EXEMPT]),
+            named(10, "carl", &[ABOVE_BOT]),
+            named(11, "dave", &[]),
+        ]),
+    }
 }
 
 pub(super) fn nickname_core() -> (Core, Instant) {
@@ -233,9 +236,13 @@ fn the_preview_shows_20_members_on_each_page() {
     core.handle(panel_press("area:nicknames", &[], "b0"), now);
     turn_on(&mut core, now);
     let members = (100..125).map(|member| named(member, "old", &[])).collect();
-    let first = text(edit_of(
-        &core.handle(Event::Nicknames(NicknameRead::Members(members)), now),
-    ));
+    let first = text(edit_of(&core.handle(
+        Event::Nicknames {
+            server: Some(SERVER),
+            read: NicknameRead::Members(members),
+        },
+        now,
+    )));
     assert_eq!(first.matches("old → ").count(), 20, "{first}");
     assert!(first.contains("-# Page 1 of 2"), "{first}");
     let second = text(panel_of(
@@ -249,7 +256,13 @@ fn the_preview_shows_20_members_on_each_page() {
 fn a_failed_read_says_so_and_offers_no_rename() {
     let (mut core, now) = nickname_core();
     turn_on(&mut core, now);
-    let actions = core.handle(Event::Nicknames(NicknameRead::Failed), now);
+    let actions = core.handle(
+        Event::Nicknames {
+            server: Some(SERVER),
+            read: NicknameRead::Failed,
+        },
+        now,
+    );
     let shown = edit_of(&actions);
     assert!(
         text(shown).contains("Discord didn't send the members' nicknames. Go back and try again."),
@@ -304,7 +317,13 @@ fn a_rename_of_many_members_ends_when_the_bot_loses_manage_nicknames() {
         named(7, "steve_the_builder", &[]),
         named(8, "alex_the_miner", &[]),
     ]);
-    core.handle(Event::Nicknames(read), now);
+    core.handle(
+        Event::Nicknames {
+            server: Some(SERVER),
+            read,
+        },
+        now,
+    );
     let renamed = |actions: &[Action]| -> Vec<u64> {
         (actions.iter())
             .filter_map(|action| match action {
@@ -335,7 +354,13 @@ fn a_member_who_keeps_their_nickname_leaves_the_total_of_the_renames() {
         named(7, "steve_the_builder", &[]),
         named(8, "alex_the_miner", &[]),
     ]);
-    core.handle(Event::Nicknames(read), now);
+    core.handle(
+        Event::Nicknames {
+            server: Some(SERVER),
+            read,
+        },
+        now,
+    );
     core.handle(panel_press("nicknames:rename", &[], "b2"), now);
     let kept = super::renamed(id(8), true, NicknameResult::Kept);
     let actions = core.handle(kept, now + Duration::from_secs(3));
@@ -378,7 +403,13 @@ fn a_role_that_a_rename_run_does_not_take_still_leaves_at_the_next_sync() {
         named(7, "steve_the_builder", &[]),
         named(8, "alex_the_miner", &[]),
     ]);
-    core.handle(Event::Nicknames(read), now);
+    core.handle(
+        Event::Nicknames {
+            server: Some(SERVER),
+            read,
+        },
+        now,
+    );
     let started = role_jobs(core.handle(panel_press("nicknames:rename", &[], "b2"), now));
     assert_eq!(takes(&started, DROPPED), [7]);
     for (answered, renamed) in [(7, 8), (8, 7)] {

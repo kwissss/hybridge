@@ -116,6 +116,7 @@ mod offers;
 mod offers_after_relink;
 mod officer_actions;
 mod officer_replies;
+mod old_server_answers;
 mod online;
 mod outbox;
 mod own_permissions;
@@ -519,6 +520,7 @@ fn in_run(mut action: Action) -> Action {
 // Discord's answer to this role sync, with the result of each role.
 fn role_answer(job: &Action, result: impl Fn(u64) -> RoleResult) -> Event {
     let Action::SyncRoles {
+        server,
         member,
         add,
         remove,
@@ -534,6 +536,7 @@ fn role_answer(job: &Action, result: impl Fn(u64) -> RoleResult) -> Event {
             .collect()
     };
     Event::MemberSynced {
+        server: *server,
         member: *member,
         in_run: *in_run,
         outcome: SyncOutcome::Answered {
@@ -551,6 +554,7 @@ fn confirmed(job: &Action) -> Event {
 // Discord's answer to a sync of only the nickname.
 fn renamed(member: NonZeroU64, in_run: bool, nickname: NicknameResult) -> Event {
     Event::MemberSynced {
+        server: Some(SERVER),
         member,
         in_run,
         outcome: SyncOutcome::Answered {
