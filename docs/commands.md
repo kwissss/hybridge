@@ -54,3 +54,5 @@ With `HYBRIDGE__DEBUG__RAW_COMMANDS=true`, admins also have `/raw <line>`. It se
 Officers and admins are the members with the roles in the settings `discord.officer_roles` and `discord.admin_roles`. Command permissions in `/config` turn single officer commands on or off for a Discord role, and can also give a role `/forcelink`.
 
 On the Limits page of `/config`, an admin can make a kick, a ban, or a demotion wait until another officer or an admin approves it. Then one officer account alone cannot kick, ban, or demote anyone.
+
+`/ban` on a guild member asks the officer whether to kick them. If nobody answers within a minute, the officer channel gets a card with a Kick button, which stays until the player leaves the guild or the ban ends.

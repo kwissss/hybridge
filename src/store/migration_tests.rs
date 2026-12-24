@@ -3,8 +3,8 @@ use std::os::unix::fs::PermissionsExt;
 use super::database_tests::backups;
 use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::Ban;
 use crate::bridge::tests::STEVE;
+use crate::bridge::{Ban, BanCard, MessageRef};
 
 // A database as a release with the first entries of MIGRATIONS left it.
 fn database_at(folder: &Folder, version: usize) -> Connection {
@@ -97,6 +97,48 @@ fn a_database_of_version_2_keeps_its_values_and_has_no_left_server() {
     save(&store, Part::LeftServer(Some(member(800))));
     assert_eq!(kept(&store).left_server, Some(member(800)));
     assert_eq!(backups(&folder), ["hybridge.db.v2.bak"]);
+}
+
+#[test]
+fn a_database_of_version_3_keeps_its_bans_and_has_no_ban_cards() {
+    let folder = Folder::new("migrate-ban-cards");
+    let connection = database_at(&folder, 3);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO left_server (id, server) VALUES (1, 800);
+             INSERT INTO bans (uuid, reason, officer, at, left_to_officer, place)
+             VALUES ('{}', 'griefing', 7, 0, 1, 0);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    assert_eq!(state.left_server, Some(member(800)));
+    assert_eq!(
+        state.bans,
+        [Ban {
+            uuid: STEVE,
+            reason: "griefing".into(),
+            officer: member(7),
+            at: UNIX_EPOCH,
+            until: None,
+            left_to_officer: true,
+        }]
+    );
+    assert_eq!(state.ban_cards, []);
+    let card = BanCard {
+        uuid: STEVE,
+        post: MessageRef {
+            channel: member(43),
+            message: member(5000),
+        },
+    };
+    save(&store, Part::BanCards(vec![card.clone()]));
+    assert_eq!(kept(&store).ban_cards, [card]);
+    assert_eq!(backups(&folder), ["hybridge.db.v3.bak"]);
 }
 
 #[test]

@@ -14,6 +14,7 @@ impl Core {
         self.grouped_notices_deleted(messages);
         self.notice_replies_deleted(messages);
         let mut actions = self.approval_posts_deleted(messages);
+        actions.extend(self.ban_cards_deleted(messages));
         actions.extend(self.offer_dms_deleted(messages, now));
         actions.extend(self.sign_up_deleted(messages, now));
         actions
