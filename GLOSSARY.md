@@ -544,6 +544,10 @@ _Avoid_: Save, island
 A player's level on one profile. Each level takes 100 SkyBlock experience.
 _Avoid_: SB level, Skyblock XP
 
+**Best level**:
+The highest SkyBlock level among a player's profiles. A profile that the player left does not count.
+_Avoid_: Highest level, top level
+
 **Member profile**:
 A player's own part of one profile, such as their skills, Catacombs, and slayers. A co-op profile has one member profile for each member.
 _Avoid_: Player profile, stats
