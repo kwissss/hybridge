@@ -25,7 +25,7 @@ fn three_links() -> (Settings, Kept) {
 }
 
 fn synced(member: u64) -> Action {
-    Action::SyncRoles {
+    Action::SyncRoles(MemberSync {
         server: Some(SERVER),
         member: id(member),
         add: vec![id(NEW_ROLE)],
@@ -37,7 +37,7 @@ fn synced(member: u64) -> Action {
             "Linked to {} in Minecraft",
             ["Steve", "Alex", "Bob"][member as usize - 7]
         ),
-    }
+    })
 }
 
 fn syncs(actions: &[Action]) -> Vec<&Action> {
@@ -264,7 +264,7 @@ fn members_not_reached_lose_the_dropped_role_at_the_next_sync() {
     let next = feed_online_list(&mut core, now);
     for member in [8, 9] {
         assert!(
-            next.contains(&Action::SyncRoles {
+            next.contains(&Action::SyncRoles(MemberSync {
                 server: Some(SERVER),
                 member: id(member),
                 add: Vec::new(),
@@ -273,7 +273,7 @@ fn members_not_reached_lose_the_dropped_role_at_the_next_sync() {
                 roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "Role sync no longer manages this role".into(),
-            }),
+            })),
             "{member}: {next:?}"
         );
     }
@@ -288,7 +288,7 @@ fn a_new_resync_during_a_run_starts_it_over_with_every_member() {
     assert!(syncs(&again).is_empty());
     assert!(text(panel_of(&again)).contains("Syncing roles… 0 of 3 done."));
     let next = core.handle(answer(8, RoleResult::Done), now);
-    let [Action::SyncRoles { member, remove, .. }] = syncs(&next).as_slice() else {
+    let [Action::SyncRoles(MemberSync { member, remove, .. })] = syncs(&next).as_slice() else {
         panic!("{next:?}");
     };
     assert_eq!((member.get(), remove.as_slice()), (7, &[id(OLD_ROLE)][..]));
@@ -312,7 +312,7 @@ fn without_manage_roles_a_role_change_starts_no_sync_run() {
     assert!(
         !actions
             .iter()
-            .any(|action| matches!(action, Action::SyncRoles { in_run: true, .. })),
+            .any(|action| matches!(action, Action::SyncRoles(MemberSync { in_run: true, .. }))),
         "{actions:?}"
     );
     let entries = entries(&actions);
@@ -335,7 +335,7 @@ pub(super) fn takes(actions: &[Action], role: u64) -> Vec<u64> {
     syncs(actions)
         .into_iter()
         .filter_map(|action| match action {
-            Action::SyncRoles { member, remove, .. } if remove.contains(&id(role)) => {
+            Action::SyncRoles(MemberSync { member, remove, .. }) if remove.contains(&id(role)) => {
                 Some(member.get())
             }
             _ => None,

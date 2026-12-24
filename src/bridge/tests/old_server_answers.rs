@@ -162,7 +162,11 @@ fn a_late_refused_rename_does_not_stop_the_rename_on_the_new_server() {
         core.handle(Event::RoleJobDone, now);
         let sent = role_jobs(core.handle(joins(OTHER_SERVER), now));
         assert!(
-            matches!(&sent[..], [Action::SyncRoles { nickname: Some(name), .. }] if name == "Steve"),
+            matches!(
+                &sent[..],
+                [Action::SyncRoles(MemberSync { nickname: Some(name), .. })]
+                    if name == "Steve"
+            ),
             "before /config: {before_config}, {sent:?}"
         );
     }

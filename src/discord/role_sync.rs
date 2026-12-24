@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use super::http::{send, status};
 use crate::bridge::{
-    Event, NamedMember, NicknameRead, NicknameResult, ROLE_QUEUE, RoleResult, SyncOutcome,
+    Event, MemberSync, NamedMember, NicknameRead, NicknameResult, ROLE_QUEUE, RoleResult,
+    SyncOutcome,
 };
 use crate::telemetry::{self, Linked, Traced};
 use tokio::sync::mpsc;
@@ -28,27 +29,22 @@ impl RoleSyncer {
 
     // A role that Discord does not change only fails that one call. A member who left fails them
     // all. One read of the member leaves out the calls that would change nothing.
-    pub async fn sync(
-        &self,
-        server: Option<NonZeroU64>,
-        member: NonZeroU64,
-        add: &[NonZeroU64],
-        remove: &[NonZeroU64],
-        rename: Option<(&str, &[NonZeroU64])>,
-        reason: &str,
-    ) -> SyncOutcome {
-        if add.is_empty() && remove.is_empty() && rename.is_none() {
+    pub async fn sync(&self, sync: &MemberSync) -> SyncOutcome {
+        let (add, remove, reason) = (&sync.add[..], &sync.remove[..], &sync.reason[..]);
+        if !sync.changes_anything() {
             return role_answer(add, remove, &[], NicknameResult::Done);
         }
+        let rename =
+            (sync.nickname.as_deref()).map(|nickname| (nickname, &sync.roles_keeping_name[..]));
         let failed = || SyncOutcome::failed(add, remove, rename.is_some());
-        let server = match known_server(server) {
+        let server = match known_server(sync.server) {
             Ok(server) => server,
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot find the Discord server for the role sync");
                 return failed();
             }
         };
-        let user = Id::from(member);
+        let user = Id::from(sync.member);
         let read = match send(&self.client, self.client.guild_member(server, user)).await {
             Err(err) if not_on_server(&err) => return SyncOutcome::NotOnServer,
             Err(err) => Err(CallError::from(err)),
@@ -277,16 +273,7 @@ pub fn known_server(server: Option<NonZeroU64>) -> Result<Id<GuildMarker>, CallE
 }
 
 pub enum RoleJob {
-    Sync {
-        server: Option<NonZeroU64>,
-        member: NonZeroU64,
-        add: Vec<NonZeroU64>,
-        remove: Vec<NonZeroU64>,
-        nickname: Option<String>,
-        roles_keeping_name: Vec<NonZeroU64>,
-        in_run: bool,
-        reason: String,
-    },
+    Sync(MemberSync),
     ReadNicknames {
         server: Option<NonZeroU64>,
         members: Vec<NonZeroU64>,
@@ -297,20 +284,10 @@ impl RoleJob {
     // The answer of a job that panicked or was lost, which the core waits for as for any answer.
     pub fn failed(&self) -> Event {
         match self {
-            RoleJob::Sync {
-                server,
-                member,
-                add,
-                remove,
-                nickname,
-                in_run,
-                ..
-            } => Event::MemberSynced {
-                server: *server,
-                member: *member,
-                in_run: *in_run,
-                outcome: SyncOutcome::failed(add, remove, nickname.is_some()),
-            },
+            RoleJob::Sync(sync) => synced(
+                sync,
+                SyncOutcome::failed(&sync.add, &sync.remove, sync.nickname.is_some()),
+            ),
             RoleJob::ReadNicknames { server, .. } => Event::Nicknames {
                 server: *server,
                 read: NicknameRead::Failed,
@@ -343,31 +320,18 @@ pub fn spawn(
     (jobs, worker)
 }
 
+fn synced(sync: &MemberSync, outcome: SyncOutcome) -> Event {
+    Event::MemberSynced {
+        server: sync.server,
+        member: sync.member,
+        in_run: sync.in_run,
+        outcome,
+    }
+}
+
 async fn run(syncer: &RoleSyncer, job: RoleJob) -> Event {
     match job {
-        RoleJob::Sync {
-            server,
-            member,
-            add,
-            remove,
-            nickname,
-            roles_keeping_name,
-            in_run,
-            reason,
-        } => {
-            let rename = nickname
-                .as_deref()
-                .map(|nickname| (nickname, &roles_keeping_name[..]));
-            let outcome = syncer
-                .sync(server, member, &add, &remove, rename, &reason)
-                .await;
-            Event::MemberSynced {
-                server,
-                member,
-                in_run,
-                outcome,
-            }
-        }
+        RoleJob::Sync(sync) => synced(&sync, syncer.sync(&sync).await),
         RoleJob::ReadNicknames { server, members } => Event::Nicknames {
             server,
             read: syncer.read_nicknames(server, &members).await,

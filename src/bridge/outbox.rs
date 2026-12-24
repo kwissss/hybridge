@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use super::{Action, Core, Interaction, routes};
+use super::{Action, Core, Interaction, MemberSync, routes};
 
 impl Core {
     // The one way out of the core: it takes the actions of an event and gives back the ones that
@@ -14,12 +14,7 @@ impl Core {
     ) -> Vec<Action> {
         // First, because a job for a server that the bot left would take a place in the queue.
         let actions = self.without_left_server(actions, now);
-        // Before the role sync queue, because only an answer of the role worker frees a place
-        // there, so a job that takes a place and does not go would hold it until a restart.
-        let actions = self.within_reach(actions);
-        let mut actions = self.role_queue.admit(actions);
-        self.role_records.removals_queued();
-        actions.extend(self.released_role_jobs());
+        let mut actions = self.queue_role_jobs(actions);
         // After the role sync queue, because the bridge's server can change while a job waits.
         // Before the held posts, because an alert or an audit entry that waits for a head needs
         // its channel to keep its order there, and an audit entry shows the time of its event.
@@ -34,27 +29,6 @@ impl Core {
         // Last, so it reads the answers that leave.
         routes::answer_unanswered(&mut actions, pressed);
         actions
-    }
-
-    // The jobs that waited go out after the event's actions. The bot's role and permissions can
-    // change while a job waits, so it passes `within_reach` again, and a job that does not go
-    // takes no place in the queue.
-    fn released_role_jobs(&mut self) -> Vec<Action> {
-        let mut released = Vec::new();
-        // Each save holds all the leaving roles, so the last one stands for the others.
-        let mut save = None;
-        while let Some(job) = self.role_queue.next_waiting() {
-            save = self.keep_removals(&job).or(save);
-            if self.server_left() {
-                continue;
-            }
-            if let Some(job) = self.within_reach(vec![job]).pop() {
-                self.role_queue.job_sent(&job);
-                released.push(job);
-            }
-        }
-        released.extend(save);
-        released
     }
 
     // The core knows the channels and the server, so it addresses what the adapter does for it,
@@ -72,7 +46,7 @@ impl Core {
                     }
                     card.stamp(self.wall_time(now));
                 }
-                Action::SyncRoles { server, .. }
+                Action::SyncRoles(MemberSync { server, .. })
                 | Action::ReadNicknames { server, .. }
                 | Action::ReadServerMembers { server }
                 | Action::FindMember { server, .. } => {

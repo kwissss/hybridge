@@ -511,7 +511,7 @@ fn answer(title: &str, text: &str, color: u32) -> Card {
 
 // The same role sync as a member's sync in a sync run, which Event::MemberSynced answers.
 fn in_run(mut action: Action) -> Action {
-    if let Action::SyncRoles { in_run, .. } = &mut action {
+    if let Action::SyncRoles(MemberSync { in_run, .. }) = &mut action {
         *in_run = true;
     }
     action
@@ -519,14 +519,14 @@ fn in_run(mut action: Action) -> Action {
 
 // Discord's answer to this role sync, with the result of each role.
 fn role_answer(job: &Action, result: impl Fn(u64) -> RoleResult) -> Event {
-    let Action::SyncRoles {
+    let Action::SyncRoles(MemberSync {
         server,
         member,
         add,
         remove,
         in_run,
         ..
-    } = job
+    }) = job
     else {
         panic!("not a role sync: {job:?}");
     };
@@ -567,7 +567,7 @@ fn renamed(member: NonZeroU64, in_run: bool, nickname: NicknameResult) -> Event 
 
 // A role sync that leaves before the core knows the bridge's server.
 fn without_server(mut action: Action) -> Action {
-    if let Action::SyncRoles { server, .. } = &mut action {
+    if let Action::SyncRoles(MemberSync { server, .. }) = &mut action {
         *server = None;
     }
     action
@@ -575,9 +575,9 @@ fn without_server(mut action: Action) -> Action {
 
 // A role sync whose rename does not go to a member with one of these roles.
 fn keeping_name(mut action: Action, roles: &[u64]) -> Action {
-    if let Action::SyncRoles {
+    if let Action::SyncRoles(MemberSync {
         roles_keeping_name, ..
-    } = &mut action
+    }) = &mut action
     {
         *roles_keeping_name = (roles.iter())
             .map(|&role| NonZeroU64::new(role).unwrap())

@@ -356,28 +356,7 @@ impl Effects {
                     answer(finder.read_all(server).await)
                 });
             }
-            Action::SyncRoles {
-                server,
-                member,
-                add,
-                remove,
-                nickname,
-                roles_keeping_name,
-                in_run,
-                reason,
-            } => {
-                let job = RoleJob::Sync {
-                    server,
-                    member,
-                    add,
-                    remove,
-                    nickname,
-                    roles_keeping_name,
-                    in_run,
-                    reason,
-                };
-                self.role_job(job);
-            }
+            Action::SyncRoles(sync) => self.role_job(RoleJob::Sync(sync)),
             Action::ReadNicknames { server, members } => {
                 self.role_job(RoleJob::ReadNicknames { server, members });
             }

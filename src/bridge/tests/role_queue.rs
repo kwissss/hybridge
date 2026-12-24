@@ -43,7 +43,7 @@ pub(super) fn saved_removals(actions: &[Action]) -> Vec<WaitingRemovals> {
 
 fn member_of(action: &Action) -> u64 {
     match action {
-        Action::SyncRoles { member, .. } => member.get(),
+        Action::SyncRoles(MemberSync { member, .. }) => member.get(),
         other => panic!("not a role sync: {other:?}"),
     }
 }
@@ -119,7 +119,7 @@ fn a_waiting_sync_keeps_its_latest_reasons_within_512_characters() {
         core.handle(line(&promoted), now);
     }
     let jobs = released(&mut core, 60, now);
-    let Some(Action::SyncRoles { reason, .. }) = jobs.last() else {
+    let Some(Action::SyncRoles(MemberSync { reason, .. })) = jobs.last() else {
         panic!("{jobs:?}");
     };
     assert!(reason.chars().count() <= 512, "{reason}");
@@ -206,7 +206,7 @@ fn without_manage_roles_a_waiting_sync_changes_no_role() {
     assert_eq!(jobs[44], sync(&[], &[], "Steve is Officer in the guild"));
     for job in &jobs {
         assert!(
-            matches!(job, Action::SyncRoles { add, remove, .. } if add.is_empty() && remove.is_empty()),
+            matches!(job, Action::SyncRoles(sync) if sync.add.is_empty() && sync.remove.is_empty()),
             "{job:?}"
         );
     }
@@ -239,7 +239,7 @@ fn a_waiting_removal_of_an_unlinked_member_waits_for_manage_roles() {
     let granted = role_jobs(core.handle(manage_roles(true), now));
     assert_eq!(
         granted[0],
-        Action::SyncRoles {
+        Action::SyncRoles(MemberSync {
             server: Some(SERVER),
             member: role(7),
             add: Vec::new(),
@@ -248,7 +248,7 @@ fn a_waiting_removal_of_an_unlinked_member_waits_for_manage_roles() {
             roles_keeping_name: Vec::new(),
             in_run: false,
             reason: "Unlinked from Steve".into(),
-        }
+        })
     );
 }
 
@@ -309,7 +309,11 @@ fn without_manage_nicknames_a_waiting_sync_renames_nobody() {
     assert_eq!(jobs.len(), 45);
     for job in &jobs {
         assert!(
-            matches!(job, Action::SyncRoles { nickname: None, add, .. } if !add.is_empty()),
+            matches!(
+                job,
+                Action::SyncRoles(MemberSync { nickname: None, add, .. })
+                    if !add.is_empty()
+            ),
             "{job:?}"
         );
     }
@@ -352,7 +356,7 @@ fn a_join_role_that_a_waiting_sync_could_not_give_goes_with_a_later_sync() {
     let promoted = "[VIP] Steve was promoted from Member to Officer";
     let synced = role_jobs(core.handle(line(promoted), now));
     assert!(
-        matches!(&synced[..], [Action::SyncRoles { add, .. }] if add.contains(&role(EVENTS))),
+        matches!(&synced[..], [Action::SyncRoles(sync)] if sync.add.contains(&role(EVENTS))),
         "{synced:?}"
     );
 }

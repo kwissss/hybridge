@@ -5,8 +5,8 @@ use std::time::Duration;
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
-    Link, LostMessage, Mark, MessageRef, Panel, Part, PlayerUuid, Post, PostTag, ReactionEmoji,
-    StopReason,
+    Link, LostMessage, Mark, MemberSync, MessageRef, Panel, Part, PlayerUuid, Post, PostTag,
+    ReactionEmoji, StopReason,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -477,21 +477,8 @@ pub enum Action {
         server: Option<NonZeroU64>,
         username: String,
     },
-    // Gives a member the roles in `add`, takes the roles in `remove`, and sets the nickname,
-    // unless the member has a role in `roles_keeping_name` after the role changes. Those are the
-    // roles at or above the bot's highest role, whose holders Discord refuses to rename, and the
-    // nickname exempt roles.
-    // Event::MemberSynced answers. Discord's audit log shows `reason` beside each change.
-    SyncRoles {
-        server: Option<NonZeroU64>,
-        member: NonZeroU64,
-        add: Vec<NonZeroU64>,
-        remove: Vec<NonZeroU64>,
-        nickname: Option<String>,
-        roles_keeping_name: Vec<NonZeroU64>,
-        in_run: bool,
-        reason: String,
-    },
+    // Event::MemberSynced answers.
+    SyncRoles(MemberSync),
     // Reads the names and roles of these members on the Discord server, after the role syncs
     // before it. Event::Nicknames answers.
     ReadNicknames {

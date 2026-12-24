@@ -17,7 +17,7 @@ fn role_syncs(actions: Vec<Action>) -> Vec<Action> {
 }
 
 fn steve_loses(roles: &[u64], reason: &str) -> Action {
-    Action::SyncRoles {
+    Action::SyncRoles(MemberSync {
         server: Some(SERVER),
         member: role(7),
         add: Vec::new(),
@@ -26,7 +26,7 @@ fn steve_loses(roles: &[u64], reason: &str) -> Action {
         roles_keeping_name: Vec::new(),
         in_run: false,
         reason: reason.into(),
-    }
+    })
 }
 
 // Discord refuses a role at or above the bot's highest role.

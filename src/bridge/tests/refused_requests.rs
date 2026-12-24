@@ -132,7 +132,7 @@ fn a_sync_after_the_guild_channel_was_deleted_names_the_server() {
     let actions = super::roles::read_members(&mut core, now);
     let servers: Vec<Option<NonZeroU64>> = (actions.iter())
         .filter_map(|action| match action {
-            Action::SyncRoles { server, .. } => Some(*server),
+            Action::SyncRoles(MemberSync { server, .. }) => Some(*server),
             _ => None,
         })
         .collect();

@@ -192,7 +192,7 @@ fn a_profile_that_names_a_member_links_them() {
         core.handle(found("kwis.", Some(9)), now),
         [
             Action::Save(Part::Links(vec![link(9, "PolarBlunk")])),
-            Action::SyncRoles {
+            Action::SyncRoles(MemberSync {
                 server: None,
                 member: id(9),
                 add: vec![id(VERIFIED)],
@@ -201,7 +201,7 @@ fn a_profile_that_names_a_member_links_them() {
                 roles_keeping_name: Vec::new(),
                 in_run: false,
                 reason: "PolarBlunk is Guild Master in the guild".into(),
-            },
+            }),
             audited(titled(
                 "Auto-link",
                 "<@9> is linked to PolarBlunk, because PolarBlunk's Hypixel profile names their Discord account.",
@@ -240,7 +240,7 @@ fn auto_link_and_role_sync_need_the_bridge_server_and_no_guild_channel() {
     let linked = core.handle(found("kwis.", Some(9)), now);
     let synced: Vec<_> = (linked.iter())
         .filter_map(|action| match action {
-            Action::SyncRoles { server, member, .. } => Some((*server, *member)),
+            Action::SyncRoles(MemberSync { server, member, .. }) => Some((*server, *member)),
             _ => None,
         })
         .collect();
