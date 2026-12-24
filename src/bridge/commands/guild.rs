@@ -440,7 +440,7 @@ fn kicked(reply: &Reply) -> bool {
     reply.by_bridge && names_player(reply, &[" was kicked from the guild by "])
 }
 
-fn promoted(reply: &Reply) -> bool {
+pub(in crate::bridge) fn promoted(reply: &Reply) -> bool {
     names_player(reply, &[" was promoted from "])
 }
 

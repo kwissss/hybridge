@@ -4,11 +4,13 @@ use std::time::{Duration, Instant, SystemTime};
 use super::answer_style::thousands;
 use super::audit_entries::OwnAudited;
 use super::cards::{YELLOW, alert};
-use super::commands::guild::SETRANK;
+use super::commands::Definition;
+use super::commands::guild::{Reply, SETRANK, promoted};
 use super::disabled::{Feature, notice};
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
+use super::runner::{EntryCommand, Outcome};
 use super::send_queue::LineId;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
@@ -61,6 +63,27 @@ pub(super) struct Promotion {
     pub(super) from: Rank,
     pub(super) to: Rank,
     pub(super) rule: RankRule,
+}
+
+// The line of an officer's demotion can come while the promotion is out, and it is not the answer.
+struct AutoPromotion(OwnAudited);
+
+impl EntryCommand for AutoPromotion {
+    fn definition(&self) -> &'static Definition {
+        self.0.definition
+    }
+
+    fn player(&self) -> &str {
+        &self.0.player
+    }
+
+    fn succeeded(&self) -> fn(&Reply) -> bool {
+        promoted
+    }
+
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
+        Box::new(self.0).answered(core, outcome, now)
+    }
 }
 
 // The promotions that rules give now, and what they still wait for.
@@ -360,13 +383,13 @@ impl Core {
             );
             let player = promotion.name.plain();
             let line = self.guild_line(&SETRANK, player, promotion.to.as_str());
-            let promote = OwnAudited {
+            let promote = AutoPromotion(OwnAudited {
                 definition: &SETRANK,
                 titles: ("Automatic rank", "Member promoted"),
                 player: player.to_string(),
                 uuid: Some(promotion.uuid),
                 reason,
-            };
+            });
             match line {
                 Ok(line) => {
                     let queued = self.run_in_game(line, promote);
