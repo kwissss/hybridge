@@ -192,6 +192,7 @@ impl Core {
         }
         if !self.connections.minecraft() {
             let refused = refuse(self, NOT_CONNECTED);
+            self.undecided(&request);
             return refused
                 .into_iter()
                 .chain([request.audit(NOT_CONNECTED, RED)])
@@ -239,9 +240,7 @@ impl Core {
     }
 
     fn confirmation_expired(&mut self, request: &OfficerAction) -> Action {
-        if let Some(uuid) = request.player_uuid() {
-            self.kick_unanswered(uuid);
-        }
+        self.undecided(request);
         request.audit(EXPIRED, YELLOW)
     }
 }

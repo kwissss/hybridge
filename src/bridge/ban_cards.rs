@@ -5,8 +5,9 @@ use super::bans::Ban;
 use super::cards::{GREEN, YELLOW};
 use super::commands::{ModerationCommand, failure_card, guild};
 use super::discord_text::OutsideText;
+use super::limits::DailyLimit;
 use super::member_list::Membership;
-use super::officer_actions::Asker;
+use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
 use super::{
@@ -79,8 +80,13 @@ impl BanCards {
 }
 
 impl Core {
-    // Nobody answered the question whether to kick this player.
-    pub(super) fn kick_unanswered(&mut self, uuid: PlayerUuid) {
+    // The action ended without a decision. If it was a kick, its player may be banned and stay in
+    // the guild.
+    pub(super) fn undecided(&mut self, action: &OfficerAction) {
+        let kick = matches!(action.definition.limit, Some(DailyLimit::Kick));
+        let Some(uuid) = action.player_uuid().filter(|_| kick) else {
+            return;
+        };
         let cards = &mut self.ban_cards;
         if !cards.due.contains(&uuid) && !cards.posted.iter().any(|card| card.uuid == uuid) {
             cards.due.push(uuid);
