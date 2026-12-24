@@ -29,12 +29,12 @@ pub(crate) fn exporting() -> (InMemorySpanExporter, DefaultGuard) {
 
 fn event_and_its_action() -> (Span, ActionSpan) {
     let (mut traces, note, now) = (Traces::default(), TraceNote::default(), Instant::now());
+    let actions = [Action::PrepareWebhook(NonZeroU64::MIN)];
     let event = traces
-        .event("tick", Vec::new(), 1, SpanContext::NONE, &note, now)
+        .event("tick", Vec::new(), &actions, SpanContext::NONE, &note, now)
         .expect("an event with an action has a span");
-    let action = Action::PrepareWebhook(NonZeroU64::MIN);
     let action = event
-        .in_scope(|| traces.action(&action, &note, now))
+        .in_scope(|| traces.action(&actions[0], &note, now))
         .expect("the action has a span");
     (event, action)
 }

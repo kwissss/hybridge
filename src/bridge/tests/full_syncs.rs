@@ -1,7 +1,7 @@
 use super::auto_links::{directory_knows, link};
 use super::role_answers::list_without_steve;
 use super::role_queue::{core_with_many_links, role_jobs};
-use super::roles::{manage_roles, read_members, role, synced_settings};
+use super::roles::{MEMBERS, manage_roles, read_members, role, synced_settings};
 use super::*;
 
 fn core_with_two_links(change: impl FnOnce(Settings) -> Settings) -> (Core, Instant) {
@@ -89,4 +89,18 @@ fn at_most_one_read_waits_and_it_goes_ahead_of_the_waiting_syncs() {
         .collect();
     assert!(!rest.iter().any(is_read), "{rest:?}");
     assert_eq!(role_jobs(rest).len(), 300);
+}
+
+#[test]
+fn only_the_event_that_completes_a_member_list_notes_a_full_sync() {
+    let (mut core, now) = core_with_two_links(|settings| settings);
+    core.handle(Event::Tick, now);
+    let noted = MEMBERS.map(|text| core.handle_traced(line(text), now).1.full_sync);
+    let (last, before) = noted.split_last().expect("the list has lines");
+    assert!(*last && !before.contains(&true), "{noted:?}");
+
+    let demoted = line("[VIP] Steve was demoted from Officer to Member");
+    let (actions, note) = core.handle_traced(demoted, now);
+    assert_eq!(role_jobs(actions).len(), 1);
+    assert!(!note.full_sync);
 }

@@ -48,7 +48,7 @@ pub(super) fn account_lookup() -> Action {
 }
 
 // The format of the captured /g members output, with Steve added as an officer.
-const MEMBERS: [&str; 11] = [
+pub(super) const MEMBERS: [&str; 11] = [
     "-----------------------------------------------------",
     "Guild Name: Quiet Harbor Lanterns",
     "",

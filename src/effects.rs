@@ -430,13 +430,15 @@ impl Effects {
     // counts the lost job as done, so the queue gets its place back.
     fn role_job(&self, job: QueuedJob) {
         let failed = job.failed();
-        if let Err(TrySendError::Full(_)) = self.role_jobs.try_send(Traced::current(job)) {
-            telemetry::warn_failed!("the role sync queue is full", "a role job is lost");
-            self.instruments.dropped(Queue::RoleSync);
-            if let Some(failed) = failed {
-                self.priority.send(failed);
-            }
-            self.priority.send(Event::RoleJobDone);
+        if let Err(TrySendError::Full(lost)) = self.role_jobs.try_send(Traced::current(job)) {
+            lost.root().in_scope(|| {
+                telemetry::warn_failed!("the role sync queue is full", "a role job is lost");
+                self.instruments.dropped(Queue::RoleSync);
+                if let Some(failed) = failed {
+                    self.priority.send(failed);
+                }
+                self.priority.send(Event::RoleJobDone);
+            });
         }
     }
 
