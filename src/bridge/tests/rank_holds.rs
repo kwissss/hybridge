@@ -171,6 +171,25 @@ fn a_promotion_that_went_out_before_the_demotion_ends_the_hold() {
     assert!(up.contains(&hold_ended(CARL)), "{up:?}");
 }
 
+#[test]
+fn a_demotion_is_no_answer_to_a_promotion_that_went_out() {
+    let (mut core, now) = run_with_two_promotions();
+    core.handle(line("[MVP+] Alex was promoted from Member to Elite"), now);
+    let later = now + Duration::from_secs(1);
+    assert_eq!(sends(core.handle(Event::Tick, later)), promotes_carl());
+    let demoted = core.handle(line(DEMOTED), later);
+    assert!(
+        !format!("{demoted:?}").contains("Member promoted"),
+        "{demoted:?}"
+    );
+    let too_fast = Event::ChatLine(ChatText {
+        text: TOO_FAST.into(),
+        colors: vec![(0, 0xFF5555)],
+    });
+    let refused = core.handle(too_fast, later);
+    assert_eq!(sends_over_time(&mut core, refused, later), []);
+}
+
 fn hold_ended(uuid: PlayerUuid) -> Action {
     Action::Save(Part::RankHolds(RowChanges {
         written: vec![],
