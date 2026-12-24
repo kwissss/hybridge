@@ -140,6 +140,7 @@ mod prefixes;
 mod purge;
 mod purge_kicks;
 mod purge_list;
+mod purge_spare;
 mod queries;
 mod queued_sends;
 mod rank_limits;

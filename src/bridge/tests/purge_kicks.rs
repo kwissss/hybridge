@@ -1,7 +1,7 @@
 use super::joining_page::private_text;
 use super::members_page::{four_members, list_of, listed};
 use super::panel::{panel_of, panel_press, text};
-use super::panel_redraws::other;
+use super::panel_redraws::{other, other_with};
 use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, stay};
 use super::*;
 
@@ -10,7 +10,7 @@ pub(super) const ALEX_KICKED: &str =
 const BOB_KICKED: &str = "Bob was kicked from the guild by [VIP+] TIDEWATERRRRRRRR!";
 
 // Alex and Bob were last seen long ago, so both are on the list.
-fn reviewed() -> (Core, Instant) {
+pub(super) fn reviewed() -> (Core, Instant) {
     let (mut core, later) = listed_without_key(
         (
             stay(Some(30), None),
@@ -53,7 +53,7 @@ pub(super) fn kick_audit(player: &str, reply: &str, color: u32, at: u64) -> Acti
 #[test]
 fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
     let (mut core, now) = reviewed();
-    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    let actions = core.handle(panel_press("purge:kick_count", &["2"], "b2"), now);
     let panel = panel_of(&actions);
     assert!(
         text(panel).ends_with("Kicking **Alex**… 0 of 2 done."),
@@ -128,7 +128,7 @@ fn the_kicks_run_one_by_one_after_the_confirmation_each_with_an_audit_entry() {
 #[test]
 fn stop_ends_the_kicks_after_the_one_that_already_went_out() {
     let (mut core, now) = reviewed();
-    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    let actions = core.handle(panel_press("purge:kick_count", &["2"], "b2"), now);
     sends_over_time(&mut core, actions, now);
     let later = now + Duration::from_secs(6);
     let stopped = core.handle(panel_press("purge:stop", &[], "b3"), later);
@@ -152,7 +152,7 @@ fn stop_ends_the_kicks_after_the_one_that_already_went_out() {
 #[test]
 fn a_kick_without_an_answer_is_audited_and_the_next_one_follows() {
     let (mut core, now) = reviewed();
-    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    let actions = core.handle(panel_press("purge:kick_count", &["2"], "b2"), now);
     sends_over_time(&mut core, actions, now);
     let actions = core.handle(Event::Tick, now + Duration::from_secs(11));
     assert!(
@@ -174,6 +174,12 @@ fn a_purge_needs_the_connection_to_hypixel() {
     let (mut core, now) = reviewed();
     core.handle(Event::Disconnected(Side::Minecraft), now);
     let refused = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    assert_eq!(
+        private_text(&refused),
+        "The bridge is not connected to Hypixel."
+    );
+    // The bridge can also disconnect while the form is open.
+    let refused = core.handle(panel_press("purge:kick_count", &["2"], "b3"), now);
     assert_eq!(
         private_text(&refused),
         "The bridge is not connected to Hypixel."
@@ -203,7 +209,7 @@ fn the_kicks_stop_when_their_panel_closes() {
         list,
     );
     core.handle(panel_press("purge:review", &[], "b1"), now);
-    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    let actions = core.handle(panel_press("purge:kick_count", &["3"], "b2"), now);
     sends_over_time(&mut core, actions, now);
     let closed = now + Duration::from_secs(600);
     let actions = core.handle(Event::Tick, closed);
@@ -246,7 +252,7 @@ fn a_kick_names_a_member_who_renamed_after_the_review_by_the_new_name() {
     core.handle(line("Guild > [MVP+] Alexander [Member]: hi"), later);
     let body = format!(r#"{{"id":"{alex}","name":"Alexander"}}"#);
     core.handle(fetched(Fetch::UuidOfName("alexander".into()), &body), later);
-    let actions = core.handle(panel_press("purge:kick", &[], "b2"), later);
+    let actions = core.handle(panel_press("purge:kick_count", &["1"], "b2"), later);
     assert!(
         text(panel_of(&actions)).ends_with("Kicking **Alexander**… 0 of 1 done."),
         "{}",
@@ -271,7 +277,7 @@ fn a_second_panel_on_the_purge_leaves_the_first_panels_list_alone() {
         text(panel_of(&opened))
     );
     core.handle(other("purge:cancel", "c2"), now);
-    let actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    let actions = core.handle(panel_press("purge:kick_count", &["2"], "b2"), now);
     assert!(
         text(panel_of(&actions)).ends_with("Kicking **Alex**… 0 of 2 done."),
         "{}",
@@ -279,7 +285,7 @@ fn a_second_panel_on_the_purge_leaves_the_first_panels_list_alone() {
     );
 }
 
-// A closed panel's list is gone, so a later panel's Kick kicks nobody from it.
+// A closed panel's list is gone, so a later panel's form kicks nobody from it.
 #[test]
 fn a_closed_panels_list_does_not_come_back() {
     let (mut core, now) = reviewed();
@@ -291,7 +297,7 @@ fn a_closed_panels_list_does_not_come_back() {
         "{}",
         text(panel_of(&opened))
     );
-    let actions = core.handle(panel_press("purge:kick", &[], "b2"), later);
+    let actions = core.handle(panel_press("purge:kick_count", &["2"], "b2"), later);
     assert!(
         !sends_over_time(&mut core, actions, later)
             .iter()
@@ -305,10 +311,12 @@ fn a_second_panels_kick_waits_for_the_running_purge() {
     let (mut core, now) = reviewed();
     core.handle(other("open:purge", "c1"), now);
     core.handle(other("purge:review", "c2"), now);
-    core.handle(panel_press("purge:kick", &[], "b2"), now);
-    let refused = core.handle(other("purge:kick", "c3"), now);
-    assert_eq!(
-        private_text(&refused),
-        "A purge is running. Stop it or wait for it to end."
-    );
+    core.handle(panel_press("purge:kick_count", &["2"], "b2"), now);
+    for (control, values) in [("purge:kick", &[][..]), ("purge:kick_count", &["2"])] {
+        let refused = core.handle(other_with(control, values, "c3"), now);
+        assert_eq!(
+            private_text(&refused),
+            "A purge is running. Stop it or wait for it to end."
+        );
+    }
 }

@@ -5,7 +5,11 @@ const OTHER_PANEL: u64 = 910;
 
 // An admin's press on a second panel, which another admin opened.
 pub(super) fn other(control: &str, token: &str) -> Event {
-    match member_press(control, &[], &[ADMIN_ROLE], false, token) {
+    other_with(control, &[], token)
+}
+
+pub(super) fn other_with(control: &str, values: &[&str], token: &str) -> Event {
+    match member_press(control, values, &[ADMIN_ROLE], false, token) {
         Event::SlashCommand(mut command) => {
             command.interaction.id = NonZeroU64::new(OTHER_PANEL).unwrap();
             Event::SlashCommand(command)
