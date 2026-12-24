@@ -187,6 +187,8 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE rank_holds (uuid TEXT NOT NULL PRIMARY KEY) STRICT;
 ", "
     CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT;
+", "
+    CREATE TABLE inactivity_graces (member INTEGER PRIMARY KEY, until INTEGER NOT NULL) STRICT;
 "];
 
 #[derive(Clone)]
@@ -273,6 +275,7 @@ impl Store {
             waitlist: self.waitlist(now)?,
             motd_schedule: self.motd_schedule()?,
             inactivity_notices: self.inactivity_notices()?,
+            inactivity_graces: self.inactivity_graces()?,
             limit_uses: self.limit_uses()?,
             join_dates: self.join_dates()?,
             departures: self.departures()?,
@@ -312,6 +315,7 @@ impl Store {
             Part::Waitlist(waitlist) => self.save_waitlist(waitlist, now),
             Part::MotdSchedule(schedule) => self.save_motd_schedule(schedule.as_ref()),
             Part::InactivityNotices(notices) => self.save_inactivity_notices(notices),
+            Part::InactivityGraces(graces) => self.save_inactivity_graces(graces),
             Part::LimitUses(uses) => self.save_limit_uses(uses),
             Part::JoinDates(dates) => self.save_join_dates(dates),
             Part::Departures(departures) => self.save_departures(departures),

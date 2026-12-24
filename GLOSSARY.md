@@ -223,6 +223,10 @@ _Avoid_: Member panel, profile (a profile is a SkyBlock save)
 A linked member's note to the officers that they are away from the game until an end, with an optional reason.
 _Avoid_: Absence, leave, away status
 
+**Inactivity grace**:
+The 3 days after an inactivity notice ran out, or after the member ended it with `back`, in which the purge still spares the member.
+_Avoid_: Grace period, cooldown
+
 **Anniversary**:
 The day, in UTC, each full year after a guild member joined the guild.
 _Avoid_: Birthday, milestone, jubilee

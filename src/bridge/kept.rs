@@ -3,9 +3,9 @@ use std::time::{Duration, SystemTime};
 
 use super::{
     Action, Art, Ban, BanCard, Change, Departure, Downtime, ExperienceDay, HeadArt,
-    InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule, PendingApproval, PlayerName,
-    PlayerUuid, RankRule, Recommended, Refusal, RolePermissions, Seen, SkyBlockLevel,
-    WaitingRemovals, WaitlistState,
+    InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
+    PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal, RolePermissions, Seen,
+    SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -91,6 +91,8 @@ kept_state! {
     Waitlist waitlist: WaitlistState,
     MotdSchedule motd_schedule: Option<MotdSchedule>,
     InactivityNotices inactivity_notices: Vec<InactivityNotice>,
+    // The members whom the purge spares after the end of their notice.
+    InactivityGraces inactivity_graces: Vec<InactivityGrace>,
     LimitUses limit_uses: Vec<LimitUse>,
     JoinDates join_dates: Vec<JoinDate>,
     Departures departures: Vec<Departure>,

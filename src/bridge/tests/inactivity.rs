@@ -1,5 +1,7 @@
 use super::auto_links::link;
+use super::members_page::{edited, feed, four_members, officer_opens};
 use super::moderation::{officer_slash, refused, slash_interaction};
+use super::panel::{panel_of, text};
 use super::*;
 
 const TWO_WEEKS: u64 = 14 * 86_400;
@@ -12,7 +14,7 @@ fn linked() -> Kept {
     }
 }
 
-fn member_slash(name: &str, arguments: &[&str]) -> Event {
+pub(super) fn member_slash(name: &str, arguments: &[&str]) -> Event {
     Event::SlashCommand(SlashCommand {
         interaction: slash_interaction("t1"),
         name: name.into(),
@@ -234,6 +236,10 @@ fn the_member_ends_the_notice_early() {
         core.handle(member_slash("back", &[""]), now),
         [
             answered("Back", "Your inactivity notice ended."),
+            Action::Save(Part::InactivityGraces(vec![InactivityGrace {
+                member: NonZeroU64::new(9).unwrap(),
+                until: wall(2 + 3 * 86_400),
+            }])),
             Action::Save(Part::InactivityNotices(vec![])),
             officer_post("Steve is back", GREEN),
         ]
@@ -331,6 +337,105 @@ fn a_notice_ends_by_itself_at_its_end() {
         "{after:?}"
     );
     assert!(officer_posts(&after).is_empty(), "{after:?}");
+}
+
+fn ended_dm() -> Action {
+    Action::DirectMessage {
+        member: NonZeroU64::new(9).unwrap(),
+        card: answer(
+            "Inactivity notice",
+            "Your inactivity notice ended. If you're still away, set a new one with the inactivity command.",
+            YELLOW,
+        ),
+    }
+}
+
+fn dms(actions: &[Action]) -> Vec<&Action> {
+    (actions.iter())
+        .filter(|action| matches!(action, Action::DirectMessage { .. }))
+        .collect()
+}
+
+#[test]
+fn the_end_of_a_notice_sends_the_member_one_dm() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(100))],
+        ..linked()
+    });
+    let before = core.handle(Event::Tick, now + Duration::from_secs(97));
+    assert_eq!(dms(&before), Vec::<&Action>::new());
+    let ended = core.handle(Event::Tick, now + Duration::from_secs(98));
+    assert_eq!(dms(&ended), [&ended_dm()]);
+    let after = core.handle(Event::Tick, now + Duration::from_secs(99));
+    assert_eq!(dms(&after), Vec::<&Action>::new());
+}
+
+#[test]
+fn a_notice_that_ended_while_the_bridge_was_off_sends_its_dm_at_the_start() {
+    let mut core = core_from(Kept {
+        inactivity_notices: vec![notice("vacation", unix_time(1_699_000_000))],
+        ..linked()
+    });
+    let started = core.handle(Event::Tick, Instant::now());
+    assert_eq!(dms(&started), [&ended_dm()]);
+}
+
+#[test]
+fn an_ended_notice_saves_its_grace_until_the_grace_ends() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(100))],
+        ..linked()
+    });
+    let graces = |actions: Vec<Action>| {
+        let mut saved = actions.into_iter().filter_map(|action| match action {
+            Action::Save(Part::InactivityGraces(graces)) => Some(graces),
+            _ => None,
+        });
+        saved.next()
+    };
+    let grace = InactivityGrace {
+        member: NonZeroU64::new(9).unwrap(),
+        until: wall(100 + 3 * 86_400),
+    };
+    let mut tick = |at: u64| graces(core.handle(Event::Tick, now + Duration::from_secs(at - 2)));
+    assert_eq!(tick(100), Some(vec![grace]));
+    assert_eq!(tick(101), None);
+    assert_eq!(tick(99 + 3 * 86_400), None);
+    assert_eq!(tick(100 + 3 * 86_400), Some(vec![]));
+}
+
+#[test]
+fn a_restart_during_the_grace_sends_no_second_dm() {
+    let mut core = core_from(Kept {
+        inactivity_graces: vec![InactivityGrace {
+            member: NonZeroU64::new(9).unwrap(),
+            until: wall(TWO_WEEKS),
+        }],
+        ..linked()
+    });
+    let started = core.handle(Event::Tick, Instant::now());
+    assert_eq!(dms(&started), Vec::<&Action>::new());
+}
+
+#[test]
+fn the_members_page_shows_a_member_in_the_grace_as_not_away() {
+    let (mut core, now) = ready_core_with(Kept {
+        inactivity_notices: vec![notice("vacation", wall(100))],
+        ..linked()
+    });
+    let steve = |page: String| {
+        let row = page.lines().find(|line| line.contains("Steve"));
+        row.unwrap().to_string()
+    };
+    let opened = officer_opens(&mut core, now);
+    sends_over_time(&mut core, opened, now);
+    let later = now + Duration::from_secs(6);
+    let away = edited(&feed(&mut core, four_members(), later));
+    assert_eq!(steve(away), "🟢 Steve · <@9> · away until <t:1700000100:f>");
+    let ended = now + Duration::from_secs(200);
+    core.handle(Event::Tick, ended);
+    let page = officer_opens(&mut core, ended);
+    assert_eq!(steve(text(panel_of(&page))), "🟢 Steve · <@9>");
 }
 
 // The directory knows the linked member by the name before the change, so the new name waits

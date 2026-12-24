@@ -116,7 +116,10 @@ impl Core {
                 continue;
             };
             let facts = self.member_facts(uuid);
-            if protected || facts.away.is_some() || facts.bridge_account {
+            let in_grace = facts
+                .link
+                .is_some_and(|link| self.inactivity_notices.in_grace(link.discord));
+            if protected || facts.away.is_some() || in_grace || facts.bridge_account {
                 continue;
             }
             let experience = facts.experience.filter(|_| min_experience.is_some());

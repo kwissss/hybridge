@@ -31,6 +31,10 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
+## Inactivity notices
+
+`inactivity 2 weeks exams` tells the officers that you're away. The purge skips a member with a notice, and also for 3 days after the notice runs out or the member ends it with `back`. When a notice runs out, the member gets a DM. After an officer removes a notice with `back <player>`, the purge can list the member at once.
+
 ## Fun commands
 
 `8ball`, `coinflip`, `dice`, and `pick` are for fun, and nobody wins or pays anything. `pick` takes two or more options with commas between them, such as `!pick Dungeons, Slayer`. Without a comma, each word is an option.
