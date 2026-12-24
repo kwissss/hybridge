@@ -316,6 +316,7 @@ fn fetch_fields(fetch: &Fetch) -> Fields {
         Fetch::KeyCheck => ("key_check", None),
         Fetch::Guild(uuid) => ("guild", Some(uuid)),
         Fetch::HypixelStatus => ("hypixel_status", None),
+        Fetch::HypixelMaintenance => ("hypixel_maintenance", None),
         Fetch::SkyBlockVersion => ("skyblock_version", None),
         Fetch::Election => ("election", None),
         Fetch::Soopy { .. } => ("soopy", None),

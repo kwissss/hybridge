@@ -81,6 +81,11 @@ impl Api {
                 "/api/v2/incidents.json",
                 "/api/v2/incidents.json".into(),
             ),
+            Fetch::HypixelMaintenance => (
+                STATUS,
+                "/api/v2/scheduled-maintenances.json",
+                "/api/v2/scheduled-maintenances.json".into(),
+            ),
             Fetch::SkyBlockVersion => (
                 HYPIXEL,
                 "/v2/resources/skyblock/skills",

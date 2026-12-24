@@ -232,7 +232,7 @@ A leave or a kick of a guild member, as the bridge saw it in the guild notificat
 _Avoid_: Exit, leave record, kick log
 
 **Hypixel news**:
-A card in the guild channel and a line in guild chat about Hypixel itself: an incident or an incident update on Hypixel's status page, a new SkyBlock version, or a SkyBlock event.
+A card in the guild channel and a line in guild chat about Hypixel itself: an update of an incident or of a scheduled maintenance on Hypixel's status page, a new SkyBlock version, or a SkyBlock event.
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
