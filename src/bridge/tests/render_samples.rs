@@ -110,6 +110,11 @@ pub(crate) fn top_week() -> Card {
     super::top_week::full_top()
 }
 
+// /nextrank with two open conditions and one met.
+pub(crate) fn next_rank() -> Card {
+    super::next_ranks::open_and_met_card()
+}
+
 // Steve's join request for the officers, with his head, his SkyBlock progress, and the Accept
 // button.
 pub(crate) fn join_request() -> Card {

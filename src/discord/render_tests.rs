@@ -203,3 +203,8 @@ fn an_expired_join_request_shows_the_invite_button() {
         &render_samples::expired_join_request(),
     );
 }
+
+#[test]
+fn the_next_rank_marks_each_met_condition() {
+    check_card("next_rank", &render_samples::next_rank());
+}
