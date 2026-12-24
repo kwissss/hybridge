@@ -9,7 +9,7 @@ use super::*;
 const JOINED: &str = "You're number 1 on the waitlist. You get a DM when a slot is yours.";
 const TRY_AGAIN: &str = "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
 const NO_LEVEL_CHECK: &str =
-    "> ⚠️ **The waitlist doesn't check SkyBlock levels** until Hybridge has a Hypixel API key.";
+    "⚠️ **The waitlist doesn't check SkyBlock levels** until Hybridge has a Hypixel API key.";
 
 // The open waitlist of a guild that asks for SkyBlock level 200. Steve (8) and Alex (9) are linked.
 fn level_200() -> (Settings, Kept) {
@@ -292,7 +292,7 @@ fn players_in_the_queue_stay_when_the_minimum_level_rises() {
 }
 
 #[test]
-fn the_joining_page_says_when_the_waitlist_cannot_check_the_level() {
+fn the_panel_and_the_status_card_say_when_the_waitlist_cannot_check_the_level() {
     let (settings, _) = level_200();
     let no_key = settings.clone().with_lookups(false);
     let cases = [
@@ -307,8 +307,30 @@ fn the_joining_page_says_when_the_waitlist_cannot_check_the_level() {
             let opened = core.handle(member_press("open:joining", &[], &[role], false, "t1"), now);
             let panel = panel_of(&opened);
             let shown = text(panel);
-            assert_eq!(shown.contains(NO_LEVEL_CHECK), noted, "{label}: {shown}");
+            let quoted = shown.contains(&format!("> {NO_LEVEL_CHECK}"));
+            assert_eq!(quoted, noted, "{label}: {shown}");
             assert_eq!(panel.color == YELLOW, noted, "{label}");
+            let overview = core.handle(panel_press("area:overview", &[], "b1"), now);
+            let shown = text(panel_of(&overview));
+            let listed = shown.contains(&format!("↳ {NO_LEVEL_CHECK}"));
+            assert_eq!(listed, noted, "{label}: {shown}");
         }
+        let (mut core, now) = ready_core_with((settings, level_200().1));
+        core.handle(
+            member_press("open:channels", &[], &[ADMIN_ROLE], false, "t1"),
+            now,
+        );
+        let set = core.handle(panel_press("set:discord.log_channel", &["555"], "b1"), now);
+        let card = set.iter().find_map(|action| match action {
+            Action::Alert {
+                kind: AlertKind::BridgeStatus,
+                card,
+                ..
+            } => Some(card.sections.join("\n")),
+            _ => None,
+        });
+        let card = card.expect("a status card");
+        let listed = card.contains(&format!("↳ {NO_LEVEL_CHECK}"));
+        assert_eq!(listed, noted, "{label}: {card}");
     }
 }
