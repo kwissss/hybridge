@@ -196,6 +196,11 @@ impl Paging {
         Paging::new(rows.into_iter().map(|row| row.as_ref().len() + 1), page)
     }
 
+    // The number of the shown page, counted from 1.
+    pub(super) fn number(&self) -> usize {
+        self.page + 1
+    }
+
     fn pages(&self) -> usize {
         self.bounds.len() - 1
     }
@@ -207,7 +212,7 @@ impl Paging {
 
     pub(super) fn line(&self) -> Option<String> {
         let pages = self.pages();
-        (pages > 1).then(|| format!("-# Page {} of {pages}", self.page + 1))
+        (pages > 1).then(|| format!("-# Page {} of {pages}", self.number()))
     }
 
     // Previous and Next, which the area's control reads back with turned. Both show on every

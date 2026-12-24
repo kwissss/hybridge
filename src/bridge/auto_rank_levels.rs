@@ -1,7 +1,6 @@
 use std::time::{Instant, SystemTime};
 
 use super::auto_ranks::{DAY, Judgement, RankRule};
-use super::commands::level::skyblock_level;
 use super::hypixel_answers::Asked;
 use super::lookups::{Profile, Question};
 use super::member_list::Membership;
@@ -60,7 +59,7 @@ impl Core {
             return vec![];
         }
         let level = match profile {
-            Ok(Some(profile)) => skyblock_level(&profile.member),
+            Ok(Some(profile)) => profile.best_level,
             Ok(None) => 0,
             Err(_) => return vec![],
         };
