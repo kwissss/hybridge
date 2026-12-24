@@ -45,6 +45,8 @@ pub(super) struct Profile {
     // The highest SkyBlock level among the player's active profiles, for each check of a level.
     // The selected profile can be a new or a Bingo one.
     pub best_level: u64,
+    // The member's object in the profile that has the best level.
+    pub best_member: Value,
 }
 
 impl Question {
@@ -292,17 +294,22 @@ fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     let Some(profile) = profile else {
         return Profiles::NoProfile;
     };
-    let best_level = active
-        .clone()
-        .map(|profile| skyblock_level(&profile["members"][uuid.as_str()]))
-        .max()
-        .unwrap_or_default();
+    let member_of = |profile: &Value| profile["members"][uuid.as_str()].clone();
+    // Of two profiles with the same level, the one that the lookup commands read counts.
+    let best = active
+        .map(|other| {
+            let level = skyblock_level(&other["members"][uuid.as_str()]);
+            (level, std::ptr::eq(other, profile), other)
+        })
+        .max_by_key(|(level, looked_up, _)| (*level, *looked_up));
+    let (best_level, _, best) = best.unwrap_or((0, true, profile));
     let name = profile["cute_name"]
         .as_str()
         .unwrap_or("an unnamed profile");
     Profiles::Found(Profile {
         name: name.to_string(),
-        member: profile["members"][uuid.as_str()].clone(),
+        member: member_of(profile),
         best_level,
+        best_member: member_of(best),
     })
 }
