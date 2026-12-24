@@ -25,7 +25,7 @@ The push, the PR, the issues, and the `live:*` tasks stay with the session that 
 - When you start a merger subagent or the Standards reviewer, pass `model: "sonnet"`. Implementers and the Spec reviewer keep the model of the session.
 - When a subagent runs a code review, name the branch to review and say that the review covers its diff since `main`. A review of "main" reads the code that is already there. Give the spec reviewer the paths of the saved output from the reports.
 - A reviewer that runs code, for example to put a bug back or to run a test at another commit, does it with `mise run agents:worktree <ref> <command>...`, which leaves the worktrees of others alone and removes its own at the end.
-- Review each round of fixes as a diff of its own, from the last reviewed commit, and not only as a part of the whole branch. A fix is new code, and it can break what the first review found correct.
+- A new subagent, not the session that wrote or ordered the change, reviews every change before its PR, and each round of fixes as a diff of its own from the last reviewed commit. A change of wording alone, such as a comment or a typo, needs no review. A fix is new code, and it can break what the first review found correct.
 - Once the PR is merged, run `git fetch` and `mise run agents:clean <integration branch> <finished branch>...`. It removes the worktree and the build cache of each branch, and each finished branch. It keeps a branch that is not merged or has uncommitted files, and says why. It also takes the worktree of an integration branch that is only pushed, so do not run it earlier.
 
 ## For a reviewer

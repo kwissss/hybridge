@@ -14,7 +14,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 ### Implementer and review subagents
 
-Before you start an implementer or review subagent, or merge an implementer's branch, read `docs/agents/implementers.md`. Name that file in an implementer's prompt.
+Before you start an implementer or review subagent, or merge an implementer's branch, read `docs/agents/implementers.md`. Name that file in an implementer's prompt. Before you open a PR, also for a change that you made yourself, have it reviewed as that file describes.
 
 ## Coding standards
 
