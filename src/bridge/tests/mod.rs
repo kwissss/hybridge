@@ -181,6 +181,7 @@ mod skyblock_events;
 mod skyblock_lookups;
 mod soopy;
 mod soopy_callers;
+mod staff_summary;
 mod starting_cores;
 mod stop_alerts;
 mod suggestions;

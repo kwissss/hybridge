@@ -81,7 +81,7 @@ pub(super) static STAFF: Page = Page {
         "staff",
         Level::Admin,
         Mark::PageStaff,
-        Blocks::Topic("Staff\nWho can moderate, and how much."),
+        Blocks::Own(|core, panel, level| core.staff_page(panel, level).into()),
     )
 };
 
@@ -154,6 +154,18 @@ impl Core {
             Some(name) => format!("**{name}**"),
             None => "not logged in".into(),
         }
+    }
+
+    fn staff_page(&self, panel: NonZeroU64, level: Level) -> Vec<Block> {
+        let heading = "Staff\nWho can moderate, and how much.";
+        let mut blocks = vec![
+            Block::Text(self.page_heading(Area::Staff, heading)),
+            Block::Divider { big: false },
+            Block::Text(self.staff_summary()),
+            Block::Divider { big: false },
+        ];
+        blocks.extend(self.sub_page_sections(panel, Area::Staff, level));
+        blocks
     }
 
     fn bridge_page(&self, panel: NonZeroU64) -> Parts<'_> {
