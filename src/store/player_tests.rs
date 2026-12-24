@@ -82,6 +82,21 @@ fn skyblock_levels_survive_a_restart_with_their_times() {
 }
 
 #[test]
+fn rank_holds_survive_a_restart() {
+    let folder = Folder::new("rank-holds");
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).rank_holds, []);
+    let changes = |written, removed| Part::RankHolds(RowChanges { written, removed });
+    save(&store, changes(vec![STEVE, POLARBLUNK], vec![]));
+    // A second demotion of a member who is held already.
+    save(&store, changes(vec![STEVE], vec![]));
+    save(&store, changes(vec![], vec![POLARBLUNK]));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(kept(&store).rank_holds, [STEVE]);
+}
+
+#[test]
 fn player_names_survive_a_restart() {
     let folder = Folder::new("player-names");
     let store = Store::open(&folder.database()).unwrap();

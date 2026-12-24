@@ -4,6 +4,7 @@ use std::time::Instant;
 use super::Press;
 use super::commands::Level;
 use super::components::{List, Parts};
+use super::disabled::notice;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Style, button};
 use super::setting::Key;
@@ -49,6 +50,15 @@ impl Core {
     fn queue(&self, panel: NonZeroU64, parts: &mut Parts) {
         let queue = self.queued_members();
         let mut text = format!("### Waitlist\n{}", waiting(queue.len()));
+        if self.settings.min_level() > 0 && !self.settings.lookups() {
+            let warning = self.mark(Mark::Warning);
+            let line = notice(
+                &warning,
+                "The waitlist doesn't check SkyBlock levels",
+                "until Hybridge has a Hypixel API key.",
+            );
+            text.push_str(&format!("\n{}", parts.mark_problem_and_quote(&line)));
+        }
         for offer in self.offer_lines() {
             text.push_str(&format!("\n🎟️ {offer}"));
         }

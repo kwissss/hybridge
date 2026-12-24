@@ -36,6 +36,7 @@ impl Core {
                 actions.extend(self.ranks_listed(now));
                 actions.extend(self.bans_outside());
                 actions.extend(self.levels_outside());
+                actions.extend(self.holds_outside());
                 self.slots_after_list(now);
                 actions
             }
@@ -65,6 +66,7 @@ impl Core {
                 let mut actions = self.sync_unlisted_links();
                 actions.extend(self.settle_last_seen());
                 actions.extend(self.levels_outside());
+                actions.extend(self.holds_outside());
                 actions.extend(self.bans_outside());
                 actions
             }

@@ -109,6 +109,8 @@ kept_state! {
     // A row for each guild member whom a level rule covers, so a save holds only the changed
     // rows.
     SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => RowChanges<SkyBlockLevel>,
+    // The members with a rank hold.
+    RankHolds rank_holds: Vec<PlayerUuid> => RowChanges<PlayerUuid>,
     // The last read of the guild data, for a page, a run, or the daily read.
     LastGuildDataRead last_guild_data_read: Option<SystemTime>,
     // The officers' invites that Hypixel took, with the time left.

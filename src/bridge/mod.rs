@@ -109,6 +109,7 @@ mod posts;
 mod profile_links;
 mod purge;
 mod purge_page;
+mod rank_holds;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
@@ -407,6 +408,7 @@ impl Core {
             rank_rules,
             last_rank_run,
             skyblock_levels,
+            rank_holds,
             last_guild_data_read,
             invites,
             skyblock_version,
@@ -474,7 +476,7 @@ impl Core {
             soopy: Soopy::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),

@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::Press;
-use super::calendar::{days_in_month, midnight};
+use super::calendar::{midnight_of, numbers};
 use super::cards::{YELLOW, unix};
 use super::disabled::Feature;
 use super::game_permissions::GamePermission;
@@ -30,28 +30,11 @@ const EXAMPLE: &str = "2026-12-24 18:00";
 // The form's time in UTC, such as 2026-12-24 18:00.
 fn utc(text: &str) -> Option<SystemTime> {
     let (date, time) = text.trim().split_once(' ')?;
-    let [year, month, day] = numbers(date, '-')?;
     let [hour, minute] = numbers(time, ':')?;
-    let valid = year >= 1970
-        && (1..=12).contains(&month)
-        && (1..=days_in_month(year, month)).contains(&day)
-        && hour < 24
-        && minute < 60;
-    if !valid {
+    if hour >= 24 || minute >= 60 {
         return None;
     }
-    Some(midnight(year, month, day) + Duration::from_secs(hour * 3600 + minute * 60))
-}
-
-fn numbers<const N: usize>(text: &str, separator: char) -> Option<[u64; N]> {
-    let numbers: Option<Vec<u64>> = text
-        .split(separator)
-        .map(|part| {
-            let digits = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
-            digits.then(|| part.parse().ok()).flatten()
-        })
-        .collect();
-    numbers?.try_into().ok()
+    Some(midnight_of(date)? + Duration::from_secs(hour * 3600 + minute * 60))
 }
 
 fn times(schedule: &MotdSchedule) -> String {
