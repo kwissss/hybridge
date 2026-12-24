@@ -4,7 +4,7 @@ use super::{
     Argument, CORRECTION_COOLDOWN, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
 };
 use crate::bridge::Card;
-use crate::bridge::answer_style::thousands;
+use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::cards::GREEN;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::Lookup;
@@ -351,8 +351,8 @@ fn skill_levels(member: &serde_json::Value, all: &serde_json::Value) -> Levels {
         .collect()
 }
 
-fn skill_average(levels: &Levels) -> f64 {
-    levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / 10.0
+fn average_level(levels: &Levels) -> f64 {
+    levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / levels.len() as f64
 }
 
 fn catacombs_level(member: &serde_json::Value) -> usize {
@@ -377,7 +377,7 @@ fn slayer_levels(member: &serde_json::Value) -> Levels {
 // The levels of the three lookups in one line, for the card of a join request.
 pub fn levels_line(member: &serde_json::Value) -> String {
     let average = skill_experience(member).map(|all| {
-        let average = skill_average(&skill_levels(member, all));
+        let average = average_level(&skill_levels(member, all));
         format!("Skill average {average:.1}")
     });
     let slayers: Vec<String> = (slayer_levels(member).iter())
@@ -402,7 +402,7 @@ pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
         return level_answer(skill.name, profile, skill_xp(all, skill), totals);
     }
     let levels = skill_levels(member, all);
-    let average = skill_average(&levels);
+    let average = average_level(&levels);
     let (listed, mut fields) = level_list(&levels);
     let line = format!(
         "Skill average for {} ({}) is {average:.1}, with {listed}.",
@@ -420,25 +420,43 @@ pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer 
         return level_answer(class, profile, class_xp(class), &DUNGEON_XP);
     }
     let catacombs = catacombs_level(&profile.member);
-    let levels: Vec<(&str, usize)> = CLASSES
+    let levels: Levels = CLASSES
         .iter()
         .map(|class| (*class, level_of(class_xp(class), &DUNGEON_XP)))
         .collect();
-    let (listed, mut fields) = level_list(&levels);
+    let average = average_level(&levels);
+    let (listed, class_fields) = level_list(&levels);
+    let mut found = String::new();
+    let mut fields = vec![("Catacombs Level".into(), catacombs.to_string())];
+    if dungeons["secrets"].is_number() {
+        let secrets = experience(&dungeons["secrets"]);
+        let noun = if secrets == 1 { "secret" } else { "secrets" };
+        found = format!("{} {noun}, ", thousands(secrets));
+        fields.push(("Secrets".into(), thousands(secrets)));
+    }
+    fields.push(("Class Average".into(), format!("{average:.1}")));
+    fields.extend(class_fields);
     let line = format!(
-        "Catacombs level for {} ({}) is {catacombs}, with {listed}.",
+        "Catacombs level for {} ({}) is {catacombs}, with {found}class average {average:.1}, {listed}.",
         profile.player, profile.profile,
     );
-    fields.insert(0, ("Catacombs Level".into(), catacombs.to_string()));
     Ok((line, profile_card(profile, fields)))
 }
 
 pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
     let Some(slayer) = slayer else {
-        let (listed, fields) = level_list(&slayer_levels(&profile.member));
+        let mut listed = Vec::new();
+        let mut fields = Vec::new();
+        for (slayer, (name, level)) in SLAYERS.iter().zip(slayer_levels(&profile.member)) {
+            let xp = slayer_xp(&profile.member, slayer);
+            listed.push(format!("{name} {level} ({} XP)", shortened(xp)));
+            fields.push((name.to_string(), format!("{level} ({} XP)", thousands(xp))));
+        }
         let line = format!(
-            "Slayer levels for {} ({}) are {listed}.",
-            profile.player, profile.profile,
+            "Slayer levels for {} ({}) are {}.",
+            profile.player,
+            profile.profile,
+            and_list(&listed),
         );
         return Ok((line, profile_card(profile, fields)));
     };

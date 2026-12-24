@@ -30,6 +30,21 @@ pub fn thousands(number: u64) -> String {
     text
 }
 
+// "675", "33.6K", or "1.4M", with at most one decimal.
+pub fn shortened(number: u64) -> String {
+    let (unit, suffix) = match number {
+        0..1_000 => return number.to_string(),
+        // From here on, the thousands round to 1000K.
+        1_000..999_950 => (1_000, "K"),
+        _ => (1_000_000, "M"),
+    };
+    let tenths = (number + unit / 20) / (unit / 10);
+    match tenths % 10 {
+        0 => format!("{}{suffix}", tenths / 10),
+        tenth => format!("{}.{tenth}{suffix}", tenths / 10),
+    }
+}
+
 pub fn duration(duration: Duration) -> String {
     let seconds = duration.as_secs();
     let parts = [
