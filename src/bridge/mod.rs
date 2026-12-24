@@ -142,6 +142,7 @@ mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;
 mod soopy;
+mod staff_summary;
 mod stops;
 mod suggestions;
 mod sync_reasons;
