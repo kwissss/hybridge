@@ -1,12 +1,15 @@
-// Answers from the old Discord server that come after a move, while the bot is on both servers.
-use super::auto_links::{directory_knows, link};
+// Answers from a Discord server that the bridge moved away from, while the bot is on both servers,
+// or that the bridge no longer knows as its own.
+use super::auto_links::{
+    HYPIXEL_PLAYER, auto_settings, core_with_members, directory_knows, found_on, link,
+};
 use super::discord_servers::manager_on;
 use super::link_members::{each_source, guild_list, server_member};
 use super::members_page::feed;
 use super::panel::{PANEL, member_press, panel_press, text};
 use super::role_answers::{added, fails};
 use super::role_queue::role_jobs;
-use super::roles::{JOIN, read_members, role, synced_settings};
+use super::roles::{JOIN, manage_roles, read_members, role, synced_settings};
 use super::*;
 
 fn full_access(server: NonZeroU64) -> Event {
@@ -209,4 +212,62 @@ fn a_late_answer_counts_in_no_sync_run_of_the_new_server() {
     core.handle(confirmed(&new), now);
     let page = shown(&core.handle(on_new_server("area:roles", &[]), now));
     assert!(!page.contains("Syncing roles… 0 of 1 done."), "{page}");
+}
+
+// The guild channel comes from a variable, and no server is saved, so the bridge knows no server
+// once the channel is deleted.
+fn guild_channel_deleted(core: &mut Core, now: Instant) {
+    let access = BotAccess {
+        channels: [(OFFICER_CHANNEL, true)].into(),
+        manage_roles: true,
+        manage_nicknames: true,
+        ..BotAccess::default()
+    };
+    core.handle(access_on(SERVER, access), now);
+}
+
+#[test]
+fn auto_link_goes_on_when_the_guild_channel_is_deleted_during_a_search() {
+    let (mut core, now) = core_with_members(auto_settings());
+    core.handle(bot_has_role_sync_permissions(), now);
+    let search = Action::FindMember {
+        server: Some(SERVER),
+        username: "kwis.".into(),
+    };
+    let profile = fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER);
+    assert_eq!(core.handle(profile, now), [search]);
+    guild_channel_deleted(&mut core, now);
+    let found = core.handle(found_on(Some(SERVER), "kwis.", Some(9)), now);
+    let linked = Action::Save(Part::Links(vec![link(9, "PolarBlunk")]));
+    assert!(found.contains(&linked), "{found:?}");
+    let next = Action::Fetch(Fetch::Player(STEVE));
+    assert!(found.contains(&next), "{found:?}");
+}
+
+#[test]
+fn a_sync_run_goes_on_when_the_guild_channel_is_deleted_during_a_sync() {
+    let (settings, kept) = synced_settings();
+    let kept = Kept {
+        links: vec![link(7, "Steve"), link(8, "Alex")],
+        player_names: directory_knows(&["Steve", "Alex"]),
+        ..kept
+    };
+    let (mut core, now) = core_with_bot_access((settings, kept));
+    read_members(&mut core, now);
+    core.handle(manage_roles(false), now);
+    let first = role_jobs(core.handle(bot_has_role_sync_permissions(), now));
+    let [first] = &first[..] else {
+        panic!("{first:?}");
+    };
+    guild_channel_deleted(&mut core, now);
+    let second = role_jobs(core.handle(confirmed(first), now));
+    let [second @ Action::SyncRoles(sync)] = &second[..] else {
+        panic!("{second:?}");
+    };
+    assert_eq!(sync.member, role(8));
+    let ended = core.handle(confirmed(second), now);
+    assert!(
+        format!("{ended:?}").contains("Synced the roles of 2 members."),
+        "{ended:?}"
+    );
 }
