@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
@@ -25,11 +25,20 @@ pub(super) struct Purge {
 pub(super) struct Review {
     // Each member's UUID and row.
     pub(super) members: Vec<(PlayerUuid, String)>,
+    // The listed members whom the admin leaves out of the kicks.
+    pub(super) spared: HashSet<PlayerUuid>,
     // Members whom no condition can judge, such as without a last seen time or guild data.
     pub(super) unseen: usize,
     // Members whom the last seen condition would judge gone, but not without the downtimes.
     pub(super) offline: usize,
     pub(super) page: usize,
+}
+
+impl Review {
+    pub(super) fn to_kick(&self) -> impl Iterator<Item = PlayerUuid> {
+        let listed = self.members.iter().map(|(uuid, _)| *uuid);
+        listed.filter(|uuid| !self.spared.contains(uuid))
+    }
 }
 
 // Kicks go out one at a time, so Stop leaves the rest in the guild. Members by UUID.
@@ -155,6 +164,7 @@ impl Core {
         members.sort_by_key(|(uuid, _)| self.shown_name(uuid).plain().to_ascii_lowercase());
         Ok(Review {
             members,
+            spared: HashSet::new(),
             unseen,
             offline,
             page: 0,
@@ -176,7 +186,7 @@ impl Core {
         let Some(review) = view.and_then(|view| view.review.take()) else {
             return vec![];
         };
-        let left: VecDeque<PlayerUuid> = review.members.into_iter().map(|(uuid, _)| uuid).collect();
+        let left: VecDeque<PlayerUuid> = review.to_kick().collect();
         self.purge.run = Some(PurgeRun {
             panel,
             admin,

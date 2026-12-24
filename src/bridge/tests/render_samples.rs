@@ -6,8 +6,8 @@ use super::marks::list_marks;
 use super::member_card::{KICKER_ROLE, account_an_officer, card_picked, page_open_with};
 use super::member_list::{full_guild, full_guild_core};
 use super::nickname_previews::{edit_of, nickname_core, read_answered, turn_on};
-use super::panel::open;
-use super::panel_lists::members_list;
+use super::panel::{open, panel_press};
+use super::panel_lists::{members_list, purge_list};
 use super::*;
 
 // A fresh install with the setup marks uploaded, a login link, and no guild channel, which an
@@ -45,6 +45,17 @@ pub(crate) fn member_card_with_grey_buttons() -> Panel {
 // The first page of a member list of 30, which shows 20 rows and the paging buttons.
 pub(crate) fn paged_member_list() -> Panel {
     members_list(30).2
+}
+
+// The second page of a purge list of 60 with two of its members spared, so it has the menu, both
+// paging buttons, and the Kick button.
+pub(crate) fn purge_review() -> Panel {
+    let (mut core, now, _) = purge_list(60);
+    core.handle(panel_press("purge:next", &[], "b2"), now);
+    let spared = [21, 40].map(|n| format!("{n:032x}"));
+    let picks = [spared[0].as_str(), spared[1].as_str()];
+    let actions = core.handle(panel_press("purge:spare:2", &picks, "b3"), now);
+    super::panel::panel_of(&actions).clone()
 }
 
 // The preview of nickname sync, with one member to rename and the grey lines of those left out.

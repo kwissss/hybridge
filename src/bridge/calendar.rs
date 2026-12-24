@@ -58,3 +58,49 @@ pub(super) fn midnight(year: u64, month: u64, day: u64) -> SystemTime {
     let days = era * ERA + day_of_era - TO_EPOCH;
     UNIX_EPOCH + Duration::from_secs(days * DAY)
 }
+
+// The start of a date such as 2026-12-24, in UTC.
+pub(super) fn midnight_of(date: &str) -> Option<SystemTime> {
+    let [year, month, day] = numbers(date, '-')?;
+    let valid = year >= 1970
+        && (1..=12).contains(&month)
+        && (1..=days_in_month(year, month)).contains(&day);
+    valid.then(|| midnight(year, month, day))
+}
+
+// An RFC 3339 time, such as 2026-12-08T08:00:00.000-05:00.
+pub(super) fn timestamp(text: &str) -> Option<SystemTime> {
+    let (date, rest) = text.split_once('T')?;
+    // A year with more digits can be too large for the clock.
+    if date.len() != 10 {
+        return None;
+    }
+    let (time, offset) = rest.split_at(rest.find(['Z', '+', '-'])?);
+    let time = time.split_once('.').map_or(time, |(seconds, _)| seconds);
+    let [hour, minute, second] = numbers(time, ':')?;
+    let (offset_hours, offset_minutes) = match offset {
+        "Z" => (0, 0),
+        _ => numbers(&offset[1..], ':')?.into(),
+    };
+    if hour >= 24 || minute >= 60 || second > 60 || offset_hours >= 24 || offset_minutes >= 60 {
+        return None;
+    }
+    let local = midnight_of(date)? + Duration::from_secs(hour * 3600 + minute * 60 + second);
+    let offset_length = Duration::from_secs(offset_hours * 3600 + offset_minutes * 60);
+    Some(if offset.starts_with('-') {
+        local + offset_length
+    } else {
+        local - offset_length
+    })
+}
+
+pub(super) fn numbers<const N: usize>(text: &str, separator: char) -> Option<[u64; N]> {
+    let numbers: Option<Vec<u64>> = text
+        .split(separator)
+        .map(|part| {
+            let digits = !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+            digits.then(|| part.parse().ok()).flatten()
+        })
+        .collect();
+    numbers?.try_into().ok()
+}

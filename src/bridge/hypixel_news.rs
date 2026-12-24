@@ -3,7 +3,8 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use serde_json::Value;
 
-use super::cards::{GREEN, RED, YELLOW, alert};
+use super::calendar::timestamp;
+use super::cards::{GREEN, RED, YELLOW, alert, unix};
 use super::discord_text::OutsideText;
 use super::fetch_queue::{ApiResponse, Fetch, Fetched};
 use super::skyblock_election::Election;
@@ -12,19 +13,23 @@ use super::{Action, Card, Chat, Core, Part};
 
 const READ_INTERVAL: Duration = Duration::from_secs(300);
 const STATUS_PAGE: &str = "https://status.hypixel.net";
+// The words that name the parts of Hypixel that nobody plays on.
+const OUTSIDE_THE_GAME: [&str; 6] = ["Forums", "Wiki", "Store", "Support", "Dashboard", "API"];
 // A version that Hypixel changed longer ago is old news, such as one from while the bridge was
 // down or the news was off.
 const NEW_VERSION: Duration = Duration::from_secs(24 * 3600);
 
 pub(super) struct HypixelNews {
     next_read: Option<Instant>,
-    updates: SeenUpdates,
+    // Apart, because each read replaces the updates of its own list.
+    incident_updates: SeenUpdates,
+    maintenance_updates: SeenUpdates,
     // Kept across a restart, so a version that came shortly before a start still posts.
     version: Option<String>,
     pub(super) skyblock_events: SkyBlockEvents,
 }
 
-// The IDs of the incident updates on the status page at the last read. Unknown until the first
+// The IDs of the updates in one list of the status page at the last read. Unknown until the first
 // read after a start, which only fills it, so a restart posts no old update.
 #[derive(Default)]
 struct SeenUpdates(Option<HashSet<String>>);
@@ -35,11 +40,21 @@ impl SeenUpdates {
     }
 }
 
+// The status page has a list for each, and both have the same shape.
+#[derive(Clone, Copy, PartialEq)]
+enum Listed {
+    Incident,
+    Maintenance,
+}
+
 struct Update<'a> {
-    incident: &'a str,
+    // The ID of its incident or maintenance.
+    page: &'a str,
     name: &'a str,
     status: Status,
     body: &'a str,
+    // The planned start and end of a maintenance.
+    planned: Option<(u64, u64)>,
 }
 
 enum Status {
@@ -47,7 +62,10 @@ enum Status {
     Identified,
     Monitoring,
     Resolved,
-    // The status page has more, such as "in_progress" for maintenance.
+    Scheduled,
+    InProgress,
+    Completed,
+    // The status page has more, such as "verifying" for maintenance.
     Other(String),
 }
 
@@ -58,15 +76,18 @@ impl Status {
             "identified" => Status::Identified,
             "monitoring" => Status::Monitoring,
             "resolved" => Status::Resolved,
+            "scheduled" => Status::Scheduled,
+            "in_progress" => Status::InProgress,
+            "completed" => Status::Completed,
             other => Status::Other(other.replace('_', " ")),
         }
     }
 
     fn color(&self) -> u32 {
         match self {
-            Status::Investigating | Status::Identified => RED,
-            Status::Resolved => GREEN,
-            Status::Monitoring | Status::Other(_) => YELLOW,
+            Status::Investigating | Status::Identified | Status::InProgress => RED,
+            Status::Resolved | Status::Completed => GREEN,
+            Status::Monitoring | Status::Scheduled | Status::Other(_) => YELLOW,
         }
     }
 
@@ -76,6 +97,9 @@ impl Status {
             Status::Identified => "Identified",
             Status::Monitoring => "Monitoring",
             Status::Resolved => "Resolved",
+            Status::Scheduled => "Scheduled",
+            Status::InProgress => "In progress",
+            Status::Completed => "Completed",
             Status::Other(words) => words,
         };
         let mut chars = words.chars();
@@ -86,11 +110,34 @@ impl Status {
     }
 }
 
+// A maintenance names the components that it touches, but the one of the wiki has none, because
+// the status page lists no wiki. Its name then says what it is about.
+fn affects_playing(maintenance: &Value, name: &str) -> bool {
+    let components: Vec<&str> = (maintenance["components"].as_array().into_iter().flatten())
+        .filter_map(|component| component["name"].as_str())
+        .collect();
+    if components.is_empty() {
+        return !outside_the_game(name);
+    }
+    !components.iter().all(|name| outside_the_game(name))
+}
+
+fn outside_the_game(name: &str) -> bool {
+    name.split_whitespace()
+        .any(|word| OUTSIDE_THE_GAME.contains(&word))
+}
+
+fn planned(entry: &Value) -> Option<(u64, u64)> {
+    let time = |field: &str| entry[field].as_str().and_then(timestamp).map(unix);
+    Some((time("scheduled_for")?, time("scheduled_until")?))
+}
+
 impl HypixelNews {
     pub(super) fn new(version: Option<String>) -> Self {
         Self {
             next_read: None,
-            updates: SeenUpdates::default(),
+            incident_updates: SeenUpdates::default(),
+            maintenance_updates: SeenUpdates::default(),
             version,
             skyblock_events: SkyBlockEvents::default(),
         }
@@ -102,7 +149,8 @@ impl Core {
         let mut actions = self.skyblock_events_tick(now);
         // The status setting starts over when it comes back on, as after a restart.
         if !self.settings.hypixel_status() {
-            self.news.updates = SeenUpdates::default();
+            self.news.incident_updates = SeenUpdates::default();
+            self.news.maintenance_updates = SeenUpdates::default();
         }
         if self.news.next_read.is_some_and(|at| now < at) {
             return actions;
@@ -110,6 +158,7 @@ impl Core {
         self.news.next_read = Some(now + READ_INTERVAL);
         if self.settings.hypixel_status() {
             actions.extend(self.fetch(Fetch::HypixelStatus, now));
+            actions.extend(self.fetch(Fetch::HypixelMaintenance, now));
         }
         if self.settings.skyblock_updates() {
             actions.extend(self.fetch(Fetch::SkyBlockVersion, now));
@@ -136,7 +185,12 @@ impl Core {
             return vec![];
         };
         match fetched.fetch {
-            Fetch::HypixelStatus if self.settings.hypixel_status() => self.status_read(&json),
+            Fetch::HypixelStatus if self.settings.hypixel_status() => {
+                self.status_read(&json["incidents"], Listed::Incident)
+            }
+            Fetch::HypixelMaintenance if self.settings.hypixel_status() => {
+                self.status_read(&json["scheduled_maintenances"], Listed::Maintenance)
+            }
             Fetch::SkyBlockVersion if self.settings.skyblock_updates() => {
                 self.version_read(&json, now)
             }
@@ -144,21 +198,26 @@ impl Core {
         }
     }
 
-    fn status_read(&mut self, json: &Value) -> Vec<Action> {
-        let Some(incidents) = json["incidents"].as_array() else {
+    fn status_read(&mut self, list: &Value, listed: Listed) -> Vec<Action> {
+        let Some(list) = list.as_array() else {
             return vec![];
+        };
+        let (known, noun) = match listed {
+            Listed::Incident => (&mut self.news.incident_updates, "incident"),
+            Listed::Maintenance => (&mut self.news.maintenance_updates, "maintenance"),
         };
         let mut seen = HashSet::new();
         let mut new = Vec::new();
-        // The page lists the newest incident and the newest update first.
-        for incident in incidents.iter().rev() {
+        // The page lists the newest entry and the newest update first.
+        for entry in list.iter().rev() {
             let (Some(id), Some(name), Some(updates)) = (
-                incident["id"].as_str(),
-                incident["name"].as_str(),
-                incident["incident_updates"].as_array(),
+                entry["id"].as_str(),
+                entry["name"].as_str(),
+                entry["incident_updates"].as_array(),
             ) else {
                 continue;
             };
+            let affects_playing = listed == Listed::Incident || affects_playing(entry, name);
             for update in updates.iter().rev() {
                 let (Some(update_id), Some(status), Some(body)) = (
                     update["id"].as_str(),
@@ -168,25 +227,30 @@ impl Core {
                     continue;
                 };
                 seen.insert(update_id.to_string());
-                if self.news.updates.is_new(update_id) {
+                if affects_playing && known.is_new(update_id) {
                     new.push(Update {
-                        incident: id,
+                        page: id,
                         name,
                         status: Status::new(status),
                         body,
+                        planned: planned(entry),
                     });
                 }
             }
         }
-        self.news.updates = SeenUpdates(Some(seen));
+        *known = SeenUpdates(Some(seen));
         let mut actions = Vec::new();
         for update in new {
+            let planned = update.planned.map_or(String::new(), |(start, end)| {
+                format!("\nPlanned from <t:{start}:f> to <t:{end}:f>")
+            });
+            // The status page shows a maintenance under /incidents too.
             let section = format!(
-                "### {}\n**{}** · {}\n-# Hypixel status · [View the incident]({STATUS_PAGE}/incidents/{})",
+                "### {}\n**{}** · {}{planned}\n-# Hypixel status · [View the {noun}]({STATUS_PAGE}/incidents/{})",
                 OutsideText::from(update.name),
                 update.status.shown(),
                 OutsideText::from(update.body),
-                update.incident,
+                update.page,
             );
             actions.extend(self.post_news(alert(section, update.status.color())));
             let body = update.body.split_whitespace().collect::<Vec<_>>().join(" ");

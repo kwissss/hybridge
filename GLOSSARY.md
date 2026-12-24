@@ -232,7 +232,7 @@ A leave or a kick of a guild member, as the bridge saw it in the guild notificat
 _Avoid_: Exit, leave record, kick log
 
 **Hypixel news**:
-A card in the guild channel and a line in guild chat about Hypixel itself: an incident or an incident update on Hypixel's status page, a new SkyBlock version, or a SkyBlock event.
+A card in the guild channel and a line in guild chat about Hypixel itself: an update of an incident or of a scheduled maintenance on Hypixel's status page, a new SkyBlock version, or a SkyBlock event.
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
@@ -437,7 +437,7 @@ Hypixel's invitation of the bridge account to a guild, which any player can send
 _Avoid_: Invite (an officer's invite of a player), auto-accept (of a join request)
 
 **Purge**:
-The kicks of all guild members who fail a stay condition, which an admin starts after a check of the list.
+The kicks of the guild members who fail a stay condition, which an admin starts after a check of the list.
 _Avoid_: Cleanup, mass kick, prune
 
 **Stay condition**:
@@ -447,6 +447,10 @@ _Avoid_: Requirement, activity check
 **Protected rank**:
 A guild rank whose members are never on the purge list.
 _Avoid_: Exempt rank, immune rank
+
+**Spared member**:
+A member on the purge list whom the admin leaves out of the kicks of this review.
+_Avoid_: Excluded member, protected member
 
 **Automatic ranks**:
 The bridge's own promotions of guild members by the rank rules, once a day. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
@@ -547,6 +551,10 @@ _Avoid_: Save, island
 **SkyBlock level**:
 A player's level on one profile. Each level takes 100 SkyBlock experience.
 _Avoid_: SB level, Skyblock XP
+
+**Best level**:
+The highest SkyBlock level among a player's profiles. A profile that the player left does not count.
+_Avoid_: Highest level, top level
 
 **Member profile**:
 A player's own part of one profile, such as their skills, Catacombs, and slayers. A co-op profile has one member profile for each member.

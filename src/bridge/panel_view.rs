@@ -79,6 +79,14 @@ pub enum Select {
         options: Vec<(String, String)>,
         selected: String,
     },
+    // A menu that takes any number of its options, also none.
+    Choices {
+        id: String,
+        placeholder: String,
+        // Label and value of each option.
+        options: Vec<(String, String)>,
+        selected: Vec<String>,
+    },
     // A menu of the Discord server's members.
     Member {
         id: String,

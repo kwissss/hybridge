@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::PlayerUuid;
+use super::commands::level::skyblock_level;
 use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
 use super::guild_api::guild_of;
 use super::guild_data::GuildRead;
@@ -18,7 +19,7 @@ const GUILD_TTL: Duration = Duration::from_secs(3600);
 // What a feature asks the Hypixel API about a player.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Question {
-    // The player's selected SkyBlock profile.
+    // The player's selected SkyBlock profile, and their best level.
     Profile(PlayerUuid),
     // The Discord username that the player's Hypixel profile names.
     DiscordName(PlayerUuid),
@@ -35,12 +36,15 @@ pub(super) enum Answer {
     Guild(Result<GuildRead, String>),
 }
 
-// A player's data on their selected SkyBlock profile.
+// A player's data on their selected SkyBlock profile, and their best level.
 pub(super) struct Profile {
     // The profile's name, such as Apple.
     pub name: String,
     // The member's object in Hypixel's profile, which each reader takes its fields from.
     pub member: Value,
+    // The highest SkyBlock level among the player's active profiles, for each check of a level.
+    // The selected profile can be a new or a Bingo one.
+    pub best_level: u64,
 }
 
 impl Question {
@@ -62,6 +66,7 @@ impl Question {
             | Fetch::UuidsOfNames(_)
             | Fetch::NameOfUuid(_)
             | Fetch::HypixelStatus
+            | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
             | Fetch::Soopy { .. } => None,
@@ -238,6 +243,7 @@ impl Lookups {
             | Fetch::UuidsOfNames(_)
             | Fetch::NameOfUuid(_)
             | Fetch::HypixelStatus
+            | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
             | Fetch::Soopy { .. } => (Duration::ZERO, false),
@@ -282,11 +288,17 @@ fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     let Some(profile) = profile else {
         return Profiles::NoProfile;
     };
+    let best_level = active
+        .clone()
+        .map(|profile| skyblock_level(&profile["members"][uuid.as_str()]))
+        .max()
+        .unwrap_or_default();
     let name = profile["cute_name"]
         .as_str()
         .unwrap_or("an unnamed profile");
     Profiles::Found(Profile {
         name: name.to_string(),
         member: profile["members"][uuid.as_str()].clone(),
+        best_level,
     })
 }
