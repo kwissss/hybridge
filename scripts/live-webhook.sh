@@ -9,6 +9,8 @@ set -euo pipefail
 name="hybridge tester"
 api=https://discord.com/api/v10
 state=${XDG_STATE_HOME:-$HOME/.local/state}/hybridge-live
+# Only the main checkout has .env.
+env_file=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.env
 
 usage() {
 	sed -n '/^# Usage:/,/ say /s/^# //p' "$0" >&2
@@ -16,14 +18,14 @@ usage() {
 }
 
 env_value() {
-	sed -n "s/^$1=//p" .env | tail -n 1 | tr -d "\"'"
+	sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d "\"'"
 }
 
 bot=$(cat "$state/bot" 2>/dev/null || echo HYBRIDGE__DISCORD__TOKEN)
 token=$(env_value "$bot")
 channel=$(env_value HYBRIDGE__DISCORD__GUILD_CHANNEL)
 if [[ -z $token || -z $channel ]]; then
-	echo ".env needs $bot and HYBRIDGE__DISCORD__GUILD_CHANNEL" >&2
+	echo "$env_file needs $bot and HYBRIDGE__DISCORD__GUILD_CHANNEL" >&2
 	exit 2
 fi
 

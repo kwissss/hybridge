@@ -50,6 +50,7 @@ mod full_syncs;
 mod fun;
 mod fun_text;
 mod game_commands;
+mod game_lines;
 mod grouped_notices;
 mod guild_data;
 mod guild_experience;
@@ -161,6 +162,7 @@ mod role_queue;
 mod role_refusals;
 mod role_sequences;
 mod role_steps;
+mod role_sync_jobs;
 mod role_world;
 mod roles;
 mod server_commands;
@@ -205,6 +207,12 @@ use expected_cards::{
     alert, audited, card_text, card_to, entry, entry_at, entry_refusals, facts_of, facts_section,
     login_card, notice, notification, titled,
 };
+use game_lines::{
+    ACCOUNT_JOINED, GUILD_MASTER, MC_DARK_RED, MC_GOLD, MC_GREEN, MC_RED, MC_WHITE,
+    ONLINE_LINE_BACK, ONLINE_LIST, REJECTIONS, REPEAT, SPAM, TOO_FAST, TOO_MANY, all_permissions,
+    all_permissions_packet, feed_online_list, you_joined,
+};
+use role_sync_jobs::{confirmed, in_run, keeping_name, renamed, role_answer, without_server};
 use starting_cores::{
     Start, account_login, bot_has_role_sync_permissions, connected_core, connected_core_with,
     core_from, core_with_bot_access, guild_data_read, guild_info_answered, guild_info_sent,
@@ -404,67 +412,6 @@ fn known(mut action: Action, uuid: PlayerUuid) -> Action {
     action
 }
 
-// The bridge account's own line in guild chat, which shows that it is in a guild.
-const ONLINE_LINE_BACK: &str = "Guild > [VIP+] TIDEWATERRRRRRRR [GM]: Bridge is online.";
-
-// Shaped like a join notification captured on 2026-12-19, with the bridge account as the
-// player.
-const ACCOUNT_JOINED: &str = "[VIP+] TIDEWATERRRRRRRR joined the guild!";
-
-const MC_GREEN: u32 = 0x55FF55;
-
-const MC_GOLD: u32 = 0xFFAA00;
-
-const MC_WHITE: u32 = 0xFFFFFF;
-
-const MC_RED: u32 = 0xFF5555;
-
-const MC_DARK_RED: u32 = 0xAA0000;
-
-// Captured on 2026-12-19, with a made-up guild name: what Hypixel shows the joiner, raw
-// `§aYou joined §6MyGuild§a!`.
-fn you_joined() -> Event {
-    Event::ChatLine(ChatText {
-        text: "You joined MyGuild!".into(),
-        colors: vec![(0, MC_GREEN), (11, MC_GOLD), (18, MC_GREEN)],
-    })
-}
-
-// captured 2026-12-19: the bridge account's answer as the Guild Master of the test guild.
-const GUILD_MASTER: [&str; 18] = [
-    "-----------------------------------------------------",
-    "                      Guild Master Rank Permissions",
-    " - Audit Log",
-    " - Change Guild Discord",
-    " - Change ranks",
-    " - Guild Finder options",
-    " - Guild Party",
-    " - Guild Settings",
-    " - Invite members",
-    " - Kick Members",
-    " - Modify Guild MOTD",
-    " - Modify Guild Name",
-    " - Modify Guild Tag",
-    " - Mute Members",
-    " - Officer Chat",
-    " - View Stats",
-    "",
-    "-----------------------------------------------------",
-];
-
-// Hypixel answers the read of the bridge account's permissions with every permission, as for
-// the Guild Master.
-fn all_permissions(core: &mut Core, now: Instant) {
-    for text in GUILD_MASTER {
-        core.handle(line(text), now);
-    }
-}
-
-// The same answer in one packet, as Hypixel sends a framed answer at times.
-fn all_permissions_packet() -> Event {
-    line(&GUILD_MASTER.join("\n"))
-}
-
 // Hypixel's answer to the read of the guild info after a login, in one packet.
 fn guild_info_packet() -> Event {
     line(&queries::INFO.join("\n"))
@@ -481,20 +428,6 @@ fn steve_joined() -> Action {
 
 const ONLINE_QUERY: &str = "g online";
 
-// Captured from the bridge account's /g online in the test guild.
-const ONLINE_LIST: [&str; 10] = [
-    "-----------------------------------------------------",
-    "Guild Name: Quiet Harbor Lanterns",
-    "",
-    "                             -- Guild Master --",
-    "[VIP+] TIDEWATERRRRRRRR ●  ",
-    "",
-    "Total Members: 1",
-    "Online Members: 1",
-    "Offline Members: 0",
-    "-----------------------------------------------------",
-];
-
 fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
     Action::Respond {
         interaction: interaction(token),
@@ -508,90 +441,6 @@ fn reply(token: &str, card: Card, ephemeral: bool) -> Action {
 
 fn answer(title: &str, text: &str, color: u32) -> Card {
     titled(title, text, color, &[])
-}
-
-// The same role sync as a member's sync in a sync run, which Event::MemberSynced answers.
-fn in_run(mut action: Action) -> Action {
-    if let Action::SyncRoles(MemberSync { in_run, .. }) = &mut action {
-        *in_run = true;
-    }
-    action
-}
-
-// Discord's answer to this role sync, with the result of each role.
-fn role_answer(job: &Action, result: impl Fn(u64) -> RoleResult) -> Event {
-    let Action::SyncRoles(MemberSync {
-        server,
-        member,
-        add,
-        remove,
-        in_run,
-        ..
-    }) = job
-    else {
-        panic!("not a role sync: {job:?}");
-    };
-    let answers = |roles: &[NonZeroU64]| {
-        (roles.iter())
-            .map(|&role| (role, result(role.get())))
-            .collect()
-    };
-    Event::MemberSynced {
-        server: *server,
-        member: *member,
-        in_run: *in_run,
-        outcome: SyncOutcome::Answered {
-            given: answers(add),
-            taken: answers(remove),
-            nickname: NicknameResult::Done,
-        },
-    }
-}
-
-fn confirmed(job: &Action) -> Event {
-    role_answer(job, |_| RoleResult::Done)
-}
-
-// Discord's answer to a sync of only the nickname.
-fn renamed(member: NonZeroU64, in_run: bool, nickname: NicknameResult) -> Event {
-    Event::MemberSynced {
-        server: Some(SERVER),
-        member,
-        in_run,
-        outcome: SyncOutcome::Answered {
-            given: Vec::new(),
-            taken: Vec::new(),
-            nickname,
-        },
-    }
-}
-
-// A role sync that leaves before the core knows the bridge's server.
-fn without_server(mut action: Action) -> Action {
-    if let Action::SyncRoles(MemberSync { server, .. }) = &mut action {
-        *server = None;
-    }
-    action
-}
-
-// A role sync whose rename does not go to a member with one of these roles.
-fn keeping_name(mut action: Action, roles: &[u64]) -> Action {
-    if let Action::SyncRoles(MemberSync {
-        roles_keeping_name, ..
-    }) = &mut action
-    {
-        *roles_keeping_name = (roles.iter())
-            .map(|&role| NonZeroU64::new(role).unwrap())
-            .collect();
-    }
-    action
-}
-
-fn feed_online_list(core: &mut Core, now: Instant) -> Vec<Action> {
-    ONLINE_LIST
-        .iter()
-        .flat_map(|text| core.handle(line(text), now))
-        .collect()
 }
 
 fn gc(text: &str) -> Action {
@@ -647,22 +496,6 @@ fn lost(id: NonZeroU64, reason: LostReason) -> Action {
         reason,
     })
 }
-
-// Hypixel's refusals of a line, as captured.
-const REPEAT: &str = "You cannot say the same message twice!";
-const TOO_FAST: &str = "You are sending commands too fast! Please slow down.";
-const TOO_MANY: &str = "You are sending too many commands! Please try again in a few seconds.";
-const SPAM: &str = "Blocked excessive spam!";
-
-const REJECTIONS: [&str; 7] = [
-    REPEAT,
-    "Advertising is against the rules. You will receive a punishment on the server if you attempt to advertise.",
-    "We blocked your comment \"hi\" because it is not allowed!",
-    "You don't have access to the officer chat!",
-    "Your mute will expire in 6d 23h 59m",
-    "You're currently guild muted for 59m 59s!",
-    "You must be in a guild to use this command!",
-];
 
 fn censored(id: u64, emoji: &'static str) -> Action {
     Action::AddReaction {

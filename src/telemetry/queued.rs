@@ -37,6 +37,14 @@ tokio::task_local! {
 // queue gives the span to the job, and the code that runs work at once starts it. What comes
 // before that goes under the span of the event.
 pub async fn with_action_span(span: ActionSpan, work: impl Future<Output = ()>) {
+    let work = async {
+        work.await;
+        // Otherwise the trace misses the span, and nothing else says so.
+        debug_assert!(
+            take_action_span().is_none(),
+            "the work of an action neither started its span nor gave it to a job"
+        );
+    };
     WAITING.scope(Cell::new(Some(span)), work).await;
 }
 
