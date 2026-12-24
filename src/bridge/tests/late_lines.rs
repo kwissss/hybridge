@@ -1,3 +1,4 @@
+use super::lost_replies::{TOO_OLD, lost_reply};
 use super::*;
 
 #[test]
@@ -10,7 +11,11 @@ fn a_message_queued_in_an_outage_fails_after_15_seconds_and_never_goes() {
     assert_eq!(core.handle(Event::Tick, at(14)), []);
     assert_eq!(
         core.handle(Event::Tick, at(15)),
-        [rejected(one), lost(one, LostReason::TooOld)]
+        [
+            rejected(one),
+            lost(one, LostReason::TooOld),
+            lost_reply(1, TOO_OLD)
+        ]
     );
     let back = core.handle(Event::Connected(Side::Minecraft), at(16));
     let sent = sends_over_time(&mut core, back, at(16));

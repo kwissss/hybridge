@@ -1,3 +1,4 @@
+use super::lost_replies::{DISCONNECTED, REFUSED, REPEATED, lost_reply};
 use super::own_permissions::read_sent;
 use super::*;
 
@@ -63,7 +64,11 @@ fn send_queue_waits_for_minecraft() {
         (
             Event::Disconnected(Side::Minecraft),
             6100,
-            vec![rejected(one), lost(one, LostReason::Disconnected)],
+            vec![
+                rejected(one),
+                lost(one, LostReason::Disconnected),
+                lost_reply(1, DISCONNECTED),
+            ],
         ),
         (discord_with_id(2, "two"), 7000, vec![]),
         (Event::Tick, 8000, vec![]),
@@ -175,7 +180,11 @@ fn a_rejected_part_drops_the_rest_of_the_message() {
     core.handle(discord("Alice", &content), now);
     assert_eq!(
         core.handle(line(REPEAT), now),
-        [rejected(MESSAGE_ID), lost(MESSAGE_ID, LostReason::Repeat)]
+        [
+            rejected(MESSAGE_ID),
+            lost(MESSAGE_ID, LostReason::Repeat),
+            lost_reply(1000, REPEATED)
+        ]
     );
     assert_eq!(core.handle(Event::Tick, now + Duration::from_secs(1)), []);
 }
@@ -213,7 +222,11 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
         (
             line(REPEAT),
             6,
-            vec![rejected(two), lost(two, LostReason::Repeat)],
+            vec![
+                rejected(two),
+                lost(two, LostReason::Repeat),
+                lost_reply(2, REPEATED),
+            ],
         ),
         (line(REPEAT), 6, vec![]),
         (Event::Tick, 7, vec![]),
@@ -347,6 +360,7 @@ fn a_muted_bridge_account_raises_one_alert() {
             vec![
                 rejected(one),
                 lost(one, LostReason::Refused),
+                lost_reply(1, REFUSED),
                 alert(
                     AlertKind::Muted,
                     &format!(
@@ -443,7 +457,11 @@ fn a_repeat_of_a_discord_message_is_only_a_rejection() {
     core.handle(discord("Alice", "hi"), now);
     assert_eq!(
         core.handle(line(REPEAT), now),
-        [rejected(MESSAGE_ID), lost(MESSAGE_ID, LostReason::Repeat)]
+        [
+            rejected(MESSAGE_ID),
+            lost(MESSAGE_ID, LostReason::Repeat),
+            lost_reply(1000, REPEATED)
+        ]
     );
 }
 
@@ -474,7 +492,11 @@ fn a_bridge_account_outside_the_guild_raises_an_alert() {
         .partition(|action| matches!(action, Action::SendInGame(_)));
     assert_eq!(
         rest,
-        [rejected(MESSAGE_ID), lost(MESSAGE_ID, LostReason::Refused)]
+        [
+            rejected(MESSAGE_ID),
+            lost(MESSAGE_ID, LostReason::Refused),
+            lost_reply(1000, REFUSED)
+        ]
     );
     let later = now + Duration::from_secs(1);
     assert_eq!(sends_over_time(&mut core, sent, later), [members()]);

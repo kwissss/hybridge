@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::commands::{Invocation, officer_prefix, works_in_game};
 use super::discord_text::OutsideText;
+use super::lost_messages::Origin;
 use super::shown_name::ShownName;
 use super::{
     Action, Caller, Card, Core, DiscordMessage, Mark, MessageRef, ReactionEmoji, Requester, in_game,
@@ -52,7 +53,12 @@ impl Core {
                     self.settings.filtered_words(),
                     relayed.as_ref().map(ShownName::plain),
                 );
-                self.send_queue.push_message(origin, chat, rendered.lines);
+                let queued = Origin {
+                    message: origin,
+                    member: message.user,
+                    chat,
+                };
+                self.send_queue.push_message(queued, rendered.lines);
                 let mut actions = Vec::new();
                 if rendered.censored {
                     let pick = message.id.get() % CENSORED.len() as u64;

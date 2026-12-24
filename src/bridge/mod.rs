@@ -40,6 +40,7 @@ mod emoji_slots;
 mod event_routes;
 mod events;
 mod fetch_queue;
+mod game_answers;
 mod game_permissions;
 mod game_text;
 mod grouped_notices;
