@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.1.6](https://github.com/kwissss/hybridge/compare/0.1.5...0.1.6) (2026-12-24)
+
+
+### Features
+
+* **commands:** add 8ball, coinflip, dice, and pick ([9175de0](https://github.com/kwissss/hybridge/commit/9175de08bd6c5fe86c50f62e6ee126b89bad313c))
+* **commands:** let /reconnect start a new session after a stop reason ([69f7dad](https://github.com/kwissss/hybridge/commit/69f7dad136b7a6314949a0a6aa155f4041c812e0))
+* **commands:** optional Soopy commands with their own prefix ([69f7dad](https://github.com/kwissss/hybridge/commit/69f7dad136b7a6314949a0a6aa155f4041c812e0))
+* **config:** put the command settings on a page of their own ([9175de0](https://github.com/kwissss/hybridge/commit/9175de08bd6c5fe86c50f62e6ee126b89bad313c))
+* **debug:** let one test webhook write as a member ([9175de0](https://github.com/kwissss/hybridge/commit/9175de08bd6c5fe86c50f62e6ee126b89bad313c))
+* **debug:** send any game line with /raw while a debug setting is on ([69f7dad](https://github.com/kwissss/hybridge/commit/69f7dad136b7a6314949a0a6aa155f4041c812e0))
+* **role-sync:** sync a linked member who rejoins the Discord server ([69f7dad](https://github.com/kwissss/hybridge/commit/69f7dad136b7a6314949a0a6aa155f4041c812e0))
+
+
+### Bug Fixes
+
+* **commands:** ignore what follows the arguments of a command ([69f7dad](https://github.com/kwissss/hybridge/commit/69f7dad136b7a6314949a0a6aa155f4041c812e0))
+* **commands:** keep a banned or muted member's slash commands out of the game ([9175de0](https://github.com/kwissss/hybridge/commit/9175de08bd6c5fe86c50f62e6ee126b89bad313c))
+* **commands:** leave the short names out of !help in the game when its line does not fit ([9175de0](https://github.com/kwissss/hybridge/commit/9175de08bd6c5fe86c50f62e6ee126b89bad313c))
+* **minecraft:** stay offline after a stop reason instead of logging in once more ([69f7dad](https://github.com/kwissss/hybridge/commit/69f7dad136b7a6314949a0a6aa155f4041c812e0))
+* **role-sync:** do not ask staff to remove a role that the member should have again ([b93c5d8](https://github.com/kwissss/hybridge/commit/b93c5d8df6aed405146699fe9f2a8b5c4f74bcd5))
+* **store:** warn when a read leaves out rows that it cannot read ([b93c5d8](https://github.com/kwissss/hybridge/commit/b93c5d8df6aed405146699fe9f2a8b5c4f74bcd5))
+* **waitlist:** close the offer DM when the offer ends before Discord returns its ID ([b93c5d8](https://github.com/kwissss/hybridge/commit/b93c5d8df6aed405146699fe9f2a8b5c4f74bcd5))
+* **waitlist:** close the offer DM when the player joins the guild ([b93c5d8](https://github.com/kwissss/hybridge/commit/b93c5d8df6aed405146699fe9f2a8b5c4f74bcd5))
+* **waitlist:** end every offer of a player who joins the guild ([69f7dad](https://github.com/kwissss/hybridge/commit/69f7dad136b7a6314949a0a6aa155f4041c812e0))
+
 ## [0.1.5](https://github.com/kwissss/hybridge/compare/0.1.4...0.1.5) (2026-12-22)
 
 
