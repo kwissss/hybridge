@@ -17,6 +17,7 @@ use crate::telemetry::{self, Linked, Traced};
 mod announced_version;
 mod approvals;
 mod backups;
+mod ban_cards;
 mod bans;
 mod been_in_guild;
 mod bridge_server;
@@ -185,6 +186,8 @@ const MIGRATIONS: &[&str] = &["
 ", "
     CREATE TABLE rank_holds (uuid TEXT NOT NULL PRIMARY KEY) STRICT;
 ", "
+    CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT;
+", "
     CREATE TABLE inactivity_graces (member INTEGER PRIMARY KEY, until INTEGER NOT NULL) STRICT;
 "];
 
@@ -268,6 +271,7 @@ impl Store {
             last_seen: self.last_seen()?,
             downtimes: self.downtimes()?,
             bans: self.bans()?,
+            ban_cards: self.ban_cards()?,
             waitlist: self.waitlist(now)?,
             motd_schedule: self.motd_schedule()?,
             inactivity_notices: self.inactivity_notices()?,
@@ -307,6 +311,7 @@ impl Store {
             Part::LastSeen(changes) => self.save_last_seen(changes),
             Part::Downtimes(downtimes) => self.save_downtimes(downtimes),
             Part::Bans(bans) => self.save_bans(bans),
+            Part::BanCards(cards) => self.save_ban_cards(cards),
             Part::Waitlist(waitlist) => self.save_waitlist(waitlist, now),
             Part::MotdSchedule(schedule) => self.save_motd_schedule(schedule.as_ref()),
             Part::InactivityNotices(notices) => self.save_inactivity_notices(notices),
