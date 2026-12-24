@@ -34,6 +34,7 @@ mod migration;
 mod motd;
 mod permissions;
 mod player_names;
+mod rank_holds;
 mod rank_rules;
 mod read;
 mod recommended_pressed;
@@ -181,6 +182,8 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT;
 ", "
     CREATE TABLE left_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT;
+", "
+    CREATE TABLE rank_holds (uuid TEXT NOT NULL PRIMARY KEY) STRICT;
 "];
 
 #[derive(Clone)]
@@ -277,6 +280,7 @@ impl Store {
             rank_rules: self.rank_rules()?,
             last_rank_run: self.last_rank_run()?,
             skyblock_levels: self.skyblock_levels()?,
+            rank_holds: self.rank_holds()?,
             last_guild_data_read: self.last_guild_data_read()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
@@ -314,6 +318,7 @@ impl Store {
             Part::RankRules(rules) => self.save_rank_rules(rules),
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
             Part::SkyBlockLevels(changes) => self.save_skyblock_levels(changes),
+            Part::RankHolds(changes) => self.save_rank_holds(changes),
             Part::GuildExperience(changes) => self.save_guild_experience(changes, now),
             Part::LastGuildDataRead(at) => self.save_last_guild_data_read(*at),
             Part::Invites(invites) => self.save_invites(invites, now),

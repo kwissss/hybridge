@@ -460,6 +460,10 @@ _Avoid_: Auto-promote, rank sync
 A guild rank on the ladder of automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level.
 _Avoid_: Rank requirement, promotion condition
 
+**Rank hold**:
+The mark of a member whom somebody demoted, which keeps automatic ranks from promoting them. It ends when anyone promotes the member, or when the member leaves the guild.
+_Avoid_: Rank lock, promotion ban, cooldown
+
 **Auto-accept**:
 The bridge accepts a join request without an officer.
 _Avoid_: Auto-join, auto-approve

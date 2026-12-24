@@ -66,6 +66,8 @@ pub(super) struct Promotion {
 #[derive(Default)]
 pub(super) struct Judgement {
     pub(super) promotions: Vec<Promotion>,
+    // The members with a rank hold, whom the rules skip, with their ranks.
+    pub(super) held: Vec<(ShownName, Rank)>,
     // Each member whose SkyBlock level a rule asks for.
     pub(super) wanted: Vec<PlayerUuid>,
     pub(super) known: usize,
@@ -100,6 +102,8 @@ pub(super) struct AutoRanks {
     // Each member's SkyBlock level by UUID.
     pub(super) levels: HashMap<PlayerUuid, SkyBlockLevel>,
     pub(super) fetching: HashSet<PlayerUuid>,
+    // The members whom somebody demoted since their last promotion.
+    pub(super) holds: HashSet<PlayerUuid>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
@@ -112,11 +116,13 @@ impl AutoRanks {
         rules: Vec<RankRule>,
         last_run: Option<SystemTime>,
         levels: Vec<SkyBlockLevel>,
+        holds: Vec<PlayerUuid>,
     ) -> Self {
         AutoRanks {
             rules,
             last_run,
             levels: (levels.into_iter()).map(|row| (row.uuid, row)).collect(),
+            holds: holds.into_iter().collect(),
             ..AutoRanks::default()
         }
     }
@@ -222,6 +228,10 @@ impl Core {
             if !chosen || facts.bridge_account {
                 continue;
             }
+            if self.auto_ranks.holds.contains(&uuid) {
+                judgement.held.push((name, ranks.rank(from).clone()));
+                continue;
+            }
             let higher: Vec<(Place, &RankRule)> = rules
                 .iter()
                 .filter_map(|rule| Some((place(&rule.rank)?, rule)))
@@ -254,6 +264,9 @@ impl Core {
         judgement
             .promotions
             .sort_by_key(|promotion| promotion.name.plain().to_ascii_lowercase());
+        judgement
+            .held
+            .sort_by_key(|(name, _)| name.plain().to_ascii_lowercase());
         judgement
     }
 
