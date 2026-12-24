@@ -40,10 +40,6 @@ fn searched_name(named: &str) -> Option<String> {
 }
 
 impl MemberSearches {
-    pub(super) fn searching(&self, username: &str) -> bool {
-        self.current.as_deref() == Some(username)
-    }
-
     pub(super) fn searched(&self, named: Option<&str>) -> Searched {
         let Some(username) = named.and_then(searched_name) else {
             return Searched::Nobody;
@@ -79,59 +75,44 @@ impl Core {
     pub(super) fn next_member_search(&mut self, now: Instant) -> Vec<Action> {
         let searches = &self.member_searches;
         let paused = (searches.failed_at).is_some_and(|at| now.duration_since(at) < FAILED_PAUSE);
-        let mut views = self.panels.views::<LinkMembersView>();
-        if searches.current.is_some()
-            || paused
-            || self.server_left()
-            || !views.any(LinkMembersView::lacks_intent)
-        {
+        let needed = (self.panels.views::<LinkMembersView>()).any(LinkMembersView::lacks_intent);
+        if searches.current.is_some() || paused || self.server_left() || !needed {
             return vec![];
         }
-        let next = (self.unlinked_members().iter())
+        let wanted: Vec<String> = (self.unlinked_members().iter())
             .filter_map(|uuid| searched_name(self.profile_names.named(uuid)?))
-            .find(|username| {
-                let fresh = (searches.answered.get(username))
-                    .is_some_and(|(at, _)| now.duration_since(*at) < FRESH);
-                !fresh && !self.auto_links.searching(username)
-            });
-        let Some(username) = next else {
-            return vec![];
-        };
-        self.member_searches.failed_at = None;
-        self.member_searches.current = Some(username.clone());
-        vec![Action::FindMember {
-            server: None,
-            username,
-        }]
+            .filter(|username| {
+                (searches.answered.get(username))
+                    .is_none_or(|(at, _)| now.duration_since(*at) >= FRESH)
+            })
+            .collect();
+        // The answer to a search that is on its way already comes here too, so the next name goes.
+        for username in wanted {
+            if let Some(find) = self.find_member(&username) {
+                self.member_searches.failed_at = None;
+                self.member_searches.current = Some(username);
+                return vec![find];
+            }
+        }
+        vec![]
     }
 
-    // Each answer counts, also one that auto-link asked for.
-    pub(super) fn member_searched(
+    // Each answer counts, also one that only another feature asked for.
+    pub(super) fn link_members_found(
         &mut self,
         username: &str,
-        search: &MemberSearch,
+        search: Option<&MemberSearch>,
         now: Instant,
     ) -> Vec<Action> {
-        let own = self.member_searches.searching(username);
-        // After a move away and back, a late answer can come that nobody waits for.
-        if !own && !self.auto_links.searching(username) {
-            return vec![];
-        }
-        if own {
-            self.member_searches.current = None;
-        }
-        // As in auto-link, an answer from before the removal says nothing about the members after
-        // the return.
-        if self.server_left() {
-            return vec![];
-        }
+        (self.member_searches.current).take_if(|searched| searched == username);
         let member = match search {
-            MemberSearch::Member(member) => Some(member.clone()),
-            MemberSearch::NoMember => None,
-            MemberSearch::Failed => {
+            Some(MemberSearch::Member(member)) => Some(member.clone()),
+            Some(MemberSearch::NoMember) => None,
+            Some(MemberSearch::Failed) => {
                 self.member_searches.failed_at = Some(now);
                 return vec![];
             }
+            None => return vec![],
         };
         (self.member_searches.answered).insert(username.into(), (now, member));
         self.next_member_search(now)

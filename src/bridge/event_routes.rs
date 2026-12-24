@@ -138,12 +138,7 @@ impl Core {
             }
             Event::MemberFound {
                 username, search, ..
-            } => {
-                // First, because auto-link then stops waiting for this answer.
-                let mut actions = self.member_searched(&username, &search, now);
-                actions.extend(self.member_found(&username, search, now));
-                actions
-            }
+            } => self.member_found(&username, search, now),
             Event::DirectMessageFailed {
                 link,
                 refused,
