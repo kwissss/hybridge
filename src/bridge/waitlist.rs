@@ -9,7 +9,7 @@ use super::{
     Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
 };
 use offers::{End, Held};
-use sign_ups::LevelChecks;
+use sign_ups::{LEFT_FIRST, LevelChecks};
 
 mod offers;
 mod sign_ups;
@@ -250,15 +250,24 @@ impl Core {
             response: Response::PrivateCard(Card::titled("Waitlist", text, color)),
         };
         let member = press.user;
-        match (action, self.waitlist.queue_index(member)) {
-            ("join", _) => self.join_pressed(press, now),
-            ("leave", Some(index)) => {
-                self.waitlist.queue.remove(index);
-                let mut actions = vec![reply("You left the waitlist.", GREEN)];
-                actions.extend(self.follow_up(vec![Change::LeftQueue], now));
+        match action {
+            "join" => self.join_pressed(press, now),
+            "leave" => {
+                let withdrawn = self.withdraw_sign_ups(member, now);
+                let index = self.waitlist.queue_index(member);
+                let answer = match index {
+                    Some(_) => reply("You left the waitlist.", GREEN),
+                    None if withdrawn.is_empty() => reply("You are not on the waitlist.", RED),
+                    None => reply(LEFT_FIRST, GREEN),
+                };
+                let mut actions = vec![answer];
+                actions.extend(withdrawn);
+                if let Some(index) = index {
+                    self.waitlist.queue.remove(index);
+                    actions.extend(self.follow_up(vec![Change::LeftQueue], now));
+                }
                 actions
             }
-            ("leave", None) => vec![reply("You are not on the waitlist.", RED)],
             _ => vec![],
         }
     }

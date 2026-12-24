@@ -14,7 +14,8 @@ impl Core {
     ) -> Vec<Action> {
         match kind {
             Notification::Demoted if !self.bridge_account.is(uuid) => self.hold(uuid),
-            // The bridge can miss a leave while it is offline, so a join ends a hold too.
+            // A promotion by anyone and a leave end the hold. The bridge can miss a leave while it
+            // is offline, so a join ends it too.
             Notification::Promoted
             | Notification::LeftGuild
             | Notification::Kicked
@@ -26,6 +27,10 @@ impl Core {
     fn hold(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         if !self.auto_ranks.holds.insert(uuid) {
             return vec![];
+        }
+        // Hypixel would run the promotion after the demotion, and its line would end the hold.
+        if let Some(queued) = self.auto_ranks.promoting.remove(&uuid) {
+            self.withdraw(queued);
         }
         vec![Action::Save(Part::RankHolds(RowChanges {
             written: vec![uuid],
@@ -54,12 +59,12 @@ impl Core {
         let mut held: Vec<ShownName> = (self.auto_ranks.holds.iter())
             .map(|uuid| self.shown_name(uuid))
             .collect();
-        held.sort_by_key(|name| name.plain().to_ascii_lowercase());
+        held.sort_by_key(|name| name.sort_key());
         let names = held.iter().map(ToString::to_string).collect();
         (!held.is_empty()).then(|| {
             format!(
-                "### On hold\nAfter a demotion, the bridge doesn't promote a member until \
-                 someone else does.\n{}",
+                "### On hold\nThese members were demoted, so automatic ranks skip them until \
+                 somebody promotes them.\n{}",
                 first_named(names)
             )
         })

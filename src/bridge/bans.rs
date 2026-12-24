@@ -55,6 +55,10 @@ impl Bans {
     pub(super) fn of(&self, uuid: PlayerUuid) -> Option<&Ban> {
         self.list.iter().find(|ban| ban.uuid == uuid)
     }
+
+    pub(super) fn left_to_officer(&self, uuid: PlayerUuid) -> Option<&Ban> {
+        self.of(uuid).filter(|ban| ban.left_to_officer)
+    }
 }
 
 fn ends(ban: &Ban) -> String {

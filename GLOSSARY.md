@@ -401,7 +401,7 @@ The bridge's record that keeps a player out of the guild, with a reason, the off
 _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 
 **Ban card**:
-The card in the officer channel, or else in the log channel, about a banned player who is still in the guild, with a Kick button. It posts when nobody answers whether to kick the player, and it ends when the player leaves or the ban ends.
+The card in the officer channel, or else in the log channel, about a banned player who is still in the guild, with a Kick button.
 _Avoid_: Ban alert, kick reminder
 
 **Daily limit**:
@@ -469,7 +469,7 @@ A guild rank on the ladder of automatic ranks, with the conditions to reach it: 
 _Avoid_: Rank requirement, promotion condition
 
 **Rank hold**:
-The mark of a member whom somebody demoted, which keeps automatic ranks from promoting them. It ends when anyone promotes the member, or when the member leaves the guild.
+The mark of a member whom somebody demoted, which keeps automatic ranks from promoting them.
 _Avoid_: Rank lock, promotion ban, cooldown
 
 **Auto-accept**:

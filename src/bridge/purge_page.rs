@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::plural;
-use super::{Core, FormField, Mark, PanelResponse, Press};
+use super::{Core, FormField, Mark, PanelResponse, PlayerUuid, Press};
 
 use super::commands::Level;
 use super::components::{Paging, Parts};
@@ -56,7 +56,7 @@ impl Core {
 
     fn purge_page(&self, panel: NonZeroU64) -> Parts<'_> {
         let mut parts = Parts::from(vec![Block::Text(
-            "## Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks and members with an inactivity notice are never on it.".into(),
+            "## Purge\nKicks members who fail a stay condition, once you check the list. Protected ranks are never on it. Members with an inactivity notice stay off it until 3 days after the notice.".into(),
         )]);
         if let Some(run) = &self.purge.run {
             parts.extend(self.run_blocks(panel, run));
@@ -320,7 +320,7 @@ impl Core {
     }
 
     fn run_blocks(&self, panel: NonZeroU64, run: &PurgeRun) -> Vec<Block> {
-        let done = run.kicked + run.failed.len();
+        let done = run.kicked + run.failed.len() + run.away.len();
         if let Some(current) = &run.current {
             let current = self.shown_name(current);
             let text = match run.stopped {
@@ -347,13 +347,23 @@ impl Core {
         if let Some(why) = run.stopped {
             text = format!("{why} {text}");
         }
-        if !run.failed.is_empty() {
-            let failed: Vec<String> = run
-                .failed
-                .iter()
+        let names = |members: &[PlayerUuid]| {
+            let names: Vec<String> = (members.iter())
                 .map(|uuid| self.shown_name(uuid).to_string())
                 .collect();
-            text.push_str(&format!("\n-# Hypixel did not kick {}.", failed.join(", ")));
+            names.join(", ")
+        };
+        if !run.failed.is_empty() {
+            text.push_str(&format!(
+                "\n-# Hypixel did not kick {}.",
+                names(&run.failed)
+            ));
+        }
+        if !run.away.is_empty() {
+            text.push_str(&format!(
+                "\n-# Spared because of an inactivity notice: {}.",
+                names(&run.away)
+            ));
         }
         vec![Block::Text(text)]
     }

@@ -9,6 +9,7 @@ use super::disabled::{Feature, notice};
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
+use super::send_queue::LineId;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
 
@@ -66,7 +67,6 @@ pub(super) struct Promotion {
 #[derive(Default)]
 pub(super) struct Judgement {
     pub(super) promotions: Vec<Promotion>,
-    // The members with a rank hold, whom the rules skip, with their ranks.
     pub(super) held: Vec<(ShownName, Rank)>,
     // Each member whose SkyBlock level a rule asks for.
     pub(super) wanted: Vec<PlayerUuid>,
@@ -104,6 +104,8 @@ pub(super) struct AutoRanks {
     pub(super) fetching: HashSet<PlayerUuid>,
     // The members whom somebody demoted since their last promotion.
     pub(super) holds: HashSet<PlayerUuid>,
+    // The line of each promotion of the last run, which can still wait in the send queue.
+    pub(super) promoting: HashMap<PlayerUuid, LineId>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
@@ -263,10 +265,8 @@ impl Core {
         }
         judgement
             .promotions
-            .sort_by_key(|promotion| promotion.name.plain().to_ascii_lowercase());
-        judgement
-            .held
-            .sort_by_key(|(name, _)| name.plain().to_ascii_lowercase());
+            .sort_by_key(|promotion| promotion.name.sort_key());
+        judgement.held.sort_by_key(|(name, _)| name.sort_key());
         judgement
     }
 
@@ -350,6 +350,7 @@ impl Core {
             return actions;
         }
         self.auto_ranks.missed = false;
+        self.auto_ranks.promoting.clear();
         for promotion in judgement.promotions {
             let reason = format!(
                 "From {} to {}, whose rule asks for {}.",
@@ -366,7 +367,13 @@ impl Core {
                 uuid: Some(promotion.uuid),
                 reason,
             };
-            actions.extend(self.run_or_fail(line, promote, now));
+            match line {
+                Ok(line) => {
+                    let queued = self.run_in_game(line, promote);
+                    self.auto_ranks.promoting.insert(promotion.uuid, queued);
+                }
+                refused => actions.extend(self.run_or_fail(refused, promote, now)),
+            }
         }
         actions
     }

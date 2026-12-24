@@ -167,7 +167,7 @@ settings! {
     // The SkyBlock level that auto-accept and the waitlist ask for. 0 asks for none.
     MinLevel min_level with_min_level: Level(u16) = 0,
         "joining.min_level", "minimum SkyBlock level", Joining,
-        short_form("Minimum SkyBlock level", "For auto-accept and waitlist, 0 for none", 3),
+        short_form("Minimum SkyBlock level", "For auto-accept and the waitlist, 0 for none", 3),
         on_button(
             "Minimum level",
             "only players at this SkyBlock level or higher.",

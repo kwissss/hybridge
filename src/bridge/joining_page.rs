@@ -47,16 +47,23 @@ impl Core {
         parts
     }
 
+    // No disabled feature, because the waitlist runs without the check.
+    pub(super) fn unchecked_levels(&self) -> Option<String> {
+        let unchecked =
+            self.waitlist_open() && self.settings.min_level() > 0 && !self.settings.lookups();
+        unchecked.then(|| {
+            notice(
+                &self.mark(Mark::Warning),
+                "The waitlist doesn't check SkyBlock levels",
+                "until Hybridge has a Hypixel API key.",
+            )
+        })
+    }
+
     fn queue(&self, panel: NonZeroU64, parts: &mut Parts) {
         let queue = self.queued_members();
         let mut text = format!("### Waitlist\n{}", waiting(queue.len()));
-        if self.settings.min_level() > 0 && !self.settings.lookups() {
-            let warning = self.mark(Mark::Warning);
-            let line = notice(
-                &warning,
-                "The waitlist doesn't check SkyBlock levels",
-                "until Hybridge has a Hypixel API key.",
-            );
+        if let Some(line) = self.unchecked_levels() {
             text.push_str(&format!("\n{}", parts.mark_problem_and_quote(&line)));
         }
         for offer in self.offer_lines() {

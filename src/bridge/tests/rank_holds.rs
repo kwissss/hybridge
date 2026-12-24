@@ -118,6 +118,59 @@ fn a_promotion_or_a_leave_ends_the_hold() {
     }
 }
 
+// Alex and Carl move up in the first run, and only the line of Alex is out when a demotion comes.
+fn run_with_two_promotions() -> (Core, Instant) {
+    let (settings, kept) = started();
+    let mut rules = kept.rank_rules.clone();
+    rules[1].experience = Some(50_000);
+    let start = Kept {
+        last_rank_run: None,
+        rank_rules: rules,
+        ..kept
+    };
+    let (mut core, now, started) = logged_in((settings, start));
+    let (later, ended) = read_list(&mut core, started, now, list_with_carl_as("Elite"));
+    assert_eq!(
+        sends(ended),
+        [Action::SendInGame("g setrank Alex Elite".into())]
+    );
+    (core, later)
+}
+
+#[test]
+fn a_demotion_takes_back_the_promotion_of_a_run_that_still_waits() {
+    let (mut core, now) = run_with_two_promotions();
+    let demoted = core.handle(line(DEMOTED), now);
+    assert_eq!(sends_over_time(&mut core, demoted, now), []);
+    let page = member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1");
+    let page = text(panel_of(&core.handle(page, now)));
+    assert!(page.ends_with("\nCarl"), "{page}");
+}
+
+#[test]
+fn a_demotion_keeps_a_rank_change_that_an_officer_asked_for() {
+    let (mut core, now) = run_with_two_promotions();
+    core.handle(officer_slash("setrank", &["Carl", "Member"], "t1"), now);
+    let demoted = core.handle(line(DEMOTED), now);
+    assert_eq!(
+        sends_over_time(&mut core, demoted, now),
+        [Action::SendInGame("g setrank Carl Member".into())]
+    );
+}
+
+// Hypixel has the line already, so the member moves up after all.
+#[test]
+fn a_promotion_that_went_out_before_the_demotion_ends_the_hold() {
+    let (mut core, now) = run_with_two_promotions();
+    let later = now + Duration::from_secs(1);
+    let ticked = core.handle(Event::Tick, later);
+    assert_eq!(sends_over_time(&mut core, ticked, later), promotes_carl());
+    core.handle(line(DEMOTED), later);
+    let promoted = "[MVP] Carl was promoted from Member to Officer";
+    let up = core.handle(line(promoted), later);
+    assert!(up.contains(&hold_ended(CARL)), "{up:?}");
+}
+
 fn hold_ended(uuid: PlayerUuid) -> Action {
     Action::Save(Part::RankHolds(RowChanges {
         written: vec![],
@@ -203,7 +256,7 @@ fn the_page_and_the_preview_show_the_held_members() {
     assert!(
         page.ends_with(
             "### On hold\n\
-             After a demotion, the bridge doesn't promote a member until someone else does.\n\
+             These members were demoted, so automatic ranks skip them until somebody promotes them.\n\
              Bob, Carl"
         ),
         "{page}"

@@ -15,8 +15,8 @@ use super::{
 
 const KICK: &str = "ban-kick:";
 const TITLE: &str = "Banned player";
+const CARD_ENDED: &str = "This card ended. If the player is still in the guild, use /kick.";
 
-// The player whom the Kick button kicks.
 pub(super) fn ban_kick_button(id: &str) -> Option<PlayerUuid> {
     PlayerUuid::parse(id.strip_prefix(KICK)?)
 }
@@ -96,7 +96,7 @@ impl Core {
     // Whatever ended the ban, or showed the player outside the guild, ends the card here.
     fn end_ban_cards(&mut self) -> Vec<Action> {
         let bans = &self.bans;
-        let over = |card: &mut Posted| !bans.of(card.uuid).is_some_and(|ban| ban.left_to_officer);
+        let over = |card: &mut Posted| bans.left_to_officer(card.uuid).is_none();
         let ended: Vec<Posted> = (self.ban_cards.posted).extract_if(.., over).collect();
         let mut actions = Vec::new();
         for Posted { uuid, at } in ended {
@@ -133,10 +133,10 @@ impl Core {
         uuid: PlayerUuid,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(ban) = self.bans.of(uuid).filter(|ban| ban.left_to_officer) else {
+        let Some(ban) = self.bans.left_to_officer(uuid) else {
             return vec![Action::Respond {
                 interaction: press.interaction,
-                response: Response::UpdateCard(failure_card(TITLE, "This card ended.")),
+                response: Response::UpdateCard(failure_card(TITLE, CARD_ENDED)),
             }];
         };
         let kick = ModerationCommand {
@@ -179,7 +179,7 @@ impl Core {
     fn post_due_ban_cards(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
         for uuid in std::mem::take(&mut self.ban_cards.due) {
-            let Some(ban) = self.bans.of(uuid).filter(|ban| ban.left_to_officer) else {
+            let Some(ban) = self.bans.left_to_officer(uuid) else {
                 continue;
             };
             let channel = (self.access().officer_or_log_channel())

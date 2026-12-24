@@ -60,7 +60,6 @@ impl InactivityNotices {
         });
     }
 
-    // Whether the member had a grace.
     fn end_grace(&mut self, member: NonZeroU64) -> bool {
         let before = self.graces.len();
         self.graces.retain(|grace| grace.member != member);

@@ -147,6 +147,10 @@ impl<T> Asking<T> {
             .map(|(_, entry)| entry)
             .collect()
     }
+
+    pub fn entries(&mut self) -> impl Iterator<Item = &mut T> {
+        self.0.iter_mut().map(|(_, entry)| entry)
+    }
 }
 
 #[derive(Default)]
