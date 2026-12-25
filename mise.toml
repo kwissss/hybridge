@@ -142,7 +142,7 @@ description = "Build the image and install the chart as a Deployment and as a St
 run = ["docker build -t hybridge:test .", "scripts/kind-test.sh"]
 
 [tasks."live:start"]
-description = "Build the image and run the bridge against real Hypixel and Discord with .env, then wait until it is ready (optional: --volume <name>, --without-members-intent for the bot without the Server Members intent, --test-webhook so that live:say works, --trace to send the traces to the Jaeger container for live:traces, and an image, or --patch <diff> for a throwaway change)"
+description = "Build the image and run the bridge against real Hypixel and Discord with .env, then wait until it is ready (optional: --volume <name>, --without-members-intent for the bot without the Server Members intent, --test-webhook so that live:say works, --test-player <name> with it to link its member to a Minecraft account, --trace to send the traces to the Jaeger container for live:traces, and an image, or --patch <diff> for a throwaway change)"
 run = "scripts/live.sh start"
 
 [tasks."live:volume"]
