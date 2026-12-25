@@ -32,6 +32,7 @@ pub const BAZAAR: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
     switch: None,
 };
 
@@ -49,6 +50,7 @@ pub const AUCTIONS: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
     switch: Some(Switch {
         key: Key::AuctionPrices,
         is_on: Settings::auction_prices,

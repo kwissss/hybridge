@@ -591,3 +591,7 @@ _Avoid_: Player profile, stats
 **Skill average**:
 The mean level of the ten skills that SkyBlock counts. The cosmetic skills, Runecrafting and Social, do not count.
 _Avoid_: SA, average skill level
+
+**Bestiary milestone**:
+A player's progress over all families of mobs in the bestiary. Hypixel's profile shows only the last milestone whose reward the player claimed, so the one in the game can be higher.
+_Avoid_: Bestiary level, bestiary tier

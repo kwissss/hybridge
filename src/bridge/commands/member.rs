@@ -1,9 +1,10 @@
 use std::time::{Duration, Instant};
 
 use super::skyblock::and_list;
-use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
+use super::{Argument, Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
 use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
+use crate::bridge::components::TEXT;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::version_notice::VERSION;
 use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Settings, soopy};
@@ -22,6 +23,7 @@ pub const STATUS: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
     switch: None,
 };
 
@@ -39,6 +41,7 @@ pub const HELP: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
     switch: None,
 };
 
@@ -56,6 +59,7 @@ pub const RECONNECT: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
     switch: None,
 };
 
@@ -100,7 +104,10 @@ fn help_lines(settings: &Settings) -> Vec<String> {
     let prefix = settings.command_prefix();
     let names: Vec<String> = all()
         .filter(|definition| works_in_game(definition) && definition.is_on(settings))
-        .map(|definition| format!("{prefix}{}", definition.name))
+        .map(|definition| match definition.prefix_names {
+            [] => format!("{prefix}{}", definition.name),
+            groups => name_groups(groups, prefix),
+        })
         .collect();
     let soopy = soopy_prefix(settings).map_or_else(String::new, |prefix| {
         format!(" Soopy commands start with {prefix}, such as {prefix}nw.")
@@ -133,11 +140,32 @@ fn help_lines(settings: &Settings) -> Vec<String> {
     }
 }
 
+// "!f1 to !f7, !m1 to !m7"
+fn name_groups(groups: &[&[&str]], prefix: &str) -> String {
+    let groups: Vec<String> = (groups.iter())
+        .filter_map(|names| Some((names.first()?.to_lowercase(), names.last()?.to_lowercase())))
+        .map(|(first, last)| format!("{prefix}{first} to {prefix}{last}"))
+        .collect();
+    groups.join(", ")
+}
+
 fn soopy_prefix(settings: &Settings) -> Option<&str> {
     settings.soopy_commands().then(|| settings.soopy_prefix())
 }
 
 fn help_card(settings: &Settings) -> Card {
+    let card = help_with(settings, |definition| definition.arguments);
+    let length: usize = (card.sections.iter())
+        .map(|section| section.chars().count())
+        .sum();
+    if length <= TEXT {
+        return card;
+    }
+    // Discord shows the arguments of a slash command while a member types it.
+    help_with(settings, |_| &[])
+}
+
+fn help_with(settings: &Settings, arguments: fn(&Definition) -> &'static [Argument]) -> Card {
     let prefix = settings.command_prefix();
     let mut text = String::new();
     for level in [Level::Everyone, Level::Officer, Level::Admin] {
@@ -145,24 +173,29 @@ fn help_card(settings: &Settings) -> Card {
         for definition in
             all().filter(|definition| definition.level == level && definition.is_on(settings))
         {
-            let usage =
-                definition
-                    .arguments
-                    .iter()
-                    .fold(definition.name.to_string(), |usage, argument| {
-                        if argument.required {
-                            format!("{usage} <{}>", argument.name)
-                        } else {
-                            format!("{usage} [{}]", argument.name)
-                        }
-                    });
+            let usage = arguments(definition).iter().fold(
+                definition.name.to_string(),
+                |usage, argument| {
+                    if argument.required {
+                        format!("{usage} <{}>", argument.name)
+                    } else {
+                        format!("{usage} [{}]", argument.name)
+                    }
+                },
+            );
             let mut written = match officer_prefix(definition) {
                 true => format!("`/{usage}` or `{prefix}{usage}`"),
                 false => format!("`/{usage}`"),
             };
-            let aliases: Vec<String> = (definition.aliases.iter())
+            let mut aliases: Vec<String> = (definition.aliases.iter())
                 .map(|alias| format!("`{prefix}{alias}`"))
                 .collect();
+            if !definition.prefix_names.is_empty() {
+                aliases.push(format!(
+                    "`{}`",
+                    name_groups(definition.prefix_names, prefix)
+                ));
+            }
             if !aliases.is_empty() {
                 written.push_str(&format!(" ({})", aliases.join(", ")));
             }

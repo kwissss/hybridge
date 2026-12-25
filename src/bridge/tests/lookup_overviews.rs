@@ -5,7 +5,7 @@ use super::skyblock_lookups::{
 use super::*;
 
 // The facts on the card of a slash command about PolarBlunk, on Discord.
-fn card_facts(command: &str, profiles: &str) -> String {
+pub(super) fn card_facts(command: &str, profiles: &str) -> String {
     let (mut core, now) = ready_core();
     core.handle(slash_in(OTHER_CHANNEL, command, Some("PolarBlunk")), now);
     let name = Fetch::UuidOfName("polarblunk".into());

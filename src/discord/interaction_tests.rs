@@ -388,3 +388,25 @@ fn dice_offers_its_kinds_as_a_menu() {
         (&json!("kind"), &choices)
     );
 }
+
+#[test]
+fn floor_offers_the_14_floors_as_a_menu_before_the_player() {
+    let commands = commands(false);
+    let floor = commands.iter().find(|c| c.name == "floor").unwrap();
+    let [menu, player] = floor.options.as_slice() else {
+        panic!("{:?}", floor.options);
+    };
+    let choices = serde_json::to_value(&menu.choices).unwrap();
+    let names: Vec<&str> = (choices.as_array().unwrap().iter())
+        .map(|choice| choice["value"].as_str().unwrap())
+        .collect();
+    let expected = [
+        "F1", "F2", "F3", "F4", "F5", "F6", "F7", "M1", "M2", "M3", "M4", "M5", "M6", "M7",
+    ];
+    assert_eq!(names, expected);
+    assert_eq!((menu.name.as_str(), menu.required), ("floor", Some(true)));
+    assert_eq!(
+        (player.name.as_str(), player.required),
+        ("player", Some(false))
+    );
+}

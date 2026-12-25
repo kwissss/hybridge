@@ -36,6 +36,7 @@ pub(super) const fn fun(
         link_hint: false,
         always_in_game: false,
         grantable: false,
+        prefix_names: &[],
         switch: Some(Switch {
             key: Key::FunCommands,
             is_on: Settings::fun_commands,
