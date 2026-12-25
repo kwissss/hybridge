@@ -111,6 +111,12 @@ fn rejected_messages_get_a_cross() {
     for reply in REJECTIONS {
         let (mut core, now) = settled_core();
         core.handle(discord("Alice", "hi"), now);
+        let mut now = now;
+        if reply == REPEAT {
+            core.handle(line(reply), now);
+            now += Duration::from_secs(1);
+            core.handle(Event::Tick, now);
+        }
         let reactions: Vec<Action> = core
             .handle(line(reply), now)
             .into_iter()

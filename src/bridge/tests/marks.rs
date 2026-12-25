@@ -419,6 +419,9 @@ fn a_rejected_message_gets_the_error_mark() {
     let (mut core, now) = settled_core();
     list_marks(&mut core, now);
     core.handle(discord("Alice", "hi"), now);
+    core.handle(line(REPEAT), now);
+    let now = now + Duration::from_secs(1);
+    core.handle(Event::Tick, now);
     let actions = core.handle(line(REPEAT), now);
     assert_eq!(
         actions.first(),
