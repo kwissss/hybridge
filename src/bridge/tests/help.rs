@@ -2,7 +2,6 @@ use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
 use super::*;
-use crate::bridge::commands::works_in_game;
 
 #[test]
 fn help_in_the_game_lists_the_game_commands_in_two_lines() {
@@ -57,6 +56,11 @@ fn help_in_the_game_takes_a_second_line_when_the_names_alone_do_not_fit() {
     );
 }
 
+// Each command that works in the game, with the first and the last floor of each kind.
+const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
+    essence purse online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
+    help link unlink inactivity back bz ah";
+
 fn prefix() -> impl Strategy<Value = String> {
     "\\PC{1,5}".prop_filter_map("an allowed prefix", |text| {
         match Key::Prefix.kind().parse(&text) {
@@ -93,10 +97,7 @@ proptest! {
             prop_assert!(!line.ends_with('…'), "{line}");
         }
         let text = lines.join(" ");
-        let names = all_commands()
-            .filter(|command| works_in_game(command) && command.name != "floor")
-            .map(|command| command.name);
-        for name in names.chain(["f1", "f7", "m1", "m7"]) {
+        for name in IN_THE_GAME.split_whitespace() {
             let named = text
                 .split([' ', ',', '.'])
                 .filter(|word| word.ends_with(name))
