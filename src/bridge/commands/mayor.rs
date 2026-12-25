@@ -32,6 +32,7 @@ pub(super) const COMMANDS: &[Definition] = &[MAYOR];
 
 // An answer of Hypixel counts for this long.
 const FRESH: Duration = Duration::from_secs(300);
+
 #[derive(Default)]
 pub(in crate::bridge) struct Mayors {
     // The members who wait for the election read in flight, which answers them all.

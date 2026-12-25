@@ -282,7 +282,7 @@ pub fn purse_answer(profile: &MemberProfile) -> Answer {
     let Some(&(first, _)) = known.first() else {
         return Err(format!(
             "The Hypixel API shows no coins for {player} ({name}). If the Banking API is off, turn it \
-             on in the SkyBlock Menu under Settings."
+             on in the SkyBlock Menu under Settings, API Settings, then try again."
         ));
     };
     let noun = if first == 1 { " coin" } else { " coins" };

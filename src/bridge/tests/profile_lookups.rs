@@ -311,7 +311,7 @@ fn purse_says_that_a_profile_shows_no_coins() {
     assert_eq!(
         game_answer("!purse PolarBlunk", HYPIXEL_EMPTY_PROFILE),
         "The Hypixel API shows no coins for PolarBlunk (Cucumber). If the Banking API is off, turn \
-         it on in the SkyBlock Menu under Settings."
+         it on in the SkyBlock Menu under Settings, API Settings, then try again."
     );
 }
 
