@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d4390af7f894c1dbecc2ea193a595609784df4196169e5fbeec0b5e76fb7f250 # shrinks to prefix = "ᢰ", soopy = "0⺛!", soopy_commands = true

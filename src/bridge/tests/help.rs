@@ -1,4 +1,8 @@
+use proptest::prelude::*;
+use proptest::test_runner::FileFailurePersistence;
+
 use super::*;
+use crate::bridge::commands::works_in_game;
 
 #[test]
 fn help_in_the_game_lists_the_game_commands_in_one_line() {
@@ -6,23 +10,100 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !8ball, !coinflip, !dice, !pick, !status, !help, !link, !unlink, !inactivity and !back.".into()
+            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help, !link, !unlink, !inactivity and !back.".into()
         )]
     );
 }
 
+// The lines that Steve gets for help in the game, one after the other.
+fn help_lines(settings: Settings) -> Vec<String> {
+    let typed = format!(
+        "Guild > [VIP] Steve [Member]: {}help",
+        settings.command_prefix()
+    );
+    let (mut core, now) = settled_core_with((settings, knows_steve()));
+    let actions = core.handle(line(&typed), now);
+    echoed_parts(&mut core, actions, now)
+        .into_iter()
+        .map(|action| match action {
+            Action::SendInGame(line) => line,
+            other => panic!("{other:?}"),
+        })
+        .collect()
+}
+
+// With this prefix, the names alone still fit in one line.
 #[test]
-fn help_in_the_game_fits_one_line_with_a_long_prefix_and_soopy_commands() {
+fn help_in_the_game_takes_two_lines_with_a_long_prefix_and_soopy_commands() {
     let settings = settings()
         .with_command_prefix("hb!".into())
         .with_soopy_commands(true);
-    let (mut core, now) = ready_core_with((settings, knows_steve()));
     assert_eq!(
-        sends(core.handle(line("Guild > [VIP] Steve [Member]: hb!help"), now)),
-        [gc(
-            "The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
-        )]
+        help_lines(settings),
+        [
+            "gc The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!dicestats, hb!dicetop, hb!status, hb!help, hb!link and hb!unlink.",
+            "gc More commands are hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
+        ]
     );
+}
+
+#[test]
+fn help_in_the_game_takes_a_second_line_when_the_names_alone_do_not_fit() {
+    assert_eq!(
+        help_lines(settings().with_command_prefix("help!".into())),
+        [
+            "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!online, help!nextrank, help!boop, help!8ball, help!coinflip, help!dice, help!pick, help!dicestats, help!dicetop, help!status, help!help, help!link and help!unlink.",
+            "gc More commands are help!inactivity and help!back."
+        ]
+    );
+}
+
+fn prefix() -> impl Strategy<Value = String> {
+    "\\PC{1,5}".prop_filter_map("an allowed prefix", |text| {
+        match Key::Prefix.kind().parse(&text) {
+            Ok(SettingValue::Prefix(prefix)) => Some(prefix),
+            _ => None,
+        }
+    })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 64,
+        ..ProptestConfig::with_failure_persistence(
+            FileFailurePersistence::WithSource("proptest-regressions"),
+        )
+    })]
+
+    #[test]
+    fn each_line_of_help_fits_in_the_game_with_any_prefix(
+        prefix in prefix(),
+        soopy in prefix(),
+        soopy_commands: bool,
+    ) {
+        prop_assume!(prefix != soopy);
+        let lines = help_lines(
+            settings()
+                .with_command_prefix(prefix)
+                .with_soopy_commands(soopy_commands)
+                .with_soopy_prefix(soopy),
+        );
+        for line in &lines {
+            prop_assert!(line.len() <= 255, "{line}");
+            // The game gets a line that is too long cut, with this sign at its end.
+            prop_assert!(!line.ends_with('…'), "{line}");
+        }
+        let text = lines.join(" ");
+        for command in all_commands().filter(|command| works_in_game(command)) {
+            let named = text
+                .split([' ', ',', '.'])
+                .filter(|word| word.ends_with(command.name))
+                .count();
+            // The name of link is also the end of unlink.
+            let expected = if command.name == "link" { 2 } else { 1 };
+            prop_assert_eq!(named, expected, "{}: {}", command.name, text);
+        }
+    }
 }
 
 #[test]
@@ -79,8 +160,10 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
              `/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
              `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
-             `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice, just for show\n\
+             `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice\n\
              `/pick <options>` (`!choose`) · Let the bridge pick one of your options\n\
+             `/dicestats [player]` · Show the dice stats of a player\n\
+             `/dicetop` · Show who won the most with the dice\n\
              `/status` · Show if the bridge is connected to Hypixel and Discord\n\
              `/help` · List the commands\n"
         ),
@@ -153,6 +236,8 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "coinflip",
             "demote",
             "dice",
+            "dicestats",
+            "dicetop",
             "dungeons",
             "forcelink",
             "guildinfo",

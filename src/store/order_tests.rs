@@ -3,7 +3,7 @@ use super::*;
 use crate::bridge::tests::player_uuid;
 use crate::bridge::{
     Ban, DailyLimit, Departure, Invite, JoinDate, LimitUse, MessageRef, PendingApproval, RankRule,
-    Refusal, RolePermissions, WaitingRemovals,
+    Refusal, RolePermissions, Seen, WaitingRemovals,
 };
 
 fn uuid(n: u64) -> PlayerUuid {

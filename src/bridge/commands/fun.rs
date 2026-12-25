@@ -1,7 +1,9 @@
 use std::time::{Duration, Instant};
 
 use super::{Argument, Definition, Invocation, Kind, Level, Run, Switch};
+use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::cards::{GREEN, RED};
+use crate::bridge::dice::Dice;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::repeated_text::RepeatedText;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Key, Settings, in_game};
@@ -12,7 +14,7 @@ pub type Random = Box<dyn FnMut(u32) -> u32 + Send>;
 // The game shows the command as a chat message, which a longer text would split into many lines.
 const MAX_TEXT: u16 = 200;
 
-const fn fun(
+pub(super) const fn fun(
     name: &'static str,
     aliases: &'static [&'static str],
     title: &'static str,
@@ -68,7 +70,7 @@ pub(super) const COMMANDS: &[Definition] = &[
         "dice",
         &["roll"],
         "Dice",
-        "Roll SkyBlock's Archfiend Dice, just for show",
+        "Roll SkyBlock's Archfiend Dice",
         &[Argument {
             name: "kind",
             description: "The normal dice or the High Class one",
@@ -132,56 +134,59 @@ fn coinflip(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action
     answered(core, invocation, &format!(" flipped {side}."), now)
 }
 
-// SkyBlock tries the 7 first, then the 6, and then the others with equal chances. The numbers are
-// from https://hypixelskyblock.minecraft.wiki/w/Archfiend_Dice and
-// https://hypixelskyblock.minecraft.wiki/w/High_Class_Archfiend_Dice, read on 2026-12-23.
-struct Dice {
-    name: &'static str,
-    // The 7 and the 6 each come once in this many tries.
-    seven: u32,
-    six: u32,
-    six_prize: &'static str,
-    // What a 1 to a 5 does.
-    health: [i32; 5],
-}
-
-const ARCHFIEND: Dice = Dice {
-    name: "Archfiend Dice",
-    seven: 6_666,
-    six: 24,
-    six_prize: "15M coins",
-    health: [-120, -80, -40, 40, 80],
-};
-
-const HIGH_CLASS: Dice = Dice {
-    name: "High Class Archfiend Dice",
-    seven: 666,
-    six: 16,
-    six_prize: "100M coins",
-    health: [-300, -200, -100, 100, 200],
-};
-
 fn dice(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let dice = match invocation.argument().as_deref().map(str::trim) {
-        None | Some("") => ARCHFIEND,
-        Some(kind) if kind.eq_ignore_ascii_case("normal") => ARCHFIEND,
-        Some(kind) if kind.eq_ignore_ascii_case("high") => HIGH_CLASS,
-        Some(_) => {
-            let hint = |prefix: &str| format!(", roll with {prefix}dice or {prefix}dice high.");
-            return refused(core, invocation, hint, now);
+    let kind = invocation.argument().unwrap_or_default();
+    let dice = match kind.trim() {
+        "" => Some(Dice::Normal),
+        kind => Dice::from_name(kind),
+    };
+    let Some(dice) = dice else {
+        // Only the prefix takes the stats and the board as words after dice.
+        let hint = |prefix: &str| {
+            let space = if prefix == "/" { "" } else { " " };
+            format!(
+                ", roll with {prefix}dice or {prefix}dice high, or see {prefix}dice{space}stats \
+                 and {prefix}dice{space}top."
+            )
+        };
+        return refused(core, invocation, hint, now);
+    };
+    let rules = dice.rules();
+    let random = &mut core.random;
+    let side = if random(rules.seven) == 0 {
+        7
+    } else if random(rules.six) == 0 {
+        6
+    } else {
+        random(5) + 1
+    };
+    let roller = match &invocation.caller {
+        Caller::Game(player) => Some(player.uuid),
+        Caller::Discord(member) => core.links.of_discord(*member).map(|link| link.uuid),
+    };
+    let counted = roller.map(|uuid| core.count_roll(uuid, dice, side));
+    let result = match rules.health.get(side as usize - 1) {
+        Some(health) => format!(", {health:+} health."),
+        None => {
+            let won = match side {
+                6 => format!("{} coins", shortened(rules.prize.unsigned_abs())),
+                _ => "an Archfiend Dye".into(),
+            };
+            let news = match &counted {
+                Some(counted) if counted.takes_the_lead => ", and now leads the guild".into(),
+                Some(counted) if counted.dry > rules.usual_dry => {
+                    let dry = thousands(counted.dry.into());
+                    format!(", after {dry} rolls without one")
+                }
+                _ => String::new(),
+            };
+            format!(" and won {won}{news}!")
         }
     };
-    let random = &mut core.random;
-    let rolled = if random(dice.seven) == 0 {
-        format!("7 on the {} and won an Archfiend Dye!", dice.name)
-    } else if random(dice.six) == 0 {
-        format!("6 on the {} and won {}!", dice.name, dice.six_prize)
-    } else {
-        let side = random(5);
-        let health = dice.health[side as usize];
-        format!("{} on the {}, {health:+} health.", side + 1, dice.name)
-    };
-    answered(core, invocation, &format!(" rolled a {rolled}"), now)
+    let rolled = format!(" rolled a {side} on the {}{result}", rules.name);
+    let mut actions: Vec<Action> = counted.map(|counted| counted.save).into_iter().collect();
+    actions.extend(answered(core, invocation, &rolled, now));
+    actions
 }
 
 fn pick(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
