@@ -449,8 +449,7 @@ fn the_test_webhook_is_none_by_default_and_comes_from_its_variable() {
     assert_eq!(shown(&[TOKEN, (variable, "70")]), row("70", variable));
 }
 
-// The embed look and its setting of the head are gone, but a database or a deployment can still
-// hold them.
+// A database or a deployment can still hold the embed look and its setting of the head.
 #[test]
 fn the_values_of_the_removed_embed_look_do_not_stop_the_start() {
     let look = "HYBRIDGE__RELAY__CHAT_LOOK";

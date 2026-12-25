@@ -224,7 +224,7 @@ fn only_the_test_webhook_writes_as_a_member() {
     assert!(!from_webhook(None, Some(70)), "a member");
 }
 
-// A relayed line from before the bridge posted only cards has the player in an embed.
+// The channel can still hold relayed lines that name the player in an embed.
 #[test]
 fn a_reply_to_a_post_of_the_bridge_that_is_no_card_holds_no_text_of_it() {
     let mut target = serde_json::to_value(message("")).expect("a message as JSON");
