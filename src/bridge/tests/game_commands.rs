@@ -81,10 +81,13 @@ fn game_answers_hold_no_colon_with_a_space() {
             .into_iter()
             .filter(|action| *action != Action::SendInGame(ONLINE_QUERY.into()))
             .collect();
-        let [Action::SendInGame(answer)] = answers.as_slice() else {
-            panic!("{command}: {answers:?}");
-        };
-        assert!(!answer.contains(": "), "{command}: {answer}");
+        assert!(!answers.is_empty(), "{command}");
+        for answer in answers {
+            let Action::SendInGame(answer) = answer else {
+                panic!("{command}: {answer:?}");
+            };
+            assert!(!answer.contains(": "), "{command}: {answer}");
+        }
     }
 }
 
