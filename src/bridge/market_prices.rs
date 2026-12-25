@@ -2,8 +2,6 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
-
 use super::cached::{Cached, State};
 use super::commands::prices::price_answer;
 use super::fetch_queue::{Fetched, unavailable};
@@ -15,6 +13,14 @@ const PRICES_COUNT: Duration = Duration::from_secs(60);
 const NAMES_COUNT: Duration = Duration::from_secs(86_400);
 // Far above every price in the game, so that the sums of an answer cannot overflow.
 const HIGHEST_PRICE: f64 = 1e15;
+
+// The rows of the small tables that the API adapter makes from the big answers, as JSON arrays.
+// The ID and the name of an item.
+pub type NameRow = (String, String);
+// The ID of a product, what an instant buy costs, what an instant sale gives, and the trade.
+pub type BazaarRow = (String, Option<f64>, Option<f64>, u64);
+// The ID and the lowest BIN of an item.
+pub type LowestBinRow = (String, f64);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Market {
@@ -199,15 +205,10 @@ impl MarketPrices {
     }
 
     fn store(&mut self, fetch: &Fetch, body: Option<&str>, now: Instant) {
-        let rows = body
-            .and_then(|body| serde_json::from_str::<Vec<Value>>(body).ok())
-            .filter(|rows| !rows.is_empty());
         match fetch {
-            Fetch::ItemNames => self.items.store(rows.map(|rows| items(&rows)), now),
-            Fetch::Bazaar => self.bazaar.store(rows.map(|rows| bazaar_rows(&rows)), now),
-            _ => self
-                .auctions
-                .store(rows.map(|rows| auction_rows(&rows)), now),
+            Fetch::ItemNames => self.items.store(body.and_then(items), now),
+            Fetch::Bazaar => self.bazaar.store(body.and_then(bazaar_rows), now),
+            _ => self.auctions.store(body.and_then(auction_rows), now),
         }
         self.bazaar_entries = named(&self.bazaar, &self.items);
         self.auction_entries = named(&self.auctions, &self.items);
@@ -227,58 +228,45 @@ fn named(rows: &Cached<Rows>, items: &Cached<Items>) -> Vec<(Entry, Price)> {
         .collect()
 }
 
-fn items(rows: &[Value]) -> Items {
-    let names: HashMap<String, String> = rows
-        .iter()
-        .filter_map(|row| {
-            let name = item_names::clean(row[1].as_str()?)?;
-            Some((row[0].as_str()?.into(), name))
-        })
+// Each table is None for a body that holds no row, which counts as a failed read.
+fn items(body: &str) -> Option<Items> {
+    let rows: Vec<NameRow> = serde_json::from_str(body).ok()?;
+    let names: HashMap<String, String> = (rows.into_iter())
+        .filter_map(|(id, name)| Some((id, item_names::clean(&name)?)))
         .collect();
     let mut sorted: Vec<&String> = names.values().collect();
     sorted.sort();
     sorted.dedup();
-    let entries = sorted.into_iter().cloned().map(Entry::new).collect();
-    Items { names, entries }
+    let entries: Vec<Entry> = sorted.into_iter().cloned().map(Entry::new).collect();
+    (!entries.is_empty()).then_some(Items { names, entries })
 }
 
-fn price(value: &Value) -> Option<f64> {
-    let price = value.as_f64()?;
-    (0.0..=HIGHEST_PRICE).contains(&price).then_some(price)
+fn possible(price: &f64) -> bool {
+    (0.0..=HIGHEST_PRICE).contains(price)
 }
 
 // The product with the most trade first.
-fn bazaar_rows(rows: &[Value]) -> Rows {
-    let mut products: Vec<(u64, String, Price)> = rows
-        .iter()
-        .filter_map(|row| {
-            let prices = Price::Bazaar {
-                buy: price(&row[1]),
-                sell: price(&row[2]),
-            };
-            Some((
-                row[3].as_u64().unwrap_or(0),
-                row[0].as_str()?.into(),
-                prices,
-            ))
+fn bazaar_rows(body: &str) -> Option<Rows> {
+    let mut rows: Vec<BazaarRow> = serde_json::from_str(body).ok()?;
+    rows.sort_by_key(|(.., trade)| Reverse(*trade));
+    let rows: Rows = (rows.into_iter())
+        .map(|(id, buy, sell, _)| {
+            let (buy, sell) = (buy.filter(possible), sell.filter(possible));
+            (id, Price::Bazaar { buy, sell })
         })
         .collect();
-    products.sort_by_key(|(trade, ..)| Reverse(*trade));
-    (products.into_iter())
-        .map(|(_, id, prices)| (id, prices))
-        .collect()
+    (!rows.is_empty()).then_some(rows)
 }
 
 // The cheapest item first, so that of two items with the same name the cheaper one counts.
-fn auction_rows(rows: &[Value]) -> Rows {
-    let mut bins: Vec<(f64, String)> = rows
-        .iter()
-        .filter_map(|row| Some((price(&row[1])?, row[0].as_str()?.into())))
+fn auction_rows(body: &str) -> Option<Rows> {
+    let mut rows: Vec<LowestBinRow> = serde_json::from_str(body).ok()?;
+    rows.retain(|(_, price)| possible(price));
+    rows.sort_by(|(_, one), (_, other)| one.total_cmp(other));
+    let rows: Rows = (rows.into_iter())
+        .map(|(id, price)| (id, Price::LowestBin(price)))
         .collect();
-    bins.sort_by(|(one, _), (other, _)| one.total_cmp(other));
-    (bins.into_iter())
-        .map(|(price, id)| (id, Price::LowestBin(price)))
-        .collect()
+    (!rows.is_empty()).then_some(rows)
 }
 
 impl Core {

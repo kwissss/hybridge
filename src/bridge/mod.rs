@@ -254,6 +254,7 @@ use lookup_answers::LookupCommands;
 use lookups::Lookups;
 pub use lost_messages::{LostMessage, LostReason};
 use market_prices::MarketPrices;
+pub use market_prices::{BazaarRow, LowestBinRow, NameRow};
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;

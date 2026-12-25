@@ -4,19 +4,19 @@
 // a failed read.
 use serde_json::{Value, json};
 
-use crate::bridge::Fetch;
+use crate::bridge::{BazaarRow, Fetch, LowestBinRow, NameRow};
 use crate::telemetry::NOT_THE_JSON;
 
 pub fn table(fetch: &Fetch, body: &str) -> Result<String, &'static str> {
     let answer: Value = serde_json::from_str(body).map_err(|_| NOT_THE_JSON)?;
     let rows = match fetch {
-        Fetch::ItemNames => item_names(&answer),
-        Fetch::Bazaar => bazaar(&answer),
-        Fetch::LowestBins => lowest_bins(&answer),
+        Fetch::ItemNames => item_names(&answer).map(|rows| json!(rows)),
+        Fetch::Bazaar => bazaar(&answer).map(|rows| json!(rows)),
+        Fetch::LowestBins => lowest_bins(&answer).map(|rows| json!(rows)),
         _ => None,
     };
     match rows {
-        Some(rows) if !rows.is_empty() => Ok(Value::from(rows).to_string()),
+        Some(rows) if rows != json!([]) => Ok(rows.to_string()),
         _ => Err(NOT_THE_JSON),
     }
 }
@@ -25,30 +25,33 @@ fn successful(answer: &Value) -> Option<&Value> {
     (answer["success"] == true).then_some(answer)
 }
 
-fn item_names(answer: &Value) -> Option<Vec<Value>> {
+fn item_names(answer: &Value) -> Option<Vec<NameRow>> {
     let items = successful(answer)?["items"].as_array()?.iter();
-    let rows = items.filter_map(|item| {
-        let id = item["id"].as_str()?;
-        Some(json!([id, item["name"].as_str()?]))
-    });
+    let rows =
+        items.filter_map(|item| Some((item["id"].as_str()?.into(), item["name"].as_str()?.into())));
     Some(rows.collect())
 }
 
 // `buy_summary` holds the orders that an instant buy takes, with the best one first. The averages
 // in `quick_status` are not the price that a player pays.
-fn bazaar(answer: &Value) -> Option<Vec<Value>> {
+fn bazaar(answer: &Value) -> Option<Vec<BazaarRow>> {
     let products = successful(answer)?["products"].as_object()?.iter();
     let rows = products.map(|(id, product)| {
         let first = |orders: &str| product[orders][0]["pricePerUnit"].as_f64();
         let traded = |week: &str| product["quick_status"][week].as_u64().unwrap_or(0);
         let trade = traded("buyMovingWeek").saturating_add(traded("sellMovingWeek"));
-        json!([id, first("buy_summary"), first("sell_summary"), trade])
+        (
+            id.clone(),
+            first("buy_summary"),
+            first("sell_summary"),
+            trade,
+        )
     });
     Some(rows.collect())
 }
 
-fn lowest_bins(answer: &Value) -> Option<Vec<Value>> {
+fn lowest_bins(answer: &Value) -> Option<Vec<LowestBinRow>> {
     let prices = answer.as_object()?.iter();
-    let rows = prices.filter_map(|(id, price)| Some(json!([id, price.as_f64()?])));
+    let rows = prices.filter_map(|(id, price)| Some((id.clone(), price.as_f64()?)));
     Some(rows.collect())
 }
