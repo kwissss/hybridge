@@ -258,7 +258,7 @@ What a bridge channel shows of one line of a command's answer.
 _Avoid_: Echo (that is Hypixel's line)
 
 **Raw line**:
-A line that an admin sends into the game as typed, with `/raw`, while a debug setting allows it.
+A line that an admin, or the test webhook of a live test, sends into the game as typed, with `/raw`, while a debug setting allows it.
 _Avoid_: Raw message
 
 **Lost message**:

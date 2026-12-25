@@ -3,12 +3,14 @@
 # Usage: scripts/live.sh start [--volume <name>] [--without-members-intent] [--test-webhook]
 #                             [--test-player <name>] [--trace] [image | --patch <file>]
 #        scripts/live.sh volume [--other-bot] <new volume> <image> [<source volume>]
-#        scripts/live.sh stop | log [lines] | metrics | db <sql>
+#        scripts/live.sh stop | log [lines] | game <line>... | metrics | db <sql>
 # --patch builds from a temporary copy of the repo with a unified diff applied, for a throwaway
 # change such as a test line. The repo itself stays as it is.
 # --without-members-intent runs the bot of LIVE_TOKEN_WITHOUT_MEMBERS_INTENT. Give it a volume of its
 # own, because each bot has its own emojis and the database records them.
 # --test-webhook lets the bridge read the messages of scripts/live-webhook.sh say as a member's.
+# It also turns on raw commands, so that game sends its lines into the game as they are, such as
+# 'g online', 3 seconds apart, and shows the log of that time. Admins then have /raw too.
 # --test-player links that webhook to a Minecraft account, such as the bridge account, which is in the
 # guild. Without it, --test-webhook takes such a link away.
 # --trace sends the traces to the Jaeger container, for scripts/live-traces.py.
@@ -117,6 +119,18 @@ stop() {
 	fi
 }
 
+# The arguments go to docker logs.
+show_log() {
+	docker logs "$@" "$name" 2>&1 |
+		jq --raw-output --unbuffered 'select(
+			.level == "WARN" or .level == "ERROR"
+			or (.fields.message | IN("chat line", "sending a command", "alert", "readiness changed", "shutting down"))
+			or (.fields.message == "Discord request" and (.fields.status | startswith("2") | not))
+		) | select((.fields.message | tostring | contains("WrongType")) | not)
+		| "\(.timestamp[11:23]) \(.level) \(.fields.message): \(.fields.line // .fields.command // .fields.alert // .fields.ready // .fields.reason // .fields.error // .fields.errors
+			// (.fields | select(.route) | "\(.method) \(.route) \(.status)") // "")"'
+}
+
 case ${1:-} in
 start)
 	shift
@@ -195,7 +209,7 @@ start)
 	fi
 	if [[ $test_webhook == true ]]; then
 		webhook=$("$(dirname "$0")/live-webhook.sh" id)
-		options+=(--env "HYBRIDGE__DEBUG__TEST_WEBHOOK=$webhook")
+		options+=(--env "HYBRIDGE__DEBUG__TEST_WEBHOOK=$webhook" --env HYBRIDGE__DEBUG__RAW_COMMANDS=true)
 		link_test_webhook "$volume" "$webhook" "$test_uuid"
 	fi
 	# live:log shows chat lines, sends, and Discord requests, which the bridge logs at debug level.
@@ -283,15 +297,32 @@ stop)
 	stop
 	;;
 log)
-	docker logs "$name" 2>&1 |
-		jq --raw-output --unbuffered 'select(
-			.level == "WARN" or .level == "ERROR"
-			or (.fields.message | IN("chat line", "sending a command", "alert", "readiness changed", "shutting down"))
-			or (.fields.message == "Discord request" and (.fields.status | startswith("2") | not))
-		) | select((.fields.message | tostring | contains("WrongType")) | not)
-		| "\(.timestamp[11:23]) \(.level) \(.fields.message): \(.fields.line // .fields.command // .fields.alert // .fields.ready // .fields.reason // .fields.error // .fields.errors
-			// (.fields | select(.route) | "\(.method) \(.route) \(.status)") // "")"' |
-		tail -n "${2:-40}"
+	show_log | tail -n "${2:-40}"
+	;;
+game)
+	shift
+	[[ $# -gt 0 ]] || usage
+	for line in "$@"; do
+		# Discord cuts the space at the end of "/raw ", and the bridge would relay the rest.
+		[[ $line == *[![:space:]]* ]] || usage
+	done
+	# A bridge that does not know raw lines from the webhook would write them into guild chat.
+	if [[ $(docker container inspect --format '{{.State.Running}}' "$name" 2>/dev/null) != true ]] ||
+		! docker logs "$name" 2>&1 | grep 'the test webhook can send raw lines into the game' >/dev/null; then
+		echo "live:game needs a running bridge of this version or later, start it with: scripts/live.sh start --test-webhook" >&2
+		exit 1
+	fi
+	since=$(date --utc +%FT%T.%NZ)
+	"$(dirname "$0")/live-webhook.sh" say "${@/#//raw }"
+	show_log --since "$since"
+	# The bridge sends lines of its own too, so only the raw ones count, each with one INFO entry.
+	sent=$(docker logs --since "$since" "$name" 2>&1 |
+		jq --slurp 'map(select(.level == "INFO" and .fields.message == "sending a command"
+			and .span."hybridge.minecraft.command" == "raw")) | length')
+	if ((sent < $#)); then
+		echo "the bridge did not send every line, see the reason with: mise run live:discord log" >&2
+		exit 1
+	fi
 	;;
 metrics)
 	curl --silent localhost:9090/metrics | grep --invert-match '^#'

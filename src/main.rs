@@ -119,6 +119,10 @@ async fn main() -> ExitCode {
             webhook,
             "the messages of the test webhook count as those of a member. Turn it off outside a test install"
         );
+        // scripts/live.sh looks for this text, because an older release would relay a raw line.
+        if config.raw_commands.value {
+            warn!("the test webhook can send raw lines into the game");
+        }
     }
 
     let readiness = Arc::new(AtomicBool::new(false));
@@ -163,6 +167,7 @@ async fn main() -> ExitCode {
         config.discord.server.value,
         config.backups.value,
         config.raw_commands.value,
+        test_webhook,
         &config.settings,
     );
     let core = Core::new(settings, kept, Box::new(|below| fastrand::u32(..below)));

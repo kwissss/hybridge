@@ -73,7 +73,7 @@ An environment variable can set each setting too. It then locks that setting in 
 
 The setting `debug.raw_commands` is for test installs. While it is `true`, admins have [`/raw`](commands.md#raw-commands), which gives them full control of the bridge account.
 
-The setting `debug.test_webhook` is for test installs too. It takes the ID of one Discord webhook. Hybridge then treats the messages of that webhook in the bridge channels as those of a member without roles, so a script can test the chat and the commands with the prefix.
+The setting `debug.test_webhook` is for test installs too. It takes the ID of one Discord webhook. Hybridge then treats the messages of that webhook in the bridge channels as those of a member without roles, so a script can test the chat and the commands with the prefix. While `debug.raw_commands` is `true` too, a message of the webhook that starts with `/raw ` goes into the game as `/raw` does, so anyone who has the webhook's URL has full control of the bridge account.
 
 The setting `guild_notifications.logins` decides how Discord shows logins and logouts:
 

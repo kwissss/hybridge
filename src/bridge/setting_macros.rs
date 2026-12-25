@@ -30,6 +30,8 @@ macro_rules! settings {
             backups: u32,
             // Whether admins have /raw, which only a variable turns on.
             raw_commands: bool,
+            // The webhook of live tests, whose messages count as those of a member.
+            test_webhook: Option<NonZeroU64>,
         }
 
         impl Default for Settings {
@@ -44,6 +46,7 @@ macro_rules! settings {
                     version: VERSION,
                     backups: 0,
                     raw_commands: false,
+                    test_webhook: None,
                 }
             }
         }

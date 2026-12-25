@@ -10,7 +10,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::runner::STOPPED;
 use crate::bridge::send_queue::LineId;
-use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Requester};
+use crate::bridge::{Action, Caller, Card, Chat, CommandAnswer, Core, DiscordMessage, Requester};
 
 // How long after the send the game's lines count as the answer. Hypixel does not say which line
 // answers which command.
@@ -116,6 +116,26 @@ fn verbatim(lines: &[String]) -> String {
 }
 
 impl Core {
+    // A webhook cannot use a slash command, so a live test types this one. Discord sends the ID of
+    // the webhook as the author of its messages. The log shows the answer.
+    pub(in crate::bridge) fn test_webhook_raw(
+        &mut self,
+        message: &DiscordMessage,
+        chat: Chat,
+        now: Instant,
+    ) -> Option<Vec<Action>> {
+        let line = message.content.strip_prefix("/raw ")?;
+        if !self.settings.raw_commands() || self.settings.test_webhook() != Some(message.user) {
+            return None;
+        }
+        let caller = Caller::Discord(message.user);
+        let invocation = Invocation {
+            requester: Requester::unanswered(),
+            ..Invocation::in_game(&RAW, vec![line.into()], caller, chat)
+        };
+        Some(raw(self, invocation, now))
+    }
+
     pub(in crate::bridge) fn raw_lines_tick(&mut self, now: Instant) -> Vec<Action> {
         let late = self.send_queue.late(now);
         let ended = self.raw_lines.0.extract_if(.., |line| match line.sent {
