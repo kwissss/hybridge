@@ -76,6 +76,17 @@ impl GameLine {
         Self(format!("{}{mark}", self.0[..end].trim_end()))
     }
 
+    // The line with a mark at the end of its text, ahead of the marker that ends a part. None when
+    // the mark does not fit.
+    pub fn with_mark_in_part(&self, mark: &str) -> Option<Self> {
+        if self.0.len() + mark.len() > LINE_LIMIT {
+            return None;
+        }
+        let text = self.0.strip_suffix(SPLIT_MARKER).unwrap_or(&self.0);
+        let (text, end) = self.0.split_at(text.trim_end().len());
+        Some(Self(format!("{text}{mark}{end}")))
+    }
+
     // A vanilla server disconnects a client whose chat command holds a section sign or a
     // control character. A line break becomes a space, so the words around it stay apart.
     pub fn sent(&self) -> String {

@@ -175,6 +175,7 @@ mod relay_counts;
 pub(crate) mod render_samples;
 mod repeat_endings;
 mod repeated_commands;
+mod repeated_messages;
 mod replaced_links;
 
 pub(crate) use guild_experience::{day, saved_days};
