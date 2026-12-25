@@ -189,29 +189,21 @@ fn each_end_of_the_game_line_posts_the_answer_once() {
 #[test]
 fn an_answer_in_several_lines_posts_each_line_with_its_echo() {
     let (mut core, now) = settled_core_with(knows_steve());
-    let at = |ms| now + Duration::from_millis(ms);
-    let mut lines = Vec::new();
-    for (ms, start) in [
-        (0, "The commands are !level, "),
-        (500, "More commands are "),
-    ] {
-        let event = match ms {
-            0 => steve_types("!help"),
-            _ => Event::Tick,
-        };
-        let sent = match &seen(core.handle(event, at(ms)))[..] {
-            [.., Action::SendInGame(sent)] => sent.strip_prefix("gc ").unwrap().to_string(),
-            other => panic!("{other:?}"),
-        };
-        assert!(sent.starts_with(start), "{sent}");
-        assert_eq!(
-            seen(core.handle(echo(&sent), at(ms + 100))),
-            [answer_post(&sent)]
-        );
-        lines.push(sent);
-    }
-    assert_eq!(lines.len(), 2);
-    assert_eq!(seen(core.handle(Event::Tick, at(10_000))), []);
+    let [first, more] = super::help::HELP;
+    let typed = chat_post(
+        GUILD_CHANNEL,
+        said_card("Steve", GRAY, &["!help"]),
+        Chat::Guild,
+        1,
+    );
+    let steps = vec![
+        (steve_types("!help"), 0, vec![typed, gc(first)]),
+        (echo(first), 100, vec![answer_post(first)]),
+        (Event::Tick, 500, vec![gc(more)]),
+        (echo(more), 600, vec![answer_post(more)]),
+        (Event::Tick, 10_000, vec![]),
+    ];
+    run(&mut core, now, steps);
 }
 
 const ONLINE_COUNT: &str = "2 of 2 online. List sent to Discord.";

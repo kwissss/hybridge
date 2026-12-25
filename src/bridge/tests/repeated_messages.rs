@@ -87,6 +87,34 @@ fn a_repeated_part_goes_again_ahead_of_the_parts_after_it() {
     run(&mut core, now, steps);
 }
 
+// "gc Alice: ", 240 letters, and " ➩" make 254 of the 255 characters of a line, so no ending fits,
+// and no letter of the member is cut for one.
+#[test]
+fn a_repeated_part_without_room_for_the_ending_is_not_sent_again() {
+    let (mut core, now) = settled_core();
+    let one = NonZeroU64::new(1).unwrap();
+    let a = "a".repeat(240);
+    let steps = vec![
+        (
+            discord_with_id(1, &format!("{a} bbbbbbbbbb")),
+            0,
+            vec![gc(&format!("Alice: {a} ➩"))],
+        ),
+        (
+            line(REPEAT),
+            100,
+            vec![
+                rejected(one),
+                lost(one, LostReason::Repeat),
+                lost_reply(1, REPEATED),
+            ],
+        ),
+        (Event::Tick, 500, vec![]),
+        (Event::Tick, 10_000, vec![]),
+    ];
+    run(&mut core, now, steps);
+}
+
 // "➩bbbbbbbbbb" has 11 characters, and 0.18 of 11 rounds up to 2, so the ending has 3 dots.
 #[test]
 fn a_repeated_last_part_goes_again_and_the_message_counts_once() {
