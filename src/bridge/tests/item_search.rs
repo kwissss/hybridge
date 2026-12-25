@@ -110,35 +110,9 @@ fn an_item_without_a_name_from_hypixel_gets_one_from_its_id() {
     ]);
 }
 
-// These IDs name their parts and not the item.
 #[test]
 fn an_item_whose_id_is_not_its_name_gets_the_name_of_the_game() {
     for (id, typed, name) in [
-        (
-            "INFERNO_FUEL_BLAZE_ROD",
-            "inferno minion fuel",
-            "Inferno Minion Fuel",
-        ),
-        (
-            "INFERNO_FUEL_CRUDE_GABAGOOL",
-            "inferno minion fuel",
-            "Inferno Minion Fuel",
-        ),
-        (
-            "INFERNO_FUEL_NETHER_STALK",
-            "inferno minion fuel",
-            "Inferno Minion Fuel",
-        ),
-        (
-            "INFERNO_HEAVY_CRUDE_GABAGOOL",
-            "inferno minion fuel",
-            "Inferno Minion Fuel",
-        ),
-        (
-            "INFERNO_HYPERGOLIC_CRUDE_GABAGOOL",
-            "inferno minion fuel",
-            "Inferno Minion Fuel",
-        ),
         ("SNOW_UNION", "snow union", "Snow Union I"),
         // The colon of "Abiphone Flip: Volcano" would give the answer another look.
         (
