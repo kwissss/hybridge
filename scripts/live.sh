@@ -51,32 +51,50 @@ sqlite() {
 	docker run --rm --interactive --network none "${@:1:$#-1}" hybridge:sqlite sqlite3 "${@: -1}"
 }
 
-# The bridge reads the links at its start and keeps them in memory, so it must not run.
-link_test_webhook() {
-	local volume=$1 webhook=$2 player=$3 uuid='' linked
-	if [[ -n $player ]]; then
-		uuid=$(curl --fail --silent --show-error --max-time 10 \
-			"https://api.minecraftservices.com/minecraft/profile/lookup/name/$player" |
-			jq --raw-output '.id | select(test("^[0-9a-f]{32}$"))')
-		if [[ -z $uuid ]]; then
-			echo "Mojang knows no player $player" >&2
-			exit 2
-		fi
+player_uuid() {
+	local answer status
+	answer=$(curl --silent --show-error --max-time 10 --write-out '\n%{http_code}' \
+		"https://api.minecraftservices.com/minecraft/profile/lookup/name/$1")
+	status=${answer##*$'\n'}
+	if [[ $status == 404 ]]; then
+		echo "Mojang knows no player $1" >&2
+		exit 2
+	elif [[ $status != 200 ]]; then
+		echo "Mojang answered with status $status, try again later" >&2
+		exit 1
 	fi
+	jq --raw-output '.id | if test("^[0-9a-f]{32}$") then . else error("not a UUID") end' \
+		<<<"${answer%$'\n'*}"
+}
+
+# The bridge reads the links at its start and keeps them in memory, so it must not run. An empty
+# uuid only takes the link away.
+link_test_webhook() {
+	local volume=$1 webhook=$2 uuid=$3 database linked
+	# sqlite3 would make a missing database as root, and the bridge could not write to it.
+	database=$(docker run --rm --network none --volume "$volume:/config" alpine:3 \
+		sh -c 'if [ -s /config/hybridge.db ]; then echo yes; else echo no; fi')
+	if [[ $database == no ]]; then
+		[[ -n $uuid ]] || return 0
+		echo "the volume $volume has no database yet, start the bridge once without --test-player" >&2
+		exit 2
+	fi
+	# A player has one link, so the link of a real member stays as it is, and then the webhook keeps
+	# its old link too.
 	linked=$(
-		{
-			echo ".bail on"
-			echo "DELETE FROM links WHERE discord = $webhook;"
-			# A player has one link, so the link of a real member stays as it is.
-			if [[ -n $uuid ]]; then
-				echo "INSERT INTO links (discord, uuid) SELECT $webhook, '$uuid'"
-				echo "WHERE NOT EXISTS (SELECT 1 FROM links WHERE uuid = '$uuid');"
-				echo "SELECT changes();"
-			fi
-		} | sqlite --volume "$volume:/config" /config/hybridge.db
+		sqlite --volume "$volume:/config" /config/hybridge.db <<-EOF
+			.bail on
+			BEGIN;
+			DELETE FROM links WHERE discord = $webhook
+			AND NOT EXISTS (SELECT 1 FROM links WHERE uuid = '$uuid' AND discord != $webhook);
+			INSERT INTO links (discord, uuid) SELECT $webhook, '$uuid'
+			WHERE '$uuid' != '' AND NOT EXISTS (SELECT 1 FROM links WHERE uuid = '$uuid');
+			SELECT changes();
+			COMMIT;
+		EOF
 	)
-	if [[ $linked == 0 ]]; then
-		echo "$player is linked to a Discord member already" >&2
+	if [[ -n $uuid && $linked == 0 ]]; then
+		echo "the player of --test-player is linked to a Discord member already" >&2
 		exit 2
 	fi
 }
@@ -107,6 +125,7 @@ start)
 	bot=HYBRIDGE__DISCORD__TOKEN
 	test_webhook=false
 	test_player=
+	test_uuid=
 	trace=false
 	options=()
 	while [[ $# -gt 0 ]]; do
@@ -150,6 +169,10 @@ start)
 		echo "$env_file needs $bot" >&2
 		exit 2
 	fi
+	# Before the stop, so that a typing mistake leaves a running bridge alone.
+	if [[ -n $test_player ]]; then
+		test_uuid=$(player_uuid "$test_player")
+	fi
 	if [[ -n $patch_file ]]; then
 		copy=$(mktemp -d)
 		trap 'rm -rf "$copy"' EXIT
@@ -172,7 +195,7 @@ start)
 	if [[ $test_webhook == true ]]; then
 		webhook=$("$(dirname "$0")/live-webhook.sh" id)
 		options+=(--env "HYBRIDGE__DEBUG__TEST_WEBHOOK=$webhook")
-		link_test_webhook "$volume" "$webhook" "$test_player"
+		link_test_webhook "$volume" "$webhook" "$test_uuid"
 	fi
 	# live:log shows chat lines, sends, and Discord requests, which the bridge logs at debug level.
 	log_level=$(env_value RUST_LOG)
