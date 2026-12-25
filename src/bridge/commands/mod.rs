@@ -10,6 +10,7 @@ pub(super) mod inactivity;
 pub(super) mod level;
 pub(super) mod link;
 pub(super) mod list;
+pub(super) mod mayor;
 pub(super) mod member;
 pub(super) mod moderation;
 pub(super) mod next_rank;
@@ -270,6 +271,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(online::COMMANDS)
         .chain(list::COMMANDS)
         .chain(next_rank::COMMANDS)
+        .chain(mayor::COMMANDS)
         .chain(boop::COMMANDS)
         .chain(fun::COMMANDS)
         .chain(dice_stats::COMMANDS)
