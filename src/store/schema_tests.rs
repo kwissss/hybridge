@@ -175,6 +175,8 @@ fn the_stored_words_stay_as_released() {
             "back",
             "ban",
             "unban",
+            "bz",
+            "ah",
         ]
     );
     let keys: Vec<&str> = KEYS.iter().map(|key| key.name()).collect();
@@ -197,6 +199,7 @@ fn the_stored_words_stay_as_released() {
             "commands.prefix",
             "commands.in_game",
             "commands.fun",
+            "commands.auction_prices",
             "soopy.enabled",
             "soopy.prefix",
             "relay.filtered_words",

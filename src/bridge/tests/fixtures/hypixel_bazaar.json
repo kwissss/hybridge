@@ -1,0 +1,743 @@
+{
+  "success": true,
+  "lastUpdated": 1798182526428,
+  "products": {
+    "BOOSTER_COOKIE": {
+      "product_id": "BOOSTER_COOKIE",
+      "sell_summary": [
+        {
+          "amount": 5,
+          "pricePerUnit": 13000005.5,
+          "orders": 1
+        },
+        {
+          "amount": 2,
+          "pricePerUnit": 13000005.4,
+          "orders": 2
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 20,
+          "pricePerUnit": 13336989.2,
+          "orders": 2
+        },
+        {
+          "amount": 7,
+          "pricePerUnit": 13336989.3,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "BOOSTER_COOKIE",
+        "sellPrice": 12664373.205386417,
+        "sellVolume": 41215,
+        "sellMovingWeek": 64966,
+        "sellOrders": 1396,
+        "buyPrice": 13337387.69240122,
+        "buyVolume": 13757,
+        "buyMovingWeek": 81213,
+        "buyOrders": 1105
+      }
+    },
+    "ENCHANTED_DIAMOND_BLOCK": {
+      "product_id": "ENCHANTED_DIAMOND_BLOCK",
+      "sell_summary": [
+        {
+          "amount": 926,
+          "pricePerUnit": 202376.2,
+          "orders": 1
+        },
+        {
+          "amount": 1322,
+          "pricePerUnit": 202376.1,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 40,
+          "pricePerUnit": 204972.3,
+          "orders": 1
+        },
+        {
+          "amount": 177,
+          "pricePerUnit": 204972.4,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "ENCHANTED_DIAMOND_BLOCK",
+        "sellPrice": 200969.8637301306,
+        "sellVolume": 5055165,
+        "sellMovingWeek": 1543707,
+        "sellOrders": 2189,
+        "buyPrice": 204973.5574468085,
+        "buyVolume": 53515,
+        "buyMovingWeek": 754009,
+        "buyOrders": 104
+      }
+    },
+    "ENCHANTED_DIAMOND": {
+      "product_id": "ENCHANTED_DIAMOND",
+      "sell_summary": [
+        {
+          "amount": 2848,
+          "pricePerUnit": 1288.5,
+          "orders": 1
+        },
+        {
+          "amount": 1024,
+          "pricePerUnit": 1288.4,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 17501,
+          "pricePerUnit": 1458.0,
+          "orders": 2
+        },
+        {
+          "amount": 836,
+          "pricePerUnit": 1478.6,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "ENCHANTED_DIAMOND",
+        "sellPrice": 1278.0320682209597,
+        "sellVolume": 6009869,
+        "sellMovingWeek": 18079837,
+        "sellOrders": 188,
+        "buyPrice": 1478.1549188979002,
+        "buyVolume": 1791258,
+        "buyMovingWeek": 5511190,
+        "buyOrders": 1340
+      }
+    },
+    "ENCHANTMENT_SHARPNESS_6": {
+      "product_id": "ENCHANTMENT_SHARPNESS_6",
+      "sell_summary": [
+        {
+          "amount": 2,
+          "pricePerUnit": 1281068.7,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 1220989.6,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 3,
+          "pricePerUnit": 1421238.6,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 1421238.7,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "ENCHANTMENT_SHARPNESS_6",
+        "sellPrice": 470415.48086419754,
+        "sellVolume": 4781,
+        "sellMovingWeek": 2770,
+        "sellOrders": 406,
+        "buyPrice": 1424782.4990384614,
+        "buyVolume": 5152,
+        "buyMovingWeek": 6736,
+        "buyOrders": 992
+      }
+    },
+    "ENCHANTMENT_SHARPNESS_7": {
+      "product_id": "ENCHANTMENT_SHARPNESS_7",
+      "sell_summary": [
+        {
+          "amount": 1,
+          "pricePerUnit": 62092891.0,
+          "orders": 1
+        },
+        {
+          "amount": 2,
+          "pricePerUnit": 62092890.9,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 1,
+          "pricePerUnit": 66380119.9,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 66380120.0,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "ENCHANTMENT_SHARPNESS_7",
+        "sellPrice": 61843576.8875,
+        "sellVolume": 690,
+        "sellMovingWeek": 260,
+        "sellOrders": 498,
+        "buyPrice": 66380119.95,
+        "buyVolume": 80,
+        "buyMovingWeek": 803,
+        "buyOrders": 58
+      }
+    },
+    "ENCHANTMENT_ULTIMATE_REITERATE_1": {
+      "product_id": "ENCHANTMENT_ULTIMATE_REITERATE_1",
+      "sell_summary": [
+        {
+          "amount": 59,
+          "pricePerUnit": 191004.6,
+          "orders": 1
+        },
+        {
+          "amount": 26,
+          "pricePerUnit": 191004.5,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 2,
+          "pricePerUnit": 237730.9,
+          "orders": 1
+        },
+        {
+          "amount": 2,
+          "pricePerUnit": 237731.0,
+          "orders": 2
+        }
+      ],
+      "quick_status": {
+        "productId": "ENCHANTMENT_ULTIMATE_REITERATE_1",
+        "sellPrice": 176760.2107614213,
+        "sellVolume": 48628,
+        "sellMovingWeek": 22066,
+        "sellOrders": 1082,
+        "buyPrice": 240509.00707964602,
+        "buyVolume": 5557,
+        "buyMovingWeek": 11326,
+        "buyOrders": 750
+      }
+    },
+    "ENCHANTMENT_ULTIMATE_WISE_5": {
+      "product_id": "ENCHANTMENT_ULTIMATE_WISE_5",
+      "sell_summary": [
+        {
+          "amount": 18,
+          "pricePerUnit": 400120.1,
+          "orders": 2
+        },
+        {
+          "amount": 255,
+          "pricePerUnit": 400120.0,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 2,
+          "pricePerUnit": 586328.2,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 586328.4,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "ENCHANTMENT_ULTIMATE_WISE_5",
+        "sellPrice": 400120.0065934066,
+        "sellVolume": 6790,
+        "sellMovingWeek": 2698,
+        "sellOrders": 275,
+        "buyPrice": 586330.1206896552,
+        "buyVolume": 4738,
+        "buyMovingWeek": 9717,
+        "buyOrders": 601
+      }
+    },
+    "ENCHANTMENT_ULTIMATE_SOUL_EATER_5": {
+      "product_id": "ENCHANTMENT_ULTIMATE_SOUL_EATER_5",
+      "sell_summary": [
+        {
+          "amount": 2,
+          "pricePerUnit": 12640163.4,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 12640163.3,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 2,
+          "pricePerUnit": 15199998.9,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 15199999.0,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "ENCHANTMENT_ULTIMATE_SOUL_EATER_5",
+        "sellPrice": 12640163.366666667,
+        "sellVolume": 129,
+        "sellMovingWeek": 97,
+        "sellOrders": 49,
+        "buyPrice": 15299693.134482758,
+        "buyVolume": 1439,
+        "buyMovingWeek": 1177,
+        "buyOrders": 407
+      }
+    },
+    "ENCHANTMENT_SYPHON_5": {
+      "product_id": "ENCHANTMENT_SYPHON_5",
+      "sell_summary": [
+        {
+          "amount": 29,
+          "pricePerUnit": 36000003.9,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 36000003.7,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 1,
+          "pricePerUnit": 40949995.5,
+          "orders": 1
+        },
+        {
+          "amount": 2,
+          "pricePerUnit": 40949995.6,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "ENCHANTMENT_SYPHON_5",
+        "sellPrice": 36000003.9,
+        "sellVolume": 197,
+        "sellMovingWeek": 63,
+        "sellOrders": 22,
+        "buyPrice": 41384206.96842105,
+        "buyVolume": 501,
+        "buyMovingWeek": 247,
+        "buyOrders": 195
+      }
+    },
+    "ENCHANTMENT_TURBO_ROSE_2": {
+      "product_id": "ENCHANTMENT_TURBO_ROSE_2",
+      "sell_summary": [],
+      "buy_summary": [
+        {
+          "amount": 1,
+          "pricePerUnit": 299999.4,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 299999.6,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "ENCHANTMENT_TURBO_ROSE_2",
+        "sellPrice": 0.0,
+        "sellVolume": 0,
+        "sellMovingWeek": 1,
+        "sellOrders": 0,
+        "buyPrice": 299999.4,
+        "buyVolume": 9,
+        "buyMovingWeek": 12,
+        "buyOrders": 9
+      }
+    },
+    "ENCHANTMENT_EFFICIENCY_10": {
+      "product_id": "ENCHANTMENT_EFFICIENCY_10",
+      "sell_summary": [],
+      "buy_summary": [],
+      "quick_status": {
+        "productId": "ENCHANTMENT_EFFICIENCY_10",
+        "sellPrice": 0.0,
+        "sellVolume": 0,
+        "sellMovingWeek": 0,
+        "sellOrders": 0,
+        "buyPrice": 0.0,
+        "buyVolume": 0,
+        "buyMovingWeek": 0,
+        "buyOrders": 0
+      }
+    },
+    "ENCHANTMENT_CAYENNE_3": {
+      "product_id": "ENCHANTMENT_CAYENNE_3",
+      "sell_summary": [],
+      "buy_summary": [],
+      "quick_status": {
+        "productId": "ENCHANTMENT_CAYENNE_3",
+        "sellPrice": 0.0,
+        "sellVolume": 0,
+        "sellMovingWeek": 0,
+        "sellOrders": 0,
+        "buyPrice": 0.0,
+        "buyVolume": 0,
+        "buyMovingWeek": 0,
+        "buyOrders": 0
+      }
+    },
+    "SHARD_PEST": {
+      "product_id": "SHARD_PEST",
+      "sell_summary": [
+        {
+          "amount": 4158,
+          "pricePerUnit": 657.3,
+          "orders": 1
+        },
+        {
+          "amount": 688,
+          "pricePerUnit": 657.2,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 98,
+          "pricePerUnit": 5459.7,
+          "orders": 1
+        },
+        {
+          "amount": 5712,
+          "pricePerUnit": 5459.8,
+          "orders": 4
+        }
+      ],
+      "quick_status": {
+        "productId": "SHARD_PEST",
+        "sellPrice": 657.1406662604103,
+        "sellVolume": 318612,
+        "sellMovingWeek": 114017,
+        "sellOrders": 117,
+        "buyPrice": 5459.794984646878,
+        "buyVolume": 26323,
+        "buyMovingWeek": 127391,
+        "buyOrders": 117
+      }
+    },
+    "SHARD_ZEALOT": {
+      "product_id": "SHARD_ZEALOT",
+      "sell_summary": [
+        {
+          "amount": 769,
+          "pricePerUnit": 7912.7,
+          "orders": 1
+        },
+        {
+          "amount": 78,
+          "pricePerUnit": 7912.6,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 353,
+          "pricePerUnit": 10956.1,
+          "orders": 1
+        },
+        {
+          "amount": 185,
+          "pricePerUnit": 10956.2,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "SHARD_ZEALOT",
+        "sellPrice": 7805.387194682471,
+        "sellVolume": 957872,
+        "sellMovingWeek": 52223,
+        "sellOrders": 540,
+        "buyPrice": 10956.959071630537,
+        "buyVolume": 183061,
+        "buyMovingWeek": 119048,
+        "buyOrders": 218
+      }
+    },
+    "ESSENCE_WITHER": {
+      "product_id": "ESSENCE_WITHER",
+      "sell_summary": [
+        {
+          "amount": 30657,
+          "pricePerUnit": 1794.4,
+          "orders": 1
+        },
+        {
+          "amount": 26376,
+          "pricePerUnit": 1794.3,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 63687,
+          "pricePerUnit": 1913.8,
+          "orders": 1
+        },
+        {
+          "amount": 8800,
+          "pricePerUnit": 1913.9,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "ESSENCE_WITHER",
+        "sellPrice": 1794.2806196561553,
+        "sellVolume": 3036044,
+        "sellMovingWeek": 47285710,
+        "sellOrders": 112,
+        "buyPrice": 1937.3776725603138,
+        "buyVolume": 40067693,
+        "buyMovingWeek": 40049376,
+        "buyOrders": 1226
+      }
+    },
+    "ENCHANTED_CARROT_STICK": {
+      "product_id": "ENCHANTED_CARROT_STICK",
+      "sell_summary": [],
+      "buy_summary": [],
+      "quick_status": {
+        "productId": "ENCHANTED_CARROT_STICK",
+        "sellPrice": 0.0,
+        "sellVolume": 0,
+        "sellMovingWeek": 0,
+        "sellOrders": 0,
+        "buyPrice": 0.0,
+        "buyVolume": 0,
+        "buyMovingWeek": 0,
+        "buyOrders": 0
+      }
+    },
+    "ENCHANTED_CARROT_ON_A_STICK": {
+      "product_id": "ENCHANTED_CARROT_ON_A_STICK",
+      "sell_summary": [],
+      "buy_summary": [],
+      "quick_status": {
+        "productId": "ENCHANTED_CARROT_ON_A_STICK",
+        "sellPrice": 0.0,
+        "sellVolume": 0,
+        "sellMovingWeek": 0,
+        "sellOrders": 0,
+        "buyPrice": 0.0,
+        "buyVolume": 0,
+        "buyMovingWeek": 0,
+        "buyOrders": 0
+      }
+    },
+    "FUMING_POTATO_BOOK": {
+      "product_id": "FUMING_POTATO_BOOK",
+      "sell_summary": [
+        {
+          "amount": 2,
+          "pricePerUnit": 1323903.4,
+          "orders": 1
+        },
+        {
+          "amount": 198,
+          "pricePerUnit": 1323903.3,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 1,
+          "pricePerUnit": 1362966.9,
+          "orders": 1
+        },
+        {
+          "amount": 2,
+          "pricePerUnit": 1362967.0,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "FUMING_POTATO_BOOK",
+        "sellPrice": 1322046.7021690353,
+        "sellVolume": 55486,
+        "sellMovingWeek": 77381,
+        "sellOrders": 987,
+        "buyPrice": 1374536.5238554217,
+        "buyVolume": 20323,
+        "buyMovingWeek": 76588,
+        "buyOrders": 3173
+      }
+    },
+    "RECOMBOBULATOR_3000": {
+      "product_id": "RECOMBOBULATOR_3000",
+      "sell_summary": [
+        {
+          "amount": 2,
+          "pricePerUnit": 10000001.3,
+          "orders": 1
+        },
+        {
+          "amount": 15,
+          "pricePerUnit": 10000001.2,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 1,
+          "pricePerUnit": 10213464.4,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 10237182.8,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "RECOMBOBULATOR_3000",
+        "sellPrice": 9930270.314390242,
+        "sellVolume": 40882,
+        "sellMovingWeek": 64382,
+        "sellOrders": 1185,
+        "buyPrice": 10288403.102439025,
+        "buyVolume": 9659,
+        "buyMovingWeek": 72806,
+        "buyOrders": 2063
+      }
+    },
+    "LOG:1": {
+      "product_id": "LOG:1",
+      "sell_summary": [
+        {
+          "amount": 65252,
+          "pricePerUnit": 26.8,
+          "orders": 1
+        },
+        {
+          "amount": 1475863,
+          "pricePerUnit": 26.7,
+          "orders": 21
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 19904,
+          "pricePerUnit": 99.8,
+          "orders": 2
+        },
+        {
+          "amount": 25697,
+          "pricePerUnit": 99.9,
+          "orders": 3
+        }
+      ],
+      "quick_status": {
+        "productId": "LOG:1",
+        "sellPrice": 26.724799802367787,
+        "sellVolume": 11336085,
+        "sellMovingWeek": 6948610,
+        "sellOrders": 228,
+        "buyPrice": 99.8,
+        "buyVolume": 407878,
+        "buyMovingWeek": 3142908,
+        "buyOrders": 71
+      }
+    },
+    "YOUNG_FRAGMENT": {
+      "product_id": "YOUNG_FRAGMENT",
+      "sell_summary": [
+        {
+          "amount": 2234,
+          "pricePerUnit": 5120.7,
+          "orders": 1
+        },
+        {
+          "amount": 3585,
+          "pricePerUnit": 5120.6,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 40,
+          "pricePerUnit": 5611.7,
+          "orders": 1
+        },
+        {
+          "amount": 8,
+          "pricePerUnit": 5611.8,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "YOUNG_FRAGMENT",
+        "sellPrice": 5117.681496548082,
+        "sellVolume": 416205,
+        "sellMovingWeek": 1730154,
+        "sellOrders": 55,
+        "buyPrice": 5827.417472953664,
+        "buyVolume": 243585,
+        "buyMovingWeek": 614204,
+        "buyOrders": 862
+      }
+    },
+    "PERFECT_RUBY_GEM": {
+      "product_id": "PERFECT_RUBY_GEM",
+      "sell_summary": [
+        {
+          "amount": 3,
+          "pricePerUnit": 15036440.2,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 15036440.1,
+          "orders": 1
+        }
+      ],
+      "buy_summary": [
+        {
+          "amount": 4,
+          "pricePerUnit": 15659293.7,
+          "orders": 1
+        },
+        {
+          "amount": 1,
+          "pricePerUnit": 15659293.8,
+          "orders": 1
+        }
+      ],
+      "quick_status": {
+        "productId": "PERFECT_RUBY_GEM",
+        "sellPrice": 15019983.222580645,
+        "sellVolume": 1352,
+        "sellMovingWeek": 562,
+        "sellOrders": 399,
+        "buyPrice": 15669180.342857143,
+        "buyVolume": 310,
+        "buyMovingWeek": 1374,
+        "buyOrders": 128
+      }
+    }
+  }
+}

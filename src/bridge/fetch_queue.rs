@@ -53,6 +53,12 @@ pub enum Fetch {
     Election,
     // A command that soopy.dev answers, with its arguments, and the name of the player who asks.
     Soopy { user: String, command: String },
+    // The names of all SkyBlock items by ID.
+    ItemNames,
+    // The prices of all bazaar products.
+    Bazaar,
+    // The lowest BIN of all items on the auction house, from a service that is not Hypixel's.
+    LowestBins,
 }
 
 // Where a fetch goes, which picks its rate policy.
@@ -65,6 +71,9 @@ pub enum Source {
     News,
     // An outside service, whose commands fail while it throttles the bridge.
     Soopy,
+    // The item names and the price tables. They need no API key, and the prices send each one at
+    // most once a minute.
+    Prices,
 }
 
 impl Fetch {
@@ -79,6 +88,7 @@ impl Fetch {
                 Source::Hypixel
             }
             Fetch::Soopy { .. } => Source::Soopy,
+            Fetch::ItemNames | Fetch::Bazaar | Fetch::LowestBins => Source::Prices,
         }
     }
 }
@@ -105,9 +115,12 @@ pub struct RateLimit {
 }
 
 pub(super) fn unavailable(fetch: &Fetch) -> String {
+    if *fetch == Fetch::LowestBins {
+        return "The auction prices are not available. Try again later.".into();
+    }
     let api = match fetch.source() {
         Source::Mojang => "Mojang",
-        Source::Hypixel | Source::News => "Hypixel",
+        Source::Hypixel | Source::News | Source::Prices => "Hypixel",
         Source::Soopy => return "Soopy didn't answer. Try again later.".into(),
     };
     format!("The {api} API is not available. Try again later.")
@@ -188,7 +201,7 @@ impl FetchQueue {
             }
         }
         match fetch.source() {
-            Source::News | Source::Soopy => return vec![fetch],
+            Source::News | Source::Soopy | Source::Prices => return vec![fetch],
             Source::Hypixel => self.hypixel.held.push_back(fetch),
             Source::Mojang => self.mojang.held.push_back(fetch),
         }
@@ -378,6 +391,7 @@ impl Core {
             Source::Mojang => self.directory_fetched(fetched, now),
             Source::News => self.news_fetched(fetched, now),
             Source::Soopy => self.soopy_fetched(fetched, now),
+            Source::Prices => self.prices_fetched(fetched, now),
             Source::Hypixel => {
                 let outcomes = self.lookups.fetched(fetched, now);
                 self.hypixel_outcomes(outcomes, now)

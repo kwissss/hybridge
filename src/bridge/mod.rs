@@ -58,6 +58,8 @@ mod hypixel_news;
 mod in_game;
 mod inactivity;
 mod invites;
+mod item_names;
+mod item_search;
 mod join_cards;
 mod joining;
 mod joining_page;
@@ -78,6 +80,7 @@ mod login_notices;
 mod lookup_answers;
 mod lookups;
 mod lost_messages;
+mod market_prices;
 mod marks;
 mod member_answers;
 mod member_card;
@@ -128,6 +131,7 @@ mod runner;
 mod send_queue;
 mod server_moves;
 mod setting;
+mod setting_belongs;
 mod setting_choices;
 mod setting_controls;
 mod setting_fields;
@@ -244,6 +248,7 @@ pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
 pub use lost_messages::{LostMessage, LostReason};
+use market_prices::MarketPrices;
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
@@ -336,6 +341,7 @@ pub struct Core {
     lookup_commands: LookupCommands,
     next_ranks: NextRanks,
     soopy: Soopy,
+    market_prices: MarketPrices,
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
@@ -479,6 +485,7 @@ impl Core {
             lookup_commands: LookupCommands::default(),
             next_ranks: NextRanks::default(),
             soopy: Soopy::default(),
+            market_prices: MarketPrices::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),

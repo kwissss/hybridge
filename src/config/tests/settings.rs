@@ -33,6 +33,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("commands.prefix", "?"),
         ("commands.in_game", "false"),
         ("commands.fun", "false"),
+        ("commands.auction_prices", "false"),
         ("soopy.enabled", "true"),
         ("soopy.prefix", "."),
         ("relay.link_encoder", "none"),
@@ -447,6 +448,40 @@ fn the_test_webhook_is_none_by_default_and_comes_from_its_variable() {
     assert_eq!(shown(&[TOKEN]), row("none", "default"));
     let variable = "HYBRIDGE__DEBUG__TEST_WEBHOOK";
     assert_eq!(shown(&[TOKEN, (variable, "70")]), row("70", variable));
+}
+
+#[test]
+fn the_address_of_the_lowest_bins_comes_from_its_variable() {
+    let shown = |env: &[(&str, &str)]| {
+        let config = run(env, &[]).unwrap();
+        (
+            config.lowest_bins.value.to_string(),
+            config.lowest_bins.source,
+        )
+    };
+    assert_eq!(
+        shown(&[TOKEN]),
+        (
+            "https://lb.tricked.dev/lowestbins?type=auction&price=available".into(),
+            Source::Default
+        )
+    );
+    let variable = "HYBRIDGE__LOWEST_BINS__URL";
+    let own = "http://lowestbins:8080/lowestbins?price=available";
+    assert_eq!(
+        shown(&[TOKEN, (variable, own)]),
+        (own.into(), env_source(variable))
+    );
+    for wrong in ["lowestbins:8080", "ftp://example.com/bins", "bins"] {
+        assert_eq!(
+            run(&[TOKEN, (variable, wrong)], &[]).unwrap_err(),
+            [ConfigError::Invalid {
+                source: env_source(variable),
+                expected: "an http or https URL",
+            }],
+            "{wrong}"
+        );
+    }
 }
 
 // A database or a deployment can still hold the embed look and its setting of the head.

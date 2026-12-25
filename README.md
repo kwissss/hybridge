@@ -15,6 +15,7 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - New players can be accepted automatically, wait on a waitlist while the guild is full, and get a welcome message.
 - Automatic ranks promote active members, and a purge kicks the members who fail the conditions that you set.
 - Players look up SkyBlock levels, skills, Catacombs, and slayers from the game or from Discord.
+- `!bz` and `!ah` answer with the bazaar price or the lowest BIN of an item. The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), which is not part of Hybridge.
 - An admin can turn on more SkyBlock commands from [Soopy](https://soopy.dev), which is not part of Hybridge. The player's name and the command then go to soopy.dev.
 
 ## Quick start

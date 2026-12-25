@@ -2,6 +2,8 @@
 [default.extend-words]
 tru = "tru"
 stuf = "stuf"
+# As Hypixel writes it in an item ID.
+pheonix = "pheonix"
 
 [files]
 # A captured answer stays as the server sent it.

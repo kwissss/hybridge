@@ -8,13 +8,17 @@ use tracing::Instrument;
 use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use crate::telemetry::{self, HttpRequest, Outcome};
 
+pub mod price_tables;
+
 const HYPIXEL: &str = "api.hypixel.net";
 const MOJANG: &str = "api.minecraftservices.com";
 const STATUS: &str = "status.hypixel.net";
 const SOOPY: &str = "soopy.dev";
 
-// With it, the owner of Soopy can find the project.
-const SOOPY_USER_AGENT: &str = concat!(
+pub const LOWEST_BINS: &str = "https://lb.tricked.dev/lowestbins?type=auction&price=available";
+
+// With it, the owner of an outside service can find the project.
+const USER_AGENT_TEXT: &str = concat!(
     "Hybridge/",
     env!("CARGO_PKG_VERSION"),
     " (+https://github.com/kwissss/hybridge)"
@@ -30,6 +34,7 @@ pub struct Api {
     // plain HTTP, so the client that sends the key follows no redirect.
     hypixel: Client,
     key: String,
+    lowest_bins: Url,
 }
 
 impl Api {
@@ -45,6 +50,15 @@ impl Api {
                 .build()
                 .expect("the HTTP client has a valid configuration"),
             key: key.unwrap_or_default(),
+            lowest_bins: Url::parse(LOWEST_BINS).expect("the default address is a URL"),
+        }
+    }
+
+    // An operator can host the service of the lowest BINs.
+    pub fn with_lowest_bins(self, lowest_bins: Url) -> Self {
+        Self {
+            lowest_bins,
+            ..self
         }
     }
 
@@ -101,8 +115,22 @@ impl Api {
                 "/api/guildBot/runCommand",
                 "/api/guildBot/runCommand".into(),
             ),
+            Fetch::ItemNames => (
+                HYPIXEL,
+                "/v2/resources/skyblock/items",
+                "/v2/resources/skyblock/items".into(),
+            ),
+            Fetch::Bazaar => (HYPIXEL, "/v2/skyblock/bazaar", "/v2/skyblock/bazaar".into()),
+            Fetch::LowestBins => (
+                self.lowest_bins.host_str().unwrap_or_default(),
+                self.lowest_bins.path(),
+                String::new(),
+            ),
         };
-        let url = format!("https://{host}{path}");
+        let url = match &fetch {
+            Fetch::LowestBins => self.lowest_bins.to_string(),
+            _ => format!("https://{host}{path}"),
+        };
         let (method, request) = match &fetch {
             Fetch::UuidsOfNames(names) => (
                 "POST",
@@ -116,8 +144,12 @@ impl Api {
                 let query = [("user", user), ("cmd", command)];
                 let url = Url::parse_with_params(&url, query).expect("the URL is valid");
                 let request = self.client.get(url);
-                ("GET", request.header(USER_AGENT, SOOPY_USER_AGENT))
+                ("GET", request.header(USER_AGENT, USER_AGENT_TEXT))
             }
+            Fetch::LowestBins => (
+                "GET",
+                self.client.get(url).header(USER_AGENT, USER_AGENT_TEXT),
+            ),
             _ if fetch.source() == Source::Hypixel => {
                 ("GET", self.hypixel.get(url).header("API-Key", &self.key))
             }
@@ -159,7 +191,28 @@ impl Api {
             telemetry::failed(&err);
             err.to_string()
         });
+        let result = match result {
+            Ok(response) if fetch.source() == Source::Prices && response.status == 200 => {
+                price_table(&fetch, response).await
+            }
+            result => result,
+        };
         Fetched { fetch, result }
+    }
+}
+
+// The parse of a big answer takes long enough to hold up a worker thread.
+async fn price_table(fetch: &Fetch, mut response: ApiResponse) -> Result<ApiResponse, String> {
+    let (asked, body) = (fetch.clone(), std::mem::take(&mut response.body));
+    let table = tokio::task::spawn_blocking(move || price_tables::table(&asked, &body))
+        .await
+        .expect("the parse does not panic");
+    match table {
+        Ok(body) => Ok(ApiResponse { body, ..response }),
+        Err(err) => {
+            telemetry::warn_failed!(err, ?fetch, "an answer has no prices");
+            Err(err.into())
+        }
     }
 }
 

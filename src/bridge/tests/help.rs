@@ -6,7 +6,7 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !8ball, !coinflip, !dice, !pick, !status, !help, !link, !unlink, !inactivity and !back.".into()
+            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !8ball, !coinflip, !dice, !pick, !status, !help, !link, !unlink, !inactivity, !back, !bz and !ah.".into()
         )]
     );
 }
@@ -20,7 +20,7 @@ fn help_in_the_game_fits_one_line_with_a_long_prefix_and_soopy_commands() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: hb!help"), now)),
         [gc(
-            "The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
+            "The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity, hb!back, hb!bz and hb!ah. Soopy commands start with -, such as -nw."
         )]
     );
 }
@@ -32,7 +32,7 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [gc(
-            "The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !status, !help, !link, !unlink, !inactivity and !back."
+            "The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !status, !help, !link, !unlink, !inactivity, !back, !bz and !ah."
         )]
     );
     let actions = core.handle(slash("help", 7, "t1"), now);
@@ -141,10 +141,13 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "8b",
             "8ball",
             "accept",
+            "ah",
             "back",
             "ban",
+            "bazaar",
             "boop",
             "bp",
+            "bz",
             "cata",
             "catacombs",
             "cf",
@@ -162,6 +165,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "invite",
             "join",
             "kick",
+            "lbin",
             "leave",
             "level",
             "link",

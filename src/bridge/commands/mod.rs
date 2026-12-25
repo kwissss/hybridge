@@ -13,6 +13,7 @@ pub(super) mod member;
 pub(super) mod moderation;
 pub(super) mod next_rank;
 pub(super) mod online;
+pub(super) mod prices;
 pub(super) mod queries;
 pub(super) mod raw;
 pub(super) mod replies;
@@ -277,6 +278,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(link::COMMANDS)
         .chain(inactivity::COMMANDS)
         .chain(bans::COMMANDS)
+        .chain(prices::COMMANDS)
 }
 
 // The slash commands, where only a debug setting turns on the raw ones.

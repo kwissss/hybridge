@@ -36,7 +36,7 @@ opentelemetry_sdk = { version = "0.33.1", default-features = false, features = [
   "internal-logs",
 ] }
 prometheus = { version = "0.14.0", default-features = false }
-reqwest = { version = "0.13.5", default-features = false }
+reqwest = { version = "0.13.5", default-features = false, features = ["gzip"] }
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std"] }
 serde_json = "1.0.154"
