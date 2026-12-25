@@ -49,13 +49,19 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 ## Prices
 
-`bz` (or `bazaar`) answers with the price of an instant buy and of an instant sale, as the first orders on the bazaar give them. Hypixel's tax is not taken off a sale. `none` stands for a side without orders. `ah` (or `lbin`) answers with the lowest BIN, the cheapest "Buy It Now" auction of an item. The price is that of the cheapest one, so stars, reforges, and enchantments don't count.
+`bz` (or `bazaar`) answers with the price of an instant buy and of an instant sale, as the first orders on the bazaar give them. Hypixel's tax is not taken off a sale. `none` stands for a side without orders.
 
-An item needs only the starts of the words of its name, in their order: `!bz e dia block` finds the Enchanted Diamond Block. A small typo, `VII` for `7`, and a few nicknames such as `hype` work too. The answer always shows the full name. A pet has its rarity in its name, such as `!ah legendary black cat pet`. An item that Hypixel gives no name, such as a helmet skin, has the words of its ID as its name.
+`ah` (or `lbin`) answers with the lowest BIN, the cheapest "Buy It Now" auction of an item. The price is that of the cheapest one, so stars, reforges, and enchantments don't count.
+
+An item needs only the starts of the words of its name, in their order: `!bz e dia block` finds the Enchanted Diamond Block. A small typo, `VII` for `7`, and a few nicknames such as `hype` work too. The answer always shows the full name.
+
+A pet has its rarity in its name, such as `!ah legendary black cat pet`. An item that Hypixel gives no name, such as a helmet skin, has the words of its ID as its name.
 
 The game shortens the prices, such as `13.3M`, and the cards on Discord show them in full. Prices can be a minute old, and those of the auction house also as old as the service's own table. Neither command needs a Hypixel API key.
 
-The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), an open source service of someone else at lb.tricked.dev, and not a part of Hybridge. Hybridge always asks it for the whole table, so it learns no player and no item. To run the service yourself, set its address with `HYBRIDGE__LOWEST_BINS__URL`. An admin turns off `ah` with the setting `commands.auction_prices`, on the Commands page of `/config`. Nothing goes to the service then.
+The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), an open source service of someone else at lb.tricked.dev, and not a part of Hybridge. Hybridge always asks it for the whole table, so it learns no player and no item. To run the service yourself, set its address with `HYBRIDGE__LOWEST_BINS__URL`.
+
+An admin turns off `ah` with the setting `commands.auction_prices`, on the Commands page of `/config`. Nothing goes to the service then.
 
 ## Fun commands
 
