@@ -32,9 +32,9 @@ fn picked_with_prefix(settings: Settings, options: &str) -> (String, String) {
     let actions = core.handle(typed(options), now);
     let post = actions.iter().find_map(|action| match action {
         Action::PostChat(ChatPost {
-            lines: RelayedLines::Embeds(embeds),
+            lines: RelayedLines::Card(card),
             ..
-        }) => Some(embeds[0].text.clone()),
+        }) => Some(card.sections[1].clone()),
         _ => None,
     });
     let sent = sends_over_time(&mut core, actions, now);

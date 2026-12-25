@@ -4,7 +4,7 @@ use super::{
     Argument, CORRECTION_COOLDOWN, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
 };
 use crate::bridge::Card;
-use crate::bridge::answer_style::thousands;
+use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::cards::GREEN;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::Lookup;
@@ -325,28 +325,84 @@ pub(super) fn experience(value: &serde_json::Value) -> u64 {
     value.as_f64().unwrap_or(0.0) as u64
 }
 
+// None while the player turned the Skills API off: the profile then has no skill experience at all.
+fn skill_experience(member: &serde_json::Value) -> Option<&serde_json::Value> {
+    Some(&member["player_data"]["experience"]).filter(|all| all.is_object())
+}
+
+fn skill_xp(all: &serde_json::Value, skill: &Skill) -> u64 {
+    experience(&all[format!("SKILL_{}", skill.name.to_uppercase())])
+}
+
+fn skill_totals(member: &serde_json::Value, skill: &Skill) -> &'static [u64] {
+    let cap = skill.max_level + (skill.unlocked)(member);
+    &SKILL_XP[..cap.min(SKILL_XP.len())]
+}
+
+type Levels = Vec<(&'static str, usize)>;
+
+fn skill_levels(member: &serde_json::Value, all: &serde_json::Value) -> Levels {
+    SKILL_LIST
+        .iter()
+        .map(|skill| {
+            let level = level_of(skill_xp(all, skill), skill_totals(member, skill));
+            (skill.name, level)
+        })
+        .collect()
+}
+
+fn average_level(levels: &Levels) -> f64 {
+    levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / levels.len() as f64
+}
+
+fn catacombs_level(member: &serde_json::Value) -> usize {
+    let catacombs = &member["dungeons"]["dungeon_types"]["catacombs"];
+    level_of(experience(&catacombs["experience"]), &DUNGEON_XP)
+}
+
+fn slayer_xp(member: &serde_json::Value, slayer: &Slayer) -> u64 {
+    experience(&member["slayer"]["slayer_bosses"][slayer.name.to_lowercase()]["xp"])
+}
+
+fn slayer_levels(member: &serde_json::Value) -> Levels {
+    SLAYERS
+        .iter()
+        .map(|slayer| {
+            let level = level_of(slayer_xp(member, slayer), slayer.levels);
+            (slayer.name, level)
+        })
+        .collect()
+}
+
+// The levels of the three lookups in one line, for the card of a join request.
+pub fn levels_line(member: &serde_json::Value) -> String {
+    let average = skill_experience(member).map(|all| {
+        let average = average_level(&skill_levels(member, all));
+        format!("Skill average {average:.1}")
+    });
+    let slayers: Vec<String> = (slayer_levels(member).iter())
+        .map(|(_, level)| level.to_string())
+        .collect();
+    let mut parts: Vec<String> = average.into_iter().collect();
+    parts.push(format!("Catacombs {}", catacombs_level(member)));
+    parts.push(format!("Slayers {}", slayers.join("/")));
+    parts.join(" · ")
+}
+
 pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
-    let all = &profile.member["player_data"]["experience"];
-    // Without the Skills API setting, the profile has no skill experience at all.
-    if !all.is_object() {
+    let member = &profile.member;
+    let Some(all) = skill_experience(member) else {
         return Err(format!(
             "{} turned off the Skills API on {}. Turn it on in the SkyBlock Menu under Settings, API Settings, then try again.",
             profile.player, profile.profile
         ));
-    }
-    let xp = |skill: &Skill| experience(&all[format!("SKILL_{}", skill.name.to_uppercase())]);
-    let totals = |skill: &Skill| {
-        let cap = skill.max_level + (skill.unlocked)(&profile.member);
-        &SKILL_XP[..cap.min(SKILL_XP.len())]
     };
     if let Some(skill) = skill {
-        return level_answer(skill.name, profile, xp(skill), totals(skill));
+        let totals = skill_totals(member, skill);
+        return level_answer(skill.name, profile, skill_xp(all, skill), totals);
     }
-    let levels: Vec<(&str, usize)> = SKILL_LIST
-        .iter()
-        .map(|skill| (skill.name, level_of(xp(skill), totals(skill))))
-        .collect();
-    let average = levels.iter().map(|(_, level)| level).sum::<usize>() as f64 / 10.0;
+    let levels = skill_levels(member, all);
+    let average = average_level(&levels);
     let (listed, mut fields) = level_list(&levels);
     let line = format!(
         "Skill average for {} ({}) is {average:.1}, with {listed}.",
@@ -363,39 +419,49 @@ pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer 
     if let Some(class) = class {
         return level_answer(class, profile, class_xp(class), &DUNGEON_XP);
     }
-    let catacombs = level_of(
-        experience(&dungeons["dungeon_types"]["catacombs"]["experience"]),
-        &DUNGEON_XP,
-    );
-    let levels: Vec<(&str, usize)> = CLASSES
+    let catacombs = catacombs_level(&profile.member);
+    let levels: Levels = CLASSES
         .iter()
         .map(|class| (*class, level_of(class_xp(class), &DUNGEON_XP)))
         .collect();
-    let (listed, mut fields) = level_list(&levels);
+    let average = average_level(&levels);
+    let (listed, class_fields) = level_list(&levels);
+    let mut found = String::new();
+    let mut fields = vec![("Catacombs Level".into(), catacombs.to_string())];
+    if dungeons["secrets"].is_number() {
+        let secrets = experience(&dungeons["secrets"]);
+        let noun = if secrets == 1 { "secret" } else { "secrets" };
+        found = format!("{} {noun}, ", thousands(secrets));
+        fields.push(("Secrets".into(), thousands(secrets)));
+    }
+    fields.push(("Class Average".into(), format!("{average:.1}")));
+    fields.extend(class_fields);
     let line = format!(
-        "Catacombs level for {} ({}) is {catacombs}, with {listed}.",
+        "Catacombs level for {} ({}) is {catacombs}, with {found}class average {average:.1}, {listed}.",
         profile.player, profile.profile,
     );
-    fields.insert(0, ("Catacombs Level".into(), catacombs.to_string()));
     Ok((line, profile_card(profile, fields)))
 }
 
 pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
-    let bosses = &profile.member["slayer"]["slayer_bosses"];
-    let xp = |slayer: &Slayer| experience(&bosses[slayer.name.to_lowercase()]["xp"]);
     let Some(slayer) = slayer else {
-        let levels: Vec<(&str, usize)> = SLAYERS
-            .iter()
-            .map(|slayer| (slayer.name, level_of(xp(slayer), slayer.levels)))
-            .collect();
-        let (listed, fields) = level_list(&levels);
+        let mut listed = Vec::new();
+        let mut fields = Vec::new();
+        for (slayer, (name, level)) in SLAYERS.iter().zip(slayer_levels(&profile.member)) {
+            let xp = slayer_xp(&profile.member, slayer);
+            listed.push(format!("{name} {level} ({} XP)", shortened(xp)));
+            fields.push((name.to_string(), format!("{level} ({} XP)", thousands(xp))));
+        }
         let line = format!(
-            "Slayer levels for {} ({}) are {listed}.",
-            profile.player, profile.profile,
+            "Slayer levels for {} ({}) are {}.",
+            profile.player,
+            profile.profile,
+            and_list(&listed),
         );
         return Ok((line, profile_card(profile, fields)));
     };
-    let boss = &bosses[slayer.name.to_lowercase()];
+    let xp = slayer_xp(&profile.member, slayer);
+    let boss = &profile.member["slayer"]["slayer_bosses"][slayer.name.to_lowercase()];
     let kills: Vec<String> = (0..5)
         .map(|tier| thousands(experience(&boss[format!("boss_kills_tier_{tier}")])))
         .collect();
@@ -405,10 +471,10 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
         slayer.name,
         profile.player,
         profile.profile,
-        thousands(xp(slayer)),
+        thousands(xp),
         kills.join(" | ")
     );
-    let fields = std::iter::once((format!("{} Slayer XP", slayer.name), thousands(xp(slayer))))
+    let fields = std::iter::once((format!("{} Slayer XP", slayer.name), thousands(xp)))
         .chain(
             kills
                 .into_iter()

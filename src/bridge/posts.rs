@@ -28,7 +28,6 @@ pub(super) enum Owner {
     Approval(NonZeroU64),
     BanCard(PlayerUuid),
     Offer,
-    LoginNotice,
     GroupedNotices,
     Chat(LinePost),
     BlankMark(BlankMarkPost),
@@ -90,16 +89,16 @@ impl Core {
         let Some(waiting) = self.posts.waiting.remove(&tag) else {
             return vec![];
         };
-        let mut actions = match (waiting, message) {
+        match (waiting, message) {
             (Waiting::Ended(card), Some(message)) => vec![Action::EditMessage {
                 message,
                 card,
                 enabled: false,
+                pings: Vec::new(),
             }],
             (Waiting::Ended(_), None) => vec![],
             (Waiting::Owner(Owner::JoinCard), message) => {
-                self.join_card_posted(tag, message);
-                vec![]
+                self.join_card_posted(tag, message).into_iter().collect()
             }
             (Waiting::Owner(Owner::SignUp(channel)), message) => {
                 self.sign_up_posted(channel, message, now)
@@ -109,7 +108,6 @@ impl Core {
             }
             (Waiting::Owner(Owner::BanCard(uuid)), message) => self.ban_card_posted(uuid, message),
             (Waiting::Owner(Owner::Offer), message) => self.offer_dm_sent(tag, message, now),
-            (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
             (Waiting::Owner(Owner::GroupedNotices), message) => {
                 self.grouped_notices_posted(tag, message)
             }
@@ -120,9 +118,7 @@ impl Core {
             (Waiting::Owner(Owner::BlankMark(post)), message) => {
                 self.blank_mark_posted(post, message, now)
             }
-        };
-        actions.extend(self.tagged_blank_mark_posted(tag, message, now));
-        actions
+        }
     }
 
     // Only a chat post goes through a webhook, which Discord can refuse.

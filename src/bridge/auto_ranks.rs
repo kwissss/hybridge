@@ -5,11 +5,12 @@ use super::answer_style::thousands;
 use super::audit_entries::OwnAudited;
 use super::cards::{YELLOW, alert};
 use super::commands::Definition;
-use super::commands::guild::{self, Reply, SETRANK};
+use super::commands::guild::{self, LineError, Reply, SETRANK};
 use super::disabled::{Feature, notice};
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
+use super::in_game::GameLine;
 use super::runner::{EntryCommand, Outcome};
 use super::send_queue::LineId;
 use super::shown_name::ShownName;
@@ -91,6 +92,41 @@ impl EntryCommand for AutoPromotion {
     }
 }
 
+// What rules can do for a member of the guild.
+pub(super) enum Climb<'a> {
+    // The rules have no rule for the member's rank, or the member is the bridge account.
+    Unchanged,
+    // Somebody demoted the member.
+    Held,
+    Rises(Prospects<'a>),
+}
+
+// The ranks above a member's own that rules can give, with what the bridge knows of the member.
+pub(super) struct Prospects<'a> {
+    higher: Vec<(Place, &'a RankRule)>,
+    pub(super) experience: Option<u64>,
+    pub(super) days: Option<u64>,
+    pub(super) level: Option<u64>,
+}
+
+impl<'a> Prospects<'a> {
+    pub(super) fn want_level(&self) -> bool {
+        self.higher.iter().any(|(_, rule)| rule.level.is_some())
+    }
+
+    pub(super) fn next(&self) -> Option<&'a RankRule> {
+        let next = self.higher.iter().min_by_key(|&&(to, _)| to);
+        next.map(|&(_, rule)| rule)
+    }
+
+    // The highest rank whose conditions the member meets, which a run gives.
+    fn best(&self) -> Option<(Place, &'a RankRule)> {
+        (self.higher.iter().copied())
+            .filter(|(_, rule)| rule.meets(self.experience, self.days, self.level))
+            .max_by_key(|&(to, _)| to)
+    }
+}
+
 // The promotions that rules give now, and what they still wait for.
 #[derive(Default)]
 pub(super) struct Judgement {
@@ -110,7 +146,12 @@ pub(super) struct Judgement {
 
 impl Judgement {
     pub(super) fn complete(&self) -> bool {
-        self.waiting.is_none() && self.unknown.is_empty() && self.known == self.wanted.len()
+        !self.blocked() && self.known == self.wanted.len()
+    }
+
+    // Something other than a SkyBlock level is missing. A run reads the levels itself.
+    fn blocked(&self) -> bool {
+        self.waiting.is_some() || !self.unknown.is_empty()
     }
 }
 
@@ -214,6 +255,39 @@ impl Core {
             .collect()
     }
 
+    // None while the member's rank is not known.
+    pub(super) fn climb<'a>(
+        &self,
+        rules: &'a [RankRule],
+        uuid: PlayerUuid,
+        now: Instant,
+    ) -> Option<Climb<'a>> {
+        let ranks = self.guild_ranks();
+        let from = self.member_place(uuid)?;
+        let facts = self.member_facts(uuid);
+        let chosen = rules
+            .iter()
+            .any(|rule| ranks.place(&rule.rank) == Some(from));
+        if !chosen || facts.bridge_account {
+            return Some(Climb::Unchanged);
+        }
+        if self.auto_ranks.holds.contains(&uuid) {
+            return Some(Climb::Held);
+        }
+        let reach = self.rank_reach();
+        let higher = rules
+            .iter()
+            .filter_map(|rule| Some((ranks.place(&rule.rank)?, rule)))
+            .filter(|&(to, rule)| to > from && reach.reaches(to) && has_conditions(rule))
+            .collect();
+        Some(Climb::Rises(Prospects {
+            higher,
+            experience: facts.experience,
+            days: facts.days_in_guild(self.wall_time(now)),
+            level: self.auto_ranks.level(uuid),
+        }))
+    }
+
     // Officers demote by hand, so the rules only promote. The rules decide the ranks here, so no
     // officer's rank limit applies, only the rank reach.
     pub(super) fn judge(&self, rules: &[RankRule], now: Instant) -> Judgement {
@@ -238,50 +312,37 @@ impl Core {
                 judgement.old_guild_data = Some(self.wall_time(at));
             }
         }
-        let wall = self.wall_time(now);
         let ranks = self.guild_ranks();
-        let reach = self.rank_reach();
         let place = |rank: &Rank| ranks.place(rank);
         for member in self.listed_members() {
             let Some(from) = member.rank.and_then(place) else {
                 continue;
             };
-            let chosen = rules.iter().any(|rule| place(&rule.rank) == Some(from));
             let name = member.name;
             let Some(uuid) = member.uuid else {
-                if chosen {
+                if rules.iter().any(|rule| place(&rule.rank) == Some(from)) {
                     judgement.unknown.push(name.plain().to_string());
                 }
                 continue;
             };
-            let facts = self.member_facts(uuid);
-            if !chosen || facts.bridge_account {
-                continue;
-            }
-            if self.auto_ranks.holds.contains(&uuid) {
-                judgement.held.push((name, ranks.rank(from).clone()));
-                continue;
-            }
-            let higher: Vec<(Place, &RankRule)> = rules
-                .iter()
-                .filter_map(|rule| Some((place(&rule.rank)?, rule)))
-                .filter(|&(to, rule)| to > from && reach.reaches(to) && has_conditions(rule))
-                .collect();
-            let mut level = None;
-            if higher.iter().any(|(_, rule)| rule.level.is_some()) {
+            let prospects = match self.climb(rules, uuid, now) {
+                None | Some(Climb::Unchanged) => continue,
+                Some(Climb::Held) => {
+                    judgement.held.push((name, ranks.rank(from).clone()));
+                    continue;
+                }
+                Some(Climb::Rises(prospects)) => prospects,
+            };
+            if prospects.want_level() {
                 judgement.wanted.push(uuid);
-                level = self.auto_ranks.level(uuid);
-                judgement.known += usize::from(level.is_some());
+                judgement.known += usize::from(prospects.level.is_some());
             }
-            let days = facts.days_in_guild(wall);
-            if days.is_none() && higher.iter().any(|(_, rule)| rule.days.is_some()) {
+            if prospects.days.is_none()
+                && (prospects.higher.iter()).any(|(_, rule)| rule.days.is_some())
+            {
                 judgement.no_join_date += 1;
             }
-            let best = higher
-                .into_iter()
-                .filter(|(_, rule)| rule.meets(facts.experience, days, level))
-                .max_by_key(|&(to, _)| to);
-            if let Some((to, rule)) = best {
+            if let Some((to, rule)) = prospects.best() {
                 judgement.promotions.push(Promotion {
                     uuid,
                     name,
@@ -298,6 +359,33 @@ impl Core {
         judgement
     }
 
+    fn ranks_can_run(&self) -> bool {
+        self.auto_ranks.rules.len() > 1
+            && self.can_run(Feature::AutoRanks)
+            && self.connections.ready()
+            && self.bridge_account.may_run_ranks()
+    }
+
+    fn promotion_line(&self, promotion: &Promotion) -> Result<GameLine, LineError> {
+        self.guild_line(&SETRANK, promotion.name.plain(), promotion.to.as_str())
+    }
+
+    // The rank that a run would give the member now.
+    pub(super) fn rank_of_run(&self, uuid: PlayerUuid, now: Instant) -> Option<Rank> {
+        let rules = &self.auto_ranks.rules;
+        if !self.ranks_can_run() || self.needs_condition(rules).is_some() {
+            return None;
+        }
+        let judgement = self.judge(rules, now);
+        if judgement.blocked() {
+            return None;
+        }
+        let mut promotions = judgement.promotions.into_iter();
+        let promotion = promotions.find(|promotion| promotion.uuid == uuid)?;
+        self.promotion_line(&promotion).ok()?;
+        Some(promotion.to)
+    }
+
     // Hypixel's API policy limits a regular check of the guild's members, so the run comes once
     // a day, and levels refresh only while a rule asks for them.
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
@@ -312,10 +400,7 @@ impl Core {
         let rules = self.auto_ranks.rules.clone();
         if !self.auto_ranks.running {
             let wall = self.wall_time(now);
-            let due = rules.len() > 1
-                && self.can_run(Feature::AutoRanks)
-                && self.connections.ready()
-                && self.bridge_account.may_run_ranks()
+            let due = self.ranks_can_run()
                 && self
                     .auto_ranks
                     .last_run
@@ -386,12 +471,11 @@ impl Core {
                 promotion.to,
                 promotion.rule.conditions().join(" and ")
             );
-            let player = promotion.name.plain();
-            let line = self.guild_line(&SETRANK, player, promotion.to.as_str());
+            let line = self.promotion_line(&promotion);
             let entry = OwnAudited {
                 definition: &SETRANK,
                 titles: ("Automatic rank", "Member promoted"),
-                player: player.to_string(),
+                player: promotion.name.plain().to_string(),
                 uuid: Some(promotion.uuid),
                 reason,
             };

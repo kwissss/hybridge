@@ -1,0 +1,27 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 5763719,
+    "components": [
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "**Next rank**\nAlex's next rank is Elite.\nSkyBlock level 188 of 200\n231 of 300 days in the guild\n✅ 60,000 of 50,000 guild experience in 7 days"
+          }
+        ],
+        "accessory": {
+          "type": 11,
+          "media": {
+            "url": "attachment://head.png"
+          }
+        }
+      }
+    ]
+  }
+]

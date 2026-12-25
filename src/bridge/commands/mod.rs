@@ -11,6 +11,7 @@ pub(super) mod link;
 pub(super) mod list;
 pub(super) mod member;
 pub(super) mod moderation;
+pub(super) mod next_rank;
 pub(super) mod online;
 pub(super) mod queries;
 pub(super) mod raw;
@@ -267,6 +268,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(skyblock::COMMANDS)
         .chain(online::COMMANDS)
         .chain(list::COMMANDS)
+        .chain(next_rank::COMMANDS)
         .chain(boop::COMMANDS)
         .chain(fun::COMMANDS)
         .chain(member::COMMANDS)

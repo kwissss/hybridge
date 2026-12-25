@@ -10,7 +10,7 @@ pub struct Choice {
 }
 
 // The choices of a pick-one setting in the order of its menu, and their words as the start
-// error lists them, such as "on, latest, or off".
+// error lists them, such as "on, grouped, or off".
 #[derive(Debug, PartialEq)]
 pub struct Choices {
     rows: &'static [Choice],
@@ -69,7 +69,6 @@ macro_rules! words {
 
 pick_one!(ChatLook {
     Card: "card", "card", "Card";
-    Embed: "embed", "embed", "Embed";
     AsPlayer: "player", "as the player", "As the player";
 });
 
@@ -99,7 +98,6 @@ pick_one!(LinkEncoder {
 pick_one!(LoginNotices {
     On: "on", "all", "All logins and logouts";
     Grouped: "grouped", "grouped", "Grouped in one post";
-    Latest: "latest", "latest only", "Only each player's latest";
     Off: "off", "off", "Off";
 });
 

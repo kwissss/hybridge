@@ -52,7 +52,7 @@ Rules for these pages:
 | 🟢 Hypixel: Steve, as a status line of the panel                                                                         | 🟢 Connected to Hypixel as Steve. The "Back online" alert in the log channel is the exception: it shows one 🟢 line for each side, such as "🟢 Discord" and "🟢 Hypixel: Steve" |
 | 🔴 Not relaying: no guild channel is set                                                                                 | 🔴 Guild chat is off: no guild channel is set                                                                                                                                   |
 | Hypixel did not list the MOTD: You do not have a MOTD! Use /guild motd add to add one!                                   | The guild has no MOTD yet. Under it, a "Set MOTD" section with a "Set" button, which become "Edit MOTD" and "Edit" once the MOTD has lines                                      |
-| ⚫ **Bob** · not seen yet                                                                                                | ⚫ Bob, with no last seen text until the bridge sees Bob online                                                                                                                 |
+| ⚫ **Bob** · not seen yet                                                                                                | ⚫ Bob, with no last seen text until the bridge sees Bob online. Sorted by last seen, the list keeps "not seen yet", because it says why Bob is at that place                   |
 | 🟢 **Steve** · online now                                                                                                | 🟢 Steve, with only the rank headings of the member list in bold                                                                                                                |
 | **Steve**, an online member in /list                                                                                     | 🟢 Steve, with a plain name as in the member list                                                                                                                               |
 | **Alex** · Member · seen 2 months ago, in the purge list                                                                 | Alex · Member · seen 2 months ago, with plain names as in the member list                                                                                                       |
@@ -73,7 +73,7 @@ A login notice is small text with only the name in bold. A grouped one starts wi
 
 ## Find a member
 
-The Members page has a "Find a member" button under its menu and its Previous and Next buttons. The button opens a "Find a member" form with one field, "Name or part of a name". The bridge looks for that part in each member's Minecraft name, in any case. One match opens that member's card. Otherwise a line under the button says what matched, and a "Pick a member who matches" menu holds the first 25 matches.
+The Members page has a "Find a member" button under its "Pick a member on this page" menu and its Previous and Next buttons. The button opens a "Find a member" form with one field, "Name or part of a name". The bridge looks for that part in each member's Minecraft name, in any case. One match opens that member's card. Otherwise a line under the button says what matched, and a "Pick a member who matches" menu holds the first 25 matches.
 
 ## The overview's title
 

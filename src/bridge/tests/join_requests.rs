@@ -1,4 +1,5 @@
 use super::auto_links::{MOJANG_POLARBLUNK, directory_knows, link};
+use super::expired_requests::{offers_invite, without_button};
 use super::moderation::{
     audit, button_interaction, officer_slash, press, result, slash_interaction,
 };
@@ -20,6 +21,8 @@ pub(super) fn polarblunk_request() -> Event {
 
 pub(super) const NOT_LINKED: &str = "🔗 Not linked to a Discord account.";
 pub(super) const NOT_BANNED: &str = "✅ Not banned.";
+// A profile with no field but its level, and so no skill experience.
+pub(super) const NO_STATS: &str = "Catacombs 0 · Slayers 0/0/0/0/0/0";
 
 // Hypixel reads /guild accept as a join request only inside a guild, so an accept waits until
 // the member list shows the account in one.
@@ -185,7 +188,12 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
         [known(
             request_post(
                 "PolarBlunk",
-                &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
+                &[
+                    "🔗 Linked to <@9>.",
+                    NOT_BANNED,
+                    "📈 SkyBlock level 539.",
+                    NO_STATS
+                ],
                 "",
                 true
             ),
@@ -219,7 +227,12 @@ fn the_card_names_the_player_whom_the_first_lookup_found() {
         [known(
             request_post(
                 "PolarBlunk",
-                &["🔗 Linked to <@9>.", NOT_BANNED, "📈 SkyBlock level 539."],
+                &[
+                    "🔗 Linked to <@9>.",
+                    NOT_BANNED,
+                    "📈 SkyBlock level 539.",
+                    NO_STATS
+                ],
                 "",
                 true
             ),
@@ -262,12 +275,8 @@ pub(super) const CARD: MessageRef = MessageRef {
 };
 
 fn ended(header: &str, color: u32) -> Action {
-    ended_at(CARD, header, color)
-}
-
-fn ended_at(message: MessageRef, header: &str, color: u32) -> Action {
     Action::EditMessage {
-        message,
+        message: CARD,
         card: Card {
             footnote: None,
             spaced: false,
@@ -278,6 +287,7 @@ fn ended_at(message: MessageRef, header: &str, color: u32) -> Action {
             buttons: vec![],
         },
         enabled: false,
+        pings: Vec::new(),
     }
 }
 
@@ -317,12 +327,8 @@ fn the_card_says_that_the_request_expired_after_five_minutes() {
     let later = now + Duration::from_secs(300);
     assert_eq!(
         edits(core.handle(Event::Tick, later)),
-        [ended(
-            "## ⌛ Join request\nThe request from **Steve** expired.",
-            RED
-        )]
+        [offers_invite(CARD)]
     );
-    assert_eq!(edits(core.handle(line(JOINED), later)), []);
 }
 
 #[test]
@@ -466,17 +472,14 @@ fn two_requests_from_one_player_keep_their_own_cards() {
     // Discord may name the second card first.
     core.handle(posted(&second, Some(second_card)), now + minute);
     core.handle(posted(&first, Some(CARD)), now + minute);
-    let expired = |message| {
-        let header = "## ⌛ Join request\nThe request from **Steve** expired.";
-        ended_at(message, header, RED)
-    };
     assert_eq!(
         edits(core.handle(Event::Tick, now + 5 * minute)),
-        [expired(CARD)]
+        [without_button(CARD)],
+        "only the newest card offers an invite"
     );
     assert_eq!(
         edits(core.handle(Event::Tick, now + 6 * minute)),
-        [expired(second_card)]
+        [offers_invite(second_card)]
     );
 }
 

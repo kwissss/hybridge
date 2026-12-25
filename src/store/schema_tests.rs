@@ -141,6 +141,7 @@ fn the_stored_words_stay_as_released() {
             "slayer",
             "online",
             "list",
+            "nextrank",
             "boop",
             "8ball",
             "coinflip",
@@ -201,7 +202,6 @@ fn the_stored_words_stay_as_released() {
             "relay.filtered_words",
             "relay.chat_look",
             "relay.card_head",
-            "relay.embed_head",
             "relay.player_post",
             "relay.chat_time",
             "relay.hypixel_rank",
@@ -243,12 +243,12 @@ fn the_stored_words_stay_as_released() {
     assert_eq!(
         choices,
         [
-            ("relay.chat_look", "card, embed, or player"),
+            ("relay.chat_look", "card or player"),
             ("relay.card_head", "off, small, or large"),
             ("relay.player_post", "text or card"),
             ("relay.chat_color", "rank, plus, guild_rank, or none"),
             ("relay.link_encoder", "pridge or none"),
-            ("guild_notifications.logins", "on, grouped, latest, or off"),
+            ("guild_notifications.logins", "on, grouped, or off"),
         ]
     );
 }

@@ -4,7 +4,6 @@ use std::time::Instant;
 use super::Core;
 use super::chat_authors::Author;
 use super::disabled::Feature;
-use super::discord_access::ChannelPermission;
 use super::setting::{Key, Settings};
 
 // How relayed lines from the game look in Discord.
@@ -12,8 +11,6 @@ use super::setting::{Key, Settings};
 pub enum ChatLook {
     // The name in bold over the lines, in a card.
     Card,
-    // The name as the author of an embed, over the lines.
-    Embed,
     // A webhook posts the lines as the player.
     AsPlayer,
 }
@@ -28,7 +25,7 @@ pub enum HeadSize {
     Large,
 }
 
-// The side color of a card or an embed.
+// The side color of a card.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ChatColor {
     // The color of the player's Hypixel rank.
@@ -81,15 +78,14 @@ pub(super) struct Look {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Shape {
     Card { head: HeadSize, time: bool },
-    Embed { head: bool, time: bool },
     // A webhook posts a card, or the text.
     AsPlayer { card: bool },
 }
 
-// After a webhook refusal, the lines go as embeds. Discord shows the time of a webhook's post,
-// so this embed has none.
-const INSTEAD_OF_WEBHOOK: Shape = Shape::Embed {
-    head: true,
+// After a webhook refusal, the lines go as cards. Discord shows the time of a webhook's post,
+// so this card has none.
+const INSTEAD_OF_WEBHOOK: Shape = Shape::Card {
+    head: HeadSize::Small,
     time: false,
 };
 
@@ -97,21 +93,10 @@ impl Shape {
     // Whether a post of this shape shows a setting of the chat look.
     pub(super) fn shows(self, key: Key) -> bool {
         match key {
-            Key::CardHead => matches!(self, Shape::Card { .. }),
-            Key::EmbedHead => matches!(self, Shape::Embed { .. }),
+            Key::CardHead | Key::ChatTime => matches!(self, Shape::Card { .. }),
             Key::PlayerPost => matches!(self, Shape::AsPlayer { .. }),
-            Key::ChatTime => !matches!(self, Shape::AsPlayer { .. }),
             Key::ChatColor => self != Shape::AsPlayer { card: false },
             _ => true,
-        }
-    }
-
-    // What the posts of this shape are, as an alert names them.
-    pub(super) fn plural(self) -> &'static str {
-        match self {
-            Shape::Card { .. } => "cards",
-            Shape::Embed { .. } => "embeds",
-            Shape::AsPlayer { .. } => "posts as the player",
         }
     }
 }
@@ -121,10 +106,6 @@ impl Settings {
         match self.chat_look() {
             ChatLook::Card => Shape::Card {
                 head: self.card_head(),
-                time: self.chat_time(),
-            },
-            ChatLook::Embed => Shape::Embed {
-                head: self.embed_head(),
                 time: self.chat_time(),
             },
             ChatLook::AsPlayer => Shape::AsPlayer {
@@ -142,17 +123,6 @@ impl Look {
         }
     }
 
-    fn as_card(self) -> Look {
-        let Shape::Embed { head, time } = self.shape else {
-            return self;
-        };
-        let head = if head { HeadSize::Small } else { HeadSize::Off };
-        Look {
-            shape: Shape::Card { head, time },
-            ..self
-        }
-    }
-
     // The name in the post, such as "[MVP+] Steve".
     pub(super) fn name(&self, author: &LineAuthor) -> String {
         match author.rank.as_ref().filter(|_| self.hypixel_rank) {
@@ -161,7 +131,7 @@ impl Look {
         }
     }
 
-    // The guild rank's tag, which a card and an embed show under the lines.
+    // The guild rank's tag, which a card shows under the lines.
     pub(super) fn tag<'a>(&self, author: &'a LineAuthor) -> Option<&'a str> {
         author.tag.as_deref().filter(|_| self.guild_rank)
     }
@@ -190,7 +160,7 @@ impl Look {
 
 impl Core {
     // Discord refuses a webhook whose name holds "discord" or "clyde", so such a player's lines
-    // go as embeds.
+    // go as cards.
     pub(super) fn look(&self, channel: NonZeroU64, author: &LineAuthor, now: Instant) -> Look {
         let settings = &self.settings;
         let look = Look {
@@ -204,20 +174,10 @@ impl Core {
             || !self.can_run(Feature::ChatLook)
             || lower.contains("discord")
             || lower.contains("clyde");
-        let look = if look.as_player() && refused {
+        if look.as_player() && refused {
             look.instead_of_webhook()
         } else {
             look
-        };
-        self.postable_look(channel, look)
-    }
-
-    // Discord refuses an embed from a bot without Embed Links in the channel, but not a card.
-    pub(super) fn postable_look(&self, channel: NonZeroU64, look: Look) -> Look {
-        if self.access().has_in(channel, ChannelPermission::EmbedLinks) {
-            look
-        } else {
-            look.as_card()
         }
     }
 }

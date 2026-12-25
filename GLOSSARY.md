@@ -309,7 +309,7 @@ _Avoid_: Announcement, status message
 
 **Card**:
 A message of the bot in Discord's layout components: a box in a color, with sections, buttons, and at times a line under the buttons. Every post, answer, alert, and audit entry of the bridge is a card.
-_Avoid_: Embed (only the embed chat look uses one), panel (the `/config` screen)
+_Avoid_: Embed, panel (the `/config` screen)
 
 **Press**:
 A member's use of a control on a message of the bot: a press of a button, a pick in a menu, or a sent form, on a card or on the `/config` panel. `/config` itself is a slash command, not a press.
@@ -331,8 +331,12 @@ An emoji of the bot's Discord application before a line, which says at a glance 
 _Avoid_: Icon, icon set, status emoji
 
 **Chat look**:
-How the bridge shows lines from the game in a bridge channel: as a card, as an embed, or as a post as the player, which goes through a webhook with the player's name and head. In the code, the look of a post is a `Look`.
+How the bridge shows lines from the game in a bridge channel: as a card, or as a post as the player, which goes through a webhook with the player's name and head. In the code, the look of a post is a `Look`.
 _Avoid_: Chat style, chat format, message style, option
+
+**Name ping**:
+`@` and the full name of a linked guild member in a line from the game, which Discord shows as a mention that pings the member.
+_Avoid_: Mention, tag, highlight
 
 **Author**:
 The player who wrote a line in guild chat or officer chat. In the code, the author of relayed lines is a `LineAuthor`.

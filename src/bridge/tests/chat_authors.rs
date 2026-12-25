@@ -11,7 +11,7 @@ fn commands() -> Vec<(&'static str, Action)> {
         (
             "!help",
             gc(
-                "The commands are !level (!lvl), !skills (!skill, !sa), !catacombs (!cata, !dungeons), !slayer (!slayers), !online, !boop (!bp), !8ball (!8b), !coinflip (!cf, !coin), !dice (!roll), !pick (!choose), !status, !help, !link, !unlink, !inactivity and !back.",
+                "The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !8ball, !coinflip, !dice, !pick, !status, !help, !link, !unlink, !inactivity and !back.",
             ),
         ),
         (
@@ -131,7 +131,7 @@ fn a_reply_to_a_player_post_names_the_author_whom_the_line_looked_up() {
 // The card look with the time under the lines.
 fn card_with_time() -> Settings {
     settings()
-        .with_chat_look(ChatLook::Card)
+        .with_card_head(HeadSize::Small)
         .with_chat_time(true)
 }
 
@@ -162,6 +162,7 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
         [Action::PostChat(ChatPost {
             channel: GUILD_CHANNEL,
             lines: RelayedLines::Card(expected),
+            pings: Vec::new(),
             relayed: vec![Relayed {
                 chat: Chat::Guild,
                 messages: 1,
@@ -185,6 +186,7 @@ fn head_card_post(head: Option<CardHead>) -> Action {
     Action::PostChat(ChatPost {
         channel: GUILD_CHANNEL,
         lines: RelayedLines::Card(card),
+        pings: Vec::new(),
         relayed: vec![Relayed {
             chat: Chat::Guild,
             messages: 1,

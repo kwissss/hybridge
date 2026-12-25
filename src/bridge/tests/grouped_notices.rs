@@ -67,6 +67,7 @@ fn edit(id: u64, lines: &[String]) -> Action {
         message: message_id(id),
         card: group(lines),
         enabled: true,
+        pings: Vec::new(),
     }
 }
 
@@ -237,7 +238,7 @@ fn a_message_that_comes_before_discord_names_the_group_ends_it_when_it_is_newer(
 #[test]
 fn a_chat_line_that_waits_for_its_head_ends_the_group() {
     let (mut core, now) =
-        core_with_group_in(GUILD_CHANNEL, settings().with_chat_look(ChatLook::Card));
+        core_with_group_in(GUILD_CHANNEL, settings().with_card_head(HeadSize::Small));
     assert_eq!(
         without_last_seen(core.handle(line("Guild > Bob: hi"), now)),
         []

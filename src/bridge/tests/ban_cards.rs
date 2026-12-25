@@ -81,6 +81,7 @@ fn ended(text: &str) -> Action {
             message: CARD,
             card: answer("Banned player", text, GREEN),
             enabled: false,
+            pings: Vec::new(),
         },
         STEVE,
     )

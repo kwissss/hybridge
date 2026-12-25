@@ -57,7 +57,6 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("auto_ranks.enabled", "true"),
         ("relay.chat_look", "player"),
         ("relay.card_head", "large"),
-        ("relay.embed_head", "false"),
         ("relay.player_post", "card"),
         ("relay.chat_time", "true"),
         ("relay.hypixel_rank", "true"),
@@ -158,20 +157,12 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
         (
             "relay.chat_look",
             "player",
-            "embed",
             "player",
-            "embed",
+            "player",
+            "player",
             "card",
         ),
         ("relay.card_head", "large", "off", "large", "off", "small"),
-        (
-            "relay.embed_head",
-            "false",
-            "false",
-            "false",
-            "false",
-            "true",
-        ),
         ("relay.player_post", "card", "card", "card", "card", "text"),
         ("relay.chat_time", "true", "true", "true", "true", "false"),
         (
@@ -295,7 +286,6 @@ fn off_in_any_case_turns_a_limit_or_a_condition_off() {
 fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
     let rows = [
         ("relay.chat_look", "card"),
-        ("relay.chat_look", "embed"),
         ("relay.chat_look", "player"),
         ("relay.card_head", "off"),
         ("relay.card_head", "small"),
@@ -310,7 +300,6 @@ fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
         ("relay.link_encoder", "none"),
         ("guild_notifications.logins", "on"),
         ("guild_notifications.logins", "grouped"),
-        ("guild_notifications.logins", "latest"),
         ("guild_notifications.logins", "off"),
     ];
     for (name, word) in rows {
@@ -323,6 +312,23 @@ fn each_choice_of_a_pick_one_setting_reads_from_its_word() {
             (word.into(), &env_source(&var)),
             "{name}"
         );
+    }
+}
+
+#[test]
+fn latest_as_the_login_notices_reads_as_grouped_without_a_warning() {
+    let var = "HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS";
+    let cases = [
+        (with_stored(&[TOKEN, (var, "latest")], &[]), env_source(var)),
+        (
+            with_stored(&[TOKEN], &[("guild_notifications.logins", "latest")]),
+            Source::Discord,
+        ),
+    ];
+    for (config, source) in cases {
+        let (value, from) = config.setting(Key::LoginNotices);
+        assert_eq!((value.show(), from), ("grouped".into(), &source));
+        assert_eq!(config.unreadable, [], "{source}");
     }
 }
 
@@ -441,4 +447,32 @@ fn the_test_webhook_is_none_by_default_and_comes_from_its_variable() {
     assert_eq!(shown(&[TOKEN]), row("none", "default"));
     let variable = "HYBRIDGE__DEBUG__TEST_WEBHOOK";
     assert_eq!(shown(&[TOKEN, (variable, "70")]), row("70", variable));
+}
+
+// A database or a deployment can still hold the embed look and its setting of the head.
+#[test]
+fn the_values_of_the_removed_embed_look_do_not_stop_the_start() {
+    let look = "HYBRIDGE__RELAY__CHAT_LOOK";
+    let config = with_stored(&[TOKEN], &[("relay.chat_look", "embed")]);
+    assert_eq!(
+        shown(&config, Key::ChatLook),
+        ("card".into(), Source::Discord)
+    );
+    assert_eq!(config.unreadable, []);
+    let config = with_stored(&[TOKEN, (look, "embed")], &[]);
+    assert_eq!(
+        shown(&config, Key::ChatLook),
+        ("card".into(), env_source(look))
+    );
+    let head = "HYBRIDGE__RELAY__EMBED_HEAD";
+    let file = format!("{head}_FILE");
+    for var in [head, file.as_str()] {
+        let config = with_stored(&[TOKEN, (var, "old")], &[("relay.embed_head", "old")]);
+        assert_eq!(config.unreadable, [], "{var}");
+        let rows = config.rows();
+        assert!(
+            rows.iter().all(|(name, _, _)| name != "relay.embed_head"),
+            "{var}: {rows:?}"
+        );
+    }
 }

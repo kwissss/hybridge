@@ -19,7 +19,6 @@ fn the_first_discord_connect_prepares_the_webhook_of_each_bridge_channel() {
             ],
         ),
         (ChatLook::Card, vec![]),
-        (ChatLook::Embed, vec![]),
     ];
     for (look, expected) in cases {
         let mut core = core_from(settings().with_chat_look(look));

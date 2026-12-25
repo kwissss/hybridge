@@ -33,10 +33,10 @@ fn vip_steve_says(text: &str) -> Event {
     Event::ChatLine(ChatText { text: line, colors })
 }
 
-// The default look, apart from the embed that the tests' settings pick.
+// The default look, which the tests' settings change.
 fn look() -> Settings {
     settings()
-        .with_chat_look(ChatLook::Card)
+        .with_card_head(HeadSize::Small)
         .with_chat_guild_rank(true)
 }
 
@@ -52,13 +52,14 @@ fn post(lines: RelayedLines, messages: u32) -> Action {
     let post = ChatPost {
         channel: GUILD_CHANNEL,
         lines,
+        pings: Vec::new(),
         relayed: vec![Relayed {
             chat: Chat::Guild,
             messages,
         }],
     };
     match post.lines {
-        RelayedLines::Embeds(_) | RelayedLines::Card(_) => Action::PostChat(post),
+        RelayedLines::Card(_) => Action::PostChat(post),
         _ => untagged_post(Post::Chat(post)),
     }
 }
@@ -73,17 +74,6 @@ fn card(sections: &[&str], head: Option<CardHead>, color: Option<u32>) -> Relaye
         footnote: None,
         spaced: true,
     })
-}
-
-fn chat_embed(name: &str, text: &str) -> ChatEmbed {
-    ChatEmbed {
-        name: name.into(),
-        head: Some(HEAD.into()),
-        color: Some(AQUA),
-        text: text.into(),
-        footer: Some("SWEAT".into()),
-        time: None,
-    }
 }
 
 fn as_player(name: &str) -> AsPlayer {
@@ -195,54 +185,6 @@ fn without_a_plus_or_a_tag_the_color_is_the_ranks() {
     }
 }
 
-#[test]
-fn an_embed_shows_what_its_settings_ask_for() {
-    let embed = || look().with_chat_look(ChatLook::Embed);
-    let cases = [
-        ("defaults", embed(), chat_embed("Steve", "hi")),
-        (
-            "no head",
-            embed().with_embed_head(false),
-            ChatEmbed {
-                head: None,
-                ..chat_embed("Steve", "hi")
-            },
-        ),
-        (
-            "time",
-            embed().with_chat_time(true),
-            ChatEmbed {
-                time: Some(1_700_000_000),
-                ..chat_embed("Steve", "hi")
-            },
-        ),
-        (
-            "Hypixel rank",
-            embed().with_chat_hypixel_rank(true),
-            chat_embed("[MVP+] Steve", "hi"),
-        ),
-        (
-            "no guild rank and no color",
-            embed()
-                .with_chat_guild_rank(false)
-                .with_chat_color(ChatColor::Plain),
-            ChatEmbed {
-                footer: None,
-                color: None,
-                ..chat_embed("Steve", "hi")
-            },
-        ),
-    ];
-    for (case, settings, expected) in cases {
-        let mut core = looked(settings);
-        assert_eq!(
-            untagged(relay(&mut core, steve_says("hi"))),
-            [post(RelayedLines::Embeds(vec![expected]), 1)],
-            "{case}"
-        );
-    }
-}
-
 // A webhook's post shows the ranks in its name, and only a card has a color.
 #[test]
 fn a_post_as_the_player_shows_the_ranks_in_its_name() {
@@ -297,60 +239,6 @@ fn a_post_as_the_player_shows_the_ranks_in_its_name() {
 }
 
 // Captured on 2026-12-19, with a made-up message: Hypixel's warning after a message that mentions
-fn embed_links(granted: bool) -> Event {
-    bot_access(BotAccess {
-        manage_roles: true,
-        manage_nicknames: true,
-        channel_permissions: [((GUILD_CHANNEL, ChannelPermission::EmbedLinks), granted)].into(),
-        ..BotAccess::default()
-    })
-}
-
-// The embed's parts in a card: the small head for the embed's head, and the name in bold.
-fn card_instead(text: &str) -> Action {
-    let name = format!("{}**Steve**", head(STEVE, 77));
-    post(card(&[&name, text], None, Some(GRAY)), 1)
-}
-
-#[test]
-fn the_embed_look_posts_a_card_where_the_bot_lacks_embed_links() {
-    let mut core = looked(settings().with_chat_look(ChatLook::Embed));
-    core.handle(embed_links(false), Instant::now());
-    assert_eq!(
-        relay(&mut core, line("Guild > Steve: hi")),
-        [card_instead("hi")]
-    );
-    core.handle(embed_links(true), Instant::now());
-    assert_eq!(
-        relay(&mut core, line("Guild > Steve: hi")),
-        [post(
-            RelayedLines::Embeds(vec![embed("Steve", GRAY, &["hi"])]),
-            1
-        )]
-    );
-}
-
-const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42> to post chat lines as the player, so it posts them as cards for now. Give the bot Manage Webhooks in that channel, or pick another chat look on the Chat look page of /config.";
-
-#[test]
-fn without_embed_links_a_refused_post_as_the_player_goes_as_a_card() {
-    let mut core = looked(settings().with_chat_look(ChatLook::AsPlayer));
-    let now = Instant::now();
-    core.handle(embed_links(false), now);
-    let first = relay(&mut core, line("Guild > Steve: hi"));
-    assert_eq!(
-        core.handle(Event::WebhookRefused(tag_of(&first)), now),
-        [
-            card_instead("hi"),
-            alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
-        ]
-    );
-    assert_eq!(
-        relay(&mut core, line("Guild > Steve: anyone?")),
-        [card_instead("anyone?")]
-    );
-}
-
 // Discord comes in the same line, after a line break. A player cannot type a line break.
 #[test]
 fn hypixels_warning_after_a_message_is_not_relayed() {
@@ -364,13 +252,12 @@ fn hypixels_warning_after_a_message_is_not_relayed() {
     );
 }
 
-const LOOKS: [ChatLook; 3] = [ChatLook::Card, ChatLook::Embed, ChatLook::AsPlayer];
+const LOOKS: [ChatLook; 2] = [ChatLook::Card, ChatLook::AsPlayer];
 
 // The post of `text` in each look with its default settings.
 fn in_look(look: ChatLook, text: &str) -> RelayedLines {
     match look {
         ChatLook::Card => default_card(text),
-        ChatLook::Embed => RelayedLines::Embeds(vec![chat_embed("Steve", text)]),
         ChatLook::AsPlayer => RelayedLines::Player {
             player: as_player("Steve [SWEAT]"),
             text: text.into(),
@@ -455,12 +342,6 @@ fn the_chat_look_page_shows_the_settings_of_the_picked_look() {
             true,
         ),
         (
-            ChatLook::Embed,
-            PlayerPost::Text,
-            vec!["↳ Head", "↳ Time"],
-            true,
-        ),
-        (
             ChatLook::AsPlayer,
             PlayerPost::Text,
             vec!["↳ Message"],
@@ -526,9 +407,8 @@ type Change = (&'static str, fn(Settings) -> Settings);
 // Each look's page shows a setting of the chat look exactly when a change to it changes the post.
 #[test]
 fn the_chat_look_page_shows_the_settings_that_change_the_post() {
-    let changes: [Change; 7] = [
+    let changes: [Change; 6] = [
         ("relay.card_head", |s| s.with_card_head(HeadSize::Large)),
-        ("relay.embed_head", |s| s.with_embed_head(false)),
         ("relay.player_post", |s| {
             let other = match s.player_post() {
                 PlayerPost::Text => PlayerPost::Card,

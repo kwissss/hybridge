@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use super::cards::{RED, alert};
+use super::join_cards::Progress;
 use super::lookup_answers::needed;
 use super::lookups::{Answer, Outcome, Question};
 use super::{Action, AlertKind, Core};
@@ -60,17 +61,19 @@ impl Core {
             Answer::Profile(uuid, profile) => {
                 let mut actions = self.lookup_answered(uuid, &profile, now);
                 for player in self.joining.asking.collect(uuid) {
-                    let level = needed(&profile, &player).map(|found| found.best_level);
-                    actions.extend(self.join_level_found(&player, uuid, level, now));
+                    let progress = needed(&profile, &player).map(Progress::of);
+                    actions.extend(self.join_progress_found(&player, uuid, progress, now));
                 }
                 for (player, check) in self.join_cards.asking.collect(uuid) {
-                    let level = needed(&profile, &player).map(|found| found.best_level);
-                    actions.extend(self.join_request(&player, check, Some(level), now));
+                    let progress = needed(&profile, &player).map(Progress::of);
+                    actions.extend(self.join_request(&player, check, Some(progress), now));
                 }
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
                     actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, now));
                 }
                 actions.extend(self.rank_level_found(uuid, &profile, now));
+                // After the run took the same answer, so its level is not saved twice.
+                actions.extend(self.next_rank_profile(uuid, &profile, now));
                 actions
             }
             Answer::DiscordName(uuid, named) => {

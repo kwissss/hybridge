@@ -59,7 +59,8 @@ fn a_restart_ends_each_kept_request() {
                     "This request ended, because the bridge restarted.",
                     YELLOW
                 ),
-                enabled: true
+                enabled: true,
+                pings: Vec::new(),
             },
             entry_at(
                 "Demote",

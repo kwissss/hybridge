@@ -10,6 +10,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels                                                                                               |
 | `online [rank] [count]`                                                             | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `/list`                                                                             | lists every guild member by rank                                                                                                        |
+| `nextrank [player]`                                                                 | shows what a guild member needs for the next rank from automatic ranks                                                                  |
 | `boop <player>`                                                                     | boops a player on Hypixel                                                                                                               |
 | `8ball <question>`                                                                  | answers a question like a magic 8ball                                                                                                   |
 | `coinflip`                                                                          | flips a coin                                                                                                                            |
@@ -30,6 +31,10 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `/forcelink <member> <player>`                                                      | links a member without proof, for admins                                                                                                |
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
+
+## Pings from the game
+
+`@` and a player's full name in guild chat or officer chat, such as `@Steve are you there?`, pings that player on Discord. It works for guild members with a linked account. `@everyone`, `@here`, and roles ping nobody, and neither does a name inside a link or inside code.
 
 ## Inactivity notices
 

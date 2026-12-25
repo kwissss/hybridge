@@ -6,9 +6,7 @@ use tracing::Instrument;
 
 use super::Effects;
 use super::queue::{Ahead, Owed};
-use crate::bridge::{
-    Card, ChatPost, Event, MessageRef, Post, PostTag, Relayed, RelayedLines, Side,
-};
+use crate::bridge::{Card, Event, MessageRef, Post, PostTag, Relayed, RelayedLines, Side};
 use crate::discord::post::{Poster, Sent};
 use crate::heads::Head;
 use crate::instruments::{Instruments, Queue};
@@ -90,14 +88,13 @@ impl Effects {
             async move {
                 let head = head.await;
                 let message = match post {
-                    Post::Chat(ChatPost {
-                        channel,
-                        lines,
-                        relayed,
-                    }) => match poster.post_lines(channel, &lines, head).await {
+                    Post::Chat(chat) => match poster.post_lines(&chat, head).await {
                         Sent::Posted(message) => {
-                            count_relayed(&instruments, relayed);
-                            Some(MessageRef { channel, message })
+                            count_relayed(&instruments, chat.relayed);
+                            Some(MessageRef {
+                                channel: chat.channel,
+                                message,
+                            })
                         }
                         Sent::Refused => return owed.pay(Some(Event::WebhookRefused(tag))),
                         Sent::Full => return owed.pay(Some(Event::WebhooksFull(tag))),

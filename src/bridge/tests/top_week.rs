@@ -177,13 +177,14 @@ fn a_week_without_experience_says_so() {
     );
 }
 
-// The Members page takes the cached answer too, which must not make the data look new.
+// A member card takes the cached answer too, which must not make the data look new.
 #[test]
 fn within_an_hour_the_week_shows_the_last_read_with_its_age() {
     let (mut core, now) = week_core();
     top(&mut core, "week", "t1", now);
     guild_answers(&mut core, &guild_with(&[(STEVE, 500)]), now);
     officer_opens(&mut core, now + 30 * MINUTE);
+    super::member_card::picks(&mut core, STEVE.as_str(), now + 30 * MINUTE);
     let again = top(&mut core, "week", "t2", now + 59 * MINUTE);
     assert_eq!(fetches(&again), Vec::<&Fetch>::new());
     let text = card_text(&shown(&again, "t2")).clone();
@@ -274,7 +275,10 @@ fn the_week_waits_for_the_read_of_a_page_also_soon_after_a_failed_one() {
     let (mut core, now) = week_core();
     top(&mut core, "week", "t1", now);
     guild_fails(&mut core, now);
-    let opened = officer_opens(&mut core, now + MINUTE);
+    let opened = core.handle(
+        super::panel::member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
+        now + MINUTE,
+    );
     assert!(
         fetches(&opened).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)),
         "{opened:?}"

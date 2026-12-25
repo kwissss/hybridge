@@ -340,6 +340,7 @@ impl Core {
                     message: request.post,
                     card: Card::titled(title, RESTARTED, YELLOW),
                     enabled: true,
+                    pings: Vec::new(),
                 },
                 entry,
                 Action::DirectMessage {

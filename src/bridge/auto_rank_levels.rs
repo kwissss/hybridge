@@ -15,6 +15,16 @@ pub struct SkyBlockLevel {
     pub at: SystemTime,
 }
 
+// A player without a SkyBlock profile has level 0. When Hypixel did not answer, the level stays as
+// it was.
+fn level_of(profile: &Result<Option<Profile>, String>) -> Option<u64> {
+    match profile {
+        Ok(Some(profile)) => Some(profile.best_level),
+        Ok(None) => Some(0),
+        Err(_) => None,
+    }
+}
+
 impl Core {
     // The UUIDs and the SkyBlock levels that the rules need and nobody asked for yet.
     pub(super) fn fetch_levels(
@@ -47,8 +57,6 @@ impl Core {
         self.asked_outcomes(outcomes, asked, now)
     }
 
-    // A player without a SkyBlock profile has level 0. When Hypixel did not answer, the level
-    // stays as it was.
     pub(super) fn rank_level_found(
         &mut self,
         uuid: PlayerUuid,
@@ -58,11 +66,28 @@ impl Core {
         if !self.auto_ranks.fetching.remove(&uuid) {
             return vec![];
         }
-        let level = match profile {
-            Ok(Some(profile)) => profile.best_level,
-            Ok(None) => 0,
-            Err(_) => return vec![],
-        };
+        match level_of(profile) {
+            Some(level) => self.save_level(uuid, level, now),
+            None => vec![],
+        }
+    }
+
+    // A run counts a kept level for a day, so without this it could miss the level that /nextrank
+    // showed since. The same level again changes nothing, also from a cached answer.
+    pub(super) fn rank_level_changed(
+        &mut self,
+        uuid: PlayerUuid,
+        profile: &Result<Option<Profile>, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let kept = self.auto_ranks.levels.get(&uuid).map(|row| row.level);
+        match level_of(profile) {
+            Some(level) if kept != Some(level) => self.save_level(uuid, level, now),
+            _ => vec![],
+        }
+    }
+
+    fn save_level(&mut self, uuid: PlayerUuid, level: u64, now: Instant) -> Vec<Action> {
         let row = SkyBlockLevel {
             uuid,
             level,

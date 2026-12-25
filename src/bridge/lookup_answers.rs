@@ -31,6 +31,12 @@ pub(super) struct LookupCommands {
     asking: Asking<(Requester, Lookup, String)>,
 }
 
+// The player of a lookup: the caller, or a name that goes through the player directory.
+pub(super) enum AskedPlayer {
+    Known(Player),
+    Named(String),
+}
+
 // Only automatic ranks count a player without a profile, as SkyBlock level 0.
 pub(super) fn needed<'a>(
     profile: &'a Result<Option<Profile>, String>,
@@ -75,6 +81,36 @@ impl Lookup {
 }
 
 impl Core {
+    // Without a name, the player is the caller. Err for a member without a link.
+    pub(super) fn asked_player(
+        &self,
+        definition: &Definition,
+        argument: Option<String>,
+        caller: Caller,
+    ) -> Result<AskedPlayer, String> {
+        if let Some(name) = argument {
+            return Ok(AskedPlayer::Named(name));
+        }
+        match caller {
+            // In the game, the author's lookup already found the author.
+            Caller::Game(author) => Ok(AskedPlayer::Known(author)),
+            Caller::Discord(member) => (self.links.of_discord(member))
+                .map(|link| {
+                    AskedPlayer::Known(Player {
+                        uuid: link.uuid,
+                        name: self.link_name(link),
+                    })
+                })
+                // The slash form works in every channel, and the prefix only in the bridge channels.
+                .ok_or_else(|| {
+                    format!(
+                        "Name a player, for example /{} PolarBlunk, or link your Minecraft account with /link.",
+                        definition.name
+                    )
+                }),
+        }
+    }
+
     pub(super) fn start_lookup(
         &mut self,
         lookup: Lookup,
@@ -83,25 +119,9 @@ impl Core {
     ) -> Vec<Action> {
         let argument = invocation.argument();
         let requester = invocation.requester;
-        // In the game, the author's lookup already found the author.
-        let own = match invocation.caller {
-            Caller::Game(author) => Some(author),
-            Caller::Discord(member) => self.links.of_discord(member).map(|link| Player {
-                uuid: link.uuid,
-                name: self.link_name(link),
-            }),
-        };
-        let player = match (argument, own) {
-            (Some(player), _) => Err(player),
-            (None, Some(own)) => Ok(own),
-            (None, None) => {
-                // The slash form works in every channel, and the prefix only in the bridge channels.
-                let text = format!(
-                    "Name a player, for example /{} PolarBlunk, or link your Minecraft account with /link.",
-                    lookup.definition().name
-                );
-                return self.lookup_failure(lookup.definition(), requester, text, now);
-            }
+        let player = match self.asked_player(lookup.definition(), argument, invocation.caller) {
+            Ok(player) => player,
+            Err(text) => return self.lookup_failure(lookup.definition(), requester, text, now),
         };
         if !self.settings.lookups() {
             let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
@@ -110,8 +130,8 @@ impl Core {
         let (wait, requester) = requester.waits(false);
         let mut actions: Vec<Action> = wait.into_iter().collect();
         actions.extend(match player {
-            Ok(own) => self.look_up(requester, lookup, own, now),
-            Err(player) => {
+            AskedPlayer::Known(own) => self.look_up(requester, lookup, own, now),
+            AskedPlayer::Named(player) => {
                 self.lookup_commands
                     .finding
                     .push(&player, (requester, lookup));
@@ -148,6 +168,7 @@ impl Core {
         self.ask_hypixel(Question::Profile(uuid), now)
     }
 
+    // The text comes plain, and the card escapes the names in it.
     pub(super) fn lookup_failure(
         &mut self,
         definition: &Definition,
@@ -155,7 +176,8 @@ impl Core {
         text: String,
         now: Instant,
     ) -> Vec<Action> {
-        let card = commands::failure_card(definition.title, &text);
+        let shown = OutsideText::from(&text).to_string();
+        let card = commands::failure_card(definition.title, &shown);
         self.answer(requester, CommandAnswer::new(text, card), now)
     }
 
@@ -185,14 +207,9 @@ impl Core {
         profile: Result<MemberProfile, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let (text, card) = match profile.and_then(|profile| lookup.answer(&profile)) {
-            Ok(answer) => answer,
-            Err(text) => {
-                let shown = OutsideText::from(&text).to_string();
-                let card = commands::failure_card(lookup.definition().title, &shown);
-                (text, card)
-            }
-        };
-        self.answer(requester, CommandAnswer::new(text, card), now)
+        match profile.and_then(|profile| lookup.answer(&profile)) {
+            Ok((text, card)) => self.answer(requester, CommandAnswer::new(text, card), now),
+            Err(text) => self.lookup_failure(lookup.definition(), requester, text, now),
+        }
     }
 }

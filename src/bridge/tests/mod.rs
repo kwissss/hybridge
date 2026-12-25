@@ -46,6 +46,7 @@ mod escaped_names;
 mod escaped_officer_names;
 mod escaped_outside_text;
 mod expected_cards;
+mod expired_requests;
 mod feature_permissions;
 mod finding_members;
 mod full_syncs;
@@ -73,6 +74,7 @@ mod invitations;
 mod invite_rank_limits;
 mod invite_ranks;
 mod invites;
+mod join_request_stats;
 mod join_requests;
 mod join_roles;
 mod joining_page;
@@ -95,14 +97,17 @@ mod login_notices;
 mod login_replies;
 mod logout;
 mod lookup_fetches;
+mod lookup_overviews;
 mod lookups;
 mod lost_messages;
+mod lost_replies;
 mod mark_art;
 mod mark_slots;
 mod marks;
 mod member_card;
 mod member_card_buttons;
 mod member_list;
+mod member_list_order;
 mod members_page;
 mod membership;
 mod moderation;
@@ -113,7 +118,10 @@ mod motd_saves;
 mod motd_schedule;
 mod mute_sync;
 mod name_changes;
+mod name_pings;
 mod new_member_ranks;
+mod next_rank_runs;
+mod next_ranks;
 mod nickname_previews;
 mod nicknames;
 mod offer_endings;
@@ -181,6 +189,7 @@ mod skyblock_events;
 mod skyblock_lookups;
 mod soopy;
 mod soopy_callers;
+mod staff_summary;
 mod starting_cores;
 mod stop_alerts;
 mod suggestions;
@@ -325,8 +334,8 @@ fn settings() -> Settings {
         .with_auto_link(false)
         .with_hypixel_status(false)
         .with_skyblock_updates(false)
-        // Most tests check relayed lines as embeds of the name, which chat_looks.rs varies.
-        .with_chat_look(ChatLook::Embed)
+        // A relayed line then waits for no head, and chat_looks.rs varies the look.
+        .with_card_head(HeadSize::Off)
         .with_chat_guild_rank(false)
         .with_wall_start(std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000))
 }
@@ -352,31 +361,37 @@ fn line(text: &str) -> Event {
 
 const GRAY: u32 = 0xAAAAAA;
 
-// A relayed line in the embed look of the tests' settings: the name without the rank.
-fn embed(name: &str, color: u32, lines: &[&str]) -> ChatEmbed {
-    ChatEmbed {
-        name: name.into(),
-        head: Some(format!("https://nmsr.nickac.dev/face/{name}?width=128")),
+// A relayed line in the look of the tests' settings: the name without the rank or the head.
+fn said_card(name: &str, color: u32, lines: &[&str]) -> Card {
+    Card {
         color: Some(color),
-        text: lines.join("\n"),
-        footer: None,
-        time: None,
+        head: None,
+        waits: None,
+        sections: vec![
+            format!("**{}**", name.replace('_', "\\_")),
+            lines.join("\n"),
+        ],
+        buttons: Vec::new(),
+        footnote: None,
+        spaced: true,
     }
 }
 
-fn embeds_to(channel: NonZeroU64, embeds: Vec<ChatEmbed>) -> Action {
+fn line_card_to(channel: NonZeroU64, card: Card) -> Action {
     Action::PostChat(ChatPost {
         channel,
-        lines: RelayedLines::Embeds(embeds),
+        lines: RelayedLines::Card(card),
+        pings: Vec::new(),
         relayed: Vec::new(),
     })
 }
 
 // A post of chat lines from the game, which count for the metric of relayed messages.
-fn chat_post(channel: NonZeroU64, embeds: Vec<ChatEmbed>, chat: Chat, messages: u32) -> Action {
+fn chat_post(channel: NonZeroU64, card: Card, chat: Chat, messages: u32) -> Action {
     Action::PostChat(ChatPost {
         channel,
-        lines: RelayedLines::Embeds(embeds),
+        lines: RelayedLines::Card(card),
+        pings: Vec::new(),
         relayed: vec![Relayed { chat, messages }],
     })
 }

@@ -389,6 +389,10 @@ pub fn resolve(
     let backups = r.optional("backups", "keep", DEFAULT_BACKUPS);
     let raw_commands = r.optional("debug", "raw_commands", false);
     let test_webhook = r.optional("debug", "test_webhook", None);
+    // A deployment can still set this variable of the removed embed look.
+    let embed_head = var_name("relay", "embed_head");
+    r.known_vars.insert(format!("{embed_head}_FILE"));
+    r.known_vars.insert(embed_head);
     let otlp = otel::resolve(&r.env, &mut r.errors);
     for source in r.unknown_sources() {
         r.errors.push(ConfigError::Unknown { source });

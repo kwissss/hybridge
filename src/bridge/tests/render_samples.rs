@@ -110,12 +110,39 @@ pub(crate) fn top_week() -> Card {
     super::top_week::full_top()
 }
 
-// Steve's join request for the officers, with his head and the Accept and Deny buttons.
+// /nextrank with two open conditions and one met.
+pub(crate) fn next_rank() -> Card {
+    super::next_ranks::open_and_met_card()
+}
+
+// Steve's join request for the officers, with his head, his SkyBlock progress, and the Accept
+// button.
 pub(crate) fn join_request() -> Card {
-    let (mut core, now) = connected_core_with(settings().with_lookups(false));
+    requested().0
+}
+
+// The same card once the request expired, with the Invite button in place of Accept.
+pub(crate) fn expired_join_request() -> Card {
+    let (_, mut core, now) = requested();
+    let expired = core.handle(Event::Tick, now + Duration::from_secs(300));
+    expired
+        .into_iter()
+        .find_map(|action| match action {
+            Action::EditMessage { card, .. } => Some(card),
+            _ => None,
+        })
+        .expect("the edit of the join request card")
+}
+
+fn requested() -> (Card, Core, Instant) {
+    let (mut core, now) = connected_core();
     core.handle(account_login("TIDEWATERRRRRRRR"), now);
-    let actions = super::auto_accept::steve_requests(&mut core, now);
-    actions
+    super::auto_accept::steve_requests(&mut core, now);
+    let profiles = super::skyblock_lookups::HYPIXEL_MEMBER_PROFILES
+        .replace(POLARBLUNK.as_str(), STEVE.as_str());
+    let actions = core.handle(fetched(Fetch::Profiles(STEVE), &profiles), now);
+    core.handle(posted(&actions, Some(super::join_requests::CARD)), now);
+    let card = actions
         .into_iter()
         .find_map(|action| match action {
             Action::Post {
@@ -124,5 +151,6 @@ pub(crate) fn join_request() -> Card {
             } => Some(card),
             _ => None,
         })
-        .expect("a join request card")
+        .expect("a join request card");
+    (card, core, now)
 }
