@@ -132,6 +132,12 @@ impl Core {
     }
 
     pub(super) fn ban_check(&self, player: &Player) -> Result<(), String> {
+        if self.bridge_account.is(player.uuid) {
+            let name = &player.name;
+            return Err(format!(
+                "{name} is the bridge account, so you can't ban it."
+            ));
+        }
         match self.bans.of(player.uuid) {
             Some(_) => Err(format!("{} is already banned.", player.name)),
             None => Ok(()),
