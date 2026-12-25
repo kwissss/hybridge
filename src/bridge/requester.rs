@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use super::{Action, Card, Chat, Core, Interaction, MessageRef, Response};
 
 // Who asked for a command, which decides where each form of its answer goes. A command gives its
@@ -148,12 +146,7 @@ impl Requester {
 }
 
 impl Core {
-    pub(super) fn answer(
-        &mut self,
-        requester: Requester,
-        answer: CommandAnswer,
-        now: Instant,
-    ) -> Vec<Action> {
+    pub(super) fn answer(&mut self, requester: Requester, answer: CommandAnswer) -> Vec<Action> {
         let CommandAnswer {
             lines,
             card,
@@ -168,19 +161,15 @@ impl Core {
                     Some(unlisted) if posted.is_none() => vec![unlisted],
                     _ => lines,
                 };
-                let mut actions = self.answer_lines(chat, lines, outside, now);
-                if let (Some(channel), Some(card)) = (posted, card) {
-                    actions.push(Action::PostCard { channel, card });
-                }
-                actions
+                let card = posted
+                    .zip(card)
+                    .map(|(channel, card)| Action::PostCard { channel, card });
+                self.answer_lines(chat, lines, outside, card)
             }
             Origin::Unanswered => vec![],
             Origin::Prefix(chat, message) => {
-                let mut actions = self.answer_lines(chat, lines, outside, now);
-                if let (Some(_), Some(card)) = (unlisted, card) {
-                    actions.push(message.reply(card));
-                }
-                actions
+                let card = unlisted.and(card).map(|card| message.reply(card));
+                self.answer_lines(chat, lines, outside, card)
             }
             Origin::Slash {
                 interaction,
@@ -190,7 +179,7 @@ impl Core {
                 if let Some(chat) = chat.filter(|_| !private) {
                     for line in lines {
                         let line = self.answer_game_line(chat, &line, outside);
-                        self.send_queue.push_reply(chat, line);
+                        self.send_queue.push_reply(chat, line, None);
                     }
                 }
                 let Some(card) = card else {
@@ -217,10 +206,9 @@ impl Core {
         &mut self,
         requester: Requester,
         answer: CommandAnswer,
-        now: Instant,
     ) -> (Vec<Action>, Requester) {
         let later = requester.clone().responded();
-        (self.answer(requester, answer, now), later)
+        (self.answer(requester, answer), later)
     }
 
     // Discord's interaction token is a secret that only the member who asked sees, from which
@@ -230,7 +218,6 @@ impl Core {
         &mut self,
         requester: Requester,
         line: String,
-        now: Instant,
         with_secret: impl FnOnce(&mut Core, &str, Requester) -> Vec<Action>,
     ) -> Vec<Action> {
         match &requester.0 {
@@ -239,20 +226,24 @@ impl Core {
                 with_secret(self, &token, requester)
             }
             Origin::Game(_) | Origin::Unanswered | Origin::Prefix(..) => {
-                self.answer(requester, CommandAnswer::in_game(line), now)
+                self.answer(requester, CommandAnswer::in_game(line))
             }
         }
     }
 
+    // The card goes with the last line, or at once when the answer has no line.
     fn answer_lines(
         &mut self,
         chat: Chat,
         lines: Vec<String>,
         outside: bool,
-        now: Instant,
+        mut card: Option<Action>,
     ) -> Vec<Action> {
-        (lines.into_iter())
-            .flat_map(|line| self.reply_in_game(chat, line, outside, now))
-            .collect()
+        let count = lines.len();
+        for (index, line) in lines.into_iter().enumerate() {
+            let card = card.take_if(|_| index + 1 == count);
+            self.reply_in_game(chat, line, outside, card);
+        }
+        card.into_iter().collect()
     }
 }

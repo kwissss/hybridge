@@ -55,7 +55,15 @@ type Way = (&'static str, Vec<(u64, Step)>, &'static str);
 #[test]
 fn each_way_to_lose_a_message_gives_its_reason_once() {
     let mut ways: Vec<Way> = vec![
-        ("repeat", vec![(100, Step::Line(REPEAT))], "repeat"),
+        (
+            "repeat",
+            vec![
+                (100, Step::Line(REPEAT)),
+                (600, Step::Tick),
+                (700, Step::Line(REPEAT)),
+            ],
+            "repeat",
+        ),
         ("no answer", vec![(3000, Step::Tick)], "no_answer"),
         ("disconnect", vec![(100, Step::Disconnect)], "disconnected"),
         // The second try waits for the connection until it is too old.

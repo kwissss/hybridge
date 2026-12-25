@@ -72,7 +72,7 @@ fn inactivity(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
     let (length, reason) = (argument(0), argument(1));
     let link = link_of(core, &invocation.caller);
     let changed = core.set_inactivity(link, &length, &reason, now);
-    answer(core, invocation.requester, INACTIVITY.title, changed, now)
+    answer(core, invocation.requester, INACTIVITY.title, changed)
 }
 
 fn back(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
@@ -80,7 +80,7 @@ fn back(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = invocation.argument();
     let officer = &invocation.display_name;
     let changed = core.end_inactivity(link, player, invocation.level, officer, now);
-    answer(core, invocation.requester, BACK.title, changed, now)
+    answer(core, invocation.requester, BACK.title, changed)
 }
 
 fn link_of(core: &Core, caller: &Caller) -> Option<Link> {
@@ -96,7 +96,6 @@ fn answer(
     requester: Requester,
     title: &str,
     changed: Result<NoticeChange, String>,
-    now: Instant,
 ) -> Vec<Action> {
     let (answer, actions) = match changed {
         Ok(changed) => (
@@ -108,7 +107,7 @@ fn answer(
             (CommandAnswer::new(text, card), Vec::new())
         }
     };
-    let mut all = core.answer(requester, answer.private(), now);
+    let mut all = core.answer(requester, answer.private());
     all.extend(actions);
     all
 }

@@ -28,7 +28,7 @@ impl Core {
             actions.extend(self.author_found(line, found, now));
         }
         for ((officer, requester), found) in self.bans.finding.collect(announcement) {
-            actions.extend(self.unban_found(officer, requester, found, now));
+            actions.extend(self.unban_found(officer, requester, found));
         }
         for ((action, reply), found) in self.moderation.finding.collect(announcement) {
             actions.extend(self.officer_player_found(*action, reply, found, now));
@@ -42,8 +42,8 @@ impl Core {
                     admin,
                     member,
                     requester,
-                } => self.force_link_found(admin, member, requester, found, now),
-                LinkFinding::Unlink(requester) => self.unlink_found(requester, found, now),
+                } => self.force_link_found(admin, member, requester, found),
+                LinkFinding::Unlink(requester) => self.unlink_found(requester, found),
                 LinkFinding::Profile(link) => self.profile_link_found(link, found, now),
             });
         }
@@ -54,7 +54,7 @@ impl Core {
             actions.extend(self.next_rank_found(requester, found, now));
         }
         for (requester, found) in self.dice_stats.finding.collect(announcement) {
-            actions.extend(self.dice_stats_found(requester, found, now));
+            actions.extend(self.dice_stats_found(requester, found));
         }
         for ((fetch, _), found) in self.soopy.finding.collect(announcement) {
             actions.extend(self.soopy_player_found(fetch, found, now));

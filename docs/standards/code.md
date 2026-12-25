@@ -59,6 +59,7 @@
 - A command gives its answer, the line and the card, to the `Requester`, which sends each form where it belongs and defers a slash command whose answer comes later. A command on Discord only does the same, and a button that does what a command does gives its answer to `Requester::press`. A command never matches on who asked.
 - A command whose answer does not fit in one line, such as /list, runs on Discord only, as `Run::Discord`. It answers only the slash command, with no line in the game.
 - The bridge channel shows the answer to an in-game command as the game shows it, as one line.
+- The Discord post of an answer's line waits in the send queue with the line, as an `AnswerPost`, and goes out when Hypixel shows the line back, or when the queue is done with the line in another way. A card that belongs to the answer, such as the list of /online, goes with the last line. The answer of a slash command does not wait. See `docs/adr/0006-no-echo-back-to-discord.md`.
 - The in-game line follows the style in `docs/standards/answers.md`.
 
 ## Names

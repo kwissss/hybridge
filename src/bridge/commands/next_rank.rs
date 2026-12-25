@@ -89,13 +89,13 @@ fn game_list(conditions: &[Condition]) -> String {
 
 fn next_rank(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     if !core.settings.auto_ranks() {
-        return core.next_rank_text(invocation.requester, OFF, now);
+        return core.next_rank_text(invocation.requester, OFF);
     }
     let argument = invocation.argument();
     let requester = invocation.requester;
     let asked = match core.asked_player(&NEXT_RANK, argument, invocation.caller) {
         Ok(asked) => asked,
-        Err(text) => return core.lookup_failure(&NEXT_RANK, requester, text, now),
+        Err(text) => return core.lookup_failure(&NEXT_RANK, requester, text),
     };
     let (wait, requester) = requester.waits(false);
     let mut actions: Vec<Action> = wait.into_iter().collect();
@@ -119,7 +119,7 @@ impl Core {
         match found {
             Ok(player) => self.next_rank_of(requester, player, now),
             Err(unknown) => {
-                self.lookup_failure(&NEXT_RANK, requester, unknown.text().plain().into(), now)
+                self.lookup_failure(&NEXT_RANK, requester, unknown.text().plain().into())
             }
         }
     }
@@ -163,7 +163,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if !self.settings.auto_ranks() {
-            return self.next_rank_text(requester, OFF, now);
+            return self.next_rank_text(requester, OFF);
         }
         let plain = name.plain();
         let failure = match self.membership(*uuid) {
@@ -175,12 +175,12 @@ impl Core {
             Membership::In => None,
         };
         if let Some(text) = failure {
-            return self.lookup_failure(&NEXT_RANK, requester, text, now);
+            return self.lookup_failure(&NEXT_RANK, requester, text);
         }
         let (line, text) = self.next_rank_forms(*uuid, name, now);
         let text = format!("**{}**\n{text}", NEXT_RANK.title);
         let card = Card::in_depth(GREEN, Some(*uuid), vec![text], Vec::new());
-        self.answer(requester, CommandAnswer::new(line, card), now)
+        self.answer(requester, CommandAnswer::new(line, card))
     }
 
     // The line for the game and the text for Discord, which escapes the names.
@@ -238,8 +238,8 @@ impl Core {
         (line, lines.join("\n"))
     }
 
-    fn next_rank_text(&mut self, requester: Requester, text: &str, now: Instant) -> Vec<Action> {
+    fn next_rank_text(&mut self, requester: Requester, text: &str) -> Vec<Action> {
         let card = Card::titled(NEXT_RANK.title, text, GREEN);
-        self.answer(requester, CommandAnswer::new(text.into(), card), now)
+        self.answer(requester, CommandAnswer::new(text.into(), card))
     }
 }

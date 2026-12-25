@@ -30,6 +30,7 @@ fn typed(options: &str) -> Event {
 fn picked_with_prefix(settings: Settings, options: &str) -> (String, String) {
     let (mut core, now) = fun_core(settings, &[(2, 0)]);
     let actions = core.handle(typed(options), now);
+    let actions = shown_over_time(&mut core, actions, now);
     let post = actions.iter().find_map(|action| match action {
         Action::PostChat(ChatPost {
             lines: RelayedLines::Card(card),
@@ -37,7 +38,7 @@ fn picked_with_prefix(settings: Settings, options: &str) -> (String, String) {
         }) => Some(card.sections[1].clone()),
         _ => None,
     });
-    let sent = sends_over_time(&mut core, actions, now);
+    let sent = sends(actions);
     (answer_line(&sent), post.expect("the bot's post"))
 }
 

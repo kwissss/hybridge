@@ -255,6 +255,7 @@ impl Core {
         if side == Side::Minecraft && !up {
             let error = self.mark_reaction(Mark::Error);
             actions.extend(self.send_queue.connection_lost(error, now));
+            actions.extend(self.answer_posts(now));
         }
         actions
     }

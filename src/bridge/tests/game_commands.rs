@@ -6,6 +6,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
     let mut actions =
         without_last_seen(core.handle(line("Officer > [VIP] Steve [Officer]: !status"), now));
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let actions = shown_back(&mut core, actions, now + Duration::from_secs(1));
     let (sent, posted): (Vec<Action>, Vec<Action>) = actions
         .into_iter()
         .partition(|action| matches!(action, Action::SendInGame(_)));
@@ -105,7 +106,7 @@ fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
     core.handle(line(REPEAT), at(1));
     assert_eq!(
         sends(core.handle(Event::Tick, at(2))),
-        [Action::SendInGame(format!("{reply} - 1"))]
+        [Action::SendInGame(format!("{reply} ........"))]
     );
     core.handle(line(REPEAT), at(2));
     assert_eq!(sends(core.handle(Event::Tick, at(3))), []);
@@ -164,6 +165,7 @@ fn prefix_commands_from_discord_run_after_the_relayed_message() {
             0 => core.handle(discord("Alice", "!status"), now),
             _ => core.handle(Event::Tick, now + Duration::from_secs(second)),
         };
+        let actions = shown_back(&mut core, actions, now + Duration::from_secs(second));
         posted.extend(
             actions
                 .iter()

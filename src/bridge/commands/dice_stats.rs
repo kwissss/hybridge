@@ -40,9 +40,9 @@ fn dice_stats(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
     let argument = invocation.argument();
     let requester = invocation.requester;
     let name = match core.asked_player(&DICE_STATS, argument, invocation.caller) {
-        Ok(AskedPlayer::Known(player)) => return core.dice_stats_of(requester, &player, now),
+        Ok(AskedPlayer::Known(player)) => return core.dice_stats_of(requester, &player),
         Ok(AskedPlayer::Named(name)) => name,
-        Err(_) => return core.lookup_failure(&DICE_STATS, requester, NO_LINK.into(), now),
+        Err(_) => return core.lookup_failure(&DICE_STATS, requester, NO_LINK.into()),
     };
     let (wait, requester) = requester.waits(false);
     core.dice_stats.finding.push(&name, requester);
@@ -51,7 +51,7 @@ fn dice_stats(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
     actions
 }
 
-fn dice_top(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn dice_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let board = core.dice_board();
     if board.is_empty() {
         let text = |prefix: &str| {
@@ -62,7 +62,7 @@ fn dice_top(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action
         };
         let line = text(core.settings.command_prefix());
         let card = Card::titled(DICE_TOP.title, &text("/"), GREEN);
-        return core.answer(invocation.requester, CommandAnswer::new(line, card), now);
+        return core.answer(invocation.requester, CommandAnswer::new(line, card));
     }
     let guild = core.dice_stats.guild();
     let first: Vec<String> = (board.iter().take(SHOWN_IN_GAME))
@@ -77,7 +77,7 @@ fn dice_top(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action
         up_or_down(guild.profit)
     );
     let card = core.dice_top_card(&board, &guild);
-    core.answer(invocation.requester, CommandAnswer::new(line, card), now)
+    core.answer(invocation.requester, CommandAnswer::new(line, card))
 }
 
 fn up_or_down(profit: i64) -> String {
@@ -139,12 +139,11 @@ impl Core {
         &mut self,
         requester: Requester,
         found: Result<Player, Unknown>,
-        now: Instant,
     ) -> Vec<Action> {
         match found {
-            Ok(player) => self.dice_stats_of(requester, &player, now),
+            Ok(player) => self.dice_stats_of(requester, &player),
             Err(unknown) => {
-                self.lookup_failure(&DICE_STATS, requester, unknown.text().plain().into(), now)
+                self.lookup_failure(&DICE_STATS, requester, unknown.text().plain().into())
             }
         }
     }
@@ -153,14 +152,13 @@ impl Core {
         &mut self,
         requester: Requester,
         Player { uuid, name }: &Player,
-        now: Instant,
     ) -> Vec<Action> {
         let counts = self.dice_stats.of(*uuid);
         if counts.is_empty() {
             let text = format!("{} has no dice rolls yet.", name.plain());
             let shown = OutsideText::from(&text).to_string();
             let card = Card::titled(DICE_STATS.title, &shown, GREEN);
-            return self.answer(requester, CommandAnswer::new(text, card), now);
+            return self.answer(requester, CommandAnswer::new(text, card));
         }
         let totals = Totals::of(counts);
         let missing = u64::from(ROLLS_FOR_A_PLACE).saturating_sub(totals.rolls);
@@ -187,7 +185,7 @@ impl Core {
         facts.push(("Archfiend Dyes".into(), thousands(totals.sevens)));
         let title = format!("**{name}**");
         let card = Card::in_depth(GREEN, Some(*uuid), vec![title], Vec::new()).with_facts(facts);
-        self.answer(requester, CommandAnswer::new(line, card), now)
+        self.answer(requester, CommandAnswer::new(line, card))
     }
 
     fn dice_top_card(&self, board: &[Placed], guild: &Totals) -> Card {

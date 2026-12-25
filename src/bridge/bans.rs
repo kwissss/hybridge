@@ -240,7 +240,6 @@ impl Core {
         officer: NonZeroU64,
         requester: Requester,
         found: Result<Player, Unknown>,
-        now: Instant,
     ) -> Vec<Action> {
         let found = found
             .map_err(|unknown| unknown.text().to_string())
@@ -256,13 +255,13 @@ impl Core {
             Ok(index) => index,
             Err(text) => {
                 let answer = CommandAnswer::on_discord(failure_card("Unban", &text)).private();
-                return self.answer(requester, answer, now);
+                return self.answer(requester, answer);
             }
         };
         let uuid = &self.bans.list[index].uuid;
         let text = format!("Lifted the ban of **{}**.", self.shown_name(uuid));
         let answer = CommandAnswer::on_discord(Card::titled("Unban", &text, GREEN)).private();
-        let mut actions = self.answer(requester, answer, now);
+        let mut actions = self.answer(requester, answer);
         actions.extend(self.lift_ban(index, officer));
         actions
     }

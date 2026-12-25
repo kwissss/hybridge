@@ -111,6 +111,12 @@ fn rejected_messages_get_a_cross() {
     for reply in REJECTIONS {
         let (mut core, now) = settled_core();
         core.handle(discord("Alice", "hi"), now);
+        let mut now = now;
+        if reply == REPEAT {
+            core.handle(line(reply), now);
+            now += Duration::from_secs(1);
+            core.handle(Event::Tick, now);
+        }
         let reactions: Vec<Action> = core
             .handle(line(reply), now)
             .into_iter()
@@ -219,17 +225,19 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
         ),
         (line(REPEAT), 5, vec![]),
         (discord_with_id(2, "two"), 6, vec![gc("Alice: two")]),
+        (line(REPEAT), 6, vec![]),
+        (Event::Tick, 7, vec![gc("Alice: two ...")]),
         (
             line(REPEAT),
-            6,
+            7,
             vec![
                 rejected(two),
                 lost(two, LostReason::Repeat),
                 lost_reply(2, REPEATED),
             ],
         ),
-        (line(REPEAT), 6, vec![]),
-        (Event::Tick, 7, vec![]),
+        (line(REPEAT), 7, vec![]),
+        (Event::Tick, 8, vec![]),
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
@@ -455,8 +463,11 @@ fn a_muted_bridge_account_checks_again_every_five_minutes() {
 fn a_repeat_of_a_discord_message_is_only_a_rejection() {
     let (mut core, now) = settled_core();
     core.handle(discord("Alice", "hi"), now);
+    assert_eq!(core.handle(line(REPEAT), now), []);
+    let later = now + Duration::from_secs(1);
+    assert_eq!(core.handle(Event::Tick, later), [gc("Alice: hi ...")]);
     assert_eq!(
-        core.handle(line(REPEAT), now),
+        core.handle(line(REPEAT), later),
         [
             rejected(MESSAGE_ID),
             lost(MESSAGE_ID, LostReason::Repeat),

@@ -283,7 +283,7 @@ impl Core {
         for (requester, pressed) in std::mem::take(&mut self.login_replies) {
             if now.duration_since(pressed) < REPLY_EDITABLE {
                 let answer = CommandAnswer::on_discord(card()).private();
-                actions.extend(self.answer(requester, answer, now));
+                actions.extend(self.answer(requester, answer));
             }
         }
         actions

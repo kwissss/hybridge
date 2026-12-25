@@ -29,7 +29,7 @@ impl Core {
     ) -> Vec<Action> {
         if !self.settings.lookups() {
             let text = "Linking by Hypixel profile needs a Hypixel API key. Run /link without a name to get a code instead.";
-            return self.profile_link_failed(requester, text, now);
+            return self.profile_link_failed(requester, text);
         }
         let (wait, requester) = requester.waits(true);
         let mut actions: Vec<Action> = wait.into_iter().collect();
@@ -56,9 +56,7 @@ impl Core {
                     .push(uuid, (link, name.plain().to_string()));
                 self.ask_hypixel(Question::DiscordName(uuid), now)
             }
-            Err(unknown) => {
-                self.profile_link_failed(link.requester, &unknown.text().to_string(), now)
-            }
+            Err(unknown) => self.profile_link_failed(link.requester, &unknown.text().to_string()),
         }
     }
 
@@ -67,7 +65,6 @@ impl Core {
         &mut self,
         uuid: PlayerUuid,
         named: &Result<Option<String>, String>,
-        now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         for (
@@ -82,7 +79,7 @@ impl Core {
             let shown = OutsideText::from(&player);
             let text = match named {
                 Ok(Some(named)) if named.eq_ignore_ascii_case(&username) => {
-                    actions.extend(self.linked_by_profile(member, uuid, requester, &player, now));
+                    actions.extend(self.linked_by_profile(member, uuid, requester, &player));
                     continue;
                 }
                 Ok(Some(_)) => format!("{shown}'s Hypixel profile names another Discord account."),
@@ -91,7 +88,7 @@ impl Core {
                 ),
                 Err(text) => text.clone(),
             };
-            actions.extend(self.profile_link_failed(requester, &text, now));
+            actions.extend(self.profile_link_failed(requester, &text));
         }
         actions
     }
@@ -102,7 +99,6 @@ impl Core {
         uuid: PlayerUuid,
         requester: Requester,
         player: &str,
-        now: Instant,
     ) -> Vec<Action> {
         let link = Link {
             discord: member,
@@ -114,18 +110,13 @@ impl Core {
             &format!("You are linked to {}.", OutsideText::from(player)),
             GREEN,
         );
-        let mut actions = self.answer(requester, CommandAnswer::on_discord(card).private(), now);
+        let mut actions = self.answer(requester, CommandAnswer::on_discord(card).private());
         actions.extend(linked);
         actions
     }
 
-    fn profile_link_failed(
-        &mut self,
-        requester: Requester,
-        text: &str,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn profile_link_failed(&mut self, requester: Requester, text: &str) -> Vec<Action> {
         let card = commands::failure_card(commands::link::LINK.title, text);
-        self.answer(requester, CommandAnswer::on_discord(card).private(), now)
+        self.answer(requester, CommandAnswer::on_discord(card).private())
     }
 }

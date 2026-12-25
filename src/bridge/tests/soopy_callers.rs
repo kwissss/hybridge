@@ -154,9 +154,30 @@ fn a_link_of_soopy_goes_into_the_game_encoded() {
     // captured 2026-12-23
     let body = r#"{"success":true,"msg":"[URL WAS HERE]","raw":"http://soopy.dev/img/49281736"}"#;
     let answered = core.handle(fetched(soopy("", command), body), now);
+    let answered = shown_over_time(&mut core, answered, now);
     let shown = "Soopy: http://soopy.dev/img/49281736";
     let post = line_card_to(GUILD_CHANNEL, said_card("TIDEWATERRRRRRRR", GRAY, &[shown]));
     assert!(answered.contains(&post), "{answered:?}");
-    let sent = sends_over_time(&mut core, answered, now);
+    let sent = sends(answered);
     assert_eq!(sent.last(), Some(&gc("Soopy: [link]")));
+}
+
+// "gc Soopy: ", 238 letters, and " [link]" make the 255 characters of a full line.
+#[test]
+fn an_answer_of_soopy_goes_into_the_game_filtered_once_and_with_its_link_whole() {
+    let long = format!("{} http://soopy.dev/img/49281736", "a".repeat(238));
+    let sent = ["EZ. ez! (ez)", &long].map(|raw| {
+        let on = soopy_on().with_link_encoder(LinkEncoder::Placeholder);
+        let (mut core, now) = settled_core_with((on, knows_refraction()));
+        let command = "stathistory Refraction skill_combat";
+        core.handle(discord("Alice", &format!("-{command}")), now);
+        let body = format!(r#"{{"success":true,"raw":"{raw}"}}"#);
+        let answered = core.handle(fetched(soopy("", command), &body), now);
+        sends_over_time(&mut core, answered, now).pop()
+    });
+    let expected = [
+        "Soopy: _EZ. _ez! (_ez)".to_string(),
+        format!("Soopy: {} [link]", "a".repeat(238)),
+    ];
+    assert_eq!(sent, expected.map(|line| Some(gc(&line))));
 }

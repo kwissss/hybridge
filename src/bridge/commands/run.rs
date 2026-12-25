@@ -29,7 +29,6 @@ impl Core {
             return self.answer(
                 invocation.requester,
                 CommandAnswer::on_discord(card).private(),
-                now,
             );
         }
         self.start_cooldown(
@@ -43,13 +42,13 @@ impl Core {
             // Queries are slash commands only, because their output spans many lines.
             Run::Query(_) => {
                 let argument = invocation.arguments.into_iter().next();
-                self.start_query(definition, argument, invocation.requester, now)
+                self.start_query(definition, argument, invocation.requester)
             }
             // Officer actions start on Discord, which names the officer.
             Run::Guild(_) | Run::Officer(_) => {
                 let prefix = self.settings.command_prefix();
                 let text = format!("Use {prefix}{} in Discord.", definition.name);
-                self.answer(invocation.requester, CommandAnswer::in_game(text), now)
+                self.answer(invocation.requester, CommandAnswer::in_game(text))
             }
         }
     }

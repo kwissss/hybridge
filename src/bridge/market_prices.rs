@@ -297,7 +297,7 @@ impl Core {
         match self.market_prices.find(market, &item, auctions_on, now) {
             Ok(found) => {
                 let answer = price_answer(market, &found, &self.settings);
-                self.answer(requester, answer, now)
+                self.answer(requester, answer)
             }
             Err(missing) => {
                 let (wait, requester) = requester.waits(false);

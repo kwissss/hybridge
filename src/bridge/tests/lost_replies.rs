@@ -1,7 +1,6 @@
 use super::*;
 
-pub(super) const REPEATED: &str =
-    "-# Hypixel refused this message because it repeats the last one. Change it and send it again.";
+pub(super) const REPEATED: &str = "-# You cannot say the same message twice!";
 pub(super) const REFUSED: &str = "-# Hypixel refused this message, so the game didn't get it.";
 pub(super) const TOO_MANY_AT_ONCE: &str =
     "-# Too many messages at once, so the game didn't get this one. Send it again in a moment.";
@@ -47,7 +46,11 @@ fn answers(core: &mut Core, now: Instant, steps: Vec<(u64, Event)>) -> Vec<Actio
 fn a_lost_message_gets_one_reply_that_says_why() {
     let losses = || {
         [
-            ("repeat", vec![(100, line(REPEAT))], Some(REPEATED)),
+            (
+                "repeat",
+                vec![(100, line(REPEAT)), (600, Event::Tick), (700, line(REPEAT))],
+                Some(REPEATED),
+            ),
             (
                 "refused",
                 vec![(
@@ -148,6 +151,8 @@ fn a_lost_message_without_a_reply_starts_no_wait() {
         (3000, Event::Tick),
         (4000, discord_with_id(2, "two")),
         (4100, line(REPEAT)),
+        (4600, Event::Tick),
+        (4700, line(REPEAT)),
     ];
     let error = |id| rejected(NonZeroU64::new(id).unwrap());
     assert_eq!(

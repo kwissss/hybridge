@@ -34,14 +34,14 @@ impl Core {
         };
         let uuid = match self.may_sign_up(sign_up.member) {
             Ok(uuid) => uuid,
-            Err((text, color)) => return self.sign_up_answer(sign_up.requester, &text, color, now),
+            Err((text, color)) => return self.sign_up_answer(sign_up.requester, &text, color),
         };
         if self.settings.min_level() == 0 || !self.settings.lookups() {
             return self.join_queue(sign_up, now);
         }
         let checks = &mut self.waitlist.level_checks;
         if (checks.failed_at).is_some_and(|at| now.duration_since(at) < FAILED_PAUSE) {
-            return self.sign_up_answer(sign_up.requester, NOT_CHECKED, RED, now);
+            return self.sign_up_answer(sign_up.requester, NOT_CHECKED, RED);
         }
         let (wait, requester) = sign_up.requester.waits(true);
         checks.asking.push(
@@ -57,13 +57,13 @@ impl Core {
     }
 
     // Each press on Join that still waits for the member's level gets its final answer.
-    pub(super) fn withdraw_sign_ups(&mut self, member: NonZeroU64, now: Instant) -> Vec<Action> {
+    pub(super) fn withdraw_sign_ups(&mut self, member: NonZeroU64) -> Vec<Action> {
         let asking = &mut self.waitlist.level_checks.asking;
         let withdrawn: Vec<SignUp> = (asking.entries())
             .filter_map(|entry| entry.take_if(|sign_up| sign_up.member == member))
             .collect();
         (withdrawn.into_iter())
-            .flat_map(|sign_up| self.sign_up_answer(sign_up.requester, LEFT_FIRST, GREEN, now))
+            .flat_map(|sign_up| self.sign_up_answer(sign_up.requester, LEFT_FIRST, GREEN))
             .collect()
     }
 
@@ -102,7 +102,7 @@ impl Core {
             (Ok(_), Ok(Some(_))) => None,
         };
         match refused {
-            Some((text, color)) => self.sign_up_answer(sign_up.requester, &text, color, now),
+            Some((text, color)) => self.sign_up_answer(sign_up.requester, &text, color),
             None => self.join_queue(sign_up, now),
         }
     }
@@ -138,19 +138,13 @@ impl Core {
             "You're number {} on the waitlist. You get a DM when a slot is yours.",
             self.waitlist.queue.len()
         );
-        let mut actions = self.sign_up_answer(sign_up.requester, &text, GREEN, now);
+        let mut actions = self.sign_up_answer(sign_up.requester, &text, GREEN);
         actions.extend(self.follow_up(vec![Change::JoinedQueue], now));
         actions
     }
 
-    fn sign_up_answer(
-        &mut self,
-        requester: Requester,
-        text: &str,
-        color: u32,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn sign_up_answer(&mut self, requester: Requester, text: &str, color: u32) -> Vec<Action> {
         let card = Card::titled("Waitlist", text, color);
-        self.answer(requester, CommandAnswer::on_discord(card).private(), now)
+        self.answer(requester, CommandAnswer::on_discord(card).private())
     }
 }

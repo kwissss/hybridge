@@ -250,8 +250,13 @@ fn a_boop_answers_whoever_asked() {
             actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
         }
         let later = now + Duration::from_secs(6);
-        actions.extend(core.handle(line(BOOPED), later));
-        actions.extend(core.handle(Event::Tick, later + Duration::from_secs(1)));
+        let mut answer = core.handle(line(BOOPED), later);
+        answer.extend(core.handle(Event::Tick, later + Duration::from_secs(1)));
+        actions.extend(shown_back(
+            &mut core,
+            answer,
+            later + Duration::from_secs(1),
+        ));
         let (sent, others): (Vec<Action>, Vec<Action>) = actions
             .into_iter()
             .partition(|action| matches!(action, Action::SendInGame(_)));

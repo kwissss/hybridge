@@ -27,7 +27,7 @@ pub const BOOP: Definition = Definition {
 
 pub(super) const COMMANDS: &[Definition] = &[BOOP];
 
-fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn boop(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let player = match invocation.argument() {
         None => Err(format!(
             "Name a player, for example {}boop PolarBlunk.",
@@ -42,7 +42,7 @@ fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let requester = invocation.requester;
     let player = match player {
         Ok(player) => player,
-        Err(text) => return core.boop_answered(requester, Outcome::Failed(text), now),
+        Err(text) => return core.boop_answered(requester, Outcome::Failed(text)),
     };
     let (wait, requester) = requester.waits(false);
     let line = GameLine::checked(format!("boop {player}"));
@@ -65,8 +65,8 @@ impl GuildCommand for Boop {
         read(&self.player, &line.line.text)
     }
 
-    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
-        core.boop_answered(self.requester, outcome, now)
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
+        core.boop_answered(self.requester, outcome)
     }
 }
 
@@ -105,18 +105,9 @@ fn read(player: &str, line: &str) -> Option<Outcome> {
 }
 
 impl Core {
-    fn boop_answered(
-        &mut self,
-        requester: Requester,
-        outcome: Outcome,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn boop_answered(&mut self, requester: Requester, outcome: Outcome) -> Vec<Action> {
         let (text, color) = outcome.reply();
         let card = Card::titled(BOOP.title, &text.to_string(), color);
-        self.answer(
-            requester,
-            CommandAnswer::new(text.plain().into(), card),
-            now,
-        )
+        self.answer(requester, CommandAnswer::new(text.plain().into(), card))
     }
 }

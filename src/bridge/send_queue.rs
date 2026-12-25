@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use super::game_answers::AnswerPost;
 use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
 use super::lost_messages::{LostReplies, Origin};
@@ -17,6 +18,10 @@ const ANSWER_WAIT: Duration = Duration::from_secs(3);
 // Guild chat is instant messaging, so a chat line or a guild command that someone waits for
 // never goes after this long in the queue.
 const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
+
+// Hypixel takes an ending of one sign for said after one line, and it compares a line with
+// about the last three.
+const REPEAT_SIGNS: [&str; 3] = [".", ",", "'"];
 
 // What Hypixel answers a line with.
 #[derive(Clone, Copy, PartialEq)]
@@ -38,9 +43,12 @@ struct Line {
     text: GameLine,
     origin: Option<Origin>,
     last_part: bool,
-    // A command reply, which Hypixel can call a repeat of the last one, such as a second
-    // !online in a row. It goes again once, with a mark at its end.
-    reply: bool,
+    // What Discord shows of an answer, once the queue is done with its line.
+    post: Option<AnswerPost>,
+    // A command reply or a part of a Discord message, which Hypixel can call a repeat of one of
+    // the last lines, such as a second !online or "gg" in a row. It goes again once, with a row
+    // of one sign at its end.
+    goes_again: bool,
     // The time of the event that first queued the line, which a second try keeps.
     written: Option<Instant>,
     // Hypixel refused it for speed once, so a second refusal fails it.
@@ -87,16 +95,22 @@ pub(super) struct SendQueue {
     in_flight: Option<InFlight>,
     late_answers: LateAnswers,
     lost_replies: LostReplies,
-    // Each repeated reply gets a new mark, so the next one is no repeat either.
-    repeat_marks: u32,
+    // Each repeated line gets the next sign, so the next one is no repeat either.
+    repeat_marks: usize,
     // The time of the event that the core handles, which names that event.
     event: Option<Instant>,
     next_id: u64,
+    // The posts of the answers whose lines the queue is done with, which the core takes.
+    answer_posts: Vec<AnswerPost>,
 }
 
 impl SendQueue {
     pub(super) fn event(&mut self, now: Instant) {
         self.event = Some(now);
+    }
+
+    pub(super) fn answer_posts(&mut self) -> Vec<AnswerPost> {
+        std::mem::take(&mut self.answer_posts)
     }
 
     fn new_id(&mut self) -> LineId {
@@ -112,7 +126,8 @@ impl SendQueue {
             text,
             origin: None,
             last_part: true,
-            reply: false,
+            post: None,
+            goes_again: false,
             written: self.event,
             retried: false,
         }
@@ -155,9 +170,10 @@ impl SendQueue {
         self.push(line, GameLine::fixed(line));
     }
 
-    pub(super) fn push_reply(&mut self, chat: Chat, line: GameLine) {
+    pub(super) fn push_reply(&mut self, chat: Chat, line: GameLine, post: Option<AnswerPost>) {
         let line = Line {
-            reply: true,
+            post,
+            goes_again: true,
             ..self.line(chat.chat_prefix(), Sort::Chat, line)
         };
         self.push_back(line);
@@ -169,6 +185,7 @@ impl SendQueue {
             let line = Line {
                 origin: Some(origin),
                 last_part: index + 1 == count,
+                goes_again: true,
                 ..self.line(origin.chat.chat_prefix(), Sort::Chat, text)
             };
             self.push_back(line);
@@ -233,6 +250,7 @@ impl SendQueue {
         else {
             return Vec::new();
         };
+        self.answer_posts.extend(line.post);
         self.late_answers.remember(UnansweredLine {
             text: line.text,
             origin: line.origin,
@@ -247,10 +265,12 @@ impl SendQueue {
     // Hypixel answers no line of a lost connection.
     pub(super) fn connection_lost(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
         self.late_answers.clear();
-        let Some(in_flight) = self.in_flight.take_if(|sent| sent.answer_due.is_some()) else {
+        let Some(InFlight { line, .. }) = self.in_flight.take_if(|sent| sent.answer_due.is_some())
+        else {
             return Vec::new();
         };
-        self.lose_message(in_flight.line.origin, LostReason::Disconnected, error, now)
+        self.answer_posts.extend(line.post);
+        self.lose_message(line.origin, LostReason::Disconnected, error, now)
     }
 
     pub(super) fn late(&self, now: Instant) -> Vec<LineId> {
@@ -313,6 +333,7 @@ impl SendQueue {
             return Vec::new();
         };
         if line.retried {
+            self.answer_posts.extend(line.post);
             return self.lose_message(line.origin, LostReason::TooFast, error, now);
         }
         line.retried = true;
@@ -350,31 +371,41 @@ impl SendQueue {
         let Some(InFlight { line, .. }) = self.in_flight.take() else {
             return Vec::new();
         };
+        self.answer_posts.extend(line.post);
         let relayed = (line.origin).and_then(|origin| origin.relayed(line.last_part));
         relayed.into_iter().collect()
     }
 
-    // The rest of a rejected message is dropped, and a repeated reply goes again once.
+    // The rest of a rejected message is dropped. A repeated reply goes again once, and so does a
+    // repeated part of a message, which the parts after it follow.
     pub(super) fn rejected(
         &mut self,
         repeat: bool,
         error: ReactionEmoji,
         now: Instant,
     ) -> Rejected {
-        let Some(InFlight { line, .. }) = self.in_flight.take() else {
+        let Some(InFlight { mut line, .. }) = self.in_flight.take() else {
             return Rejected {
                 actions: Vec::new(),
             };
         };
-        if line.reply && repeat {
-            self.repeat_marks += 1;
-            let marked = line.text.with_mark(&format!(" - {}", self.repeat_marks));
+        if repeat
+            && line.goes_again
+            && let Some(with_ending) = self.with_ending(&line)
+        {
             let repeat = Line {
+                origin: line.origin,
+                last_part: line.last_part,
+                post: line.post.take(),
                 written: line.written,
-                ..self.line(line.kind, line.sort, marked)
+                ..self.line(line.kind, line.sort, with_ending)
             };
             self.push_front(repeat);
+            return Rejected {
+                actions: Vec::new(),
+            };
         }
+        self.answer_posts.extend(line.post);
         let reason = if repeat {
             LostReason::Repeat
         } else {
@@ -383,6 +414,24 @@ impl SendQueue {
         Rejected {
             actions: self.lose_message(line.origin, reason, error, now),
         }
+    }
+
+    // None for a part of a message that has no room for the ending, because no text of a member
+    // is cut for it.
+    fn with_ending(&mut self, line: &Line) -> Option<GameLine> {
+        let sign = REPEAT_SIGNS[self.repeat_marks % REPEAT_SIGNS.len()];
+        // Hypixel refuses a line that is similar to one of the last lines, and a longer line
+        // needs a longer ending. In a live test, an ending of 0.18 of the line's length passed
+        // at each length, and half of that did not.
+        let length = line.text.text_after(line.kind).chars().count();
+        let count = (length * 18).div_ceil(100) + 1;
+        let ending = format!(" {}", sign.repeat(count));
+        let with_ending = match line.origin {
+            Some(_) => line.text.with_ending_in_part(&ending)?,
+            None => line.text.with_mark(&ending),
+        };
+        self.repeat_marks += 1;
+        Some(with_ending)
     }
 
     // The rest of a failed message never goes.
@@ -403,6 +452,11 @@ impl SendQueue {
     // Queued messages never reach the game, so their senders learn it. A message whose last line is
     // on its way does not count as lost, because nobody knows whether it arrives.
     pub(super) fn drop_all(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
+        let on_its_way = self
+            .in_flight
+            .as_mut()
+            .and_then(|sent| sent.line.post.take());
+        self.answer_posts.extend(on_its_way);
         let queued = std::mem::take(&mut self.lines);
         self.unsent(queued, LostReason::Stopping, error, now)
     }
@@ -420,8 +474,11 @@ impl SendQueue {
         now: Instant,
     ) -> Vec<Action> {
         let mut origins: Vec<Origin> = Vec::new();
-        for origin in lines.into_iter().filter_map(|line| line.origin) {
-            if !origins.contains(&origin) {
+        for line in lines {
+            self.answer_posts.extend(line.post);
+            if let Some(origin) = line.origin
+                && !origins.contains(&origin)
+            {
                 origins.push(origin);
             }
         }
@@ -445,7 +502,9 @@ impl Core {
             .map(|(command, _)| command);
         let Some(command) = command else {
             let error = self.mark_reaction(Mark::Error);
-            return self.send_queue.line_refused_for_speed(error, now);
+            let mut actions = self.send_queue.line_refused_for_speed(error, now);
+            actions.extend(self.answer_posts(now));
+            return actions;
         };
         match self.runner.retry(command) {
             Some(retry) => {
@@ -464,6 +523,7 @@ impl Core {
         let mut actions = self.send_queue.unanswered(now, error);
         actions.extend(self.in_flight_late(now));
         actions.extend(self.send_queue.drop_late_chat(now, error));
+        actions.extend(self.answer_posts(now));
         if !self.connections.minecraft() {
             return actions;
         }
