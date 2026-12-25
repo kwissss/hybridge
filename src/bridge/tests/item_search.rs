@@ -110,6 +110,58 @@ fn an_item_without_a_name_from_hypixel_gets_one_from_its_id() {
     ]);
 }
 
+// These IDs name their parts and not the item.
+#[test]
+fn an_item_whose_id_is_not_its_name_gets_the_name_of_the_game() {
+    for (id, typed, name) in [
+        (
+            "INFERNO_FUEL_BLAZE_ROD",
+            "inferno minion fuel",
+            "Inferno Minion Fuel",
+        ),
+        (
+            "INFERNO_FUEL_CRUDE_GABAGOOL",
+            "inferno minion fuel",
+            "Inferno Minion Fuel",
+        ),
+        (
+            "INFERNO_FUEL_NETHER_STALK",
+            "inferno minion fuel",
+            "Inferno Minion Fuel",
+        ),
+        (
+            "INFERNO_HEAVY_CRUDE_GABAGOOL",
+            "inferno minion fuel",
+            "Inferno Minion Fuel",
+        ),
+        (
+            "INFERNO_HYPERGOLIC_CRUDE_GABAGOOL",
+            "inferno minion fuel",
+            "Inferno Minion Fuel",
+        ),
+        ("SNOW_UNION", "snow union", "Snow Union I"),
+        // The colon of "Abiphone Flip: Volcano" would give the answer another look.
+        (
+            "ABIPHONE_FLIP_VOLCANO",
+            "abiphone flip volcano",
+            "Abiphone Flip Volcano",
+        ),
+    ] {
+        let (mut core, now) = prices_core(settings());
+        let bins = |fetch: &Fetch| match fetch {
+            Fetch::LowestBins => table(fetch, &format!(r#"{{"{id}":2.0}}"#)),
+            fetch => recorded(fetch),
+        };
+        let command = steve_types(&format!("!ah {typed}"));
+        let (actions, _) = answered_by(&mut core, command, now, bins);
+        assert_eq!(
+            sends_over_time(&mut core, actions, now),
+            [gc(&format!("Lowest BIN for {name} is 2"))],
+            "{id}"
+        );
+    }
+}
+
 // Sharpness 6 has more trade than Sharpness 7. The Legendary Black Cat comes before the Mythic
 // one by the alphabet, and in this table it costs more.
 #[test]
