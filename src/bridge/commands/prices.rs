@@ -118,6 +118,16 @@ pub(in crate::bridge) fn price_answer(
         Found::NoItem => failure(market, settings, |_| {
             "No item has that name. Check the spelling.".into()
         }),
+        Found::OnlyNotHere => failure(market, settings, |_| {
+            let (here, other) = match market {
+                Market::Bazaar => ("bazaar", "auction"),
+                Market::Auctions => ("auction house", "bazaar"),
+            };
+            format!(
+                "The {here} has no item with that name, and the {other} prices are not available. \
+                 Try again later."
+            )
+        }),
         Found::Unavailable(text) => failure(market, settings, |_| text.clone()),
     }
 }

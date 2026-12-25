@@ -17,6 +17,8 @@ const PRIDGE_LOWEST_BIN: &str = r"^Lowest BIN for (.+) is (.+)$";
 const NO_SUCH_ITEM: &str = "No item has that name. Check the spelling.";
 const HYPIXEL_DOWN: &str = "The Hypixel API is not available. Try again later.";
 const AUCTIONS_DOWN: &str = "The auction prices are not available. Try again later.";
+const ONLY_NOT_ON_BAZAAR: &str = "The bazaar has no item with that name, and the auction prices are not available. Try again later.";
+const ONLY_NOT_ON_AUCTIONS: &str = "The auction house has no item with that name, and the bazaar prices are not available. Try again later.";
 
 fn body_of(fetch: &Fetch) -> &'static str {
     match fetch {
@@ -420,7 +422,8 @@ fn without_the_auction_prices_only_ah_fails() {
             "!bz hyperion",
             "Hyperion is not on the bazaar. Try !ah Hyperion.",
         ),
-        ("!bz golden dragon pet", NO_SUCH_ITEM),
+        // Only the auction prices can name a pet.
+        ("!bz golden dragon pet", ONLY_NOT_ON_BAZAAR),
     ] {
         let (answer, _) = game_answer_with(settings(), command, no_auctions);
         assert_eq!(answer, expected, "{command}");
@@ -428,6 +431,10 @@ fn without_the_auction_prices_only_ah_fails() {
     assert_eq!(
         card_answer_with(settings(), "ah", "hyperion", no_auctions),
         AUCTIONS_DOWN
+    );
+    assert_eq!(
+        card_answer_with(settings(), "bz", "golden dragon pet", no_auctions),
+        ONLY_NOT_ON_BAZAAR
     );
 }
 
@@ -444,6 +451,8 @@ fn without_the_bazaar_ah_still_answers() {
             "!ah necron's handle",
             "Nobody sells Necron's Handle as BIN right now.",
         ),
+        // Only the bazaar can name an enchantment.
+        ("!ah sharpness vii", ONLY_NOT_ON_AUCTIONS),
     ] {
         let (answer, _) = game_answer_with(settings(), command, no_bazaar);
         assert_eq!(answer, expected, "{command}");

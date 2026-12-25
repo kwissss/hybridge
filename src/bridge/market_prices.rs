@@ -55,6 +55,8 @@ pub(super) enum Found {
     // An item that no market has at the moment.
     Nowhere(String),
     NoItem,
+    // Not in this market, and the table of the other one, which could name it, cannot be read.
+    OnlyNotHere,
     // A table that the answer needs cannot be read.
     Unavailable(String),
 }
@@ -204,6 +206,11 @@ impl MarketPrices {
         if other_on && matches!(other_state, State::Missing) {
             return Err(vec![other.fetch()]);
         }
+        let no_match = if other_on && matches!(other_state, State::Failed) {
+            Found::OnlyNotHere
+        } else {
+            Found::NoItem
+        };
         let in_other = |how| {
             (other_on && matches!(other_state, State::Ready))
                 .then(|| self.price(other, item, how))
@@ -221,7 +228,7 @@ impl MarketPrices {
             .or_else(|| in_own(Match::Typo).map(price))
             .or_else(|| in_other(Match::Typo))
             .or_else(|| in_items(Match::Typo).map(unsold))
-            .unwrap_or(Found::NoItem))
+            .unwrap_or(no_match))
     }
 
     fn state(&self, market: Market, now: Instant) -> State {
