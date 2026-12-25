@@ -31,29 +31,31 @@ fn help_lines(settings: Settings) -> Vec<String> {
         .collect()
 }
 
+// The full list is in the first test only, so a new command changes one expected answer.
 #[test]
-fn help_in_the_game_takes_two_lines_with_a_long_prefix_and_soopy_commands() {
-    let settings = settings()
-        .with_command_prefix("hb!".into())
-        .with_soopy_commands(true);
-    assert_eq!(
-        help_lines(settings),
-        [
-            "gc The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!bestiary, hb!f1 to hb!f7, hb!m1 to hb!m7, hb!kuudra, hb!trophyfish, hb!essence, hb!purse, hb!online, hb!nextrank, hb!mayor, hb!boop, hb!8ball, hb!coinflip, hb!dice and hb!pick.",
-            "gc More commands are hb!dicestats, hb!dicetop, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity, hb!back, hb!bz and hb!ah. Soopy commands start with -, such as -nw."
-        ]
-    );
-}
-
-#[test]
-fn help_in_the_game_takes_a_second_line_when_the_names_alone_do_not_fit() {
-    assert_eq!(
-        help_lines(settings().with_command_prefix("help!".into())),
-        [
-            "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!bestiary, help!f1 to help!f7, help!m1 to help!m7, help!kuudra, help!trophyfish, help!essence, help!purse, help!online, help!nextrank, help!mayor, help!boop and help!8ball.",
-            "gc More commands are help!coinflip, help!dice, help!pick, help!dicestats, help!dicetop, help!status, help!help, help!link, help!unlink, help!inactivity, help!back, help!bz and help!ah."
-        ]
-    );
+fn a_long_prefix_and_the_soopy_commands_leave_help_on_two_lines() {
+    let hb = settings().with_command_prefix("hb!".into());
+    let help = settings().with_command_prefix("help!".into());
+    for (settings, prefix, end) in [
+        (hb.clone(), "hb!", "."),
+        (
+            hb.with_soopy_commands(true),
+            "hb!",
+            " Soopy commands start with -, such as -nw.",
+        ),
+        (help, "help!", "."),
+    ] {
+        let lines = help_lines(settings);
+        let [first, second] = &lines[..] else {
+            panic!("{lines:?}");
+        };
+        let start = format!("gc The commands are {prefix}level, {prefix}skills, ");
+        assert!(first.starts_with(&start), "{first}");
+        assert!(!first.contains("Soopy"), "{first}");
+        let start = format!("gc More commands are {prefix}");
+        assert!(second.starts_with(&start), "{second}");
+        assert!(second.ends_with(end), "{second}");
+    }
 }
 
 // Each command that works in the game, with the first and the last floor of each kind.
@@ -112,13 +114,9 @@ proptest! {
 #[test]
 fn help_leaves_out_the_fun_commands_while_they_are_off() {
     let off = settings().with_fun_commands(false);
+    let game = help_lines(off.clone()).join(" ");
+    assert!(game.contains("!status, "), "{game}");
     let (mut core, now) = ready_core_with((off, knows_steve()));
-    assert_eq!(
-        sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
-        [gc(
-            "The commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !online, !nextrank, !mayor, !boop, !status, !help, !link, !unlink, !inactivity, !back, !bz and !ah."
-        )]
-    );
     let actions = core.handle(slash("help", 7, "t1"), now);
     let [
         Action::Respond {
@@ -133,6 +131,7 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     assert!(text.contains("`/boop <player>`"), "{text}");
     for name in ["8ball", "coinflip", "dice", "pick"] {
         assert!(!text.contains(name), "{name}: {text}");
+        assert!(!game.contains(name), "{name}: {game}");
     }
 }
 
