@@ -18,6 +18,10 @@ const ANSWER_WAIT: Duration = Duration::from_secs(3);
 // never goes after this long in the queue.
 const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
 
+// Hypixel takes an ending of one sign for said after one line, and it compares a line with
+// about the last three.
+const REPEAT_SIGNS: [&str; 3] = [".", ",", "'"];
+
 // What Hypixel answers a line with.
 #[derive(Clone, Copy, PartialEq)]
 enum Sort {
@@ -39,7 +43,7 @@ struct Line {
     origin: Option<Origin>,
     last_part: bool,
     // A command reply, which Hypixel can call a repeat of the last one, such as a second
-    // !online in a row. It goes again once, with a mark at its end.
+    // !online in a row. It goes again once, with a row of one sign at its end.
     reply: bool,
     // The time of the event that first queued the line, which a second try keeps.
     written: Option<Instant>,
@@ -87,8 +91,8 @@ pub(super) struct SendQueue {
     in_flight: Option<InFlight>,
     late_answers: LateAnswers,
     lost_replies: LostReplies,
-    // Each repeated reply gets a new mark, so the next one is no repeat either.
-    repeat_marks: u32,
+    // Each repeated reply gets the next sign, so the next one is no repeat either.
+    repeat_marks: usize,
     // The time of the event that the core handles, which names that event.
     event: Option<Instant>,
     next_id: u64,
@@ -367,8 +371,14 @@ impl SendQueue {
             };
         };
         if line.reply && repeat {
+            let sign = REPEAT_SIGNS[self.repeat_marks % REPEAT_SIGNS.len()];
             self.repeat_marks += 1;
-            let marked = line.text.with_mark(&format!(" - {}", self.repeat_marks));
+            // Hypixel refuses a line that is similar to the last one, and a longer line needs a
+            // longer ending. In a live test, an ending of 0.18 of the line's length passed at
+            // each length, and half of that did not.
+            let length = line.text.text_after(line.kind).chars().count();
+            let count = (length * 18).div_ceil(100) + 1;
+            let marked = line.text.with_mark(&format!(" {}", sign.repeat(count)));
             let repeat = Line {
                 written: line.written,
                 ..self.line(line.kind, line.sort, marked)

@@ -105,7 +105,7 @@ fn a_reply_that_hypixel_calls_a_repeat_goes_again_once_with_a_mark() {
     core.handle(line(REPEAT), at(1));
     assert_eq!(
         sends(core.handle(Event::Tick, at(2))),
-        [Action::SendInGame(format!("{reply} - 1"))]
+        [Action::SendInGame(format!("{reply} ........"))]
     );
     core.handle(line(REPEAT), at(2));
     assert_eq!(sends(core.handle(Event::Tick, at(3))), []);
