@@ -42,9 +42,10 @@ struct Line {
     text: GameLine,
     origin: Option<Origin>,
     last_part: bool,
-    // A command reply, which Hypixel can call a repeat of the last one, such as a second
-    // !online in a row. It goes again once, with a row of one sign at its end.
-    reply: bool,
+    // A command reply or a part of a Discord message, which Hypixel can call a repeat of one of
+    // the last lines, such as a second !online or "gg" in a row. It goes again once, with a row
+    // of one sign at its end.
+    goes_again: bool,
     // The time of the event that first queued the line, which a second try keeps.
     written: Option<Instant>,
     // Hypixel refused it for speed once, so a second refusal fails it.
@@ -91,7 +92,7 @@ pub(super) struct SendQueue {
     in_flight: Option<InFlight>,
     late_answers: LateAnswers,
     lost_replies: LostReplies,
-    // Each repeated reply gets the next sign, so the next one is no repeat either.
+    // Each repeated line gets the next sign, so the next one is no repeat either.
     repeat_marks: usize,
     // The time of the event that the core handles, which names that event.
     event: Option<Instant>,
@@ -116,7 +117,7 @@ impl SendQueue {
             text,
             origin: None,
             last_part: true,
-            reply: false,
+            goes_again: false,
             written: self.event,
             retried: false,
         }
@@ -161,7 +162,7 @@ impl SendQueue {
 
     pub(super) fn push_reply(&mut self, chat: Chat, line: GameLine) {
         let line = Line {
-            reply: true,
+            goes_again: true,
             ..self.line(chat.chat_prefix(), Sort::Chat, line)
         };
         self.push_back(line);
@@ -173,6 +174,7 @@ impl SendQueue {
             let line = Line {
                 origin: Some(origin),
                 last_part: index + 1 == count,
+                goes_again: true,
                 ..self.line(origin.chat.chat_prefix(), Sort::Chat, text)
             };
             self.push_back(line);
@@ -358,7 +360,8 @@ impl SendQueue {
         relayed.into_iter().collect()
     }
 
-    // The rest of a rejected message is dropped, and a repeated reply goes again once.
+    // The rest of a rejected message is dropped. A repeated reply goes again once, and so does a
+    // repeated part of a message, which the parts after it follow.
     pub(super) fn rejected(
         &mut self,
         repeat: bool,
@@ -370,20 +373,20 @@ impl SendQueue {
                 actions: Vec::new(),
             };
         };
-        if line.reply && repeat {
-            let sign = REPEAT_SIGNS[self.repeat_marks % REPEAT_SIGNS.len()];
-            self.repeat_marks += 1;
-            // Hypixel refuses a line that is similar to the last one, and a longer line needs a
-            // longer ending. In a live test, an ending of 0.18 of the line's length passed at
-            // each length, and half of that did not.
-            let length = line.text.text_after(line.kind).chars().count();
-            let count = (length * 18).div_ceil(100) + 1;
-            let marked = line.text.with_mark(&format!(" {}", sign.repeat(count)));
+        if repeat
+            && line.goes_again
+            && let Some(marked) = self.marked(&line)
+        {
             let repeat = Line {
+                origin: line.origin,
+                last_part: line.last_part,
                 written: line.written,
                 ..self.line(line.kind, line.sort, marked)
             };
             self.push_front(repeat);
+            return Rejected {
+                actions: Vec::new(),
+            };
         }
         let reason = if repeat {
             LostReason::Repeat
@@ -393,6 +396,24 @@ impl SendQueue {
         Rejected {
             actions: self.lose_message(line.origin, reason, error, now),
         }
+    }
+
+    // None for a part of a message that has no room for the ending, because no text of a member
+    // is cut for it.
+    fn marked(&mut self, line: &Line) -> Option<GameLine> {
+        let sign = REPEAT_SIGNS[self.repeat_marks % REPEAT_SIGNS.len()];
+        // Hypixel refuses a line that is similar to the last one, and a longer line needs a
+        // longer ending. In a live test, an ending of 0.18 of the line's length passed at
+        // each length, and half of that did not.
+        let length = line.text.text_after(line.kind).chars().count();
+        let count = (length * 18).div_ceil(100) + 1;
+        let ending = format!(" {}", sign.repeat(count));
+        let marked = match line.origin {
+            Some(_) => line.text.with_mark_in_part(&ending)?,
+            None => line.text.with_mark(&ending),
+        };
+        self.repeat_marks += 1;
+        Some(marked)
     }
 
     // The rest of a failed message never goes.
