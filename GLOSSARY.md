@@ -223,6 +223,10 @@ _Avoid_: Member panel, profile (a profile is a SkyBlock save)
 A linked member's note to the officers that they are away from the game until an end, with an optional reason.
 _Avoid_: Absence, leave, away status
 
+**Inactivity grace**:
+The 3 days after an inactivity notice ran out, or after the member ended it with `back`, in which the purge still spares the member.
+_Avoid_: Grace period, cooldown
+
 **Anniversary**:
 The day, in UTC, each full year after a guild member joined the guild.
 _Avoid_: Birthday, milestone, jubilee
@@ -232,7 +236,7 @@ A leave or a kick of a guild member, as the bridge saw it in the guild notificat
 _Avoid_: Exit, leave record, kick log
 
 **Hypixel news**:
-A card in the guild channel and a line in guild chat about Hypixel itself: an incident or an incident update on Hypixel's status page, a new SkyBlock version, or a SkyBlock event.
+A card in the guild channel and a line in guild chat about Hypixel itself: an update of an incident or of a scheduled maintenance on Hypixel's status page, a new SkyBlock version, or a SkyBlock event.
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
@@ -396,6 +400,10 @@ _Avoid_: Application, guild application
 The bridge's record that keeps a player out of the guild, with a reason, the officer who set it, and an optional end. Hypixel does not know about bans, so the bridge kicks a banned player who joins.
 _Avoid_: Blacklist, blocklist, using "ban" for a ban from the Discord server
 
+**Ban card**:
+The card in the officer channel, or else in the log channel, about a banned player who is still in the guild, with a Kick button.
+_Avoid_: Ban alert, kick reminder
+
 **Daily limit**:
 The most kicks, mutes, or bans that one officer can run through the bridge in the last 24 hours, each with its own limit.
 _Avoid_: Quota, rate limit, cooldown
@@ -437,7 +445,7 @@ Hypixel's invitation of the bridge account to a guild, which any player can send
 _Avoid_: Invite (an officer's invite of a player), auto-accept (of a join request)
 
 **Purge**:
-The kicks of all guild members who fail a stay condition, which an admin starts after a check of the list.
+The kicks of the guild members who fail a stay condition, which an admin starts after a check of the list.
 _Avoid_: Cleanup, mass kick, prune
 
 **Stay condition**:
@@ -448,6 +456,10 @@ _Avoid_: Requirement, activity check
 A guild rank whose members are never on the purge list.
 _Avoid_: Exempt rank, immune rank
 
+**Spared member**:
+A member on the purge list whom the admin leaves out of the kicks of this review.
+_Avoid_: Excluded member, protected member
+
 **Automatic ranks**:
 The bridge's own promotions of guild members by the rank rules, once a day. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
 _Avoid_: Auto-promote, rank sync
@@ -455,6 +467,10 @@ _Avoid_: Auto-promote, rank sync
 **Rank rule**:
 A guild rank on the ladder of automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level.
 _Avoid_: Rank requirement, promotion condition
+
+**Rank hold**:
+The mark of a member whom somebody demoted, which keeps automatic ranks from promoting them.
+_Avoid_: Rank lock, promotion ban, cooldown
 
 **Auto-accept**:
 The bridge accepts a join request without an officer.
@@ -543,6 +559,10 @@ _Avoid_: Save, island
 **SkyBlock level**:
 A player's level on one profile. Each level takes 100 SkyBlock experience.
 _Avoid_: SB level, Skyblock XP
+
+**Best level**:
+The highest SkyBlock level among a player's profiles. A profile that the player left does not count.
+_Avoid_: Highest level, top level
 
 **Member profile**:
 A player's own part of one profile, such as their skills, Catacombs, and slayers. A co-op profile has one member profile for each member.

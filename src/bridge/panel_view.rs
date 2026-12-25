@@ -79,6 +79,14 @@ pub enum Select {
         options: Vec<(String, String)>,
         selected: String,
     },
+    // A menu that takes any number of its options, also none.
+    Choices {
+        id: String,
+        placeholder: String,
+        // Label and value of each option.
+        options: Vec<(String, String)>,
+        selected: Vec<String>,
+    },
     // A menu of the Discord server's members.
     Member {
         id: String,
@@ -262,10 +270,11 @@ impl Core {
         }
     }
 
-    // The disabled features, the ladder ranks out of the rank reach, the roles above the bot's,
-    // and the deleted roles.
+    // The disabled features, the waitlist's missing level check, the ladder ranks out of
+    // the rank reach, the roles above the bot's, and the deleted roles.
     pub(super) fn problems(&self) -> Vec<String> {
         let mut lines = self.disabled_lines();
+        lines.extend(self.unchecked_levels());
         if self.settings.auto_ranks() {
             lines.extend(self.out_of_reach(&self.auto_ranks.rules));
         }

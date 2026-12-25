@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
@@ -25,11 +25,20 @@ pub(super) struct Purge {
 pub(super) struct Review {
     // Each member's UUID and row.
     pub(super) members: Vec<(PlayerUuid, String)>,
+    // The listed members whom the admin leaves out of the kicks.
+    pub(super) spared: HashSet<PlayerUuid>,
     // Members whom no condition can judge, such as without a last seen time or guild data.
     pub(super) unseen: usize,
     // Members whom the last seen condition would judge gone, but not without the downtimes.
     pub(super) offline: usize,
     pub(super) page: usize,
+}
+
+impl Review {
+    pub(super) fn to_kick(&self) -> impl Iterator<Item = PlayerUuid> {
+        let listed = self.members.iter().map(|(uuid, _)| *uuid);
+        listed.filter(|uuid| !self.spared.contains(uuid))
+    }
 }
 
 // Kicks go out one at a time, so Stop leaves the rest in the guild. Members by UUID.
@@ -42,6 +51,8 @@ pub(super) struct PurgeRun {
     pub(super) total: usize,
     pub(super) kicked: usize,
     pub(super) failed: Vec<PlayerUuid>,
+    // The members who got an inactivity notice or its grace after the review.
+    pub(super) away: Vec<PlayerUuid>,
     pub(super) stopped: Option<&'static str>,
 }
 
@@ -107,7 +118,7 @@ impl Core {
                 continue;
             };
             let facts = self.member_facts(uuid);
-            if protected || facts.away.is_some() || facts.bridge_account {
+            if protected || self.has_notice_or_grace(uuid) || facts.bridge_account {
                 continue;
             }
             let experience = facts.experience.filter(|_| min_experience.is_some());
@@ -155,9 +166,17 @@ impl Core {
         members.sort_by_key(|(uuid, _)| self.shown_name(uuid).plain().to_ascii_lowercase());
         Ok(Review {
             members,
+            spared: HashSet::new(),
             unseen,
             offline,
             page: 0,
+        })
+    }
+
+    fn has_notice_or_grace(&self, uuid: PlayerUuid) -> bool {
+        self.link_of_uuid(uuid).is_some_and(|link| {
+            self.inactivity_notice(link.discord).is_some()
+                || self.inactivity_notices.in_grace(link.discord)
         })
     }
 
@@ -176,7 +195,7 @@ impl Core {
         let Some(review) = view.and_then(|view| view.review.take()) else {
             return vec![];
         };
-        let left: VecDeque<PlayerUuid> = review.members.into_iter().map(|(uuid, _)| uuid).collect();
+        let left: VecDeque<PlayerUuid> = review.to_kick().collect();
         self.purge.run = Some(PurgeRun {
             panel,
             admin,
@@ -185,6 +204,7 @@ impl Core {
             current: None,
             kicked: 0,
             failed: Vec::new(),
+            away: Vec::new(),
             stopped: None,
         });
         self.purge_next(now)
@@ -202,6 +222,15 @@ impl Core {
         let Some(uuid) = run.left.pop_front() else {
             return vec![];
         };
+        // The review can be minutes old, and a kick can't be undone.
+        let away = self.has_notice_or_grace(uuid);
+        let Some(run) = self.purge.run.as_mut() else {
+            return vec![];
+        };
+        if away {
+            run.away.push(uuid);
+            return self.purge_next(now);
+        }
         run.current = Some(uuid);
         let admin = run.admin.clone();
         let player = self.shown_name(&uuid);

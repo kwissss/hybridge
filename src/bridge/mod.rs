@@ -11,6 +11,7 @@ mod auto_rank_levels;
 mod auto_ranks;
 mod auto_ranks_page;
 mod backups;
+mod ban_cards;
 mod bans;
 mod bans_page;
 mod blank_marks;
@@ -108,6 +109,7 @@ mod posts;
 mod profile_links;
 mod purge;
 mod purge_page;
+mod rank_holds;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
@@ -170,6 +172,8 @@ pub use auto_rank_levels::SkyBlockLevel;
 use auto_ranks::AutoRanks;
 pub use auto_ranks::RankRule;
 use backups::Backups;
+pub use ban_cards::BanCard;
+use ban_cards::BanCards;
 pub use bans::Ban;
 use bans::Bans;
 use blank_marks::BlankMarks;
@@ -219,8 +223,8 @@ use head_emojis::HeadEmojis;
 pub use head_emojis::{HeadArt, HeadEmoji, HeadUpload};
 use held_posts::HeldPosts;
 use hypixel_news::HypixelNews;
-pub use inactivity::InactivityNotice;
 use inactivity::InactivityNotices;
+pub use inactivity::{InactivityGrace, InactivityNotice};
 pub use invites::Invite;
 use invites::Invites;
 use join_cards::JoinCards;
@@ -349,6 +353,7 @@ pub struct Core {
     purge: purge::Purge,
     auto_ranks: AutoRanks,
     bans: Bans,
+    ban_cards: BanCards,
     joining: Joining,
     invites: Invites,
     join_cards: JoinCards,
@@ -388,9 +393,11 @@ impl Core {
             last_seen,
             downtimes,
             bans,
+            ban_cards,
             waitlist,
             motd_schedule,
             inactivity_notices,
+            inactivity_graces,
             limit_uses,
             join_dates,
             departures,
@@ -402,6 +409,7 @@ impl Core {
             rank_rules,
             last_rank_run,
             skyblock_levels,
+            rank_holds,
             last_guild_data_read,
             invites,
             skyblock_version,
@@ -434,9 +442,10 @@ impl Core {
             ),
             last_seen: LastSeen::new(last_seen, downtimes),
             directory: Directory::new(player_names),
+            ban_cards: BanCards::new(ban_cards, &bans),
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),
-            inactivity_notices: InactivityNotices::new(inactivity_notices),
+            inactivity_notices: InactivityNotices::new(inactivity_notices, inactivity_graces),
             motd: Motd::new(motd_schedule),
             limit_uses: LimitUses::new(limit_uses),
             permissions: Permissions::new(role_permissions),
@@ -468,7 +477,7 @@ impl Core {
             soopy: Soopy::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),
@@ -528,6 +537,9 @@ impl Core {
         actions.extend(self.expired_confirmations(now));
         actions.extend(self.expired_approvals(now));
         actions.extend(self.expire_bans(now));
+        if !stopping {
+            actions.extend(self.ban_cards_tick());
+        }
         actions.extend(self.expire_inactivity_notices(now));
         actions.extend(self.expire_join_requests(now));
         actions.extend(self.expire_notice_replies(now));

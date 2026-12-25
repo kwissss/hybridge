@@ -31,6 +31,10 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
+## Inactivity notices
+
+`inactivity 2 weeks exams` tells the officers that you're away. The purge skips a member with a notice, and also for 3 days after the notice runs out or the member ends it with `back`. When a notice runs out, the member gets a DM. After an officer removes a notice with `back <player>`, the purge can list the member at once.
+
 ## Fun commands
 
 `8ball`, `coinflip`, `dice`, and `pick` are for fun, and nobody wins or pays anything. `pick` takes two or more options with commas between them, such as `!pick Dungeons, Slayer`. Without a comma, each word is an option.
@@ -54,3 +58,5 @@ With `HYBRIDGE__DEBUG__RAW_COMMANDS=true`, admins also have `/raw <line>`. It se
 Officers and admins are the members with the roles in the settings `discord.officer_roles` and `discord.admin_roles`. Command permissions in `/config` turn single officer commands on or off for a Discord role, and can also give a role `/forcelink`.
 
 On the Limits page of `/config`, an admin can make a kick, a ban, or a demotion wait until another officer or an admin approves it. Then one officer account alone cannot kick, ban, or demote anyone.
+
+`/ban` on a guild member asks the officer whether to kick them. If nobody answers within a minute, the officer channel gets a card with a Kick button, which stays until the player leaves the guild or the ban ends.

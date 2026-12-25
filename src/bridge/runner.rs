@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW};
 use super::chat_line::{ChatLine, ClassifiedLine, Notification};
-use super::commands::guild::LineError;
+use super::commands::guild::{LineError, Reply};
 use super::commands::moderation::Credit;
 use super::commands::{Definition, guild, replies};
 use super::connection::NOT_CONNECTED;
@@ -64,6 +64,11 @@ pub(super) trait EntryCommand: Send + 'static {
     // The player as the game line names them.
     fn player(&self) -> &str;
 
+    // Whether a reply of Hypixel's shows that the command worked.
+    fn succeeded(&self, reply: &Reply) -> bool {
+        (guild::of(self.definition()).succeeded)(reply)
+    }
+
     fn credit(&self, _outcome: &Outcome) -> Option<Credit> {
         None
     }
@@ -79,7 +84,7 @@ impl<T: EntryCommand> GuildCommand for T {
     fn read(&self, line: &ReplyLine) -> Option<Outcome> {
         let guild = guild::of(self.definition());
         let player = self.player();
-        let (reply, success) = replies::answer(guild.succeeded, player, line)?;
+        let (reply, success) = replies::answer(|reply| self.succeeded(reply), player, line)?;
         let forbidden = !success && replies::lacks_permission(&reply);
         let reply = (guild.explain)(player, reply);
         Some(match (success, forbidden) {

@@ -3,8 +3,10 @@ use std::os::unix::fs::PermissionsExt;
 use super::database_tests::backups;
 use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::Ban;
 use crate::bridge::tests::STEVE;
+use crate::bridge::{
+    Ban, BanCard, InactivityGrace, InactivityNotice, MessageRef, RankRule, SkyBlockLevel,
+};
 
 // A database as a release with the first entries of MIGRATIONS left it.
 fn database_at(folder: &Folder, version: usize) -> Connection {
@@ -97,6 +99,138 @@ fn a_database_of_version_2_keeps_its_values_and_has_no_left_server() {
     save(&store, Part::LeftServer(Some(member(800))));
     assert_eq!(kept(&store).left_server, Some(member(800)));
     assert_eq!(backups(&folder), ["hybridge.db.v2.bak"]);
+}
+
+#[test]
+fn a_database_of_version_3_keeps_its_values_and_has_no_rank_holds() {
+    let folder = Folder::new("migrate-rank-holds");
+    let connection = database_at(&folder, 3);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO left_server (id, server) VALUES (1, 800);
+             INSERT INTO rank_rules (rank, experience, place) VALUES ('Elite', 50000, 0);
+             INSERT INTO skyblock_levels (uuid, level, at) VALUES ('{}', 234, 0);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    assert_eq!(state.left_server, Some(member(800)));
+    assert_eq!(
+        state.rank_rules,
+        [RankRule {
+            rank: "Elite".into(),
+            experience: Some(50_000),
+            days: None,
+            level: None,
+        }]
+    );
+    assert_eq!(
+        state.skyblock_levels,
+        [SkyBlockLevel {
+            uuid: STEVE,
+            level: 234,
+            at: UNIX_EPOCH,
+        }]
+    );
+    assert_eq!(state.rank_holds, []);
+    let held = RowChanges {
+        written: vec![STEVE],
+        removed: vec![],
+    };
+    save(&store, Part::RankHolds(held));
+    assert_eq!(kept(&store).rank_holds, [STEVE]);
+    assert_eq!(backups(&folder), ["hybridge.db.v3.bak"]);
+}
+
+#[test]
+fn a_database_of_version_4_keeps_its_bans_and_has_no_ban_cards() {
+    let folder = Folder::new("migrate-ban-cards");
+    let connection = database_at(&folder, 4);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO rank_holds (uuid) VALUES ('{0}');
+             INSERT INTO bans (uuid, reason, officer, at, left_to_officer, place)
+             VALUES ('{0}', 'griefing', 7, 0, 1, 0);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    assert_eq!(state.rank_holds, [STEVE]);
+    assert_eq!(
+        state.bans,
+        [Ban {
+            uuid: STEVE,
+            reason: "griefing".into(),
+            officer: member(7),
+            at: UNIX_EPOCH,
+            until: None,
+            left_to_officer: true,
+        }]
+    );
+    assert_eq!(state.ban_cards, []);
+    let card = BanCard {
+        uuid: STEVE,
+        post: MessageRef {
+            channel: member(43),
+            message: member(5000),
+        },
+    };
+    save(&store, Part::BanCards(vec![card.clone()]));
+    assert_eq!(kept(&store).ban_cards, [card]);
+    assert_eq!(backups(&folder), ["hybridge.db.v4.bak"]);
+}
+
+#[test]
+fn a_database_of_version_5_keeps_its_values_and_has_no_inactivity_graces() {
+    let folder = Folder::new("migrate-inactivity-graces");
+    let connection = database_at(&folder, 5);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO inactivity (member, reason, until) VALUES (9, 'vacation', 1702592000);
+             INSERT INTO ban_cards (uuid, channel, message) VALUES ('{}', 43, 5000);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    let end = UNIX_EPOCH + Duration::from_secs(1_702_592_000);
+    assert_eq!(
+        state.inactivity_notices,
+        [InactivityNotice {
+            member: member(9),
+            reason: "vacation".into(),
+            until: end,
+        }]
+    );
+    assert_eq!(
+        state.ban_cards,
+        [BanCard {
+            uuid: STEVE,
+            post: MessageRef {
+                channel: member(43),
+                message: member(5000),
+            },
+        }]
+    );
+    assert_eq!(state.inactivity_graces, []);
+    let grace = InactivityGrace {
+        member: member(9),
+        until: end,
+    };
+    save(&store, Part::InactivityGraces(vec![grace.clone()]));
+    assert_eq!(kept(&store).inactivity_graces, [grace]);
+    assert_eq!(backups(&folder), ["hybridge.db.v5.bak"]);
 }
 
 #[test]

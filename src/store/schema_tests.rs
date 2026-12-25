@@ -7,9 +7,10 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 38] = [
+const SCHEMA: [&str; 41] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT",
     "CREATE TABLE bans ( uuid TEXT NOT NULL PRIMARY KEY, reason TEXT NOT NULL, officer INTEGER NOT NULL, at INTEGER NOT NULL, until INTEGER, left_to_officer INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT",
     "CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT",
@@ -21,6 +22,7 @@ const SCHEMA: [&str; 38] = [
     "CREATE TABLE head_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL, checked INTEGER NOT NULL) STRICT",
     "CREATE TABLE history ( id INTEGER PRIMARY KEY, at INTEGER NOT NULL, member INTEGER NOT NULL, setting TEXT NOT NULL, old TEXT, new TEXT ) STRICT",
     "CREATE TABLE inactivity ( member INTEGER PRIMARY KEY, reason TEXT NOT NULL, until INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE inactivity_graces (member INTEGER PRIMARY KEY, until INTEGER NOT NULL) STRICT",
     "CREATE TABLE invites ( uuid TEXT NOT NULL PRIMARY KEY, officer INTEGER NOT NULL, rank TEXT, until INTEGER NOT NULL, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE join_dates (uuid TEXT NOT NULL PRIMARY KEY, joined INTEGER NOT NULL, celebrated INTEGER) STRICT",
     "CREATE TABLE last_seen (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL) STRICT",
@@ -35,6 +37,7 @@ const SCHEMA: [&str; 38] = [
     "CREATE TABLE mutes (uuid TEXT NOT NULL PRIMARY KEY, until INTEGER NOT NULL, place INTEGER NOT NULL) STRICT",
     "CREATE TABLE offers ( member INTEGER PRIMARY KEY, uuid TEXT NOT NULL, until INTEGER NOT NULL, dm_channel INTEGER, dm_message INTEGER ) STRICT",
     "CREATE TABLE player_names (uuid TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL) STRICT",
+    "CREATE TABLE rank_holds (uuid TEXT NOT NULL PRIMARY KEY) STRICT",
     "CREATE TABLE rank_rules ( rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
     "CREATE TABLE recommended_pressed (item TEXT NOT NULL PRIMARY KEY, place INTEGER NOT NULL) STRICT",

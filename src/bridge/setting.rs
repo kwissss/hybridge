@@ -164,14 +164,15 @@ settings! {
             "Auto-accept",
             "Accepts join requests from linked players who aren't banned.",
         );
-    // The SkyBlock level that auto-accept asks for. 0 asks for none.
+    // The SkyBlock level that auto-accept and the waitlist ask for. 0 asks for none.
     MinLevel min_level with_min_level: Level(u16) = 0,
         "joining.min_level", "minimum SkyBlock level", Joining,
-        short_form("Minimum SkyBlock level", "Level for auto-accept, 0 for none", 3),
+        short_form("Minimum SkyBlock level", "For auto-accept and the waitlist, 0 for none", 3),
         on_button(
             "Minimum level",
             "only players at this SkyBlock level or higher.",
-        );
+        )
+        .also_for("the waitlist");
     Welcome welcome with_welcome: Flag(bool) = false,
         "joining.welcome", "welcome message", Joining, None,
         on_button("Welcome", "Greets each new member in guild chat.");
@@ -254,7 +255,7 @@ settings! {
         );
     HypixelStatus hypixel_status with_hypixel_status: Flag(bool) = true,
         "hypixel_news.status", "Hypixel status news", News, None,
-        on_button("Hypixel status", "Posts Hypixel outages and fixes.");
+        on_button("Hypixel status", "Posts Hypixel outages, fixes, and maintenance.");
     SkyBlockUpdates skyblock_updates with_skyblock_updates: Flag(bool) = true,
         "hypixel_news.skyblock_updates", "SkyBlock update news", News, None,
         on_button("SkyBlock updates", "Posts each new SkyBlock version.");

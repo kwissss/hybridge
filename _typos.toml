@@ -4,4 +4,5 @@ tru = "tru"
 stuf = "stuf"
 
 [files]
-extend-exclude = [".private", "*.svg", "Cargo.lock"]
+# A captured answer stays as the server sent it.
+extend-exclude = [".private", "*.svg", "Cargo.lock", "src/bridge/tests/fixtures/"]

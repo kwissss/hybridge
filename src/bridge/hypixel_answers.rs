@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 use super::cards::{RED, alert};
-use super::commands::level::skyblock_level;
 use super::lookup_answers::needed;
 use super::lookups::{Answer, Outcome, Question};
 use super::{Action, AlertKind, Core};
@@ -61,14 +60,15 @@ impl Core {
             Answer::Profile(uuid, profile) => {
                 let mut actions = self.lookup_answered(uuid, &profile, now);
                 for player in self.joining.asking.collect(uuid) {
-                    let level =
-                        needed(&profile, &player).map(|found| skyblock_level(&found.member));
+                    let level = needed(&profile, &player).map(|found| found.best_level);
                     actions.extend(self.join_level_found(&player, uuid, level, now));
                 }
                 for (player, check) in self.join_cards.asking.collect(uuid) {
-                    let level =
-                        needed(&profile, &player).map(|found| skyblock_level(&found.member));
+                    let level = needed(&profile, &player).map(|found| found.best_level);
                     actions.extend(self.join_request(&player, check, Some(level), now));
+                }
+                for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
+                    actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, now));
                 }
                 actions.extend(self.rank_level_found(uuid, &profile, now));
                 actions

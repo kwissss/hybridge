@@ -96,7 +96,7 @@ fn the_member_list_sets_member_and_rank_roles() {
 fn rank_changes_and_leaves_update_the_roles() {
     let (mut core, now) = core_with_member_list();
     assert_eq!(
-        core.handle(line("[VIP] Steve was demoted from Officer to Member"), now),
+        without_saves(core.handle(line("[VIP] Steve was demoted from Officer to Member"), now)),
         [
             sync(
                 &[VERIFIED, MEMBER, PLAIN],

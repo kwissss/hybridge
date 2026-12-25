@@ -9,8 +9,10 @@ use super::{
     Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
 };
 use offers::{End, Held};
+use sign_ups::{LEFT_FIRST, LevelChecks};
 
 mod offers;
+mod sign_ups;
 
 pub use offers::Offer;
 pub(super) use offers::offer_button;
@@ -41,7 +43,7 @@ enum Eligibility {
     InGuild,
     Banned,
     // The member list can't tell yet whether the player is in the guild.
-    NotKnownYet,
+    NotKnownYet(PlayerUuid),
 }
 
 // What an event changed, which decides the follow-up.
@@ -67,6 +69,7 @@ pub struct Waitlist {
     waits_for_list: bool,
     // The sign-up message waits for Discord to tell whether the bot can post in its channel.
     sign_up_waits: bool,
+    pub(super) level_checks: LevelChecks,
 }
 
 impl Waitlist {
@@ -247,47 +250,24 @@ impl Core {
             response: Response::PrivateCard(Card::titled("Waitlist", text, color)),
         };
         let member = press.user;
-        let place = self.waitlist.queue_index(member);
-        let offered = self.waitlist.offer_index(member).is_some();
-        match (action, place) {
-            ("join", _) if !self.waitlist_open() => vec![reply("The waitlist is closed.", RED)],
-            ("join", _) if offered => {
-                vec![reply("You have an offer already. Check your DMs.", GREEN)]
-            }
-            ("join", Some(index)) => {
-                let text = format!("You are number {} on the waitlist.", index + 1);
-                vec![reply(&text, GREEN)]
-            }
-            ("join", None) => {
-                let refused = match self.eligibility(member) {
-                    Eligibility::NoLink => Some(
-                        "You need a linked Minecraft account to join the waitlist. Run /link first.",
-                    ),
-                    Eligibility::InGuild => Some("You are already in the guild."),
-                    Eligibility::Banned => {
-                        Some("You are banned from the guild, so you can't join the waitlist.")
-                    }
-                    Eligibility::Eligible(_) | Eligibility::NotKnownYet => None,
+        match action {
+            "join" => self.join_pressed(press, now),
+            "leave" => {
+                let withdrawn = self.withdraw_sign_ups(member, now);
+                let index = self.waitlist.queue_index(member);
+                let answer = match index {
+                    Some(_) => reply("You left the waitlist.", GREEN),
+                    None if withdrawn.is_empty() => reply("You are not on the waitlist.", RED),
+                    None => reply(LEFT_FIRST, GREEN),
                 };
-                if let Some(text) = refused {
-                    return vec![reply(text, RED)];
+                let mut actions = vec![answer];
+                actions.extend(withdrawn);
+                if let Some(index) = index {
+                    self.waitlist.queue.remove(index);
+                    actions.extend(self.follow_up(vec![Change::LeftQueue], now));
                 }
-                self.waitlist.queue.push(member);
-                let text = format!(
-                    "You're number {} on the waitlist. You get a DM when a slot is yours.",
-                    self.waitlist.queue.len()
-                );
-                let mut actions = vec![reply(&text, GREEN)];
-                actions.extend(self.follow_up(vec![Change::JoinedQueue], now));
                 actions
             }
-            ("leave", Some(index)) => {
-                self.waitlist.queue.remove(index);
-                let mut actions = vec![reply("You left the waitlist.", GREEN)];
-                actions.extend(self.follow_up(vec![Change::LeftQueue], now));
-                actions
-            }
-            ("leave", None) => vec![reply("You are not on the waitlist.", RED)],
             _ => vec![],
         }
     }
@@ -332,7 +312,7 @@ impl Core {
         match self.membership(uuid) {
             Membership::In => Eligibility::InGuild,
             _ if self.bans.of(uuid).is_some() => Eligibility::Banned,
-            Membership::Unknown => Eligibility::NotKnownYet,
+            Membership::Unknown => Eligibility::NotKnownYet(uuid),
             Membership::Outside => Eligibility::Eligible(uuid),
         }
     }

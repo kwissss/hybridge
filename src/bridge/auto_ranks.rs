@@ -4,11 +4,14 @@ use std::time::{Duration, Instant, SystemTime};
 use super::answer_style::thousands;
 use super::audit_entries::OwnAudited;
 use super::cards::{YELLOW, alert};
-use super::commands::guild::SETRANK;
+use super::commands::Definition;
+use super::commands::guild::{self, Reply, SETRANK};
 use super::disabled::{Feature, notice};
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
+use super::runner::{EntryCommand, Outcome};
+use super::send_queue::LineId;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
 
@@ -62,10 +65,37 @@ pub(super) struct Promotion {
     pub(super) rule: RankRule,
 }
 
+// An officer can give the member another rank while the promotion is out, and the line of that is
+// not the answer.
+struct AutoPromotion {
+    entry: OwnAudited,
+    to: Rank,
+}
+
+impl EntryCommand for AutoPromotion {
+    fn definition(&self) -> &'static Definition {
+        self.entry.definition
+    }
+
+    fn player(&self) -> &str {
+        &self.entry.player
+    }
+
+    fn succeeded(&self, reply: &Reply) -> bool {
+        (guild::of(self.entry.definition).succeeded)(reply)
+            && reply.line.ends_with(&format!(" to {}", self.to.as_str()))
+    }
+
+    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
+        Box::new(self.entry).answered(core, outcome, now)
+    }
+}
+
 // The promotions that rules give now, and what they still wait for.
 #[derive(Default)]
 pub(super) struct Judgement {
     pub(super) promotions: Vec<Promotion>,
+    pub(super) held: Vec<(ShownName, Rank)>,
     // Each member whose SkyBlock level a rule asks for.
     pub(super) wanted: Vec<PlayerUuid>,
     pub(super) known: usize,
@@ -100,6 +130,10 @@ pub(super) struct AutoRanks {
     // Each member's SkyBlock level by UUID.
     pub(super) levels: HashMap<PlayerUuid, SkyBlockLevel>,
     pub(super) fetching: HashSet<PlayerUuid>,
+    // The members whom somebody demoted since their last promotion.
+    pub(super) holds: HashSet<PlayerUuid>,
+    // The line of each promotion of the last run, which can still wait in the send queue.
+    pub(super) promoting: HashMap<PlayerUuid, LineId>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
@@ -112,11 +146,13 @@ impl AutoRanks {
         rules: Vec<RankRule>,
         last_run: Option<SystemTime>,
         levels: Vec<SkyBlockLevel>,
+        holds: Vec<PlayerUuid>,
     ) -> Self {
         AutoRanks {
             rules,
             last_run,
             levels: (levels.into_iter()).map(|row| (row.uuid, row)).collect(),
+            holds: holds.into_iter().collect(),
             ..AutoRanks::default()
         }
     }
@@ -222,6 +258,10 @@ impl Core {
             if !chosen || facts.bridge_account {
                 continue;
             }
+            if self.auto_ranks.holds.contains(&uuid) {
+                judgement.held.push((name, ranks.rank(from).clone()));
+                continue;
+            }
             let higher: Vec<(Place, &RankRule)> = rules
                 .iter()
                 .filter_map(|rule| Some((place(&rule.rank)?, rule)))
@@ -253,7 +293,8 @@ impl Core {
         }
         judgement
             .promotions
-            .sort_by_key(|promotion| promotion.name.plain().to_ascii_lowercase());
+            .sort_by_key(|promotion| promotion.name.sort_key());
+        judgement.held.sort_by_key(|(name, _)| name.sort_key());
         judgement
     }
 
@@ -337,6 +378,7 @@ impl Core {
             return actions;
         }
         self.auto_ranks.missed = false;
+        self.auto_ranks.promoting.clear();
         for promotion in judgement.promotions {
             let reason = format!(
                 "From {} to {}, whose rule asks for {}.",
@@ -346,14 +388,24 @@ impl Core {
             );
             let player = promotion.name.plain();
             let line = self.guild_line(&SETRANK, player, promotion.to.as_str());
-            let promote = OwnAudited {
+            let entry = OwnAudited {
                 definition: &SETRANK,
                 titles: ("Automatic rank", "Member promoted"),
                 player: player.to_string(),
                 uuid: Some(promotion.uuid),
                 reason,
             };
-            actions.extend(self.run_or_fail(line, promote, now));
+            let promote = AutoPromotion {
+                entry,
+                to: promotion.to,
+            };
+            match line {
+                Ok(line) => {
+                    let queued = self.run_in_game(line, promote);
+                    self.auto_ranks.promoting.insert(promotion.uuid, queued);
+                }
+                refused => actions.extend(self.run_or_fail(refused, promote, now)),
+            }
         }
         actions
     }

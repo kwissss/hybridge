@@ -102,7 +102,7 @@ impl Core {
                 request.definition.name
             );
             let mut actions = update(commands::failure_card(title, &text));
-            actions.push(request.audit(EXPIRED, YELLOW));
+            actions.push(self.confirmation_expired(&request));
             return actions;
         }
         if !confirmed {
@@ -168,7 +168,7 @@ impl Core {
             let refused = refuse(self, &text);
             return refused
                 .into_iter()
-                .chain([request.audit(EXPIRED, YELLOW)])
+                .chain([self.confirmation_expired(&request)])
                 .collect();
         }
         let guild = guild::of(request.definition);
@@ -192,6 +192,7 @@ impl Core {
         }
         if !self.connections.minecraft() {
             let refused = refuse(self, NOT_CONNECTED);
+            self.left_open(&request);
             return refused
                 .into_iter()
                 .chain([request.audit(NOT_CONNECTED, RED)])
@@ -231,9 +232,16 @@ impl Core {
             .collect();
         expired
             .into_iter()
-            .filter_map(|id| self.moderation.confirmations.remove(&id))
-            .map(|(request, _)| request.audit(EXPIRED, YELLOW))
+            .filter_map(|id| {
+                let (request, _) = self.moderation.confirmations.remove(&id)?;
+                Some(self.confirmation_expired(&request))
+            })
             .collect()
+    }
+
+    fn confirmation_expired(&mut self, request: &OfficerAction) -> Action {
+        self.left_open(request);
+        request.audit(EXPIRED, YELLOW)
     }
 }
 

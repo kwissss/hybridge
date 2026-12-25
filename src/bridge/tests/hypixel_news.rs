@@ -1,17 +1,22 @@
 use super::*;
 
 // captured: Hypixel's status page with its two latest incidents, both resolved.
-const STATUS: &str = include_str!("fixtures/hypixel_status.json");
+pub(super) const STATUS: &str = include_str!("fixtures/hypixel_status.json");
 // The capture as it read before the latest incident.
-const STATUS_BEFORE_INCIDENT: &str = include_str!("fixtures/hypixel_status_before_incident.json");
+pub(super) const STATUS_BEFORE_INCIDENT: &str =
+    include_str!("fixtures/hypixel_status_before_incident.json");
 // The capture as it read while the latest incident had only its first update.
 const STATUS_INVESTIGATING: &str = include_str!("fixtures/hypixel_status_investigating.json");
 // captured: the SkyBlock skills resource, which carries the SkyBlock version, without the skills.
 const SKYBLOCK_VERSION: &str = include_str!("fixtures/hypixel_skyblock_version.json");
 
+// captured: the scheduled maintenance of Hypixel's status page, cut to its latest maintenance of
+// SkyBlock, the forums, and the wiki.
+pub(super) const MAINTENANCE: &str = include_str!("fixtures/hypixel_maintenance.json");
+
 const READ_INTERVAL: Duration = Duration::from_secs(300);
 
-fn news_core(kept: Kept) -> (Core, Instant) {
+pub(super) fn news_core(kept: Kept) -> (Core, Instant) {
     settled_core_with((
         settings()
             .with_hypixel_status(true)
@@ -20,7 +25,7 @@ fn news_core(kept: Kept) -> (Core, Instant) {
     ))
 }
 
-fn card(color: u32, section: &str) -> Action {
+pub(super) fn card(color: u32, section: &str) -> Action {
     Action::PostCard {
         channel: GUILD_CHANNEL,
         card: Card {
@@ -35,7 +40,7 @@ fn card(color: u32, section: &str) -> Action {
     }
 }
 
-fn posts_and_lines(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
+pub(super) fn posts_and_lines(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
     let (mut seen, rest): (Vec<Action>, _) = actions
         .into_iter()
         .partition(|action| matches!(action, Action::PostCard { .. }));
@@ -54,7 +59,7 @@ fn fetches(actions: &[Action]) -> Vec<&Fetch> {
 }
 
 #[test]
-fn the_bridge_reads_both_sources_at_the_start_and_every_5_minutes() {
+fn the_bridge_reads_each_source_at_the_start_and_every_5_minutes() {
     let mut core = core_from((
         settings()
             .with_hypixel_status(true)
@@ -65,23 +70,36 @@ fn the_bridge_reads_both_sources_at_the_start_and_every_5_minutes() {
     let actions = core.handle(Event::Tick, start);
     assert_eq!(
         fetches(&actions),
-        [&Fetch::HypixelStatus, &Fetch::SkyBlockVersion]
+        [
+            &Fetch::HypixelStatus,
+            &Fetch::HypixelMaintenance,
+            &Fetch::SkyBlockVersion
+        ]
     );
     core.handle(fetched(Fetch::HypixelStatus, STATUS), start);
+    core.handle(fetched(Fetch::HypixelMaintenance, MAINTENANCE), start);
     core.handle(fetched(Fetch::SkyBlockVersion, SKYBLOCK_VERSION), start);
     let early = core.handle(Event::Tick, start + READ_INTERVAL - Duration::from_secs(1));
     assert!(fetches(&early).is_empty(), "{early:?}");
     let due = core.handle(Event::Tick, start + READ_INTERVAL);
     assert_eq!(
         fetches(&due),
-        [&Fetch::HypixelStatus, &Fetch::SkyBlockVersion]
+        [
+            &Fetch::HypixelStatus,
+            &Fetch::HypixelMaintenance,
+            &Fetch::SkyBlockVersion
+        ]
     );
 }
 
 #[test]
 fn each_kind_of_news_has_a_setting_that_stops_its_reads() {
     for (status, version, expected) in [
-        (true, false, vec![&Fetch::HypixelStatus]),
+        (
+            true,
+            false,
+            vec![&Fetch::HypixelStatus, &Fetch::HypixelMaintenance],
+        ),
         (false, true, vec![&Fetch::SkyBlockVersion]),
         (false, false, vec![]),
     ] {
@@ -101,7 +119,11 @@ fn both_kinds_of_news_are_on_by_default() {
     let actions = core.handle(Event::Tick, Instant::now());
     assert_eq!(
         fetches(&actions),
-        [&Fetch::HypixelStatus, &Fetch::SkyBlockVersion]
+        [
+            &Fetch::HypixelStatus,
+            &Fetch::HypixelMaintenance,
+            &Fetch::SkyBlockVersion
+        ]
     );
 }
 
@@ -313,7 +335,7 @@ fn the_news_page_says_what_each_setting_does_beside_its_value() {
     };
     let expected = [
         section(
-            "**Hypixel status**\nPosts Hypixel outages and fixes.",
+            "**Hypixel status**\nPosts Hypixel outages, fixes, and maintenance.",
             "hypixel_news.status",
         ),
         section(

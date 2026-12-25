@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
-use super::auto_ranks::{Judgement, Preview, Promotion, RankRule, has_conditions};
+use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
 
 use super::commands::Level;
 use super::components::{Paging, Parts, missing_list_line};
@@ -166,7 +166,10 @@ impl Core {
                 let judgement = self.judge(self.draft(panel), preview.at);
                 parts.extend(preview_blocks(panel, &judgement, preview));
             }
-            None => self.draft_parts(panel, &mut parts),
+            None => {
+                self.draft_parts(panel, &mut parts);
+                parts.extend(self.holds_text().map(Block::Text));
+            }
         }
         parts
     }
@@ -265,7 +268,7 @@ impl Core {
     ) -> Answer {
         let turned = self.rank_preview(panel).and_then(|preview| {
             let judgement = self.judge(self.draft(panel), preview.at);
-            Paging::of_rows(promotion_rows(&judgement.promotions), preview.page).turned(action)
+            Paging::of_rows(preview_rows(&judgement), preview.page).turned(action)
         });
         if let (Some(page), Some(preview)) = (turned, self.rank_preview_mut(panel)) {
             preview.page = page;
@@ -420,16 +423,16 @@ impl Core {
     }
 }
 
-fn promotion_rows(promotions: &[Promotion]) -> Vec<String> {
-    promotions
-        .iter()
-        .map(|promotion| format!("{} · {} → {}", promotion.name, promotion.from, promotion.to))
-        .collect()
+fn preview_rows(judgement: &Judgement) -> Vec<String> {
+    let promotions = (judgement.promotions.iter())
+        .map(|promotion| format!("{} · {} → {}", promotion.name, promotion.from, promotion.to));
+    let held = (judgement.held.iter())
+        .map(|(name, rank)| format!("{name} · {rank} · on hold after a demotion"));
+    promotions.chain(held).collect()
 }
 
 fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -> Vec<Block> {
-    let promotions = &judgement.promotions;
-    let count = promotions.len();
+    let count = judgement.promotions.len();
     let mut lines = vec!["### Preview".to_string()];
     if let Some(rank) = &preview.new_start {
         lines.push(format!(
@@ -441,7 +444,7 @@ fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -
         1 => "**1 member would move up now.** Check the list, then confirm.".into(),
         _ => format!("**{count} members would move up now.** Check the list, then confirm."),
     });
-    let rows = promotion_rows(promotions);
+    let rows = preview_rows(judgement);
     let paging = Paging::of_rows(&rows, preview.page);
     lines.extend(paging.shown(&rows).iter().cloned());
     lines.extend(paging.line());

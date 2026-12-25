@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::accounts::{LINK_CODE_BUTTON, UNLINK_BUTTON};
 use super::auto_link::old_notice_button;
+use super::ban_cards::ban_kick_button;
 use super::commands::Level;
 use super::commands::approvals::approval_button;
 use super::commands::confirmations::{check_form, confirmation_button};
@@ -47,6 +48,9 @@ impl Core {
         }
         if let Some(inviter) = invitation_button(&id) {
             return self.invitation_pressed(press, inviter.into(), now);
+        }
+        if let Some(player) = ban_kick_button(&id) {
+            return self.ban_kick_pressed(press, player, now);
         }
         if let Some(action) = sign_up_button(&id) {
             return self.waitlist_pressed(press, action, now);

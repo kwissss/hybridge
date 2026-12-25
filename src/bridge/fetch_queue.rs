@@ -45,6 +45,8 @@ pub enum Fetch {
     Guild(PlayerUuid),
     // The incidents on Hypixel's status page.
     HypixelStatus,
+    // The scheduled maintenance on Hypixel's status page, which its incidents leave out.
+    HypixelMaintenance,
     // The SkyBlock skills resource, for the SkyBlock version in it.
     SkyBlockVersion,
     // The mayor of SkyBlock, and the election while voting is open.
@@ -69,7 +71,10 @@ impl Fetch {
     pub fn source(&self) -> Source {
         match self {
             Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => Source::Mojang,
-            Fetch::HypixelStatus | Fetch::SkyBlockVersion | Fetch::Election => Source::News,
+            Fetch::HypixelStatus
+            | Fetch::HypixelMaintenance
+            | Fetch::SkyBlockVersion
+            | Fetch::Election => Source::News,
             Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
                 Source::Hypixel
             }

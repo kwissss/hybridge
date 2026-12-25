@@ -27,7 +27,7 @@ fn three_in_flight() -> (Core, Instant) {
         four_members(),
     );
     core.handle(panel_press("purge:review", &[], "b1"), now);
-    let mut actions = core.handle(panel_press("purge:kick", &[], "b2"), now);
+    let mut actions = core.handle(panel_press("purge:kick_count", &["1"], "b2"), now);
     core.handle(line(JOINED), now);
     actions.extend(core.handle(steve(), now));
     core.handle(polarblunk_request(), now);

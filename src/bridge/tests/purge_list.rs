@@ -1,5 +1,6 @@
 use super::joining_page::private_text;
 use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, feed, four_members, list_of, listed};
+use super::moderation::officer_slash;
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::player_directory::{MOJANG_BOB, guild_with};
 use super::purge::{LONG_AGO, admin_opens, buttons, listed_without_key, review, stay};
@@ -27,7 +28,8 @@ fn without_a_key_the_list_holds_the_members_not_seen_for_longer_than_the_conditi
     assert_eq!(
         text(panel),
         "## Purge\nKicks members who fail a stay condition, once you check the list. \
-         Protected ranks and members with an inactivity notice are never on it.\n\
+         Protected ranks and members with an inactivity notice are never on it. Once a \
+         notice runs out or its member ends it, they stay off the list for 3 more days.\n\
          **1 member fails the stay conditions.** Check the list first.\n\
          Alex · Member · seen <t:1690000000:R>"
     );
@@ -118,6 +120,105 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
         ),
         "{shown}"
     );
+}
+
+const DAY: u64 = 86_400;
+
+// Alex, whose Discord ID is 8, is not seen for long and has a notice for another day.
+fn alex_is_away() -> (Settings, Kept) {
+    let (settings, kept) = alex_and_bob();
+    (
+        settings,
+        Kept {
+            links: vec![super::auto_links::link(8, "Alex")],
+            inactivity_notices: vec![InactivityNotice {
+                member: NonZeroU64::new(8).unwrap(),
+                reason: "vacation".into(),
+                until: unix_time(1_700_000_000 + DAY),
+            }],
+            ..kept
+        },
+    )
+}
+
+fn alex_types(command: &str, arguments: &[&str]) -> Event {
+    match super::inactivity::member_slash(command, arguments) {
+        Event::SlashCommand(slash) => Event::SlashCommand(SlashCommand {
+            user: NonZeroU64::new(8).unwrap(),
+            ..slash
+        }),
+        _ => unreachable!(),
+    }
+}
+
+fn lists_alex(core: &mut Core, now: Instant) -> bool {
+    core.handle(Event::Tick, now);
+    admin_opens(core, now);
+    let shown = review(core, now);
+    let listed = shown.contains("Alex · Member");
+    assert!(
+        listed || shown.contains("No member fails the stay conditions."),
+        "{shown}"
+    );
+    listed
+}
+
+#[test]
+fn the_purge_spares_a_member_for_3_days_after_their_notice_ran_out() {
+    let (mut core, now) = listed_without_key(alex_is_away(), four_members());
+    assert!(!lists_alex(&mut core, now));
+    let ended = now + Duration::from_secs(DAY);
+    assert!(!lists_alex(&mut core, ended));
+    assert!(!lists_alex(
+        &mut core,
+        ended + Duration::from_secs(3 * DAY - 60)
+    ));
+    assert!(lists_alex(&mut core, ended + Duration::from_secs(3 * DAY)));
+}
+
+#[test]
+fn the_purge_spares_a_member_for_3_days_after_they_came_back() {
+    let (mut core, now) = listed_without_key(alex_is_away(), four_members());
+    core.handle(alex_types("back", &[""]), now);
+    assert!(!lists_alex(&mut core, now));
+    assert!(!lists_alex(
+        &mut core,
+        now + Duration::from_secs(3 * DAY - 60)
+    ));
+    assert!(lists_alex(&mut core, now + Duration::from_secs(3 * DAY)));
+}
+
+#[test]
+fn the_purge_lists_a_member_at_once_after_an_officer_removed_their_notice() {
+    let (mut core, now) = listed_without_key(alex_is_away(), four_members());
+    core.handle(officer_slash("back", &["Alex"], "t2"), now);
+    assert!(lists_alex(&mut core, now));
+}
+
+#[test]
+fn the_3_days_after_a_notice_survive_a_restart() {
+    let (settings, kept) = alex_is_away();
+    let kept = Kept {
+        inactivity_notices: vec![],
+        inactivity_graces: vec![InactivityGrace {
+            member: NonZeroU64::new(8).unwrap(),
+            until: unix_time(1_700_000_000 + DAY),
+        }],
+        ..kept
+    };
+    let (mut core, now) = listed_without_key((settings, kept), four_members());
+    assert!(!lists_alex(&mut core, now));
+    assert!(lists_alex(&mut core, now + Duration::from_secs(DAY)));
+}
+
+// The earlier notice's 3 days do not come back with the officer's removal of the new notice.
+#[test]
+fn an_officers_removal_also_ends_the_3_days_of_an_earlier_notice() {
+    let (mut core, now) = listed_without_key(alex_is_away(), four_members());
+    core.handle(alex_types("back", &[""]), now);
+    core.handle(alex_types("inactivity", &["2 weeks", ""]), now);
+    core.handle(officer_slash("back", &["Alex"], "t2"), now);
+    assert!(lists_alex(&mut core, now));
 }
 
 // The page is open with a key, and both the guild and the member list came. Steve has
@@ -346,7 +447,8 @@ fn the_time_that_the_bridge_was_offline_does_not_count_as_away() {
     assert_eq!(
         review(&mut core, later),
         "## Purge\nKicks members who fail a stay condition, once you check the list. \
-         Protected ranks and members with an inactivity notice are never on it.\n\
+         Protected ranks and members with an inactivity notice are never on it. Once a \
+         notice runs out or its member ends it, they stay off the list for 3 more days.\n\
          **1 member fails the stay conditions.** Check the list first.\n\
          Bob · Member · seen <t:1697408000:R>\n\
          -# 1 member is not on the list yet, because Hybridge was offline for part of the time since it last saw them."

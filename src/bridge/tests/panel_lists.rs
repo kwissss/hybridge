@@ -104,7 +104,7 @@ pub(super) fn members_list(count: usize) -> (Core, Instant, Panel) {
     (core, later, first)
 }
 
-fn purge_list(count: usize) -> (Core, Instant, Panel) {
+pub(super) fn purge_list(count: usize) -> (Core, Instant, Panel) {
     let (mut core, later) = listed_without_key(
         (stay(Some(30), None), seen(count)),
         rows(guild_master(), count),

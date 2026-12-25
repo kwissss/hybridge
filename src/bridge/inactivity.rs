@@ -1,12 +1,15 @@
 use std::num::NonZeroU64;
-use std::time::{Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::duration;
 use super::cards::{GREEN, YELLOW, notification, unix};
 use super::commands::Level;
+use super::commands::inactivity::INACTIVITY;
 use super::discord_text::OutsideText;
 use super::{Action, Card, Core, Link, Part, durations};
 
+const ENDED: &str = "Your inactivity notice ended. If you're still away, set a new one with the \
+                     inactivity command.";
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";
 
 // The reason shows as one line of small text on the member card.
@@ -21,18 +24,46 @@ pub struct InactivityNotice {
     pub until: SystemTime,
 }
 
+// The time after the end of a notice in which the purge still spares the member.
+const GRACE: Duration = Duration::from_secs(3 * 86_400);
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct InactivityGrace {
+    pub member: NonZeroU64,
+    pub until: SystemTime,
+}
+
 #[derive(Default)]
 pub struct InactivityNotices {
     list: Vec<InactivityNotice>,
+    graces: Vec<InactivityGrace>,
 }
 
 impl InactivityNotices {
-    pub fn new(list: Vec<InactivityNotice>) -> Self {
-        Self { list }
+    pub fn new(list: Vec<InactivityNotice>, graces: Vec<InactivityGrace>) -> Self {
+        Self { list, graces }
     }
 
     fn of(&self, member: NonZeroU64) -> Option<&InactivityNotice> {
         self.list.iter().find(|notice| notice.member == member)
+    }
+
+    pub(super) fn in_grace(&self, member: NonZeroU64) -> bool {
+        self.graces.iter().any(|grace| grace.member == member)
+    }
+
+    fn start_grace(&mut self, member: NonZeroU64, ended: SystemTime) {
+        self.end_grace(member);
+        self.graces.push(InactivityGrace {
+            member,
+            until: ended + GRACE,
+        });
+    }
+
+    fn end_grace(&mut self, member: NonZeroU64) -> bool {
+        let before = self.graces.len();
+        self.graces.retain(|grace| grace.member != member);
+        self.graces.len() < before
     }
 
     // A member has one notice, so a new one replaces theirs.
@@ -45,15 +76,17 @@ impl InactivityNotices {
         self.list.retain(|notice| notice.member != member);
     }
 
-    // Whether a notice ended.
-    fn expire(&mut self, wall: SystemTime) -> bool {
-        let before = self.list.len();
-        self.list.retain(|notice| notice.until > wall);
-        self.list.len() < before
+    fn expire(&mut self, wall: SystemTime) -> Vec<InactivityNotice> {
+        let ended = self.list.extract_if(.., |notice| notice.until <= wall);
+        ended.collect()
     }
 
     fn save(&self) -> Action {
         Action::Save(Part::InactivityNotices(self.list.clone()))
+    }
+
+    fn save_graces(&self) -> Action {
+        Action::Save(Part::InactivityGraces(self.graces.clone()))
     }
 }
 
@@ -105,13 +138,18 @@ impl Core {
         }
         let text = format!("{} is away", self.link_name(&link).plain());
         let post = notification(&text, Some(link.uuid), YELLOW).with_facts(fields);
+        let mut actions = self.inactivity_changed(post);
+        // The new notice brings its own grace, and none when an officer removes it.
+        if self.inactivity_notices.end_grace(link.discord) {
+            actions.push(self.inactivity_notices.save_graces());
+        }
         Ok(NoticeChange {
             line: format!("Inactivity notice set for {}.", duration(length)),
             text: format!(
                 "Inactivity notice set for {}, until {ends}.",
                 duration(length)
             ),
-            actions: self.inactivity_changed(post),
+            actions,
         })
     }
 
@@ -122,11 +160,13 @@ impl Core {
         player: Option<String>,
         level: Level,
         officer: &str,
+        now: Instant,
     ) -> Result<NoticeChange, String> {
         let own = |link: &Option<Link>, player: &str| {
             link.as_ref()
                 .is_some_and(|link| self.uuid_of(player) == Some(link.uuid))
         };
+        let mut actions = Vec::new();
         let (target, text, post) = match player.filter(|player| !own(&link, player)) {
             Some(player) => {
                 if level < Level::Officer {
@@ -154,6 +194,9 @@ impl Core {
                             .into(),
                     );
                 }
+                let wall = self.wall_time(now);
+                self.inactivity_notices.start_grace(link.discord, wall);
+                actions.push(self.inactivity_notices.save_graces());
                 let name = self.link_name(&link);
                 let post =
                     notification(&format!("{} is back", name.plain()), Some(link.uuid), GREEN);
@@ -161,10 +204,11 @@ impl Core {
             }
         };
         self.inactivity_notices.remove(target.discord);
+        actions.extend(self.inactivity_changed(post));
         Ok(NoticeChange {
             line: text.clone(),
             text: OutsideText::from(&text).to_string(),
-            actions: self.inactivity_changed(post),
+            actions,
         })
     }
 
@@ -178,9 +222,25 @@ impl Core {
 
     pub(super) fn expire_inactivity_notices(&mut self, now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
-        if !self.inactivity_notices.expire(wall) {
-            return vec![];
+        let notices = &mut self.inactivity_notices;
+        let ended = notices.expire(wall);
+        let graces = notices.graces.clone();
+        for notice in &ended {
+            notices.start_grace(notice.member, notice.until);
         }
-        vec![self.inactivity_notices.save()]
+        notices.graces.retain(|grace| grace.until > wall);
+        let mut actions = Vec::new();
+        // Before the notices, so a stop between the two saves can't cost a member the grace.
+        if notices.graces != graces {
+            actions.push(notices.save_graces());
+        }
+        if !ended.is_empty() {
+            actions.push(notices.save());
+        }
+        actions.extend(ended.iter().map(|notice| Action::DirectMessage {
+            member: notice.member,
+            card: Card::titled(INACTIVITY.title, ENDED, YELLOW),
+        }));
+        actions
     }
 }

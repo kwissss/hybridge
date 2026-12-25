@@ -5,7 +5,7 @@ use std::time::Instant;
 use super::blank_marks::BlankMarkPost;
 use super::chat_posts::ChatPost;
 use super::chat_posts::{LinePost, WebhookRefusal};
-use super::{Action, Card, Core, MessageRef};
+use super::{Action, Card, Core, MessageRef, PlayerUuid};
 
 // The core makes it, and Event::Posted carries it back with the message ID.
 // The default tag is never a real one, so tests can leave the tag out.
@@ -26,6 +26,7 @@ pub(super) enum Owner {
     SignUp(NonZeroU64),
     // By the ID of the interaction that asked.
     Approval(NonZeroU64),
+    BanCard(PlayerUuid),
     Offer,
     LoginNotice,
     GroupedNotices,
@@ -106,6 +107,7 @@ impl Core {
             (Waiting::Owner(Owner::Approval(request)), message) => {
                 self.approval_posted(request, message)
             }
+            (Waiting::Owner(Owner::BanCard(uuid)), message) => self.ban_card_posted(uuid, message),
             (Waiting::Owner(Owner::Offer), message) => self.offer_dm_sent(tag, message, now),
             (Waiting::Owner(Owner::LoginNotice), message) => self.login_notice_posted(tag, message),
             (Waiting::Owner(Owner::GroupedNotices), message) => {

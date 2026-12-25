@@ -2,10 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Action, Art, Ban, Change, Departure, Downtime, ExperienceDay, HeadArt, InactivityNotice,
-    Invite, JoinDate, LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid,
-    RankRule, Recommended, Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals,
-    WaitlistState,
+    Action, Art, Ban, BanCard, Change, Departure, Downtime, ExperienceDay, HeadArt,
+    InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
+    PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal, RolePermissions, Seen,
+    SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -87,9 +87,12 @@ kept_state! {
     // The times when the bridge was not running, which last seen times do not cover.
     Downtimes downtimes: Vec<Downtime>,
     Bans bans: Vec<Ban>,
+    BanCards ban_cards: Vec<BanCard>,
     Waitlist waitlist: WaitlistState,
     MotdSchedule motd_schedule: Option<MotdSchedule>,
     InactivityNotices inactivity_notices: Vec<InactivityNotice>,
+    // The members whom the purge spares after the end of their notice.
+    InactivityGraces inactivity_graces: Vec<InactivityGrace>,
     LimitUses limit_uses: Vec<LimitUse>,
     JoinDates join_dates: Vec<JoinDate>,
     Departures departures: Vec<Departure>,
@@ -108,6 +111,8 @@ kept_state! {
     // A row for each guild member whom a level rule covers, so a save holds only the changed
     // rows.
     SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => RowChanges<SkyBlockLevel>,
+    // The members with a rank hold.
+    RankHolds rank_holds: Vec<PlayerUuid> => RowChanges<PlayerUuid>,
     // The last read of the guild data, for a page, a run, or the daily read.
     LastGuildDataRead last_guild_data_read: Option<SystemTime>,
     // The officers' invites that Hypixel took, with the time left.

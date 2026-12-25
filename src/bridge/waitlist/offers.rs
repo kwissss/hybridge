@@ -236,7 +236,7 @@ impl Core {
                 }
                 // A player who lost the link, joined, or got banned meanwhile leaves the queue.
                 Eligibility::NoLink | Eligibility::InGuild | Eligibility::Banned => {}
-                Eligibility::NotKnownYet => {
+                Eligibility::NotKnownYet(_) => {
                     self.waitlist.queue.insert(0, member);
                     self.waitlist.waits_for_list = true;
                     self.want_member_list(ListWanted::Known, now);
