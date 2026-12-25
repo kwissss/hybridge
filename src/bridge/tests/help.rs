@@ -1,4 +1,8 @@
+use proptest::prelude::*;
+use proptest::test_runner::FileFailurePersistence;
+
 use super::*;
+use crate::bridge::commands::works_in_game;
 
 #[test]
 fn help_in_the_game_lists_the_game_commands_in_one_line() {
@@ -23,6 +27,85 @@ fn help_in_the_game_fits_one_line_with_a_long_prefix_and_soopy_commands() {
             "The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
         )]
     );
+}
+
+// The lines that Steve gets for help in the game, one after the other.
+fn help_lines(settings: Settings) -> Vec<String> {
+    let typed = format!(
+        "Guild > [VIP] Steve [Member]: {}help",
+        settings.command_prefix()
+    );
+    let (mut core, now) = settled_core_with((settings, knows_steve()));
+    let actions = core.handle(line(&typed), now);
+    echoed_parts(&mut core, actions, now)
+        .into_iter()
+        .map(|action| match action {
+            Action::SendInGame(line) => line,
+            other => panic!("{other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn help_in_the_game_takes_a_second_line_when_the_names_do_not_fit() {
+    let long = || settings().with_command_prefix("help!".into());
+    let first = "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!online, help!nextrank, help!boop, help!8ball, help!coinflip, help!dice, help!pick, help!status, help!help, help!link, help!unlink, help!inactivity and help!back.";
+    assert_eq!(help_lines(long()), [first]);
+    assert_eq!(
+        help_lines(long().with_soopy_commands(true)),
+        [
+            "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!online, help!nextrank, help!boop, help!8ball, help!coinflip, help!dice, help!pick, help!status, help!help, help!link and help!unlink.",
+            "gc More commands are help!inactivity and help!back. Soopy commands start with -, such as -nw."
+        ]
+    );
+}
+
+fn prefix() -> impl Strategy<Value = String> {
+    "\\PC{1,5}".prop_filter_map("an allowed prefix", |text| {
+        match Key::Prefix.kind().parse(&text) {
+            Ok(SettingValue::Prefix(prefix)) => Some(prefix),
+            _ => None,
+        }
+    })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 64,
+        ..ProptestConfig::with_failure_persistence(
+            FileFailurePersistence::WithSource("proptest-regressions"),
+        )
+    })]
+
+    #[test]
+    fn each_line_of_help_fits_in_the_game_with_any_prefix(
+        prefix in prefix(),
+        soopy in prefix(),
+        soopy_commands: bool,
+    ) {
+        prop_assume!(prefix != soopy);
+        let lines = help_lines(
+            settings()
+                .with_command_prefix(prefix)
+                .with_soopy_commands(soopy_commands)
+                .with_soopy_prefix(soopy),
+        );
+        for line in &lines {
+            prop_assert!(line.len() <= 255, "{line}");
+            // The game gets a line that is too long cut, with this sign at its end.
+            prop_assert!(!line.ends_with('…'), "{line}");
+        }
+        let text = lines.join(" ");
+        for command in all_commands().filter(|command| works_in_game(command)) {
+            let named = text
+                .split([' ', ',', '.'])
+                .filter(|word| word.ends_with(command.name))
+                .count();
+            // The name of link is also the end of unlink.
+            let expected = if command.name == "link" { 2 } else { 1 };
+            prop_assert_eq!(named, expected, "{}: {}", command.name, text);
+        }
+    }
 }
 
 #[test]

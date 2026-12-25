@@ -1,10 +1,12 @@
 use std::time::{Duration, Instant};
 
+use super::skyblock::and_list;
 use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
 use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
+use crate::bridge::in_game::GameLine;
 use crate::bridge::version_notice::VERSION;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Settings, soopy};
+use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Settings, soopy};
 
 pub const STATUS: Definition = Definition {
     name: "status",
@@ -69,7 +71,7 @@ fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 }
 
 fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let answer = CommandAnswer::new(help_line(&core.settings), help_card(&core.settings));
+    let answer = CommandAnswer::in_lines(help_lines(&core.settings), help_card(&core.settings));
     core.answer(invocation.requester, answer.private(), now)
 }
 
@@ -92,18 +94,43 @@ fn reconnect(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
     actions
 }
 
-// Only the names, because an argument can differ in the game, such as the code of !link.
-fn help_line(settings: &Settings) -> String {
+// Only the names, because an argument can differ in the game, such as the code of !link. They take
+// as many lines as they need, because a cut line would hide the last ones.
+fn help_lines(settings: &Settings) -> Vec<String> {
     let prefix = settings.command_prefix();
     let names: Vec<String> = all()
         .filter(|definition| works_in_game(definition) && definition.is_on(settings))
         .map(|definition| format!("{prefix}{}", definition.name))
         .collect();
-    let (last, others) = names.split_last().expect("some commands work in the game");
     let soopy = soopy_prefix(settings).map_or_else(String::new, |prefix| {
         format!(" Soopy commands start with {prefix}, such as {prefix}nw.")
     });
-    format!("The commands are {} and {last}.{soopy}", others.join(", "))
+    let fits = |line: &str| {
+        GameLine::chat_text_length(line, settings.filtered_words())
+            <= GameLine::room(Chat::Guild.chat_prefix())
+    };
+    let mut lines = Vec::new();
+    let mut rest = names.as_slice();
+    loop {
+        let start = if lines.is_empty() {
+            "The commands are"
+        } else {
+            "More commands are"
+        };
+        let line = |names: &[String]| format!("{start} {}.", and_list(names));
+        let last = format!("{}{soopy}", line(rest));
+        // Two names always fit, and the last line keeps two, so that it still reads as a list.
+        if rest.len() < 4 || fits(&last) {
+            lines.push(last);
+            return lines;
+        }
+        let count = (2..=rest.len() - 2)
+            .rev()
+            .find(|&count| fits(&line(&rest[..count])))
+            .unwrap_or(2);
+        lines.push(line(&rest[..count]));
+        rest = &rest[count..];
+    }
 }
 
 fn soopy_prefix(settings: &Settings) -> Option<&str> {
