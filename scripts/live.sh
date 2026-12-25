@@ -314,10 +314,13 @@ game)
 	fi
 	since=$(date --utc +%FT%T.%NZ)
 	"$(dirname "$0")/live-webhook.sh" say "${@/#//raw }"
-	shown=$(show_log --since "$since")
-	echo "$shown"
-	if [[ $shown != *"sending a command"* ]]; then
-		echo "the bridge sent nothing, see the reason with: mise run live:discord log" >&2
+	show_log --since "$since"
+	# The bridge sends lines of its own too, so only the raw ones count, each with one INFO entry.
+	sent=$(docker logs --since "$since" "$name" 2>&1 |
+		jq --slurp 'map(select(.level == "INFO" and .fields.message == "sending a command"
+			and .span."hybridge.minecraft.command" == "raw")) | length')
+	if ((sent < $#)); then
+		echo "the bridge did not send every line, see the reason with: mise run live:discord log" >&2
 		exit 1
 	fi
 	;;
