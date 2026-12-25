@@ -302,3 +302,36 @@ fn no_two_commands_share_a_name_or_an_alias() {
         ]
     );
 }
+
+// Discord shows the arguments of a slash command, so they go first when the card is too long.
+#[test]
+fn the_help_card_leaves_out_the_arguments_when_they_do_not_fit() {
+    let card = |settings: Settings| {
+        let (mut core, now) = ready_core_with(settings);
+        let actions = core.handle(slash("help", 7, "t1"), now);
+        let [
+            Action::Respond {
+                response: Response::PrivateCard(card),
+                ..
+            },
+        ] = actions.as_slice()
+        else {
+            panic!("{actions:?}");
+        };
+        // Discord allows 4000 characters of text in a card.
+        let length = card.sections.concat().chars().count();
+        assert!(length <= 4000, "{length}");
+        card_text(card).to_string()
+    };
+    let long = settings().with_command_prefix("help!".into());
+    let text = card(long.clone());
+    assert!(text.contains("`/kick <player> <reason>` · "), "{text}");
+    let soopy = long
+        .with_soopy_commands(true)
+        .with_soopy_prefix("$$$$$".into());
+    let text = card(soopy);
+    let floor = "`/floor` (`help!f1 to help!f7, help!m1 to help!m7`) · Show a player's runs";
+    assert!(text.contains(floor), "{text}");
+    assert!(text.contains("`/kick` · Kick a member"), "{text}");
+    assert!(text.contains("irlworth"), "{text}");
+}

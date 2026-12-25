@@ -1,9 +1,10 @@
 use std::time::{Duration, Instant};
 
 use super::skyblock::and_list;
-use super::{Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
+use super::{Argument, Definition, Invocation, Level, Run, all, officer_prefix, works_in_game};
 use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
+use crate::bridge::components::TEXT;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::version_notice::VERSION;
 use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Settings, soopy};
@@ -153,6 +154,18 @@ fn soopy_prefix(settings: &Settings) -> Option<&str> {
 }
 
 fn help_card(settings: &Settings) -> Card {
+    let card = help_with(settings, |definition| definition.arguments);
+    let length: usize = (card.sections.iter())
+        .map(|section| section.chars().count())
+        .sum();
+    if length <= TEXT {
+        return card;
+    }
+    // Discord shows the arguments of a slash command while a member types it.
+    help_with(settings, |_| &[])
+}
+
+fn help_with(settings: &Settings, arguments: fn(&Definition) -> &'static [Argument]) -> Card {
     let prefix = settings.command_prefix();
     let mut text = String::new();
     for level in [Level::Everyone, Level::Officer, Level::Admin] {
@@ -160,17 +173,16 @@ fn help_card(settings: &Settings) -> Card {
         for definition in
             all().filter(|definition| definition.level == level && definition.is_on(settings))
         {
-            let usage =
-                definition
-                    .arguments
-                    .iter()
-                    .fold(definition.name.to_string(), |usage, argument| {
-                        if argument.required {
-                            format!("{usage} <{}>", argument.name)
-                        } else {
-                            format!("{usage} [{}]", argument.name)
-                        }
-                    });
+            let usage = arguments(definition).iter().fold(
+                definition.name.to_string(),
+                |usage, argument| {
+                    if argument.required {
+                        format!("{usage} <{}>", argument.name)
+                    } else {
+                        format!("{usage} [{}]", argument.name)
+                    }
+                },
+            );
             let mut written = match officer_prefix(definition) {
                 true => format!("`/{usage}` or `{prefix}{usage}`"),
                 false => format!("`/{usage}`"),
