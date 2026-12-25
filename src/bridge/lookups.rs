@@ -73,7 +73,10 @@ impl Question {
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
-            | Fetch::Soopy { .. } => None,
+            | Fetch::Soopy { .. }
+            | Fetch::ItemNames
+            | Fetch::Bazaar
+            | Fetch::LowestBins => None,
         }
     }
 
@@ -254,7 +257,10 @@ impl Lookups {
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
-            | Fetch::Soopy { .. } => (Duration::ZERO, false),
+            | Fetch::Soopy { .. }
+            | Fetch::ItemNames
+            | Fetch::Bazaar
+            | Fetch::LowestBins => (Duration::ZERO, false),
         };
         if usable {
             let cached = Cached {

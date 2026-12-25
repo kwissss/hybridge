@@ -564,6 +564,14 @@ _Avoid_: Losing streak, bad luck
 A SkyBlock command that soopy.dev, a service of someone else, answers. In the code, `Fetch::Soopy` carries it.
 _Avoid_: External command, Soopy lookup
 
+**Bazaar price**:
+What the best order on the bazaar gives for one item: the insta-buy price that a buyer pays at once, and the insta-sell price that a seller gets at once.
+_Avoid_: Average price, quick price
+
+**Lowest BIN**:
+The price of the cheapest "Buy It Now" auction of an item on the auction house.
+_Avoid_: LBIN, cheapest auction
+
 **Profile**:
 One SkyBlock save of a player. A player can have several profiles, and a co-op profile has several members. The selected profile is the one that the player plays now.
 _Avoid_: Save, island

@@ -3,6 +3,9 @@ use std::ffi::OsString;
 use std::io;
 use std::num::NonZeroU64;
 
+use reqwest::Url;
+
+use crate::api::LOWEST_BINS;
 use crate::bridge::{KEYS, Key, SettingValue, same_prefixes};
 
 mod otel;
@@ -25,6 +28,9 @@ pub struct Config {
     // The scheduled backups to keep. It is no panel setting, because the disk belongs to the
     // operator. 0 turns the backups off.
     pub backups: Setting<u32>,
+    // Where the lowest BINs come from. It is no panel setting, because only an operator can host
+    // the service.
+    pub lowest_bins: Setting<Url>,
     // It is no panel setting, because /raw gives each admin full control of the bridge account.
     pub raw_commands: Setting<bool>,
     // The ID of the one webhook whose messages count as those of a member, for live tests.
@@ -59,6 +65,7 @@ impl Config {
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
             row("backups.keep", &self.backups),
+            row("lowest_bins.url", &self.lowest_bins),
             row("debug.raw_commands", &self.raw_commands),
             row("debug.test_webhook", &self.test_webhook),
         ];
@@ -387,6 +394,8 @@ pub fn resolve(
         });
     }
     let backups = r.optional("backups", "keep", DEFAULT_BACKUPS);
+    let lowest_bins = Url::parse(LOWEST_BINS).expect("the default address is a URL");
+    let lowest_bins = r.optional("lowest_bins", "url", lowest_bins);
     let raw_commands = r.optional("debug", "raw_commands", false);
     let test_webhook = r.optional("debug", "test_webhook", None);
     // A deployment can still set this variable of the removed embed look.
@@ -403,6 +412,7 @@ pub fn resolve(
             hypixel,
             metrics,
             backups,
+            lowest_bins,
             raw_commands,
             test_webhook,
             otlp,

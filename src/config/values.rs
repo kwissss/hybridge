@@ -1,5 +1,7 @@
 use std::num::NonZeroU64;
 
+use reqwest::Url;
+
 pub struct Secret(String);
 
 impl Secret {
@@ -44,6 +46,12 @@ impl Show for u32 {
 }
 
 impl Show for NonZeroU64 {
+    fn show(&self) -> String {
+        self.to_string()
+    }
+}
+
+impl Show for Url {
     fn show(&self) -> String {
         self.to_string()
     }
@@ -95,6 +103,15 @@ impl Value for u32 {
     const EXPECTED: &'static str = "a whole number, 0 or more";
     fn parse(text: &str) -> Option<Self> {
         text.parse().ok()
+    }
+}
+
+impl Value for Url {
+    const EXPECTED: &'static str = "an http or https URL";
+    fn parse(text: &str) -> Option<Self> {
+        Url::parse(text)
+            .ok()
+            .filter(|url| matches!(url.scheme(), "http" | "https"))
     }
 }
 
