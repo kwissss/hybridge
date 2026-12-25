@@ -117,8 +117,12 @@ async fn main() -> ExitCode {
     if let Some(webhook) = test_webhook {
         warn!(
             webhook,
-            "the messages of the test webhook count as those of a member, and with raw commands on, it has full control of the bridge account. Turn it off outside a test install"
+            "the messages of the test webhook count as those of a member. Turn it off outside a test install"
         );
+        // scripts/live.sh looks for this text, because an older release would relay a raw line.
+        if config.raw_commands.value {
+            warn!("the test webhook can send raw lines into the game");
+        }
     }
 
     let readiness = Arc::new(AtomicBool::new(false));

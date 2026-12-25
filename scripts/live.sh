@@ -3,13 +3,13 @@
 # Usage: scripts/live.sh start [--volume <name>] [--without-members-intent] [--test-webhook]
 #                             [--test-player <name>] [--trace] [image | --patch <file>]
 #        scripts/live.sh volume [--other-bot] <new volume> <image> [<source volume>]
-#        scripts/live.sh stop | log [lines] | game <command>... | metrics | db <sql>
+#        scripts/live.sh stop | log [lines] | game <line>... | metrics | db <sql>
 # --patch builds from a temporary copy of the repo with a unified diff applied, for a throwaway
 # change such as a test line. The repo itself stays as it is.
 # --without-members-intent runs the bot of LIVE_TOKEN_WITHOUT_MEMBERS_INTENT. Give it a volume of its
 # own, because each bot has its own emojis and the database records them.
 # --test-webhook lets the bridge read the messages of scripts/live-webhook.sh say as a member's.
-# It also turns on raw commands, so that game sends its commands into the game as they are, such as
+# It also turns on raw commands, so that game sends its lines into the game as they are, such as
 # 'g online', 3 seconds apart, and shows the log of that time. Admins then have /raw too.
 # --test-player links that webhook to a Minecraft account, such as the bridge account, which is in the
 # guild. Without it, --test-webhook takes such a link away.
@@ -302,14 +302,24 @@ log)
 game)
 	shift
 	[[ $# -gt 0 ]] || usage
-	# A bridge without the variable would write the line into guild chat.
-	if [[ $(docker container inspect --format '{{.State.Running}} {{.Config.Env}}' "$name" 2>/dev/null) != true*HYBRIDGE__DEBUG__RAW_COMMANDS=true* ]]; then
-		echo "live:game needs a running bridge, start it with: scripts/live.sh start --test-webhook" >&2
+	for line in "$@"; do
+		# Discord cuts the space at the end of "/raw ", and the bridge would relay the rest.
+		[[ $line == *[![:space:]]* ]] || usage
+	done
+	# A bridge that does not know raw lines from the webhook would write them into guild chat.
+	if [[ $(docker container inspect --format '{{.State.Running}}' "$name" 2>/dev/null) != true ]] ||
+		! docker logs "$name" 2>&1 | grep 'the test webhook can send raw lines into the game' >/dev/null; then
+		echo "live:game needs a running bridge of this version or later, start it with: scripts/live.sh start --test-webhook" >&2
 		exit 1
 	fi
 	since=$(date --utc +%FT%T.%NZ)
 	"$(dirname "$0")/live-webhook.sh" say "${@/#//raw }"
-	show_log --since "$since"
+	shown=$(show_log --since "$since")
+	echo "$shown"
+	if [[ $shown != *"sending a command"* ]]; then
+		echo "the bridge sent nothing, see the reason with: mise run live:discord log" >&2
+		exit 1
+	fi
 	;;
 metrics)
 	curl --silent localhost:9090/metrics | grep --invert-match '^#'
