@@ -281,7 +281,8 @@ pub fn purse_answer(profile: &MemberProfile) -> Answer {
     .collect();
     let Some(&(first, _)) = known.first() else {
         return Err(format!(
-            "The Hypixel API shows no coins for {player} ({name})."
+            "The Hypixel API shows no coins for {player} ({name}). If the Banking API is off, turn it \
+             on in the SkyBlock Menu under Settings."
         ));
     };
     let noun = if first == 1 { " coin" } else { " coins" };
