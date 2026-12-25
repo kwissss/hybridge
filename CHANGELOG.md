@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.1.7](https://github.com/kwissss/hybridge/compare/0.1.6...0.1.7) (2026-12-25)
+
+
+### Features
+
+* **chat-look:** remove the embed look, and show its lines as cards ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **chat:** ping a linked member when a player writes [@name](https://github.com/name) in the game ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **commands:** keep dice stats for each member and the guild ([8ac91be](https://github.com/kwissss/hybridge/commit/8ac91be62386b5c355f8ef2572d3ebc4c0a6fff3))
+* **commands:** look up bestiary, dungeon floors, Kuudra, trophy fish, essence, and coins ([8ac91be](https://github.com/kwissss/hybridge/commit/8ac91be62386b5c355f8ef2572d3ebc4c0a6fff3))
+* **commands:** show bazaar prices and the lowest BIN of an item ([8ac91be](https://github.com/kwissss/hybridge/commit/8ac91be62386b5c355f8ef2572d3ebc4c0a6fff3))
+* **commands:** show secrets, class average, and slayer experience in the lookups ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **commands:** show the current mayor ([8ac91be](https://github.com/kwissss/hybridge/commit/8ac91be62386b5c355f8ef2572d3ebc4c0a6fff3))
+* **commands:** show what a member needs for the next rank ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **inactivity:** tell a member when their notice ends, and spare them from the purge for 3 days ([6473d9c](https://github.com/kwissss/hybridge/commit/6473d9ccf4620590e7e257cbb1754b2d1bc3e011))
+* **join-requests:** offer an Invite button once a join request expired ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **join-requests:** show skills, Catacombs, and slayers on the join request card ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **login-notices:** remove the choice latest, which now counts as grouped ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **members-page:** sort the member list by last seen, and drop the guild experience from its rows ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **news:** announce Hypixel's scheduled maintenance ([6473d9c](https://github.com/kwissss/hybridge/commit/6473d9ccf4620590e7e257cbb1754b2d1bc3e011))
+* **panel:** show on the Staff page what each officer role can do ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **purge:** spare single members, and ask for the count before the kicks start ([6473d9c](https://github.com/kwissss/hybridge/commit/6473d9ccf4620590e7e257cbb1754b2d1bc3e011))
+* **send-queue:** say why a Discord message did not reach the game ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **telemetry:** give a full role sync a trace of its own ([a653c05](https://github.com/kwissss/hybridge/commit/a653c05280f8ded494817db193ee7c415f611167))
+
+
+### Bug Fixes
+
+* **auto-ranks:** do not promote a member again after an officer demoted them ([6473d9c](https://github.com/kwissss/hybridge/commit/6473d9ccf4620590e7e257cbb1754b2d1bc3e011))
+* **bans:** refuse a ban of the bridge account ([6473d9c](https://github.com/kwissss/hybridge/commit/6473d9ccf4620590e7e257cbb1754b2d1bc3e011))
+* **bans:** tell officers when a banned player is still in the guild ([6473d9c](https://github.com/kwissss/hybridge/commit/6473d9ccf4620590e7e257cbb1754b2d1bc3e011))
+* **commands:** leave the short names out of the help line in the game ([c802472](https://github.com/kwissss/hybridge/commit/c802472ee36aa502e2907992456375738020235f))
+* **commands:** put the names of help that do not fit in one line on another ([8ac91be](https://github.com/kwissss/hybridge/commit/8ac91be62386b5c355f8ef2572d3ebc4c0a6fff3))
+* **joining:** check the SkyBlock level of the player's best profile ([6473d9c](https://github.com/kwissss/hybridge/commit/6473d9ccf4620590e7e257cbb1754b2d1bc3e011))
+* **send-queue:** take back the error reaction when a line shows up in the game late ([a653c05](https://github.com/kwissss/hybridge/commit/a653c05280f8ded494817db193ee7c415f611167))
+* **server:** ignore answers from the old server after a move ([a653c05](https://github.com/kwissss/hybridge/commit/a653c05280f8ded494817db193ee7c415f611167))
+* **waitlist:** check the minimum SkyBlock level when a player joins the waitlist ([6473d9c](https://github.com/kwissss/hybridge/commit/6473d9ccf4620590e7e257cbb1754b2d1bc3e011))
+
+
+### Performance Improvements
+
+* **role-sync:** read all linked members with one list in a full sync ([a653c05](https://github.com/kwissss/hybridge/commit/a653c05280f8ded494817db193ee7c415f611167))
+
 ## [0.1.6](https://github.com/kwissss/hybridge/compare/0.1.5...0.1.6) (2026-12-24)
 
 
