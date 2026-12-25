@@ -19,6 +19,7 @@ pub const LINK: Definition = Definition {
     always_in_game: true,
     grantable: false,
     prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -37,6 +38,7 @@ pub const UNLINK: Definition = Definition {
     always_in_game: false,
     grantable: false,
     prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -64,6 +66,7 @@ pub const FORCELINK: Definition = Definition {
     always_in_game: false,
     grantable: true,
     prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 

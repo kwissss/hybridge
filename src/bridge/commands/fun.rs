@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use super::dice_stats::{DICE_STATS, DICE_TOP};
 use super::{Argument, Definition, Invocation, Kind, Level, Run, Switch};
 use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::cards::{GREEN, RED};
@@ -37,6 +38,7 @@ pub(super) const fn fun(
         always_in_game: false,
         grantable: false,
         prefix_names: &[],
+        second_words: &[],
         switch: Some(Switch {
             key: Key::FunCommands,
             is_on: Settings::fun_commands,
@@ -67,20 +69,23 @@ pub(super) const COMMANDS: &[Definition] = &[
         &[],
         coinflip,
     ),
-    fun(
-        "dice",
-        &["roll"],
-        "Dice",
-        "Roll SkyBlock's Archfiend Dice",
-        &[Argument {
-            name: "kind",
-            description: "The normal dice or the High Class one",
-            max_length: 16,
-            required: false,
-            kind: Kind::Choice(&["normal", "high"]),
-        }],
-        dice,
-    ),
+    Definition {
+        second_words: &[("stats", &DICE_STATS), ("top", &DICE_TOP)],
+        ..fun(
+            "dice",
+            &["roll"],
+            "Dice",
+            "Roll SkyBlock's Archfiend Dice",
+            &[Argument {
+                name: "kind",
+                description: "The normal dice or the High Class one",
+                max_length: 16,
+                required: false,
+                kind: Kind::Choice(&["normal", "high"]),
+            }],
+            dice,
+        )
+    },
     fun(
         "pick",
         &["choose"],

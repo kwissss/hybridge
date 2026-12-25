@@ -86,8 +86,7 @@ impl Core {
             without_padding(text.strip_prefix(self.settings.command_prefix())?).split(' ');
         let (first, named) = commands::typed(without_signs(words.next()?))?;
         let mut words = words.filter(|word| !word.is_empty()).peekable();
-        let second =
-            (words.peek()).and_then(|word| commands::second_word(first, without_signs(word)));
+        let second = (words.peek()).and_then(|word| first.with_second_word(without_signs(word)));
         if second.is_some() {
             words.next();
         }
