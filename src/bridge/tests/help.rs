@@ -102,6 +102,8 @@ proptest! {
             prop_assert!(!line.ends_with('…'), "{line}");
         }
         let text = lines.join(" ");
+        // A Soopy prefix can be the name of a command, such as m1.
+        let text = text.split(" Soopy commands start with ").next().unwrap();
         for name in IN_THE_GAME.split_whitespace() {
             let named = text
                 .split([' ', ',', '.'])

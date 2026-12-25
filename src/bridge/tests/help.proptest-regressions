@@ -5,3 +5,4 @@
 # It is recommended to check this file in to source control so that
 # everyone who runs the test benefits from these saved cases.
 cc d4390af7f894c1dbecc2ea193a595609784df4196169e5fbeec0b5e76fb7f250 # shrinks to prefix = "ᢰ", soopy = "0⺛!", soopy_commands = true
+cc 84e61d15c87cc7deffe6be4746f69a7d2372181228c61f6523d41ba69200eaad # shrinks to prefix = "\u{b3c}", soopy = "m1", soopy_commands = true
