@@ -6,12 +6,20 @@ use super::in_game::GameLine;
 use super::links;
 use super::{Action, Chat, Core, LinkEncoder, NO_RANK_COLOR, RelayLine};
 
+// What Discord shows of an answer's line in the game. It waits in the send queue with the line.
+pub(super) struct AnswerPost {
+    chat: Chat,
+    text: String,
+    outside: bool,
+    card: Option<Action>,
+}
+
 impl Core {
     // The slash reply already shows the answer on Discord, so it goes to the game only.
     pub(super) fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
         if let Some(chat) = chat {
             let line = GameLine::chat(chat, &text, self.settings.filtered_words());
-            self.send_queue.push_reply(chat, line);
+            self.send_queue.push_reply(chat, line, None);
         }
     }
 
@@ -35,48 +43,73 @@ impl Core {
         GameLine::chat(chat, &line, filtered)
     }
 
-    // The echo of the reply never reaches Discord, so the core posts it there itself.
-    // A reply can repeat a member's words, so it passes the filtered words too.
+    // The echo of the reply never reaches Discord, so the core posts it there itself, when the
+    // send queue is done with the line. A reply can repeat a member's words, so it passes the
+    // filtered words too. The card of the answer goes with its last line.
     pub(super) fn reply_in_game(
         &mut self,
         chat: Chat,
         text: String,
         outside: bool,
-        now: Instant,
-    ) -> Vec<Action> {
+        card: Option<Action>,
+    ) {
         // The bridge channel shows the answer as the game got it, but a link stays a link there.
-        let shown = GameLine::chat(chat, &text, self.settings.filtered_words())
+        let text = GameLine::chat(chat, &text, self.settings.filtered_words())
             .text_after(chat.chat_prefix())
             .to_string();
         let line = self.answer_game_line(chat, &text, outside);
-        self.send_queue.push_reply(chat, line);
-        let Some(channel) = self.bridge_channel(chat) else {
-            return vec![];
-        };
-        let account = self
-            .bridge_account
-            .name()
-            .map(|name| name.plain().to_string())
-            .unwrap_or_default();
-        let lookup = self
-            .bridge_account
-            .uuid()
-            .map_or(Author::Unknown, Author::Found);
-        let line = RelayLine {
-            author: Box::new(LineAuthor {
-                name: account,
-                rank: None,
-                tag: None,
-                colors: NameColors {
-                    rank: NO_RANK_COLOR,
-                    plus: None,
-                    tag: None,
-                },
-                lookup,
-            }),
-            text: shown,
+        let post = AnswerPost {
+            chat,
+            text,
             outside,
+            card,
         };
-        self.post_line(channel, line, None, now)
+        self.send_queue.push_reply(chat, line, Some(post));
+    }
+
+    pub(super) fn answer_posts(&mut self, now: Instant) -> Vec<Action> {
+        let posts = self.send_queue.answer_posts();
+        (posts.into_iter())
+            .flat_map(|post| self.answer_post(post, now))
+            .collect()
+    }
+
+    fn answer_post(&mut self, post: AnswerPost, now: Instant) -> Vec<Action> {
+        let AnswerPost {
+            chat,
+            text,
+            outside,
+            card,
+        } = post;
+        let mut actions = Vec::new();
+        if let Some(channel) = self.bridge_channel(chat) {
+            let account = self
+                .bridge_account
+                .name()
+                .map(|name| name.plain().to_string())
+                .unwrap_or_default();
+            let lookup = self
+                .bridge_account
+                .uuid()
+                .map_or(Author::Unknown, Author::Found);
+            let line = RelayLine {
+                author: Box::new(LineAuthor {
+                    name: account,
+                    rank: None,
+                    tag: None,
+                    colors: NameColors {
+                        rank: NO_RANK_COLOR,
+                        plus: None,
+                        tag: None,
+                    },
+                    lookup,
+                }),
+                text,
+                outside,
+            };
+            actions.extend(self.post_line(channel, line, None, now));
+        }
+        actions.extend(card);
+        actions
     }
 }

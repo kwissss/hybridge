@@ -1,7 +1,6 @@
 use super::*;
 
-pub(super) const REPEATED: &str =
-    "-# Hypixel refused this message because it repeats the last one. Change it and send it again.";
+pub(super) const REPEATED: &str = "-# You cannot say the same message twice!";
 pub(super) const REFUSED: &str = "-# Hypixel refused this message, so the game didn't get it.";
 pub(super) const TOO_MANY_AT_ONCE: &str =
     "-# Too many messages at once, so the game didn't get this one. Send it again in a moment.";

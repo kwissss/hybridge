@@ -154,9 +154,10 @@ fn a_link_of_soopy_goes_into_the_game_encoded() {
     // captured 2026-12-23
     let body = r#"{"success":true,"msg":"[URL WAS HERE]","raw":"http://soopy.dev/img/49281736"}"#;
     let answered = core.handle(fetched(soopy("", command), body), now);
+    let answered = shown_over_time(&mut core, answered, now);
     let shown = "Soopy: http://soopy.dev/img/49281736";
     let post = line_card_to(GUILD_CHANNEL, said_card("TIDEWATERRRRRRRR", GRAY, &[shown]));
     assert!(answered.contains(&post), "{answered:?}");
-    let sent = sends_over_time(&mut core, answered, now);
+    let sent = sends(answered);
     assert_eq!(sent.last(), Some(&gc("Soopy: [link]")));
 }
