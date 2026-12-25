@@ -109,7 +109,7 @@ On the overview:
 
 ## Grey buttons on the member card
 
-The member card shows each of its buttons, with its emoji at the start of its label. A button that can't work for this officer and this member is grey, and one small line under the buttons says why. The line gives each reason once, in this order: the officer's roles, the member's rank, and the bridge account's guild permissions. A button gives only its first reason. A line that names a guild permission adds who can grant it, as a page does, and has a "Check again" button at its right.
+The member card shows each of its buttons, with its emoji at the start of its label. A button that can't work for this officer and this member is grey, and one small line under the buttons says why. The line gives each reason once, in this order: the officer's roles, that the member is the bridge account, the member's rank, and the bridge account's guild permissions. A button gives only its first reason. A line that names a guild permission adds who can grant it, as a page does, and has a "Check again" button at its right.
 
 ## Answers on the member card
 
