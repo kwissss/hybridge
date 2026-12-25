@@ -54,13 +54,13 @@ impl Core {
         card: Option<Action>,
     ) {
         // The bridge channel shows the answer as the game got it, but a link stays a link there.
-        let text = GameLine::chat(chat, &text, self.settings.filtered_words())
+        let shown = GameLine::chat(chat, &text, self.settings.filtered_words())
             .text_after(chat.chat_prefix())
             .to_string();
         let line = self.answer_game_line(chat, &text, outside);
         let post = AnswerPost {
             chat,
-            text,
+            text: shown,
             outside,
             card,
         };
