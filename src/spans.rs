@@ -320,6 +320,9 @@ fn fetch_fields(fetch: &Fetch) -> Fields {
         Fetch::SkyBlockVersion => ("skyblock_version", None),
         Fetch::Election => ("election", None),
         Fetch::Soopy { .. } => ("soopy", None),
+        Fetch::ItemNames => ("item_names", None),
+        Fetch::Bazaar => ("bazaar", None),
+        Fetch::LowestBins => ("lowest_bins", None),
     };
     let mut fields = vec![("hybridge.fetch", kind.into())];
     fields.extend(player.map(|uuid| ("hybridge.player.uuid", uuid.as_str().to_string())));

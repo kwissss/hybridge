@@ -10,7 +10,7 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help, !link, !unlink, !inactivity and !back.".into()
+            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help, !link, !unlink, !inactivity, !back, !bz and !ah.".into()
         )]
     );
 }
@@ -41,8 +41,8 @@ fn help_in_the_game_takes_two_lines_with_a_long_prefix_and_soopy_commands() {
     assert_eq!(
         help_lines(settings),
         [
-            "gc The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!mayor, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!dicestats, hb!dicetop, hb!status, hb!help, hb!link and hb!unlink.",
-            "gc More commands are hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
+            "gc The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!mayor, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!dicestats, hb!dicetop, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity and hb!back.",
+            "gc More commands are hb!bz and hb!ah. Soopy commands start with -, such as -nw."
         ]
     );
 }
@@ -53,7 +53,7 @@ fn help_in_the_game_takes_a_second_line_when_the_names_alone_do_not_fit() {
         help_lines(settings().with_command_prefix("help!".into())),
         [
             "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!online, help!nextrank, help!mayor, help!boop, help!8ball, help!coinflip, help!dice, help!pick, help!dicestats, help!dicetop, help!status, help!help, help!link and help!unlink.",
-            "gc More commands are help!inactivity and help!back."
+            "gc More commands are help!inactivity, help!back, help!bz and help!ah."
         ]
     );
 }
@@ -113,7 +113,7 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [gc(
-            "The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !mayor, !boop, !status, !help, !link, !unlink, !inactivity and !back."
+            "The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !mayor, !boop, !status, !help, !link, !unlink, !inactivity, !back, !bz and !ah."
         )]
     );
     let actions = core.handle(slash("help", 7, "t1"), now);
@@ -225,10 +225,13 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "8b",
             "8ball",
             "accept",
+            "ah",
             "back",
             "ban",
+            "bazaar",
             "boop",
             "bp",
+            "bz",
             "cata",
             "catacombs",
             "cf",
@@ -248,6 +251,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "invite",
             "join",
             "kick",
+            "lbin",
             "leave",
             "level",
             "link",

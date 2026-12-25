@@ -119,6 +119,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::Prefix, "commands"),
         (Key::GameCommands, "commands"),
         (Key::FunCommands, "commands"),
+        (Key::AuctionPrices, "commands"),
         (Key::SoopyCommands, "commands"),
         (Key::SoopyPrefix, "commands"),
         (Key::ChatLook, "chat_look"),

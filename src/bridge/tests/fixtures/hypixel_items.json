@@ -1,0 +1,152 @@
+{
+  "success": true,
+  "lastUpdated": 1797634028559,
+  "items": [
+    {
+      "material": "IRON_SWORD",
+      "name": "Cactus Knife Mk. II",
+      "category": "FARMING_TOOL",
+      "tier": "RARE",
+      "id": "CACTUS_KNIFE_2"
+    },
+    {
+      "material": "PAPER",
+      "name": "Perfect Ruby Gemstone",
+      "tier": "LEGENDARY",
+      "id": "PERFECT_RUBY_GEM"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "name": "God Potion",
+      "tier": "SPECIAL",
+      "id": "GOD_POTION_2"
+    },
+    {
+      "material": "PAPER",
+      "name": "Young Dragon Fragment",
+      "tier": "EPIC",
+      "npc_sell_price": 2500,
+      "id": "YOUNG_FRAGMENT"
+    },
+    {
+      "material": "DIAMOND_BLOCK",
+      "name": "Enchanted Diamond Block",
+      "tier": "RARE",
+      "npc_sell_price": 204800,
+      "id": "ENCHANTED_DIAMOND_BLOCK"
+    },
+    {
+      "material": "DIAMOND_SWORD",
+      "name": "Aspect of the End",
+      "category": "SWORD",
+      "tier": "RARE",
+      "npc_sell_price": 56000,
+      "id": "ASPECT_OF_THE_END"
+    },
+    {
+      "material": "LOG",
+      "name": "Spruce Log",
+      "npc_sell_price": 2,
+      "id": "LOG:1"
+    },
+    {
+      "material": "BOOK",
+      "name": "Fuming Potato Book",
+      "tier": "EPIC",
+      "id": "FUMING_POTATO_BOOK"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "name": "§bSolved Rubix Prism",
+      "tier": "EPIC",
+      "id": "SOLVED_PRISM"
+    },
+    {
+      "material": "DIRT",
+      "name": "Dirt",
+      "npc_sell_price": 1,
+      "id": "DIRT"
+    },
+    {
+      "material": "IRON_SWORD",
+      "name": "Hyperion",
+      "category": "SWORD",
+      "tier": "LEGENDARY",
+      "id": "HYPERION"
+    },
+    {
+      "material": "STICK",
+      "name": "Necron's Handle",
+      "tier": "LEGENDARY",
+      "id": "NECRON_HANDLE"
+    },
+    {
+      "material": "CARROT_STICK",
+      "name": "Enchanted Carrot on a Stick",
+      "tier": "UNCOMMON",
+      "npc_sell_price": 10300,
+      "id": "ENCHANTED_CARROT_ON_A_STICK"
+    },
+    {
+      "material": "CARROT_STICK",
+      "name": "Enchanted Carrot on a Stick",
+      "tier": "UNCOMMON",
+      "npc_sell_price": 10240,
+      "id": "ENCHANTED_CARROT_STICK"
+    },
+    {
+      "material": "COOKIE",
+      "name": "Booster Cookie",
+      "tier": "LEGENDARY",
+      "id": "BOOSTER_COOKIE"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "name": "Recombobulator 3000",
+      "tier": "LEGENDARY",
+      "id": "RECOMBOBULATOR_3000"
+    },
+    {
+      "material": "DIAMOND",
+      "name": "Enchanted Diamond",
+      "tier": "UNCOMMON",
+      "npc_sell_price": 1280,
+      "id": "ENCHANTED_DIAMOND"
+    },
+    {
+      "material": "CAKE",
+      "name": "New Year Cake",
+      "tier": "SPECIAL",
+      "npc_sell_price": 100,
+      "id": "NEW_YEAR_CAKE"
+    },
+    {
+      "material": "BOW",
+      "name": "Terminator",
+      "category": "BOW",
+      "tier": "LEGENDARY",
+      "id": "TERMINATOR"
+    },
+    {
+      "material": "GOLD_HOE",
+      "name": "§4Sin§5seeker Scythe",
+      "category": "SWORD",
+      "tier": "EPIC",
+      "id": "SINSEEKER_SCYTHE"
+    },
+    {
+      "material": "BOW",
+      "name": "Terminator",
+      "category": "BOW",
+      "tier": "LEGENDARY",
+      "id": "STARRED_TERMINATOR"
+    },
+    {
+      "material": "BOW",
+      "name": "Juju Shortbow",
+      "category": "BOW",
+      "tier": "EPIC",
+      "id": "JUJU_SHORTBOW"
+    }
+  ]
+}
