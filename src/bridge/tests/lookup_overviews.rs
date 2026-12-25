@@ -156,6 +156,26 @@ fn the_game_line_shortens_the_slayer_experience() {
     }
 }
 
+#[test]
+fn the_game_line_shortens_a_billion_to_1b() {
+    let cases = [
+        (999_949_999, "999.9M XP"),
+        (999_950_000, "1B XP"),
+        (1_249_999_999, "1.2B XP"),
+        (12_000_000_000_u64, "12B XP"),
+    ];
+    for (xp, expected) in cases {
+        let profiles = apple_with(|member| {
+            member["slayer"]["slayer_bosses"]["wolf"]["xp"] = xp.into();
+        });
+        let answer = game_answer("!slayer PolarBlunk", &profiles);
+        assert!(
+            answer.contains(&format!("({expected}), Enderman")),
+            "{xp}: {answer}"
+        );
+    }
+}
+
 // One message in the game holds 256 characters, with "gc " in front. The answer helper
 // fails when an answer takes more than one.
 #[test]

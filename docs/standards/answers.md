@@ -16,7 +16,7 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 2. Any other answer has no `: `, so Pridge cannot take it for a Discord message. For example: `12 of 40 online. List sent to Discord.`
    An answer from Soopy is the exception: `Soopy: Refraction's networth: $198,384,237,223 (#50)`. Pridge then shows it as a message from Soopy, so everyone sees where the answer comes from. The text after `Soopy: ` is Soopy's own, so the other rules do not cover it, except that it is one line. While Soopy does not answer, the line is Hybridge's own and follows the rules.
 3. One answer is one line. A sentence ends with a period. A line that ends with a version has none, so that the period does not read as a part of the version: `Hypixel connected, Discord connected, up 20s, version 0.1.4`.
-4. A number over 999 has a comma as the thousands separator: `12,345`. A very large value can use `K` or `M`, with at most one decimal: `1.2M`.
+4. A number over 999 has a comma as the thousands separator: `12,345`. A very large value can use `K`, `M`, or from a billion on `B`, with at most one decimal: `1.2M`.
 5. A duration uses short units: `3d 4h`, `5m`, `12s`. It shows at most two parts, the largest part that is not zero and the part after it, and it leaves out a part that is zero. So 1 hour and 7 seconds is `1h`.
 6. A count of a total is `12 of 40`, never `12/40`.
 7. Apart from the Pridge shapes of rule 1, the parts of an answer are joined with commas or a new sentence. An answer has no `|`, no `·`, and no emojis. The only marker symbol is `➩`, which Pridge needs for split messages.
