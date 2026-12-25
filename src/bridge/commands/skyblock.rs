@@ -254,7 +254,7 @@ fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     }
 }
 
-fn and_list(items: &[String]) -> String {
+pub(super) fn and_list(items: &[String]) -> String {
     match items.split_last() {
         Some((last, [])) => last.clone(),
         Some((last, others)) => format!("{} and {last}", others.join(", ")),

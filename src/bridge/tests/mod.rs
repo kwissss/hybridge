@@ -104,6 +104,7 @@ mod lost_replies;
 mod mark_art;
 mod mark_slots;
 mod marks;
+mod mayor;
 mod member_card;
 mod member_card_buttons;
 mod member_list;

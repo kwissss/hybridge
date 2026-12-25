@@ -196,6 +196,7 @@ use commands::Level;
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 pub use commands::fun::Random;
+use commands::mayor::Mayors;
 use commands::moderation::Moderation;
 use commands::next_rank::NextRanks;
 use commands::online::Asked;
@@ -335,6 +336,7 @@ pub struct Core {
     lookups: Lookups,
     lookup_commands: LookupCommands,
     next_ranks: NextRanks,
+    mayors: Mayors,
     soopy: Soopy,
     links: Links,
     auto_links: AutoLinks,
@@ -478,6 +480,7 @@ impl Core {
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),
             next_ranks: NextRanks::default(),
+            mayors: Mayors::default(),
             soopy: Soopy::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),

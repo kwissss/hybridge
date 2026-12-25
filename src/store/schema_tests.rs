@@ -142,6 +142,7 @@ fn the_stored_words_stay_as_released() {
             "online",
             "list",
             "nextrank",
+            "mayor",
             "boop",
             "8ball",
             "coinflip",
