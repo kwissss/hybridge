@@ -17,6 +17,7 @@ mod bans_page;
 mod blank_marks;
 mod bot_reach;
 mod bridge_account;
+mod cached;
 mod calendar;
 mod cards;
 mod chat_authors;

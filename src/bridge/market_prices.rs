@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::cached::{Cached, State};
 use super::commands::prices::price_answer;
 use super::fetch_queue::{Fetched, unavailable};
 use super::item_names;
@@ -12,8 +13,6 @@ use super::{Action, Core, Fetch, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(60);
 const NAMES_COUNT: Duration = Duration::from_secs(86_400);
-// After a failed read, the table is not asked for again in this time.
-const PAUSE: Duration = Duration::from_secs(60);
 // Far above every price in the game, so that the sums of an answer cannot overflow.
 const HIGHEST_PRICE: f64 = 1e15;
 
@@ -75,54 +74,6 @@ impl Entry {
     }
 }
 
-// A table as its last good read left it.
-struct Table<T> {
-    read: Option<(Instant, T)>,
-    failed_at: Option<Instant>,
-}
-
-impl<T> Default for Table<T> {
-    fn default() -> Self {
-        Self {
-            read: None,
-            failed_at: None,
-        }
-    }
-}
-
-enum State {
-    Ready,
-    Failed,
-    Missing,
-}
-
-impl<T> Table<T> {
-    fn state(&self, counts: Duration, now: Instant) -> State {
-        let within = |at: Instant, time| now.duration_since(at) < time;
-        if (self.read.as_ref()).is_some_and(|(at, _)| within(*at, counts)) {
-            State::Ready
-        } else if self.failed_at.is_some_and(|at| within(at, PAUSE)) {
-            State::Failed
-        } else {
-            State::Missing
-        }
-    }
-
-    fn store(&mut self, table: Option<T>, now: Instant) {
-        match table {
-            Some(table) => {
-                self.read = Some((now, table));
-                self.failed_at = None;
-            }
-            None => self.failed_at = Some(now),
-        }
-    }
-
-    fn table(&self) -> Option<&T> {
-        self.read.as_ref().map(|(_, table)| table)
-    }
-}
-
 // The names of Hypixel's list by ID, and each item of it in the order of the alphabet.
 struct Items {
     names: HashMap<String, String>,
@@ -140,9 +91,9 @@ struct Question {
 
 #[derive(Default)]
 pub(super) struct MarketPrices {
-    items: Table<Items>,
-    bazaar: Table<Rows>,
-    auctions: Table<Rows>,
+    items: Cached<Items>,
+    bazaar: Cached<Rows>,
+    auctions: Cached<Rows>,
     // The rows of both tables with their names. Of two that match a text equally well, the first
     // one counts: the one with more trade on the bazaar, and the one that comes first in the
     // alphabet on the auction house.
@@ -174,7 +125,7 @@ impl MarketPrices {
         if matches!(own, State::Failed) {
             return Ok(Found::Unavailable(unavailable(&market.fetch())));
         }
-        let Some(items) = self.items.table() else {
+        let Some(items) = self.items.value() else {
             return Ok(Found::Unavailable(unavailable(&Fetch::ItemNames)));
         };
         let in_items = |how| {
@@ -265,9 +216,9 @@ impl MarketPrices {
     }
 }
 
-fn named(rows: &Table<Rows>, items: &Table<Items>) -> Vec<(Entry, Price)> {
-    let names = items.table().map(|items| &items.names);
-    (rows.table().into_iter().flatten())
+fn named(rows: &Cached<Rows>, items: &Cached<Items>) -> Vec<(Entry, Price)> {
+    let names = items.value().map(|items| &items.names);
+    (rows.value().into_iter().flatten())
         .filter_map(|(id, price)| {
             let name = names.and_then(|names| names.get(id)).cloned();
             let name = name.or_else(|| item_names::from_id(id))?;
