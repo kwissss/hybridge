@@ -466,11 +466,13 @@ fn help_lists_the_soopy_commands_apart_while_they_are_on() {
     assert!(text.chars().count() <= 4000, "{}", text.chars().count());
 
     let (mut core, now) = settled_core_with((soopy_on(), linked_steve()));
-    let [Action::SendInGame(line)] = &sends(core.handle(steve_types("!help"), now))[..] else {
+    let actions = core.handle(steve_types("!help"), now);
+    let lines = echoed_parts(&mut core, actions, now);
+    let Some(Action::SendInGame(line)) = lines.last() else {
         panic!("no line");
     };
     assert!(
-        line.ends_with(" and !back. Soopy commands start with -, such as -nw."),
+        line.ends_with(" and !ah. Soopy commands start with -, such as -nw."),
         "{line}"
     );
 }

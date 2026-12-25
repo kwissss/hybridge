@@ -5,7 +5,7 @@ use super::*;
 
 // Gives these numbers in order. Each comes with the limit that the core must ask for, which is
 // what sets the chance.
-fn numbers(script: &[(u32, u32)]) -> Random {
+pub(super) fn numbers(script: &[(u32, u32)]) -> Random {
     let mut script: VecDeque<(u32, u32)> = script.iter().copied().collect();
     Box::new(move |below| {
         let (limit, number) = script.pop_front().expect("a number in the script");
@@ -25,6 +25,19 @@ pub(super) fn steve_types(text: &str) -> Event {
 // What Steve gets in the game, and Alice with the prefix and with the slash command. The answer
 // starts with their name.
 fn answers_everywhere(script: &[(u32, u32)], command: &str, title: &str, rest: &str, color: u32) {
+    // A hint on the card of a slash command names the slash command.
+    let shown = rest.replace(" !", " /");
+    answers_in_two_forms(script, command, title, [rest, &shown], color);
+}
+
+// The answer in the game and the one on the card.
+fn answers_in_two_forms(
+    script: &[(u32, u32)],
+    command: &str,
+    title: &str,
+    [rest, shown]: [&str; 2],
+    color: u32,
+) {
     let (mut core, now) = fun_core(settings(), script);
     let actions = core.handle(steve_types(&format!("!{command}")), now);
     assert_eq!(
@@ -47,8 +60,6 @@ fn answers_everywhere(script: &[(u32, u32)], command: &str, title: &str, rest: &
     let (mut core, now) = fun_core(settings(), script);
     let (name, argument) = command.split_once(' ').unwrap_or((command, ""));
     let actions = core.handle(slash_with(GUILD_CHANNEL, name, &[argument]), now);
-    // A hint on the card of a slash command names the slash command.
-    let shown = rest.replace(" !", " /");
     let card = answer(title, &format!("Alice{shown}"), color);
     assert_eq!(actions[0], reply("t1", card, false), "/{command}");
     assert_eq!(
@@ -123,8 +134,11 @@ fn each_roll_of_both_dice_has_its_chance_and_its_line() {
 #[test]
 fn an_unknown_kind_of_dice_gets_the_two_forms() {
     for command in ["dice low", "dice 20"] {
-        let hint = ", roll with !dice or !dice high.";
-        answers_everywhere(&[], command, "Dice", hint, RED);
+        let hints = [
+            ", roll with !dice or !dice high, or see !dice stats and !dice top.",
+            ", roll with /dice or /dice high, or see /dicestats and /dicetop.",
+        ];
+        answers_in_two_forms(&[], command, "Dice", hints, RED);
     }
 }
 

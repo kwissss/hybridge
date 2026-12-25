@@ -1,28 +1,112 @@
+use proptest::prelude::*;
+use proptest::test_runner::FileFailurePersistence;
+
 use super::*;
 
 #[test]
-fn help_in_the_game_lists_the_game_commands_in_one_line() {
-    let (mut core, now) = ready_core_with(knows_steve());
+fn help_in_the_game_lists_the_game_commands_in_two_lines() {
     assert_eq!(
-        sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
-        [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !8ball, !coinflip, !dice, !pick, !status, !help, !link, !unlink, !inactivity and !back.".into()
-        )]
+        help_lines(settings()),
+        [
+            "gc The commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help and !link.",
+            "gc More commands are !unlink, !inactivity, !back, !bz and !ah."
+        ]
+    );
+}
+
+// The lines that Steve gets for help in the game, one after the other.
+fn help_lines(settings: Settings) -> Vec<String> {
+    let typed = format!(
+        "Guild > [VIP] Steve [Member]: {}help",
+        settings.command_prefix()
+    );
+    let (mut core, now) = settled_core_with((settings, knows_steve()));
+    let actions = core.handle(line(&typed), now);
+    echoed_parts(&mut core, actions, now)
+        .into_iter()
+        .map(|action| match action {
+            Action::SendInGame(line) => line,
+            other => panic!("{other:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn help_in_the_game_takes_two_lines_with_a_long_prefix_and_soopy_commands() {
+    let settings = settings()
+        .with_command_prefix("hb!".into())
+        .with_soopy_commands(true);
+    assert_eq!(
+        help_lines(settings),
+        [
+            "gc The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!bestiary, hb!f1 to hb!f7, hb!m1 to hb!m7, hb!kuudra, hb!trophyfish, hb!essence, hb!purse, hb!online, hb!nextrank, hb!mayor, hb!boop, hb!8ball, hb!coinflip, hb!dice and hb!pick.",
+            "gc More commands are hb!dicestats, hb!dicetop, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity, hb!back, hb!bz and hb!ah. Soopy commands start with -, such as -nw."
+        ]
     );
 }
 
 #[test]
-fn help_in_the_game_fits_one_line_with_a_long_prefix_and_soopy_commands() {
-    let settings = settings()
-        .with_command_prefix("hb!".into())
-        .with_soopy_commands(true);
-    let (mut core, now) = ready_core_with((settings, knows_steve()));
+fn help_in_the_game_takes_a_second_line_when_the_names_alone_do_not_fit() {
     assert_eq!(
-        sends(core.handle(line("Guild > [VIP] Steve [Member]: hb!help"), now)),
-        [gc(
-            "The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
-        )]
+        help_lines(settings().with_command_prefix("help!".into())),
+        [
+            "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!bestiary, help!f1 to help!f7, help!m1 to help!m7, help!kuudra, help!trophyfish, help!essence, help!purse, help!online, help!nextrank, help!mayor, help!boop and help!8ball.",
+            "gc More commands are help!coinflip, help!dice, help!pick, help!dicestats, help!dicetop, help!status, help!help, help!link, help!unlink, help!inactivity, help!back, help!bz and help!ah."
+        ]
     );
+}
+
+// Each command that works in the game, with the first and the last floor of each kind.
+const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
+    essence purse online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
+    help link unlink inactivity back bz ah";
+
+fn prefix() -> impl Strategy<Value = String> {
+    "\\PC{1,5}".prop_filter_map("an allowed prefix", |text| {
+        match Key::Prefix.kind().parse(&text) {
+            Ok(SettingValue::Prefix(prefix)) => Some(prefix),
+            _ => None,
+        }
+    })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 64,
+        ..ProptestConfig::with_failure_persistence(
+            FileFailurePersistence::WithSource("proptest-regressions"),
+        )
+    })]
+
+    #[test]
+    fn each_line_of_help_fits_in_the_game_with_any_prefix(
+        prefix in prefix(),
+        soopy in prefix(),
+        soopy_commands: bool,
+    ) {
+        prop_assume!(prefix != soopy);
+        let lines = help_lines(
+            settings()
+                .with_command_prefix(prefix)
+                .with_soopy_commands(soopy_commands)
+                .with_soopy_prefix(soopy),
+        );
+        for line in &lines {
+            prop_assert!(line.len() <= 255, "{line}");
+            // The game gets a line that is too long cut, with this sign at its end.
+            prop_assert!(!line.ends_with('…'), "{line}");
+        }
+        let text = lines.join(" ");
+        for name in IN_THE_GAME.split_whitespace() {
+            let named = text
+                .split([' ', ',', '.'])
+                .filter(|word| word.ends_with(name))
+                .count();
+            // The name of link is also the end of unlink.
+            let expected = if name == "link" { 2 } else { 1 };
+            prop_assert_eq!(named, expected, "{}: {}", name, text);
+        }
+    }
 }
 
 #[test]
@@ -32,7 +116,7 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [gc(
-            "The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !status, !help, !link, !unlink, !inactivity and !back."
+            "The commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !online, !nextrank, !mayor, !boop, !status, !help, !link, !unlink, !inactivity, !back, !bz and !ah."
         )]
     );
     let actions = core.handle(slash("help", 7, "t1"), now);
@@ -73,14 +157,23 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/skills [player] [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
              `/catacombs [player] [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
              `/slayer [player] [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
+             `/bestiary [player]` (`!be`) · Show a player's bestiary milestone\n\
+             `/floor <floor> [player]` (`!f1 to !f7, !m1 to !m7`) · Show a player's runs of a dungeon floor\n\
+             `/kuudra [player]` · Show a player's Kuudra runs\n\
+             `/trophyfish [player]` (`!tf`) · Show a player's trophy fish\n\
+             `/essence [player]` · Show a player's essence\n\
+             `/purse [player]` (`!bank`) · Show the coins in a player's purse and bank\n\
              `/online [rank] [count]` · List the guild members who are online\n\
              `/list` · List every guild member by rank\n\
              `/nextrank [player]` · Show what a guild member needs for the next rank\n\
+             `/mayor` · Show SkyBlock's mayor and minister with their perks\n\
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
              `/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
              `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
-             `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice, just for show\n\
+             `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice\n\
              `/pick <options>` (`!choose`) · Let the bridge pick one of your options\n\
+             `/dicestats [player]` · Show the dice stats of a player\n\
+             `/dicetop` · Show who won the most with the dice\n\
              `/status` · Show if the bridge is connected to Hypixel and Discord\n\
              `/help` · List the commands\n"
         ),
@@ -141,10 +234,16 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "8b",
             "8ball",
             "accept",
+            "ah",
             "back",
             "ban",
+            "bank",
+            "bazaar",
+            "be",
+            "bestiary",
             "boop",
             "bp",
+            "bz",
             "cata",
             "catacombs",
             "cf",
@@ -153,7 +252,12 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "coinflip",
             "demote",
             "dice",
+            "dicestats",
+            "dicetop",
             "dungeons",
+            "essence",
+            "f1",
+            "floor",
             "forcelink",
             "guildinfo",
             "help",
@@ -162,6 +266,8 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "invite",
             "join",
             "kick",
+            "kuudra",
+            "lbin",
             "leave",
             "level",
             "link",
@@ -169,12 +275,14 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "log",
             "logout",
             "lvl",
+            "mayor",
             "member",
             "mute",
             "nextrank",
             "online",
             "pick",
             "promote",
+            "purse",
             "quest",
             "reconnect",
             "roll",
@@ -186,10 +294,82 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "slayers",
             "slow",
             "status",
+            "tf",
             "top",
+            "trophyfish",
             "unban",
             "unlink",
             "unmute",
         ]
     );
+}
+
+// Soopy's last commands give up their short names before a command loses its arguments.
+#[test]
+fn the_help_card_keeps_the_arguments_with_every_switch_on() {
+    let all_on = || settings().with_soopy_commands(true);
+    for (prefix, settings) in [
+        ("!", all_on()),
+        ("hb!", all_on().with_command_prefix("hb!".into())),
+    ] {
+        let (mut core, now) = ready_core_with(settings);
+        let actions = core.handle(slash("help", 7, "t1"), now);
+        let [
+            Action::Respond {
+                response: Response::PrivateCard(card),
+                ..
+            },
+        ] = actions.as_slice()
+        else {
+            panic!("{actions:?}");
+        };
+        // Discord allows 4000 characters of text in a card.
+        let length = card.sections.concat().chars().count();
+        assert!(length <= 4000, "{prefix}: {length}");
+        let text = card_text(card);
+        for shown in [
+            "`/kick <player> <reason>` · ",
+            "`/ah <item>` (",
+            "`/dicestats [player]` · ",
+            "`/floor <floor> [player]` (",
+            "\nnw",
+            "irlworth",
+        ] {
+            assert!(text.contains(shown), "{prefix}: {shown}: {text}");
+        }
+    }
+}
+
+// Discord shows the arguments of a slash command, so they go when the short names of
+// Soopy's commands do not make enough room.
+#[test]
+fn the_help_card_leaves_out_the_arguments_when_they_do_not_fit() {
+    let card = |settings: Settings| {
+        let (mut core, now) = ready_core_with(settings);
+        let actions = core.handle(slash("help", 7, "t1"), now);
+        let [
+            Action::Respond {
+                response: Response::PrivateCard(card),
+                ..
+            },
+        ] = actions.as_slice()
+        else {
+            panic!("{actions:?}");
+        };
+        // Discord allows 4000 characters of text in a card.
+        let length = card.sections.concat().chars().count();
+        assert!(length <= 4000, "{length}");
+        card_text(card).to_string()
+    };
+    let long = settings().with_command_prefix("help!".into());
+    let text = card(long.clone());
+    assert!(text.contains("`/kick <player> <reason>` · "), "{text}");
+    let soopy = long
+        .with_soopy_commands(true)
+        .with_soopy_prefix("$$$$$".into());
+    let text = card(soopy);
+    let floor = "`/floor` (`help!f1 to help!f7, help!m1 to help!m7`) · Show a player's runs";
+    assert!(text.contains(floor), "{text}");
+    assert!(text.contains("`/kick` · Kick a member"), "{text}");
+    assert!(text.contains("irlworth"), "{text}");
 }

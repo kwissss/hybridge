@@ -26,6 +26,8 @@ pub const NEXT_RANK: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 

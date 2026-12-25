@@ -270,7 +270,7 @@ pub struct HttpRequest {
 
 impl HttpRequest {
     // The template is the path without IDs and names, so the metric has few series.
-    pub fn start(host: &'static str, method: &'static str, template: String) -> Self {
+    pub fn start(host: &str, method: &'static str, template: String) -> Self {
         let span = info_span!(
             "request",
             otel.name = %format_args!("{method} {template}"),
@@ -286,7 +286,7 @@ impl HttpRequest {
         );
         let attributes = vec![
             KeyValue::new("http.request.method", method),
-            KeyValue::new("server.address", host),
+            KeyValue::new("server.address", host.to_owned()),
             KeyValue::new("url.template", template),
         ];
         Self {

@@ -179,7 +179,10 @@ impl Core {
             _ => None,
         };
         if fetched.fetch == Fetch::Election {
-            return self.election_read(json.as_ref().and_then(Election::read));
+            let election = json.as_ref().and_then(Election::read);
+            let mut actions = self.election_read(election.as_ref());
+            actions.extend(self.mayor_read(election, now));
+            return actions;
         }
         let Some(json) = json else {
             return vec![];

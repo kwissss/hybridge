@@ -104,6 +104,9 @@ settings! {
     FunCommands fun_commands with_fun_commands: Flag(bool) = true,
         "commands.fun", "fun commands", Commands, None,
         on_button("Fun commands", "The commands 8ball, coinflip, dice, and pick.");
+    AuctionPrices auction_prices with_auction_prices: Flag(bool) = true,
+        "commands.auction_prices", "auction prices", Commands, None,
+        on_button("Auction prices", "The command ah. Its prices come from lowestbins.");
     SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
         "soopy.enabled", "Soopy commands", Commands, None,
         on_button(
@@ -273,42 +276,7 @@ settings! {
         on_button("Season of Jerry", "").in_group(SKYBLOCK_EVENTS);
 }
 
-// The switch or the pick-one setting that a setting belongs to. The panel draws the setting right
-// under it, and the core reads the setting only while it applies.
-pub(super) struct Belongs {
-    pub(super) switch: Key,
-    // Whether the setting applies, which it shows in the panel.
-    applies: fn(&Settings, Key) -> bool,
-}
-
-impl Key {
-    // Nickname exceptions and the minimum level stay shown while their switch is off: nickname
-    // sync and auto-accept act as soon as they turn on, so admins set these first. The Soopy
-    // prefix does too, because the switch can't turn on while it is the command prefix.
-    pub(super) fn belongs(self) -> Option<Belongs> {
-        let (switch, applies): (Key, fn(&Settings, Key) -> bool) = match self {
-            Key::MinLevel => (Key::AutoAccept, |_, _| true),
-            Key::WelcomeTemplate => (Key::Welcome, |s, _| s.welcome()),
-            Key::NicknameExemptRoles => (Key::SyncNicknames, |_, _| true),
-            Key::SoopyPrefix => (Key::SoopyCommands, |_, _| true),
-            Key::CardHead
-            | Key::PlayerPost
-            | Key::ChatTime
-            | Key::ChatHypixelRank
-            | Key::ChatGuildRank
-            | Key::ChatColor => (Key::ChatLook, |s, key| s.chat_shape().shows(key)),
-            _ => return None,
-        };
-        Some(Belongs { switch, applies })
-    }
-}
-
 impl Settings {
-    pub(super) fn in_use(&self, key: Key) -> bool {
-        key.belongs()
-            .is_none_or(|belongs| (belongs.applies)(self, key))
-    }
-
     pub fn new(
         lookups: bool,
         wall_start: SystemTime,

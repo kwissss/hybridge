@@ -17,6 +17,7 @@ mod bans_page;
 mod blank_marks;
 mod bot_reach;
 mod bridge_account;
+mod cached;
 mod calendar;
 mod cards;
 mod chat_authors;
@@ -30,6 +31,7 @@ mod config_change;
 mod connection;
 mod deleted_messages;
 mod departures;
+mod dice;
 mod directory;
 mod directory_answers;
 mod disabled;
@@ -58,6 +60,8 @@ mod hypixel_news;
 mod in_game;
 mod inactivity;
 mod invites;
+mod item_names;
+mod item_search;
 mod join_cards;
 mod joining;
 mod joining_page;
@@ -78,6 +82,7 @@ mod login_notices;
 mod lookup_answers;
 mod lookups;
 mod lost_messages;
+mod market_prices;
 mod marks;
 mod member_answers;
 mod member_card;
@@ -128,6 +133,7 @@ mod runner;
 mod send_queue;
 mod server_moves;
 mod setting;
+mod setting_belongs;
 mod setting_choices;
 mod setting_controls;
 mod setting_fields;
@@ -196,6 +202,7 @@ use commands::Level;
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 pub use commands::fun::Random;
+use commands::mayor::Mayors;
 use commands::moderation::Moderation;
 use commands::next_rank::NextRanks;
 use commands::online::Asked;
@@ -205,6 +212,8 @@ pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
 use departures::Departures;
 pub use departures::{Departure, Kick};
+use dice::DiceStats;
+pub use dice::{Dice, DiceCount};
 pub use directory::PlayerName;
 use directory::{Directory, Player};
 use discord_access::DiscordAccess;
@@ -244,6 +253,8 @@ pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
 pub use lost_messages::{LostMessage, LostReason};
+use market_prices::MarketPrices;
+pub use market_prices::{BazaarRow, LowestBinRow, NameRow};
 use marks::Marks;
 pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
@@ -335,7 +346,9 @@ pub struct Core {
     lookups: Lookups,
     lookup_commands: LookupCommands,
     next_ranks: NextRanks,
+    mayors: Mayors,
     soopy: Soopy,
+    market_prices: MarketPrices,
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
@@ -353,6 +366,7 @@ pub struct Core {
     motd: Motd,
     last_seen: LastSeen,
     directory: Directory,
+    dice_stats: DiceStats,
     guild_data: GuildData,
     purge: purge::Purge,
     auto_ranks: AutoRanks,
@@ -423,6 +437,7 @@ impl Core {
             recommended_pressed,
             mark_art,
             head_art,
+            dice_stats,
             history,
         } = kept;
         Self {
@@ -445,6 +460,7 @@ impl Core {
             ),
             last_seen: LastSeen::new(last_seen, downtimes),
             directory: Directory::new(player_names),
+            dice_stats: DiceStats::new(dice_stats),
             ban_cards: BanCards::new(ban_cards, &bans),
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),
@@ -478,7 +494,9 @@ impl Core {
             lookups: Lookups::default(),
             lookup_commands: LookupCommands::default(),
             next_ranks: NextRanks::default(),
+            mayors: Mayors::default(),
             soopy: Soopy::default(),
+            market_prices: MarketPrices::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),

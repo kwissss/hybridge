@@ -1,13 +1,15 @@
 use super::tests::{Folder, member, save};
 use super::*;
+use crate::bridge::tests::STEVE;
 use crate::bridge::{
-    DailyLimit, KEYS, LimitUse, Recommended, RolePermissions, SettingValue, all_commands,
+    DailyLimit, Dice, DiceCount, KEYS, LimitUse, Recommended, RolePermissions, SettingValue,
+    all_commands,
 };
 
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 41] = [
+const SCHEMA: [&str; 42] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT",
@@ -15,6 +17,7 @@ const SCHEMA: [&str; 41] = [
     "CREATE TABLE been_in_guild (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT",
     "CREATE TABLE bridge_server (id INTEGER PRIMARY KEY CHECK (id = 1), server INTEGER NOT NULL) STRICT",
     "CREATE TABLE departures ( uuid TEXT NOT NULL, at INTEGER NOT NULL, kicked INTEGER NOT NULL, officer INTEGER, kicker TEXT, reason TEXT, place INTEGER NOT NULL ) STRICT",
+    "CREATE TABLE dice_stats ( uuid TEXT NOT NULL, dice TEXT NOT NULL, rolls INTEGER NOT NULL, sixes INTEGER NOT NULL, sevens INTEGER NOT NULL, dry INTEGER NOT NULL, longest_dry INTEGER NOT NULL, PRIMARY KEY (uuid, dice) ) STRICT",
     "CREATE TABLE downtimes (since INTEGER NOT NULL PRIMARY KEY, until INTEGER, clean_stop INTEGER NOT NULL) STRICT",
     "CREATE TABLE given_join_roles ( uuid TEXT NOT NULL, role INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (uuid, role) ) STRICT",
     "CREATE TABLE guild_data_read (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
@@ -131,6 +134,24 @@ fn the_stored_words_stay_as_released() {
             "api_key"
         ]
     );
+    let rolled = |dice| DiceCount {
+        uuid: STEVE,
+        dice,
+        rolls: 1,
+        sixes: 0,
+        sevens: 0,
+        dry: 1,
+        longest_dry: 1,
+    };
+    let changes = RowChanges {
+        written: Dice::ALL.map(rolled).to_vec(),
+        removed: vec![],
+    };
+    save(&store, Part::DiceStats(changes));
+    assert_eq!(
+        texts(&folder, "SELECT dice FROM dice_stats ORDER BY dice"),
+        ["high", "normal"]
+    );
     let commands: Vec<&str> = all_commands().map(|command| command.name).collect();
     assert_eq!(
         commands,
@@ -139,14 +160,23 @@ fn the_stored_words_stay_as_released() {
             "skills",
             "catacombs",
             "slayer",
+            "bestiary",
+            "floor",
+            "kuudra",
+            "trophyfish",
+            "essence",
+            "purse",
             "online",
             "list",
             "nextrank",
+            "mayor",
             "boop",
             "8ball",
             "coinflip",
             "dice",
             "pick",
+            "dicestats",
+            "dicetop",
             "status",
             "help",
             "reconnect",
@@ -175,6 +205,8 @@ fn the_stored_words_stay_as_released() {
             "back",
             "ban",
             "unban",
+            "bz",
+            "ah",
         ]
     );
     let keys: Vec<&str> = KEYS.iter().map(|key| key.name()).collect();
@@ -197,6 +229,7 @@ fn the_stored_words_stay_as_released() {
             "commands.prefix",
             "commands.in_game",
             "commands.fun",
+            "commands.auction_prices",
             "soopy.enabled",
             "soopy.prefix",
             "relay.filtered_words",

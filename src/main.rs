@@ -142,7 +142,7 @@ async fn main() -> ExitCode {
         .value
         .as_ref()
         .map(|key| key.expose().to_string());
-    let api = Api::new(api_key.clone());
+    let api = Api::new(api_key.clone()).with_lowest_bins(config.lowest_bins.value.clone());
     // One client holds one rate limiter, so calls to the same route wait for each other.
     let discord = Arc::new(twilight_http::Client::new(token.clone()));
     let application = Arc::new(Application::new(discord.clone()));

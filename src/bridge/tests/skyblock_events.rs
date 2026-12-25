@@ -9,11 +9,11 @@ const FISHING_FESTIVAL: u64 = 1_797_983_700;
 
 // captured: the election endpoint on 2026-12-22, with Paul as the mayor, Diana as the minister,
 // and no open election.
-const ELECTION: &str = include_str!("fixtures/hypixel_election.json");
+pub(super) const ELECTION: &str = include_str!("fixtures/hypixel_election.json");
 
 // captured: the election endpoint on 2026-02-17, with Jerry as the mayor, no minister, and an
 // open election.
-const OPEN_ELECTION: &str = include_str!("fixtures/hypixel_election_open.json");
+pub(super) const OPEN_ELECTION: &str = include_str!("fixtures/hypixel_election_open.json");
 
 // The capture with a perk renamed to Marina's festival perk, as the past elections name it.
 fn renamed(perk: &str, marker: &str) -> String {

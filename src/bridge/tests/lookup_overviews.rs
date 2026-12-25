@@ -5,7 +5,7 @@ use super::skyblock_lookups::{
 use super::*;
 
 // The facts on the card of a slash command about PolarBlunk, on Discord.
-fn card_facts(command: &str, profiles: &str) -> String {
+pub(super) fn card_facts(command: &str, profiles: &str) -> String {
     let (mut core, now) = ready_core();
     core.handle(slash_in(OTHER_CHANNEL, command, Some("PolarBlunk")), now);
     let name = Fetch::UuidOfName("polarblunk".into());
@@ -143,6 +143,26 @@ fn the_game_line_shortens_the_slayer_experience() {
         (999_949, "999.9K XP"),
         (999_950, "1M XP"),
         (1_050_000, "1.1M XP"),
+    ];
+    for (xp, expected) in cases {
+        let profiles = apple_with(|member| {
+            member["slayer"]["slayer_bosses"]["wolf"]["xp"] = xp.into();
+        });
+        let answer = game_answer("!slayer PolarBlunk", &profiles);
+        assert!(
+            answer.contains(&format!("({expected}), Enderman")),
+            "{xp}: {answer}"
+        );
+    }
+}
+
+#[test]
+fn the_game_line_shortens_a_billion_to_1b() {
+    let cases = [
+        (999_949_999, "999.9M XP"),
+        (999_950_000, "1B XP"),
+        (1_249_999_999, "1.2B XP"),
+        (12_000_000_000_u64, "12B XP"),
     ];
     for (xp, expected) in cases {
         let profiles = apple_with(|member| {

@@ -42,6 +42,8 @@ pub(super) struct Profile {
     pub name: String,
     // The member's object in Hypixel's profile, which each reader takes its fields from.
     pub member: Value,
+    // The bank that the profile's members share, or None while the profile hides it.
+    pub bank: Option<u64>,
     // The highest SkyBlock level among the player's active profiles, for each check of a level.
     // The selected profile can be a new or a Bingo one.
     pub best_level: u64,
@@ -71,7 +73,10 @@ impl Question {
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
-            | Fetch::Soopy { .. } => None,
+            | Fetch::Soopy { .. }
+            | Fetch::ItemNames
+            | Fetch::Bazaar
+            | Fetch::LowestBins => None,
         }
     }
 
@@ -252,7 +257,10 @@ impl Lookups {
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election
-            | Fetch::Soopy { .. } => (Duration::ZERO, false),
+            | Fetch::Soopy { .. }
+            | Fetch::ItemNames
+            | Fetch::Bazaar
+            | Fetch::LowestBins => (Duration::ZERO, false),
         };
         if usable {
             let cached = Cached {
@@ -309,6 +317,9 @@ fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     Profiles::Found(Profile {
         name: name.to_string(),
         member: member_of(profile),
+        bank: profile["banking"]["balance"]
+            .as_f64()
+            .map(|balance| balance as u64),
         best_level,
         best_member: member_of(best),
     })

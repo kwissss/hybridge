@@ -28,6 +28,8 @@ pub const SKILLS: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -48,6 +50,8 @@ pub const CATACOMBS: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -68,6 +72,8 @@ pub const SLAYER: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -254,7 +260,7 @@ fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     }
 }
 
-fn and_list(items: &[String]) -> String {
+pub(super) fn and_list(items: &[String]) -> String {
     match items.split_last() {
         Some((last, [])) => last.clone(),
         Some((last, others)) => format!("{} and {last}", others.join(", ")),
@@ -278,7 +284,7 @@ fn level_list(levels: &[(&str, usize)]) -> (String, Vec<(String, String)>) {
     (and_list(&listed), fields)
 }
 
-fn profile_card(profile: &MemberProfile, mut facts: Vec<(String, String)>) -> Card {
+pub(super) fn profile_card(profile: &MemberProfile, mut facts: Vec<(String, String)>) -> Card {
     facts.push(("Profile".into(), profile.profile.clone()));
     let title = format!("**{}**", OutsideText::from(&profile.player));
     Card::in_depth(GREEN, Some(profile.uuid), vec![title], Vec::new()).with_facts(facts)
@@ -389,13 +395,17 @@ pub fn levels_line(member: &serde_json::Value) -> String {
     parts.join(" · ")
 }
 
+pub(super) fn api_off(api: &str, profile: &MemberProfile) -> String {
+    format!(
+        "{} turned off the {api} API on {}. Turn it on in the SkyBlock Menu under Settings, API Settings, then try again.",
+        profile.player, profile.profile
+    )
+}
+
 pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
     let member = &profile.member;
     let Some(all) = skill_experience(member) else {
-        return Err(format!(
-            "{} turned off the Skills API on {}. Turn it on in the SkyBlock Menu under Settings, API Settings, then try again.",
-            profile.player, profile.profile
-        ));
+        return Err(api_off("Skills", profile));
     };
     if let Some(skill) = skill {
         let totals = skill_totals(member, skill);

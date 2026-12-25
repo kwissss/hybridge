@@ -53,7 +53,7 @@ impl Core {
     }
 
     // None after a failed read.
-    pub(super) fn election_read(&mut self, election: Option<Election>) -> Vec<Action> {
+    pub(super) fn election_read(&mut self, election: Option<&Election>) -> Vec<Action> {
         let fishing = self.news.skyblock_events.fishing_festival_day.take();
         let Some(election) = election else {
             return vec![];
@@ -68,7 +68,7 @@ impl Core {
         if self.settings.new_mayor()
             && is_later(&mut self.news.skyblock_events.mayor_year, election.year)
         {
-            actions.extend(self.new_mayor(&election));
+            actions.extend(self.new_mayor(election));
         }
         if self.settings.election_opens() {
             let year = election.open.as_ref().map_or(0, |open| open.year);
@@ -82,44 +82,26 @@ impl Core {
     }
 
     fn election_opened(&mut self, election: &OpenElection) -> Vec<Action> {
-        let mut section = "### Voting for the next mayor is open".to_string();
-        for candidate in &election.candidates {
-            section += &format!(
-                "\n**{}** · {}",
-                candidate.name,
-                OutsideText::from(perk_names(&candidate.perks).join(", "))
-            );
-        }
         let names: Vec<&str> = (election.candidates.iter())
             .map(|candidate| candidate.name.plain())
             .collect();
         let names = and_list(&names);
         let line = format!("Voting for the next mayor is open. The candidates are {names}.");
-        self.post_skyblock_event(section, line)
+        self.post_skyblock_event(voting_section(election), line)
     }
 
     fn new_mayor(&mut self, election: &Election) -> Vec<Action> {
         let mayor = &election.mayor;
-        let mut section = format!(
-            "### {} is the new mayor{}",
-            mayor.name,
-            perk_lines(&mayor.perks),
-        );
         let mut line = format!("{} is the new mayor", mayor.name.plain());
         if !mayor.perks.is_empty() {
             line += &format!(" with {}", and_list(&perk_names(&mayor.perks)));
         }
         line += ".";
         if let Some(minister) = &election.minister {
-            section += &format!(
-                "\n### {} is the minister{}",
-                minister.name,
-                perk_lines(&minister.perks),
-            );
             let perks = and_list(&perk_names(&minister.perks));
             line += &format!(" {} is the minister with {perks}.", minister.name.plain());
         }
-        self.post_skyblock_event(section, line)
+        self.post_skyblock_event(mayor_section(election, "the new mayor"), line)
     }
 
     fn festival_started(&mut self, festival: Festival, day: SkyBlockDay) -> Vec<Action> {
@@ -144,6 +126,31 @@ fn is_later(known: &mut Option<u64>, year: u64) -> bool {
     let before = *known;
     *known = before.max(Some(year));
     before.is_some_and(|before| before < year)
+}
+
+pub(super) fn mayor_section(election: &Election, title: &str) -> String {
+    let mayor = &election.mayor;
+    let mut section = format!("### {} is {title}{}", mayor.name, perk_lines(&mayor.perks));
+    if let Some(minister) = &election.minister {
+        section += &format!(
+            "\n### {} is the minister{}",
+            minister.name,
+            perk_lines(&minister.perks),
+        );
+    }
+    section
+}
+
+pub(super) fn voting_section(election: &OpenElection) -> String {
+    let mut section = "### Voting for the next mayor is open".to_string();
+    for candidate in &election.candidates {
+        section += &format!(
+            "\n**{}** · {}",
+            candidate.name,
+            OutsideText::from(perk_names(&candidate.perks).join(", "))
+        );
+    }
+    section
 }
 
 fn perk_names(perks: &[Perk]) -> Vec<&str> {

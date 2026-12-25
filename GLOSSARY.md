@@ -549,12 +549,32 @@ A command that answers with data from the Hypixel API, such as a player's SkyBlo
 _Avoid_: Stats command, API command
 
 **Fun command**:
-A command that answers with chance and changes nothing, such as `/coinflip` or `/dice`.
-_Avoid_: Game command, game of chance
+A command for a game of chance, such as `/coinflip` or `/dice`, with the dice stats that belong to it. It changes nothing in the guild or on Discord.
+_Avoid_: Game command
+
+**Dice profit**:
+The pretend coins that a player's rolls would win or lose in SkyBlock: the prizes minus the costs of the rolls, which can be below zero. An Archfiend Dye counts as a trophy of its own, not as coins.
+_Avoid_: Balance, score, winnings
+
+**Dice board**:
+The guild members with at least 10 dice rolls, in the order of their dice profit. Equal profits share a place.
+_Avoid_: Leaderboard, ranking
+
+**Dry streak**:
+The number of rolls in a row without a 6 or a 7, on one of the dice.
+_Avoid_: Losing streak, bad luck
 
 **Soopy command**:
 A SkyBlock command that soopy.dev, a service of someone else, answers. In the code, `Fetch::Soopy` carries it.
 _Avoid_: External command, Soopy lookup
+
+**Bazaar price**:
+What the best order on the bazaar gives for one item: the insta-buy price that a buyer pays at once, and the insta-sell price that a seller gets at once.
+_Avoid_: Average price, quick price
+
+**Lowest BIN**:
+The price of the cheapest "Buy It Now" auction of an item on the auction house.
+_Avoid_: LBIN (only `ah` has the short name `lbin`), cheapest auction
 
 **Profile**:
 One SkyBlock save of a player. A player can have several profiles, and a co-op profile has several members. The selected profile is the one that the player plays now.
@@ -575,3 +595,7 @@ _Avoid_: Player profile, stats
 **Skill average**:
 The mean level of the ten skills that SkyBlock counts. The cosmetic skills, Runecrafting and Social, do not count.
 _Avoid_: SA, average skill level
+
+**Bestiary milestone**:
+A player's progress over all families of mobs in the bestiary. Hypixel's profile shows only the last milestone whose reward the player claimed, so the one in the game can be higher.
+_Avoid_: Bestiary level, bestiary tier

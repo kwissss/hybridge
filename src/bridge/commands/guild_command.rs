@@ -215,6 +215,8 @@ pub(super) const fn officer(
         link_hint: false,
         always_in_game: false,
         grantable: false,
+        prefix_names: &[],
+        second_words: &[],
         switch: None,
     }
 }

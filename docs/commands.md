@@ -4,31 +4,38 @@ Each command is a slash command on Discord. A command without a `/` in the table
 
 Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
-| Command                                                                             | What it does                                                                                                                            |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `level [player]`                                                                    | shows a SkyBlock level                                                                                                                  |
-| `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels                                                                                               |
-| `online [rank] [count]`                                                             | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
-| `/list`                                                                             | lists every guild member by rank                                                                                                        |
-| `nextrank [player]`                                                                 | shows what a guild member needs for the next rank from automatic ranks                                                                  |
-| `boop <player>`                                                                     | boops a player on Hypixel                                                                                                               |
-| `8ball <question>`                                                                  | answers a question like a magic 8ball                                                                                                   |
-| `coinflip`                                                                          | flips a coin                                                                                                                            |
-| `dice [high]`                                                                       | rolls SkyBlock's Archfiend Dice, or the High Class one, just for show                                                                   |
-| `pick <options>`                                                                    | picks one of your options                                                                                                               |
-| `status`                                                                            | shows the connections, the uptime, and the version                                                                                      |
-| `help`                                                                              | lists the commands                                                                                                                      |
-| `/config [area]`                                                                    | opens the settings panel                                                                                                                |
-| `/reconnect`, `/logout`                                                             | starts a new Minecraft session, or logs the bridge account out, for admins                                                              |
-| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank`           | runs the guild command, for officers                                                                                                    |
-| `/accept <player>`                                                                  | accepts a join request, for officers                                                                                                    |
-| `/ban <player> <reason> [duration]`, `/unban <player>`                              | bans or unbans a player, for officers                                                                                                   |
-| `/join <guild>`, `/leave`                                                           | joins or leaves a guild, for admins                                                                                                     |
-| `/guildinfo`, `/quest`, `/top [period]`, `/member <player>`                         | shows guild information                                                                                                                 |
-| `/history`, `/log`, `/slow`                                                         | shows the guild history or the audit log, or turns slow chat on or off, for officers                                                    |
-| `/link [player]`, `/unlink`                                                         | links or unlinks your Minecraft account                                                                                                 |
-| `inactivity <duration> [reason]`, `back [player]`                                   | starts or ends an inactivity notice                                                                                                     |
-| `/forcelink <member> <player>`                                                      | links a member without proof, for admins                                                                                                |
+| Command                                                                                   | What it does                                                                                                                            |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `level [player]`                                                                          | shows a SkyBlock level                                                                                                                  |
+| `skills <player> [skill]`, `catacombs <player> [class]`, `slayer <player> [slayer]`       | shows skills, Catacombs, or slayer levels                                                                                               |
+| `bestiary [player]`                                                                       | shows the last bestiary milestone whose reward the player claimed                                                                       |
+| `f1 [player]` to `f7 [player]`, `m1 [player]` to `m7 [player]`, `/floor <floor> [player]` | shows the completions and the fastest times of a dungeon floor                                                                          |
+| `kuudra [player]`, `trophyfish [player]`, `essence [player]`                              | shows Kuudra runs, trophy fish, or essence                                                                                              |
+| `purse [player]`                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
+| `online [rank] [count]`                                                                   | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
+| `/list`                                                                                   | lists every guild member by rank                                                                                                        |
+| `nextrank [player]`                                                                       | shows what a guild member needs for the next rank from automatic ranks                                                                  |
+| `mayor`                                                                                   | shows SkyBlock's mayor and minister with their perks, and on Discord the candidates while voting is open                                |
+| `boop <player>`                                                                           | boops a player on Hypixel                                                                                                               |
+| `8ball <question>`                                                                        | answers a question like a magic 8ball                                                                                                   |
+| `coinflip`                                                                                | flips a coin                                                                                                                            |
+| `dice [high]`                                                                             | rolls SkyBlock's Archfiend Dice, or the High Class one                                                                                  |
+| `pick <options>`                                                                          | picks one of your options                                                                                                               |
+| `dicestats [player]`, `dicetop`                                                           | shows a player's dice stats, or the guild members who won the most coins with the dice                                                  |
+| `status`                                                                                  | shows the connections, the uptime, and the version                                                                                      |
+| `help`                                                                                    | lists the commands                                                                                                                      |
+| `/config [area]`                                                                          | opens the settings panel                                                                                                                |
+| `/reconnect`, `/logout`                                                                   | starts a new Minecraft session, or logs the bridge account out, for admins                                                              |
+| `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank`                 | runs the guild command, for officers                                                                                                    |
+| `/accept <player>`                                                                        | accepts a join request, for officers                                                                                                    |
+| `/ban <player> <reason> [duration]`, `/unban <player>`                                    | bans or unbans a player, for officers                                                                                                   |
+| `/join <guild>`, `/leave`                                                                 | joins or leaves a guild, for admins                                                                                                     |
+| `/guildinfo`, `/quest`, `/top [period]`, `/member <player>`                               | shows guild information                                                                                                                 |
+| `/history`, `/log`, `/slow`                                                               | shows the guild history or the audit log, or turns slow chat on or off, for officers                                                    |
+| `/link [player]`, `/unlink`                                                               | links or unlinks your Minecraft account                                                                                                 |
+| `inactivity <duration> [reason]`, `back [player]`                                         | starts or ends an inactivity notice                                                                                                     |
+| `bz <item>`, `ah <item>`                                                                  | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
+| `/forcelink <member> <player>`                                                            | links a member without proof, for admins                                                                                                |
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
@@ -40,11 +47,29 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 `inactivity 2 weeks exams` tells the officers that you're away. The purge skips a member with a notice, and also for 3 days after the notice runs out or the member ends it with `back`. When a notice runs out, the member gets a DM. After an officer removes a notice with `back <player>`, the purge can list the member at once.
 
+## Prices
+
+`bz` (or `bazaar`) answers with the price of an instant buy and of an instant sale, as the first orders on the bazaar give them. Hypixel's tax is not taken off a sale. `none` stands for a side without orders.
+
+`ah` (or `lbin`) answers with the lowest BIN, the cheapest "Buy It Now" auction of an item. The price is that of the cheapest one, so stars, reforges, and enchantments don't count.
+
+An item needs only the starts of the words of its name, in their order: `!bz e dia block` finds the Enchanted Diamond Block. A small typo, `VII` for `7`, and a few nicknames such as `hype` work too. The answer always shows the full name.
+
+A pet has its rarity in its name, such as `!ah legendary black cat pet`. When a pet and a skin match equally well, the answer is the pet. An item that Hypixel gives no name, such as a helmet skin, has the words of its ID as its name.
+
+The game shortens the prices, such as `13.3M`, and the cards on Discord show them in full. Prices can be a minute old, and those of the auction house also as old as the service's own table. Neither command needs a Hypixel API key.
+
+The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), an open source service of someone else at lb.tricked.dev, and not a part of Hybridge. Hybridge always asks it for the whole table, so it learns no player and no item. To run the service yourself, set its address with `HYBRIDGE__LOWEST_BINS__URL`.
+
+An admin turns off `ah` with the setting `commands.auction_prices`, on the Commands page of `/config`. Nothing goes to the service then.
+
 ## Fun commands
 
-`8ball`, `coinflip`, `dice`, and `pick` are for fun, and nobody wins or pays anything. `pick` takes two or more options with commas between them, such as `!pick Dungeons, Slayer`. Without a comma, each word is an option.
+`8ball`, `coinflip`, `dice`, and `pick` are for fun, and nobody wins or pays real coins. `pick` takes two or more options with commas between them, such as `!pick Dungeons, Slayer`. Without a comma, each word is an option.
 
-They are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`.
+Hybridge counts the rolls of `dice` for each Minecraft account and works out what they would win or lose in SkyBlock. `!dice stats [player]` or `/dicestats` shows this for one player, and `!dice top` or `/dicetop` shows the best guild members. A member needs 10 rolls for a place there. Rolls on Discord count only for members who linked their Minecraft account.
+
+The fun commands are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`.
 
 ## Soopy commands
 
