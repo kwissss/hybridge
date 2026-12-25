@@ -102,14 +102,19 @@ proptest! {
             prop_assert!(!line.ends_with('…'), "{line}");
         }
         let text = lines.join(" ");
+        // A Soopy prefix can be the name of a command, such as m1.
+        let text = text.split(" Soopy commands start with ").next().unwrap();
+        let (_, list) = text.split_once("The commands are ").unwrap();
+        // The game line drops some signs of the prefix.
+        let shown = list.split(' ').next().and_then(|word| word.strip_suffix("level,")).unwrap();
         for name in IN_THE_GAME.split_whitespace() {
-            let named = text
-                .split([' ', ',', '.'])
-                .filter(|word| word.ends_with(name))
+            // A prefix can hold a comma or a period, and un makes unlink from link.
+            let named = list
+                .split(' ')
+                .map(|word| word.strip_suffix([',', '.']).unwrap_or(word))
+                .filter(|word| word.strip_prefix(shown) == Some(name))
                 .count();
-            // The name of link is also the end of unlink.
-            let expected = if name == "link" { 2 } else { 1 };
-            prop_assert_eq!(named, expected, "{}: {}", name, text);
+            prop_assert_eq!(named, 1, "{}: {}", name, text);
         }
     }
 }
