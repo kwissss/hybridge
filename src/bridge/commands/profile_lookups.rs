@@ -7,6 +7,7 @@ use super::{
     Argument, CORRECTION_COOLDOWN, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
 };
 use crate::bridge::answer_style::{duration, shortened, thousands};
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::setting_fields::capitalized;
 use crate::bridge::{Action, Core};
@@ -256,8 +257,13 @@ pub fn essence_answer(profile: &MemberProfile) -> Answer {
     let counts: Vec<(String, String)> = (types.into_iter())
         .map(|(name, count)| (name, thousands(count)))
         .collect();
-    let line = format!("Essence for {player} ({name}) is {}.", listed(&counts));
-    Ok((line, profile_card(profile, counts)))
+    // Pridge shows a line with ": " as a Discord message.
+    let line =
+        format!("Essence for {player} ({name}) is {}.", listed(&counts)).replace(": ", " - ");
+    let facts = (counts.into_iter())
+        .map(|(name, count)| (OutsideText::from(name).to_string(), count))
+        .collect();
+    Ok((line, profile_card(profile, facts)))
 }
 
 pub fn purse_answer(profile: &MemberProfile) -> Answer {
