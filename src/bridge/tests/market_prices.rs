@@ -520,6 +520,19 @@ fn help_lists_ah_only_while_auction_prices_are_on() {
     }
 }
 
+// An operator can set the address of another service.
+#[test]
+fn the_commands_page_names_no_address_of_the_auction_prices() {
+    let (mut core, now) = ready_core();
+    super::panel::open(&mut core, now);
+    let page = core.handle(super::panel::panel_press("area:commands", &[], "b1"), now);
+    let text = super::panel::text(super::panel::panel_of(&page));
+    assert!(
+        text.contains("**Auction prices**\nThe command ah. Its prices come from lowestbins."),
+        "{text}"
+    );
+}
+
 #[test]
 fn the_prices_need_no_api_key() {
     let (answer, _) = game_answer_with(settings().with_lookups(false), "!ah hyperion", recorded);

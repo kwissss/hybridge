@@ -106,7 +106,7 @@ settings! {
         on_button("Fun commands", "The commands 8ball, coinflip, dice, and pick.");
     AuctionPrices auction_prices with_auction_prices: Flag(bool) = true,
         "commands.auction_prices", "auction prices", Commands, None,
-        on_button("Auction prices", "The command ah. Its prices come from lb.tricked.dev.");
+        on_button("Auction prices", "The command ah. Its prices come from lowestbins.");
     SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
         "soopy.enabled", "Soopy commands", Commands, None,
         on_button(
