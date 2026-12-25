@@ -53,8 +53,9 @@ sqlite() {
 
 player_uuid() {
 	local answer status
+	# set -e does not reach into the $() of the caller, and an answer cut off here still has status 200.
 	answer=$(curl --silent --show-error --max-time 10 --write-out '\n%{http_code}' \
-		"https://api.minecraftservices.com/minecraft/profile/lookup/name/$1")
+		"https://api.minecraftservices.com/minecraft/profile/lookup/name/$1") || exit
 	status=${answer##*$'\n'}
 	if [[ $status == 404 ]]; then
 		echo "Mojang knows no player $1" >&2
@@ -63,7 +64,7 @@ player_uuid() {
 		echo "Mojang answered with status $status, try again later" >&2
 		exit 1
 	fi
-	jq --raw-output '.id | if test("^[0-9a-f]{32}$") then . else error("not a UUID") end' \
+	jq --exit-status --raw-output '.id | if test("^[0-9a-f]{32}$") then . else error("not a UUID") end' \
 		<<<"${answer%$'\n'*}"
 }
 
