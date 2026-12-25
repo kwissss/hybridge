@@ -2,6 +2,7 @@ pub(super) mod approvals;
 pub(super) mod bans;
 pub(super) mod boop;
 pub(super) mod confirmations;
+mod dice_stats;
 pub(super) mod fun;
 pub(super) mod guild;
 mod guild_command;
@@ -271,6 +272,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(next_rank::COMMANDS)
         .chain(boop::COMMANDS)
         .chain(fun::COMMANDS)
+        .chain(dice_stats::COMMANDS)
         .chain(member::COMMANDS)
         .chain(guild::COMMANDS)
         .chain(queries::COMMANDS)
@@ -298,6 +300,18 @@ pub fn find(name: &str) -> Option<&'static Definition> {
             .chain(definition.aliases)
             .any(|known| known.eq_ignore_ascii_case(name))
     })
+}
+
+// The commands that the prefix also takes as two words, the name of another command and one more.
+const TWO_WORDS: [(&str, &str, &Definition); 2] = [
+    ("dice", "stats", &dice_stats::DICE_STATS),
+    ("dice", "top", &dice_stats::DICE_TOP),
+];
+
+pub fn second_word(first: &Definition, word: &str) -> Option<&'static Definition> {
+    (TWO_WORDS.iter())
+        .find(|(name, second, _)| first.name == *name && second.eq_ignore_ascii_case(word))
+        .map(|(.., definition)| *definition)
 }
 
 // The core answers these itself, so they also work with the prefix in the game.

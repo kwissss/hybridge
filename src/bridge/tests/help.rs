@@ -10,21 +10,7 @@ fn help_in_the_game_lists_the_game_commands_in_one_line() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !8ball, !coinflip, !dice, !pick, !status, !help, !link, !unlink, !inactivity and !back.".into()
-        )]
-    );
-}
-
-#[test]
-fn help_in_the_game_fits_one_line_with_a_long_prefix_and_soopy_commands() {
-    let settings = settings()
-        .with_command_prefix("hb!".into())
-        .with_soopy_commands(true);
-    let (mut core, now) = ready_core_with((settings, knows_steve()));
-    assert_eq!(
-        sends(core.handle(line("Guild > [VIP] Steve [Member]: hb!help"), now)),
-        [gc(
-            "The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
+            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help, !link, !unlink, !inactivity and !back.".into()
         )]
     );
 }
@@ -46,16 +32,28 @@ fn help_lines(settings: Settings) -> Vec<String> {
         .collect()
 }
 
+// With this prefix, the names alone still fit in one line.
 #[test]
-fn help_in_the_game_takes_a_second_line_when_the_names_do_not_fit() {
-    let long = || settings().with_command_prefix("help!".into());
-    let first = "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!online, help!nextrank, help!boop, help!8ball, help!coinflip, help!dice, help!pick, help!status, help!help, help!link, help!unlink, help!inactivity and help!back.";
-    assert_eq!(help_lines(long()), [first]);
+fn help_in_the_game_takes_two_lines_with_a_long_prefix_and_soopy_commands() {
+    let settings = settings()
+        .with_command_prefix("hb!".into())
+        .with_soopy_commands(true);
     assert_eq!(
-        help_lines(long().with_soopy_commands(true)),
+        help_lines(settings),
         [
-            "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!online, help!nextrank, help!boop, help!8ball, help!coinflip, help!dice, help!pick, help!status, help!help, help!link and help!unlink.",
-            "gc More commands are help!inactivity and help!back. Soopy commands start with -, such as -nw."
+            "gc The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!dicestats, hb!dicetop, hb!status, hb!help, hb!link and hb!unlink.",
+            "gc More commands are hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
+        ]
+    );
+}
+
+#[test]
+fn help_in_the_game_takes_a_second_line_when_the_names_alone_do_not_fit() {
+    assert_eq!(
+        help_lines(settings().with_command_prefix("help!".into())),
+        [
+            "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!online, help!nextrank, help!boop, help!8ball, help!coinflip, help!dice, help!pick, help!dicestats, help!dicetop, help!status, help!help, help!link and help!unlink.",
+            "gc More commands are help!inactivity and help!back."
         ]
     );
 }
@@ -162,8 +160,10 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
              `/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
              `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
-             `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice, just for show\n\
+             `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice\n\
              `/pick <options>` (`!choose`) · Let the bridge pick one of your options\n\
+             `/dicestats [player]` · Show the dice stats of a player\n\
+             `/dicetop` · Show who won the most with the dice\n\
              `/status` · Show if the bridge is connected to Hypixel and Discord\n\
              `/help` · List the commands\n"
         ),
@@ -236,6 +236,8 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "coinflip",
             "demote",
             "dice",
+            "dicestats",
+            "dicetop",
             "dungeons",
             "forcelink",
             "guildinfo",

@@ -30,6 +30,7 @@ mod config_change;
 mod connection;
 mod deleted_messages;
 mod departures;
+mod dice;
 mod directory;
 mod directory_answers;
 mod disabled;
@@ -205,6 +206,8 @@ pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
 use departures::Departures;
 pub use departures::{Departure, Kick};
+use dice::DiceStats;
+pub use dice::{Dice, DiceCount};
 pub use directory::PlayerName;
 use directory::{Directory, Player};
 use discord_access::DiscordAccess;
@@ -353,6 +356,7 @@ pub struct Core {
     motd: Motd,
     last_seen: LastSeen,
     directory: Directory,
+    dice_stats: DiceStats,
     guild_data: GuildData,
     purge: purge::Purge,
     auto_ranks: AutoRanks,
@@ -423,6 +427,7 @@ impl Core {
             recommended_pressed,
             mark_art,
             head_art,
+            dice_stats,
             history,
         } = kept;
         Self {
@@ -445,6 +450,7 @@ impl Core {
             ),
             last_seen: LastSeen::new(last_seen, downtimes),
             directory: Directory::new(player_names),
+            dice_stats: DiceStats::new(dice_stats),
             ban_cards: BanCards::new(ban_cards, &bans),
             bans: Bans::new(bans),
             waitlist: Waitlist::new(waitlist),

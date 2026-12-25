@@ -549,8 +549,16 @@ A command that answers with data from the Hypixel API, such as a player's SkyBlo
 _Avoid_: Stats command, API command
 
 **Fun command**:
-A command that answers with chance and changes nothing, such as `/coinflip` or `/dice`.
-_Avoid_: Game command, game of chance
+A command for a game of chance, such as `/coinflip` or `/dice`, with the dice stats that belong to it. It changes nothing in the guild or on Discord.
+_Avoid_: Game command
+
+**Dice profit**:
+The pretend coins that a player's rolls would win or lose in SkyBlock: the prizes minus the costs of the rolls, which can be below zero. An Archfiend Dye counts as a trophy of its own, not as coins.
+_Avoid_: Balance, score, winnings
+
+**Dry streak**:
+The number of rolls in a row without a 6 or a 7, on one of the dice.
+_Avoid_: Losing streak, bad luck
 
 **Soopy command**:
 A SkyBlock command that soopy.dev, a service of someone else, answers. In the code, `Fetch::Soopy` carries it.

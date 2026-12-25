@@ -10,7 +10,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, RowChanges, Seen};
+use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, RowChanges};
 use crate::instruments::Queue;
 use crate::telemetry::{self, Linked, Traced};
 
@@ -22,11 +22,13 @@ mod bans;
 mod been_in_guild;
 mod bridge_server;
 mod departures;
+mod dice_stats;
 mod downtimes;
 mod emoji_art;
 mod guild_experience;
 mod inactivity;
 mod join_dates;
+mod last_seen;
 mod left_server;
 mod limits;
 mod links;
@@ -189,6 +191,17 @@ const MIGRATIONS: &[&str] = &["
     CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT;
 ", "
     CREATE TABLE inactivity_graces (member INTEGER PRIMARY KEY, until INTEGER NOT NULL) STRICT;
+", "
+    CREATE TABLE dice_stats (
+        uuid TEXT NOT NULL,
+        dice TEXT NOT NULL,
+        rolls INTEGER NOT NULL,
+        sixes INTEGER NOT NULL,
+        sevens INTEGER NOT NULL,
+        dry INTEGER NOT NULL,
+        longest_dry INTEGER NOT NULL,
+        PRIMARY KEY (uuid, dice)
+    ) STRICT;
 "];
 
 #[derive(Clone)]
@@ -238,29 +251,6 @@ impl Store {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn last_seen(&self) -> Result<Vec<Seen>, ReadError> {
-        self.rows(
-            "the last seen times",
-            "SELECT uuid, at FROM last_seen ORDER BY uuid",
-            [],
-            |row| {
-                let at = time(row.get(1)?);
-                Ok(player_uuid(row.get(0)?).map(|uuid| Seen { uuid, at }))
-            },
-        )
-    }
-
-    fn save_last_seen(&self, changes: &RowChanges<Seen>) -> rusqlite::Result<()> {
-        self.save_rows(
-            "the last seen times",
-            "last_seen",
-            "INSERT INTO last_seen (uuid, at) VALUES (?1, ?2) \
-             ON CONFLICT (uuid) DO UPDATE SET at = excluded.at",
-            changes,
-            |seen| (seen.uuid, unix(seen.at)),
-        )
-    }
-
     // Mutes, waitlist offers, and invites count their time left from now.
     pub fn kept(&self, now: SystemTime) -> Result<Kept, ReadError> {
         Ok(Kept {
@@ -298,6 +288,7 @@ impl Store {
             recommended_pressed: self.recommended_pressed()?,
             mark_art: self.mark_art()?,
             head_art: self.head_art()?,
+            dice_stats: self.dice_stats()?,
             history: self.history(5)?,
         })
     }
@@ -339,6 +330,7 @@ impl Store {
             Part::RecommendedPressed(items) => self.save_recommended_pressed(items),
             Part::MarkArt(marks) => self.save_mark_art(marks),
             Part::HeadArt(heads) => self.save_head_art(heads),
+            Part::DiceStats(changes) => self.save_dice_stats(changes),
         }
     }
 

@@ -271,7 +271,7 @@ fn options() -> impl Strategy<Value = String> {
     prop::collection::vec(piece, 0..12).prop_map(|pieces| pieces.concat())
 }
 
-fn assert_safe(line: &str) {
+pub(super) fn assert_safe(line: &str) {
     assert!(line.starts_with("gc "), "{line}");
     assert!(line.len() <= 255, "{line}");
     let bad = [": ", "http://", "https://", "§"];

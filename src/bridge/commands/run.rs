@@ -84,10 +84,18 @@ impl Core {
     ) -> Option<(&'static commands::Definition, Vec<String>)> {
         let mut words =
             without_padding(text.strip_prefix(self.settings.command_prefix())?).split(' ');
-        let definition = commands::find(without_signs(words.next()?))
-            .filter(|d| works(d) && d.is_on(&self.settings))?;
+        let first = commands::find(without_signs(words.next()?))?;
+        let mut words = words.filter(|word| !word.is_empty()).peekable();
+        let second =
+            (words.peek()).and_then(|word| commands::second_word(first, without_signs(word)));
+        if second.is_some() {
+            words.next();
+        }
+        let definition = second.unwrap_or(first);
+        if !works(definition) || !definition.is_on(&self.settings) {
+            return None;
+        }
         // Only text arguments can be written in chat, and the first other kind ends them.
-        let mut words = words.filter(|word| !word.is_empty());
         let mut arguments = Vec::new();
         for argument in definition.arguments {
             let word = match argument.kind {

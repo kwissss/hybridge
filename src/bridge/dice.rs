@@ -1,0 +1,256 @@
+use std::collections::HashMap;
+
+use super::directory::Waiting;
+use super::member_list::Membership;
+use super::{Action, Core, Part, PlayerUuid, Requester, RowChanges};
+
+// One roll can be a large profit or a loss, so a place on the board needs more of them.
+pub(super) const ROLLS_FOR_A_PLACE: u32 = 10;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Dice {
+    Normal,
+    High,
+}
+
+// SkyBlock tries the 7 first, then the 6, and then the others with equal chances. The numbers are
+// from https://hypixelskyblock.minecraft.wiki/w/Archfiend_Dice and
+// https://hypixelskyblock.minecraft.wiki/w/High_Class_Archfiend_Dice, read on 2026-12-25.
+pub(super) struct Rules {
+    pub name: &'static str,
+    // The 7 and the 6 each come once in this many tries.
+    pub seven: u32,
+    pub six: u32,
+    // In coins. A 7 pays none.
+    pub cost: i64,
+    pub prize: i64,
+    // What a 1 to a 5 does.
+    pub health: [i32; 5],
+    // The line of a 6 or a 7 names a longer dry streak than this.
+    pub usual_dry: u32,
+}
+
+const ARCHFIEND: Rules = Rules {
+    name: "Archfiend Dice",
+    seven: 6_666,
+    six: 24,
+    cost: 666_666,
+    prize: 15_000_000,
+    health: [-120, -80, -40, 40, 80],
+    usual_dry: 24,
+};
+
+const HIGH_CLASS: Rules = Rules {
+    name: "High Class Archfiend Dice",
+    seven: 666,
+    six: 16,
+    cost: 6_666_666,
+    prize: 100_000_000,
+    health: [-300, -200, -100, 100, 200],
+    usual_dry: 16,
+};
+
+impl Dice {
+    pub const ALL: [Dice; 2] = [Dice::Normal, Dice::High];
+
+    // The word for the command and in the database.
+    pub fn name(self) -> &'static str {
+        match self {
+            Dice::Normal => "normal",
+            Dice::High => "high",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        (Self::ALL.into_iter()).find(|dice| dice.name().eq_ignore_ascii_case(name))
+    }
+
+    pub(super) fn rules(self) -> &'static Rules {
+        match self {
+            Dice::Normal => &ARCHFIEND,
+            Dice::High => &HIGH_CLASS,
+        }
+    }
+}
+
+// The rolls of one player on one of the dice.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DiceCount {
+    pub uuid: PlayerUuid,
+    pub dice: Dice,
+    pub rolls: u32,
+    pub sixes: u32,
+    pub sevens: u32,
+    // The dry streak that runs now, and the longest one, which can be the same.
+    pub dry: u32,
+    pub longest_dry: u32,
+}
+
+impl DiceCount {
+    fn add(&mut self, side: u32) {
+        self.rolls += 1;
+        match side {
+            6 => self.sixes += 1,
+            7 => self.sevens += 1,
+            _ => {
+                self.dry += 1;
+                self.longest_dry = self.longest_dry.max(self.dry);
+                return;
+            }
+        }
+        self.dry = 0;
+    }
+
+    pub(super) fn profit(&self) -> i64 {
+        let rules = self.dice.rules();
+        i64::from(self.sixes) * rules.prize - i64::from(self.rolls) * rules.cost
+    }
+
+    // The sixes that chance predicts for the rolls, rounded: rolls × (1 − 1/seven) × 1/six.
+    pub(super) fn expected_sixes_in_tenths(&self) -> u64 {
+        let rules = self.dice.rules();
+        let (seven, six) = (u64::from(rules.seven), u64::from(rules.six));
+        let tries = seven * six;
+        (u64::from(self.rolls) * (seven - 1) * 10 + tries / 2) / tries
+    }
+}
+
+// The counts of one player or of the guild, on both dice together.
+#[derive(Default)]
+pub(super) struct Totals {
+    pub rolls: u64,
+    pub sixes: u64,
+    pub sevens: u64,
+    pub profit: i64,
+}
+
+impl Totals {
+    pub fn of<'a>(counts: impl IntoIterator<Item = &'a DiceCount>) -> Self {
+        let mut totals = Self::default();
+        for count in counts {
+            totals.rolls += u64::from(count.rolls);
+            totals.sixes += u64::from(count.sixes);
+            totals.sevens += u64::from(count.sevens);
+            totals.profit += count.profit();
+        }
+        totals
+    }
+}
+
+pub(super) struct Placed {
+    pub uuid: PlayerUuid,
+    pub profit: i64,
+    // Equal profits share a place, and the next one counts them all.
+    pub place: usize,
+}
+
+#[derive(Default)]
+pub(super) struct DiceStats {
+    // One count for each of the dice that the player rolled.
+    counts: HashMap<PlayerUuid, Vec<DiceCount>>,
+    // A typed name goes through the player directory first.
+    pub finding: Waiting<Requester>,
+}
+
+impl DiceStats {
+    pub fn new(rows: Vec<DiceCount>) -> Self {
+        let mut stats = Self::default();
+        for row in rows {
+            stats.counts.entry(row.uuid).or_default().push(row);
+        }
+        stats
+    }
+
+    pub fn uuids(&self) -> impl Iterator<Item = PlayerUuid> {
+        self.counts.keys().copied()
+    }
+
+    pub fn of(&self, uuid: PlayerUuid) -> &[DiceCount] {
+        self.counts.get(&uuid).map_or(&[], Vec::as_slice)
+    }
+
+    // Players outside the guild count too.
+    pub fn guild(&self) -> Totals {
+        Totals::of(self.counts.values().flatten())
+    }
+
+    fn count_mut(&mut self, uuid: PlayerUuid, dice: Dice) -> &mut DiceCount {
+        let counts = self.counts.entry(uuid).or_default();
+        let at = (counts.iter().position(|count| count.dice == dice)).unwrap_or_else(|| {
+            counts.push(DiceCount {
+                uuid,
+                dice,
+                rolls: 0,
+                sixes: 0,
+                sevens: 0,
+                dry: 0,
+                longest_dry: 0,
+            });
+            counts.len() - 1
+        });
+        &mut counts[at]
+    }
+}
+
+// What a roll changed, apart from the counts.
+pub(super) struct Counted {
+    // The dry streak before the roll.
+    pub dry: u32,
+    pub takes_the_lead: bool,
+    pub save: Action,
+}
+
+impl Core {
+    pub(super) fn count_roll(&mut self, uuid: PlayerUuid, dice: Dice, side: u32) -> Counted {
+        let led = self.leads_dice_alone(uuid);
+        let count = self.dice_stats.count_mut(uuid, dice);
+        let dry = count.dry;
+        count.add(side);
+        let save = Action::Save(Part::DiceStats(RowChanges {
+            written: vec![count.clone()],
+            removed: vec![],
+        }));
+        Counted {
+            dry,
+            // A tenth roll can take the lead with a loss, above larger losses.
+            takes_the_lead: side == 6 && !led && self.leads_dice_alone(uuid),
+            save,
+        }
+    }
+
+    fn leads_dice_alone(&self, uuid: PlayerUuid) -> bool {
+        match self.dice_board().as_slice() {
+            [first] => first.uuid == uuid,
+            [first, second, ..] => first.uuid == uuid && second.place > 1,
+            [] => false,
+        }
+    }
+
+    // The players with a place, from the highest profit to the lowest, and by name in a place.
+    pub(super) fn dice_board(&self) -> Vec<Placed> {
+        let mut profits: Vec<(i64, PlayerUuid)> = (self.dice_stats.counts.iter())
+            .map(|(uuid, counts)| (Totals::of(counts), *uuid))
+            .filter(|(totals, uuid)| {
+                totals.rolls >= u64::from(ROLLS_FOR_A_PLACE)
+                    && self.membership(*uuid) != Membership::Outside
+            })
+            .map(|(totals, uuid)| (totals.profit, uuid))
+            .collect();
+        profits.sort_by_cached_key(|(profit, uuid)| {
+            (std::cmp::Reverse(*profit), self.shown_name(uuid).sort_key())
+        });
+        let mut board: Vec<Placed> = Vec::new();
+        for (index, (profit, uuid)) in profits.into_iter().enumerate() {
+            let place = match board.last() {
+                Some(above) if above.profit == profit => above.place,
+                _ => index + 1,
+            };
+            board.push(Placed {
+                uuid,
+                profit,
+                place,
+            });
+        }
+        board
+    }
+}

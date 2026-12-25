@@ -1,7 +1,9 @@
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{POLARBLUNK, STEVE, day, player_uuid, saved_days};
-use crate::bridge::{Departure, JoinDate, Kick, PlayerName, RowChanges, SkyBlockLevel};
+use crate::bridge::{
+    Departure, Dice, DiceCount, JoinDate, Kick, PlayerName, RowChanges, Seen, SkyBlockLevel,
+};
 
 #[test]
 fn last_seen_survives_a_restart() {
@@ -77,6 +79,45 @@ fn skyblock_levels_survive_a_restart_with_their_times() {
         [
             level(POLARBLUNK, 0, 1_700_000_100),
             level(STEVE, 121, 1_700_086_400)
+        ]
+    );
+}
+
+#[test]
+fn dice_stats_survive_a_restart_with_a_row_for_each_dice() {
+    let folder = Folder::new("dice-stats");
+    let store = Store::open(&folder.database()).unwrap();
+    let count = |uuid, dice, rolls, dry| DiceCount {
+        uuid,
+        dice,
+        rolls,
+        sixes: 2,
+        sevens: 1,
+        dry,
+        longest_dry: 30,
+    };
+    let changes = |written: Vec<DiceCount>| {
+        Part::DiceStats(RowChanges {
+            written,
+            removed: vec![],
+        })
+    };
+    let first = vec![
+        count(STEVE, Dice::Normal, 40, 5),
+        count(STEVE, Dice::High, 50, 6),
+        count(POLARBLUNK, Dice::Normal, 60, 7),
+    ];
+    save(&store, changes(first));
+    // A roll changes only one row.
+    save(&store, changes(vec![count(STEVE, Dice::Normal, 41, 0)]));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(
+        kept(&store).dice_stats,
+        [
+            count(POLARBLUNK, Dice::Normal, 60, 7),
+            count(STEVE, Dice::High, 50, 6),
+            count(STEVE, Dice::Normal, 41, 0),
         ]
     );
 }

@@ -5,7 +5,8 @@ use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::STEVE;
 use crate::bridge::{
-    Ban, BanCard, InactivityGrace, InactivityNotice, MessageRef, RankRule, SkyBlockLevel,
+    Ban, BanCard, Dice, DiceCount, InactivityGrace, InactivityNotice, MessageRef, RankRule,
+    SkyBlockLevel,
 };
 
 // A database as a release with the first entries of MIGRATIONS left it.
@@ -231,6 +232,49 @@ fn a_database_of_version_5_keeps_its_values_and_has_no_inactivity_graces() {
     save(&store, Part::InactivityGraces(vec![grace.clone()]));
     assert_eq!(kept(&store).inactivity_graces, [grace]);
     assert_eq!(backups(&folder), ["hybridge.db.v5.bak"]);
+}
+
+#[test]
+fn a_database_of_version_6_keeps_its_values_and_has_no_dice_stats() {
+    let folder = Folder::new("migrate-dice-stats");
+    let connection = database_at(&folder, 6);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO inactivity_graces (member, until) VALUES (9, 1702592000);
+             INSERT INTO rank_holds (uuid) VALUES ('{}');",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    assert_eq!(
+        state.inactivity_graces,
+        [InactivityGrace {
+            member: member(9),
+            until: UNIX_EPOCH + Duration::from_secs(1_702_592_000),
+        }]
+    );
+    assert_eq!(state.rank_holds, [STEVE]);
+    assert_eq!(state.dice_stats, []);
+    let count = DiceCount {
+        uuid: STEVE,
+        dice: Dice::High,
+        rolls: 12,
+        sixes: 1,
+        sevens: 0,
+        dry: 3,
+        longest_dry: 8,
+    };
+    let changes = RowChanges {
+        written: vec![count.clone()],
+        removed: vec![],
+    };
+    save(&store, Part::DiceStats(changes));
+    assert_eq!(kept(&store).dice_stats, [count]);
+    assert_eq!(backups(&folder), ["hybridge.db.v6.bak"]);
 }
 
 #[test]
