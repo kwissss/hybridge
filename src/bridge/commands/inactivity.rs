@@ -35,6 +35,7 @@ pub const INACTIVITY: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
     switch: None,
 };
 
@@ -52,6 +53,7 @@ pub const BACK: Definition = Definition {
     link_hint: false,
     always_in_game: false,
     grantable: false,
+    prefix_names: &[],
     switch: None,
 };
 

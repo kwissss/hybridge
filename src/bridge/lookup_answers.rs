@@ -3,11 +3,15 @@ use std::time::Instant;
 use serde_json::Value;
 
 use super::commands::level::{LEVEL, level_answer};
+use super::commands::profile_lookups::{
+    BESTIARY, ESSENCE, FLOOR, KUUDRA, PURSE, TROPHY_FISH, bestiary_answer, essence_answer,
+    floor_answer, kuudra_answer, purse_answer, trophy_fish_answer,
+};
 use super::commands::skyblock::{
     Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
     slayer_answer,
 };
-use super::commands::{self, Definition, Invocation};
+use super::commands::{self, Definition, Invocation, Kind};
 use super::directory::{Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
 use super::lookups::{Asking, Profile, Question};
@@ -21,6 +25,8 @@ pub struct MemberProfile {
     pub profile: String,
     // The member's object in Hypixel's profile, which each lookup reads its fields from.
     pub member: Value,
+    // The bank that the profile's members share, or None while the profile hides it.
+    pub bank: Option<u64>,
 }
 
 #[derive(Default)]
@@ -58,6 +64,13 @@ pub enum Lookup {
     Catacombs(Option<&'static str>),
     // One slayer, or the levels of all.
     Slayer(Option<&'static Slayer>),
+    Bestiary,
+    // A dungeon floor, such as F7 or M7.
+    Floor(String),
+    Kuudra,
+    TrophyFish,
+    Essence,
+    Purse,
 }
 
 impl Lookup {
@@ -67,6 +80,12 @@ impl Lookup {
             Lookup::Skills(_) => &SKILLS,
             Lookup::Catacombs(_) => &CATACOMBS,
             Lookup::Slayer(_) => &SLAYER,
+            Lookup::Bestiary => &BESTIARY,
+            Lookup::Floor(_) => &FLOOR,
+            Lookup::Kuudra => &KUUDRA,
+            Lookup::TrophyFish => &TROPHY_FISH,
+            Lookup::Essence => &ESSENCE,
+            Lookup::Purse => &PURSE,
         }
     }
 
@@ -76,6 +95,12 @@ impl Lookup {
             Lookup::Skills(skill) => skills_answer(profile, *skill),
             Lookup::Catacombs(class) => catacombs_answer(profile, *class),
             Lookup::Slayer(slayer) => slayer_answer(profile, *slayer),
+            Lookup::Bestiary => bestiary_answer(profile),
+            Lookup::Floor(floor) => floor_answer(profile, floor),
+            Lookup::Kuudra => kuudra_answer(profile),
+            Lookup::TrophyFish => trophy_fish_answer(profile),
+            Lookup::Essence => essence_answer(profile),
+            Lookup::Purse => purse_answer(profile),
         }
     }
 }
@@ -103,8 +128,13 @@ impl Core {
                 })
                 // The slash form works in every channel, and the prefix only in the bridge channels.
                 .ok_or_else(|| {
+                    // The menu of /floor stands before the player.
+                    let before = match definition.arguments.first().map(|first| first.kind) {
+                        Some(Kind::Choice(values)) => format!(" {}", values[0]),
+                        _ => String::new(),
+                    };
                     format!(
-                        "Name a player, for example /{} PolarBlunk, or link your Minecraft account with /link.",
+                        "Name a player, for example /{}{before} PolarBlunk, or link your Minecraft account with /link.",
                         definition.name
                     )
                 }),
@@ -194,6 +224,7 @@ impl Core {
                 uuid,
                 profile: found.name.clone(),
                 member: found.member.clone(),
+                bank: found.bank,
             });
             actions.extend(self.lookup_answer(requester, lookup, profile, now));
         }

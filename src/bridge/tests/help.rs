@@ -5,13 +5,13 @@ use super::*;
 use crate::bridge::commands::works_in_game;
 
 #[test]
-fn help_in_the_game_lists_the_game_commands_in_one_line() {
-    let (mut core, now) = ready_core_with(knows_steve());
+fn help_in_the_game_lists_the_game_commands_in_two_lines() {
     assert_eq!(
-        sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
-        [Action::SendInGame(
-            "gc The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help, !link, !unlink, !inactivity and !back.".into()
-        )]
+        help_lines(settings()),
+        [
+            "gc The commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help and !link.",
+            "gc More commands are !unlink, !inactivity and !back."
+        ]
     );
 }
 
@@ -32,7 +32,6 @@ fn help_lines(settings: Settings) -> Vec<String> {
         .collect()
 }
 
-// With this prefix, the names alone still fit in one line.
 #[test]
 fn help_in_the_game_takes_two_lines_with_a_long_prefix_and_soopy_commands() {
     let settings = settings()
@@ -41,8 +40,8 @@ fn help_in_the_game_takes_two_lines_with_a_long_prefix_and_soopy_commands() {
     assert_eq!(
         help_lines(settings),
         [
-            "gc The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!online, hb!nextrank, hb!mayor, hb!boop, hb!8ball, hb!coinflip, hb!dice, hb!pick, hb!dicestats, hb!dicetop, hb!status, hb!help, hb!link and hb!unlink.",
-            "gc More commands are hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
+            "gc The commands are hb!level, hb!skills, hb!catacombs, hb!slayer, hb!bestiary, hb!f1 to hb!f7, hb!m1 to hb!m7, hb!kuudra, hb!trophyfish, hb!essence, hb!purse, hb!online, hb!nextrank, hb!mayor, hb!boop, hb!8ball, hb!coinflip, hb!dice and hb!pick.",
+            "gc More commands are hb!dicestats, hb!dicetop, hb!status, hb!help, hb!link, hb!unlink, hb!inactivity and hb!back. Soopy commands start with -, such as -nw."
         ]
     );
 }
@@ -52,8 +51,8 @@ fn help_in_the_game_takes_a_second_line_when_the_names_alone_do_not_fit() {
     assert_eq!(
         help_lines(settings().with_command_prefix("help!".into())),
         [
-            "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!online, help!nextrank, help!mayor, help!boop, help!8ball, help!coinflip, help!dice, help!pick, help!dicestats, help!dicetop, help!status, help!help, help!link and help!unlink.",
-            "gc More commands are help!inactivity and help!back."
+            "gc The commands are help!level, help!skills, help!catacombs, help!slayer, help!bestiary, help!f1 to help!f7, help!m1 to help!m7, help!kuudra, help!trophyfish, help!essence, help!purse, help!online, help!nextrank, help!mayor, help!boop and help!8ball.",
+            "gc More commands are help!coinflip, help!dice, help!pick, help!dicestats, help!dicetop, help!status, help!help, help!link, help!unlink, help!inactivity and help!back."
         ]
     );
 }
@@ -94,14 +93,17 @@ proptest! {
             prop_assert!(!line.ends_with('…'), "{line}");
         }
         let text = lines.join(" ");
-        for command in all_commands().filter(|command| works_in_game(command)) {
+        let names = all_commands()
+            .filter(|command| works_in_game(command) && command.name != "floor")
+            .map(|command| command.name);
+        for name in names.chain(["f1", "f7", "m1", "m7"]) {
             let named = text
                 .split([' ', ',', '.'])
-                .filter(|word| word.ends_with(command.name))
+                .filter(|word| word.ends_with(name))
                 .count();
             // The name of link is also the end of unlink.
-            let expected = if command.name == "link" { 2 } else { 1 };
-            prop_assert_eq!(named, expected, "{}: {}", command.name, text);
+            let expected = if name == "link" { 2 } else { 1 };
+            prop_assert_eq!(named, expected, "{}: {}", name, text);
         }
     }
 }
@@ -113,7 +115,7 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !help"), now)),
         [gc(
-            "The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !mayor, !boop, !status, !help, !link, !unlink, !inactivity and !back."
+            "The commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !online, !nextrank, !mayor, !boop, !status, !help, !link, !unlink, !inactivity and !back."
         )]
     );
     let actions = core.handle(slash("help", 7, "t1"), now);
@@ -154,6 +156,12 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/skills [player] [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
              `/catacombs [player] [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
              `/slayer [player] [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
+             `/bestiary [player]` (`!be`) · Show a player's bestiary milestone\n\
+             `/floor <floor> [player]` (`!f1 to !f7, !m1 to !m7`) · Show a player's runs of a dungeon floor\n\
+             `/kuudra [player]` · Show a player's Kuudra runs\n\
+             `/trophyfish [player]` (`!tf`) · Show a player's trophy fish\n\
+             `/essence [player]` · Show a player's essence\n\
+             `/purse [player]` (`!bank`) · Show the coins in a player's purse and bank\n\
              `/online [rank] [count]` · List the guild members who are online\n\
              `/list` · List every guild member by rank\n\
              `/nextrank [player]` · Show what a guild member needs for the next rank\n\
@@ -227,6 +235,9 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "accept",
             "back",
             "ban",
+            "bank",
+            "be",
+            "bestiary",
             "boop",
             "bp",
             "cata",
@@ -240,6 +251,9 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "dicestats",
             "dicetop",
             "dungeons",
+            "essence",
+            "f1",
+            "floor",
             "forcelink",
             "guildinfo",
             "help",
@@ -248,6 +262,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "invite",
             "join",
             "kick",
+            "kuudra",
             "leave",
             "level",
             "link",
@@ -262,6 +277,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "online",
             "pick",
             "promote",
+            "purse",
             "quest",
             "reconnect",
             "roll",
@@ -273,7 +289,9 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "slayers",
             "slow",
             "status",
+            "tf",
             "top",
+            "trophyfish",
             "unban",
             "unlink",
             "unmute",

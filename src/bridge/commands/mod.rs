@@ -15,6 +15,7 @@ pub(super) mod member;
 pub(super) mod moderation;
 pub(super) mod next_rank;
 pub(super) mod online;
+pub(super) mod profile_lookups;
 pub(super) mod queries;
 pub(super) mod raw;
 pub(super) mod replies;
@@ -177,6 +178,10 @@ pub struct Definition {
     pub always_in_game: bool,
     // An admin command that the Permissions page can turn on for any role.
     pub grantable: bool,
+    // The names that the prefix takes in place of the command's own name, which is then only chat.
+    // The name is also the first argument, so !f7 runs /floor F7. Help shows each group by its
+    // first and last name.
+    pub prefix_names: &'static [&'static [&'static str]],
     // The switch that turns the command on. While it is off, the command with the prefix is only
     // chat, its slash command says so, and help leaves it out.
     pub switch: Option<Switch>,
@@ -268,6 +273,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
     level::COMMANDS
         .iter()
         .chain(skyblock::COMMANDS)
+        .chain(profile_lookups::COMMANDS)
         .chain(online::COMMANDS)
         .chain(list::COMMANDS)
         .chain(next_rank::COMMANDS)
@@ -301,6 +307,20 @@ pub fn find(name: &str) -> Option<&'static Definition> {
         std::iter::once(&definition.name)
             .chain(definition.aliases)
             .any(|known| known.eq_ignore_ascii_case(name))
+    })
+}
+
+// The command that a name with the prefix runs, and the first argument if the name is one.
+pub fn typed(name: &str) -> Option<(&'static Definition, Option<&'static str>)> {
+    let argument = all().find_map(|definition| {
+        (definition.prefix_names.iter().copied().flatten())
+            .find(|known| known.eq_ignore_ascii_case(name))
+            .map(|known| (definition, Some(*known)))
+    });
+    argument.or_else(|| {
+        find(name)
+            .filter(|definition| definition.prefix_names.is_empty())
+            .map(|definition| (definition, None))
     })
 }
 

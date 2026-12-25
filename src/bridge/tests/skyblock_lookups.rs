@@ -5,7 +5,8 @@ use super::*;
 // profile keeps only Cucumber, which has no dungeon or slayer data. The
 // expected levels come from the tables of Hypixel's /v2/resources/skyblock/skills
 // (version 0.28.0.12) and of the SkyBlock wiki for Catacombs and slayers. The secrets of
-// the Apple profile were recorded on 2026-12-25.
+// the Apple profile were recorded on 2026-12-25. Its floors, bestiary, Kuudra runs, trophy
+// fish, essence, and coins come from the profile of another player, recorded on that day.
 pub(super) const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
 pub(super) const HYPIXEL_MEMBER_PROFILES: &str =
     include_str!("fixtures/hypixel_member_profiles.json");
@@ -20,7 +21,7 @@ const PRIDGE_MAX_LEVEL: &str =
     r"^(.+) level for (.+) \((.+)\): (.+) \| Total XP: (.+) \| Overflow XP: (.+)$";
 const PRIDGE_SLAYER: &str = r"^(.+) slayer data for (.+) \((.+)\): Total XP: (.+) \| Tier kills: \((.+) \| (.+) \| (.+) \| (.+) \| (.+)\)$";
 
-fn matches(pattern: &str, answer: &str) -> bool {
+pub(super) fn matches(pattern: &str, answer: &str) -> bool {
     regex::Regex::new(pattern).unwrap().is_match(answer)
 }
 

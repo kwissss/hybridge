@@ -11,7 +11,7 @@ fn commands() -> Vec<(&'static str, Action)> {
         (
             "!help",
             gc(
-                "The commands are !level, !skills, !catacombs, !slayer, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help, !link, !unlink, !inactivity and !back.",
+                "The commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help and !link.",
             ),
         ),
         (
