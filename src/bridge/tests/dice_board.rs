@@ -18,9 +18,9 @@ fn top(members: &[&str], rows: Vec<DiceCount>) -> (String, Card) {
     (game, top_card(&mut core, now))
 }
 
-// Bob has only 9 rolls, and Dave is outside the guild. Both count in the totals.
+// Bob has only 9 rolls, so he counts only in the totals. Dave is outside the guild.
 #[test]
-fn dice_top_ranks_the_members_with_ten_rolls_by_profit() {
+fn dice_top_ranks_the_players_with_ten_rolls_by_profit() {
     use Dice::{High, Normal};
     let rows = vec![
         count("Steve", Normal, 10, 0),
@@ -37,18 +37,19 @@ fn dice_top_ranks_the_members_with_ten_rolls_by_profit() {
     let (game, card) = top(&MEMBERS, rows);
     assert_eq!(
         game,
-        "The dice board starts with Alex up 128.3M coins, _Eve_ down 6.7M coins and Steve down 6.7M coins. The guild is up 364M coins."
+        "The dice board starts with Dave up 286.7M coins, Alex up 128.3M coins and _Eve_ down 6.7M coins. Everyone together is up 364M coins."
     );
     assert_eq!(
         card.sections,
         [
             "**Dice top**\n\
-             #1 Alex · up 128.3M coins\n\
-             #2 \\_Eve\\_ · down 6.7M coins\n\
-             #2 Steve · down 6.7M coins\n\
-             #4 Carl · down 166.7M coins",
+             #1 Dave · up 286.7M coins\n\
+             #2 Alex · up 128.3M coins\n\
+             #3 \\_Eve\\_ · down 6.7M coins\n\
+             #3 Steve · down 6.7M coins\n\
+             #5 Carl · down 166.7M coins",
             "**Biggest donor to the Archfiend** · Carl, down 166.7M coins\n\
-             **The whole guild** · up 364M coins after 129 rolls, with 33 sixes and 2 dyes",
+             **Everyone together** · up 364M coins after 129 rolls, with 33 sixes and 2 dyes",
         ]
     );
 }
@@ -110,31 +111,18 @@ fn dice_top_invites_members_while_nobody_has_ten_rolls() {
 }
 
 #[test]
-fn a_player_who_leaves_is_off_the_board_until_the_rejoin_and_counts_in_the_totals() {
+fn a_player_who_leaves_keeps_their_place() {
     let rows = vec![
         count("Steve", Dice::Normal, 10, 0),
         count("Alex", Dice::Normal, 10, 2),
     ];
     let (mut core, now) = dice_core(&MEMBERS, dice_kept(&MEMBERS, rows), &[]);
-    let both = "**Dice top**\n#1 Alex · up 23.3M coins\n#2 Steve · down 6.7M coins";
-    let totals = "**The whole guild** · up 16.7M coins after 20 rolls, with 2 sixes and no dyes";
-    let steps = [
-        (None, both),
-        (
-            Some("[MVP+] Alex left the guild!"),
-            "**Dice top**\n#1 Steve · down 6.7M coins",
-        ),
-        (Some("[MVP+] Alex joined the guild!"), both),
-    ];
-    for (step, (notification, board)) in (0..).zip(steps) {
-        let at = now + Duration::from_secs(20 * step);
-        if let Some(text) = notification {
-            core.handle(line(text), at);
-        }
-        let card = top_card(&mut core, at);
-        assert_eq!(card.sections[0], board, "{notification:?}");
-        assert!(card.sections[1].ends_with(totals), "{card:?}");
-    }
+    core.handle(line("[MVP+] Alex left the guild!"), now);
+    let card = top_card(&mut core, now);
+    assert_eq!(
+        card.sections[0],
+        "**Dice top**\n#1 Alex · up 23.3M coins\n#2 Steve · down 6.7M coins"
+    );
 }
 
 // The start forgets the old names that nothing shows.
@@ -163,6 +151,6 @@ fn a_roll_changes_the_board() {
             steve_types("!dice top"),
             now + Duration::from_secs(6)
         ),
-        "The dice board starts with Steve down 12.7M coins. The guild is down 12.7M coins."
+        "The dice board starts with Steve down 12.7M coins. Everyone together is down 12.7M coins."
     );
 }

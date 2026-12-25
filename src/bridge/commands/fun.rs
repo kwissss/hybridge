@@ -179,7 +179,7 @@ fn dice(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
                 _ => "an Archfiend Dye".into(),
             };
             let news = match &counted {
-                Some(counted) if counted.takes_the_lead => ", and now leads the guild".into(),
+                Some(counted) if counted.takes_the_lead => ", and now leads the dice board".into(),
                 Some(counted) if counted.dry > rules.usual_dry => {
                     let dry = thousands(counted.dry.into());
                     format!(", after {dry} rolls without one")

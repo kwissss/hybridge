@@ -240,9 +240,9 @@ fn a_6_or_a_7_names_a_dry_streak_above_the_usual_one() {
 }
 
 #[test]
-fn only_a_6_that_puts_a_member_alone_in_first_place_announces_the_lead() {
+fn only_a_6_that_puts_a_player_alone_in_first_place_announces_the_lead() {
     use Dice::{High, Normal};
-    let leads = "6 on the Archfiend Dice and won 15M coins, and now leads the guild!";
+    let leads = "6 on the Archfiend Dice and won 15M coins, and now leads the dice board!";
     let plain = "6 on the Archfiend Dice and won 15M coins!";
     let loss = "3 on the Archfiend Dice, -40 health.";
     let dry = |rolls| DiceCount {
@@ -318,14 +318,14 @@ fn only_a_6_that_puts_a_member_alone_in_first_place_announces_the_lead() {
             loss,
         ),
         (
-            "above a player who left",
+            "below a player outside the guild",
             vec![
                 count("Steve", Normal, 30, 0),
                 count("Alex", Normal, 20, 0),
                 count("Dave", High, 20, 20),
             ],
             6,
-            leads,
+            plain,
         ),
     ] {
         let kept = dice_kept(&MEMBERS, rows);
@@ -339,14 +339,20 @@ fn only_a_6_that_puts_a_member_alone_in_first_place_announces_the_lead() {
 }
 
 #[test]
-fn a_player_outside_the_guild_takes_no_lead() {
+fn a_player_outside_the_guild_can_take_the_lead() {
     let kept = Kept {
         links: vec![link(9, "Dave")],
-        ..dice_kept(&MEMBERS, vec![count("Dave", Dice::Normal, 20, 0)])
+        ..dice_kept(
+            &MEMBERS,
+            vec![
+                count("Dave", Dice::Normal, 20, 0),
+                count("Alex", Dice::Normal, 20, 0),
+            ],
+        )
     };
     let (mut core, now) = dice_core(&MEMBERS, kept, &side(Dice::Normal, 6));
     assert_eq!(
         answers(&mut core, discord("Dave", "!dice"), now),
-        "Dave rolled a 6 on the Archfiend Dice and won 15M coins!"
+        "Dave rolled a 6 on the Archfiend Dice and won 15M coins, and now leads the dice board!"
     );
 }

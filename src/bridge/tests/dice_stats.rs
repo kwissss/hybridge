@@ -36,7 +36,7 @@ fn start(links: Vec<Link>) -> (Core, Instant) {
 }
 
 const STEVE_LINE: &str =
-    "Steve is up 6.7M coins after 212 rolls, with 9 sixes and 1 dye, place 1 of 2.";
+    "Steve is up 6.7M coins after 212 rolls, with 9 sixes and 1 dye, place 2 of 3.";
 
 #[test]
 fn dice_stats_answers_in_the_game_and_with_the_prefix_on_discord() {
@@ -53,7 +53,7 @@ fn dice_stats_answers_in_the_game_and_with_the_prefix_on_discord() {
         (
             "with signs",
             steve_types("!dice stats! alex ..."),
-            "Alex is down 26.7M coins after 40 rolls, with no sixes and no dyes, place 2 of 2.",
+            "Alex is down 26.7M coins after 40 rolls, with no sixes and no dyes, place 3 of 3.",
         ),
         (
             "three rolls too few",
@@ -63,13 +63,13 @@ fn dice_stats_answers_in_the_game_and_with_the_prefix_on_discord() {
         (
             "outside the guild",
             steve_types("!dice stats Dave"),
-            "Dave is up 8.3M coins after 100 rolls, with 5 sixes and no dyes.",
+            "Dave is up 8.3M coins after 100 rolls, with 5 sixes and no dyes, place 1 of 3.",
         ),
         ("own on Discord", on_discord("!dice stats"), STEVE_LINE),
         (
             "another player on Discord",
             on_discord("!dice stats Dave"),
-            "Dave is up 8.3M coins after 100 rolls, with 5 sixes and no dyes.",
+            "Dave is up 8.3M coins after 100 rolls, with 5 sixes and no dyes, place 1 of 3.",
         ),
     ] {
         let (mut core, now) = start(vec![link(9, "Steve")]);
@@ -130,7 +130,7 @@ fn the_card_of_dicestats_shows_both_dice() {
         facts(""),
         facts_section(&[
             ("Dice profit", "up 6.7M coins"),
-            ("Place in the guild", "1 of 2"),
+            ("Place on the dice board", "2 of 3"),
             (
                 "Archfiend Dice",
                 "200 rolls, down 13.3M coins\n8 sixes, 8.3 expected\nDry streak: 12 rolls, longest 60"
@@ -144,7 +144,7 @@ fn the_card_of_dicestats_shows_both_dice() {
     );
     let bob = [
         ("Dice profit", "down 4.7M coins"),
-        ("Place in the guild", "3 more rolls for a place"),
+        ("Place on the dice board", "3 more rolls for a place"),
         (
             "Archfiend Dice",
             "7 rolls, down 4.7M coins\nno sixes, 0.3 expected\nDry streak: 0 rolls, longest 0",
@@ -153,7 +153,7 @@ fn the_card_of_dicestats_shows_both_dice() {
         ("Archfiend Dyes", "0"),
     ];
     assert_eq!(facts("Bob"), facts_section(&bob));
-    assert!(!facts("Dave").contains("Place in the guild"));
+    assert!(facts("Dave").contains("**Place on the dice board** · 1 of 3"));
 }
 
 #[test]
@@ -263,12 +263,4 @@ fn dice_stats_and_dice_top_are_off_with_the_fun_commands() {
             [reply("t1", answer(title, text, RED), true)]
         );
     }
-}
-
-// Before the first member list, everyone can be a member.
-#[test]
-fn a_player_has_a_place_while_the_membership_is_not_known() {
-    let (mut core, now) = ready_core_with(dice_kept(&MEMBERS, rows()));
-    let card = answer_card(core.handle(slash_with(OTHER_CHANNEL, "dicestats", &["Dave"]), now));
-    assert!(card.sections[1].contains("**Place in the guild** · 1 of 3"));
 }

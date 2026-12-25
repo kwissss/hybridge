@@ -9,7 +9,6 @@ use crate::bridge::dice::{Dice, DiceCount, Placed, ROLLS_FOR_A_PLACE, Totals};
 use crate::bridge::directory::{Player, Unknown};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::AskedPlayer;
-use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 pub const DICE_STATS: Definition = fun(
@@ -64,7 +63,7 @@ fn dice_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> 
         let card = Card::titled(DICE_TOP.title, &text("/"), GREEN);
         return core.answer(invocation.requester, CommandAnswer::new(line, card));
     }
-    let guild = core.dice_stats.guild();
+    let everyone = core.dice_stats.everyone();
     let first: Vec<String> = (board.iter().take(SHOWN_IN_GAME))
         .map(|placed| {
             let name = core.shown_name(&placed.uuid);
@@ -72,11 +71,11 @@ fn dice_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> 
         })
         .collect();
     let line = format!(
-        "The dice board starts with {}. The guild is {}.",
+        "The dice board starts with {}. Everyone together is {}.",
         and_list(&first),
-        up_or_down(guild.profit)
+        up_or_down(everyone.profit)
     );
-    let card = core.dice_top_card(&board, &guild);
+    let card = core.dice_top_card(&board, &everyone);
     core.answer(invocation.requester, CommandAnswer::new(line, card))
 }
 
@@ -165,22 +164,18 @@ impl Core {
         let board = self.dice_board();
         let placed = board.iter().find(|placed| placed.uuid == *uuid);
         // The place as the line says it, and as the card does under its own label.
-        let place = if let Some(placed) = placed {
+        let (in_line, on_card) = if let Some(placed) = placed {
             let place = format!("{} of {}", placed.place, board.len());
-            Some((format!("place {place}"), place))
-        } else if self.membership(*uuid) == Membership::Outside {
-            None
+            (format!("place {place}"), place)
         } else {
             let more = format!("{} for a place", plural(missing, "more roll"));
-            Some((more.clone(), more))
+            (more.clone(), more)
         };
-        let mut facts = vec![("Dice profit".to_string(), up_or_down(totals.profit))];
-        let mut line = format!("{} is {}", name.plain(), summary(&totals));
-        if let Some((in_line, on_card)) = place {
-            line.push_str(&format!(", {in_line}"));
-            facts.push(("Place in the guild".into(), on_card));
-        }
-        line.push('.');
+        let line = format!("{} is {}, {in_line}.", name.plain(), summary(&totals));
+        let mut facts = vec![
+            ("Dice profit".to_string(), up_or_down(totals.profit)),
+            ("Place on the dice board".into(), on_card),
+        ];
         facts.extend(Dice::ALL.map(|dice| dice_fact(dice, counts)));
         facts.push(("Archfiend Dyes".into(), thousands(totals.sevens)));
         let title = format!("**{name}**");
@@ -188,7 +183,7 @@ impl Core {
         self.answer(requester, CommandAnswer::new(line, card))
     }
 
-    fn dice_top_card(&self, board: &[Placed], guild: &Totals) -> Card {
+    fn dice_top_card(&self, board: &[Placed], everyone: &Totals) -> Card {
         // Discord counts a list such as "1." itself, so it would hide a shared place.
         let lines: Vec<String> = (board.iter().take(SHOWN))
             .map(|placed| {
@@ -206,7 +201,7 @@ impl Core {
                 format!("{name}, {}", up_or_down(last.profit)),
             ));
         }
-        facts.push(("The whole guild".into(), summary(guild)));
+        facts.push(("Everyone together".into(), summary(everyone)));
         Card::titled(DICE_TOP.title, &lines.join("\n"), GREEN).with_facts(facts)
     }
 }

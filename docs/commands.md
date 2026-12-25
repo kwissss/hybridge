@@ -21,7 +21,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `coinflip`                                                                                | flips a coin                                                                                                                            |
 | `dice [high]`                                                                             | rolls SkyBlock's Archfiend Dice, or the High Class one                                                                                  |
 | `pick <options>`                                                                          | picks one of your options                                                                                                               |
-| `dicestats [player]`, `dicetop`                                                           | shows a player's dice stats, or the guild members who won the most coins with the dice                                                  |
+| `dicestats [player]`, `dicetop`                                                           | shows a player's dice stats, or who won the most coins with the dice                                                                    |
 | `status`                                                                                  | shows the connections, the uptime, and the version                                                                                      |
 | `help`                                                                                    | lists the commands                                                                                                                      |
 | `/config [area]`                                                                          | opens the settings panel                                                                                                                |
@@ -67,7 +67,7 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 `8ball`, `coinflip`, `dice`, and `pick` are for fun, and nobody wins or pays real coins. `pick` takes two or more options with commas between them, such as `!pick Dungeons, Slayer`. Without a comma, each word is an option.
 
-Hybridge counts the rolls of `dice` for each Minecraft account and works out what they would win or lose in SkyBlock. `!dice stats [player]` or `/dicestats` shows this for one player, and `!dice top` or `/dicetop` shows the best guild members. A member needs 10 rolls for a place there. Rolls on Discord count only for members who linked their Minecraft account.
+Hybridge counts the rolls of `dice` for each Minecraft account and works out what they would win or lose in SkyBlock. `!dice stats [player]` or `/dicestats` shows this for one player, and `!dice top` or `/dicetop` shows the best players, also those outside the guild. A player needs 10 rolls for a place there. Rolls on Discord count only for members who linked their Minecraft account.
 
 The fun commands are on until an admin turns them off with the setting `commands.fun`, on the Commands page of `/config`.
 
