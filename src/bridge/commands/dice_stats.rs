@@ -173,10 +173,7 @@ impl Core {
         } else if self.membership(*uuid) == Membership::Outside {
             None
         } else {
-            let more = format!(
-                "{missing} more {} for a place",
-                if missing == 1 { "roll" } else { "rolls" }
-            );
+            let more = format!("{} for a place", plural(missing, "more roll"));
             Some((more.clone(), more))
         };
         let mut facts = vec![("Dice profit".to_string(), up_or_down(totals.profit))];
