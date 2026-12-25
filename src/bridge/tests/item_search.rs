@@ -159,6 +159,30 @@ fn of_two_equal_matches_the_trade_or_the_alphabet_decides() {
     );
 }
 
+// By the alphabet, "Ancient" comes before "Legendary".
+#[test]
+fn a_skin_comes_after_an_equal_match_that_is_no_skin() {
+    for (typed, name) in [
+        ("golden dragon", "Legendary Golden Dragon Pet"),
+        ("golden dragon skin", "Ancient Golden Dragon Skin"),
+    ] {
+        let (mut core, now) = prices_core(settings());
+        let bins = |fetch: &Fetch| match fetch {
+            Fetch::LowestBins => table(
+                fetch,
+                r#"{"ANCIENT_GOLDEN_DRAGON_SKIN":2.0,"PET-GOLDEN_DRAGON-LEGENDARY":2.0}"#,
+            ),
+            fetch => recorded(fetch),
+        };
+        let command = steve_types(&format!("!ah {typed}"));
+        let (actions, _) = answered_by(&mut core, command, now, bins);
+        assert_eq!(
+            sends_over_time(&mut core, actions, now),
+            [gc(&format!("Lowest BIN for {name} is 2"))]
+        );
+    }
+}
+
 // Each answer without its item. A name in it is one of the tables and not the typed text.
 fn is_known_answer(line: &str) -> bool {
     let fixed = [

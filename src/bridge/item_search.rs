@@ -90,6 +90,10 @@ impl Words {
         self.0.is_empty()
     }
 
+    fn is_skin(&self) -> bool {
+        self.0.last().is_some_and(|word| word.text == "skin")
+    }
+
     fn joined(&self, between: &str) -> String {
         let words: Vec<&str> = self.0.iter().map(|word| word.text.as_str()).collect();
         words.join(between)
@@ -160,7 +164,8 @@ pub(super) enum Match {
     Typo,
 }
 
-// The place of the best name. Of two that match equally well, the first one counts.
+// The place of the best name. Of two that match equally well, one that is no skin counts, and then
+// the first one.
 pub(super) fn best<'a>(
     typed: &Words,
     names: impl Iterator<Item = &'a Words>,
@@ -177,7 +182,7 @@ pub(super) fn best<'a>(
             .next(),
         Match::Words => places
             .filter(|(_, name)| typed.start(name))
-            .min_by_key(|(_, name)| name.0.len())
+            .min_by_key(|(_, name)| (name.0.len(), name.is_skin()))
             .map(|(at, _)| at),
         Match::Typo => places
             .filter_map(|(at, name)| Some((typed.mistakes(name)?, at)))

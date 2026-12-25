@@ -55,7 +55,7 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 An item needs only the starts of the words of its name, in their order: `!bz e dia block` finds the Enchanted Diamond Block. A small typo, `VII` for `7`, and a few nicknames such as `hype` work too. The answer always shows the full name.
 
-A pet has its rarity in its name, such as `!ah legendary black cat pet`. An item that Hypixel gives no name, such as a helmet skin, has the words of its ID as its name.
+A pet has its rarity in its name, such as `!ah legendary black cat pet`. When a pet and a skin match equally well, the answer is the pet. An item that Hypixel gives no name, such as a helmet skin, has the words of its ID as its name.
 
 The game shortens the prices, such as `13.3M`, and the cards on Discord show them in full. Prices can be a minute old, and those of the auction house also as old as the service's own table. Neither command needs a Hypixel API key.
 
