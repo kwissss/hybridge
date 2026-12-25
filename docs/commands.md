@@ -34,7 +34,7 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 ## Pings from the game
 
-`@` and a player's full name in guild chat or officer chat, such as `@Steve are you there?`, pings that player on Discord. It works for guild members with a linked account. `@everyone`, `@here`, and roles ping nobody.
+`@` and a player's full name in guild chat or officer chat, such as `@Steve are you there?`, pings that player on Discord. It works for guild members with a linked account. `@everyone`, `@here`, and roles ping nobody, and neither does a name inside a link or inside code.
 
 ## Inactivity notices
 
