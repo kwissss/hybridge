@@ -242,21 +242,21 @@ fn pick<'a, T>(
 fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     match pick(&invocation, &SKILL_LIST, |s| s.name) {
         Ok(skill) => core.start_lookup(Lookup::Skills(skill), invocation, now),
-        Err(text) => core.lookup_failure(&SKILLS, invocation.requester, text, now),
+        Err(text) => core.lookup_failure(&SKILLS, invocation.requester, text),
     }
 }
 
 fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     match pick(&invocation, &CLASSES, |c| *c) {
         Ok(class) => core.start_lookup(Lookup::Catacombs(class.copied()), invocation, now),
-        Err(text) => core.lookup_failure(&CATACOMBS, invocation.requester, text, now),
+        Err(text) => core.lookup_failure(&CATACOMBS, invocation.requester, text),
     }
 }
 
 fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     match pick(&invocation, &SLAYERS, |s| s.name) {
         Ok(slayer) => core.start_lookup(Lookup::Slayer(slayer), invocation, now),
-        Err(text) => core.lookup_failure(&SLAYER, invocation.requester, text, now),
+        Err(text) => core.lookup_failure(&SLAYER, invocation.requester, text),
     }
 }
 

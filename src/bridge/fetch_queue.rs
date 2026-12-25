@@ -390,7 +390,7 @@ impl Core {
         let mut actions = match fetched.fetch.source() {
             Source::Mojang => self.directory_fetched(fetched, now),
             Source::News => self.news_fetched(fetched, now),
-            Source::Soopy => self.soopy_fetched(fetched, now),
+            Source::Soopy => self.soopy_fetched(fetched),
             Source::Prices => self.prices_fetched(fetched, now),
             Source::Hypixel => {
                 let outcomes = self.lookups.fetched(fetched, now);

@@ -112,7 +112,7 @@ impl Core {
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
                 actions.extend(self.in_flight_stopped(now));
-                actions.extend(self.raw_lines_stopped(now));
+                actions.extend(self.raw_lines_stopped());
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error, now));
                 actions.extend(self.answer_posts(now));

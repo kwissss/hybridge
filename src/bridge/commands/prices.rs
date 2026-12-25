@@ -81,7 +81,7 @@ fn ask(core: &mut Core, invocation: Invocation, market: Market, now: Instant) ->
         let name = definition(market).name;
         format!("Name an item, for example {prefix}{name} {example}.")
     });
-    core.answer(invocation.requester, hint, now)
+    core.answer(invocation.requester, hint)
 }
 
 fn definition(market: Market) -> &'static Definition {

@@ -254,7 +254,7 @@ impl Core {
         match action {
             "join" => self.join_pressed(press, now),
             "leave" => {
-                let withdrawn = self.withdraw_sign_ups(member, now);
+                let withdrawn = self.withdraw_sign_ups(member);
                 let index = self.waitlist.queue_index(member);
                 let answer = match index {
                     Some(_) => reply("You left the waitlist.", GREEN),

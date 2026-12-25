@@ -53,7 +53,7 @@ impl Core {
     ) -> Vec<Action> {
         self.links.codes.retain(|_, code| now < code.expires);
         let line = self.code_hint();
-        self.answer_secret(requester, line, now, |core, token, requester| {
+        self.answer_secret(requester, line, |core, token, requester| {
             core.give_link_code(member, code_from(token), requester, now)
         })
     }
@@ -79,7 +79,7 @@ impl Core {
         };
         let card = Card::titled(commands::link::LINK.title, &text, YELLOW);
         let answer = CommandAnswer::on_discord(card).private();
-        let (actions, requester) = self.answer_kept(requester, answer, now);
+        let (actions, requester) = self.answer_kept(requester, answer);
         let waiting = LinkCode {
             member,
             requester,
@@ -108,7 +108,7 @@ impl Core {
             } else {
                 "That link code is wrong or expired.".into()
             };
-            return self.answer(requester, CommandAnswer::in_game(text), now);
+            return self.answer(requester, CommandAnswer::in_game(text));
         };
         // The player is the name as the player directory knows it.
         let Player { uuid, name: player } = author;
@@ -118,14 +118,14 @@ impl Core {
         };
         let (linked, _) = self.make_link(link);
         let line = format!("{} is now linked to Discord.", player.plain());
-        let mut actions = self.answer(requester, CommandAnswer::in_game(line), now);
+        let mut actions = self.answer(requester, CommandAnswer::in_game(line));
         actions.extend(linked);
         let card = Card::titled(
             commands::link::LINK.title,
             &format!("You are linked to {player}."),
             GREEN,
         );
-        actions.extend(self.answer(waiting, CommandAnswer::on_discord(card).private(), now));
+        actions.extend(self.answer(waiting, CommandAnswer::on_discord(card).private()));
         actions
     }
 
@@ -147,10 +147,6 @@ impl Core {
             return vec![];
         };
         let card = commands::failure_card(commands::link::LINK.title, &text.to_string());
-        self.answer(
-            waiting.requester,
-            CommandAnswer::on_discord(card).private(),
-            now,
-        )
+        self.answer(waiting.requester, CommandAnswer::on_discord(card).private())
     }
 }

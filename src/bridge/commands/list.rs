@@ -32,13 +32,12 @@ pub(super) const NOT_READ: &str =
 pub(super) const COMMANDS: &[Definition] = &[LIST];
 
 // The list that the bridge keeps, so the command adds no request to Hypixel.
-fn list(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn list(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     if !core.member_list_known() {
         let card = failure_card(LIST.title, NOT_READ);
         return core.answer(
             invocation.requester,
             CommandAnswer::on_discord(card).private(),
-            now,
         );
     }
     let mut groups: Vec<(String, Vec<String>)> = Vec::new();
@@ -69,5 +68,5 @@ fn list(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let summary = format!("## {}\n{counted}, {online} online.", LIST.title);
     let names = grouped(&groups, summary.len());
     let card = Card::new(GREEN, None, vec![summary, names], Vec::new());
-    core.answer(invocation.requester, CommandAnswer::on_discord(card), now)
+    core.answer(invocation.requester, CommandAnswer::on_discord(card))
 }

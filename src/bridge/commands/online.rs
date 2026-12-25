@@ -48,14 +48,14 @@ pub const ONLINE: Definition = Definition {
 pub(super) const COMMANDS: &[Definition] = &[ONLINE];
 
 // Many members can ask at once, and one /g online answers them all.
-fn online(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn online(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let Invocation {
         arguments,
         requester,
         ..
     } = invocation;
     if !core.connections.minecraft() {
-        return core.fail_online(requester, NOT_CONNECTED, now);
+        return core.fail_online(requester, NOT_CONNECTED);
     }
     let (wait, requester) = requester.waits(false);
     if core.online_asked.is_empty() {
@@ -95,20 +95,20 @@ impl GuildRead for OnlineRead {
         self: Box<Self>,
         core: &mut Core,
         answer: Option<Answer>,
-        now: Instant,
+        _: Instant,
     ) -> Vec<Action> {
         let requesters = std::mem::take(&mut core.online_asked);
-        core.online_answered(requesters, answer, now)
+        core.online_answered(requesters, answer)
     }
 
     fn asked(&self) -> bool {
         true
     }
 
-    fn failed(self: Box<Self>, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+    fn failed(self: Box<Self>, core: &mut Core, reason: &str, _: Instant) -> Vec<Action> {
         let requesters = std::mem::take(&mut core.online_asked);
         (requesters.into_iter())
-            .flat_map(|(requester, _)| core.fail_online(requester, reason, now))
+            .flat_map(|(requester, _)| core.fail_online(requester, reason))
             .collect()
     }
 }
@@ -222,12 +222,7 @@ pub fn online_card(
 }
 
 impl Core {
-    fn online_answered(
-        &mut self,
-        requesters: Vec<Asked>,
-        answer: Option<Answer>,
-        now: Instant,
-    ) -> Vec<Action> {
+    fn online_answered(&mut self, requesters: Vec<Asked>, answer: Option<Answer>) -> Vec<Action> {
         let whole = answer.as_ref().is_some_and(Answer::whole);
         let list = answer.map(|answer| answer.list()).unwrap_or_default();
         if let Some(name) = &list.name {
@@ -236,7 +231,7 @@ impl Core {
         let mut actions = Vec::new();
         for (requester, options) in requesters {
             if !whole {
-                actions.extend(self.fail_online(requester, NO_ANSWER, now));
+                actions.extend(self.fail_online(requester, NO_ANSWER));
                 continue;
             }
             let card = online_card(&list, &options, |name| {
@@ -246,7 +241,7 @@ impl Core {
             if has_list(&list, &options) {
                 answer = answer.listed(game_line(&list, &options, false));
             }
-            actions.extend(self.answer(requester, answer, now));
+            actions.extend(self.answer(requester, answer));
         }
         actions
     }
@@ -255,9 +250,8 @@ impl Core {
         &mut self,
         requester: Requester,
         text: &str,
-        now: Instant,
     ) -> Vec<Action> {
         let card = commands::failure_card(ONLINE.title, text);
-        self.answer(requester, CommandAnswer::new(text.into(), card), now)
+        self.answer(requester, CommandAnswer::new(text.into(), card))
     }
 }

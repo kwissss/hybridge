@@ -133,7 +133,7 @@ impl Core {
                     actions.extend(self.link_code_unknown(code, &text, now));
                 }
                 let answer = CommandAnswer::in_game(text.plain().into());
-                actions.extend(self.answer(requester, answer, now));
+                actions.extend(self.answer(requester, answer));
             }
         }
         actions

@@ -74,16 +74,16 @@ fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     let queued = core.send_queue.messages();
     let line = status_line(minecraft, discord, uptime, queued);
     let card = status_card(minecraft, discord, uptime, queued);
-    core.answer(invocation.requester, CommandAnswer::new(line, card), now)
+    core.answer(invocation.requester, CommandAnswer::new(line, card))
 }
 
-fn help(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn help(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let answer = CommandAnswer::in_lines(help_lines(&core.settings), help_card(&core.settings));
-    core.answer(invocation.requester, answer.private(), now)
+    core.answer(invocation.requester, answer.private())
 }
 
 // Admin commands exist only on Discord.
-fn reconnect(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn reconnect(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     // A reconnect concerns everyone, so the answer is public.
     let (text, start) = if core.connections.end_stop() {
         (
@@ -96,7 +96,7 @@ fn reconnect(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
         ("The bridge is already reconnecting to Hypixel.", None)
     };
     let card = Card::titled(RECONNECT.title, text, GREEN);
-    let mut actions = core.answer(invocation.requester, CommandAnswer::on_discord(card), now);
+    let mut actions = core.answer(invocation.requester, CommandAnswer::on_discord(card));
     actions.extend(start);
     actions
 }
