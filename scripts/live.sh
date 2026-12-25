@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the bridge against real Hypixel and Discord with the accounts in .env.
 # Usage: scripts/live.sh start [--volume <name>] [--without-members-intent] [--test-webhook]
-#                             [--trace] [image | --patch <file>]
+#                             [--test-player <name>] [--trace] [image | --patch <file>]
 #        scripts/live.sh volume [--other-bot] <new volume> <image> [<source volume>]
 #        scripts/live.sh stop | log [lines] | metrics | db <sql>
 # --patch builds from a temporary copy of the repo with a unified diff applied, for a throwaway
@@ -9,6 +9,8 @@
 # --without-members-intent runs the bot of LIVE_TOKEN_WITHOUT_MEMBERS_INTENT. Give it a volume of its
 # own, because each bot has its own emojis and the database records them.
 # --test-webhook lets the bridge read the messages of scripts/live-webhook.sh say as a member's.
+# --test-player links that webhook to a Minecraft account, such as the bridge account, which is in the
+# guild. Without it, --test-webhook takes such a link away.
 # --trace sends the traces to the Jaeger container, for scripts/live-traces.py.
 # volume makes a volume with a new database from the image, and copies the Microsoft login and the
 # emoji records from the source volume, hybridge-config by default. --other-bot leaves the emoji
@@ -49,6 +51,36 @@ sqlite() {
 	docker run --rm --interactive --network none "${@:1:$#-1}" hybridge:sqlite sqlite3 "${@: -1}"
 }
 
+# The bridge reads the links at its start and keeps them in memory, so it must not run.
+link_test_webhook() {
+	local volume=$1 webhook=$2 player=$3 uuid='' linked
+	if [[ -n $player ]]; then
+		uuid=$(curl --fail --silent --show-error --max-time 10 \
+			"https://api.minecraftservices.com/minecraft/profile/lookup/name/$player" |
+			jq --raw-output '.id | select(test("^[0-9a-f]{32}$"))')
+		if [[ -z $uuid ]]; then
+			echo "Mojang knows no player $player" >&2
+			exit 2
+		fi
+	fi
+	linked=$(
+		{
+			echo ".bail on"
+			echo "DELETE FROM links WHERE discord = $webhook;"
+			# A player has one link, so the link of a real member stays as it is.
+			if [[ -n $uuid ]]; then
+				echo "INSERT INTO links (discord, uuid) SELECT $webhook, '$uuid'"
+				echo "WHERE NOT EXISTS (SELECT 1 FROM links WHERE uuid = '$uuid');"
+				echo "SELECT changes();"
+			fi
+		} | sqlite --volume "$volume:/config" /config/hybridge.db
+	)
+	if [[ $linked == 0 ]]; then
+		echo "$player is linked to a Discord member already" >&2
+		exit 2
+	fi
+}
+
 stop() {
 	# docker stop sends SIGTERM, so the bridge posts its waiting lines and the offline notice.
 	if docker container inspect "$name" >/dev/null 2>&1; then
@@ -74,6 +106,7 @@ start)
 	volume=hybridge-config
 	bot=HYBRIDGE__DISCORD__TOKEN
 	test_webhook=false
+	test_player=
 	trace=false
 	options=()
 	while [[ $# -gt 0 ]]; do
@@ -85,6 +118,10 @@ start)
 			;;
 		--without-members-intent) bot=LIVE_TOKEN_WITHOUT_MEMBERS_INTENT ;;
 		--test-webhook) test_webhook=true ;;
+		--test-player)
+			test_player=${2:?usage: scripts/live.sh start --test-webhook --test-player <name>}
+			shift
+			;;
 		--trace)
 			trace=true
 			# The name jaeger resolves only on a network that a person made.
@@ -105,6 +142,9 @@ start)
 		esac
 		shift
 	done
+	if [[ -n $test_player ]] && ! [[ $test_webhook == true && $test_player =~ ^[A-Za-z0-9_]{1,16}$ ]]; then
+		usage
+	fi
 	token=$(env_value "$bot")
 	if [[ -z $token ]]; then
 		echo "$env_file needs $bot" >&2
@@ -132,6 +172,7 @@ start)
 	if [[ $test_webhook == true ]]; then
 		webhook=$("$(dirname "$0")/live-webhook.sh" id)
 		options+=(--env "HYBRIDGE__DEBUG__TEST_WEBHOOK=$webhook")
+		link_test_webhook "$volume" "$webhook" "$test_player"
 	fi
 	# live:log shows chat lines, sends, and Discord requests, which the bridge logs at debug level.
 	log_level=$(env_value RUST_LOG)
