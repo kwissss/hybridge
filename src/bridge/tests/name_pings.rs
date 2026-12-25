@@ -114,6 +114,54 @@ fn other_text_after_an_at_sign_stays_as_typed_and_pings_nobody() {
     }
 }
 
+// A mention would break the link, and code would show it raw.
+#[test]
+fn a_name_inside_a_link_or_inside_code_stays_as_typed_and_pings_nobody() {
+    let cases = [
+        "https://example.com/?u=@Steve",
+        "https://example.com/a-@Steve/post",
+        "HTTP://example.com/?u=@Steve",
+        "(https://example.com/?u=@Steve)",
+        "`@Steve`",
+        "`hey @Steve, come`",
+        "``a ` @Steve``",
+        "``a @Steve`",
+        "```@Steve``",
+        "```@Steve```",
+        "```a @Steve````",
+        "`a` `@Steve`",
+    ];
+    let (mut core, now) = pinging_core(settings());
+    for typed in cases {
+        let post = said(&mut core, typed, now);
+        assert_eq!(text_of(&post), typed, "{typed}");
+        assert_eq!(pinged(&post), [0; 0], "{typed}");
+        // The same name elsewhere in the line still pings, and nobody else does.
+        let around = format!("@Steve {typed} @Some_Player");
+        let post = said(&mut core, &around, now);
+        assert_eq!(text_of(&post), format!("<@7> {typed} <@8>"), "{around}");
+        assert_eq!(pinged(&post), [7, 8], "{around}");
+    }
+}
+
+#[test]
+fn a_name_after_a_link_or_a_backtick_that_starts_no_code_pings() {
+    let cases = [
+        ("https://example.com @Steve", "https://example.com <@7>"),
+        ("https://example.com/<@Steve", "https://example.com/\\<<@7>"),
+        ("https @Steve", "https <@7>"),
+        ("`@Steve", "`<@7>"),
+        ("`a` @Steve `", "`a` <@7> `"),
+        ("`@Steve``", "`<@7>``"),
+    ];
+    let (mut core, now) = pinging_core(settings());
+    for (typed, shown) in cases {
+        let post = said(&mut core, typed, now);
+        assert_eq!(text_of(&post), shown, "{typed}");
+        assert_eq!(pinged(&post), [7], "{typed}");
+    }
+}
+
 #[test]
 fn officer_chat_pings_too() {
     let (mut core, now) = pinging_core(settings());

@@ -1,14 +1,11 @@
 use std::time::Instant;
 
 use super::list::NOT_READ;
-use super::{
-    CORRECTION_COOLDOWN, Definition, Invocation, Level, OPTIONAL_PLAYER, Run, failure_card,
-};
+use super::{CORRECTION_COOLDOWN, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::cards::GREEN;
 use crate::bridge::directory::{Player, Unknown, Waiting};
-use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::lookups::{Asking, Profile, Question};
 use crate::bridge::member_list::Membership;
@@ -96,7 +93,7 @@ fn next_rank(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
     let requester = invocation.requester;
     let asked = match core.asked_player(&NEXT_RANK, argument, invocation.caller) {
         Ok(asked) => asked,
-        Err(text) => return core.next_rank_failure(requester, text, now),
+        Err(text) => return core.lookup_failure(&NEXT_RANK, requester, text, now),
     };
     let (wait, requester) = requester.waits(false);
     let mut actions: Vec<Action> = wait.into_iter().collect();
@@ -119,7 +116,9 @@ impl Core {
     ) -> Vec<Action> {
         match found {
             Ok(player) => self.next_rank_of(requester, player, now),
-            Err(unknown) => self.next_rank_failure(requester, unknown.text().plain().into(), now),
+            Err(unknown) => {
+                self.lookup_failure(&NEXT_RANK, requester, unknown.text().plain().into(), now)
+            }
         }
     }
 
@@ -174,7 +173,7 @@ impl Core {
             Membership::In => None,
         };
         if let Some(text) = failure {
-            return self.next_rank_failure(requester, text, now);
+            return self.lookup_failure(&NEXT_RANK, requester, text, now);
         }
         let (line, text) = self.next_rank_forms(*uuid, name, now);
         let text = format!("**{}**\n{text}", NEXT_RANK.title);
@@ -189,17 +188,15 @@ impl Core {
         name: &ShownName,
         now: Instant,
     ) -> (String, String) {
-        let plain = name.plain();
+        let both = |text: &dyn Fn(&str) -> String| (text(name.plain()), text(&name.to_string()));
         let mut prospects = match self.climb(&self.auto_ranks.rules, uuid, now) {
             None | Some(Climb::Unchanged) => {
-                let text = |name: &str| format!("Automatic ranks don't change {name}'s rank.");
-                return (text(plain), text(&name.to_string()));
+                return both(&|name| format!("Automatic ranks don't change {name}'s rank."));
             }
             Some(Climb::Held) => {
-                let text = |name: &str| {
+                return both(&|name| {
                     format!("{name} was demoted, so the officers decide on their next rank.")
-                };
-                return (text(plain), text(&name.to_string()));
+                });
             }
             Some(Climb::Rises(prospects)) => prospects,
         };
@@ -213,12 +210,13 @@ impl Core {
                 format!("{name} has the rank {rank}, and automatic ranks give no higher one.")
             };
             return (
-                text(plain, own.as_str()),
+                text(name.plain(), own.as_str()),
                 text(&name.to_string(), &own.to_string()),
             );
         };
         let mut line = format!(
-            "{plain}'s next rank is {}, with {}.",
+            "{}'s next rank is {}, with {}.",
+            name.plain(),
             next.as_str(),
             game_list(&conditions)
         );
@@ -230,23 +228,12 @@ impl Core {
                 condition.text
             }
         }));
-        if let Some((_, rule)) = prospects.best() {
+        if let Some(rank) = self.rank_of_run(uuid, now) {
             let gets = |rank: &str| format!("They get {rank} with the next daily run.");
-            line.push_str(&format!(" {}", gets(rule.rank.as_str())));
-            lines.push(gets(&rule.rank.to_string()));
+            line.push_str(&format!(" {}", gets(rank.as_str())));
+            lines.push(gets(&rank.to_string()));
         }
         (line, lines.join("\n"))
-    }
-
-    fn next_rank_failure(
-        &mut self,
-        requester: Requester,
-        text: String,
-        now: Instant,
-    ) -> Vec<Action> {
-        let shown = OutsideText::from(&text).to_string();
-        let card = failure_card(NEXT_RANK.title, &shown);
-        self.answer(requester, CommandAnswer::new(text, card), now)
     }
 
     fn next_rank_text(&mut self, requester: Requester, text: &str, now: Instant) -> Vec<Action> {

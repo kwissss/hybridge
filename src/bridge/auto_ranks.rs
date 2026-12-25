@@ -5,11 +5,12 @@ use super::answer_style::thousands;
 use super::audit_entries::OwnAudited;
 use super::cards::{YELLOW, alert};
 use super::commands::Definition;
-use super::commands::guild::{self, Reply, SETRANK};
+use super::commands::guild::{self, LineError, Reply, SETRANK};
 use super::disabled::{Feature, notice};
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
+use super::in_game::GameLine;
 use super::runner::{EntryCommand, Outcome};
 use super::send_queue::LineId;
 use super::shown_name::ShownName;
@@ -119,7 +120,7 @@ impl<'a> Prospects<'a> {
     }
 
     // The highest rank whose conditions the member meets, which a run gives.
-    pub(super) fn best(&self) -> Option<(Place, &'a RankRule)> {
+    fn best(&self) -> Option<(Place, &'a RankRule)> {
         (self.higher.iter().copied())
             .filter(|(_, rule)| rule.meets(self.experience, self.days, self.level))
             .max_by_key(|&(to, _)| to)
@@ -145,7 +146,12 @@ pub(super) struct Judgement {
 
 impl Judgement {
     pub(super) fn complete(&self) -> bool {
-        self.waiting.is_none() && self.unknown.is_empty() && self.known == self.wanted.len()
+        !self.blocked() && self.known == self.wanted.len()
+    }
+
+    // Something other than a SkyBlock level is missing. A run reads the levels itself.
+    fn blocked(&self) -> bool {
+        self.waiting.is_some() || !self.unknown.is_empty()
     }
 }
 
@@ -353,6 +359,33 @@ impl Core {
         judgement
     }
 
+    fn ranks_can_run(&self) -> bool {
+        self.auto_ranks.rules.len() > 1
+            && self.can_run(Feature::AutoRanks)
+            && self.connections.ready()
+            && self.bridge_account.may_run_ranks()
+    }
+
+    fn promotion_line(&self, promotion: &Promotion) -> Result<GameLine, LineError> {
+        self.guild_line(&SETRANK, promotion.name.plain(), promotion.to.as_str())
+    }
+
+    // The rank that a run would give the member now.
+    pub(super) fn rank_of_run(&self, uuid: PlayerUuid, now: Instant) -> Option<Rank> {
+        let rules = &self.auto_ranks.rules;
+        if !self.ranks_can_run() || self.needs_condition(rules).is_some() {
+            return None;
+        }
+        let judgement = self.judge(rules, now);
+        if judgement.blocked() {
+            return None;
+        }
+        let mut promotions = judgement.promotions.into_iter();
+        let promotion = promotions.find(|promotion| promotion.uuid == uuid)?;
+        self.promotion_line(&promotion).ok()?;
+        Some(promotion.to)
+    }
+
     // Hypixel's API policy limits a regular check of the guild's members, so the run comes once
     // a day, and levels refresh only while a rule asks for them.
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
@@ -367,10 +400,7 @@ impl Core {
         let rules = self.auto_ranks.rules.clone();
         if !self.auto_ranks.running {
             let wall = self.wall_time(now);
-            let due = rules.len() > 1
-                && self.can_run(Feature::AutoRanks)
-                && self.connections.ready()
-                && self.bridge_account.may_run_ranks()
+            let due = self.ranks_can_run()
                 && self
                     .auto_ranks
                     .last_run
@@ -441,12 +471,11 @@ impl Core {
                 promotion.to,
                 promotion.rule.conditions().join(" and ")
             );
-            let player = promotion.name.plain();
-            let line = self.guild_line(&SETRANK, player, promotion.to.as_str());
+            let line = self.promotion_line(&promotion);
             let entry = OwnAudited {
                 definition: &SETRANK,
                 titles: ("Automatic rank", "Member promoted"),
-                player: player.to_string(),
+                player: promotion.name.plain().to_string(),
                 uuid: Some(promotion.uuid),
                 reason,
             };

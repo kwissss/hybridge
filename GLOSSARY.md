@@ -66,7 +66,7 @@ A change in the guild that Hypixel announces in chat, such as a member who joins
 _Avoid_: Guild activity, guild event (events are SkyBlock events, such as the Spooky Festival), guild log
 
 **Login notice**:
-The guild notification of a member who logs in or out, as the bridge posts it on Discord in small text. The setting has three choices: `on`, `grouped`, and `off`.
+The guild notification of a member who logs in or out, as the bridge posts it on Discord in small text.
 _Avoid_: Join message, leave message (a join or a leave is of the guild), online notice
 
 **Login group**:
