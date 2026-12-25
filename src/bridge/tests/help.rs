@@ -114,8 +114,19 @@ proptest! {
 #[test]
 fn help_leaves_out_the_fun_commands_while_they_are_off() {
     let off = settings().with_fun_commands(false);
-    let game = help_lines(off.clone()).join(" ");
-    assert!(game.contains("!status, "), "{game}");
+    let lines = help_lines(off.clone());
+    let [game] = &lines[..] else {
+        panic!("{lines:?}");
+    };
+    let fun = ["8ball", "coinflip", "dice", "pick"];
+    for name in IN_THE_GAME.split_whitespace() {
+        let is_fun = fun.iter().any(|fun| name.starts_with(fun));
+        assert_eq!(
+            game.contains(&format!("!{name}")),
+            !is_fun,
+            "{name}: {game}"
+        );
+    }
     let (mut core, now) = ready_core_with((off, knows_steve()));
     let actions = core.handle(slash("help", 7, "t1"), now);
     let [
@@ -129,9 +140,8 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     };
     let text = card_text(card);
     assert!(text.contains("`/boop <player>`"), "{text}");
-    for name in ["8ball", "coinflip", "dice", "pick"] {
+    for name in fun {
         assert!(!text.contains(name), "{name}: {text}");
-        assert!(!game.contains(name), "{name}: {game}");
     }
 }
 

@@ -41,10 +41,12 @@ fn over_time(core: &mut Core, event: Event, now: Instant) -> Vec<Action> {
     actions
 }
 
-// The expected line of help is only its start, because its list grows with each new command.
-fn answers(actions: &[Action], expected: &Action) -> bool {
+// The expected line of !help is only its start, because its list grows with each new command.
+fn answers(command: &str, actions: &[Action], expected: &Action) -> bool {
     actions.iter().any(|action| match (action, expected) {
-        (Action::SendInGame(line), Action::SendInGame(start)) => line.starts_with(start),
+        (Action::SendInGame(line), Action::SendInGame(start)) if command == "!help" => {
+            line.starts_with(start)
+        }
         _ => action == expected,
     })
 }
@@ -62,9 +64,15 @@ fn every_game_command_waits_for_its_authors_uuid() {
             actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
             "{command}: {actions:?}"
         );
-        assert!(!answers(&actions, &expected), "{command}: {actions:?}");
+        assert!(
+            !answers(command, &actions, &expected),
+            "{command}: {actions:?}"
+        );
         let actions = over_time(&mut core, mojang("Steve"), now);
-        assert!(answers(&actions, &expected), "{command}: {actions:?}");
+        assert!(
+            answers(command, &actions, &expected),
+            "{command}: {actions:?}"
+        );
     }
 }
 
@@ -74,7 +82,10 @@ fn every_game_command_of_an_author_whom_mojang_cannot_name_answers_so() {
         let (mut core, now) = ready_core();
         core.handle(command_line(command), now);
         let actions = over_time(&mut core, no_player("steve"), now);
-        assert!(!answers(&actions, &expected), "{command}: {actions:?}");
+        assert!(
+            !answers(command, &actions, &expected),
+            "{command}: {actions:?}"
+        );
         assert_eq!(
             sends(actions),
             [gc("No player is named Steve.")],
