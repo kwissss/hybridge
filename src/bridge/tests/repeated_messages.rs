@@ -87,7 +87,7 @@ fn a_repeated_part_goes_again_ahead_of_the_parts_after_it() {
     run(&mut core, now, steps);
 }
 
-// "gc Alice: ", 240 letters, and " ➩" make 254 of the 255 characters of a line, so no ending fits,
+// "gc Alice: ", 240 letters, and " ➩" make 254 of the 255 bytes of a line, so no ending fits,
 // and no letter of the member is cut for one.
 #[test]
 fn a_repeated_part_without_room_for_the_ending_is_not_sent_again() {
