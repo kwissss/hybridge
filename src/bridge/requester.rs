@@ -152,7 +152,7 @@ impl Core {
         &mut self,
         requester: Requester,
         answer: CommandAnswer,
-        now: Instant,
+        _now: Instant,
     ) -> Vec<Action> {
         let CommandAnswer {
             lines,
@@ -168,19 +168,15 @@ impl Core {
                     Some(unlisted) if posted.is_none() => vec![unlisted],
                     _ => lines,
                 };
-                let mut actions = self.answer_lines(chat, lines, outside, now);
-                if let (Some(channel), Some(card)) = (posted, card) {
-                    actions.push(Action::PostCard { channel, card });
-                }
-                actions
+                let card = posted
+                    .zip(card)
+                    .map(|(channel, card)| Action::PostCard { channel, card });
+                self.answer_lines(chat, lines, outside, card)
             }
             Origin::Unanswered => vec![],
             Origin::Prefix(chat, message) => {
-                let mut actions = self.answer_lines(chat, lines, outside, now);
-                if let (Some(_), Some(card)) = (unlisted, card) {
-                    actions.push(message.reply(card));
-                }
-                actions
+                let card = unlisted.and(card).map(|card| message.reply(card));
+                self.answer_lines(chat, lines, outside, card)
             }
             Origin::Slash {
                 interaction,
@@ -190,7 +186,7 @@ impl Core {
                 if let Some(chat) = chat.filter(|_| !private) {
                     for line in lines {
                         let line = self.answer_game_line(chat, &line, outside);
-                        self.send_queue.push_reply(chat, line);
+                        self.send_queue.push_reply(chat, line, None);
                     }
                 }
                 let Some(card) = card else {
@@ -244,15 +240,19 @@ impl Core {
         }
     }
 
+    // The card goes with the last line, or at once when the answer has no line.
     fn answer_lines(
         &mut self,
         chat: Chat,
         lines: Vec<String>,
         outside: bool,
-        now: Instant,
+        mut card: Option<Action>,
     ) -> Vec<Action> {
-        (lines.into_iter())
-            .flat_map(|line| self.reply_in_game(chat, line, outside, now))
-            .collect()
+        let count = lines.len();
+        for (index, line) in lines.into_iter().enumerate() {
+            let card = card.take_if(|_| index + 1 == count);
+            self.reply_in_game(chat, line, outside, card);
+        }
+        card.into_iter().collect()
     }
 }

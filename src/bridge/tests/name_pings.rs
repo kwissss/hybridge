@@ -194,7 +194,8 @@ fn before_the_member_list_a_name_pings_nobody() {
 #[test]
 fn an_answer_of_the_bridge_pings_nobody() {
     let (mut core, now) = pinging_core(settings());
-    let posts = chat_posts(core.handle(line("Guild > Bob: !pick @Steve, @Steve"), now));
+    let actions = core.handle(line("Guild > Bob: !pick @Steve, @Steve"), now);
+    let posts = chat_posts(shown_over_time(&mut core, actions, now));
     let [asked, answered] = posts.as_slice() else {
         panic!("{posts:?}");
     };

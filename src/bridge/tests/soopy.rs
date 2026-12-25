@@ -85,11 +85,12 @@ fn a_listed_command_asks_soopy_and_answers_in_its_chat_and_on_discord() {
         assert_eq!(asked(&actions), ["Steve: nw Refraction"]);
         assert_eq!(sends(actions), []);
         let answered = core.handle(fetched(soopy("Steve", "nw Refraction"), NETWORTH), now);
+        let answered = shown_over_time(&mut core, answered, now);
         let expected = "Soopy: Refraction's networth: $198,384,237,223 (#50)";
         let echo = said_card("TIDEWATERRRRRRRR", GRAY, &[expected]);
         assert_eq!(posts(&answered), [&line_card_to(channel, echo)]);
         assert_eq!(
-            sends_over_time(&mut core, answered, now),
+            sends(answered),
             [Action::SendInGame(format!("{prefix} {expected}"))]
         );
     }
@@ -101,6 +102,7 @@ fn discord_shows_the_answer_without_its_markdown() {
     core.handle(steve_types("-nw _Foo_"), now);
     let body = r#"{"success":true,"raw":"_Foo_'s networth: **1** | <@7>"}"#;
     let answered = core.handle(fetched(soopy("Steve", "nw _Foo_"), body), now);
+    let answered = shown_over_time(&mut core, answered, now);
     let echo = r"Soopy: \_Foo\_'s networth: \*\*1\*\* \| \<\@7>";
     assert_eq!(
         posts(&answered),
@@ -110,7 +112,7 @@ fn discord_shows_the_answer_without_its_markdown() {
         )]
     );
     assert_eq!(
-        sends_over_time(&mut core, answered, now),
+        sends(answered),
         [gc("Soopy: _Foo_'s networth: **1** | <@7>")]
     );
 }

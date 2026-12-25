@@ -107,9 +107,8 @@ impl LostReason {
     // has none.
     fn reply(self) -> Option<&'static str> {
         match self {
-            LostReason::Repeat => Some(
-                "Hypixel refused this message because it repeats the last one. Change it and send it again.",
-            ),
+            // Hypixel's own text for it.
+            LostReason::Repeat => Some("You cannot say the same message twice!"),
             LostReason::Refused => Some("Hypixel refused this message, so the game didn't get it."),
             LostReason::TooFast => Some(
                 "Too many messages at once, so the game didn't get this one. Send it again in a moment.",

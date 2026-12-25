@@ -265,6 +265,8 @@ fn the_prefix_from_a_bridge_channel_gets_the_list_card_as_a_reply() {
         let mut actions = echoed(&mut core, actions, now);
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
         actions.extend(feed(&mut core, now + Duration::from_secs(1)));
+        let count = core.handle(Event::Tick, now + Duration::from_secs(2));
+        actions.extend(shown_back(&mut core, count, now + Duration::from_secs(2)));
         let replies: Vec<&Action> = actions
             .iter()
             .filter(|action| matches!(action, Action::Reply { .. }))
@@ -298,6 +300,7 @@ fn online_in_the_game_posts_the_list_to_the_guild_channel() {
     let later = now + Duration::from_secs(1);
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !online"), now);
     actions.extend(feed(&mut core, later));
+    let actions = shown_back(&mut core, actions, later);
     let card = answer(
         "Online Members: 2 of 2",
         "**Guild Master**\n`[VIP+] TIDEWATERRRRRRRR`\n**Officer**\n`[MVP] Steve`",

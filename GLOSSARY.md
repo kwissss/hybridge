@@ -253,6 +253,10 @@ _Avoid_: Settings log
 The Discord messages and other lines that wait, in order, to go into the game from the bridge account.
 _Avoid_: Outbox (that finishes the actions of an event), buffer
 
+**Answer post**:
+What a bridge channel shows of one line of a command's answer. It waits in the send queue with that line, and goes out when the game shows the line or the send queue is done with it in another way.
+_Avoid_: Echo (that is Hypixel's line)
+
 **Raw line**:
 A line that an admin sends into the game as typed, with `/raw`, while a debug setting allows it.
 _Avoid_: Raw message

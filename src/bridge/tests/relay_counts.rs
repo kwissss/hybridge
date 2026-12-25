@@ -80,6 +80,7 @@ fn one_channel_for_both_chats_counts_each_chat() {
 fn bridge_answers_do_not_count() {
     let (mut core, now) = settled_core_with(knows_steve());
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !status"), now);
+    let actions = shown_back(&mut core, actions, now);
     let posts = actions
         .iter()
         .filter(|action| matches!(action, Action::PostChat(_)))

@@ -105,6 +105,7 @@ fn game_level_replies_in_one_line_and_on_discord() {
     actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
     actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
     actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
+    let actions = shown_back(&mut core, actions, now + Duration::from_secs(1));
     let (sent, posted): (Vec<Action>, Vec<Action>) = without_saves(actions)
         .into_iter()
         .filter(|action| !matches!(action, Action::Fetch(_)))

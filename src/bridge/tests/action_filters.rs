@@ -116,3 +116,35 @@ pub(super) fn echoed(core: &mut Core, mut actions: Vec<Action>, now: Instant) ->
     }
     actions
 }
+
+// Hypixel shows each chat line of the bridge account back in its chat. The actions, and then what
+// the core does with each line that comes back.
+pub(super) fn shown_back(core: &mut Core, mut actions: Vec<Action>, now: Instant) -> Vec<Action> {
+    let shown: Vec<Event> = actions
+        .iter()
+        .filter_map(|action| match action {
+            Action::SendInGame(line) => line.strip_prefix("gc ").map(echo).or_else(|| {
+                let text = line.strip_prefix("oc ")?;
+                Some(super::line(&format!(
+                    "Officer > [VIP+] TIDEWATERRRRRRRR [GM]: {text}"
+                )))
+            }),
+            _ => None,
+        })
+        .collect();
+    for event in shown {
+        actions.extend(core.handle(event, now));
+    }
+    actions
+}
+
+// One tick each second for five seconds, where Hypixel shows each chat line back at once.
+pub(super) fn shown_over_time(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
+    let mut all = shown_back(core, actions, now);
+    for second in 1..=5 {
+        let at = now + Duration::from_secs(second);
+        let actions = core.handle(Event::Tick, at);
+        all.extend(shown_back(core, actions, at));
+    }
+    all
+}
