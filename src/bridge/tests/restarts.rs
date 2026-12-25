@@ -72,6 +72,7 @@ fn a_ban_a_link_and_a_pending_approval_survive_a_restart() {
             YELLOW,
         ),
         enabled: true,
+        pings: Vec::new(),
     };
     assert!(started.contains(&ended), "{started:?}");
     assert_eq!(

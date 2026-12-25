@@ -58,6 +58,7 @@ pub(super) fn edited(bar: &str, waiting: &str) -> Action {
         message: sign_up_ref(),
         card: sign_up(bar, waiting),
         enabled: true,
+        pings: Vec::new(),
     }
 }
 
@@ -145,6 +146,7 @@ fn an_admin_opens_the_waitlist_with_a_sign_up_channel() {
                 buttons: sign_up_buttons(),
             },
             enabled: false,
+            pings: Vec::new(),
         }),
         "{actions:?}"
     );

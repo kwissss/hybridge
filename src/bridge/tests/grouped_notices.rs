@@ -67,6 +67,7 @@ fn edit(id: u64, lines: &[String]) -> Action {
         message: message_id(id),
         card: group(lines),
         enabled: true,
+        pings: Vec::new(),
     }
 }
 

@@ -177,6 +177,7 @@ fn an_offer_card_in_a_dm_is_edited_without_access_to_the_sign_up_channel() {
                 offer_buttons()
             ),
             enabled: false,
+            pings: Vec::new(),
         }]
     );
 }

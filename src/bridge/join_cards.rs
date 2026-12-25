@@ -139,6 +139,7 @@ fn edit(posted: &Posted, message: MessageRef, end: End, joined: &str) -> Action 
         message,
         card: ended_card(posted, end, joined),
         enabled: matches!(end, End::Invitable),
+        pings: Vec::new(),
     }
 }
 

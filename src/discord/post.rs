@@ -299,17 +299,18 @@ impl Poster {
         card: &Card,
         enabled: bool,
         head: Head,
+        pings: &[NonZeroU64],
     ) -> bool {
         let components = card::components(card, &head, enabled);
         let attachments = card::attachments(head);
-        let no_pings = AllowedMentions::default();
+        let mentions = allowed_mentions(pings);
         // The new head replaces the old file, and without one the old file stays unseen.
         let mut request = self
             .client
             .update_message(Id::from(message.channel), Id::from(message.message))
             .flags(MessageFlags::IS_COMPONENTS_V2)
             .components(Some(&components))
-            .allowed_mentions(Some(&no_pings));
+            .allowed_mentions(Some(&mentions));
         if !attachments.is_empty() {
             request = request.attachments(&attachments).keep_attachment_ids(&[]);
         }

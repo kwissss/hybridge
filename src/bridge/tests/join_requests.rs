@@ -287,6 +287,7 @@ fn ended(header: &str, color: u32) -> Action {
             buttons: vec![],
         },
         enabled: false,
+        pings: Vec::new(),
     }
 }
 

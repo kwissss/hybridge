@@ -112,6 +112,7 @@ impl Core {
                     message,
                     card,
                     enabled: false,
+                    pings: Vec::new(),
                 }),
                 PostedAt::Tag(tag) => self.posts.ended(tag, card),
             }

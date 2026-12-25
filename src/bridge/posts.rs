@@ -94,6 +94,7 @@ impl Core {
                 message,
                 card,
                 enabled: false,
+                pings: Vec::new(),
             }],
             (Waiting::Ended(_), None) => vec![],
             (Waiting::Owner(Owner::JoinCard), message) => {

@@ -104,6 +104,7 @@ fn the_upload_edits_the_head_into_each_blank_post_once() {
         message: message(id),
         card: chat_card(format!("{}**Steve**", head(STEVE, UPLOADED)), text),
         enabled: true,
+        pings: Vec::new(),
     };
     assert_eq!(
         without_saves(core.handle(uploaded(STEVE, Some(UPLOADED)), now)),
@@ -130,6 +131,7 @@ fn an_upload_that_answers_before_discord_names_the_message_edits_the_post_then()
             message: message(601),
             card: chat_card(format!("{}**Steve**", head(STEVE, UPLOADED)), "hi"),
             enabled: true,
+            pings: Vec::new(),
         }]
     );
 }
@@ -194,6 +196,7 @@ fn a_login_notice_whose_head_is_uploading_goes_out_at_once_and_gets_one_edit() {
             message: message(601),
             card: login_card(&head(STEVE, UPLOADED), "Steve", "joined.", GREEN),
             enabled: true,
+            pings: Vec::new(),
         }]
     );
     assert_eq!(core.handle(Event::Tick, now), []);

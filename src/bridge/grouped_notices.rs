@@ -94,6 +94,7 @@ impl Group {
             },
             card: self.card(),
             enabled: true,
+            pings: Vec::new(),
         })
     }
 

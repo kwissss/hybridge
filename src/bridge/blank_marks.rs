@@ -1,3 +1,4 @@
+use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::head_emojis::{Ready, put_head};
@@ -11,6 +12,7 @@ use super::{Action, Card, ChatPost, Core, MessageRef, PlayerUuid, Post, RelayedL
 pub(super) struct BlankMarkPost {
     uuid: PlayerUuid,
     card: Card,
+    pings: Vec<NonZeroU64>,
 }
 
 // What became of a card post whose head is uploading.
@@ -46,10 +48,10 @@ impl Core {
             put_head(&mut card, &blank);
             (card, before)
         };
-        let (post, card) = match action {
+        let (post, card, pings) = match action {
             Action::PostCard { channel, card } => {
                 let (card, before) = blanked(card);
-                (Post::Card { channel, card }, before)
+                (Post::Card { channel, card }, before, Vec::new())
             }
             Action::PostChat(ChatPost {
                 channel,
@@ -62,14 +64,14 @@ impl Core {
                 let post = ChatPost {
                     channel,
                     lines,
-                    pings,
+                    pings: pings.clone(),
                     relayed,
                 };
-                (Post::Chat(post), before)
+                (Post::Chat(post), before, pings)
             }
             other => return BlankMarked::Waits(other),
         };
-        let owner = Owner::BlankMark(BlankMarkPost { uuid, card });
+        let owner = Owner::BlankMark(BlankMarkPost { uuid, card, pings });
         BlankMarked::Posted(self.posts.post(owner, post).1)
     }
 
@@ -111,6 +113,7 @@ impl Core {
                     message,
                     card: post.card,
                     enabled: true,
+                    pings: post.pings,
                 });
             }
             Ready::Waiting => self.blank_marks.posted.push((message, post)),

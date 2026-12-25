@@ -22,6 +22,7 @@ fn second_dm_closed_by_join() -> Action {
         message: second_dm_ref(),
         card,
         enabled,
+        pings: Vec::new(),
     }
 }
 

@@ -516,6 +516,9 @@ pub enum Action {
         message: MessageRef,
         card: Card,
         enabled: bool,
+        // The members whom the post pinged. An edit pings nobody again, but Discord takes the
+        // mention of a member out of the message when the edit does not allow it.
+        pings: Vec<NonZeroU64>,
     },
     DeleteMessage {
         message: MessageRef,

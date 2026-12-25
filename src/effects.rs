@@ -277,12 +277,16 @@ impl Effects {
                 message,
                 card,
                 enabled,
+                pings,
             } => {
                 let priority = self.priority.clone();
                 self.post(|poster| {
                     let head = self.head(Some(&card));
                     async move {
-                        if poster.edit_card(message, &card, enabled, head.await).await {
+                        if poster
+                            .edit_card(message, &card, enabled, head.await, &pings)
+                            .await
+                        {
                             let _ = priority.send(Event::MessagesDeleted(vec![message.message]));
                         }
                     }

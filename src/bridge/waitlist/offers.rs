@@ -459,6 +459,7 @@ impl Core {
                     message,
                     card,
                     enabled: false,
+                    pings: Vec::new(),
                 });
             } else if let Some(tag) = offer.dm_tag {
                 // The DM changes once Discord has named it.

@@ -50,6 +50,7 @@ pub(super) fn offers_invite(message: MessageRef) -> Action {
             vec![invite_button()],
         ),
         enabled: true,
+        pings: Vec::new(),
     }
 }
 
@@ -59,6 +60,7 @@ pub(super) fn without_button(message: MessageRef) -> Action {
         message,
         card: expired_card(&format!("{NOT_LINKED}\n{NOT_BANNED}"), vec![]),
         enabled: false,
+        pings: Vec::new(),
     }
 }
 
@@ -208,6 +210,7 @@ fn a_join_ends_the_button() {
             ..expired_card("", vec![])
         },
         enabled: false,
+        pings: Vec::new(),
     };
     assert_eq!(edits(core.handle(line(JOINED), now)), [joined]);
     assert_eq!(edits(core.handle(Event::Tick, now + DAY)), []);
@@ -266,6 +269,7 @@ fn the_card_of_a_banned_player_gets_no_button() {
                 message: CARD,
                 card: expired_card(&format!("{NOT_LINKED}\n{ban}"), vec![]),
                 enabled: false,
+                pings: Vec::new(),
             }],
             "{label}"
         );

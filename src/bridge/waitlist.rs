@@ -135,6 +135,7 @@ fn closed(message: MessageRef) -> Action {
         message,
         card: Card::new(RED, None, vec![text], sign_up_buttons()),
         enabled: false,
+        pings: Vec::new(),
     }
 }
 
@@ -374,6 +375,7 @@ impl Core {
             message,
             card: sign_up_card(self.waitlist.queue.len()),
             enabled: true,
+            pings: Vec::new(),
         })
     }
 

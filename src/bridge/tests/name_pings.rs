@@ -240,8 +240,7 @@ fn the_card_in_place_of_a_refused_webhook_post_pings() {
     assert_eq!(pinged(&instead[0]), [7]);
 }
 
-// Only the post carries the members to ping. An edit has no such list, and its adapter call
-// allows no pings.
+// Discord takes a mention out of a message when an edit does not allow it.
 #[test]
 fn the_edit_that_brings_the_head_keeps_the_mention() {
     let (mut core, now) = pinging_core(settings().with_card_head(HeadSize::Small));
@@ -260,11 +259,12 @@ fn the_edit_that_brings_the_head_keeps_the_mention() {
     let post = chat_posts(actions).remove(0);
     assert_eq!((text_of(&post), pinged(&post)), ("<@7> hi", vec![7]));
     let edits = without_saves(core.handle(uploaded(BOB, Some(5001)), now));
-    let [Action::EditMessage { card, .. }] = edits.as_slice() else {
+    let [Action::EditMessage { card, pings, .. }] = edits.as_slice() else {
         panic!("{edits:?}");
     };
     let expected = [format!("{}**Bob**", head(BOB, 5001)), "<@7> hi".into()];
     assert_eq!(card.sections, expected);
+    assert_eq!(*pings, [NonZeroU64::new(7).unwrap()]);
 }
 
 fn typed_text() -> impl Strategy<Value = String> {

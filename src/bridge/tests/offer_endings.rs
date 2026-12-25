@@ -53,6 +53,7 @@ pub(super) fn offer_dm_closed_by_join() -> Action {
             offer_buttons(),
         ),
         enabled: false,
+        pings: Vec::new(),
     }
 }
 
@@ -163,6 +164,7 @@ fn the_offer_ends_after_24_hours_and_its_dm_buttons_turn_off() {
                     offer_buttons()
                 ),
                 enabled: false,
+                pings: Vec::new(),
             },
             ended("24 hours passed"),
             saved_offers(&[9], vec![]),
@@ -252,6 +254,7 @@ fn offer_banned() -> Action {
             offer_buttons(),
         ),
         enabled: false,
+        pings: Vec::new(),
     }
 }
 
