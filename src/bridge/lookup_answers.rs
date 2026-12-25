@@ -168,6 +168,7 @@ impl Core {
         self.ask_hypixel(Question::Profile(uuid), now)
     }
 
+    // The text comes plain, and the card escapes the names in it.
     pub(super) fn lookup_failure(
         &mut self,
         definition: &Definition,
@@ -175,7 +176,8 @@ impl Core {
         text: String,
         now: Instant,
     ) -> Vec<Action> {
-        let card = commands::failure_card(definition.title, &text);
+        let shown = OutsideText::from(&text).to_string();
+        let card = commands::failure_card(definition.title, &shown);
         self.answer(requester, CommandAnswer::new(text, card), now)
     }
 
@@ -205,14 +207,9 @@ impl Core {
         profile: Result<MemberProfile, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let (text, card) = match profile.and_then(|profile| lookup.answer(&profile)) {
-            Ok(answer) => answer,
-            Err(text) => {
-                let shown = OutsideText::from(&text).to_string();
-                let card = commands::failure_card(lookup.definition().title, &shown);
-                (text, card)
-            }
-        };
-        self.answer(requester, CommandAnswer::new(text, card), now)
+        match profile.and_then(|profile| lookup.answer(&profile)) {
+            Ok((text, card)) => self.answer(requester, CommandAnswer::new(text, card), now),
+            Err(text) => self.lookup_failure(lookup.definition(), requester, text, now),
+        }
     }
 }
