@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
 use super::directory::Waiting;
-use super::member_list::Membership;
 use super::{Action, Core, Part, PlayerUuid, Requester, RowChanges};
 
 // One roll can be a large profit or a loss, so a place on the board needs more of them.
@@ -115,7 +114,7 @@ impl DiceCount {
     }
 }
 
-// The counts of one player or of the guild, on both dice together.
+// The counts of one player or of everyone, on both dice together.
 #[derive(Default)]
 pub(super) struct Totals {
     pub rolls: u64,
@@ -169,8 +168,7 @@ impl DiceStats {
         self.counts.get(&uuid).map_or(&[], Vec::as_slice)
     }
 
-    // Players outside the guild count too.
-    pub fn guild(&self) -> Totals {
+    pub fn everyone(&self) -> Totals {
         Totals::of(self.counts.values().flatten())
     }
 
@@ -226,14 +224,12 @@ impl Core {
         }
     }
 
-    // The players with a place, from the highest profit to the lowest, and by name in a place.
+    // The players with a place, in the guild or not, from the highest profit to the lowest, and by
+    // name in a place.
     pub(super) fn dice_board(&self) -> Vec<Placed> {
         let mut profits: Vec<(i64, PlayerUuid)> = (self.dice_stats.counts.iter())
             .map(|(uuid, counts)| (Totals::of(counts), *uuid))
-            .filter(|(totals, uuid)| {
-                totals.rolls >= u64::from(ROLLS_FOR_A_PLACE)
-                    && self.membership(*uuid) != Membership::Outside
-            })
+            .filter(|(totals, _)| totals.rolls >= u64::from(ROLLS_FOR_A_PLACE))
             .map(|(totals, uuid)| (totals.profit, uuid))
             .collect();
         profits.sort_by_cached_key(|(profit, uuid)| {

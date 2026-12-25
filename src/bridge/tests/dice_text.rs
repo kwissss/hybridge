@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
 use super::auto_links::{link, uuid_for};
-use super::dice_rolls::{dice_core, side};
+use super::dice_rolls::side;
 use super::fun::{numbers, steve_types};
 use super::fun_text::assert_safe;
 use super::*;
@@ -61,7 +61,6 @@ proptest! {
         dice in dice(),
         rolled in 1..=7_u32,
         asked in 0..4_usize,
-        list_known: bool,
     ) {
         // Steve keeps his name, because his lines run the commands in the game.
         let mut known = vec![("Steve".to_string(), "Steve")];
@@ -85,7 +84,6 @@ proptest! {
             ..Kept::default()
         };
         let roll = if dice == Dice::High { "!dice high" } else { "!dice" };
-        let listed: Vec<&str> = known.iter().map(|(name, _)| name.as_str()).collect();
         for event in [
             steve_types(roll),
             steve_types("!dice stats"),
@@ -95,12 +93,7 @@ proptest! {
         ] {
             let relayed = matches!(event, Event::DiscordMessage(_));
             let (kept, script) = (kept_again(&kept), side(dice, rolled));
-            // Before the first member list, a player without a name is on the board too.
-            let (mut core, now) = if list_known {
-                dice_core(&listed, kept, &script)
-            } else {
-                ready_core_with((settings(), kept, numbers(&script)))
-            };
+            let (mut core, now) = ready_core_with((settings(), kept, numbers(&script)));
             let actions = core.handle(event, now);
             let sent = echoed_parts(&mut core, actions, now);
             // The relayed command goes before the answer.

@@ -561,7 +561,7 @@ The pretend coins that a player's rolls would win or lose in SkyBlock: the prize
 _Avoid_: Balance, score, winnings
 
 **Dice board**:
-The guild members with at least 10 dice rolls, in the order of their dice profit. Equal profits share a place.
+The players with at least 10 dice rolls, also those outside the guild, in the order of their dice profit. Equal profits share a place.
 _Avoid_: Leaderboard, ranking
 
 **Dry streak**:
