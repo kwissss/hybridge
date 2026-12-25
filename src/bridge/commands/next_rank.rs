@@ -228,10 +228,10 @@ impl Core {
                 condition.text
             }
         }));
-        if let Some((_, rule)) = prospects.best() {
+        if let Some(rank) = self.rank_of_run(uuid, now) {
             let gets = |rank: &str| format!("They get {rank} with the next daily run.");
-            line.push_str(&format!(" {}", gets(rule.rank.as_str())));
-            lines.push(gets(&rule.rank.to_string()));
+            line.push_str(&format!(" {}", gets(rank.as_str())));
+            lines.push(gets(&rank.to_string()));
         }
         (line, lines.join("\n"))
     }

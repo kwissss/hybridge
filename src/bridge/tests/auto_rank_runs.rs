@@ -1,4 +1,5 @@
 use super::auto_ranks::{MOJANG_DAVE, guild, list_with_dave, members, profile, ranked_list, rule};
+use super::game_lines::GUILD_MASTER;
 use super::members_page::{BRIDGE_ACCOUNT, feed, fetches};
 use super::panel::member_press;
 use super::*;
@@ -13,11 +14,21 @@ pub(super) fn on(rules: Vec<RankRule>) -> (Settings, Kept) {
 // in a guild, and the guild info came. The actions are those of the member list, when the run
 // starts.
 pub(super) fn logged_in(start: (Settings, Kept)) -> (Core, Instant, Vec<Action>) {
+    logged_in_with(start, &GUILD_MASTER, ranked_list())
+}
+
+pub(super) fn logged_in_with(
+    start: (Settings, Kept),
+    permissions: &[&str],
+    list: Vec<Event>,
+) -> (Core, Instant, Vec<Action>) {
     let (mut core, now) = connected_core_with(start);
     core.handle(Event::Connected(Side::Discord), now);
     core.handle(account_login("TIDEWATERRRRRRRR"), now);
-    let actions = feed(&mut core, ranked_list(), now);
-    all_permissions(&mut core, now);
+    let actions = feed(&mut core, list, now);
+    for text in permissions {
+        core.handle(line(text), now);
+    }
     let later = guild_info_answered(&mut core, now);
     (core, later, actions)
 }
