@@ -173,6 +173,7 @@ mod refused_requests;
 mod rejoins;
 mod relay_counts;
 pub(crate) mod render_samples;
+mod repeat_endings;
 mod repeated_commands;
 mod replaced_links;
 
