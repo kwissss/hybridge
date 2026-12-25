@@ -117,7 +117,7 @@ async fn main() -> ExitCode {
     if let Some(webhook) = test_webhook {
         warn!(
             webhook,
-            "the messages of the test webhook count as those of a member. Turn it off outside a test install"
+            "the messages of the test webhook count as those of a member, and with raw commands on, it has full control of the bridge account. Turn it off outside a test install"
         );
     }
 
@@ -163,6 +163,7 @@ async fn main() -> ExitCode {
         config.discord.server.value,
         config.backups.value,
         config.raw_commands.value,
+        test_webhook,
         &config.settings,
     );
     let core = Core::new(settings, kept, Box::new(|below| fastrand::u32(..below)));

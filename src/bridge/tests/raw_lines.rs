@@ -271,3 +271,44 @@ fn a_code_fence_in_the_game_stays_in_the_code_block() {
     let expected = "```\nGuild > Steve: `\u{200b}`\u{200b}`\u{200b}hi`\u{200b}`\u{200b}`\u{200b}`\u{200b}\n```";
     assert!(actions.contains(&shown(expected, GREEN)), "{actions:?}");
 }
+
+#[test]
+fn the_test_webhook_types_a_raw_line_while_raw_commands_are_on() {
+    let webhook = message("").user;
+    let other = NonZeroU64::new(8).unwrap();
+    let relayed = "gc Alice: /raw g online";
+    for (label, settings, typed, sent) in [
+        (
+            "both on",
+            raw_settings().with_test_webhook(webhook),
+            "/raw g online",
+            "g online",
+        ),
+        (
+            "a message of the test webhook",
+            raw_settings().with_test_webhook(webhook),
+            "g online",
+            "gc Alice: g online",
+        ),
+        (
+            "another member",
+            raw_settings().with_test_webhook(other),
+            "/raw g online",
+            relayed,
+        ),
+        ("no test webhook", raw_settings(), "/raw g online", relayed),
+        (
+            "raw commands off",
+            settings().with_test_webhook(webhook),
+            "/raw g online",
+            relayed,
+        ),
+    ] {
+        let (mut core, now) = settled_core_with(settings);
+        assert_eq!(
+            sends(core.handle(discord("Alice", typed), now)),
+            [Action::SendInGame(sent.into())],
+            "{label}"
+        );
+    }
+}

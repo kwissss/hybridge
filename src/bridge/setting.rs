@@ -283,6 +283,7 @@ impl Settings {
         server: Option<NonZeroU64>,
         backups: u32,
         raw_commands: bool,
+        test_webhook: Option<NonZeroU64>,
         values: &[(Key, SettingValue, Source)],
     ) -> Self {
         let mut settings = Settings {
@@ -291,6 +292,7 @@ impl Settings {
             server,
             backups,
             raw_commands,
+            test_webhook,
             ..Settings::default()
         };
         for (key, value, source) in values {
@@ -318,6 +320,10 @@ impl Settings {
 
     pub(super) fn raw_commands(&self) -> bool {
         self.raw_commands
+    }
+
+    pub(super) fn test_webhook(&self) -> Option<NonZeroU64> {
+        self.test_webhook
     }
 
     pub(super) fn version(&self) -> &'static str {
@@ -368,6 +374,11 @@ impl Settings {
 
     pub(super) fn with_raw_commands(mut self, raw_commands: bool) -> Self {
         self.raw_commands = raw_commands;
+        self
+    }
+
+    pub(super) fn with_test_webhook(mut self, webhook: NonZeroU64) -> Self {
+        self.test_webhook = Some(webhook);
         self
     }
 

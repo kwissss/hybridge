@@ -18,6 +18,9 @@ impl Core {
     pub(super) fn discord_message(&mut self, message: DiscordMessage, now: Instant) -> Vec<Action> {
         match self.chat_of(message.channel) {
             Some(chat) if !message.author.bot => {
+                if let Some(actions) = self.test_webhook_raw(&message, chat, now) {
+                    return actions;
+                }
                 // Someone else may have written a forwarded command, so it does not run.
                 let typed = if message.forwarded {
                     ""
