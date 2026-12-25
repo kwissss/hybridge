@@ -155,7 +155,7 @@ impl Core {
         let title = commands::link::FORCELINK.title;
         if !commands::valid_player_name(&player) {
             let card = commands::failure_card(title, "That is not a valid player name.");
-            return self.answer(requester, CommandAnswer::on_discord(card).private(), now);
+            return self.answer(requester, CommandAnswer::on_discord(card).private());
         }
         let (wait, requester) = requester.waits(true);
         let mut actions: Vec<Action> = wait.into_iter().collect();
@@ -176,14 +176,13 @@ impl Core {
         member: NonZeroU64,
         requester: Requester,
         found: Result<Player, Unknown>,
-        now: Instant,
     ) -> Vec<Action> {
         let title = commands::link::FORCELINK.title;
         let Player { uuid, name: player } = match found {
             Ok(player) => player,
             Err(unknown) => {
                 let card = commands::failure_card(title, &unknown.text().to_string());
-                return self.answer(requester, CommandAnswer::on_discord(card).private(), now);
+                return self.answer(requester, CommandAnswer::on_discord(card).private());
             }
         };
         let link = Link {
@@ -208,7 +207,7 @@ impl Core {
             ));
         }
         let answer = CommandAnswer::on_discord(Card::titled(title, &text, GREEN)).private();
-        let mut actions = self.answer(requester, answer, now);
+        let mut actions = self.answer(requester, answer);
         actions.extend(linked);
         actions.push(Action::audit(commands::audit_entry(
             title,
@@ -236,7 +235,7 @@ impl Core {
         let link = match player {
             Some(_) if level < Level::Admin => {
                 let refused = answer("Only admins can unlink another member.", super::cards::RED);
-                return self.answer(requester, refused, now);
+                return self.answer(requester, refused);
             }
             Some(player) => {
                 let (wait, requester) = requester.waits(true);
@@ -251,10 +250,10 @@ impl Core {
         };
         let Some(link) = link else {
             let refused = answer("There is no such link.", super::cards::RED);
-            return self.answer(requester, refused, now);
+            return self.answer(requester, refused);
         };
         let removed = CommandAnswer::on_discord(self.removed_card(&link)).private();
-        let mut actions = self.answer(requester, removed, now);
+        let mut actions = self.answer(requester, removed);
         actions.extend(self.remove_link(&link));
         actions
     }
@@ -304,7 +303,6 @@ impl Core {
         &mut self,
         requester: Requester,
         found: Result<Player, Unknown>,
-        now: Instant,
     ) -> Vec<Action> {
         let link = found
             .as_ref()
@@ -323,11 +321,11 @@ impl Core {
             );
             let card = Card::titled(title, &text, super::cards::RED);
             let line = format!("{player} is not linked to Discord.");
-            return self.answer(requester, CommandAnswer::new(line, card), now);
+            return self.answer(requester, CommandAnswer::new(line, card));
         };
         let line = format!("{player} is no longer linked to Discord.");
         let answer = CommandAnswer::new(line, self.removed_card(&link));
-        let mut actions = self.answer(requester, answer, now);
+        let mut actions = self.answer(requester, answer);
         actions.extend(self.remove_link(&link));
         actions
     }

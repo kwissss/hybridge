@@ -100,7 +100,7 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
 fn unlink(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = invocation.argument();
     match invocation.caller {
-        Caller::Game(author) => core.unlink_found(invocation.requester, Ok(author), now),
+        Caller::Game(author) => core.unlink_found(invocation.requester, Ok(author)),
         Caller::Discord(member) => {
             core.unlink(member, invocation.level, player, invocation.requester, now)
         }

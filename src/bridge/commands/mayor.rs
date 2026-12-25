@@ -70,9 +70,9 @@ impl Core {
         match election.value() {
             Some(answer) if election.state(FRESH, now) == State::Ready => {
                 let answer = CommandAnswer::new(game_line(answer), card(answer));
-                self.answer(requester, answer, now)
+                self.answer(requester, answer)
             }
-            _ => self.lookup_failure(&MAYOR, requester, unavailable(&Fetch::Election), now),
+            _ => self.lookup_failure(&MAYOR, requester, unavailable(&Fetch::Election)),
         }
     }
 }

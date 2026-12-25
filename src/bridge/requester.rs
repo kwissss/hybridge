@@ -1,5 +1,3 @@
-use std::time::Instant;
-
 use super::{Action, Card, Chat, Core, Interaction, MessageRef, Response};
 
 // Who asked for a command, which decides where each form of its answer goes. A command gives its
@@ -148,12 +146,7 @@ impl Requester {
 }
 
 impl Core {
-    pub(super) fn answer(
-        &mut self,
-        requester: Requester,
-        answer: CommandAnswer,
-        _now: Instant,
-    ) -> Vec<Action> {
+    pub(super) fn answer(&mut self, requester: Requester, answer: CommandAnswer) -> Vec<Action> {
         let CommandAnswer {
             lines,
             card,
@@ -213,10 +206,9 @@ impl Core {
         &mut self,
         requester: Requester,
         answer: CommandAnswer,
-        now: Instant,
     ) -> (Vec<Action>, Requester) {
         let later = requester.clone().responded();
-        (self.answer(requester, answer, now), later)
+        (self.answer(requester, answer), later)
     }
 
     // Discord's interaction token is a secret that only the member who asked sees, from which
@@ -226,7 +218,6 @@ impl Core {
         &mut self,
         requester: Requester,
         line: String,
-        now: Instant,
         with_secret: impl FnOnce(&mut Core, &str, Requester) -> Vec<Action>,
     ) -> Vec<Action> {
         match &requester.0 {
@@ -235,7 +226,7 @@ impl Core {
                 with_secret(self, &token, requester)
             }
             Origin::Game(_) | Origin::Unanswered | Origin::Prefix(..) => {
-                self.answer(requester, CommandAnswer::in_game(line), now)
+                self.answer(requester, CommandAnswer::in_game(line))
             }
         }
     }

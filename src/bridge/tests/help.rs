@@ -3,14 +3,17 @@ use proptest::test_runner::FileFailurePersistence;
 
 use super::*;
 
+// The answer to !help with the default settings.
+pub(super) const HELP: [&str; 2] = [
+    "The commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help and !link.",
+    "More commands are !unlink, !inactivity, !back, !bz and !ah.",
+];
+
 #[test]
 fn help_in_the_game_lists_the_game_commands_in_two_lines() {
     assert_eq!(
         help_lines(settings()),
-        [
-            "gc The commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help and !link.",
-            "gc More commands are !unlink, !inactivity, !back, !bz and !ah."
-        ]
+        HELP.map(|line| format!("gc {line}"))
     );
 }
 
@@ -31,7 +34,7 @@ fn help_lines(settings: Settings) -> Vec<String> {
         .collect()
 }
 
-// The full list is in the first test only, so a new command changes one expected answer.
+// The full list is in HELP only, so a new command changes one expected answer.
 #[test]
 fn a_long_prefix_and_the_soopy_commands_leave_help_on_two_lines() {
     let hb = settings().with_command_prefix("hb!".into());

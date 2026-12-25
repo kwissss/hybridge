@@ -151,11 +151,11 @@ impl Core {
         let requester = invocation.requester;
         let player = match self.asked_player(lookup.definition(), argument, invocation.caller) {
             Ok(player) => player,
-            Err(text) => return self.lookup_failure(lookup.definition(), requester, text, now),
+            Err(text) => return self.lookup_failure(lookup.definition(), requester, text),
         };
         if !self.settings.lookups() {
             let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
-            return self.lookup_failure(lookup.definition(), requester, text.into(), now);
+            return self.lookup_failure(lookup.definition(), requester, text.into());
         }
         let (wait, requester) = requester.waits(false);
         let mut actions: Vec<Action> = wait.into_iter().collect();
@@ -181,7 +181,7 @@ impl Core {
             Ok(player) => self.look_up(requester, lookup, player, now),
             Err(unknown) => {
                 let text = unknown.text().plain().into();
-                self.lookup_answer(requester, lookup, Err(text), now)
+                self.lookup_answer(requester, lookup, Err(text))
             }
         }
     }
@@ -204,18 +204,16 @@ impl Core {
         definition: &Definition,
         requester: Requester,
         text: String,
-        now: Instant,
     ) -> Vec<Action> {
         let shown = OutsideText::from(&text).to_string();
         let card = commands::failure_card(definition.title, &shown);
-        self.answer(requester, CommandAnswer::new(text, card), now)
+        self.answer(requester, CommandAnswer::new(text, card))
     }
 
     pub(super) fn lookup_answered(
         &mut self,
         uuid: PlayerUuid,
         profile: &Result<Option<Profile>, String>,
-        now: Instant,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
@@ -226,7 +224,7 @@ impl Core {
                 member: found.member.clone(),
                 bank: found.bank,
             });
-            actions.extend(self.lookup_answer(requester, lookup, profile, now));
+            actions.extend(self.lookup_answer(requester, lookup, profile));
         }
         actions
     }
@@ -236,11 +234,10 @@ impl Core {
         requester: Requester,
         lookup: Lookup,
         profile: Result<MemberProfile, String>,
-        now: Instant,
     ) -> Vec<Action> {
         match profile.and_then(|profile| lookup.answer(&profile)) {
-            Ok((text, card)) => self.answer(requester, CommandAnswer::new(text, card), now),
-            Err(text) => self.lookup_failure(lookup.definition(), requester, text, now),
+            Ok((text, card)) => self.answer(requester, CommandAnswer::new(text, card)),
+            Err(text) => self.lookup_failure(lookup.definition(), requester, text),
         }
     }
 }

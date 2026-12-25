@@ -59,7 +59,7 @@ impl Core {
     fn hypixel_answered(&mut self, answer: Answer, now: Instant) -> Vec<Action> {
         match answer {
             Answer::Profile(uuid, profile) => {
-                let mut actions = self.lookup_answered(uuid, &profile, now);
+                let mut actions = self.lookup_answered(uuid, &profile);
                 for player in self.joining.asking.collect(uuid) {
                     let progress = needed(&profile, &player).map(Progress::of);
                     actions.extend(self.join_progress_found(&player, uuid, progress, now));
@@ -77,14 +77,14 @@ impl Core {
                 actions
             }
             Answer::DiscordName(uuid, named) => {
-                let mut actions = self.profile_link_answered(uuid, &named, now);
+                let mut actions = self.profile_link_answered(uuid, &named);
                 actions.extend(self.profile_name_read(uuid, &named, now));
                 actions.extend(self.auto_link_answered(uuid, named, now));
                 actions
             }
             Answer::Guild(read) => {
                 let mut actions = self.guild_data_read(read, now);
-                actions.extend(self.answer_top_week(now));
+                actions.extend(self.answer_top_week());
                 actions
             }
         }

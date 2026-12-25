@@ -254,7 +254,7 @@ The Discord messages and other lines that wait, in order, to go into the game fr
 _Avoid_: Outbox (that finishes the actions of an event), buffer
 
 **Answer post**:
-What a bridge channel shows of one line of a command's answer. It waits in the send queue with that line, and goes out when the game shows the line or the send queue is done with it in another way.
+What a bridge channel shows of one line of a command's answer.
 _Avoid_: Echo (that is Hypixel's line)
 
 **Raw line**:

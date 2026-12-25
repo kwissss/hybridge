@@ -87,7 +87,7 @@ fn top(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     if invocation.argument().as_deref() == Some(WEEK) {
         return core.start_top_week(invocation.requester, now);
     }
-    core.start_query(&TOP_TODAY, None, invocation.requester, now)
+    core.start_query(&TOP_TODAY, None, invocation.requester)
 }
 
 pub const MEMBER: Definition = Definition {
@@ -152,7 +152,7 @@ impl GuildRead for MemberQuery {
         self: Box<Self>,
         core: &mut Core,
         answer: Option<Answer>,
-        now: Instant,
+        _: Instant,
     ) -> Vec<Action> {
         let card = match answer {
             Some(answer) => {
@@ -172,26 +172,26 @@ impl GuildRead for MemberQuery {
             }
             None => Card::titled(self.definition.title, NO_ANSWER, YELLOW),
         };
-        (*self).answer(core, card, now)
+        (*self).answer(core, card)
     }
 
     fn asked(&self) -> bool {
         true
     }
 
-    fn failed(self: Box<Self>, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+    fn failed(self: Box<Self>, core: &mut Core, reason: &str, _: Instant) -> Vec<Action> {
         let card = commands::failure_card(self.definition.title, reason);
-        (*self).answer(core, card, now)
+        (*self).answer(core, card)
     }
 }
 
 impl MemberQuery {
-    fn answer(self, core: &mut Core, card: Card, now: Instant) -> Vec<Action> {
+    fn answer(self, core: &mut Core, card: Card) -> Vec<Action> {
         let mut answer = CommandAnswer::on_discord(card);
         if private(self.definition) {
             answer = answer.private();
         }
-        core.answer(self.requester, answer, now)
+        core.answer(self.requester, answer)
     }
 }
 
@@ -221,13 +221,12 @@ impl Core {
         definition: &'static Definition,
         argument: Option<String>,
         requester: Requester,
-        now: Instant,
     ) -> Vec<Action> {
         let refused = |text: &str| {
             CommandAnswer::on_discord(commands::failure_card(definition.title, text)).private()
         };
         if !self.connections.minecraft() {
-            return self.answer(requester, refused(NOT_CONNECTED), now);
+            return self.answer(requester, refused(NOT_CONNECTED));
         }
         let Run::Query(Query { line: base, learn }) = definition.run else {
             return vec![];
@@ -239,7 +238,7 @@ impl Core {
             let player = argument.unwrap_or_default();
             // The name goes into a guild command, so a space would add arguments.
             if !commands::valid_player_name(&player) {
-                return self.answer(requester, refused("That is not a valid player name."), now);
+                return self.answer(requester, refused("That is not a valid player name."));
             }
             let line = GameLine::checked(format!("{base} {player}"));
             asked = Some(player);

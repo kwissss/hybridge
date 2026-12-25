@@ -27,11 +27,11 @@ impl Core {
         };
         if let Some(text) = missing {
             let answer = CommandAnswer::on_discord(failure_card(TOP.title, text)).private();
-            return self.answer(requester, answer, now);
+            return self.answer(requester, answer);
         }
         if self.guild_data.failed_lately(now) {
             let answer = CommandAnswer::on_discord(self.top_week_card());
-            return self.answer(requester, answer, now);
+            return self.answer(requester, answer);
         }
         let (wait, requester) = requester.waits(false);
         // Before the read, because a cached answer comes at once.
@@ -42,16 +42,14 @@ impl Core {
     }
 
     // The read of the guild data ended, also when it failed.
-    pub(in crate::bridge) fn answer_top_week(&mut self, now: Instant) -> Vec<Action> {
+    pub(in crate::bridge) fn answer_top_week(&mut self) -> Vec<Action> {
         if self.top_week_asked.is_empty() {
             return vec![];
         }
         let card = self.top_week_card();
         std::mem::take(&mut self.top_week_asked)
             .into_iter()
-            .flat_map(|requester| {
-                self.answer(requester, CommandAnswer::on_discord(card.clone()), now)
-            })
+            .flat_map(|requester| self.answer(requester, CommandAnswer::on_discord(card.clone())))
             .collect()
     }
 

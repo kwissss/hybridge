@@ -74,7 +74,7 @@ impl RawLines {
     }
 }
 
-fn raw(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn raw(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let Caller::Discord(member) = invocation.caller else {
         return vec![];
     };
@@ -94,7 +94,7 @@ fn raw(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         Ok(line) => line,
         Err(reason) => {
             let refused = CommandAnswer::on_discord(failure_card(RAW.title, reason)).private();
-            let mut actions = core.answer(invocation.requester, refused, now);
+            let mut actions = core.answer(invocation.requester, refused);
             actions.push(audit(reason, RED));
             return actions;
         }
@@ -134,12 +134,12 @@ impl Core {
             } else {
                 Card::titled(RAW.title, &verbatim(&line.answer), GREEN)
             };
-            actions.extend(self.answer_raw(line.requester, card, now));
+            actions.extend(self.answer_raw(line.requester, card));
         }
         actions
     }
 
-    pub(in crate::bridge) fn raw_lines_stopped(&mut self, now: Instant) -> Vec<Action> {
+    pub(in crate::bridge) fn raw_lines_stopped(&mut self) -> Vec<Action> {
         let mut actions = Vec::new();
         for line in std::mem::take(&mut self.raw_lines).0 {
             let card = if line.answer.is_empty() {
@@ -147,12 +147,12 @@ impl Core {
             } else {
                 Card::titled(RAW.title, &verbatim(&line.answer), GREEN)
             };
-            actions.extend(self.answer_raw(line.requester, card, now));
+            actions.extend(self.answer_raw(line.requester, card));
         }
         actions
     }
 
-    fn answer_raw(&mut self, requester: Requester, card: Card, now: Instant) -> Vec<Action> {
-        self.answer(requester, CommandAnswer::on_discord(card).private(), now)
+    fn answer_raw(&mut self, requester: Requester, card: Card) -> Vec<Action> {
+        self.answer(requester, CommandAnswer::on_discord(card).private())
     }
 }

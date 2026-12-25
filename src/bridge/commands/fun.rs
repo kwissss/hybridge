@@ -117,7 +117,7 @@ const ANSWERS: [&str; 12] = [
     "I was AFK, ask again",
 ];
 
-fn eight_ball(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn eight_ball(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     if invocation
         .argument()
         .is_none_or(|text| text.trim().is_empty())
@@ -125,22 +125,22 @@ fn eight_ball(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
         let hint = |prefix: &str| {
             format!(", ask me something first, like {prefix}8ball Will I drop a Handle today?")
         };
-        return refused(core, invocation, hint, now);
+        return refused(core, invocation, hint);
     }
     let answer = ANSWERS[(core.random)(ANSWERS.len() as u32) as usize];
-    answered(core, invocation, &format!(", {answer}."), now)
+    answered(core, invocation, &format!(", {answer}."))
 }
 
-fn coinflip(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn coinflip(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let side = if (core.random)(2) == 0 {
         "heads"
     } else {
         "tails"
     };
-    answered(core, invocation, &format!(" flipped {side}."), now)
+    answered(core, invocation, &format!(" flipped {side}."))
 }
 
-fn dice(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn dice(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let kind = invocation.argument().unwrap_or_default();
     let dice = match kind.trim() {
         "" => Some(Dice::Normal),
@@ -155,7 +155,7 @@ fn dice(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
                  and {prefix}dice{space}top."
             )
         };
-        return refused(core, invocation, hint, now);
+        return refused(core, invocation, hint);
     };
     let rules = dice.rules();
     let random = &mut core.random;
@@ -191,11 +191,11 @@ fn dice(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     };
     let rolled = format!(" rolled a {side} on the {}{result}", rules.name);
     let mut actions: Vec<Action> = counted.map(|counted| counted.save).into_iter().collect();
-    actions.extend(answered(core, invocation, &rolled, now));
+    actions.extend(answered(core, invocation, &rolled));
     actions
 }
 
-fn pick(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+fn pick(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let typed = invocation.argument().unwrap_or_default();
     let options: Vec<&str> = if typed.contains(',') {
         typed.split(',').map(str::trim).collect()
@@ -213,7 +213,7 @@ fn pick(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
                 ", give me at least two things to pick from, like {prefix}pick Dungeons, Slayer."
             )
         };
-        return refused(core, invocation, hint, now);
+        return refused(core, invocation, hint);
     }
     let picked = options.swap_remove((core.random)(options.len() as u32) as usize);
     let line: String = std::iter::once(sentence(&picked.words))
@@ -225,7 +225,7 @@ fn pick(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         line: format!(", I pick{line}"),
         card: format!(", I pick {}", sentence(&picked.shown)),
     };
-    answer(core, invocation, rest, GREEN, now)
+    answer(core, invocation, rest, GREEN)
 }
 
 // A period after a link would become a part of it.
@@ -238,22 +238,17 @@ fn sentence(text: &str) -> String {
     }
 }
 
-fn answered(core: &mut Core, invocation: Invocation, rest: &str, now: Instant) -> Vec<Action> {
-    answer(core, invocation, rest.into(), GREEN, now)
+fn answered(core: &mut Core, invocation: Invocation, rest: &str) -> Vec<Action> {
+    answer(core, invocation, rest.into(), GREEN)
 }
 
 // The hint takes what comes before a command's name. Only a slash command gets the card.
-fn refused(
-    core: &mut Core,
-    invocation: Invocation,
-    hint: impl Fn(&str) -> String,
-    now: Instant,
-) -> Vec<Action> {
+fn refused(core: &mut Core, invocation: Invocation, hint: impl Fn(&str) -> String) -> Vec<Action> {
     let rest = AfterName {
         line: hint(core.settings.command_prefix()),
         card: hint("/"),
     };
-    answer(core, invocation, rest, RED, now)
+    answer(core, invocation, rest, RED)
 }
 
 // The two forms of an answer after the name of the member who asked, which starts every answer.
@@ -271,18 +266,12 @@ impl From<&str> for AfterName {
     }
 }
 
-fn answer(
-    core: &mut Core,
-    invocation: Invocation,
-    rest: AfterName,
-    color: u32,
-    now: Instant,
-) -> Vec<Action> {
+fn answer(core: &mut Core, invocation: Invocation, rest: AfterName, color: u32) -> Vec<Action> {
     let name = asker(core, &invocation);
     let shown = OutsideText::from(format!("{name}{}", rest.card)).to_string();
     let card = Card::titled(invocation.definition.title, &shown, color);
     let answer = CommandAnswer::new(format!("{name}{}", rest.line), card).outside();
-    core.answer(invocation.requester, answer, now)
+    core.answer(invocation.requester, answer)
 }
 
 // The member who asked, by the name that guild chat shows for them.

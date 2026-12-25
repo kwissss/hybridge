@@ -368,7 +368,7 @@ impl Core {
                 if let Some(card) = self.login_reply() {
                     let requester = Requester::press(press.interaction);
                     let answer = CommandAnswer::on_discord(card).private();
-                    let (actions, requester) = self.answer_kept(requester, answer, now);
+                    let (actions, requester) = self.answer_kept(requester, answer);
                     self.login_replies.push((requester, now));
                     return actions;
                 }

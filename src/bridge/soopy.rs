@@ -141,7 +141,7 @@ impl Core {
                 "Name a player, for example {}nw PolarBlunk, or link your Minecraft account with /link.",
                 self.settings.soopy_prefix()
             );
-            return self.answer(requester, CommandAnswer::in_game(hint), now);
+            return self.answer(requester, CommandAnswer::in_game(hint));
         }
         let named = player.flatten().map(String::from);
         // Soopy needs the player who asks only when the command names none.
@@ -179,7 +179,7 @@ impl Core {
     ) -> Vec<Action> {
         match found {
             Err(unknown) if unknown.missing != Missing::Unavailable => {
-                self.answer_soopy(&fetch, unknown.text().plain(), now)
+                self.answer_soopy(&fetch, unknown.text().plain())
             }
             _ => self.send_to_soopy(fetch, now),
         }
@@ -191,20 +191,20 @@ impl Core {
             return vec![];
         }
         if self.fetches.soopy_throttled(now) {
-            return self.answer_soopy(&fetch, &unavailable(&fetch), now);
+            return self.answer_soopy(&fetch, &unavailable(&fetch));
         }
         self.fetch(fetch, now)
     }
 
-    pub(super) fn soopy_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
+    pub(super) fn soopy_fetched(&mut self, fetched: Fetched) -> Vec<Action> {
         let line = match soopy_text(&fetched) {
             Some(text) => format!("Soopy: {text}"),
             None => unavailable(&fetched.fetch),
         };
-        self.answer_soopy(&fetched.fetch, &line, now)
+        self.answer_soopy(&fetched.fetch, &line)
     }
 
-    fn answer_soopy(&mut self, fetch: &Fetch, line: &str, now: Instant) -> Vec<Action> {
+    fn answer_soopy(&mut self, fetch: &Fetch, line: &str) -> Vec<Action> {
         let asked: Vec<_> = (self.soopy.asked)
             .extract_if(.., |(asked, ..)| asked == fetch)
             .collect();
@@ -212,7 +212,7 @@ impl Core {
             .into_iter()
             .flat_map(|(_, requester, _)| {
                 let answer = CommandAnswer::in_game(line.into()).outside();
-                self.answer(requester, answer, now)
+                self.answer(requester, answer)
             })
             .collect()
     }
