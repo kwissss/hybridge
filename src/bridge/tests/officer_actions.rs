@@ -228,7 +228,7 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
         Option<&'a str>,
         &'a str,
     );
-    let rows: [Row; 9] = [
+    let rows: [Row; 10] = [
         (
             "ban",
             &["NoSuchPlayer123", "spam"],
@@ -277,6 +277,13 @@ fn ban_invite_and_promote_refuse_a_player_with_an_audit_entry() {
             None,
             Some("Steve is already banned."),
             "/ban Steve spam",
+        ),
+        (
+            "ban",
+            &["tidewaterrrrrrrr", "spam"],
+            None,
+            Some("TIDEWATERRRRRRRR is the bridge account, so you can't ban it."),
+            "/ban TIDEWATERRRRRRRR spam",
         ),
         (
             "invite",

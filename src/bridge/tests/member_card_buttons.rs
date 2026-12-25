@@ -1,6 +1,6 @@
 use super::daily_limits::counted;
-use super::member_card::grey;
-use super::members_page::{feed, list_of, listed, officer_opens};
+use super::member_card::{card_picked, grey, page_open};
+use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed, officer_opens};
 use super::moderation::{KICKED, audit_at};
 use super::panel::{PANEL, member_press, panel_of, text};
 use super::panel_redraws::other;
@@ -483,4 +483,17 @@ fn a_refusal_for_a_permission_greys_the_buttons_and_features_that_need_it() {
         sends_over_time(&mut core, pressed, again)
             .contains(&Action::SendInGame("g promote Steve".into()))
     );
+}
+
+#[test]
+fn every_button_is_grey_on_the_card_of_the_bridge_account() {
+    let (mut core, later) = page_open();
+    let card = card_picked(&mut core, BRIDGE_ACCOUNT.as_str(), &[OFFICER_ROLE], later);
+    let (buttons, footnote) = grey(&card);
+    assert!(
+        buttons.ends_with(&["Kick", "Ban"]) && buttons.len() == 7,
+        "{buttons:?}"
+    );
+    let why = "-# This is the bridge account, so the grey buttons don't work on it.";
+    assert_eq!(footnote, Some(why));
 }

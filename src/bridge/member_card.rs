@@ -113,6 +113,7 @@ const ACTIONS: [CardAction; 7] = [
 enum Grey {
     Level,
     TurnedOff,
+    BridgeAccount,
     Rank,
     Permission(GamePermission),
 }
@@ -126,6 +127,10 @@ fn footnote(greys: &[(&CardAction, Grey)]) -> Option<String> {
     }
     if has(Grey::TurnedOff) {
         lines.push("Your roles can't use the grey buttons.".into());
+    }
+    if has(Grey::BridgeAccount) {
+        let text = "This is the bridge account, so the grey buttons don't work on it.";
+        lines.push(text.into());
     }
     if has(Grey::Rank) {
         lines.push("Their rank is too high for the bridge account.".into());
@@ -523,7 +528,12 @@ impl Core {
     }
 
     // The card keeps to the roles, so Manage Server, which opens the panel, counts for nothing.
-    fn grey(&self, action: &CardAction, roles: &[NonZeroU64], beyond_reach: bool) -> Option<Grey> {
+    fn grey(
+        &self,
+        action: &CardAction,
+        roles: &[NonZeroU64],
+        beyond_reach: Option<Grey>,
+    ) -> Option<Grey> {
         if self.level_for(roles, action.definition) < action.definition.level {
             return Some(if self.level_of(roles) < action.definition.level {
                 Grey::Level
@@ -531,21 +541,26 @@ impl Core {
                 Grey::TurnedOff
             });
         }
+        if beyond_reach == Some(Grey::BridgeAccount) {
+            return beyond_reach;
+        }
         let permission = action.permission()?;
-        if beyond_reach {
-            return Some(Grey::Rank);
+        if beyond_reach.is_some() {
+            return beyond_reach;
         }
         (!self.may_in_game(permission)).then_some(Grey::Permission(permission))
     }
 
     // Hypixel acts on no member at or above the bridge account's rank, and on no Guild Master.
     // A member or a bridge account of an unknown rank is in reach until the gates find out.
-    fn beyond_reach(&self, uuid: PlayerUuid) -> bool {
-        let Some(place) = self.member_place(uuid) else {
-            return false;
-        };
+    fn beyond_reach(&self, uuid: PlayerUuid) -> Option<Grey> {
+        if self.bridge_account.is(uuid) {
+            return Some(Grey::BridgeAccount);
+        }
+        let place = self.member_place(uuid)?;
         let reach = self.rank_reach();
-        reach.account().is_some() && !reach.reaches(place)
-            || self.listed_rank(uuid) == Some(&GUILD_MASTER.into())
+        let too_high = reach.account().is_some() && !reach.reaches(place)
+            || self.listed_rank(uuid) == Some(&GUILD_MASTER.into());
+        too_high.then_some(Grey::Rank)
     }
 }
