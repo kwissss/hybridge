@@ -2,8 +2,7 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
-
+use super::cached::{Cached, State};
 use super::commands::prices::price_answer;
 use super::fetch_queue::{Fetched, unavailable};
 use super::item_names;
@@ -12,10 +11,16 @@ use super::{Action, Core, Fetch, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(60);
 const NAMES_COUNT: Duration = Duration::from_secs(86_400);
-// After a failed read, the table is not asked for again in this time.
-const PAUSE: Duration = Duration::from_secs(60);
 // Far above every price in the game, so that the sums of an answer cannot overflow.
 const HIGHEST_PRICE: f64 = 1e15;
+
+// The rows of the small tables that the API adapter makes from the big answers, as JSON arrays.
+// The ID and the name of an item.
+pub type NameRow = (String, String);
+// The ID of a product, what an instant buy costs, what an instant sale gives, and the trade.
+pub type BazaarRow = (String, Option<f64>, Option<f64>, u64);
+// The ID and the lowest BIN of an item.
+pub type LowestBinRow = (String, f64);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Market {
@@ -55,6 +60,8 @@ pub(super) enum Found {
     // An item that no market has at the moment.
     Nowhere(String),
     NoItem,
+    // Not in this market, and the table of the other one, which could name it, cannot be read.
+    OnlyNotHere,
     // A table that the answer needs cannot be read.
     Unavailable(String),
 }
@@ -70,54 +77,6 @@ impl Entry {
             words: Words::of(&name),
             name,
         }
-    }
-}
-
-// A table as its last good read left it.
-struct Table<T> {
-    read: Option<(Instant, T)>,
-    failed_at: Option<Instant>,
-}
-
-impl<T> Default for Table<T> {
-    fn default() -> Self {
-        Self {
-            read: None,
-            failed_at: None,
-        }
-    }
-}
-
-enum State {
-    Ready,
-    Failed,
-    Missing,
-}
-
-impl<T> Table<T> {
-    fn state(&self, counts: Duration, now: Instant) -> State {
-        let within = |at: Instant, time| now.duration_since(at) < time;
-        if (self.read.as_ref()).is_some_and(|(at, _)| within(*at, counts)) {
-            State::Ready
-        } else if self.failed_at.is_some_and(|at| within(at, PAUSE)) {
-            State::Failed
-        } else {
-            State::Missing
-        }
-    }
-
-    fn store(&mut self, table: Option<T>, now: Instant) {
-        match table {
-            Some(table) => {
-                self.read = Some((now, table));
-                self.failed_at = None;
-            }
-            None => self.failed_at = Some(now),
-        }
-    }
-
-    fn table(&self) -> Option<&T> {
-        self.read.as_ref().map(|(_, table)| table)
     }
 }
 
@@ -138,9 +97,9 @@ struct Question {
 
 #[derive(Default)]
 pub(super) struct MarketPrices {
-    items: Table<Items>,
-    bazaar: Table<Rows>,
-    auctions: Table<Rows>,
+    items: Cached<Items>,
+    bazaar: Cached<Rows>,
+    auctions: Cached<Rows>,
     // The rows of both tables with their names. Of two that match a text equally well, the first
     // one counts: the one with more trade on the bazaar, and the one that comes first in the
     // alphabet on the auction house.
@@ -172,7 +131,7 @@ impl MarketPrices {
         if matches!(own, State::Failed) {
             return Ok(Found::Unavailable(unavailable(&market.fetch())));
         }
-        let Some(items) = self.items.table() else {
+        let Some(items) = self.items.value() else {
             return Ok(Found::Unavailable(unavailable(&Fetch::ItemNames)));
         };
         let in_items = |how| {
@@ -204,6 +163,11 @@ impl MarketPrices {
         if other_on && matches!(other_state, State::Missing) {
             return Err(vec![other.fetch()]);
         }
+        let no_match = if other_on && matches!(other_state, State::Failed) {
+            Found::OnlyNotHere
+        } else {
+            Found::NoItem
+        };
         let in_other = |how| {
             (other_on && matches!(other_state, State::Ready))
                 .then(|| self.price(other, item, how))
@@ -221,7 +185,7 @@ impl MarketPrices {
             .or_else(|| in_own(Match::Typo).map(price))
             .or_else(|| in_other(Match::Typo))
             .or_else(|| in_items(Match::Typo).map(unsold))
-            .unwrap_or(Found::NoItem))
+            .unwrap_or(no_match))
     }
 
     fn state(&self, market: Market, now: Instant) -> State {
@@ -241,15 +205,10 @@ impl MarketPrices {
     }
 
     fn store(&mut self, fetch: &Fetch, body: Option<&str>, now: Instant) {
-        let rows = body
-            .and_then(|body| serde_json::from_str::<Vec<Value>>(body).ok())
-            .filter(|rows| !rows.is_empty());
         match fetch {
-            Fetch::ItemNames => self.items.store(rows.map(|rows| items(&rows)), now),
-            Fetch::Bazaar => self.bazaar.store(rows.map(|rows| bazaar_rows(&rows)), now),
-            _ => self
-                .auctions
-                .store(rows.map(|rows| auction_rows(&rows)), now),
+            Fetch::ItemNames => self.items.store(body.and_then(items), now),
+            Fetch::Bazaar => self.bazaar.store(body.and_then(bazaar_rows), now),
+            _ => self.auctions.store(body.and_then(auction_rows), now),
         }
         self.bazaar_entries = named(&self.bazaar, &self.items);
         self.auction_entries = named(&self.auctions, &self.items);
@@ -258,9 +217,9 @@ impl MarketPrices {
     }
 }
 
-fn named(rows: &Table<Rows>, items: &Table<Items>) -> Vec<(Entry, Price)> {
-    let names = items.table().map(|items| &items.names);
-    (rows.table().into_iter().flatten())
+fn named(rows: &Cached<Rows>, items: &Cached<Items>) -> Vec<(Entry, Price)> {
+    let names = items.value().map(|items| &items.names);
+    (rows.value().into_iter().flatten())
         .filter_map(|(id, price)| {
             let name = names.and_then(|names| names.get(id)).cloned();
             let name = name.or_else(|| item_names::from_id(id))?;
@@ -269,58 +228,45 @@ fn named(rows: &Table<Rows>, items: &Table<Items>) -> Vec<(Entry, Price)> {
         .collect()
 }
 
-fn items(rows: &[Value]) -> Items {
-    let names: HashMap<String, String> = rows
-        .iter()
-        .filter_map(|row| {
-            let name = item_names::clean(row[1].as_str()?)?;
-            Some((row[0].as_str()?.into(), name))
-        })
+// Each table is None for a body that holds no row, which counts as a failed read.
+fn items(body: &str) -> Option<Items> {
+    let rows: Vec<NameRow> = serde_json::from_str(body).ok()?;
+    let names: HashMap<String, String> = (rows.into_iter())
+        .filter_map(|(id, name)| Some((id, item_names::clean(&name)?)))
         .collect();
     let mut sorted: Vec<&String> = names.values().collect();
     sorted.sort();
     sorted.dedup();
-    let entries = sorted.into_iter().cloned().map(Entry::new).collect();
-    Items { names, entries }
+    let entries: Vec<Entry> = sorted.into_iter().cloned().map(Entry::new).collect();
+    (!entries.is_empty()).then_some(Items { names, entries })
 }
 
-fn price(value: &Value) -> Option<f64> {
-    let price = value.as_f64()?;
-    (0.0..=HIGHEST_PRICE).contains(&price).then_some(price)
+fn possible(price: &f64) -> bool {
+    (0.0..=HIGHEST_PRICE).contains(price)
 }
 
 // The product with the most trade first.
-fn bazaar_rows(rows: &[Value]) -> Rows {
-    let mut products: Vec<(u64, String, Price)> = rows
-        .iter()
-        .filter_map(|row| {
-            let prices = Price::Bazaar {
-                buy: price(&row[1]),
-                sell: price(&row[2]),
-            };
-            Some((
-                row[3].as_u64().unwrap_or(0),
-                row[0].as_str()?.into(),
-                prices,
-            ))
+fn bazaar_rows(body: &str) -> Option<Rows> {
+    let mut rows: Vec<BazaarRow> = serde_json::from_str(body).ok()?;
+    rows.sort_by_key(|(.., trade)| Reverse(*trade));
+    let rows: Rows = (rows.into_iter())
+        .map(|(id, buy, sell, _)| {
+            let (buy, sell) = (buy.filter(possible), sell.filter(possible));
+            (id, Price::Bazaar { buy, sell })
         })
         .collect();
-    products.sort_by_key(|(trade, ..)| Reverse(*trade));
-    (products.into_iter())
-        .map(|(_, id, prices)| (id, prices))
-        .collect()
+    (!rows.is_empty()).then_some(rows)
 }
 
 // The cheapest item first, so that of two items with the same name the cheaper one counts.
-fn auction_rows(rows: &[Value]) -> Rows {
-    let mut bins: Vec<(f64, String)> = rows
-        .iter()
-        .filter_map(|row| Some((price(&row[1])?, row[0].as_str()?.into())))
+fn auction_rows(body: &str) -> Option<Rows> {
+    let mut rows: Vec<LowestBinRow> = serde_json::from_str(body).ok()?;
+    rows.retain(|(_, price)| possible(price));
+    rows.sort_by(|(_, one), (_, other)| one.total_cmp(other));
+    let rows: Rows = (rows.into_iter())
+        .map(|(id, price)| (id, Price::LowestBin(price)))
         .collect();
-    bins.sort_by(|(one, _), (other, _)| one.total_cmp(other));
-    (bins.into_iter())
-        .map(|(price, id)| (id, Price::LowestBin(price)))
-        .collect()
+    (!rows.is_empty()).then_some(rows)
 }
 
 impl Core {

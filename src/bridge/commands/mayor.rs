@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::skyblock::and_list;
 use super::{Definition, Invocation, Level, Run};
+use crate::bridge::cached::{Cached, State};
 use crate::bridge::cards::GREEN;
 use crate::bridge::fetch_queue::{Fetch, unavailable};
 use crate::bridge::skyblock_election::{Election, Politician};
@@ -23,6 +24,7 @@ pub const MAYOR: Definition = Definition {
     always_in_game: false,
     grantable: false,
     prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -30,31 +32,15 @@ pub(super) const COMMANDS: &[Definition] = &[MAYOR];
 
 // An answer of Hypixel counts for this long.
 const FRESH: Duration = Duration::from_secs(300);
-// Any member can cause a read, so a failed one stops the next one for this long.
-const FAILED_PAUSE: Duration = Duration::from_secs(60);
-
 #[derive(Default)]
 pub(in crate::bridge) struct Mayors {
     // The members who wait for the election read in flight, which answers them all.
     asked: Vec<Requester>,
-    // The latest answer, with the time when it came.
-    election: Option<(Instant, Election)>,
-    failed_at: Option<Instant>,
-}
-
-impl Mayors {
-    fn fresh(&self, now: Instant) -> Option<&Election> {
-        let (at, election) = self.election.as_ref()?;
-        (now.duration_since(*at) < FRESH).then_some(election)
-    }
-
-    fn paused(&self, now: Instant) -> bool {
-        (self.failed_at).is_some_and(|at| now.duration_since(at) < FAILED_PAUSE)
-    }
+    election: Cached<Election>,
 }
 
 fn mayor(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    if core.mayors.fresh(now).is_some() || core.mayors.paused(now) {
+    if core.mayors.election.state(FRESH, now) != State::Missing {
         return core.mayor_answer(invocation.requester, now);
     }
     let (wait, requester) = invocation.requester.waits(false);
@@ -71,10 +57,7 @@ impl Core {
         election: Option<Election>,
         now: Instant,
     ) -> Vec<Action> {
-        match election {
-            Some(election) => self.mayors.election = Some((now, election)),
-            None => self.mayors.failed_at = Some(now),
-        }
+        self.mayors.election.store(election, now);
         std::mem::take(&mut self.mayors.asked)
             .into_iter()
             .flat_map(|requester| self.mayor_answer(requester, now))
@@ -82,11 +65,14 @@ impl Core {
     }
 
     fn mayor_answer(&mut self, requester: Requester, now: Instant) -> Vec<Action> {
-        let Some(election) = self.mayors.fresh(now) else {
-            return self.lookup_failure(&MAYOR, requester, unavailable(&Fetch::Election), now);
-        };
-        let answer = CommandAnswer::new(game_line(election), card(election));
-        self.answer(requester, answer, now)
+        let election = &self.mayors.election;
+        match election.value() {
+            Some(answer) if election.state(FRESH, now) == State::Ready => {
+                let answer = CommandAnswer::new(game_line(answer), card(answer));
+                self.answer(requester, answer, now)
+            }
+            _ => self.lookup_failure(&MAYOR, requester, unavailable(&Fetch::Election), now),
+        }
     }
 }
 

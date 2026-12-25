@@ -24,6 +24,7 @@ pub const STATUS: Definition = Definition {
     always_in_game: false,
     grantable: false,
     prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -42,6 +43,7 @@ pub const HELP: Definition = Definition {
     always_in_game: false,
     grantable: false,
     prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -60,6 +62,7 @@ pub const RECONNECT: Definition = Definition {
     always_in_game: false,
     grantable: false,
     prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -155,14 +158,17 @@ fn soopy_prefix(settings: &Settings) -> Option<&str> {
 
 fn help_card(settings: &Settings) -> Card {
     let card = help_with(settings, |definition| definition.arguments);
-    let length: usize = (card.sections.iter())
-        .map(|section| section.chars().count())
-        .sum();
-    if length <= TEXT {
+    if text_length(&card) <= TEXT {
         return card;
     }
     // Discord shows the arguments of a slash command while a member types it.
     help_with(settings, |_| &[])
+}
+
+fn text_length(card: &Card) -> usize {
+    (card.sections.iter())
+        .map(|section| section.chars().count())
+        .sum()
 }
 
 fn help_with(settings: &Settings, arguments: fn(&Definition) -> &'static [Argument]) -> Card {
@@ -202,8 +208,12 @@ fn help_with(settings: &Settings, arguments: fn(&Definition) -> &'static [Argume
             text.push_str(&format!("{written} · {}\n", definition.description));
         }
     }
-    text.extend(soopy_prefix(settings).map(soopy::help_section));
-    Card::titled(HELP.title, text.trim_end(), GREEN)
+    let card = |text: &str| Card::titled(HELP.title, text.trim_end(), GREEN);
+    if let Some(prefix) = soopy_prefix(settings) {
+        let room = TEXT.saturating_sub(text_length(&card(&text)) + 1);
+        text.push_str(&soopy::help_section(prefix, room));
+    }
+    card(&text)
 }
 
 fn state(up: bool) -> &'static str {

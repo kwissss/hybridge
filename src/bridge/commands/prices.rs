@@ -33,6 +33,7 @@ pub const BAZAAR: Definition = Definition {
     always_in_game: false,
     grantable: false,
     prefix_names: &[],
+    second_words: &[],
     switch: None,
 };
 
@@ -51,6 +52,7 @@ pub const AUCTIONS: Definition = Definition {
     always_in_game: false,
     grantable: false,
     prefix_names: &[],
+    second_words: &[],
     switch: Some(Switch {
         key: Key::AuctionPrices,
         is_on: Settings::auction_prices,
@@ -117,6 +119,16 @@ pub(in crate::bridge) fn price_answer(
         }),
         Found::NoItem => failure(market, settings, |_| {
             "No item has that name. Check the spelling.".into()
+        }),
+        Found::OnlyNotHere => failure(market, settings, |_| {
+            let (here, other) = match market {
+                Market::Bazaar => ("bazaar", "auction"),
+                Market::Auctions => ("auction house", "bazaar"),
+            };
+            format!(
+                "The {here} has no item with that name, and the {other} prices are not available. \
+                 Try again later."
+            )
         }),
         Found::Unavailable(text) => failure(market, settings, |_| text.clone()),
     }

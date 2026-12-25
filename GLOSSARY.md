@@ -556,6 +556,10 @@ _Avoid_: Game command
 The pretend coins that a player's rolls would win or lose in SkyBlock: the prizes minus the costs of the rolls, which can be below zero. An Archfiend Dye counts as a trophy of its own, not as coins.
 _Avoid_: Balance, score, winnings
 
+**Dice board**:
+The guild members with at least 10 dice rolls, in the order of their dice profit. Equal profits share a place.
+_Avoid_: Leaderboard, ranking
+
 **Dry streak**:
 The number of rolls in a row without a 6 or a 7, on one of the dice.
 _Avoid_: Losing streak, bad luck
@@ -570,7 +574,7 @@ _Avoid_: Average price, quick price
 
 **Lowest BIN**:
 The price of the cheapest "Buy It Now" auction of an item on the auction house.
-_Avoid_: LBIN, cheapest auction
+_Avoid_: LBIN (only `ah` has the short name `lbin`), cheapest auction
 
 **Profile**:
 One SkyBlock save of a player. A player can have several profiles, and a co-op profile has several members. The selected profile is the one that the player plays now.

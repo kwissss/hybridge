@@ -158,6 +158,27 @@ fn essence_takes_new_types_and_leaves_out_types_with_none() {
     );
 }
 
+// The labels come from Hypixel.
+#[test]
+fn the_name_of_an_essence_changes_neither_the_card_nor_the_shape_of_the_line() {
+    let profiles = apple_with(|member| {
+        member["currencies"]["essence"] = serde_json::json!({
+            "*DEEP*: SEA": {"current": 1200.0},
+            "GOLD": {"current": 7},
+        });
+    });
+    assert_lookup(
+        "essence",
+        &profiles,
+        "Essence for PolarBlunk (Apple) is *deep* - sea 1,200 and Gold 7.",
+        &[
+            (r"\*deep\*: sea", "1,200"),
+            ("Gold", "7"),
+            ("Profile", "Apple"),
+        ],
+    );
+}
+
 // Each recorded member profile without the inventory also had no essence.
 #[test]
 fn hidden_essence_gets_a_reply_that_says_how_to_show_it() {
@@ -289,7 +310,8 @@ fn purse_tells_an_empty_bank_from_a_hidden_one() {
 fn purse_says_that_a_profile_shows_no_coins() {
     assert_eq!(
         game_answer("!purse PolarBlunk", HYPIXEL_EMPTY_PROFILE),
-        "The Hypixel API shows no coins for PolarBlunk (Cucumber)."
+        "The Hypixel API shows no coins for PolarBlunk (Cucumber). If the Banking API is off, turn \
+         it on in the SkyBlock Menu under Settings."
     );
 }
 

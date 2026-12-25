@@ -183,6 +183,9 @@ pub struct Definition {
     // The name is also the first argument, so !f7 runs /floor F7. Help shows each group by its
     // first and last name.
     pub prefix_names: &'static [&'static [&'static str]],
+    // The commands that run instead when the prefix finds one of these words after the name, as
+    // !dice stats runs /dicestats.
+    pub second_words: &'static [(&'static str, &'static Definition)],
     // The switch that turns the command on. While it is off, the command with the prefix is only
     // chat, its slash command says so, and help leaves it out.
     pub switch: Option<Switch>,
@@ -197,6 +200,12 @@ pub struct Switch {
 impl Definition {
     pub(in crate::bridge) fn is_on(&self, settings: &Settings) -> bool {
         (self.switch.as_ref()).is_none_or(|switch| (switch.is_on)(settings))
+    }
+
+    pub(in crate::bridge) fn with_second_word(&self, word: &str) -> Option<&'static Definition> {
+        (self.second_words.iter())
+            .find(|(second, _)| second.eq_ignore_ascii_case(word))
+            .map(|(_, definition)| *definition)
     }
 }
 
@@ -324,18 +333,6 @@ pub fn typed(name: &str) -> Option<(&'static Definition, Option<&'static str>)> 
             .filter(|definition| definition.prefix_names.is_empty())
             .map(|definition| (definition, None))
     })
-}
-
-// The commands that the prefix also takes as two words, the name of another command and one more.
-const TWO_WORDS: [(&str, &str, &Definition); 2] = [
-    ("dice", "stats", &dice_stats::DICE_STATS),
-    ("dice", "top", &dice_stats::DICE_TOP),
-];
-
-pub fn second_word(first: &Definition, word: &str) -> Option<&'static Definition> {
-    (TWO_WORDS.iter())
-        .find(|(name, second, _)| first.name == *name && second.eq_ignore_ascii_case(word))
-        .map(|(.., definition)| *definition)
 }
 
 // The core answers these itself, so they also work with the prefix in the game.

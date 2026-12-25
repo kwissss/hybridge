@@ -249,17 +249,23 @@ fn soopy_text(fetched: &Fetched) -> Option<String> {
 }
 
 // The section of the help card. The names stand without the prefix, so that the card stays below
-// Discord's limit.
-pub(super) fn help_section(prefix: &str) -> String {
-    let names: Vec<String> = COMMANDS
-        .iter()
-        .map(|(name, .., aliases)| match aliases {
-            [] => (*name).into(),
-            _ => format!("{name} ({})", aliases.join(", ")),
-        })
-        .collect();
-    format!(
-        "**From Soopy**\nType `{prefix}` before one, such as `{prefix}nw`.\n{}",
-        names.join(", ")
-    )
+// Discord's limit. In a room of too few characters, the last commands lose their short names.
+pub(super) fn help_section(prefix: &str, room: usize) -> String {
+    let section = |with_short_names: usize| {
+        let names: Vec<String> = (COMMANDS.iter().enumerate())
+            .map(|(at, (name, .., aliases))| match aliases {
+                [_, ..] if at < with_short_names => format!("{name} ({})", aliases.join(", ")),
+                _ => (*name).into(),
+            })
+            .collect();
+        format!(
+            "**From Soopy**\nType `{prefix}` before one, such as `{prefix}nw`.\n{}",
+            names.join(", ")
+        )
+    };
+    (1..=COMMANDS.len())
+        .rev()
+        .map(section)
+        .find(|text| text.chars().count() <= room)
+        .unwrap_or_else(|| section(0))
 }

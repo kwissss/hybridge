@@ -7,6 +7,7 @@ use super::{
     Argument, CORRECTION_COOLDOWN, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
 };
 use crate::bridge::answer_style::{duration, shortened, thousands};
+use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::setting_fields::capitalized;
 use crate::bridge::{Action, Core};
@@ -35,6 +36,7 @@ pub const FLOOR: Definition = Definition {
         OPTIONAL_PLAYER,
     ],
     prefix_names: &[FLOORS.split_at(7).0, FLOORS.split_at(7).1],
+    second_words: &[],
     ..lookup(
         "floor",
         &[],
@@ -108,6 +110,7 @@ const fn lookup(
         always_in_game: false,
         grantable: false,
         prefix_names: &[],
+        second_words: &[],
         switch: None,
     }
 }
@@ -254,8 +257,13 @@ pub fn essence_answer(profile: &MemberProfile) -> Answer {
     let counts: Vec<(String, String)> = (types.into_iter())
         .map(|(name, count)| (name, thousands(count)))
         .collect();
-    let line = format!("Essence for {player} ({name}) is {}.", listed(&counts));
-    Ok((line, profile_card(profile, counts)))
+    // Pridge shows a line with ": " as a Discord message.
+    let line =
+        format!("Essence for {player} ({name}) is {}.", listed(&counts)).replace(": ", " - ");
+    let facts = (counts.into_iter())
+        .map(|(name, count)| (OutsideText::from(name).to_string(), count))
+        .collect();
+    Ok((line, profile_card(profile, facts)))
 }
 
 pub fn purse_answer(profile: &MemberProfile) -> Answer {
@@ -273,7 +281,8 @@ pub fn purse_answer(profile: &MemberProfile) -> Answer {
     .collect();
     let Some(&(first, _)) = known.first() else {
         return Err(format!(
-            "The Hypixel API shows no coins for {player} ({name})."
+            "The Hypixel API shows no coins for {player} ({name}). If the Banking API is off, turn it \
+             on in the SkyBlock Menu under Settings."
         ));
     };
     let noun = if first == 1 { " coin" } else { " coins" };
