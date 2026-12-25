@@ -391,14 +391,14 @@ impl SendQueue {
         };
         if repeat
             && line.goes_again
-            && let Some(marked) = self.marked(&line)
+            && let Some(with_ending) = self.with_ending(&line)
         {
             let repeat = Line {
                 origin: line.origin,
                 last_part: line.last_part,
                 post: line.post.take(),
                 written: line.written,
-                ..self.line(line.kind, line.sort, marked)
+                ..self.line(line.kind, line.sort, with_ending)
             };
             self.push_front(repeat);
             return Rejected {
@@ -418,20 +418,20 @@ impl SendQueue {
 
     // None for a part of a message that has no room for the ending, because no text of a member
     // is cut for it.
-    fn marked(&mut self, line: &Line) -> Option<GameLine> {
+    fn with_ending(&mut self, line: &Line) -> Option<GameLine> {
         let sign = REPEAT_SIGNS[self.repeat_marks % REPEAT_SIGNS.len()];
-        // Hypixel refuses a line that is similar to the last one, and a longer line needs a
-        // longer ending. In a live test, an ending of 0.18 of the line's length passed at
-        // each length, and half of that did not.
+        // Hypixel refuses a line that is similar to one of the last lines, and a longer line
+        // needs a longer ending. In a live test, an ending of 0.18 of the line's length passed
+        // at each length, and half of that did not.
         let length = line.text.text_after(line.kind).chars().count();
         let count = (length * 18).div_ceil(100) + 1;
         let ending = format!(" {}", sign.repeat(count));
-        let marked = match line.origin {
-            Some(_) => line.text.with_mark_in_part(&ending)?,
+        let with_ending = match line.origin {
+            Some(_) => line.text.with_ending_in_part(&ending)?,
             None => line.text.with_mark(&ending),
         };
         self.repeat_marks += 1;
-        Some(marked)
+        Some(with_ending)
     }
 
     // The rest of a failed message never goes.
