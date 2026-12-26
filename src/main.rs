@@ -158,6 +158,8 @@ async fn main() -> ExitCode {
     ));
     let (posts, mut post_worker) = effects::spawn_queue();
     let (edits, mut edit_worker) = effects::spawn_queue();
+    // A stop does not wait for this queue, because the next start compares the commands again.
+    let (slash_commands, mut command_worker) = effects::spawn_queue();
     let (role_jobs, mut role_worker) = discord::role_sync::spawn(discord.clone(), priority.clone());
     let panel_poster = Arc::new(PanelPoster::new(discord.clone(), application.clone()));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
@@ -214,6 +216,7 @@ async fn main() -> ExitCode {
         poster,
         posts,
         edits,
+        slash_commands,
         pending_edits: Arc::default(),
         api,
         priority,
@@ -272,6 +275,7 @@ async fn main() -> ExitCode {
                 _ = token_refresh => StopReason::TokenRefresh,
                 _ = &mut post_worker => StopReason::DiscordPosts,
                 _ = &mut edit_worker => StopReason::DiscordEdits,
+                _ = &mut command_worker => StopReason::SlashCommands,
                 _ = &mut role_worker => StopReason::RoleSync,
                 _ = &mut store_worker => StopReason::DatabaseWriter,
                 _ = &mut health => StopReason::HealthServer,

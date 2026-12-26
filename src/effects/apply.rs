@@ -24,13 +24,14 @@ mod tests {
     use opentelemetry::trace::{SpanContext, SpanId, Status};
     use opentelemetry_sdk::trace::{InMemorySpanExporter, SpanData};
     use tokio::sync::mpsc;
+    use tokio::sync::mpsc::error::TryRecvError;
     use tracing::Instrument;
     use twilight_http::Client;
 
     use crate::api::Api;
     use crate::bridge::{
-        Action, Card, ChatPost, MemberSync, ROLE_QUEUE, ReactionEmoji, RelayedLines, SentLine,
-        TraceNote,
+        Action, Card, ChatPost, Event, MemberSync, ROLE_QUEUE, ReactionEmoji, RelayedLines,
+        SentLine, TraceNote,
     };
     use crate::discord::application::Application;
     use crate::discord::members::MemberFinder;
@@ -48,8 +49,10 @@ mod tests {
     // The other ends of the queues, which each hold one job.
     struct Queues {
         to_minecraft: mpsc::Receiver<ToMinecraft>,
-        _posts: mpsc::Receiver<PostJob>,
+        posts: mpsc::Receiver<PostJob>,
         _edits: mpsc::Receiver<PostJob>,
+        slash_commands: mpsc::Receiver<PostJob>,
+        priority: mpsc::UnboundedReceiver<(Event, SpanContext)>,
     }
 
     // No test here runs a job that sends a request.
@@ -60,6 +63,8 @@ mod tests {
         let (to_minecraft, lines) = mpsc::channel(1);
         let (posts, queued_posts) = mpsc::channel(1);
         let (edits, queued_edits) = mpsc::channel(1);
+        let (slash_commands, queued_commands) = mpsc::channel(1);
+        let (priority, answers) = linked();
         let effects = Effects {
             to_minecraft,
             poster: Arc::new(Poster::new(
@@ -70,9 +75,10 @@ mod tests {
             )),
             posts,
             edits,
+            slash_commands,
             pending_edits: Arc::default(),
             api: Api::new(None),
-            priority: linked().0,
+            priority,
             readiness: Arc::default(),
             panel_poster: Arc::new(PanelPoster::new(client.clone(), application)),
             member_finder: Arc::new(MemberFinder::new(client.clone())),
@@ -86,8 +92,10 @@ mod tests {
         };
         let queues = Queues {
             to_minecraft: lines,
-            _posts: queued_posts,
+            posts: queued_posts,
             _edits: queued_edits,
+            slash_commands: queued_commands,
+            priority: answers,
         };
         (effects, queues)
     }
@@ -137,6 +145,14 @@ mod tests {
             channel: NonZeroU64::MIN,
             message: NonZeroU64::MIN,
             emoji: ReactionEmoji::Unicode("✅"),
+        }
+    }
+
+    fn commands_of(server: NonZeroU64) -> Action {
+        Action::SetCommands {
+            server,
+            shown: true,
+            raw: false,
         }
     }
 
@@ -225,6 +241,7 @@ mod tests {
         let (exporter, _guard) = exporting();
         let (effects, _queues) = effects();
         let line = || Action::SendInGame("/gc hi".into());
+        let commands = || commands_of(NonZeroU64::MIN);
         // The worker of the role jobs gets no turn before its queue is full.
         let queues = [
             (
@@ -233,6 +250,7 @@ mod tests {
                 "the queue of Discord posts is full",
             ),
             (1, line, "the queue to Minecraft is full"),
+            (1, commands, "the queue of slash commands is full"),
             (ROLE_QUEUE, empty_sync, "the role sync queue is full"),
         ];
         for (room, job, error) in queues {
@@ -243,6 +261,30 @@ mod tests {
             handle_one(&effects, job()).await;
             assert_eq!(statuses(&exporter), [("tick".into(), Status::error(error))]);
         }
+    }
+
+    #[tokio::test]
+    async fn the_slash_commands_go_into_a_queue_of_their_own() {
+        let (effects, mut queues) = effects();
+        handle_one(&effects, commands_of(NonZeroU64::MIN)).await;
+        assert!(queues.slash_commands.try_recv().is_ok());
+        assert!(matches!(queues.posts.try_recv(), Err(TryRecvError::Empty)));
+    }
+
+    #[tokio::test]
+    async fn slash_commands_that_a_full_queue_loses_answer_as_failed() {
+        let (effects, mut queues) = effects();
+        let lost = NonZeroU64::new(2).unwrap();
+        handle_one(&effects, commands_of(NonZeroU64::MIN)).await;
+        assert!(queues.priority.try_recv().is_err(), "the first one waits");
+        handle_one(&effects, commands_of(lost)).await;
+        let (answer, _) = queues.priority.try_recv().expect("an answer");
+        let failed = Event::CommandsFailed {
+            server: lost,
+            shown: true,
+        };
+        assert_eq!(answer, failed);
+        assert!(queues.priority.try_recv().is_err(), "one answer");
     }
 
     // The event that completes a member list, with two role syncs and a line to the game. The core

@@ -106,8 +106,8 @@ pub enum Event {
         tag: PostTag,
         message: Option<MessageRef>,
     },
-    // A call that set the slash commands of a server failed, or its job was lost, but Discord
-    // did not refuse it.
+    // A call that read or set the slash commands of a server failed, or its job was lost, but
+    // Discord did not refuse it.
     CommandsFailed {
         server: NonZeroU64,
         shown: bool,

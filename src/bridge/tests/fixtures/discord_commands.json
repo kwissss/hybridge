@@ -1,0 +1,145 @@
+[
+  {
+    "id": "1000",
+    "application_id": "1",
+    "version": "2000",
+    "default_member_permissions": null,
+    "type": 1,
+    "name": "online",
+    "name_localizations": null,
+    "description": "List the guild members who are online",
+    "description_localizations": null,
+    "guild_id": "2",
+    "options": [
+      {
+        "type": 3,
+        "name": "rank",
+        "name_localizations": null,
+        "description": "Only members with this guild rank",
+        "description_localizations": null,
+        "max_length": 32
+      },
+      {
+        "type": 5,
+        "name": "count",
+        "name_localizations": null,
+        "description": "Show only the count",
+        "description_localizations": null
+      }
+    ],
+    "nsfw": false
+  },
+  {
+    "id": "1001",
+    "application_id": "1",
+    "version": "2001",
+    "default_member_permissions": null,
+    "type": 1,
+    "name": "list",
+    "name_localizations": null,
+    "description": "List every guild member by rank",
+    "description_localizations": null,
+    "guild_id": "2",
+    "nsfw": false
+  },
+  {
+    "id": "1002",
+    "application_id": "1",
+    "version": "2002",
+    "default_member_permissions": null,
+    "type": 1,
+    "name": "kick",
+    "name_localizations": null,
+    "description": "Kick a member from the guild",
+    "description_localizations": null,
+    "guild_id": "2",
+    "options": [
+      {
+        "type": 3,
+        "name": "player",
+        "name_localizations": null,
+        "description": "Minecraft name",
+        "description_localizations": null,
+        "required": true,
+        "autocomplete": true,
+        "max_length": 16
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "name_localizations": null,
+        "description": "The reason",
+        "description_localizations": null,
+        "required": true,
+        "max_length": 100
+      }
+    ],
+    "nsfw": false
+  },
+  {
+    "id": "1003",
+    "application_id": "1",
+    "version": "2003",
+    "default_member_permissions": null,
+    "type": 1,
+    "name": "forcelink",
+    "name_localizations": null,
+    "description": "Link a Discord member to a Minecraft account, without proof",
+    "description_localizations": null,
+    "guild_id": "2",
+    "options": [
+      {
+        "type": 6,
+        "name": "member",
+        "name_localizations": null,
+        "description": "The Discord member",
+        "description_localizations": null,
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "player",
+        "name_localizations": null,
+        "description": "Minecraft name",
+        "description_localizations": null,
+        "required": true,
+        "max_length": 16
+      }
+    ],
+    "nsfw": false
+  },
+  {
+    "id": "1004",
+    "application_id": "1",
+    "version": "2004",
+    "default_member_permissions": null,
+    "type": 1,
+    "name": "dice",
+    "name_localizations": null,
+    "description": "Roll SkyBlock's Archfiend Dice",
+    "description_localizations": null,
+    "guild_id": "2",
+    "options": [
+      {
+        "type": 3,
+        "name": "kind",
+        "name_localizations": null,
+        "description": "The normal dice or the High Class one",
+        "description_localizations": null,
+        "choices": [
+          {
+            "name": "normal",
+            "name_localizations": null,
+            "value": "normal"
+          },
+          {
+            "name": "high",
+            "name_localizations": null,
+            "value": "high"
+          }
+        ]
+      }
+    ],
+    "nsfw": false
+  }
+]

@@ -35,6 +35,8 @@ pub struct Effects {
     pub posts: mpsc::Sender<PostJob>,
     // The edits of interaction messages, such as a panel or a deferred answer, in order.
     pub edits: mpsc::Sender<PostJob>,
+    // The reads and the sets of the slash commands, in order.
+    pub slash_commands: mpsc::Sender<PostJob>,
     // The jobs in the queue of edits that wait or run.
     pub pending_edits: Arc<AtomicUsize>,
     pub api: Api,
@@ -152,17 +154,18 @@ impl Effects {
                 });
             }
             // Discord applies overlapping requests in any order, and the last set of one server
-            // must win, so they go through the post queue. A lost job counts as a failed call.
+            // must win, so they go through a queue. It is their own, because Discord can hold a set
+            // back for many minutes. A lost job counts as a failed call.
             Action::SetCommands { server, shown, raw } => {
                 let owed = Owed::new(
                     self.priority.clone(),
                     Event::CommandsFailed { server, shown },
                 );
-                self.post(|poster| async move {
+                let poster = self.poster.clone();
+                self.queue_commands(async move {
                     let done = poster.set_commands(server, shown, raw).await;
                     owed.pay((!done).then_some(Event::CommandsFailed { server, shown }));
-                })
-                .await;
+                });
             }
             // A full queue holds a /logout already, so a second adds nothing.
             Action::Logout => {
@@ -430,6 +433,14 @@ impl Effects {
                 self.readiness.store(ready, Ordering::Relaxed);
                 info!(ready, "readiness changed");
             }
+        }
+    }
+
+    fn queue_commands(&self, job: impl Future<Output = ()> + Send + 'static) {
+        let job = Traced::current(job).run(Queue::SlashCommands);
+        if let Err(TrySendError::Full(_)) = self.slash_commands.try_send(Box::pin(job)) {
+            telemetry::warn_failed!("the queue of slash commands is full", "a change is lost");
+            self.instruments.dropped(Queue::SlashCommands);
         }
     }
 

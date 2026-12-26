@@ -46,6 +46,10 @@ fn the_stopping_alert_names_a_failed_part() {
             StopReason::DiscordEdits,
             failed("editing messages on Discord crashed"),
         ),
+        (
+            StopReason::SlashCommands,
+            failed("setting the slash commands crashed"),
+        ),
         (StopReason::RoleSync, failed("role sync crashed")),
         (
             StopReason::DatabaseWriter,

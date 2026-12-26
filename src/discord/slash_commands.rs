@@ -1,5 +1,8 @@
 use std::num::NonZeroU64;
+use std::time::Duration;
 
+use tokio::time::timeout;
+use twilight_http::response::DeserializeBodyErrorType::Deserializing;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionChoice, CommandOptionChoiceValue, CommandOptionType,
     CommandType,
@@ -15,8 +18,13 @@ use super::retries::{Failure, failure, retried};
 use crate::bridge::{Argument, CONFIG, Definition, Kind, config_areas, slash_commands};
 use crate::telemetry;
 
+// twilight's own timeout ends at the headers of an answer, and a body that never ends would hold up
+// the queue of slash commands for good.
+const BODY_TIMEOUT: Duration = Duration::from_secs(10);
+
 impl Poster {
-    // Commands for one server appear at once, unlike global commands. False when the call
+    // Commands for one server appear at once, unlike global commands. Discord can hold a set back
+    // for many minutes, also one that changes nothing, so only a change is set. False when a call
     // failed and Discord did not refuse it, so a later call can work.
     pub async fn set_commands(&self, server: NonZeroU64, shown: bool, raw: bool) -> bool {
         let Some(application) = self.application.id().await else {
@@ -24,6 +32,40 @@ impl Poster {
         };
         let commands = &if shown { commands(raw) } else { Vec::new() };
         let client = &self.client.interaction(application);
+        let read = retried(|| async move {
+            // Without its localizations, a command that has some would differ at every start.
+            let request = (client.guild_commands(Id::from(server))).with_localizations(true);
+            send(&self.client, request).await
+        })
+        .await;
+        let listed = match read {
+            Ok(response) => timeout(BODY_TIMEOUT, response.models()).await,
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot read the slash commands");
+                return failure(err.kind()) == Failure::Refused;
+            }
+        };
+        match listed {
+            Ok(Ok(listed)) if same_commands(commands, &listed) => return true,
+            Ok(Ok(_)) => {}
+            // Each later read would fail the same way, and a set needs no list.
+            Ok(Err(err)) if matches!(err.kind(), Deserializing) => {
+                telemetry::log_error!(
+                    warn,
+                    err,
+                    "cannot compare the slash commands, so they are set"
+                );
+            }
+            Ok(Err(err)) => {
+                telemetry::warn_failed!(err, "cannot read the slash commands");
+                return false;
+            }
+            Err(_) => {
+                let err = "the list of Discord did not end in time";
+                telemetry::warn_failed!(err, "cannot read the slash commands");
+                return false;
+            }
+        }
         let set = retried(|| async move {
             let request = client.set_guild_commands(Id::from(server), commands);
             send(&self.client, request).await
@@ -34,6 +76,34 @@ impl Poster {
         };
         telemetry::warn_failed!(err, shown, "cannot set the slash commands");
         failure(err.kind()) == Failure::Refused
+    }
+}
+
+// Members see the order of the options and of their choices, but not that of the commands.
+pub(super) fn same_commands(ours: &[Command], listed: &[Command]) -> bool {
+    let sorted = |commands: &[Command]| {
+        let mut commands: Vec<_> = commands.iter().cloned().map(comparable).collect();
+        commands.sort_by(|one, other| one.name.cmp(&other.name));
+        commands
+    };
+    sorted(ours) == sorted(listed)
+}
+
+// Discord adds the IDs and the version, and it leaves out some fields that have their default.
+fn comparable(command: Command) -> Command {
+    let options = command.options.into_iter().map(|option| CommandOption {
+        autocomplete: Some(option.autocomplete.unwrap_or_default()),
+        required: Some(option.required.unwrap_or_default()),
+        ..option
+    });
+    Command {
+        application_id: None,
+        guild_id: None,
+        id: None,
+        nsfw: Some(command.nsfw.unwrap_or_default()),
+        options: options.collect(),
+        version: Id::new(1),
+        ..command
     }
 }
 
