@@ -81,14 +81,14 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
     };
     let weight = decimals(short_weight);
     // The game shows `**` as typed, so only the line for the bridge channel has it.
-    let line = |name: &str, profile: &str, bold: &str| {
+    let line = |name: &str, profile: &str, mark: &str| {
         let gained = gain.as_ref().map(|gain| {
             let days = plural(gain.days.into(), "day");
-            format!(", {bold}+{}{bold} in {days}", decimals(gain.amount))
+            format!(", {mark}+{}{mark} in {days}", decimals(gain.amount))
         });
         format!(
-            "{bold}{name}{bold} ({profile}) has {bold}{weight}{bold} coleweight \
-             ({bold}#{place}{bold}, top {bold}{percentile}%{bold}){}.",
+            "{mark}{name}{mark} ({profile}) has {mark}{weight}{mark} coleweight \
+             ({mark}#{place}{mark}, top {mark}{percentile}%{mark}){}.",
             gained.unwrap_or_default()
         )
     };

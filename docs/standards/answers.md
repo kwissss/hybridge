@@ -24,4 +24,4 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 
 ## Bold in a bridge channel
 
-The game shows `**` as typed, so no line in the game has bold. In a bridge channel, the answer of `coleweight` shows the player's name and every number in bold, except the days of the gain: `**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**), **+12.5** in 7 days.` A sign, a `#`, or a `%` is part of its number. The words are the same as in the game. Every other answer shows without bold.
+The game shows `**` as typed, so no line in the game has bold. In a bridge channel, the answer of `coleweight` shows the player's name and every number in bold, except the days of the gain: `**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**), **+12.5** in 7 days.` A sign, a `#`, or a `%` is part of its number. The words are the same as in the game. When a filtered word, a rewrite for Hypixel, or the length limit changes the line in the game, the bridge channel shows that line without bold. Every other answer shows without bold.
