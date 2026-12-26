@@ -39,8 +39,9 @@ const COLEWEIGHT_WAITS: &str = "⛏️ Still looking up the coleweight.";
 fn coleweight_line(read: &FoundColeweight) -> String {
     match read {
         Ok(Some(read)) => format!(
-            "⛏️ {} coleweight, global place {}.",
+            "⛏️ {} coleweight ({}), global place {}.",
             decimals(read.weight),
+            OutsideText::from(&read.profile),
             thousands(u64::from(read.place))
         ),
         Ok(None) => "⛏️ No coleweight, because the SkyBlock API is hidden.".into(),

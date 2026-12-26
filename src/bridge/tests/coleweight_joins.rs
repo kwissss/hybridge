@@ -11,7 +11,7 @@ use super::*;
 
 const LINKED: &str = "🔗 Linked to <@8>.";
 const LEVEL: &str = "📈 SkyBlock level 200.";
-const GOOD_LINE: &str = "⛏️ 727.59 coleweight, global place 17,745.";
+const GOOD_LINE: &str = "⛏️ 727.59 coleweight (Banana), global place 17,745.";
 const HIDDEN_LINE: &str = "⛏️ No coleweight, because the SkyBlock API is hidden.";
 const FAILED_LINE: &str =
     "⛏️ Couldn't check the coleweight. The coleweight service didn't answer. Try again later.";
@@ -92,6 +92,18 @@ fn the_card_shows_the_coleweight_without_a_minimum_place() {
             "{label}"
         );
     }
+}
+
+#[test]
+fn the_card_escapes_the_name_of_the_profile() {
+    let (mut core, now) = connected_core_with(linked_steve(officers_decide()));
+    core.handle(line_of_request(), now);
+    let body = super::coleweight::changed(|body| body["profile"] = "**<@7>**".into());
+    let line = r"⛏️ 727.59 coleweight (\*\*\<\@7>\*\*), global place 17,745.";
+    assert_eq!(
+        posts(core.handle(fetched(coleweight(STEVE), &body), now)),
+        [card(&[line], "")]
+    );
 }
 
 fn line_of_request() -> Event {
@@ -269,7 +281,7 @@ fn auto_accept_leaves_a_player_without_the_place_to_the_officers() {
     let missed = "they're at global place 5,001, and the guild asks for the top 5,000";
     let hidden_api = "their SkyBlock API is hidden, so their global place isn't known";
     let failed = "Hybridge couldn't check the coleweight";
-    let line_5001 = "⛏️ 727.59 coleweight, global place 5,001.";
+    let line_5001 = "⛏️ 727.59 coleweight (Banana), global place 5,001.";
     for (label, answer, line, why) in [
         (
             "missed",
@@ -305,7 +317,7 @@ fn a_slow_answer_leaves_the_request_to_the_officers_and_accepts_nobody_later() {
     let level_200 = coleweight_on().with_auto_accept(true).with_min_level(200);
     let level = fetched(profiles(STEVE), &profile(STEVE, 20_000));
     let place = fetched(coleweight(STEVE), &at_place(100));
-    let good = "⛏️ 727.59 coleweight, global place 100.";
+    let good = "⛏️ 727.59 coleweight (Banana), global place 100.";
     for (label, settings, answer, why, waits, now_there) in [
         (
             "the coleweight",
@@ -368,7 +380,7 @@ fn auto_accept_needs_the_level_and_the_place() {
     let lines = [
         "📈 SkyBlock level 199.",
         NO_STATS,
-        "⛏️ 727.59 coleweight, global place 1,234.",
+        "⛏️ 727.59 coleweight (Banana), global place 1,234.",
     ];
     assert_eq!(
         untagged(core.handle(place(1_234), now)),
