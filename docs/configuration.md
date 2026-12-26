@@ -93,7 +93,7 @@ With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight
 
 - `joining.max_coleweight_place` is the lowest global place that auto-accept and the waitlist take, so `5000` takes the top 5,000. Auto-accept leaves a player to the officers when they are not in that top, their SkyBlock API is hidden, or no answer comes within 3 seconds.
 - On the Automatic ranks page, a rank can ask for a global place in the top 5,000, or in a smaller top such as the top 100. Hybridge reads the place of each member on the ladder once a day, one at a time. A member whose place it can't read stays at their rank until the next daily run.
-- `coleweight.leaderboards` turns on the [leaderboards of the guild](commands.md#coleweight). Hybridge then sends the UUID of every member to ninjune.dev once a day. It works only while `coleweight.enabled` is `true`.
+- `coleweight.leaderboards` turns on the [leaderboards of the guild](commands.md#coleweight). Hybridge then sends the UUID of every member to ninjune.dev once a day. It works only while `coleweight.enabled` is `true`. [Competitions](commands.md#competitions) need both, so turning one of them off cancels the running and the planned ones. `/config` asks before that, but a variable doesn't.
 - With `auto_ranks.demote_lost_place`, automatic ranks also demote a member who no longer meets the global place of their rank, or who hides their SkyBlock API. The member keeps the rank for 7 days, and two daily runs in a row with the place met end this grace period. After it, they move to the next lower rank whose place they meet, or down one rank while their API is hidden. A linked member gets a DM about it, and the officers get a notice.
 
   No other condition demotes. A rank that an officer gave by hand counts only once the member meets its place. The switch on the Automatic ranks page first shows who is below their place, and a variable turns the setting on without that preview.
@@ -113,7 +113,7 @@ The server where `/config` first opens becomes the bridge's server. Hybridge ref
 1. On the Bridge page of `/config`, press Move to another server, and then press Move.
 2. Run `/config` in the new server.
 
-Hybridge forgets the old server as soon as you press Move. It also clears what belongs to that server: the channels and roles that `/config` set, the role permissions, and the sign-up message of the waitlist. The old sign-up message then shows that the waitlist is closed.
+Hybridge forgets the old server as soon as you press Move. It also clears what belongs to that server: the channels and roles that `/config` set, the role permissions, and the sign-up message of the waitlist. The old sign-up message then shows that the waitlist is closed. A competition goes on, and its card comes again in the new guild channel.
 
 The button is missing if a variable decides the server:
 

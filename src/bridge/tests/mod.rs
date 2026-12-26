@@ -41,6 +41,13 @@ mod coleweight_top;
 mod coleweight_waitlist;
 mod commands;
 mod commands_in_flight;
+mod competition_page;
+mod competition_reads;
+mod competition_sign_ups;
+mod competition_standings;
+mod competition_starts;
+mod competition_upkeep;
+mod competition_world;
 mod config_changes;
 mod connection;
 mod connection_alerts;
@@ -240,6 +247,7 @@ mod welcome;
 mod writes;
 
 use super::*;
+use std::num::NonZeroU64;
 use std::time::SystemTime;
 
 use crate::config::Source;

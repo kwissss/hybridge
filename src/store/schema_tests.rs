@@ -2,14 +2,14 @@ use super::tests::{Folder, member, save};
 use super::*;
 use crate::bridge::tests::STEVE;
 use crate::bridge::{
-    ColeweightChange, ColeweightGain, DailyLimit, Dice, DiceCount, KEYS, LimitUse, Recommended,
-    RolePermissions, SettingValue, all_commands,
+    ColeweightChange, ColeweightGain, Competition, CompetitionChange, DailyLimit, Dice, DiceCount,
+    KEYS, LimitUse, Recommended, RolePermissions, SettingValue, Stage, all_commands,
 };
 
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 50] = [
+const SCHEMA: [&str; 53] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT",
@@ -19,10 +19,13 @@ const SCHEMA: [&str; 50] = [
     "CREATE TABLE coleweight_places (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL, place INTEGER) STRICT",
     "CREATE TABLE coleweight_profiles ( uuid TEXT NOT NULL, profile TEXT NOT NULL, weight REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uuid, profile) ) STRICT",
     "CREATE TABLE coleweight_round (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER, costs TEXT) STRICT",
+    "CREATE TABLE competition_sign_ups ( competition INTEGER NOT NULL, uuid TEXT NOT NULL, PRIMARY KEY (competition, uuid) ) STRICT",
+    "CREATE TABLE competition_standings ( competition INTEGER NOT NULL, uuid TEXT NOT NULL, gain REAL NOT NULL, PRIMARY KEY (competition, uuid) ) STRICT",
+    "CREATE TABLE competitions ( id INTEGER PRIMARY KEY, name TEXT NOT NULL, measure TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, stage TEXT NOT NULL, channel INTEGER, message INTEGER, post_due INTEGER NOT NULL, line_due INTEGER NOT NULL, unread INTEGER NOT NULL ) STRICT",
     "CREATE TABLE departures ( uuid TEXT NOT NULL, at INTEGER NOT NULL, kicked INTEGER NOT NULL, officer INTEGER, kicker TEXT, reason TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE dice_stats ( uuid TEXT NOT NULL, dice TEXT NOT NULL, rolls INTEGER NOT NULL, sixes INTEGER NOT NULL, sevens INTEGER NOT NULL, dry INTEGER NOT NULL, longest_dry INTEGER NOT NULL, PRIMARY KEY (uuid, dice) ) STRICT",
     "CREATE TABLE downtimes (since INTEGER NOT NULL PRIMARY KEY, until INTEGER, clean_stop INTEGER NOT NULL) STRICT",
-    "CREATE TABLE gains ( uuid TEXT NOT NULL, measure TEXT NOT NULL, at INTEGER NOT NULL, gain REAL NOT NULL, PRIMARY KEY (uuid, measure, at) ) STRICT",
+    "CREATE TABLE gains ( uuid TEXT NOT NULL, measure TEXT NOT NULL, at INTEGER NOT NULL, gain REAL NOT NULL, since INTEGER, PRIMARY KEY (uuid, measure, at) ) STRICT",
     "CREATE TABLE given_join_roles ( uuid TEXT NOT NULL, role INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (uuid, role) ) STRICT",
     "CREATE TABLE given_ranks (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL) STRICT",
     "CREATE TABLE grace_periods ( uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL, global_place INTEGER NOT NULL, until INTEGER NOT NULL, met INTEGER ) STRICT",
@@ -163,6 +166,7 @@ fn the_stored_words_stay_as_released() {
     let gain = ColeweightGain {
         uuid: STEVE,
         at: SystemTime::now(),
+        since: None,
         gain: 1.5,
     };
     save(
@@ -174,6 +178,34 @@ fn the_stored_words_stay_as_released() {
         }),
     );
     assert_eq!(texts(&folder, "SELECT measure FROM gains"), ["coleweight"]);
+    let competition = |(id, stage)| Competition {
+        id,
+        name: "Winter Rush".into(),
+        first: UNIX_EPOCH,
+        last: UNIX_EPOCH,
+        stage,
+        sign_ups: [].into(),
+        card: None,
+        post_due: false,
+        line_due: false,
+        standings: vec![],
+        unread: 0,
+    };
+    for written in (1..).zip(Stage::ALL).map(competition) {
+        let part = Part::Competitions(CompetitionChange::Written(written));
+        save(&store, part);
+    }
+    assert_eq!(
+        texts(
+            &folder,
+            "SELECT stage || ' ' || measure FROM competitions ORDER BY id"
+        ),
+        [
+            "planned coleweight",
+            "running coleweight",
+            "ended coleweight"
+        ]
+    );
     let commands: Vec<&str> = all_commands().map(|command| command.name).collect();
     assert_eq!(
         commands,
@@ -190,6 +222,7 @@ fn the_stored_words_stay_as_released() {
             "purse",
             "coleweight",
             "coleweighttop",
+            "competition",
             "online",
             "list",
             "nextrank",

@@ -198,7 +198,7 @@ fn a_week_without_a_gain_says_so() {
     );
 }
 
-const OTHER_COSTS: &str = r#"[{"cost":60000,"path":"experience_skill_mining","nameStringed":"Mining XP","category":"experience"}]"#;
+pub(super) const OTHER_COSTS: &str = r#"[{"cost":60000,"path":"experience_skill_mining","nameStringed":"Mining XP","category":"experience"}]"#;
 
 fn failed_costs() -> [Event; 3] {
     let fails = |status, body: &str| super::lookups::answered(Fetch::ColeweightCosts, status, body);
@@ -392,6 +392,7 @@ fn gained(rows: &[(PlayerUuid, u64, f64)]) -> ColeweightHistory {
             .map(|(uuid, days, gain)| ColeweightGain {
                 uuid: *uuid,
                 at: wall(0) - Duration::from_secs(86_400 * days),
+                since: None,
                 gain: *gain,
             })
             .collect(),

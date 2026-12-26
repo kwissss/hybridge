@@ -1,0 +1,247 @@
+use std::time::SystemTime;
+
+use crate::bridge::calendar;
+use crate::bridge::cards::{GREEN, unix};
+use crate::bridge::discord_text::OutsideText;
+use crate::bridge::game_answers::AfterLine;
+use crate::bridge::posts::Owner;
+use crate::bridge::{Action, Button, Card, Chat, Core, MessageRef, Post};
+
+use super::answers::SignUp;
+use super::{Competition, Stage};
+
+const BUTTON: &str = "competition:";
+pub(super) const OVER: &str = "This competition is over.";
+
+// A day as the page and the game show it, such as 2026-12-28.
+pub(super) fn day(time: SystemTime) -> String {
+    let (year, month, day) = calendar::date(time);
+    format!("{year}-{month:02}-{day:02}")
+}
+
+fn buttons(id: u64) -> Vec<Button> {
+    [("join", "Join"), ("leave", "Leave")]
+        .map(|(action, label)| Button {
+            id: format!("{BUTTON}{id}:{action}"),
+            label,
+            danger: false,
+            emoji: None,
+            disabled: false,
+        })
+        .into()
+}
+
+// The competition and the action of a button on a card.
+pub(in crate::bridge) fn competition_button(id: &str) -> Option<(Option<u64>, SignUp)> {
+    let (competition, action) = id.strip_prefix(BUTTON)?.rsplit_once(':')?;
+    Some((competition.parse().ok(), SignUp::parse(action)?))
+}
+
+pub(super) fn heading(competition: &Competition) -> String {
+    format!("## 🏆 {}", OutsideText::from(&competition.name))
+}
+
+// The last edit of a card, which turns its buttons off.
+pub(super) fn closed(
+    competition: &Competition,
+    message: MessageRef,
+    text: &str,
+    color: u32,
+) -> Action {
+    Action::EditMessage {
+        message,
+        card: closed_card(competition, text, color),
+        enabled: false,
+        pings: Vec::new(),
+    }
+}
+
+pub(super) fn closed_card(competition: &Competition, text: &str, color: u32) -> Card {
+    let section = format!("{}\n{text}", heading(competition));
+    Card::new(color, None, vec![section], buttons(competition.id))
+}
+
+pub(super) fn signed_up(count: usize) -> String {
+    match count {
+        0 => "Nobody has signed up yet.".into(),
+        1 => "1 member has signed up.".into(),
+        count => format!("{count} members have signed up."),
+    }
+}
+
+impl Core {
+    // How a member signs up in the game, or None while the game takes no commands.
+    fn join_command(&self) -> Option<String> {
+        let settings = &self.settings;
+        (settings.game_commands()).then(|| format!("{}comp join", settings.command_prefix()))
+    }
+
+    pub(super) fn sign_up_hint(&self) -> String {
+        match self.join_command() {
+            Some(join) => format!("Sign up with {join}."),
+            None => "Sign up on Discord.".into(),
+        }
+    }
+
+    // The card with the buttons of a competition without a result.
+    pub(super) fn open_card(&self, competition: &Competition) -> Card {
+        let (first, end) = (unix(competition.first), unix(competition.end()));
+        let days = match competition.stage {
+            Stage::Planned => {
+                format!("**Starts** <t:{first}:F>, <t:{first}:R>\n**Ends** <t:{end}:F>")
+            }
+            _ => format!("**Started** <t:{first}:F>\n**Ends** <t:{end}:F>, <t:{end}:R>"),
+        };
+        let heading = heading(competition);
+        let hint = match self.join_command() {
+            Some(join) => format!("Run /link first, or type `{join}` in guild chat."),
+            None => "Run /link first.".into(),
+        };
+        let sections = vec![
+            format!("{heading}\nWho gains the most coleweight?\n{days}"),
+            format!("**{}**", signed_up(competition.sign_ups.len())),
+            format!("-# You need a linked Minecraft account. {hint}"),
+        ];
+        Card::new(GREEN, None, sections, buttons(competition.id))
+    }
+
+    fn stage_line(&self, competition: &Competition) -> String {
+        let name = competition.name_in_game();
+        let sign_up = self.sign_up_hint();
+        let (first, last) = (day(competition.first), day(competition.last));
+        let wins = format!("Whoever gains the most coleweight by the end of {last} wins.");
+        match competition.stage {
+            Stage::Planned => format!("{name} starts on {first}. {wins} {sign_up}"),
+            Stage::Running => format!("{name} has started. {wins} {sign_up}"),
+            Stage::Ended => self.result_line(competition),
+        }
+    }
+
+    // The card of each stage goes out once. The post stays due until Discord has it.
+    pub(super) fn post_competitions(&mut self, wall: SystemTime) -> Vec<Action> {
+        let Some(channel) = self.access().guild_channel() else {
+            return vec![];
+        };
+        let competitions = &self.competitions;
+        let due: Vec<(u64, Stage, Card)> = (competitions.all.iter())
+            .filter(|competition| competition.post_due && competition.tells(wall))
+            .filter(|Competition { id, .. }| {
+                !competitions.posting.contains_key(id) && !competitions.refused.contains(id)
+            })
+            .map(|competition| {
+                let card = match competition.stage {
+                    Stage::Ended => self.result_card(competition),
+                    _ => self.open_card(competition),
+                };
+                (competition.id, competition.stage, card)
+            })
+            .collect();
+        let posts = due.into_iter().map(|(id, stage, card)| {
+            self.competitions.shown.insert(id, card.clone());
+            let post = Post::Card { channel, card };
+            let (tag, action) = self.posts.post(Owner::Competition(id, stage), post);
+            self.competitions.posting.insert(id, tag);
+            action
+        });
+        posts.collect()
+    }
+
+    pub(in crate::bridge) fn competition_posted(
+        &mut self,
+        id: u64,
+        stage: Stage,
+        message: Option<MessageRef>,
+    ) -> Vec<Action> {
+        self.competitions.posting.remove(&id);
+        let Some(message) = message else {
+            self.competitions.refused.insert(id);
+            // The card before it stays the one with the buttons.
+            self.competitions.shown.remove(&id);
+            return vec![];
+        };
+        let Some(competition) = self.competitions.get(id) else {
+            return vec![];
+        };
+        if stage == Stage::Ended {
+            let saved = self.competitions.change(id, |competition| {
+                competition.post_due = false;
+            });
+            return saved.into_iter().collect();
+        }
+        if competition.stage == Stage::Ended {
+            return vec![closed(competition, message, OVER, GREEN)];
+        }
+        let old = competition.card.map(|old| {
+            let text = "This competition has started. Its new card is below.";
+            closed(competition, old, text, GREEN)
+        });
+        let saved = self.competitions.change(id, |competition| {
+            competition.card = Some(message);
+            // The competition can go on to its next stage while Discord posts the card.
+            competition.post_due = competition.stage != stage;
+        });
+        saved.into_iter().chain(old).collect()
+    }
+
+    // Each card with buttons shows the state of its competition. A card is edited once after a
+    // start too, because a stop can lose an edit.
+    pub(super) fn edit_competition_cards(&mut self) -> Vec<Action> {
+        let competitions = &self.competitions;
+        let changed: Vec<(u64, MessageRef, Card)> = (competitions.all.iter())
+            .filter(|Competition { id, .. }| !competitions.posting.contains_key(id))
+            .filter_map(|competition| {
+                let message = competition.card?;
+                let card = self.open_card(competition);
+                let shown = competitions.shown.get(&competition.id) == Some(&card);
+                (!shown && self.access().can_edit_in(message.channel)).then_some((
+                    competition.id,
+                    message,
+                    card,
+                ))
+            })
+            .collect();
+        let edits = changed.into_iter().map(|(id, message, card)| {
+            self.competitions.shown.insert(id, card.clone());
+            Action::EditMessage {
+                message,
+                card,
+                enabled: true,
+                pings: Vec::new(),
+            }
+        });
+        edits.collect()
+    }
+
+    // The line of each stage goes out once, and waits until the bridge account can speak.
+    pub(super) fn say_competitions(&mut self, wall: SystemTime) {
+        if !self.connections.minecraft() || !self.bridge_account.can_speak() {
+            return;
+        }
+        let due: Vec<(u64, Stage, String)> = (self.competitions.all.iter())
+            .filter(|competition| competition.line_due && competition.tells(wall))
+            .filter(|competition| !self.competitions.queued.contains(&competition.id))
+            .map(|competition| {
+                (
+                    competition.id,
+                    competition.stage,
+                    self.stage_line(competition),
+                )
+            })
+            .collect();
+        for (id, stage, line) in due {
+            self.competitions.queued.insert(id);
+            self.say_in_game(Chat::Guild, &line, AfterLine::Competition(id, stage));
+        }
+    }
+
+    pub(in crate::bridge) fn competition_line_done(
+        &mut self,
+        id: u64,
+        stage: Stage,
+    ) -> Option<Action> {
+        self.competitions.queued.remove(&id);
+        self.competitions.change(id, |competition| {
+            competition.line_due = competition.stage != stage
+        })
+    }
+}

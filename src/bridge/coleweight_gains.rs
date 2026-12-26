@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::ops::{Range, RangeInclusive};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::auto_ranks::DAY;
@@ -26,6 +27,8 @@ pub struct ProfileWeight {
 pub struct ColeweightGain {
     pub uuid: PlayerUuid,
     pub at: SystemTime,
+    // The good read that the gain counts from. None when the round set a starting value.
+    pub since: Option<SystemTime>,
     pub gain: f64,
 }
 
@@ -67,6 +70,13 @@ struct Highest {
     at: SystemTime,
 }
 
+// A `ColeweightGain` of one member.
+struct Counted {
+    at: SystemTime,
+    since: Option<SystemTime>,
+    gain: f64,
+}
+
 // What the rounds measured, for the leaderboards.
 #[derive(Default)]
 pub(super) struct ColeweightGains {
@@ -75,7 +85,7 @@ pub(super) struct ColeweightGains {
     highest: HashMap<PlayerUuid, HashMap<String, Highest>>,
     // The gain of each round with a good read of the member, by the start of the round. The first
     // one is 0, and shows since when the member has a history.
-    gains: HashMap<PlayerUuid, Vec<(SystemTime, f64)>>,
+    gains: HashMap<PlayerUuid, Vec<Counted>>,
     // The start of the last round that counted.
     counted: Option<SystemTime>,
     // The cost table of the last round. None before the first one, and after a round in which the
@@ -133,9 +143,15 @@ impl ColeweightGains {
             let profiles = gains.highest.entry(uuid).or_default();
             profiles.insert(profile, Highest { weight, at });
         }
-        for row in history.gains {
-            let days = gains.gains.entry(row.uuid).or_default();
-            days.push((row.at, row.gain));
+        for ColeweightGain {
+            uuid,
+            at,
+            since,
+            gain,
+        } in history.gains
+        {
+            let rows = gains.gains.entry(uuid).or_default();
+            rows.push(Counted { at, since, gain });
         }
         gains
     }
@@ -172,22 +188,29 @@ impl ColeweightGains {
             let profiles = self.highest.entry(uuid).or_default();
             // The first read of a profile is its starting value, and so is the first one after a
             // time outside the guild.
-            let (last, gain) = match profiles.get(&read.profile) {
+            let (last, since, gain) = match profiles.get(&read.profile) {
                 Some(last) if moved.is_none_or(|moved| moved <= last.at || moved > at) => {
-                    (last.weight, (read.weight - last.weight).max(0.0))
+                    let gain = (read.weight - last.weight).max(0.0);
+                    (last.weight, Some(last.at), gain)
                 }
-                Some(last) => (last.weight, 0.0),
-                None => (read.weight, 0.0),
+                Some(last) => (last.weight, None, 0.0),
+                None => (read.weight, None, 0.0),
             };
             let highest = Highest {
                 weight: last.max(read.weight),
                 at,
             };
             profiles.insert(read.profile, highest);
-            self.gains.entry(uuid).or_default().push((start, gain));
+            let rows = self.gains.entry(uuid).or_default();
+            rows.push(Counted {
+                at: start,
+                since,
+                gain,
+            });
             added.push(ColeweightGain {
                 uuid,
                 at: start,
+                since,
                 gain,
             });
         }
@@ -225,29 +248,59 @@ impl ColeweightGains {
     pub(super) fn gain(&self, uuid: PlayerUuid, period: u32) -> Option<Gain> {
         let end = self.counted?;
         let gains = self.gains.get(&uuid)?;
-        let (first, _) = gains.first()?;
-        let history = end.duration_since(*first).unwrap_or_default();
+        let first = gains.first()?.at;
+        let history = end.duration_since(first).unwrap_or_default();
         let known = (1..=period).rev().find(|count| history >= days(*count))?;
         let start = end.checked_sub(days(period))?;
-        let counts = gains.iter().filter(|(at, _)| *at > start);
+        let counts = gains.iter().filter(|row| row.at > start);
         Some(Gain {
-            amount: counts.map(|(_, gain)| gain).sum(),
+            amount: counts.map(|row| row.gain).sum(),
             days: known,
         })
+    }
+
+    // The gains of the rounds in these times, as far as they count from a good read in those.
+    pub(super) fn gain_between(
+        &self,
+        uuid: PlayerUuid,
+        rounds: RangeInclusive<SystemTime>,
+        reads: Range<SystemTime>,
+    ) -> f64 {
+        (self.gains.get(&uuid).into_iter().flatten())
+            .filter(|row| rounds.contains(&row.at))
+            .filter(|row| row.since.is_some_and(|since| reads.contains(&since)))
+            .map(|row| row.gain)
+            .sum()
+    }
+
+    // The last good read since the last change of the cost table.
+    pub(super) fn last_read(&self, uuid: PlayerUuid) -> Option<SystemTime> {
+        let profiles = self.highest.get(&uuid)?.values();
+        profiles.map(|highest| highest.at).max()
+    }
+
+    pub(super) fn knows_costs(&self, costs: &str) -> bool {
+        self.costs.as_deref() == Some(costs)
     }
 }
 
 impl Core {
     // Only a member list or a leave line shows that a player is outside the guild. The departure
-    // of a player who left while the bridge was offline counts from their last good read.
+    // of a player who left while the bridge was offline counts from their last good read. The gains
+    // of a running competition stay until its result, because the player can come back.
     pub(super) fn gains_outside(&mut self, now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
+        let competition = self.competitions.reads_since();
         let mut players: Vec<PlayerUuid> = (self.coleweight_gains.gains.iter())
             .filter(|(uuid, gains)| {
-                let read = gains.last().map(|(at, _)| *at);
+                let read = gains.last().map(|row| row.at);
                 let left = self.departures.last(**uuid).max(read);
                 let outside = left.and_then(|at| wall.duration_since(at).ok());
-                self.membership(**uuid) == Membership::Outside
+                let competes = competition
+                    .zip(read)
+                    .is_some_and(|(since, read)| read >= since);
+                !competes
+                    && self.membership(**uuid) == Membership::Outside
                     && outside.is_some_and(|outside| outside >= KEPT_OUTSIDE)
             })
             .map(|(uuid, _)| *uuid)
@@ -291,8 +344,13 @@ impl Core {
     }
 
     fn board(&self, value: impl Fn(PlayerUuid) -> Option<f64>) -> Vec<Ranked> {
-        let mut weights: Vec<(f64, String, PlayerUuid)> = (self.members_to_read())
-            .filter_map(|uuid| Some((value(uuid)?, self.shown_name(&uuid).sort_key(), uuid)))
+        self.ranked((self.members_to_read()).filter_map(|uuid| Some((uuid, value(uuid)?))))
+    }
+
+    // From the highest to the lowest, and by name in a place.
+    pub(super) fn ranked(&self, rows: impl Iterator<Item = (PlayerUuid, f64)>) -> Vec<Ranked> {
+        let mut weights: Vec<(f64, String, PlayerUuid)> = rows
+            .map(|(uuid, weight)| (weight, self.shown_name(&uuid).sort_key(), uuid))
             .collect();
         weights.sort_by(|(a, first, _), (b, second, _)| b.total_cmp(a).then(first.cmp(second)));
         let mut board: Vec<Ranked> = Vec::new();

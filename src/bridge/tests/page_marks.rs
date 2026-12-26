@@ -2,7 +2,7 @@ use super::marks::{MARKS, list_known, list_marks};
 use super::panel::{open, panel_of, panel_press, text};
 use super::*;
 
-pub(super) const PAGE_MARKS: [(&str, u64); 23] = [
+pub(super) const PAGE_MARKS: [(&str, u64); 24] = [
     ("page_members", 7_000_017),
     ("page_chat", 7_000_018),
     ("page_staff", 7_000_019),
@@ -26,6 +26,7 @@ pub(super) const PAGE_MARKS: [(&str, u64); 23] = [
     ("page_news", 7_000_037),
     ("page_hypixel", 7_000_038),
     ("page_commands", 7_000_040),
+    ("page_competitions", 7_000_041),
 ];
 
 fn page_text(core: &mut Core, page: &str, now: Instant) -> String {
@@ -53,6 +54,7 @@ fn the_page_marks_that_the_app_lacks_are_uploaded_at_the_start() {
         Mark::PageBans,
         Mark::PagePurge,
         Mark::PageAutoRanks,
+        Mark::PageCompetitions,
         Mark::PageRoleSync,
         Mark::PageRankRoles,
         Mark::PageNicknames,
@@ -116,6 +118,7 @@ fn each_section_that_opens_a_page_shows_the_pages_mark() {
                 "\n### <:page_bans:7000023>\u{2002}Bans\n",
                 "\n### <:page_purge:7000024>\u{2002}Purge\n",
                 "\n### <:page_auto_ranks:7000025>\u{2002}Automatic ranks\n",
+                "\n### <:page_competitions:7000041>\u{2002}Competitions\n",
                 "\n### <:page_role_sync:7000026>\u{2002}Role sync\n",
             ][..],
         ),
@@ -195,6 +198,10 @@ fn every_section_that_opens_a_page_starts_with_the_pages_mark_and_name() {
                 (
                     "auto_ranks",
                     "### <:page_auto_ranks:7000025>\u{2002}Automatic ranks\n",
+                ),
+                (
+                    "competitions",
+                    "### <:page_competitions:7000041>\u{2002}Competitions\n",
                 ),
                 ("roles", "### <:page_role_sync:7000026>\u{2002}Role sync\n"),
             ],

@@ -1,0 +1,201 @@
+use std::num::NonZeroU64;
+use std::time::Instant;
+
+use crate::bridge::cards::unix;
+use crate::bridge::commands::Level;
+use crate::bridge::discord_text::OutsideText;
+use crate::bridge::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
+use crate::bridge::panel_view::{Block, PanelButton, Style, page_button};
+use crate::bridge::{Core, FormField, Mark, PanelResponse, Press};
+
+use super::cards::day;
+use super::planning::days;
+use super::{Competition, Stage};
+
+const LONGEST_NAME: u16 = 40;
+const LAST_DAY: &str = "Last day, which counts in full";
+
+pub(in crate::bridge) static PAGE: Page = Page {
+    summary: Some(Summary {
+        text: |core, _| {
+            let open = core.competitions.all.iter();
+            let next = (open.filter(|one| one.stage != Stage::Ended)).min_by_key(|one| one.first);
+            let state = match next {
+                None => "None planned".into(),
+                Some(next) if next.stage == Stage::Running => format!("{} is running", next.name),
+                Some(next) => format!("{} starts on {}", next.name, day(next.first)),
+            };
+            format!("Competitions\n{}", OutsideText::from(state))
+        },
+        button: "Edit",
+    }),
+    control: |core, pressed| {
+        core.competitions_control(pressed.panel, pressed.action, pressed.press, pressed.now)
+    },
+    ..Page::new(
+        "competitions",
+        Level::Admin,
+        Mark::PageCompetitions,
+        Blocks::Own(|core, panel, _| core.competitions_page(panel).into()),
+    )
+};
+
+#[derive(Default)]
+pub(in crate::bridge) struct CompetitionsView {
+    // The competition that the page asks about before it cancels it.
+    cancels: Option<u64>,
+}
+
+impl Core {
+    fn competitions_page(&self, panel: NonZeroU64) -> Vec<Block> {
+        let mut blocks = vec![
+            Block::Text("## Competitions\nMembers compete for the most coleweight.".into()),
+            Block::Divider { big: false },
+        ];
+        if !self.settings.leaderboards() {
+            blocks.push(Block::Text(
+                "Competitions need the coleweight leaderboards. Turn them on under Chat › \
+                 Commands."
+                    .into(),
+            ));
+            return blocks;
+        }
+        let view = self.panels.view::<CompetitionsView>(panel);
+        let cancels = view.and_then(|view| view.cancels);
+        let mut open: Vec<&Competition> = (self.competitions.all.iter())
+            .filter(|competition| competition.stage != Stage::Ended)
+            .collect();
+        open.sort_by_key(|competition| competition.first);
+        if open.is_empty() {
+            blocks.push(Block::Text("No competition is planned.".into()));
+        }
+        for competition in open {
+            blocks.extend(self.competition_blocks(panel, competition, cancels));
+        }
+        blocks.push(Block::Section {
+            text: "**Plan a competition**\nAsks for the name and the days.".into(),
+            button: competitions_button(panel, "plan", "Plan", Style::Secondary),
+        });
+        blocks
+    }
+
+    fn competition_blocks(
+        &self,
+        panel: NonZeroU64,
+        competition: &Competition,
+        cancels: Option<u64>,
+    ) -> [Block; 2] {
+        let id = competition.id;
+        let name = OutsideText::from(&competition.name);
+        let button = |action: &str, label: &str, style: Style| {
+            competitions_button(panel, action, label, style)
+        };
+        if cancels == Some(id) {
+            return [
+                Block::Text(format!("Cancel **{name}**? Its sign-ups and gains go.")),
+                Block::Buttons(vec![
+                    button(&format!("cancelled:{id}"), "Yes, cancel it", Style::Danger),
+                    button("keep", "Keep it", Style::Secondary),
+                ]),
+            ];
+        }
+        let (first, end) = (unix(competition.first), unix(competition.end()));
+        let when = match competition.stage {
+            Stage::Planned => format!("starts <t:{first}:R>"),
+            _ => format!("ends <t:{end}:R>"),
+        };
+        let signed_up = match competition.sign_ups.len() {
+            0 => "nobody signed up yet".into(),
+            count => format!("{count} signed up"),
+        };
+        let days = days(competition.first, competition.last);
+        [
+            Block::Text(format!("**{name}** {when}\n-# {days} · {signed_up}")),
+            Block::Buttons(vec![
+                button(&format!("change:{id}"), "Change", Style::Secondary),
+                button(&format!("cancel:{id}"), "Cancel", Style::Danger),
+            ]),
+        ]
+    }
+
+    fn competitions_control(
+        &mut self,
+        panel: NonZeroU64,
+        action: &str,
+        press: &Press,
+        now: Instant,
+    ) -> Answer {
+        let (action, id) = match action.split_once(':') {
+            Some((action, id)) => (action, id.parse().ok()),
+            None => (action, None),
+        };
+        let answer =
+            |changed: Result<_, String>| changed.map_or_else(Answer::Refusal, Answer::Redraw);
+        match (action, id) {
+            ("plan", _) => {
+                let today = day(self.wall_time(now));
+                form(
+                    panel,
+                    "save",
+                    "Plan a competition",
+                    plan_fields(&today, None),
+                )
+            }
+            ("save", _) => answer(self.plan_competition(panel, press, now)),
+            ("change", Some(id)) => {
+                let today = day(self.wall_time(now));
+                let fields = match self.competitions.get(id) {
+                    Some(open) if open.stage == Stage::Planned => plan_fields(&today, Some(open)),
+                    Some(open) if open.stage == Stage::Running => {
+                        vec![field(LAST_DAY, 10, day(open.last))]
+                    }
+                    _ => return Answer::Redraw(vec![]),
+                };
+                let action = format!("changed:{id}");
+                form(panel, &action, "Change the competition", fields)
+            }
+            ("changed", Some(id)) => answer(self.change_competition(id, panel, press, now)),
+            ("cancelled", Some(id)) => {
+                Answer::Redraw(self.cancel_competition(id, panel, press, now))
+            }
+            _ => {
+                if let Some(view) = self.panels.view_mut::<CompetitionsView>(panel) {
+                    view.cancels = id.filter(|_| action == "cancel");
+                }
+                Answer::Redraw(vec![])
+            }
+        }
+    }
+}
+
+fn competitions_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
+    page_button(panel, Area::Competitions, action, label, style)
+}
+
+fn form(panel: NonZeroU64, action: &str, title: &str, fields: Vec<FormField>) -> Answer {
+    Answer::Form(PanelResponse::Form {
+        id: Control::Page(Area::Competitions, action.into()).id(panel),
+        title: title.into(),
+        fields,
+    })
+}
+
+fn plan_fields(today: &str, competition: Option<&Competition>) -> Vec<FormField> {
+    let value = |text: fn(&Competition) -> String| competition.map(text).unwrap_or_default();
+    let first = format!("First day, such as {today}");
+    vec![
+        field("Name", LONGEST_NAME, value(|one| one.name.clone())),
+        field(&first, 10, value(|one| day(one.first))),
+        field(LAST_DAY, 10, value(|one| day(one.last))),
+    ]
+}
+
+fn field(label: &str, max_length: u16, value: String) -> FormField {
+    FormField {
+        label: label.into(),
+        value,
+        long: false,
+        max_length,
+        required: true,
+    }
+}

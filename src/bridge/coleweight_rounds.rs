@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
@@ -11,11 +11,15 @@ use super::{Action, ColeweightChange, Core, Part, PlayerUuid, Settings};
 
 // A round that got no first cost table comes again after this long, instead of a day.
 const ROUND_AGAIN: Duration = Duration::from_secs(3600);
+// Between two tries to read the members at the start or the end of a competition.
+const TRY_AGAIN: Duration = Duration::from_secs(600);
 
 // One read of every member, which the leaderboards and automatic ranks share. The cost table before
 // and after the reads shows whether the service counted all of them the same way.
 struct Round {
     start: SystemTime,
+    // A round after a competition reads only these members again.
+    only: Option<HashSet<PlayerUuid>>,
     // None until the first cost table came.
     costs: Option<String>,
     // The reads that got an answer, with their times.
@@ -26,6 +30,8 @@ struct Round {
 
 pub(super) struct ColeweightRounds {
     last_start: Option<SystemTime>,
+    // The start of the last round since the bridge started.
+    tried: Option<SystemTime>,
     running: Option<Round>,
 }
 
@@ -33,8 +39,13 @@ impl ColeweightRounds {
     pub(super) fn new(last_start: Option<SystemTime>) -> Self {
         Self {
             last_start,
+            tried: None,
             running: None,
         }
+    }
+
+    fn can_try(&self, wall: SystemTime) -> bool {
+        (self.tried).is_none_or(|at| wall.duration_since(at).unwrap_or_default() >= TRY_AGAIN)
     }
 
     fn save_start(&self) -> Action {
@@ -87,6 +98,7 @@ impl Core {
             return vec![];
         }
         let missing: Vec<PlayerUuid> = (self.members_to_read())
+            .filter(|uuid| round.only.as_ref().is_none_or(|only| only.contains(uuid)))
             .filter(|uuid| !round.reads.contains_key(uuid))
             .filter(|uuid| !self.auto_ranks.places.failed(*uuid))
             .collect();
@@ -114,9 +126,11 @@ impl Core {
 
     fn start_round(&mut self, now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
-        let due = (self.coleweight_rounds.last_start)
+        let daily = (self.coleweight_rounds.last_start)
             .is_none_or(|at| wall.duration_since(at).unwrap_or_default() >= DAY);
-        if !due
+        let everyone = daily || self.competition_round_due(wall);
+        let only = (!everyone).then(|| self.unread_after_end(wall));
+        if only.as_ref().is_some_and(HashSet::is_empty)
             || !self.bridge_account.in_guild()
             || !self.member_list_known()
             || self.member_list_finding()
@@ -126,9 +140,13 @@ impl Core {
             return vec![];
         }
         self.places_run_started(wall);
-        self.coleweight_rounds.last_start = Some(wall);
+        self.coleweight_rounds.tried = Some(wall);
+        if everyone {
+            self.coleweight_rounds.last_start = Some(wall);
+        }
         self.coleweight_rounds.running = Some(Round {
             start: wall,
+            only,
             costs: None,
             reads: HashMap::new(),
             read_all: false,
@@ -136,6 +154,27 @@ impl Core {
         let mut actions = vec![self.coleweight_rounds.save_start()];
         actions.extend(self.fetch(Fetch::ColeweightCosts, now));
         actions
+    }
+
+    // The first round that counts after the start or the end of a competition reads everyone, and
+    // takes the place of the daily one.
+    fn competition_round_due(&self, wall: SystemTime) -> bool {
+        let Some(boundary) = self.competitions.boundary(wall) else {
+            return false;
+        };
+        let counted = self.coleweight_gains.counted();
+        counted.is_none_or(|at| at < boundary) && self.coleweight_rounds.can_try(wall)
+    }
+
+    // The members whose read at the end of a competition failed, while another try is due.
+    fn unread_after_end(&self, wall: SystemTime) -> HashSet<PlayerUuid> {
+        if !self.coleweight_rounds.can_try(wall) {
+            return HashSet::new();
+        }
+        let unread = self.unread_competitors(wall);
+        self.members_to_read()
+            .filter(|uuid| unread.contains(uuid))
+            .collect()
     }
 
     pub(super) fn coleweight_costs_fetched(&mut self, body: Option<&str>) -> Vec<Action> {
@@ -146,13 +185,20 @@ impl Core {
         };
         let Some(before) = round.costs.take() else {
             // The next round is due a day after the last, so the kept time moves back.
-            if costs.is_none() {
+            let Some(costs) = costs else {
+                if round.only.is_some() {
+                    return vec![];
+                }
                 rounds.last_start = round.start.checked_sub(DAY - ROUND_AGAIN);
                 return vec![rounds.save_start()];
+            };
+            // A new cost table sets new starting values, so everyone needs a read.
+            if !self.coleweight_gains.knows_costs(&costs) {
+                round.only = None;
             }
             // An answer from before the cost table can count by an older one.
             self.coleweight.forget_answers();
-            round.costs = costs;
+            round.costs = Some(costs);
             rounds.running = Some(round);
             return vec![];
         };

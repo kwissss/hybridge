@@ -8,8 +8,8 @@ use super::panel_view::PanelButton;
 use super::setting::{KEYS, Key};
 use super::{
     Action, Core, Mark, PanelResponse, Rank, Recommended, access_page, auto_ranks_page, bans_page,
-    joining_page, link_members_page, members_page, motd_page, nicknames_page, panel_view,
-    permissions_page, purge_page, role_sync_pages, settings_pages, topic_pages,
+    competitions, joining_page, link_members_page, members_page, motd_page, nicknames_page,
+    panel_view, permissions_page, purge_page, role_sync_pages, settings_pages, topic_pages,
 };
 
 // A page of the panel: its name in control IDs, who can open it, its section on the page above
@@ -127,6 +127,7 @@ pages! {
     Bans in MembersTopic, "Bans" => bans_page::PAGE,
     Purge in MembersTopic, "Purge" => purge_page::PAGE,
     AutoRanks in MembersTopic, "Automatic ranks" => auto_ranks_page::PAGE,
+    Competitions in MembersTopic, "Competitions" => competitions::page::PAGE,
     Roles in MembersTopic, "Role sync" => role_sync_pages::ROLES,
     RankRoles in Roles, "Rank roles" => role_sync_pages::RANK_ROLES,
     Nicknames in Roles, "Nicknames" => nicknames_page::PAGE,
@@ -188,6 +189,8 @@ pub(super) enum Control {
     Text(Key),
     Set(Key),
     Toggle(Key),
+    // A switch that cancels competitions asks first, and only ConfirmOff turns it off.
+    ConfirmOff(Key),
     Rank(Rank),
     // Features of the page that lack a permission in the game try again, and the bridge reads its
     // permissions.
@@ -215,6 +218,7 @@ impl Control {
             Control::Text(key) => ("text", key.name()),
             Control::Set(key) => ("set", key.name()),
             Control::Toggle(key) => ("toggle", key.name()),
+            Control::ConfirmOff(key) => ("confirm_off", key.name()),
             Control::Rank(rank) => ("rank", rank.as_str()),
             Control::CheckAgain(area) => ("check_again", area.page().name),
             Control::Page(area, argument) => (area.page().name, argument.as_str()),
@@ -240,6 +244,7 @@ impl Control {
             "text" => Control::Text(key()?),
             "set" => Control::Set(key()?),
             "toggle" => Control::Toggle(key()?),
+            "confirm_off" => Control::ConfirmOff(key()?),
             "rank" => Control::Rank(argument.into()),
             "check_again" => Control::CheckAgain(Area::find(argument)?),
             "login" => Control::Login,

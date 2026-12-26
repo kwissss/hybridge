@@ -11,7 +11,7 @@ A guild on the Hypixel Minecraft server. In this project, "guild" always means t
 _Avoid_: Using "guild" for the Discord side, even where Discord itself calls a server a guild
 
 **Discord server**:
-The Discord community that the guild uses, with the channels that the bridge relays to. Of the bot's servers, only one is the bridge's: the one that the variable `HYBRIDGE__DISCORD__SERVER` names, or else the one where `/config` first opened.
+The Discord community that the guild uses, with the channels that the bridge relays to. Of the bot's servers, the bridge's is the one that the variable `HYBRIDGE__DISCORD__SERVER` names, or else where `/config` first opened.
 _Avoid_: Guild, Discord guild
 
 **Left server**:
@@ -62,7 +62,7 @@ The bridge channel for officer chat.
 _Avoid_: Officer bridge channel, staff channel
 
 **Guild notification**:
-A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, or is kicked, promoted, demoted, or muted. A gift, a guild level-up, and a completed guild quest tier are guild notifications too.
+A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, or is kicked, promoted, demoted, or muted, or a gift, a guild level-up, or a completed guild quest tier.
 _Avoid_: Guild activity, guild event (events are SkyBlock events, such as the Spooky Festival), guild log
 
 **Login notice**:
@@ -122,7 +122,7 @@ A copy of the whole database that the bridge writes once a day into the `backups
 _Avoid_: Snapshot, dump, export
 
 **Page**:
-One screen of the `/config` panel, such as Channels or MOTD. A topic page (Members, Chat, Staff, or Bridge) holds a section for each of its sub-pages, a guild page is one that officers can use, and only admins use the settings pages.
+One screen of the `/config` panel, such as Channels or MOTD. A topic page (Members, Chat, Staff, or Bridge) holds a section for each of its sub-pages, officers can use a guild page, and only admins a settings page.
 _Avoid_: Tab, screen
 
 **View state**:
@@ -150,7 +150,7 @@ The mark before each step of the setup checklist and each item of the Recommende
 _Avoid_: Icon, checkbox
 
 **Disabled feature**:
-A feature that the bridge does not run because it lacks a permission or a channel on Discord, or a guild permission of the bridge account's rank in the game. Admins can still set it up, and it starts once the bridge has what it needs.
+A feature that the bridge does not run because it lacks a permission or a channel on Discord, or a guild permission of the bridge account's rank in the game. Admins can set it up, and it starts once the bridge has what it needs.
 _Avoid_: Warning, broken feature, missing permission alert
 
 **Rank picker**:
@@ -200,7 +200,7 @@ The name that the player directory gives for a player's UUID, or the UUID itself
 _Avoid_: Player label, name text
 
 **Outside text**:
-Text that the bridge did not write: a player's name, a guild's name, a guild rank, a reply from Hypixel, or what a member or an officer typed. In the code, outside text is an `OutsideText`, a `ShownName`, or a `Rank`.
+Text that the bridge did not write: a player's name, a guild's name, a guild rank, a reply from Hypixel, or what a member typed. In the code, outside text is an `OutsideText`, a `ShownName`, or a `Rank`.
 _Avoid_: Untrusted text, user input
 
 **Guild experience**:
@@ -224,7 +224,7 @@ A linked member's note to the officers that they are away from the game until an
 _Avoid_: Absence, leave, away status
 
 **Inactivity grace**:
-The 3 days after an inactivity notice ran out, or after the member ended it with `back`, in which the purge still spares the member. A grace period is about a guild rank instead.
+The 3 days after an inactivity notice ran out, or the member ended it with `back`, in which the purge spares the member. A grace period is about a guild rank instead.
 _Avoid_: Cooldown
 
 **Anniversary**:
@@ -236,11 +236,11 @@ A leave or a kick of a guild member, as the bridge saw it in the guild notificat
 _Avoid_: Exit, leave record, kick log
 
 **Hypixel news**:
-A card in the guild channel and a line in guild chat about Hypixel itself: an update of an incident or of a scheduled maintenance on Hypixel's status page, a new SkyBlock version, or a SkyBlock event.
+A card in the guild channel and a line in guild chat about Hypixel itself: an update of an incident or a scheduled maintenance on its status page, a new SkyBlock version, or a SkyBlock event.
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
-A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The days of the festivals come from the SkyBlock calendar, and the mayor, the minister, and their perks from Hypixel's election data. Only the regular Fishing Festival of Marina's perk counts, not one of Jerry's or Foxy's perks.
+A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The festivals come from the SkyBlock calendar, and the mayor, the minister, and their perks from Hypixel's election data. Of the Fishing Festivals, only the regular one of Marina's perk counts.
 _Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
 
 **Change history**:
@@ -262,7 +262,7 @@ A line that an admin, or the test webhook of a live test, sends into the game as
 _Avoid_: Raw message
 
 **Lost message**:
-A Discord message that the send queue gave up on, because it did not reach the game or the game's answer did not come in time. The game can still show it later. A message that a mute or a ban of its author keeps out never enters the send queue, so it is no lost message.
+A Discord message that the send queue gave up on, because it did not reach the game or the game's answer did not come in time. The game can still show it later. A message that a mute or a ban of its author keeps out is no lost message.
 _Avoid_: Dropped message
 
 **Outbox**:
@@ -331,7 +331,7 @@ The image of a player's head that the head service gives for the player's skin n
 _Avoid_: Head image, skin
 
 **Mark**:
-An emoji of the bot's Discord application before a line, which says what it is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the transparent blank mark holds the place of a head emoji that is still uploading.
+An emoji of the bot's Discord application before a line, which says what it is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the transparent blank mark holds the place of a head emoji that is uploading.
 _Avoid_: Icon, icon set, status emoji
 
 **Chat look**:
@@ -521,7 +521,7 @@ The page under Members where admins, and roles with /forcelink, link unlinked gu
 _Avoid_: Bulk link, mass link
 
 **Link suggestion**:
-A server member whom Link members offers for an unlinked guild member, because the player's Hypixel profile names them or because their names match. A player with several candidates, or a candidate of several players, is a conflict.
+A server member whom Link members offers for an unlinked guild member, because the player's Hypixel profile names them or their names match. A player with several candidates, or a candidate of several players, is a conflict.
 _Avoid_: Match, guess
 
 **Name change**:
@@ -609,12 +609,16 @@ A player's place on the coleweight leaderboard of ninjune.dev, where 1 is the be
 _Avoid_: Global rank, position
 
 **Round**:
-The daily read of every member's coleweight for the guild's own leaderboards. Automatic ranks use its global places.
+The daily read of every member's coleweight for the guild's leaderboards and competitions. Automatic ranks use its global places.
 _Avoid_: Run (a run gives ranks), scan
 
 **Gain**:
 How far a round found a member's coleweight above the highest one that earlier rounds read on the same profile.
 _Avoid_: Growth, progress
+
+**Competition**:
+Whole UTC days in which the guild members who signed up try to gain the most coleweight. The last standings are the result.
+_Avoid_: Event, contest (SkyBlock's own, such as Jacob's contest)
 
 **Member profile**:
 A player's own part of one profile, such as their skills, Catacombs, and slayers. A co-op profile has one member profile for each member.

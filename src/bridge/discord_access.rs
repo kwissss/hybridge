@@ -307,6 +307,7 @@ impl Core {
         actions.extend(self.sync_roles_below_bot(&above));
         actions.extend(self.send_held_renames());
         actions.extend(self.waitlist_access(sign_up_reached, now));
+        self.competitions.access_changed();
         actions
     }
 }

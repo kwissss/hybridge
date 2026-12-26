@@ -32,6 +32,7 @@ mod coleweight;
 mod coleweight_gains;
 mod coleweight_rounds;
 mod commands;
+mod competitions;
 mod components;
 mod config_change;
 mod connection;
@@ -178,7 +179,6 @@ mod within_access;
 mod writes;
 
 use std::collections::HashMap;
-use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 pub use accounts::Link;
@@ -226,14 +226,16 @@ use commands::next_rank::NextRanks;
 use commands::online::Asked;
 use commands::raw::RawLines;
 pub use commands::{Argument, Definition, Kind, slash as slash_commands};
+use competitions::Competitions;
+pub use competitions::{Competition, CompetitionChange, Stage};
 pub use components::{BUTTONS_IN_A_ROW, component_count};
 use connection::Connections;
 use departures::Departures;
 pub use departures::{Departure, Kick};
 use dice::DiceStats;
 pub use dice::{Dice, DiceCount};
+use directory::Directory;
 pub use directory::PlayerName;
-use directory::{Directory, Player};
 use discord_access::DiscordAccess;
 pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
@@ -296,7 +298,7 @@ pub use rank_graces::{GivenRank, GracePeriod, PendingDemotion};
 use rank_limits::RankWaits;
 pub use rank_rule::RankRule;
 use rejections::Rejection;
-use requester::{CommandAnswer, Requester};
+use requester::{Caller, CommandAnswer, CooldownOwner, Requester};
 pub use role_queue::ROLE_QUEUE;
 use role_queue::RoleQueue;
 use role_records::RoleRecords;
@@ -316,19 +318,6 @@ use unhandled::Unhandled;
 use version_notice::VersionNotice;
 use waitlist::Waitlist;
 pub use waitlist::{Offer, WaitlistState};
-
-enum Caller {
-    // After the player directory named the author of the chat line.
-    Game(Player),
-    Discord(NonZeroU64),
-}
-
-// Whose cooldown a command starts. A player's is kept by UUID, so a name change keeps it.
-#[derive(PartialEq, Eq, Hash)]
-enum CooldownOwner {
-    Member(NonZeroU64),
-    Player(PlayerUuid),
-}
 
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
 const ONLINE_LINE: &str = "gc Bridge is online.";
@@ -374,6 +363,7 @@ pub struct Core {
     coleweight_commands: ColeweightCommands,
     coleweight_rounds: ColeweightRounds,
     coleweight_gains: ColeweightGains,
+    competitions: Competitions,
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
@@ -469,6 +459,7 @@ impl Core {
             head_art,
             dice_stats,
             coleweight,
+            competitions,
             history,
         } = kept;
         Self {
@@ -542,6 +533,7 @@ impl Core {
                 pending_demotions,
             ),
             coleweight_gains: ColeweightGains::new(coleweight),
+            competitions: Competitions::new(competitions),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),
@@ -609,6 +601,9 @@ impl Core {
         actions.extend(self.expire_notice_replies(now));
         actions.extend(self.motd_schedule_tick(now));
         actions.extend(self.anniversaries_tick(now));
+        if !stopping {
+            actions.extend(self.competitions_tick(now));
+        }
         actions.extend(self.coleweight_round_tick(now));
         actions.extend(self.auto_ranks_tick(now));
         actions.extend(self.guild_data_tick(now));

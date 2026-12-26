@@ -5,7 +5,7 @@ use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::STEVE;
 use crate::bridge::{
-    Ban, BanCard, ColeweightChange, Dice, DiceCount, GracePeriod, InactivityGrace,
+    Ban, BanCard, ColeweightChange, ColeweightGain, Dice, DiceCount, GracePeriod, InactivityGrace,
     InactivityNotice, MessageRef, RankRule, SkyBlockLevel,
 };
 
@@ -367,6 +367,35 @@ fn a_database_of_version_8_keeps_its_values_and_has_no_coleweight_history() {
     );
     assert_eq!(kept(&store).coleweight.last_round, Some(at));
     assert_eq!(backups(&folder), ["hybridge.db.v8.bak"]);
+}
+
+#[test]
+fn a_database_of_version_10_keeps_its_gains_and_has_no_competitions() {
+    let folder = Folder::new("migrate-competitions");
+    let connection = database_at(&folder, 10);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO gains (uuid, measure, at, gain)
+             VALUES ('{0}', 'coleweight', 1700000000, 2.5);
+             INSERT INTO given_ranks (uuid, rank) VALUES ('{0}', 'Elite');",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    let gain = ColeweightGain {
+        uuid: STEVE,
+        at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        since: None,
+        gain: 2.5,
+    };
+    assert_eq!(state.coleweight.gains, [gain]);
+    assert_eq!(state.given_ranks.len(), 1);
+    assert_eq!(state.competitions, []);
+    assert_eq!(backups(&folder), ["hybridge.db.v10.bak"]);
 }
 
 #[test]

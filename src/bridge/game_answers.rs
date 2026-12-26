@@ -4,7 +4,7 @@ use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
 use super::in_game::GameLine;
 use super::links;
-use super::{Action, Chat, Core, LinkEncoder, NO_RANK_COLOR, RelayLine};
+use super::{Action, Chat, Core, LinkEncoder, NO_RANK_COLOR, RelayLine, Stage};
 
 // What Discord shows of an answer's line in the game. It waits in the send queue with the line.
 pub(super) struct AnswerPost {
@@ -13,7 +13,19 @@ pub(super) struct AnswerPost {
     card: Option<Action>,
 }
 
+// What follows a line of the bridge once the send queue is done with it.
+pub(super) enum AfterLine {
+    Answer(Box<AnswerPost>),
+    // The line of a competition's stage, by the ID of the competition.
+    Competition(u64, Stage),
+}
+
 impl Core {
+    pub(super) fn say_in_game(&mut self, chat: Chat, text: &str, after: AfterLine) {
+        let line = GameLine::chat(chat, text, self.settings.filtered_words());
+        self.send_queue.push_reply(chat, line, Some(after));
+    }
+
     // The slash reply already shows the answer on Discord, so it goes to the game only.
     pub(super) fn answer_in_game(&mut self, chat: Option<Chat>, text: String) {
         if let Some(chat) = chat {
@@ -62,13 +74,19 @@ impl Core {
             text: shown,
             card,
         };
-        self.send_queue.push_reply(chat, line, Some(post));
+        self.send_queue
+            .push_reply(chat, line, Some(AfterLine::Answer(Box::new(post))));
     }
 
-    pub(super) fn answer_posts(&mut self, now: Instant) -> Vec<Action> {
-        let posts = self.send_queue.answer_posts();
-        (posts.into_iter())
-            .flat_map(|post| self.answer_post(post, now))
+    pub(super) fn after_lines(&mut self, now: Instant) -> Vec<Action> {
+        let after = self.send_queue.after_lines();
+        (after.into_iter())
+            .flat_map(|after| match after {
+                AfterLine::Answer(post) => self.answer_post(*post, now),
+                AfterLine::Competition(id, stage) => {
+                    self.competition_line_done(id, stage).into_iter().collect()
+                }
+            })
             .collect()
     }
 

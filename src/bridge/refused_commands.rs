@@ -25,7 +25,7 @@ impl Core {
             }
             let error = self.mark_reaction(Mark::Error);
             let mut actions = self.send_queue.line_refused_for_speed(error, now);
-            actions.extend(self.answer_posts(now));
+            actions.extend(self.after_lines(now));
             return actions;
         };
         if let Some(retry) = self.runner.retry(command) {
