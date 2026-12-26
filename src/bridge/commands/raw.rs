@@ -69,10 +69,11 @@ impl RawLines {
         }
     }
 
-    // False when the line is no raw line. One that Hypixel refused for speed goes out twice.
-    pub(in crate::bridge) fn sent(&mut self, queued: LineId, now: Instant) -> bool {
-        let line = self.0.iter_mut().find(|line| line.queued == queued);
-        line.map(|line| line.sent = Some(now)).is_some()
+    // A raw line that Hypixel refused for speed goes out twice.
+    pub(in crate::bridge) fn sent(&mut self, queued: LineId, now: Instant) {
+        if let Some(line) = self.0.iter_mut().find(|line| line.queued == queued) {
+            line.sent = Some(now);
+        }
     }
 }
 

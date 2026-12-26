@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::cached::{Cached, State};
 use super::commands::prices::price_answer;
-use super::fetch_queue::{Fetched, unavailable};
+use super::fetch_queue::unavailable;
 use super::item_names;
 use super::item_search::{Match, Words, best};
 use super::{Action, Core, Fetch, Requester};
@@ -204,12 +204,7 @@ impl MarketPrices {
         best(item, words, how).map(|at| &entries[at])
     }
 
-    fn store(&mut self, fetch: &Fetch, body: Option<&str>, now: Instant) {
-        match fetch {
-            Fetch::ItemNames => self.items.store(body.and_then(items), now),
-            Fetch::Bazaar => self.bazaar.store(body.and_then(bazaar_rows), now),
-            _ => self.auctions.store(body.and_then(auction_rows), now),
-        }
+    fn name_rows(&mut self) {
         self.bazaar_entries = named(&self.bazaar, &self.items);
         self.auction_entries = named(&self.auctions, &self.items);
         self.auction_entries
@@ -315,12 +310,25 @@ impl Core {
         }
     }
 
-    pub(super) fn prices_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
-        let body = match &fetched.result {
-            Ok(response) if response.status == 200 => Some(response.body.as_str()),
-            _ => None,
-        };
-        self.market_prices.store(&fetched.fetch, body, now);
+    pub(super) fn item_names_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
+        self.market_prices.items.store(body.and_then(items), now);
+        self.prices_stored(now)
+    }
+
+    pub(super) fn bazaar_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
+        let rows = body.and_then(bazaar_rows);
+        self.market_prices.bazaar.store(rows, now);
+        self.prices_stored(now)
+    }
+
+    pub(super) fn lowest_bins_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
+        let rows = body.and_then(auction_rows);
+        self.market_prices.auctions.store(rows, now);
+        self.prices_stored(now)
+    }
+
+    fn prices_stored(&mut self, now: Instant) -> Vec<Action> {
+        self.market_prices.name_rows();
         let waiting = std::mem::take(&mut self.market_prices.waiting);
         (waiting.into_iter())
             .flat_map(|question| self.price_step(question, now))

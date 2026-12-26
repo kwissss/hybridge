@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::answer_style::thousands;
 use super::cached::{Cached, State};
-use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::fetch_queue::{Fetch, unavailable};
 use super::{Action, Core, PlayerUuid};
 
 // Any member can cause a read, so every answer, also a failed one, counts for this long.
@@ -178,22 +178,18 @@ impl Core {
         (missing > 0.0).then_some(missing)
     }
 
-    pub(super) fn coleweight_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
-        let body = match &fetched.result {
-            Ok(response) if response.status == 200 => Some(response.body.as_str()),
-            _ => None,
-        };
-        let uuid = match fetched.fetch {
-            Fetch::Coleweight(uuid) => uuid,
-            Fetch::ColeweightCosts => {
-                return self.coleweight_costs_fetched(body);
-            }
-            _ => {
-                let weights = body.and_then(|body| serde_json::from_str(body).ok());
-                self.coleweight.weights.store(weights, now);
-                return self.next_rank_leaderboard(now);
-            }
-        };
+    pub(super) fn leaderboard_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
+        let weights = body.and_then(|body| serde_json::from_str(body).ok());
+        self.coleweight.weights.store(weights, now);
+        self.next_rank_leaderboard(now)
+    }
+
+    pub(super) fn coleweight_fetched(
+        &mut self,
+        uuid: PlayerUuid,
+        body: Option<&str>,
+        now: Instant,
+    ) -> Vec<Action> {
         let reading = body.map_or(Reading::Failed, Reading::of);
         let answers = &mut self.coleweight.answers;
         answers.retain(|_, (at, _)| now.duration_since(*at) < COUNTS);
