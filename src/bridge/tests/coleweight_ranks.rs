@@ -318,7 +318,7 @@ fn the_alert_counts_the_members_whom_a_long_throttle_left_unread() {
     assert_eq!(alerts(&all), [&unchecked("4 members, so they stay")]);
 }
 
-// Each throttle is short, but the third one ends 7 minutes after the first one came.
+// Each throttle is short, but the run would wait 7 minutes for the three of them.
 #[test]
 fn short_throttles_that_repeat_end_the_reads_of_the_run_too() {
     let (mut core, now, listed) = running(member_elite_officer());
@@ -339,6 +339,27 @@ fn short_throttles_that_repeat_end_the_reads_of_the_run_too() {
         actions = core.handle(Event::Tick, at + wait);
     }
     assert_eq!(asked(&actions), []);
+}
+
+// Only the time that a run waits counts, so a throttle late in a long run does not end it.
+#[test]
+fn a_short_throttle_late_in_a_run_does_not_end_its_reads() {
+    let (mut core, now, listed) = running(member_elite_officer());
+    let wait = Duration::from_secs(60);
+    let [Fetch::Coleweight(first)] = asked(&listed)[..] else {
+        panic!("{listed:?}");
+    };
+    core.handle(throttled(first, Some(wait)), now);
+    let next = core.handle(Event::Tick, now + wait);
+    let [Fetch::Coleweight(second)] = asked(&next)[..] else {
+        panic!("{next:?}");
+    };
+    let late = now + Duration::from_secs(400);
+    core.handle(throttled(second, Some(wait)), late);
+    let after = core.handle(Event::Tick, late + wait);
+    let (_, read, all) = answer_reads(&mut core, after, late + wait, places(&[]));
+    assert_eq!(read.len(), 2);
+    assert_eq!(alerts(&all), [&unchecked("2 members, so they stay")]);
 }
 
 // Save starts the failed reads again, and the run still waits 5 minutes at most.

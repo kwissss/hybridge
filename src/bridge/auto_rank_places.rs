@@ -9,7 +9,7 @@ use super::{Action, AlertKind, Core, PlayerUuid};
 // Between an answer of ninjune.dev and the next read that nobody waits for. A small service gets
 // a guild's reads one at a time.
 const PAUSE: Duration = Duration::from_secs(2);
-// How long a run or a preview waits for ninjune.dev in all, from its first 429.
+// How long a run or a preview waits for the throttles of ninjune.dev in all.
 const WAITS: Duration = Duration::from_secs(300);
 
 // The global places of the members on the ladder.
@@ -22,8 +22,9 @@ pub(super) struct RankPlaces {
     failed: HashSet<PlayerUuid>,
     reading: Option<PlayerUuid>,
     next_at: Option<Instant>,
-    // The end of WAITS, once the last run or preview met a throttle.
-    waits_until: Option<Instant>,
+    // The time that the last run or preview waited for throttles, up to the end of the last one.
+    waited: Duration,
+    throttled_until: Option<Instant>,
     // The last run had a failed read, and its alert went out.
     alerted: bool,
 }
@@ -50,7 +51,20 @@ impl RankPlaces {
     pub(super) fn run_started(&mut self, wall: SystemTime) {
         self.known.retain(|_, (at, _)| counts(*at, wall));
         self.failed.clear();
-        self.waits_until = None;
+        self.forget_waits();
+    }
+
+    fn forget_waits(&mut self) {
+        self.waited = Duration::ZERO;
+        self.throttled_until = None;
+    }
+
+    // Whether the wait until this end is longer than a run or a preview has left.
+    fn waits_too_long(&mut self, ends: Instant, now: Instant) -> bool {
+        let from = self.throttled_until.map_or(now, |counted| counted.max(now));
+        self.waited = (self.waited).saturating_add(ends.saturating_duration_since(from));
+        self.throttled_until = Some(ends);
+        self.waited > WAITS
     }
 }
 
@@ -69,7 +83,7 @@ impl Core {
         let places = &mut self.auto_ranks.places;
         places.failed.clear();
         if !running {
-            places.waits_until = None;
+            places.forget_waits();
         }
     }
 
@@ -83,7 +97,7 @@ impl Core {
             return vec![];
         }
         if let Some(ends) = self.fetches.coleweight_throttled(now) {
-            if ends > *places.waits_until.get_or_insert(now + WAITS) {
+            if places.waits_too_long(ends, now) {
                 places.failed.extend(missing);
             }
             return vec![];
