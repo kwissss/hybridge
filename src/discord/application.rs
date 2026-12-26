@@ -39,6 +39,7 @@ impl Application {
         let fetched = self
             .id
             .get_or_try_init(|| async {
+                // One try, because the next call reads the ID again.
                 read_answer(&self.client, self.client.current_user_application())
                     .await
                     .map(|application| application.id)
