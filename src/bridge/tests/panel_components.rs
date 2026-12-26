@@ -201,7 +201,7 @@ fn configured() -> (Settings, Kept) {
                 experience: Some(100_000),
                 days: Some(30),
                 level: Some(200),
-                place: Some(5_000),
+                global_place: Some(5_000),
             })
             .collect(),
         bridge_server: Some(SERVER),

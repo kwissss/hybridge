@@ -3,7 +3,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::auto_ranks::DAY;
 use super::cards::{YELLOW, alert};
-use super::coleweight::{Coleweight, Reading};
+use super::coleweight::Reading;
 use super::{Action, AlertKind, Core, PlayerUuid};
 
 // Between an answer of ninjune.dev and the next read that nobody waits for. A small service gets
@@ -12,7 +12,7 @@ const PAUSE: Duration = Duration::from_secs(2);
 // How long a run or a preview waits for ninjune.dev in all, from its first 429.
 const WAITS: Duration = Duration::from_secs(300);
 
-// The global coleweight places of the members on the ladder.
+// The global places of the members on the ladder.
 #[derive(Default)]
 pub(super) struct RankPlaces {
     // With the time from which the read counts for a day. The place is None while the member's
@@ -107,27 +107,20 @@ impl Core {
         let places = &mut self.auto_ranks.places;
         places.reading = None;
         places.next_at = Some(now + PAUSE);
-        match reading {
-            Reading::Good(Coleweight { place, .. }) => {
-                places.known.insert(uuid, (at, Some(*place)));
-            }
-            Reading::Hidden => {
-                places.known.insert(uuid, (at, None));
-            }
-            Reading::Failed => {
-                places.failed.insert(uuid);
-            }
+        if *reading == Reading::Failed {
+            places.failed.insert(uuid);
+        } else {
+            places.known.insert(uuid, (at, reading.place()));
         }
     }
 
     // A run counts a known place for a day, so without this it could miss the place that /nextrank
     // showed since. The same place again changes nothing, also from a cached answer.
     pub(super) fn rank_place_changed(&mut self, uuid: PlayerUuid, reading: &Reading, now: Instant) {
-        let place = match reading {
-            Reading::Good(Coleweight { place, .. }) => Some(*place),
-            Reading::Hidden => None,
-            Reading::Failed => return,
-        };
+        if *reading == Reading::Failed {
+            return;
+        }
+        let place = reading.place();
         let wall = self.wall_time(now);
         let places = &mut self.auto_ranks.places;
         if !matches!(places.read(uuid, wall), PlaceRead::Known(known) if known == place) {

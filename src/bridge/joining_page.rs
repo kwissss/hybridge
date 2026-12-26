@@ -64,7 +64,7 @@ impl Core {
         if self.settings.max_coleweight_place().is_some() && !self.settings.coleweight() {
             lines.push(notice(
                 &warning,
-                "The waitlist doesn't check coleweight places",
+                "The waitlist doesn't check global places",
                 "while coleweight is off on the Commands page.",
             ));
         }

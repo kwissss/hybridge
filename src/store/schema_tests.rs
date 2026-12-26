@@ -41,7 +41,7 @@ const SCHEMA: [&str; 42] = [
     "CREATE TABLE offers ( member INTEGER PRIMARY KEY, uuid TEXT NOT NULL, until INTEGER NOT NULL, dm_channel INTEGER, dm_message INTEGER ) STRICT",
     "CREATE TABLE player_names (uuid TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL) STRICT",
     "CREATE TABLE rank_holds (uuid TEXT NOT NULL PRIMARY KEY) STRICT",
-    "CREATE TABLE rank_rules ( rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER, place INTEGER NOT NULL , coleweight_place INTEGER) STRICT",
+    "CREATE TABLE rank_rules ( rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER, place INTEGER NOT NULL , global_place INTEGER) STRICT",
     "CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
     "CREATE TABLE recommended_pressed (item TEXT NOT NULL PRIMARY KEY, place INTEGER NOT NULL) STRICT",
     "CREATE TABLE role_commands ( role INTEGER NOT NULL, command TEXT NOT NULL, allowed INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (role, command) ) STRICT",

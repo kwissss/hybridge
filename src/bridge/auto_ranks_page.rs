@@ -332,7 +332,7 @@ impl Core {
                         ),
                         condition_field("Least days in the guild, or off", rule.days),
                         condition_field("Least SkyBlock level, or off", rule.level),
-                        condition_field("Lowest global coleweight place, or off", rule.place),
+                        condition_field("Lowest global place, or off", rule.global_place),
                     ],
                 })
             }
@@ -441,10 +441,13 @@ impl Core {
                 experience,
                 days,
                 level,
-                place,
+                global_place,
                 ..
             } = rule;
-            for (kept, new) in [experience, days, level, place].into_iter().zip(conditions) {
+            for (kept, new) in [experience, days, level, global_place]
+                .into_iter()
+                .zip(conditions)
+            {
                 *kept = new;
             }
         }

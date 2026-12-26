@@ -257,7 +257,7 @@ fn auto_accept_takes_a_player_at_the_minimum_place() {
         core.handle(answer, now),
         [Action::SendInGame("g accept Steve".into())]
     );
-    let reason = "Linked to <@8>, not banned, and global place 5,000 with a minimum of 5,000.";
+    let reason = "Linked to <@8>, not banned, and global place 5,000 in the top 5,000.";
     assert_eq!(
         core.handle(line(JOINED), now)[0],
         accept_audit("Steve", reason, JOINED, GREEN, 2)
@@ -266,9 +266,8 @@ fn auto_accept_takes_a_player_at_the_minimum_place() {
 
 #[test]
 fn auto_accept_leaves_a_player_without_the_place_to_the_officers() {
-    let missed =
-        "they're at global place 5,001 of the coleweight leaderboard, and the minimum is 5,000";
-    let hidden_api = "their SkyBlock API is hidden, so their coleweight place isn't known";
+    let missed = "they're at global place 5,001, and the guild asks for the top 5,000";
+    let hidden_api = "their SkyBlock API is hidden, so their global place isn't known";
     let failed = "Hybridge couldn't check the coleweight";
     let line_5001 = "⛏️ 727.59 coleweight, global place 5,001.";
     for (label, answer, line, why) in [
@@ -356,7 +355,7 @@ fn auto_accept_needs_the_level_and_the_place() {
     let first = core.handle(level(20_000), now);
     assert!(!accepts(&first), "{first:?}");
     assert!(accepts(&core.handle(place(1_234), now)));
-    let reason = "Linked to <@8>, not banned, SkyBlock level 200 of at least 200, and global place 1,234 with a minimum of 5,000.";
+    let reason = "Linked to <@8>, not banned, SkyBlock level 200 of at least 200, and global place 1,234 in the top 5,000.";
     assert_eq!(
         core.handle(line(JOINED), now)[0],
         accept_audit("Steve", reason, JOINED, GREEN, 2)
@@ -392,7 +391,7 @@ fn a_minimum_place_with_coleweight_off_leaves_the_request_to_the_officers() {
     let (mut core, now) = connected_core_with(linked_steve(off));
     let request = core.handle(line_of_request(), now);
     assert_eq!(asked(&request), []);
-    let why = "there's a minimum coleweight place, but coleweight is off";
+    let why = "there's a minimum global place, but coleweight is off";
     assert_eq!(posts(request), [card(&[], &not_taken(why))]);
 }
 
@@ -409,7 +408,7 @@ fn an_admin_sets_the_minimum_place_on_the_joining_page() {
     );
     assert_eq!(
         super::setting_entries::audits(&set),
-        ["Minimum coleweight place · Members › Joining\n**Before:** 5,000\n**After:** 17,000"]
+        ["Minimum global place · Members › Joining\n**Before:** 5,000\n**After:** 17,000"]
     );
     core.handle(line_of_request(), now);
     let answer = fetched(coleweight(STEVE), &at_place(16_999));

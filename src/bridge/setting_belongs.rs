@@ -9,7 +9,7 @@ pub(super) struct Belongs {
 }
 
 impl Key {
-    // Nickname exceptions, the minimum level, and the minimum place stay shown while their switch is off: nickname
+    // Nickname exceptions, the minimum level, and the minimum global place stay shown while their switch is off: nickname
     // sync and auto-accept act as soon as they turn on, so admins set these first. The Soopy
     // prefix does too, because the switch can't turn on while it is the command prefix.
     pub(super) fn belongs(self) -> Option<Belongs> {

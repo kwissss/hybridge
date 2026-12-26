@@ -84,7 +84,9 @@ impl<'a> Prospects<'a> {
     }
 
     pub(super) fn want_place(&self) -> bool {
-        self.higher.iter().any(|(_, rule)| rule.place.is_some())
+        self.higher
+            .iter()
+            .any(|(_, rule)| rule.global_place.is_some())
     }
 
     pub(super) fn next(&self) -> Option<&'a RankRule> {
@@ -218,7 +220,7 @@ impl Core {
             .filter_map(|rule| {
                 let why = if reach.account().is_some() && !reach.reaches_rank(&rule.rank) {
                     "because it is not below the bridge account's rank."
-                } else if rule.place.is_some() && !self.settings.coleweight() {
+                } else if rule.global_place.is_some() && !self.settings.coleweight() {
                     "while coleweight is off on the Commands page."
                 } else {
                     return None;
@@ -288,7 +290,7 @@ impl Core {
             }
         }
         let reads_places =
-            self.settings.coleweight() && rules.iter().any(|rule| rule.place.is_some());
+            self.settings.coleweight() && rules.iter().any(|rule| rule.global_place.is_some());
         let ranks = self.guild_ranks();
         let place = |rank: &Rank| ranks.place(rank);
         for member in self.listed_members() {

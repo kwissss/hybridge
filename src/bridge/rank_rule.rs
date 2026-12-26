@@ -1,4 +1,5 @@
 use super::answer_style::thousands;
+use super::coleweight::{meets_place, top};
 use super::guild_ranks::Rank;
 
 // A guild rank on the ladder of automatic ranks, with the conditions to reach it.
@@ -9,8 +10,8 @@ pub struct RankRule {
     pub experience: Option<u32>,
     pub days: Option<u32>,
     pub level: Option<u32>,
-    // The lowest global coleweight place, where 1 is the best.
-    pub place: Option<u32>,
+    // The lowest one that counts, where 1 is the best.
+    pub global_place: Option<u32>,
 }
 
 impl RankRule {
@@ -24,8 +25,8 @@ impl RankRule {
         });
         let level = self.level.map(|level| format!("SkyBlock level {level}"));
         let place = self
-            .place
-            .map(|place| format!("global place {} or higher", thousands(u64::from(place))));
+            .global_place
+            .map(|lowest| format!("global place in {}", top(lowest)));
         [experience, days, level, place]
             .into_iter()
             .flatten()
@@ -37,7 +38,7 @@ impl RankRule {
         experience: Option<u64>,
         days: Option<u64>,
         level: Option<u64>,
-        place: Option<u32>,
+        global_place: Option<u32>,
     ) -> bool {
         let at_least = |least: Option<u32>, value: Option<u64>| {
             least.is_none_or(|least| value.is_some_and(|value| value >= u64::from(least)))
@@ -45,7 +46,7 @@ impl RankRule {
         at_least(self.experience, experience)
             && at_least(self.days, days)
             && at_least(self.level, level)
-            && (self.place).is_none_or(|lowest| place.is_some_and(|place| place <= lowest))
+            && (self.global_place).is_none_or(|lowest| meets_place(global_place, lowest))
     }
 }
 

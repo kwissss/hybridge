@@ -13,7 +13,7 @@ const ON_THE_LADDER: [PlayerUuid; 4] = [ALEX, BOB, CARL, STEVE];
 
 pub(super) fn placed(rank: &str, place: u32) -> RankRule {
     RankRule {
-        place: Some(place),
+        global_place: Some(place),
         ..rule(rank, None, None, None)
     }
 }
@@ -131,7 +131,7 @@ fn the_audit_of_a_promotion_names_the_place_that_the_rule_asks_for() {
     let rules = vec![
         rule("Member", None, None, None),
         RankRule {
-            place: Some(5_000),
+            global_place: Some(5_000),
             ..rule("Elite", None, Some(200), None)
         },
     ];
@@ -140,7 +140,7 @@ fn the_audit_of_a_promotion_names_the_place_that_the_rule_asks_for() {
     assert_eq!(promotions(&all), ["Alex Elite"]);
     let promoted = "[MVP+] Alex was promoted from Member to Elite";
     let replied = core.handle(line(promoted), at);
-    let reason = "From Member to Elite, whose rule asks for 200 days in the guild and global place 5,000 or higher.";
+    let reason = "From Member to Elite, whose rule asks for 200 days in the guild and global place in the top 5,000.";
     assert!(
         replied.iter().any(|action| matches!(action,
             Action::Audit { card, .. } if format!("{card:?}").contains(reason))),
@@ -368,7 +368,7 @@ fn while_coleweight_is_off_nobody_moves_to_a_rank_with_a_place_and_the_others_go
         rule("Member", None, None, None),
         rule("Elite", None, Some(200), None),
         RankRule {
-            place: Some(5_000),
+            global_place: Some(5_000),
             ..rule("Officer", None, Some(1), None)
         },
     ];

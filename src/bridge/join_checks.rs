@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::answer_style::thousands;
-use super::coleweight::{Coleweight, Reading, no_answer};
+use super::coleweight::{Coleweight, Reading, meets_place, no_answer, top};
 use super::join_cards::{JoinCheck, Progress};
 use super::lookup_answers::needed;
 use super::lookups::{Profile, Question};
@@ -16,60 +16,75 @@ pub(super) type FoundLevel = Result<Progress, String>;
 pub(super) type FoundColeweight = Result<Option<Coleweight>, String>;
 
 // What the bridge looks up about the player of a join request.
-pub(super) enum Part<T> {
+pub(super) enum Wanted<T> {
     NotLookedUp,
     ToAsk,
     Asked,
     Found(T),
 }
 
-impl<T> Part<T> {
+impl<T> Wanted<T> {
     fn needed(needed: bool) -> Self {
         if needed {
-            Part::ToAsk
+            Wanted::ToAsk
         } else {
-            Part::NotLookedUp
+            Wanted::NotLookedUp
         }
     }
 
     fn missing(&self) -> bool {
-        matches!(self, Part::ToAsk | Part::Asked)
+        matches!(self, Wanted::ToAsk | Wanted::Asked)
     }
 
     // Whether this part must be asked now, which happens once.
     fn take_ask(&mut self) -> bool {
-        let asks = matches!(self, Part::ToAsk);
+        let asks = matches!(self, Wanted::ToAsk);
         if asks {
-            *self = Part::Asked;
+            *self = Wanted::Asked;
         }
         asks
     }
 
     fn found(&mut self, found: impl FnOnce() -> T) {
         if self.missing() {
-            *self = Part::Found(found());
+            *self = Wanted::Found(found());
         }
     }
-}
-
-enum Step {
-    // Auto-accept asks only for what a minimum needs.
-    AutoAccept,
-    // The card shows both parts.
-    Card(JoinCheck),
 }
 
 struct Pending {
     player: String,
     uuid: PlayerUuid,
     until: Instant,
-    step: Step,
-    level: Part<FoundLevel>,
-    coleweight: Part<FoundColeweight>,
+    level: Wanted<FoundLevel>,
+    coleweight: Wanted<FoundColeweight>,
+}
+
+impl Pending {
+    fn missing(&self) -> bool {
+        self.level.missing() || self.coleweight.missing()
+    }
 }
 
 #[derive(Default)]
-pub(super) struct JoinChecks(Vec<Pending>);
+pub(super) struct JoinChecks {
+    // They ask only for what a minimum needs.
+    auto_accepts: Vec<Pending>,
+    // A card shows both parts.
+    cards: Vec<(Pending, JoinCheck)>,
+}
+
+impl JoinChecks {
+    fn all(&mut self) -> impl Iterator<Item = &mut Pending> {
+        let cards = self.cards.iter_mut().map(|(pending, _)| pending);
+        self.auto_accepts.iter_mut().chain(cards)
+    }
+
+    fn next_ask(&mut self, take_ask: impl Fn(&mut Pending) -> bool) -> Option<PlayerUuid> {
+        self.all()
+            .find_map(|check| take_ask(check).then_some(check.uuid))
+    }
+}
 
 pub(super) fn waits_until(requested: Instant) -> Instant {
     requested + WAITS
@@ -83,13 +98,12 @@ impl Core {
         until: Instant,
         now: Instant,
     ) -> Vec<Action> {
-        self.joining.checks.0.push(Pending {
+        self.joining.checks.auto_accepts.push(Pending {
             player: player.into(),
             uuid,
             until,
-            step: Step::AutoAccept,
-            level: Part::needed(self.settings.min_level() > 0),
-            coleweight: Part::needed(self.settings.max_coleweight_place().is_some()),
+            level: Wanted::needed(self.settings.min_level() > 0),
+            coleweight: Wanted::needed(self.settings.max_coleweight_place().is_some()),
         });
         self.join_checks_tick(now)
     }
@@ -102,14 +116,14 @@ impl Core {
         until: Instant,
         now: Instant,
     ) -> Vec<Action> {
-        self.joining.checks.0.push(Pending {
+        let pending = Pending {
             player: player.into(),
             uuid,
             until,
-            step: Step::Card(check),
-            level: Part::needed(self.settings.lookups()),
-            coleweight: Part::needed(self.settings.coleweight()),
-        });
+            level: Wanted::needed(self.settings.lookups()),
+            coleweight: Wanted::needed(self.settings.coleweight()),
+        };
+        self.joining.checks.cards.push((pending, check));
         self.join_checks_tick(now)
     }
 
@@ -118,55 +132,43 @@ impl Core {
     pub(super) fn join_checks_tick(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         loop {
-            let pending = &mut self.joining.checks.0;
-            if let Some(check) = pending.iter_mut().find_map(|check| {
-                let uuid = check.uuid;
-                check.level.take_ask().then_some(uuid)
-            }) {
-                actions.extend(self.ask_hypixel(Question::Profile(check), now));
-            } else if let Some(uuid) = pending.iter_mut().find_map(|check| {
-                let uuid = check.uuid;
-                check.coleweight.take_ask().then_some(uuid)
-            }) {
+            let checks = &mut self.joining.checks;
+            if let Some(uuid) = checks.next_ask(|check| check.level.take_ask()) {
+                actions.extend(self.ask_hypixel(Question::Profile(uuid), now));
+            } else if let Some(uuid) = checks.next_ask(|check| check.coleweight.take_ask()) {
                 actions.extend(self.ask_coleweight(uuid, now));
-            } else if let Some((index, taken)) = self.join_check_ends(now) {
-                let pending = self.joining.checks.0.remove(index);
-                actions.extend(self.join_check_ended(pending, taken, now));
+            } else if let Some((index, outcome)) = self.auto_accept_ends(now) {
+                let Pending {
+                    player,
+                    uuid,
+                    until,
+                    ..
+                } = self.joining.checks.auto_accepts.remove(index);
+                actions.extend(match outcome {
+                    Ok(reason) => self.accept_on_own(&player, uuid, reason, now),
+                    Err(why) => self.not_taken(&player, uuid, &why, until, now),
+                });
+            } else if let Some(index) = (self.joining.checks.cards.iter())
+                .position(|(pending, _)| now >= pending.until || !pending.missing())
+            {
+                let (pending, check) = self.joining.checks.cards.remove(index);
+                let Pending {
+                    player,
+                    level,
+                    coleweight,
+                    ..
+                } = pending;
+                actions.extend(self.post_join_card(&player, check, level, coleweight, now));
             } else {
                 return actions;
             }
         }
     }
 
-    // The first check that needs no more waiting, with the outcome of auto-accept, which a card
-    // does not have.
-    fn join_check_ends(&self, now: Instant) -> Option<(usize, Result<String, String>)> {
-        let mut pending = self.joining.checks.0.iter().enumerate();
-        pending.find_map(|(index, check)| {
-            let ended = match check.step {
-                Step::AutoAccept => self.auto_accept_outcome(check, now),
-                Step::Card(_) => (now >= check.until
-                    || !check.level.missing() && !check.coleweight.missing())
-                .then(|| Ok(String::new())),
-            };
-            Some((index, ended?))
-        })
-    }
-
-    fn join_check_ended(
-        &mut self,
-        pending: Pending,
-        outcome: Result<String, String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Pending { player, uuid, .. } = pending;
-        match (pending.step, outcome) {
-            (Step::Card(check), _) => {
-                self.post_join_card(&player, check, pending.level, pending.coleweight, now)
-            }
-            (Step::AutoAccept, Ok(reason)) => self.accept_on_own(&player, uuid, reason, now),
-            (Step::AutoAccept, Err(why)) => self.not_taken(&player, uuid, &why, pending.until, now),
-        }
+    // The first auto-accept that needs no more waiting.
+    fn auto_accept_ends(&self, now: Instant) -> Option<(usize, Result<String, String>)> {
+        let mut pending = self.joining.checks.auto_accepts.iter().enumerate();
+        pending.find_map(|(index, check)| Some((index, self.auto_accept_outcome(check, now)?)))
     }
 
     // The reason for accepting the player, or why the officers decide. None while an answer that
@@ -203,16 +205,16 @@ impl Core {
     }
 
     // None while the level is missing, and no text when no level is needed.
-    fn level_outcome(&self, level: &Part<FoundLevel>) -> Option<Result<Option<String>, String>> {
+    fn level_outcome(&self, level: &Wanted<FoundLevel>) -> Option<Result<Option<String>, String>> {
         let min = self.settings.min_level();
         Some(match level {
-            Part::NotLookedUp => Ok(None),
-            Part::ToAsk | Part::Asked => return None,
-            Part::Found(Err(_)) => Err("Hybridge couldn't check the SkyBlock level".into()),
-            Part::Found(Ok(Progress { level, .. })) if *level < u64::from(min) => Err(format!(
+            Wanted::NotLookedUp => Ok(None),
+            Wanted::ToAsk | Wanted::Asked => return None,
+            Wanted::Found(Err(_)) => Err("Hybridge couldn't check the SkyBlock level".into()),
+            Wanted::Found(Ok(Progress { level, .. })) if *level < u64::from(min) => Err(format!(
                 "their SkyBlock level is {level}, below the minimum of {min}"
             )),
-            Part::Found(Ok(Progress { level, .. })) => {
+            Wanted::Found(Ok(Progress { level, .. })) => {
                 Ok(Some(format!("SkyBlock level {level} of at least {min}")))
             }
         })
@@ -220,33 +222,31 @@ impl Core {
 
     fn place_outcome(
         &self,
-        coleweight: &Part<FoundColeweight>,
+        coleweight: &Wanted<FoundColeweight>,
     ) -> Option<Result<Option<String>, String>> {
         let read = match coleweight {
-            Part::NotLookedUp => return Some(Ok(None)),
-            Part::ToAsk | Part::Asked => return None,
-            Part::Found(read) => read,
+            Wanted::NotLookedUp => return Some(Ok(None)),
+            Wanted::ToAsk | Wanted::Asked => return None,
+            Wanted::Found(read) => read,
         };
         // An admin can remove the minimum while the answer is on its way.
         let Some(max) = self.settings.max_coleweight_place() else {
             return Some(Ok(None));
         };
-        let max_place = thousands(u64::from(max));
         Some(match read {
             Err(_) => Err("Hybridge couldn't check the coleweight".into()),
             Ok(None) => {
-                Err("their SkyBlock API is hidden, so their coleweight place isn't known".into())
+                Err("their SkyBlock API is hidden, so their global place isn't known".into())
             }
             Ok(Some(Coleweight { place, .. })) => {
                 let at = thousands(u64::from(*place));
-                if *place > max {
-                    Err(format!(
-                        "they're at global place {at} of the coleweight leaderboard, and the minimum is {max_place}"
-                    ))
+                let top = top(max);
+                if meets_place(Some(*place), max) {
+                    Ok(Some(format!("global place {at} in {top}")))
                 } else {
-                    Ok(Some(format!(
-                        "global place {at} with a minimum of {max_place}"
-                    )))
+                    Err(format!(
+                        "they're at global place {at}, and the guild asks for {top}"
+                    ))
                 }
             }
         })
@@ -288,11 +288,15 @@ impl Core {
 
     // The player is in the guild, so nobody decides about the request any more.
     pub(super) fn drop_join_checks(&mut self, uuid: PlayerUuid) {
-        self.joining.checks.0.retain(|check| check.uuid != uuid);
+        let checks = &mut self.joining.checks;
+        checks.auto_accepts.retain(|pending| pending.uuid != uuid);
+        checks.cards.retain(|(pending, _)| pending.uuid != uuid);
     }
 
     fn join_checks_of(&mut self, uuid: PlayerUuid) -> impl Iterator<Item = &mut Pending> {
-        let pending = self.joining.checks.0.iter_mut();
-        pending.filter(move |check| check.uuid == uuid)
+        self.joining
+            .checks
+            .all()
+            .filter(move |check| check.uuid == uuid)
     }
 }

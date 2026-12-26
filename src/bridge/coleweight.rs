@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::answer_style::thousands;
 use super::cached::{Cached, State};
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::{Action, Core, PlayerUuid};
@@ -36,6 +37,14 @@ pub(super) enum Reading {
 }
 
 impl Reading {
+    // None for a player without one, whose SkyBlock API is hidden or whose read failed.
+    pub(super) fn place(&self) -> Option<u32> {
+        match self {
+            Reading::Good(read) => Some(read.place),
+            Reading::Hidden | Reading::Failed => None,
+        }
+    }
+
     fn of(body: &str) -> Self {
         Self::read(body).unwrap_or(Reading::Failed)
     }
@@ -71,6 +80,15 @@ pub(super) struct ColeweightReads {
     answers: HashMap<PlayerUuid, (Instant, Reading)>,
     // The weight of each place on the leaderboard, from the first one on.
     weights: Cached<Vec<f64>>,
+}
+
+// A lower number is a better place, so the lowest place that counts gives a top.
+pub(super) fn meets_place(place: Option<u32>, lowest: u32) -> bool {
+    place.is_some_and(|place| place <= lowest)
+}
+
+pub(super) fn top(lowest: u32) -> String {
+    format!("the top {}", thousands(u64::from(lowest)))
 }
 
 pub(super) fn no_answer() -> String {

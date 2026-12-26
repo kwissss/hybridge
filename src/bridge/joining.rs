@@ -264,7 +264,7 @@ impl Core {
         } else if settings.min_level() > 0 && !settings.lookups() {
             "there's no Hypixel API key to check the SkyBlock level"
         } else if settings.max_coleweight_place().is_some() && !settings.coleweight() {
-            "there's a minimum coleweight place, but coleweight is off"
+            "there's a minimum global place, but coleweight is off"
         } else {
             return self.auto_accept_checks(player, uuid, until, now);
         };

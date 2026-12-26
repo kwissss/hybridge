@@ -127,7 +127,7 @@ fn a_database_of_version_3_keeps_its_values_and_has_no_rank_holds() {
             experience: Some(50_000),
             days: None,
             level: None,
-            place: None,
+            global_place: None,
         }]
     );
     assert_eq!(
@@ -280,8 +280,8 @@ fn a_database_of_version_6_keeps_its_values_and_has_no_dice_stats() {
 
 // Version 7 is the one of release 0.1.7.
 #[test]
-fn a_database_of_version_7_keeps_its_rank_rules_and_has_no_coleweight_places() {
-    let folder = Folder::new("migrate-coleweight-places");
+fn a_database_of_version_7_keeps_its_rank_rules_and_has_no_global_places() {
+    let folder = Folder::new("migrate-global-places");
     let connection = database_at(&folder, 7);
     connection
         .execute_batch(&format!(
@@ -302,11 +302,11 @@ fn a_database_of_version_7_keeps_its_rank_rules_and_has_no_coleweight_places() {
         experience: Some(50_000),
         days: Some(30),
         level: Some(240),
-        place: None,
+        global_place: None,
     };
     assert_eq!(kept(&store).rank_rules, [member.clone(), elite.clone()]);
     let placed = RankRule {
-        place: Some(5_000),
+        global_place: Some(5_000),
         ..elite
     };
     let rules = vec![member, placed];
