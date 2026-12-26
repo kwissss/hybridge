@@ -4,6 +4,7 @@ use super::auto_ranks::members;
 use super::coleweight::{asked, changed, coleweight, hidden};
 use super::coleweight_gains::gained;
 use super::coleweight_rounds::leaderboards_on;
+use super::interaction_answers::slash_with;
 use super::soopy::{alex_types, steve_types};
 use super::*;
 
@@ -77,6 +78,58 @@ fn the_bridge_channel_shows_the_name_and_the_numbers_of_cw_in_bold() {
                 ]
             );
         }
+    }
+}
+
+// Near the top, the place alone says how good it is. The card shows both.
+#[test]
+fn cw_leaves_the_percentage_out_below_1_percent() {
+    for (place, percentile, plain, bold, fact) in [
+        (1, 0.01, "#1", "**#1**", "top 0.01%"),
+        (1_320, 0.99, "#1,320", "**#1,320**", "top 0.99%"),
+        (
+            1_333,
+            1.0,
+            "#1,333, top 1%",
+            "**#1,333**, top **1%**",
+            "top 1%",
+        ),
+    ] {
+        let kept = Kept {
+            coleweight: gained(&[(ALEX, 9, 0.0), (ALEX, 0, 12.5)]),
+            ..members(vec![])
+        };
+        let (mut core, now, _) = logged_in((leaderboards_on(), kept));
+        let body = changed(|body| {
+            body["profile"] = "Apple".into();
+            body["coleweight"] = 1_491.08.into();
+            body["rank"] = place.into();
+            body["percentile"] = percentile.into();
+        });
+        let mut actions = core.handle(alex_types("!cw"), now);
+        actions.extend(core.handle(fetched(coleweight(ALEX), &body), now));
+        let bold =
+            format!("**Alex** (Apple) has **1,491** coleweight ({bold}), **+12.5** in 7 days.");
+        assert_eq!(
+            last_shown(&mut core, actions, now),
+            [
+                Some(Action::SendInGame(format!(
+                    "gc Alex (Apple) has 1,491 coleweight ({plain}), +12.5 in 7 days."
+                ))),
+                Some(post_to(GUILD_CHANNEL, &bold))
+            ]
+        );
+        // The answer still counts, so the card comes at once.
+        let event = slash_with(OTHER_CHANNEL, "coleweight", &["Alex"]);
+        let shown = core.handle(event, now + Duration::from_secs(20));
+        let card = shown.iter().find_map(|action| match action {
+            Action::EditResponse { card, .. } => Some(facts_of(card)),
+            _ => None,
+        });
+        assert!(
+            (card.unwrap()).contains(&("Leaderboard".into(), fact.into())),
+            "{shown:?}"
+        );
     }
 }
 

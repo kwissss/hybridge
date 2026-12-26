@@ -87,9 +87,12 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
             let days = plural(gain.days.into(), "day");
             (amount != "0").then(|| format!(", {mark}+{amount}{mark} in {days}"))
         });
+        // Near the top, the place alone says how good it is.
+        let top = (read.percentile >= 1.0).then(|| format!(", top {mark}{percentile}%{mark}"));
         format!(
             "{mark}{name}{mark} ({profile}) has {mark}{weight}{mark} coleweight \
-             ({mark}#{place}{mark}, top {mark}{percentile}%{mark}){}.",
+             ({mark}#{place}{mark}{}){}.",
+            top.unwrap_or_default(),
             gained.unwrap_or_default()
         )
     };
