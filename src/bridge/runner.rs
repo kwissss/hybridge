@@ -44,7 +44,7 @@ pub(super) trait GuildCommand: Send + 'static {
 
     // The plain words for Hypixel's refusal of a repeated message. None for a line that sends no
     // message.
-    fn repeated(&self) -> Option<&'static str> {
+    fn repeat_refusal(&self) -> Option<&'static str> {
         None
     }
 
@@ -137,14 +137,21 @@ pub(super) struct Entry {
     line: GameLine,
     // The line in the send queue, until it goes out.
     queued: LineId,
-    pub(super) work: Work,
+    work: Work,
     // Set once the line goes out, so time in the send queue does not count.
-    pub(super) sent: Option<Instant>,
+    sent: Option<Instant>,
     // When the send queue first got the line, which a second try keeps.
     written: Option<Instant>,
     // Hypixel refused the line for speed once, or the command was withdrawn after its line went
     // out, so the next refusal for speed fails it.
     retried: bool,
+}
+
+impl Entry {
+    pub(super) fn fail(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+        core.trace.ended.extend(self.sent);
+        self.work.fail_with(core, reason, now)
+    }
 }
 
 // A guild command's line that goes again.
@@ -155,7 +162,7 @@ pub(super) struct Retry {
 }
 
 // What a guild command in flight waits for.
-pub(super) enum Work {
+enum Work {
     // One reply, which other lines and the reply itself also take their usual way.
     Command {
         command: Box<dyn GuildCommand>,
@@ -195,9 +202,9 @@ impl Work {
         self
     }
 
-    fn repeated(&self) -> Option<&'static str> {
+    fn repeat_refusal(&self) -> Option<&'static str> {
         match self {
-            Work::Command { command, .. } => command.repeated(),
+            Work::Command { command, .. } => command.repeat_refusal(),
             Work::Read { .. } => None,
         }
     }
@@ -216,7 +223,7 @@ impl Work {
     }
 
     // A read that only feeds the bridge takes what it read so far, as when its wait runs out.
-    pub(super) fn fail_with(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+    fn fail_with(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
         match self {
             Work::Read { read, .. } if read.asked() => read.failed(core, reason, now),
             work => work.fail(reason).settle(core, now).0,
@@ -270,7 +277,7 @@ impl Runner {
     }
 
     // Whether a line of this kind waits to go out, or went out less than `gap` ago.
-    pub(super) fn went_lately(&self, kind: &str, gap: Duration, now: Instant) -> bool {
+    pub(super) fn waits_or_went_out_within(&self, kind: &str, gap: Duration, now: Instant) -> bool {
         (self.entries.iter()).any(|entry| entry.sent.is_none() && entry.work.kind() == kind)
             || (self.last_sent.get(kind)).is_some_and(|&sent| now < sent + gap)
     }
@@ -358,7 +365,7 @@ impl Runner {
     ) -> Option<(Entry, &'static str)> {
         let (index, text) = (self.entries.iter().enumerate()).find_map(|(index, entry)| {
             entry.sent.filter(|&sent| waits(sent))?;
-            Some((index, entry.work.repeated()?))
+            Some((index, entry.work.repeat_refusal()?))
         })?;
         Some((self.entries.remove(index)?, text))
     }
@@ -402,7 +409,7 @@ impl Core {
     // The line goes out through the send queue, and the command's kind gets one outcome, unless
     // `withdraw` takes the line back.
     pub(super) fn run_in_game(&mut self, line: GameLine, command: impl GuildCommand) -> LineId {
-        let queued = self.send_queue.push(command.kind(), line.clone());
+        let queued = self.send_queue.push_command(command.kind(), line.clone());
         let work = Work::Command {
             command: Box::new(command),
             outcome: None,
@@ -445,14 +452,16 @@ impl Core {
 
     pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
         let line = read.line();
-        let queued = self.send_queue.push(read.kind(), line.clone());
+        let queued = self.send_queue.push_command(read.kind(), line.clone());
         self.runner.push(line, queued, guild_read(read));
     }
 
     // Ahead of the lines that wait, so its answer comes before theirs.
     pub(super) fn read_first(&mut self, read: impl GuildRead) {
         let line = read.line();
-        let queued = self.send_queue.push_first(read.kind(), line.clone());
+        let queued = self
+            .send_queue
+            .push_command_first(read.kind(), line.clone());
         self.runner.push_first(line, queued, guild_read(read));
     }
 
@@ -510,7 +519,7 @@ impl Core {
         let mut actions = Vec::new();
         for entry in self.runner.unsent_asked(&late) {
             self.send_queue.remove(entry.queued);
-            actions.extend(entry.work.fail_with(self, reason, now));
+            actions.extend(entry.fail(self, reason, now));
         }
         actions
     }
