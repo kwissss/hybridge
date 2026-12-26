@@ -94,13 +94,14 @@ impl Core {
         }
         let wall = self.wall_time(now);
         let Plan { name, first, last } = self.plan(None, texts(press), wall)?;
-        // The time of the plan, which the standings use. Two can come within a second.
+        // The time of the plan. Two can come within a second.
         let newest = self.competitions.all.iter().map(|one| one.id + 1).max();
         let competition = Competition {
             id: unix(wall).max(newest.unwrap_or_default()),
             name,
             first,
             last,
+            first_set: wall,
             stage: Stage::Planned,
             sign_ups: BTreeSet::new(),
             card: None,
@@ -176,6 +177,9 @@ impl Core {
                 let Plan { name, first, last } = new;
                 let written = core.competitions.write(id, |competition| {
                     competition.name = name;
+                    if competition.first != first {
+                        competition.first_set = wall;
+                    }
                     competition.first = first;
                     competition.last = last;
                 })?;

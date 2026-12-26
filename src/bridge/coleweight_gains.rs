@@ -255,12 +255,12 @@ impl ColeweightGains {
         let history = end.duration_since(first).unwrap_or_default();
         let known = (1..=period).rev().find(|count| history >= days(*count))?;
         let start = end.checked_sub(days(period))?;
-        // A competition moves the time of the daily round, so a gain can lie on both sides of the
-        // start. It counts whole if at least half of its time is after it.
+        // A competition moves the time of the daily round by less than a day, so a gain can lie on
+        // both sides of the start. It counts whole if at least half of its time is after it, and
+        // half a day is enough for one after a gap in the good reads.
         let counts = gains.iter().filter(|row| {
-            let since = row.since.unwrap_or(row.at);
-            let before = start.duration_since(since).unwrap_or_default();
-            (row.at.duration_since(start)).is_ok_and(|after| !after.is_zero() && after >= before)
+            let time = (row.at.duration_since(row.since.unwrap_or(row.at))).unwrap_or_default();
+            (row.at.duration_since(start)).is_ok_and(|after| after * 2 >= time.min(DAY))
         });
         Some(Gain {
             amount: counts.map(|row| row.gain).sum(),

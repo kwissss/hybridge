@@ -61,6 +61,29 @@ fn a_competition_planned_in_the_first_hour_of_its_first_day_counts_from_the_read
     }
 }
 
+// The same with a competition planned on the 14th for later, whose first day moves to today.
+#[test]
+fn a_competition_moved_to_today_counts_like_one_planned_at_that_time() {
+    for (name, minute) in [("reads-move-5", 5), ("reads-move-55", 55)] {
+        let mut world = World::new(name);
+        assert_eq!(world.plan("Winter Rush", "2023-11-18", "2023-11-18"), None);
+        world.go_to(november(15, 23, 0));
+        world.weigh(&[(ALEX, 130.0)]);
+        world.go_to(november(16, 0, minute));
+        let moves = format!("competitions:changed:{}", world.stored()[0].id);
+        let today = ["Winter Rush", "2023-11-16", "2023-11-16"];
+        let moved = world.on_page("competitions", &moves, &today);
+        assert_eq!(super::competition_world::refusal(&moved), None);
+        world.in_game("Alex", "!comp join");
+        world.start_again();
+        world.go_to(november(16, 12, 0));
+        world.weigh(&[(ALEX, 131.0)]);
+        world.go_to(november(17, 0, 5));
+        let winner = "Winter Rush is over. The winner is Alex with 31.";
+        assert_eq!(result(&world), Some(winner), "{minute}");
+    }
+}
+
 #[test]
 fn a_bridge_that_comes_back_in_the_first_hour_counts_from_the_read_before_the_start() {
     let mut world = signed_up("reads-back-first-hour", &["Alex"]);
@@ -204,4 +227,51 @@ fn a_bridge_that_was_down_for_the_whole_competition_only_gives_the_result() {
     assert!(result(&world).is_some());
     assert_eq!(world.posts.len(), 1);
     assert_eq!(world.posts[0].buttons, []);
+}
+
+// The daily read of the 15th at 22:13 shows 100 coleweight, and Alex gains 30 before midnight.
+#[test]
+fn the_first_try_after_a_failed_round_at_midnight_is_the_read_at_the_start() {
+    // The second try comes too late for the read at the start.
+    for (name, minute, gained) in [("reads-try-1", 5, "1"), ("reads-try-2", 15, "31")] {
+        let mut world = signed_up(name, &["Alex"]);
+        world.go_to(november(15, 23, 0));
+        world.weigh(&[(ALEX, 130.0)]);
+        world.costs = "[]";
+        world.go_to(november(16, 0, minute));
+        world.costs = super::coleweight_rounds::COSTS;
+        world.go_to(november(16, 12, 0));
+        world.weigh(&[(ALEX, 131.0)]);
+        world.go_to(november(17, 0, 30));
+        let line = world.in_game("Alex", "!comp");
+        let expected = format!("is Alex with {gained}.");
+        assert!(line.contains(&expected), "{minute}: {line}");
+    }
+}
+
+// Spring Dig ends when Winter Rush starts, and the read of Alex at that midnight fails.
+#[test]
+fn a_gain_before_midnight_counts_in_only_one_of_two_competitions_in_a_row() {
+    let mut world = World::new("reads-back-to-back");
+    world.plan("Spring Dig", "2023-11-15", "2023-11-15");
+    world.plan("Winter Rush", "2023-11-16", "2023-11-16");
+    world.in_game("Alex", "!comp join");
+    world.go_to(november(15, 12, 0));
+    world.weigh(&[(ALEX, 150.0)]);
+    world.go_to(november(15, 23, 50));
+    world.shows.insert(ALEX, Shows::Nothing);
+    world.go_to(november(16, 0, 4));
+    world.weigh(&[(ALEX, 150.0)]);
+    world.go_to(november(16, 0, 30));
+    let winner = "Spring Dig is over. The winner is Alex with 50.";
+    assert!(world.lines.iter().any(|line| line == winner));
+    world.in_game("Alex", "!comp join");
+    let line = world.in_game("Alex", "!comp");
+    assert!(line.starts_with("Nobody who signed up"), "{line}");
+    world.weigh(&[(ALEX, 152.0)]);
+    world.go_to(november(17, 0, 5));
+    assert_eq!(
+        result(&world),
+        Some("Winter Rush is over. The winner is Alex with 2.")
+    );
 }

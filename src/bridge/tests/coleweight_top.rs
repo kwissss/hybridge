@@ -176,3 +176,48 @@ fn the_card_of_a_big_guild_shows_the_first_ten() {
         "{card}"
     );
 }
+
+#[test]
+fn before_the_member_list_is_read_the_boards_say_so() {
+    let days = |days: u64| wall(0) - Duration::from_secs(days * 86_400);
+    let gained = |at, since, gain| ColeweightGain {
+        uuid: ALEX,
+        at,
+        since,
+        gain,
+    };
+    let kept = || Kept {
+        coleweight: ColeweightHistory {
+            last_round: Some(days(0)),
+            profiles: vec![ProfileWeight {
+                uuid: ALEX,
+                profile: "Apple".into(),
+                weight: 105.0,
+                at: days(0),
+            }],
+            gains: vec![
+                gained(days(1), None, 0.0),
+                gained(days(0), Some(days(1)), 5.0),
+            ],
+            ..ColeweightHistory::default()
+        },
+        ..members(vec![])
+    };
+    let not_read = "The bridge has not read the member list yet. Try again in a minute.";
+    for (command, period, known) in [
+        ("!cw top", "", "Alex at 105"),
+        ("!cw week", "week", "is 5 by Alex"),
+        ("!cw month", "month", "is 5 by Alex"),
+    ] {
+        let (mut core, now) = ready_core_with((leaderboards_on(), kept()));
+        assert_eq!(in_game(&mut core, command, now), not_read, "{command}");
+        let later = now + Duration::from_secs(10);
+        assert_eq!(
+            on_discord(&mut core, period, later),
+            format!("**Coleweight top**\n{not_read}")
+        );
+        let (mut core, now, _) = logged_in((leaderboards_on(), kept()));
+        let line = in_game(&mut core, command, now);
+        assert!(line.contains(known), "{line}");
+    }
+}

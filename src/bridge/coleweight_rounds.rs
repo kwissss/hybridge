@@ -12,7 +12,7 @@ use super::{Action, ColeweightChange, Core, Part, PlayerUuid, Settings};
 // A round that got no first cost table comes again after this long, instead of a day.
 const ROUND_AGAIN: Duration = Duration::from_secs(3600);
 // Between two tries to read the members at the start or the end of a competition.
-const TRY_AGAIN: Duration = Duration::from_secs(600);
+pub(super) const TRY_AGAIN: Duration = Duration::from_secs(600);
 
 // One read of every member, which the leaderboards and automatic ranks share. The cost table before
 // and after the reads shows whether the service counted all of them the same way.

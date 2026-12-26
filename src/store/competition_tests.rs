@@ -13,6 +13,7 @@ fn planned(id: u64, name: &str) -> Competition {
         name: name.into(),
         first: day(19_700),
         last: day(19_706),
+        first_set: day(19_698),
         stage: Stage::Planned,
         sign_ups: [].into(),
         card: None,

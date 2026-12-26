@@ -55,13 +55,13 @@ impl Store {
         let mut standings: HashMap<u64, Vec<(PlayerUuid, f64)>> = by_competition(standings);
         self.rows(
             "the competitions",
-            "SELECT id, name, first, last, stage, channel, message, post_due, line_due, unread \
-             FROM competitions WHERE measure = ?1 ORDER BY id",
+            "SELECT id, name, first, last, first_set, stage, channel, message, post_due, \
+             line_due, unread FROM competitions WHERE measure = ?1 ORDER BY id",
             [MEASURE],
             |row| {
                 let id = id_of(row.get(0)?);
-                let word: String = row.get(4)?;
-                let (channel, message): (Option<i64>, Option<i64>) = (row.get(5)?, row.get(6)?);
+                let word: String = row.get(5)?;
+                let (channel, message): (Option<i64>, Option<i64>) = (row.get(6)?, row.get(7)?);
                 let card = channel
                     .and_then(discord_id)
                     .zip(message.and_then(discord_id));
@@ -71,13 +71,14 @@ impl Store {
                     name: row.get(1)?,
                     first: time(row.get(2)?),
                     last: time(row.get(3)?),
+                    first_set: time(row.get(4)?),
                     stage: stage.unwrap_or(Stage::Planned),
                     sign_ups: sign_ups.remove(&id).unwrap_or_default(),
                     card: card.map(|(channel, message)| MessageRef { channel, message }),
-                    post_due: row.get(7)?,
-                    line_due: line_due(row.get(8)?),
+                    post_due: row.get(8)?,
+                    line_due: line_due(row.get(9)?),
                     standings: standings.remove(&id).unwrap_or_default(),
-                    unread: row.get(9)?,
+                    unread: row.get(10)?,
                 };
                 Ok(stage.map(|_| competition))
             },
@@ -106,15 +107,16 @@ impl Store {
             };
             let id = sql(competition.id);
             transaction.execute(
-                "INSERT INTO competitions (id, name, measure, first, last, stage, channel, \
-                 message, post_due, line_due, unread) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                "INSERT INTO competitions (id, name, measure, first, last, first_set, stage, \
+                 channel, message, post_due, line_due, unread) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
                 params![
                     id,
                     competition.name,
                     MEASURE,
                     unix(competition.first),
                     unix(competition.last),
+                    unix(competition.first_set),
                     competition.stage.name(),
                     competition.card.map(|card| sql_id(card.channel)),
                     competition.card.map(|card| sql_id(card.message)),

@@ -43,6 +43,8 @@ pub struct Competition {
     // The starts of the first and the last day in UTC. The last day counts in full.
     pub first: SystemTime,
     pub last: SystemTime,
+    // When an admin last set the first day.
+    pub first_set: SystemTime,
     pub stage: Stage,
     pub sign_ups: BTreeSet<PlayerUuid>,
     // The latest card with the buttons.
