@@ -79,9 +79,10 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
     } else {
         read.weight.round()
     };
-    let gained = gain.as_ref().map(|gain| {
+    let gained = gain.as_ref().and_then(|gain| {
+        let amount = decimals(gain.amount);
         let days = plural(gain.days.into(), "day");
-        format!(", +{} in {days}", decimals(gain.amount))
+        (amount != "0").then(|| format!(", +{amount} in {days}"))
     });
     let line = format!(
         "{} ({}) has {} coleweight (#{place}, top {percentile}%){}.",

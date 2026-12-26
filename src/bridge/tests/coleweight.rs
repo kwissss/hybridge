@@ -149,7 +149,7 @@ fn cw_names_the_profile_and_rounds_a_weight_from_100_on() {
         (
             ("Apple", 1_491.08, 6_560, 4.93),
             week(0.004),
-            "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%), +0 in 7 days.",
+            "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%).",
         ),
     ];
     for ((profile, weight, place, percentile), gains, expected) in cases {
