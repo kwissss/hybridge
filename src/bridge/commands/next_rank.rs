@@ -5,7 +5,7 @@ use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTION
 use crate::bridge::answer_style::{decimals, duration, thousands};
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::cards::{GREEN, unix};
-use crate::bridge::coleweight::{Reading, Standing, meets_place, top};
+use crate::bridge::coleweight::{OwnWeight, Reading, meets_place, top};
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::in_game::GameLine;
 use crate::bridge::lookup_answers::AskedPlayer;
@@ -257,7 +257,7 @@ impl Core {
                 _ if !self.settings.coleweight() => Some(", coleweight is off".into()),
                 Some(Reading::Hidden) => Some(", SkyBlock API hidden".into()),
                 _ => gap
-                    .and_then(|(standing, place)| self.missing_coleweight(standing, place, now))
+                    .and_then(|(own, place)| self.missing_coleweight(own, place, now))
                     .map(|missing| format!(" and {} more coleweight", decimals(missing))),
             };
             actions.extend(self.next_rank_answer(asked.requester, &asked.player, detail, now));
@@ -265,9 +265,9 @@ impl Core {
         actions
     }
 
-    // Where the member stands, and the place of the next rank that the member misses. None too
-    // when the standing isn't known, so the leaderboard is not read for nothing.
-    fn place_gap(&self, asked: &PendingAnswer, now: Instant) -> Option<(Standing, u32)> {
+    // The member's weight, and the place of the next rank that the member misses. None too when the
+    // weight can belong to another profile, so the leaderboard is not read for nothing.
+    fn place_gap(&self, asked: &PendingAnswer, now: Instant) -> Option<(OwnWeight, u32)> {
         let Some(Reading::Good(read)) = &asked.reading else {
             return None;
         };
@@ -279,7 +279,7 @@ impl Core {
         if meets_place(Some(read.place), lowest) {
             return None;
         }
-        Some((read.standing()?, lowest))
+        Some((read.own_weight()?, lowest))
     }
 
     fn next_rank_answer(
