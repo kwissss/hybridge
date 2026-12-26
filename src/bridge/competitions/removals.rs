@@ -90,7 +90,7 @@ impl Core {
                 }
                 None if self.member_list_pending(typed) => {
                     return Err(format!(
-                        "Hybridge is still looking up {name}. Try again in a minute."
+                        "Hybridge doesn't know the account of {name} yet. Try again later."
                     ));
                 }
                 None => {

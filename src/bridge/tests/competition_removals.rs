@@ -159,7 +159,7 @@ fn a_new_member_whose_name_mojang_has_not_answered_yet_is_no_misspelling() {
     world.start_again();
     world.wait(3);
     let refused = submit(&mut world, "removed", "Dave");
-    let wait = "**Settings**\nHybridge is still looking up Dave. Try again in a minute.";
+    let wait = "**Settings**\nHybridge doesn't know the account of Dave yet. Try again later.";
     assert_eq!(refusal(&refused).unwrap(), wait);
 }
 
@@ -181,14 +181,14 @@ fn a_player_removed_between_the_end_and_the_result_is_not_in_it() {
     assert_eq!(world.stored()[0].standings, [(BOB, 1.0)]);
 }
 
-#[test]
-fn the_page_of_five_competitions_with_players_fits_in_a_message() {
-    let first = |place: u64| wall(0) + Duration::from_secs(place * 86_400);
-    let competitions = (1..=5).map(|id| Competition {
+// Alex and Bob are signed up, and Carl is removed.
+fn planned(id: u64) -> Competition {
+    let day = wall(0) + Duration::from_secs(id * 86_400);
+    Competition {
         id,
         name: format!("Rush {id}"),
-        first: first(id),
-        last: first(id),
+        first: day,
+        last: day,
         first_set: wall(0),
         stage: Stage::Planned,
         sign_ups: [ALEX, BOB].into(),
@@ -198,11 +198,42 @@ fn the_page_of_five_competitions_with_players_fits_in_a_message() {
         line_due: None,
         standings: vec![],
         unread: 0,
+    }
+}
+
+// A name that a player gave up can belong to another one.
+#[test]
+fn a_removed_player_with_the_old_name_does_not_hide_one_who_is_signed_up() {
+    let names = [(CARL, "Alex", 0), (ALEX, "Alex", 60)];
+    let names = names.map(|(uuid, name, at)| PlayerName {
+        uuid,
+        name: name.into(),
+        at: wall(at),
     });
     let (mut core, now) = settled_core_with((
         super::coleweight_rounds::leaderboards_on(),
         Kept {
-            competitions: competitions.collect(),
+            competitions: vec![planned(1)],
+            player_names: names.into(),
+            ..Kept::default()
+        },
+    ));
+    let open = super::panel::member_press("open:competitions", &[], &[ADMIN_ROLE], false, "t1");
+    core.handle(open, now);
+    let removed = core.handle(panel_press("competitions:removed:1", &["Alex"], "b1"), now);
+    let saved = removed.iter().find_map(|action| match action {
+        Action::Save(Part::Competitions(CompetitionChange::Written(written))) => Some(written),
+        _ => None,
+    });
+    assert_eq!(saved.unwrap().sign_ups, [BOB].into());
+}
+
+#[test]
+fn the_page_of_five_competitions_with_players_fits_in_a_message() {
+    let (mut core, now) = settled_core_with((
+        super::coleweight_rounds::leaderboards_on(),
+        Kept {
+            competitions: (1..=5).map(planned).collect(),
             ..Kept::default()
         },
     ));
