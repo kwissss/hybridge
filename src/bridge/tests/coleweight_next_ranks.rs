@@ -1,5 +1,7 @@
 use super::auto_ranks::{guild, profile, rule};
-use super::coleweight::{GOOD, asked as asked_service, at_place, coleweight, hidden};
+use super::coleweight::{
+    GOOD, asked as asked_service, at_place, coleweight, hidden, turn_coleweight_off,
+};
 use super::coleweight_ranks::{placed, with_coleweight};
 use super::lookups::{answered, profiles};
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
@@ -212,6 +214,20 @@ fn while_coleweight_is_off_nextrank_reads_nothing_and_says_why() {
     assert_eq!(
         card_text(&answer_card(actions)),
         "Alex's next rank is Elite.\ncoleweight place unknown of 5,000 (coleweight is off)"
+    );
+}
+
+// An admin turns coleweight off while the place is on its way.
+#[test]
+fn nextrank_reads_no_leaderboard_once_coleweight_is_off() {
+    let (mut core, now) = with_guild_data(elite_at(5));
+    core.handle(asked("Alex"), now);
+    turn_coleweight_off(&mut core, now);
+    let actions = core.handle(alex(GOOD), now);
+    assert_eq!(asked_service(&actions), []);
+    assert_eq!(
+        card_text(&answer_card(actions)),
+        "Alex's next rank is Elite.\ncoleweight place unknown of 5 (coleweight is off)"
     );
 }
 

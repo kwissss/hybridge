@@ -12,9 +12,7 @@ use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::lookups::{Profile, Question};
 use crate::bridge::member_list::Membership;
 use crate::bridge::shown_name::ShownName;
-use crate::bridge::{
-    Action, Card, Chat, CommandAnswer, Core, Fetch, Mark, PlayerUuid, Rank, Requester,
-};
+use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Mark, PlayerUuid, Rank, Requester};
 
 pub const NEXT_RANK: Definition = Definition {
     name: "nextrank",
@@ -242,12 +240,14 @@ impl Core {
         {
             let asked = self.next_ranks.asking.remove(at);
             let gap = self.place_gap(&asked, now);
-            if gap.is_some() && self.needs_leaderboard(now) {
+            if gap.is_some()
+                && let Some(read) = self.ask_leaderboard(now)
+            {
                 self.next_ranks.asking.push(Asked {
                     leaderboard_waits: true,
                     ..asked
                 });
-                actions.extend(self.fetch(Fetch::ColeweightLeaderboard, now));
+                actions.extend(read);
                 continue;
             }
             let detail = match &asked.reading {

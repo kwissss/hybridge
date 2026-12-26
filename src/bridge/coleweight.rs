@@ -79,8 +79,11 @@ pub(super) fn no_answer() -> String {
 
 impl Core {
     // For a read that somebody waits for. A feature keeps its entry in its own state first,
-    // because an answer that still counts comes at once.
+    // because an answer that still counts comes at once. While coleweight is off, every read fails.
     pub(super) fn ask_coleweight(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        if !self.settings.coleweight() {
+            return self.coleweight_answered(uuid, &Reading::Failed, now);
+        }
         if let Some((at, reading)) = self.coleweight.answers.get(&uuid)
             && now.duration_since(*at) < COUNTS
         {
@@ -93,10 +96,13 @@ impl Core {
         self.fetch(Fetch::Coleweight(uuid), now)
     }
 
-    // Whether the leaderboard must be read first. While it can't be read, it stays unknown.
-    pub(super) fn needs_leaderboard(&self, now: Instant) -> bool {
-        self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing
-            && !self.fetches.coleweight_throttled(now)
+    // The read of the leaderboard that must come first. None when it is there, and while it can't
+    // be read.
+    pub(super) fn ask_leaderboard(&mut self, now: Instant) -> Option<Vec<Action>> {
+        let reads = self.settings.coleweight()
+            && self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing
+            && !self.fetches.coleweight_throttled(now);
+        reads.then(|| self.fetch(Fetch::ColeweightLeaderboard, now))
     }
 
     // The coleweight that a player with this weight still needs for the place.

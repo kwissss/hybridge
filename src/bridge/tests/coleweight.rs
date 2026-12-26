@@ -1,6 +1,6 @@
 use super::interaction_answers::slash_with;
 use super::lookups::{deferred, edited};
-use super::panel::{open, panel_of, panel_press, text};
+use super::panel::{member_press, open, panel_of, panel_press, text};
 use super::soopy::{alex_types, steve_types};
 use super::*;
 
@@ -61,6 +61,12 @@ pub(super) fn asked(actions: &[Action]) -> Vec<Fetch> {
             _ => None,
         })
         .collect()
+}
+
+pub(super) fn turn_coleweight_off(core: &mut Core, now: Instant) {
+    let open = member_press("open:commands", &[], &[ADMIN_ROLE], false, "t9");
+    core.handle(open, now);
+    core.handle(panel_press("toggle:coleweight.enabled", &[], "b9"), now);
 }
 
 fn knows_both() -> Kept {
@@ -317,6 +323,32 @@ fn while_coleweight_is_off_cw_is_only_chat_and_asks_nobody() {
             true
         )]
     );
+}
+
+// An admin turns coleweight off while Mojang looks up the name.
+#[test]
+fn a_name_that_arrives_after_coleweight_is_off_never_goes_to_the_service() {
+    let off = "Coleweight is off. An admin can turn it on in /config.";
+    let polarblunk = || {
+        let name = Fetch::UuidOfName("polarblunk".into());
+        fetched(name, auto_links::MOJANG_POLARBLUNK)
+    };
+    let (mut core, now) = steve_core();
+    let event = slash_with(OTHER_CHANNEL, "coleweight", &["PolarBlunk"]);
+    core.handle(event, now);
+    turn_coleweight_off(&mut core, now);
+    let actions = core.handle(polarblunk(), now);
+    assert_eq!(asked(&actions), []);
+    assert_eq!(
+        without_saves(actions),
+        [edited("t1", answer("Coleweight", off, RED))]
+    );
+    let (mut core, now) = steve_core();
+    core.handle(steve_types("!cw PolarBlunk"), now);
+    turn_coleweight_off(&mut core, now);
+    let actions = core.handle(polarblunk(), now);
+    assert_eq!(asked(&actions), []);
+    assert_eq!(sends_over_time(&mut core, actions, now), [gc(off)]);
 }
 
 #[test]
