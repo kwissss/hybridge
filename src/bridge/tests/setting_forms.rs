@@ -22,10 +22,10 @@ fn each_setting_with_text_opens_its_own_form() {
             "commands.prefix",
             form(
                 "Command prefix",
-                "1 to 5 characters, no spaces",
+                "One of ! ? . - + $ % & = * _ ~ >",
                 "!",
                 false,
-                5,
+                1,
             ),
         ),
         (

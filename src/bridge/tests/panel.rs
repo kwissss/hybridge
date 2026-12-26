@@ -323,7 +323,7 @@ fn a_prefix_with_spaces_is_refused_privately() {
     };
     assert_eq!(
         card_text(card),
-        "Write the prefix as 1 to 5 characters without spaces."
+        "Use one of these signs: ! ? . - + $ % & = * _ ~ >"
     );
     let actions = core.handle(panel_press("text:commands.prefix", &["?"], "b2"), now);
     assert_eq!(
