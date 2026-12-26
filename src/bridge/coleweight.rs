@@ -32,21 +32,21 @@ pub(super) struct Coleweight {
     pub rest: f64,
 }
 
-// Where a player stands, to compare with a better place on the leaderboard.
+// The weight of a player, to compare with the one at a better place.
 #[derive(Clone, Copy)]
-pub(super) enum Standing {
-    // A place on the leaderboard, which gives its weight.
-    Place(u32),
-    Weight(f64),
+pub(super) enum OwnWeight {
+    // The leaderboard gives the weight at this place.
+    AtPlace(u32),
+    Exact(f64),
 }
 
 impl Coleweight {
     // None when the weight can belong to another profile than the place.
-    pub(super) fn standing(&self) -> Option<Standing> {
+    pub(super) fn own_weight(&self) -> Option<OwnWeight> {
         if self.place <= LEADERBOARD_PLACES {
-            Some(Standing::Place(self.place))
+            Some(OwnWeight::AtPlace(self.place))
         } else {
-            self.only_profile.then_some(Standing::Weight(self.weight))
+            self.only_profile.then_some(OwnWeight::Exact(self.weight))
         }
     }
 }
@@ -154,10 +154,10 @@ impl Core {
         reads.then(|| self.fetch(Fetch::ColeweightLeaderboard, now))
     }
 
-    // The coleweight that a player with this standing still needs for the place.
+    // The coleweight that a player with this weight still needs for the place.
     pub(super) fn missing_coleweight(
         &self,
-        standing: Standing,
+        own: OwnWeight,
         place: u32,
         now: Instant,
     ) -> Option<f64> {
@@ -169,9 +169,9 @@ impl Core {
             let index = usize::try_from(place).ok()?.checked_sub(1)?;
             weights.value()?.get(index).copied()
         };
-        let own = match standing {
-            Standing::Place(place) => weight_at(place)?,
-            Standing::Weight(weight) => weight,
+        let own = match own {
+            OwnWeight::AtPlace(place) => weight_at(place)?,
+            OwnWeight::Exact(weight) => weight,
         };
         let missing = weight_at(place)? - own;
         (missing > 0.0).then_some(missing)
