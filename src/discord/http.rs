@@ -109,7 +109,7 @@ pub async fn read_body<T>(
 
 struct Try<T> {
     response: ResponseFuture<T>,
-    // Each time that the rate limiter lets the request go out, also after a 429.
+    // Each turn that the rate limiter gives the request, also after a 429.
     sent: Arc<Notify>,
 }
 
