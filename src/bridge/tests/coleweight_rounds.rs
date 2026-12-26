@@ -139,12 +139,12 @@ fn asks_costs() -> Vec<Action> {
 }
 
 // Automatic ranks and the leaderboards are on.
-fn both_on() -> (Settings, Kept) {
+pub(super) fn both_on() -> (Settings, Kept) {
     let (settings, kept) = with_coleweight(on(member_elite_officer()));
     (settings.with_coleweight_leaderboards(true), kept)
 }
 
-fn placed_alex(uuid: PlayerUuid) -> Event {
+pub(super) fn placed_alex(uuid: PlayerUuid) -> Event {
     let place = if uuid == ALEX { 5_000 } else { 17_745 };
     fetched(coleweight(uuid), &at_place(place))
 }

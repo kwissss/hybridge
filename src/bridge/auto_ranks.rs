@@ -1,9 +1,9 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
-use super::auto_rank_places::{PlaceRead, RankPlaces};
 use super::cards::{YELLOW, alert};
 use super::disabled::{Feature, notice};
+use super::global_places::PlaceRead;
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
@@ -116,7 +116,8 @@ pub(super) struct AutoRanks {
     // Each member's SkyBlock level by UUID.
     pub(super) levels: HashMap<PlayerUuid, SkyBlockLevel>,
     pub(super) fetching: HashSet<PlayerUuid>,
-    pub(super) places: RankPlaces,
+    // The members whose place the run that is on reads again before it demotes them.
+    pub(super) again: HashSet<PlayerUuid>,
     // The members whom somebody demoted since their last promotion.
     pub(super) holds: HashSet<PlayerUuid>,
     // The line and the rank of each promotion of the last run, which can still wait in the send
@@ -127,6 +128,8 @@ pub(super) struct AutoRanks {
     running: bool,
     // The last run missed data, and its alert went out.
     missed: bool,
+    // The last run had a failed read of a place, and its alert went out.
+    pub(super) alerted: bool,
 }
 
 impl AutoRanks {
@@ -281,7 +284,7 @@ impl Core {
             let mut place_failed = false;
             if reads_places {
                 judgement.places_wanted += 1;
-                match (self.auto_ranks.places).read(uuid, self.wall_time(now)) {
+                match self.global_places.read(uuid, self.wall_time(now)) {
                     PlaceRead::Known(_) => {}
                     PlaceRead::Missing => judgement.places_missing.push(uuid),
                     PlaceRead::Failed => {
@@ -373,7 +376,7 @@ impl Core {
             self.auto_ranks.running = true;
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
-            self.auto_ranks.places.again.clear();
+            self.auto_ranks.again.clear();
             self.places_run_started(wall);
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
             let fresh = (self.guild_data.last())
