@@ -43,10 +43,10 @@ pub(super) enum OwnWeight {
 impl Coleweight {
     // None when the weight can belong to another profile than the place.
     pub(super) fn own_weight(&self) -> Option<OwnWeight> {
-        if self.place <= LEADERBOARD_PLACES {
-            Some(OwnWeight::AtPlace(self.place))
+        if self.only_profile {
+            Some(OwnWeight::Exact(self.weight))
         } else {
-            self.only_profile.then_some(OwnWeight::Exact(self.weight))
+            (self.place <= LEADERBOARD_PLACES).then_some(OwnWeight::AtPlace(self.place))
         }
     }
 }

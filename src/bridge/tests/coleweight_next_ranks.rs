@@ -105,6 +105,23 @@ fn a_member_in_the_top_5000_misses_the_difference_between_the_two_places() {
     }
 }
 
+// The leaderboard can be older than the answer, so the place can have another weight there.
+#[test]
+fn a_member_in_the_top_5000_with_one_profile_misses_what_their_own_weight_leaves() {
+    // Place 2 has 30,012.95, and place 4 has 28,251.03.
+    let body = changed(|body| {
+        body["rank"] = 4.into();
+        body["coleweight"] = 29_000.into();
+        body["profiles"] = serde_json::json!(["Banana"]);
+    });
+    let (_, card) = both(|| elite_at(2), || vec![alex(&body), leaderboard()]);
+    assert_eq!(
+        card,
+        "Alex's next rank is Elite.\n\
+         global place 4 (needs the top 2 and 1,012.95 more coleweight)"
+    );
+}
+
 // The leaderboard has 5,000 places.
 #[test]
 fn the_last_place_of_the_leaderboard_still_has_a_weight_to_compare() {
