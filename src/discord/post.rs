@@ -11,7 +11,7 @@ use twilight_model::channel::message::component::{
 use twilight_model::channel::message::{AllowedMentions, EmojiReactionType, MessageFlags};
 use twilight_model::http::attachment::Attachment;
 use twilight_model::id::Id;
-use twilight_model::id::marker::ApplicationMarker;
+use twilight_model::id::marker::{ApplicationMarker, ChannelMarker};
 
 use super::application::Application;
 use super::card;
@@ -98,6 +98,15 @@ pub async fn create_message(
         _ => telemetry::warn_failed!(err, "cannot post to Discord"),
     });
     Some(posted.ok()?.id.into_nonzero())
+}
+
+// Discord gives the same channel again, so another try shows the member nothing.
+pub(super) async fn open_dm(
+    client: &Client,
+    member: NonZeroU64,
+) -> Result<Id<ChannelMarker>, Error> {
+    let open = || read_answer(client, client.create_private_channel(Id::from(member)));
+    Ok(retried(open).await?.id)
 }
 
 pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
@@ -261,17 +270,13 @@ impl Poster {
         card: &Card,
         head: Head,
     ) -> Option<MessageRef> {
-        let channel = read_answer(
-            &self.client,
-            self.client.create_private_channel(Id::from(member)),
-        )
-        .await
-        .inspect_err(|err| {
-            telemetry::warn_failed!(err, "cannot open a DM");
-        })
-        .ok()?
-        .id
-        .into_nonzero();
+        let channel = open_dm(&self.client, member)
+            .await
+            .inspect_err(|err| {
+                telemetry::warn_failed!(err, "cannot open a DM");
+            })
+            .ok()?
+            .into_nonzero();
         let message = self.post_card(channel, card, head).await?;
         Some(MessageRef { channel, message })
     }

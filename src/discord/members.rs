@@ -100,6 +100,7 @@ pub(super) async fn list_members<T>(
     }
 }
 
+// One try, because the next call reads the flags again.
 pub(super) async fn application_flags(client: &Client) -> Result<ApplicationFlags, Error> {
     flags_of(read_answer(client, client.current_user_application()).await?)
 }

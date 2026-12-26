@@ -15,8 +15,9 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
 use super::application::Application;
-use super::http::{Error, read_answer, read_answer_counted, send_counted};
+use super::http::{Error, read_answer_counted, send_counted};
 use super::panel_components::{components, form_data, panel_data, text};
+use super::post::open_dm;
 use crate::bridge::{
     BotAccess, ChannelPermission, Event, Interaction, MessageRef, Panel, PanelResponse,
     component_count,
@@ -259,15 +260,14 @@ impl PanelPoster {
         let mut components = components(panel);
         components.extend(below.map(text));
         let sent = async {
-            let channel = read_answer(
-                &self.client,
-                self.client.create_private_channel(Id::from(member)),
-            )
-            .await?;
+            let channel = open_dm(&self.client, member).await?;
+            // One try, because Discord may have taken a notice whose answer was lost, and another
+            // try would show it twice. A notice that reached no one goes out again with the
+            // member's next message.
             send_counted(
                 &self.client,
                 self.client
-                    .create_message(channel.id)
+                    .create_message(channel)
                     .flags(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::SUPPRESS_NOTIFICATIONS)
                     .components(&components)
                     .allowed_mentions(Some(&AllowedMentions::default())),
@@ -316,6 +316,7 @@ impl PanelPoster {
         if let Some(message) = message {
             request = request.reply(Id::from(message));
         }
+        // One try, for the reason in `direct_message`.
         let sent = read_answer_counted(&self.client, request, Some(component_count(panel))).await?;
         Ok(MessageRef {
             channel,
