@@ -104,8 +104,8 @@ mod tests {
     use twilight_http::error::ErrorType;
     use twilight_http::response::StatusCode;
 
+    use super::request_failure;
     use super::{Failure, failure, wait_after};
-    use super::{refused, request_failure};
     use crate::discord::http::Error;
 
     // An error answer with Discord's JSON body.
@@ -198,6 +198,5 @@ mod tests {
         let answer = tokio::time::timeout(Duration::ZERO, endless).await;
         let err = Error::from(answer.expect_err("it never ends"));
         assert!(request_failure(&err).is_none());
-        assert!(!refused(&err));
     }
 }

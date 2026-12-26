@@ -102,7 +102,7 @@ impl From<&'static str> for Error {
     }
 }
 
-fn status(kind: &ErrorType) -> Option<u16> {
+pub(super) fn status(kind: &ErrorType) -> Option<u16> {
     match kind {
         ErrorType::Response { status, .. } => Some(status.get()),
         _ => None,
@@ -110,7 +110,7 @@ fn status(kind: &ErrorType) -> Option<u16> {
 }
 
 // Discord's own code of the error, which tells apart errors with the same status.
-fn code(kind: &ErrorType) -> Option<u64> {
+pub(super) fn code(kind: &ErrorType) -> Option<u64> {
     match kind {
         ErrorType::Response {
             error: ApiError::General(error),
@@ -120,7 +120,7 @@ fn code(kind: &ErrorType) -> Option<u64> {
     }
 }
 
-fn is_unexpected_json(kind: &DeserializeBodyErrorType) -> bool {
+pub(super) fn is_unexpected_json(kind: &DeserializeBodyErrorType) -> bool {
     matches!(kind, DeserializeBodyErrorType::Deserializing)
 }
 
@@ -146,7 +146,6 @@ where
     Ok(())
 }
 
-// Sends a request and reads its answer.
 pub async fn read_answer<T, R>(client: &Client, request: R) -> Result<T, Error>
 where
     T: DeserializeOwned + Unpin,
@@ -168,7 +167,7 @@ where
     read_body(response.model()).await
 }
 
-// The same for an answer that is a list, for which twilight has a type of its own.
+// An answer that is a list has a type of its own in twilight.
 pub async fn read_list<T, R>(client: &Client, request: R) -> Result<Vec<T>, Error>
 where
     T: DeserializeOwned + Unpin,

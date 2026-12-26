@@ -263,7 +263,7 @@ impl PanelPoster {
             let channel = open_dm(&self.client, member).await?;
             // One try, because Discord may have taken a notice whose answer was lost, and another
             // try would show it twice. A notice that reached no one goes out again with the
-            // member's next message.
+            // member's next message, unless the bridge stops first.
             send_counted(
                 &self.client,
                 self.client
