@@ -3,7 +3,6 @@ use super::marks::list_long_marks;
 use super::members_page::{feed, list_of, listed};
 use super::panel::{PANEL, member_press, text};
 use super::*;
-use crate::bridge::auto_ranks::RankRule;
 use crate::bridge::components::{COMPONENTS, component_count};
 use crate::bridge::panel_pages::AREAS;
 
@@ -161,6 +160,7 @@ fn configured() -> (Settings, Kept) {
         .with_auto_accept(true)
         .with_welcome(true)
         .with_auto_ranks(true)
+        .with_coleweight(true)
         .with_protected_ranks(vec!["Officer".into(), "Elite".into()])
         .with_last_seen_days(Some(30))
         .with_min_experience(Some(50_000))
@@ -201,6 +201,7 @@ fn configured() -> (Settings, Kept) {
                 experience: Some(100_000),
                 days: Some(30),
                 level: Some(200),
+                place: Some(5_000),
             })
             .collect(),
         bridge_server: Some(SERVER),

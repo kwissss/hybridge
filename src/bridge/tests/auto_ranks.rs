@@ -63,6 +63,7 @@ pub(super) fn rule(
         experience,
         days,
         level,
+        ..RankRule::default()
     }
 }
 
@@ -160,6 +161,7 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
                     field("Least guild experience in 7 days, or off"),
                     field("Least days in the guild, or off"),
                     field("Least SkyBlock level, or off"),
+                    field("Lowest global coleweight place, or off"),
                 ],
             },
         }]

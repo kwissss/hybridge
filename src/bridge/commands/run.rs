@@ -212,11 +212,17 @@ impl Core {
         if let Some(switch) = &definition.switch
             && !definition.is_on(&self.settings)
         {
+            let title = switch.key.field().title;
+            let (are, them) = if title.ends_with('s') {
+                ("are", "them")
+            } else {
+                ("is", "it")
+            };
             let fix = match self.settings.locked(switch.key) {
                 Some(variable) => set_on_host(variable),
-                None => "An admin can turn them on in /config.".into(),
+                None => format!("An admin can turn {them} on in /config."),
             };
-            let text = format!("{} are off. {fix}", switch.key.field().title);
+            let text = format!("{title} {are} off. {fix}");
             return refusal(definition.title, text);
         }
         if commands::starts_officer_action(definition) {

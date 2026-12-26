@@ -18,6 +18,7 @@ alert_kinds! {
     AccountJoined,
     ApiKeyRefused,
     AutoRanksSkipped,
+    AutoRanksUnchecked,
     BackOnline,
     BackupFailed,
     BackupWorks,
@@ -80,6 +81,7 @@ impl AlertKind {
             | AlertKind::Speaking
             | AlertKind::Stopping => AlertLevel::Info,
             AlertKind::AutoRanksSkipped
+            | AlertKind::AutoRanksUnchecked
             | AlertKind::BanCheckFailed
             | AlertKind::ConnectionClosed
             | AlertKind::DailyLimit
@@ -108,6 +110,7 @@ impl AlertKind {
             AlertKind::AccountJoined => "account_joined",
             AlertKind::ApiKeyRefused => "api_key_refused",
             AlertKind::AutoRanksSkipped => "auto_ranks_skipped",
+            AlertKind::AutoRanksUnchecked => "auto_ranks_unchecked",
             AlertKind::BackOnline => "back_online",
             AlertKind::BackupFailed => "backup_failed",
             AlertKind::BackupWorks => "backup_works",

@@ -16,8 +16,8 @@ const BULK_NAMES: usize = 10;
 const THROTTLE_PAUSE: Duration = Duration::from_secs(60);
 // A Mojang throttle without Retry-After pauses Mojang fetches for this long.
 const MOJANG_PAUSE: Duration = Duration::from_secs(60);
-// A Soopy throttle without Retry-After stops the Soopy commands for this long.
-const SOOPY_PAUSE: Duration = Duration::from_secs(60);
+// A throttle of Soopy or ninjune.dev without Retry-After stops the requests to it for this long.
+const OUTSIDE_PAUSE: Duration = Duration::from_secs(60);
 // A Hypixel fetch that nobody waits for goes again after a 5xx, a timeout, or a connection
 // error, once after each of these waits.
 const RETRY_DELAYS: [Duration; 3] = [
@@ -59,6 +59,10 @@ pub enum Fetch {
     Bazaar,
     // The lowest BIN of all items on the auction house, from a service that is not Hypixel's.
     LowestBins,
+    // A player UUID, for the player's coleweight from ninjune.dev.
+    Coleweight(PlayerUuid),
+    // The weights of the first 5,000 places on the leaderboard of ninjune.dev.
+    ColeweightLeaderboard,
 }
 
 // Where a fetch goes, which picks its rate policy.
@@ -74,6 +78,8 @@ pub enum Source {
     // The item names and the price tables. They need no API key, and the prices send each one at
     // most once a minute.
     Prices,
+    // An outside service, whose reads fail while it throttles the bridge.
+    Coleweight,
 }
 
 impl Fetch {
@@ -89,6 +95,7 @@ impl Fetch {
             }
             Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames | Fetch::Bazaar | Fetch::LowestBins => Source::Prices,
+            Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard => Source::Coleweight,
         }
     }
 }
@@ -122,6 +129,9 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
         Source::Mojang => "Mojang",
         Source::Hypixel | Source::News | Source::Prices => "Hypixel",
         Source::Soopy => return "Soopy didn't answer. Try again later.".into(),
+        Source::Coleweight => {
+            return "The coleweight service didn't answer. Try again later.".into();
+        }
     };
     format!("The {api} API is not available. Try again later.")
 }
@@ -134,6 +144,7 @@ pub(super) struct FetchQueue {
     mojang: Mojang,
     hypixel: Hypixel,
     soopy_paused_until: Option<Instant>,
+    coleweight_paused_until: Option<Instant>,
 }
 
 #[derive(Default)]
@@ -201,7 +212,9 @@ impl FetchQueue {
             }
         }
         match fetch.source() {
-            Source::News | Source::Soopy | Source::Prices => return vec![fetch],
+            Source::News | Source::Soopy | Source::Prices | Source::Coleweight => {
+                return vec![fetch];
+            }
             Source::Hypixel => self.hypixel.held.push_back(fetch),
             Source::Mojang => self.mojang.held.push_back(fetch),
         }
@@ -247,15 +260,20 @@ impl FetchQueue {
             }
         }
         // The player who asked gets a failure at once, so a throttled command does not go again.
-        if fetched.fetch.source() == Source::Soopy
+        let paused_until = match fetched.fetch.source() {
+            Source::Soopy => Some(&mut self.soopy_paused_until),
+            Source::Coleweight => Some(&mut self.coleweight_paused_until),
+            _ => None,
+        };
+        if let Some(paused_until) = paused_until
             && let Ok(response) = &fetched.result
             && response.status == 429
         {
             // A wait past the end of the clock counts as none.
             let until = (response.retry_after)
                 .and_then(|wait| now.checked_add(wait))
-                .unwrap_or(now + SOOPY_PAUSE);
-            self.soopy_paused_until = self.soopy_paused_until.max(Some(until));
+                .unwrap_or(now + OUTSIDE_PAUSE);
+            *paused_until = (*paused_until).max(Some(until));
         }
         if fetched.fetch.source() == Source::Hypixel {
             let hypixel = &mut self.hypixel;
@@ -307,6 +325,11 @@ impl FetchQueue {
     // Soopy refused a request, and the wait that it named has not ended.
     pub fn soopy_throttled(&self, now: Instant) -> bool {
         self.soopy_paused_until.is_some_and(|until| now < until)
+    }
+
+    // The same for ninjune.dev.
+    pub fn coleweight_throttled(&self, now: Instant) -> bool {
+        (self.coleweight_paused_until).is_some_and(|until| now < until)
     }
 
     pub fn tick(&mut self, now: Instant) -> Vec<Fetch> {
@@ -392,6 +415,7 @@ impl Core {
             Source::News => self.news_fetched(fetched, now),
             Source::Soopy => self.soopy_fetched(fetched),
             Source::Prices => self.prices_fetched(fetched, now),
+            Source::Coleweight => self.coleweight_fetched(fetched, now),
             Source::Hypixel => {
                 let outcomes = self.lookups.fetched(fetched, now);
                 self.hypixel_outcomes(outcomes, now)

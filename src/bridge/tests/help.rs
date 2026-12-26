@@ -37,8 +37,9 @@ fn help_lines(settings: Settings) -> Vec<String> {
 // The full list is in HELP only, so a new command changes one expected answer.
 #[test]
 fn a_long_prefix_and_the_soopy_commands_leave_help_on_two_lines() {
-    let hb = settings().with_command_prefix("hb!".into());
-    let help = settings().with_command_prefix("help!".into());
+    let on = || settings().with_coleweight(true);
+    let hb = on().with_command_prefix("hb!".into());
+    let help = on().with_command_prefix("help!".into());
     for (settings, prefix, end) in [
         (hb.clone(), "hb!", "."),
         (
@@ -63,7 +64,7 @@ fn a_long_prefix_and_the_soopy_commands_leave_help_on_two_lines() {
 
 // Each command that works in the game, with the first and the last floor of each kind.
 const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse coleweight online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
     help link unlink inactivity back bz ah";
 
 fn prefix() -> impl Strategy<Value = String> {
@@ -92,6 +93,7 @@ proptest! {
         prop_assume!(prefix != soopy);
         let lines = help_lines(
             settings()
+                .with_coleweight(true)
                 .with_command_prefix(prefix)
                 .with_soopy_commands(soopy_commands)
                 .with_soopy_prefix(soopy),
@@ -121,7 +123,7 @@ proptest! {
 
 #[test]
 fn help_leaves_out_the_fun_commands_while_they_are_off() {
-    let off = settings().with_fun_commands(false);
+    let off = settings().with_coleweight(true).with_fun_commands(false);
     let lines = help_lines(off.clone());
     let [game] = &lines[..] else {
         panic!("{lines:?}");
@@ -184,7 +186,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/list` · List every guild member by rank\n\
              `/nextrank [player]` · Show what a guild member needs for the next rank\n\
              `/mayor` · Show SkyBlock's mayor and minister with their perks\n\
-             `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
+             `/boop <player>` (`!bp`) · Boop a player on Hypixel\n\
              `/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
              `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
              `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice\n\
@@ -324,7 +326,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
 // Soopy's last commands give up their short names before a command loses its arguments.
 #[test]
 fn the_help_card_keeps_the_arguments_with_every_switch_on() {
-    let all_on = || settings().with_soopy_commands(true);
+    let all_on = || (settings().with_coleweight(true)).with_soopy_commands(true);
     for (prefix, settings) in [
         ("!", all_on()),
         ("hb!", all_on().with_command_prefix("hb!".into())),
@@ -381,10 +383,11 @@ fn the_help_card_leaves_out_the_arguments_when_they_do_not_fit() {
     let long = settings().with_command_prefix("help!".into());
     let text = card(long.clone());
     assert!(text.contains("`/kick <player> <reason>` · "), "{text}");
-    let soopy = long
+    let all_on = long
+        .with_coleweight(true)
         .with_soopy_commands(true)
         .with_soopy_prefix("$$$$$".into());
-    let text = card(soopy);
+    let text = card(all_on);
     let floor = "`/floor` (`help!f1 to help!f7, help!m1 to help!m7`) · Show a player's runs";
     assert!(text.contains(floor), "{text}");
     assert!(text.contains("`/kick` · Kick a member"), "{text}");

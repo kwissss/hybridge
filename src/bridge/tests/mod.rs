@@ -29,6 +29,12 @@ mod bot_reach;
 mod chat_authors;
 mod chat_look_replies;
 mod chat_looks;
+mod coleweight;
+mod coleweight_joins;
+mod coleweight_next_ranks;
+mod coleweight_previews;
+mod coleweight_ranks;
+mod coleweight_waitlist;
 mod commands;
 mod commands_in_flight;
 mod config_changes;
@@ -344,6 +350,8 @@ fn settings() -> Settings {
         .with_admin_roles(vec![NonZeroU64::new(ADMIN_ROLE).unwrap()])
         .with_lookups(true)
         .with_auto_link(false)
+        // coleweight.rs and the files beside it turn it on.
+        .with_coleweight(false)
         .with_hypixel_status(false)
         .with_skyblock_updates(false)
         // A relayed line then waits for no head, and chat_looks.rs varies the look.
