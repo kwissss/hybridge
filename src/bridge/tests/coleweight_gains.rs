@@ -389,7 +389,7 @@ fn the_history_of_a_member_goes_30_days_after_the_leave() {
     assert_eq!(forgotten(&mut days.core, last + hours(7)), []);
 }
 
-fn gained(rows: &[(PlayerUuid, u64, f64)]) -> ColeweightHistory {
+pub(super) fn gained(rows: &[(PlayerUuid, u64, f64)]) -> ColeweightHistory {
     ColeweightHistory {
         // No round comes during the test.
         last_round: Some(wall(0)),
@@ -430,7 +430,7 @@ fn own_coleweight(settings: Settings, history: ColeweightHistory) -> (String, (S
 
 #[test]
 fn cw_shows_what_a_guild_member_gained_in_the_last_7_days() {
-    let base = "gc Steve has 727.59 coleweight, at global place 17,745, in the top 13.33% of the leaderboard";
+    let base = "gc Steve (Banana) has 728 coleweight (#17,745, top 13.33%)";
     let plain = || ("Profile".to_string(), "Banana".to_string());
     let fact = |name: &str, value: &str| (name.to_string(), value.to_string());
     let week = [
@@ -442,17 +442,18 @@ fn cw_shows_what_a_guild_member_gained_in_the_last_7_days() {
     let cases = [
         (
             gained(&week),
-            ", and gained 12.5 in the last 7 days.",
+            ", +12.5 in 7 days.",
             fact("Gain in 7 days", "12.5"),
         ),
         (
             gained(&[(STEVE, 3, 0.0), (STEVE, 0, 2.5)]),
-            ", and gained 2.5 in the last 3 days.",
+            ", +2.5 in 3 days.",
             fact("Gain in 3 days", "2.5"),
         ),
+        // The card still tells a member who gained nothing from one without a history.
         (
             gained(&[(STEVE, 1, 0.0), (STEVE, 0, 0.0)]),
-            ", and gained nothing in the last day.",
+            ".",
             fact("Gain in 1 day", "0"),
         ),
         // Too little history, and none at all.

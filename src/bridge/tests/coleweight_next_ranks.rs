@@ -1,6 +1,6 @@
 use super::auto_ranks::{guild, profile, rule};
 use super::coleweight::{
-    GOOD, asked as asked_service, at_place, coleweight, hidden, turn_coleweight_off,
+    asked as asked_service, at_place, changed, coleweight, hidden, turn_coleweight_off,
 };
 use super::coleweight_ranks::{placed, with_coleweight};
 use super::lookups::{answered, profiles};
@@ -24,6 +24,11 @@ fn leaderboard() -> Event {
 
 fn alex(body: &str) -> Event {
     fetched(coleweight(ALEX), body)
+}
+
+// Alex's answer with the only profile that they have. The recorded one has two.
+fn one_profile() -> String {
+    changed(|body| body["profiles"] = serde_json::json!(["Banana"]))
 }
 
 fn elite_at(place: u32) -> (Settings, Kept) {
@@ -72,7 +77,7 @@ fn the_adapter_makes_a_small_table_of_the_weights_in_the_order_of_the_places() {
 #[test]
 fn nextrank_shows_the_place_and_the_coleweight_that_is_missing_for_it() {
     // Alex has 727.59 coleweight, and place 5 has 25,340.83.
-    let answers = || vec![alex(GOOD), leaderboard()];
+    let answers = || vec![alex(&one_profile()), leaderboard()];
     let (line, card) = both(|| elite_at(5), answers);
     assert_eq!(
         line,
@@ -82,6 +87,91 @@ fn nextrank_shows_the_place_and_the_coleweight_that_is_missing_for_it() {
         card,
         "Alex's next rank is Elite.\nglobal place 17,745 (needs the top 5 and 24,613.24 more coleweight)"
     );
+}
+
+// The weight of the answer can belong to another profile than the place.
+#[test]
+fn a_member_in_the_top_5000_misses_the_difference_between_the_two_places() {
+    // Place 2 has 30,012.95, and place 4 has 28,251.03.
+    for weight in [9.19, 28_251.03, 40_000.0] {
+        let body = changed(|body| {
+            body["rank"] = 4.into();
+            body["coleweight"] = weight.into();
+        });
+        let (line, card) = both(|| elite_at(2), || vec![alex(&body), leaderboard()]);
+        let place = "global place 4 (needs the top 2 and 1,761.92 more coleweight)";
+        assert_eq!(line, format!("Alex's next rank is Elite, with {place}."));
+        assert_eq!(card, format!("Alex's next rank is Elite.\n{place}"));
+    }
+}
+
+// The leaderboard can be older than the answer, so the place can have another weight there.
+#[test]
+fn a_member_in_the_top_5000_with_one_profile_misses_what_their_own_weight_leaves() {
+    // Place 2 has 30,012.95, and place 4 has 28,251.03.
+    let body = changed(|body| {
+        body["rank"] = 4.into();
+        body["coleweight"] = 29_000.into();
+        body["profiles"] = serde_json::json!(["Banana"]);
+    });
+    let (_, card) = both(|| elite_at(2), || vec![alex(&body), leaderboard()]);
+    assert_eq!(
+        card,
+        "Alex's next rank is Elite.\n\
+         global place 4 (needs the top 2 and 1,012.95 more coleweight)"
+    );
+}
+
+// The leaderboard has 5,000 places.
+#[test]
+fn the_last_place_of_the_leaderboard_still_has_a_weight_to_compare() {
+    let weights: Vec<u32> = (1..=5_000).map(|place| 20_000 - place).collect();
+    let board = || fetched(Fetch::ColeweightLeaderboard, &format!("{weights:?}"));
+    let (_, card) = both(|| elite_at(5), || vec![alex(&at_place(5_000)), board()]);
+    assert_eq!(
+        card,
+        "Alex's next rank is Elite.\n\
+         global place 5,000 (needs the top 5 and 4,995 more coleweight)"
+    );
+}
+
+#[test]
+fn below_the_leaderboard_only_the_answer_for_one_profile_gives_an_amount() {
+    let with = |profiles: serde_json::Value| {
+        changed(|body| {
+            body["rank"] = 5_001.into();
+            body["profiles"] = profiles;
+        })
+    };
+    let without = changed(|body| {
+        body["rank"] = 5_001.into();
+        body.as_object_mut().unwrap().remove("profiles");
+    });
+    for (body, reads, amount) in [
+        (
+            with(serde_json::json!(["Banana"])),
+            true,
+            " and 24,613.24 more coleweight",
+        ),
+        (with(serde_json::json!(["Cucumber", "Banana"])), false, ""),
+        (with(serde_json::json!([])), false, ""),
+        (with("Banana".into()), false, ""),
+        (without, false, ""),
+    ] {
+        let (mut core, now) = with_guild_data(elite_at(5));
+        core.handle(asked("Alex"), now);
+        let mut actions = core.handle(alex(&body), now);
+        let board = asked_service(&actions).contains(&Fetch::ColeweightLeaderboard);
+        assert_eq!(board, reads, "{body}");
+        if reads {
+            actions = core.handle(leaderboard(), now);
+        }
+        assert_eq!(
+            card_text(&answer_card(actions)),
+            format!("Alex's next rank is Elite.\nglobal place 5,001 (needs the top 5{amount})"),
+            "{body}"
+        );
+    }
 }
 
 #[test]
@@ -101,7 +191,12 @@ fn a_member_who_meets_the_place_needs_no_leaderboard() {
 
 #[test]
 fn what_is_not_known_is_left_out_and_the_place_still_shows() {
-    let board_failed = || vec![alex(GOOD), answered(Fetch::ColeweightLeaderboard, 502, "")];
+    let board_failed = || {
+        vec![
+            alex(&one_profile()),
+            answered(Fetch::ColeweightLeaderboard, 502, ""),
+        ]
+    };
     let unknown = "global place unknown (needs the top 5";
     for (label, answers, text) in [
         (
@@ -136,7 +231,7 @@ fn what_is_not_known_is_left_out_and_the_place_still_shows() {
 // The weight at the place can fall below Alex's own between the two reads.
 #[test]
 fn no_missing_coleweight_shows_when_the_leaderboard_already_has_less() {
-    let body = GOOD.replace("727.59", "26000.5");
+    let body = one_profile().replace("727.59", "26000.5");
     let answers = || vec![alex(&body), leaderboard()];
     let (_, card) = both(|| elite_at(5), answers);
     assert_eq!(
@@ -164,7 +259,7 @@ fn the_level_and_the_place_are_read_at_the_same_time() {
         let reads = fetches(&first);
         assert!(reads.contains(&&profiles(ALEX)), "{reads:?}");
         assert!(reads.contains(&&coleweight(ALEX)), "{reads:?}");
-        let mut answers = [level(), alex(GOOD)];
+        let mut answers = [level(), alex(&one_profile())];
         if !level_first {
             answers.reverse();
         }
@@ -184,7 +279,7 @@ fn the_leaderboard_is_kept_for_ten_minutes() {
     let asks = |core: &mut Core, second: u64| {
         let at = now + Duration::from_secs(second);
         let mut actions = core.handle(asked("Alex"), at);
-        actions.extend(core.handle(alex(GOOD), at));
+        actions.extend(core.handle(alex(&one_profile()), at));
         let read = asked_service(&actions).contains(&Fetch::ColeweightLeaderboard);
         (read, at)
     };
@@ -223,7 +318,7 @@ fn nextrank_reads_no_leaderboard_once_coleweight_is_off() {
     let (mut core, now) = with_guild_data(elite_at(5));
     core.handle(asked("Alex"), now);
     turn_coleweight_off(&mut core, now);
-    let actions = core.handle(alex(GOOD), now);
+    let actions = core.handle(alex(&one_profile()), now);
     assert_eq!(asked_service(&actions), []);
     assert_eq!(
         card_text(&answer_card(actions)),
@@ -273,7 +368,7 @@ fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
     let typed = line(&format!("Guild > [MVP+] {name} [Member]: !nextrank"));
     let mut actions = core.handle(typed, now);
     actions.extend(core.handle(fetched(profiles(ALEX), &profile(ALEX, 18_850)), now));
-    actions.extend(core.handle(alex(GOOD), now));
+    actions.extend(core.handle(alex(&one_profile()), now));
     actions.extend(core.handle(leaderboard(), now));
     let sent = sends_over_time(&mut core, actions, now);
     let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days and global place 17,745 (needs the top 5). They get Officer with the next daily run.";

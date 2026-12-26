@@ -72,6 +72,8 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 `coleweight` (or `cw`) answers with a player's coleweight, a weight for mining, and with their global place and percentile on the leaderboard of [ninjune.dev](https://ninjune.dev). The card on Discord also shows how much of the weight comes from mining experience, powder, collections, and the rest. The service of someone else at ninjune.dev works all of this out, and Hybridge shows it as it is.
 
+The weight is the one of the profile that the answer names, and the global place can come from another profile of the player. The answer in the game rounds a weight from 100 on to a whole number, and the card on Discord shows it in full.
+
 A player whose SkyBlock API is hidden has no coleweight. To show it, the player turns on Skills and Collections in the SkyBlock Menu under Settings, API Settings.
 
 For each lookup, the player's UUID goes to ninjune.dev, and the service puts that player on its public leaderboard. Hybridge sends one:
@@ -85,9 +87,11 @@ For each lookup, the player's UUID goes to ninjune.dev, and the service puts tha
 
 `nextrank` shows the global place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player. A member who lost the global place of their rank also sees how long they keep the rank.
 
+`nextrank` leaves the missing coleweight out when Hybridge can't read the leaderboard, and for a player below place 5,000, unless ninjune.dev lists exactly one profile for them, because the weight and the place may then belong to different profiles.
+
 `cw top` (or `/coleweighttop`) ranks the guild by coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first three, and Discord the first ten with a "Full standings" button for the rest. Only `/coleweight` finds a player whose name is one of these words.
 
-While the leaderboards are on, `coleweight` also shows what a guild member gained in 7 days, and the purge list shows the 30 days. A member with less history shows the days behind the gain, such as `12.5 in 3 days`.
+While the leaderboards are on, `coleweight` also shows what a guild member gained in 7 days, and the purge list shows the 30 days. A member with less history shows the days behind the gain, such as `12.5 in 3 days`. A gain of 0 shows only on the card of `coleweight`, and its line in the game and in a bridge channel leaves it out. The gain counts every profile that the daily reads saw, so it can be higher than the weight that `coleweight` shows for one profile.
 
 For this, Hybridge reads every member once a day, and automatic ranks use the same reads. A gain is the rise above the highest weight of the same profile, so the first read counts nothing. Neither does a time outside the guild, nor the time around a change of what the service counts. The gains of each day stay for 365 days, and for 30 days after a member leaves.
 
