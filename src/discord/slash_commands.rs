@@ -1,8 +1,5 @@
-use std::error::Error;
 use std::num::NonZeroU64;
 
-use twilight_http::response::DeserializeBodyError;
-use twilight_http::response::DeserializeBodyErrorType::Deserializing;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionChoice, CommandOptionChoiceValue, CommandOptionType,
     CommandType,
@@ -12,9 +9,9 @@ use twilight_model::application::interaction::application_command::{
 };
 use twilight_model::id::Id;
 
-use super::http::{read_body, send};
+use super::http::{read_list, send};
 use super::post::Poster;
-use super::retries::{Failure, failure, retried};
+use super::retries::{refused, retried};
 use crate::bridge::{Argument, CONFIG, Definition, Kind, config_areas, slash_commands};
 use crate::telemetry;
 
@@ -28,27 +25,17 @@ impl Poster {
         };
         let commands = &if shown { commands(raw) } else { Vec::new() };
         let client = &self.client.interaction(application);
-        let read = retried(|| async move {
+        let listed = retried(|| async move {
             // Without its localizations, a command that has some would differ at every start.
             let request = (client.guild_commands(Id::from(server))).with_localizations(true);
-            send(&self.client, request).await
+            read_list(&self.client, request).await
         })
         .await;
-        let listed = match read {
-            Ok(response) => read_body(response.models()).await,
-            Err(err) => {
-                telemetry::warn_failed!(err, "cannot read the slash commands");
-                return failure(err.kind(), err.source()) == Failure::Refused;
-            }
-        };
         match listed {
             Ok(listed) if same_commands(commands, &listed) => return true,
             Ok(_) => {}
             // Each later read would fail the same way, and a set needs no list.
-            Err(err)
-                if (err.downcast_ref::<DeserializeBodyError>())
-                    .is_some_and(|err| matches!(err.kind(), Deserializing)) =>
-            {
+            Err(err) if err.is_unexpected_json() => {
                 telemetry::log_error!(
                     warn,
                     err,
@@ -57,7 +44,7 @@ impl Poster {
             }
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot read the slash commands");
-                return false;
+                return refused(&err);
             }
         }
         let set = retried(|| async move {
@@ -69,7 +56,7 @@ impl Poster {
             return true;
         };
         telemetry::warn_failed!(err, shown, "cannot set the slash commands");
-        failure(err.kind(), err.source()) == Failure::Refused
+        refused(&err)
     }
 }
 

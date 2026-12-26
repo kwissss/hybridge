@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use super::http::{read_body, send, status};
+use super::http::{Error, read_answer, send};
 use super::linked_members::LinkedMembers;
 use crate::bridge::{
     Event, MemberSync, NamedMember, NicknameRead, NicknameResult, ROLE_QUEUE, RoleResult,
@@ -12,8 +12,6 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::Instrument;
 use twilight_http::Client;
-use twilight_http::api_error::{ApiError, GeneralApiError};
-use twilight_http::error::{Error, ErrorType};
 use twilight_http::request::AuditLogReason;
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
@@ -44,13 +42,10 @@ impl RoleSyncer {
             }
         };
         let user = Id::from(sync.member);
-        let read = match send(&self.client, self.client.guild_member(server, user)).await {
-            Err(err) if not_on_server(&err) => return SyncOutcome::NotOnServer,
-            Err(err) => Err(CallError::from(err)),
-            Ok(response) => read_body(response.model()).await,
-        };
+        let read = read_answer(&self.client, self.client.guild_member(server, user)).await;
         let found = match read {
             Ok(found) => found,
+            Err(err) if not_on_server(&err) => return SyncOutcome::NotOnServer,
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot read a member for the role sync");
                 return failed();
@@ -73,7 +68,7 @@ impl RoleSyncer {
                     return SyncOutcome::NotOnServer;
                 }
                 telemetry::warn_failed!(err, %role, "cannot give a synced role");
-                unchanged.push((role, role_failure(status(&err))));
+                unchanged.push((role, role_failure(err.status())));
             }
         }
         for role in calls.remove {
@@ -91,7 +86,7 @@ impl RoleSyncer {
                 telemetry::warn_failed!(err, %role, "cannot take a synced role");
                 // The member still has the role, so it still keeps their name.
                 name_kept |= sync.nickname.is_some() && sync.roles_keeping_name.contains(&role);
-                unchanged.push((role, role_failure(status(&err))));
+                unchanged.push((role, role_failure(err.status())));
             }
         }
         let mut renamed = NicknameResult::Done;
@@ -109,7 +104,7 @@ impl RoleSyncer {
             match result {
                 // Discord refuses to rename the server owner and a member whose highest role is
                 // above the bot's.
-                Err(err) if status(&err) == Some(403) => {
+                Err(err) if err.status() == Some(403) => {
                     telemetry::log_error!(
                         info,
                         err,
@@ -122,7 +117,7 @@ impl RoleSyncer {
                     telemetry::warn_failed!(err, "cannot set a synced nickname");
                     renamed = NicknameResult::Failed;
                 }
-                Ok(_) => {}
+                Ok(()) => {}
             }
         }
         role_answer(add, remove, &unchanged, renamed)
@@ -175,16 +170,15 @@ impl RoleSyncer {
             let server = known_server(server)?;
             let mut found = Vec::new();
             for &member in members {
-                let response = match send(
+                let read = match read_answer(
                     &self.client,
                     self.client.guild_member(server, Id::from(member)),
                 )
                 .await
                 {
                     Err(err) if not_on_server(&err) => continue,
-                    response => response?,
+                    read => read?,
                 };
-                let read = read_body(response.model()).await?;
                 found.push(NamedMember {
                     member,
                     name: read
@@ -194,7 +188,7 @@ impl RoleSyncer {
                     roles: read.roles.into_iter().map(Id::into_nonzero).collect(),
                 });
             }
-            Ok::<_, CallError>(found)
+            Ok::<_, Error>(found)
         }
         .await;
         match read {
@@ -262,22 +256,11 @@ pub fn changes<'a>(
 const UNKNOWN_MEMBER: u64 = 10007;
 
 fn not_on_server(err: &Error) -> bool {
-    matches!(
-        err.kind(),
-        ErrorType::Response {
-            error: ApiError::General(GeneralApiError {
-                code: UNKNOWN_MEMBER,
-                ..
-            }),
-            ..
-        }
-    )
+    err.code() == Some(UNKNOWN_MEMBER)
 }
 
-pub type CallError = Box<dyn std::error::Error + Send + Sync>;
-
 // The core names no server before it knows the bridge's server.
-pub fn known_server(server: Option<NonZeroU64>) -> Result<Id<GuildMarker>, CallError> {
+pub fn known_server(server: Option<NonZeroU64>) -> Result<Id<GuildMarker>, Error> {
     server
         .map(Id::from)
         .ok_or_else(|| "the bridge's Discord server is not known yet".into())

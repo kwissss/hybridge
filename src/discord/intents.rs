@@ -1,13 +1,12 @@
 use tracing::{info, warn};
 use twilight_gateway::Intents;
-use twilight_http::{Client, Error};
+use twilight_http::Client;
 use twilight_model::gateway::{CloseCode, CloseFrame};
 use twilight_model::oauth::ApplicationFlags;
 
-use super::http::send;
+use super::http::{Error, read_answer};
 use super::members::{flags_of, has_members_intent};
 use super::retries::retried;
-use super::role_sync::CallError;
 use crate::telemetry;
 
 const NEEDED: Intents = Intents::GUILDS
@@ -17,18 +16,18 @@ const NEEDED: Intents = Intents::GUILDS
 pub(super) async fn login_intents(client: &Client) -> Intents {
     // The answer holds until the next restart, so one failed read must not decide it.
     let read = || async {
-        flags_of(retried(|| send(client, client.current_user_application())).await?).await
+        flags_of(retried(|| read_answer(client, client.current_user_application())).await?)
     };
     from_flags(match read().await {
-        // `retried` does not see an answer whose body fails.
-        Err(err) if !err.is::<Error>() => read().await,
+        // `retried` tries only a failed request again.
+        Err(Error::Answer(_) | Error::Text(_)) => read().await,
         flags => flags,
     })
 }
 
 // Discord closes the gateway for good on a login that asks for a privileged intent whose switch is
 // off, so the bridge asks for the optional one only when the application's flags show it.
-pub(super) fn from_flags(flags: Result<ApplicationFlags, CallError>) -> Intents {
+pub(super) fn from_flags(flags: Result<ApplicationFlags, Error>) -> Intents {
     match flags {
         Ok(flags) if has_members_intent(flags) => {
             info!("logging in to Discord with the Server Members intent");

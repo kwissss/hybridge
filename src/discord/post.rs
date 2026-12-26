@@ -3,21 +3,19 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use twilight_http::api_error::{ApiError, GeneralApiError};
-use twilight_http::error::{Error, ErrorType};
+use twilight_http::Client;
 use twilight_http::request::channel::reaction::RequestReactionType;
-use twilight_http::{Client, Response as Posted};
 use twilight_model::channel::message::component::{
     ActionRow, Button as DiscordButton, ButtonStyle, Component,
 };
-use twilight_model::channel::message::{AllowedMentions, EmojiReactionType, Message, MessageFlags};
+use twilight_model::channel::message::{AllowedMentions, EmojiReactionType, MessageFlags};
 use twilight_model::http::attachment::Attachment;
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 
 use super::application::Application;
 use super::card;
-use super::http::{read_body, send};
+use super::http::{Error, read_answer, send};
 use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
@@ -62,8 +60,6 @@ const fn same(one: &[u8], other: &[u8]) -> bool {
     }
 }
 
-type Failure = Box<dyn std::error::Error + Send + Sync>;
-
 // Discord pings nobody else, so "@everyone" from the game pings nobody.
 pub(super) fn allowed_mentions(pings: &[NonZeroU64]) -> AllowedMentions {
     AllowedMentions {
@@ -72,7 +68,8 @@ pub(super) fn allowed_mentions(pings: &[NonZeroU64]) -> AllowedMentions {
     }
 }
 
-// None when Discord refused the post. The card's head can come as a file.
+// None when Discord refused the post, or when its answer cannot be read. The card's head can come
+// as a file.
 pub async fn create_message(
     client: &Client,
     channel: NonZeroU64,
@@ -80,7 +77,7 @@ pub async fn create_message(
     attachments: &[Attachment],
     reply: Option<NonZeroU64>,
     pings: &[NonZeroU64],
-) -> Option<Posted<Message>> {
+) -> Option<NonZeroU64> {
     let mentions = &allowed_mentions(pings);
     let posted = retried(|| async move {
         let mut request = client
@@ -93,22 +90,14 @@ pub async fn create_message(
         if let Some(message) = reply {
             request = request.reply(Id::from(message));
         }
-        send(client, request).await
+        read_answer(client, request).await
     })
     .await;
-    posted
-        .inspect_err(|err| {
-            telemetry::warn_failed!(err, "cannot post to Discord");
-        })
-        .ok()
-}
-
-async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
-    let message = read_body(posted.model()).await;
-    let message = message.inspect_err(|err| {
-        telemetry::warn_failed!(err, "cannot read a post");
+    let posted = posted.inspect_err(|err| match err {
+        Error::Answer(_) => telemetry::warn_failed!(err, "cannot read a post"),
+        _ => telemetry::warn_failed!(err, "cannot post to Discord"),
     });
-    Some(message.ok()?.id.into_nonzero())
+    Some(posted.ok()?.id.into_nonzero())
 }
 
 pub(super) fn row_of(buttons: &[Button], enabled: bool) -> Component {
@@ -254,7 +243,7 @@ impl Poster {
     ) -> Option<NonZeroU64> {
         let components = card::components(card, &head, true);
         let attachments = card::attachments(head);
-        let posted = create_message(
+        create_message(
             &self.client,
             channel,
             &components,
@@ -262,8 +251,7 @@ impl Poster {
             reply,
             pings,
         )
-        .await?;
-        message_id(posted).await
+        .await
     }
 
     // A member who blocks DMs from server members makes this fail.
@@ -273,21 +261,17 @@ impl Poster {
         card: &Card,
         head: Head,
     ) -> Option<MessageRef> {
-        let channel = async {
-            let channel = send(
-                &self.client,
-                self.client.create_private_channel(Id::from(member)),
-            )
-            .await?;
-            Ok::<_, Failure>(read_body(channel.model()).await?.id)
-        };
-        let channel = channel
-            .await
-            .inspect_err(|err| {
-                telemetry::warn_failed!(err, "cannot open a DM");
-            })
-            .ok()?
-            .into_nonzero();
+        let channel = read_answer(
+            &self.client,
+            self.client.create_private_channel(Id::from(member)),
+        )
+        .await
+        .inspect_err(|err| {
+            telemetry::warn_failed!(err, "cannot open a DM");
+        })
+        .ok()?
+        .id
+        .into_nonzero();
         let message = self.post_card(channel, card, head).await?;
         Some(MessageRef { channel, message })
     }
@@ -321,17 +305,14 @@ impl Poster {
                 telemetry::warn_failed!(err, "cannot edit a message");
                 false
             }
-            Ok(_) => false,
+            Ok(()) => false,
         }
     }
     // None when Discord did not answer, so the bridge cannot tell which heads exist.
     pub async fn head_emojis(&self) -> Option<Vec<HeadEmoji>> {
         let application = self.application.id().await?;
-        let listed = async {
-            let request = self.client.get_application_emojis(application);
-            read_body(send(&self.client, request).await?.model()).await
-        };
-        let listed = listed.await;
+        let request = self.client.get_application_emojis(application);
+        let listed = read_answer(&self.client, request).await;
         let listed = listed.inspect_err(|err| {
             telemetry::warn_failed!(err, "cannot list the app's emojis");
         });
@@ -405,11 +386,8 @@ impl Poster {
         png: &[u8],
     ) -> Option<NonZeroU64> {
         let image = format!("data:image/png;base64,{}", STANDARD.encode(png));
-        let uploaded = async {
-            let request = (self.client).add_application_emoji(application, name, &image);
-            read_body(send(&self.client, request).await?.model()).await
-        };
-        let uploaded = uploaded.await;
+        let request = (self.client).add_application_emoji(application, name, &image);
+        let uploaded = read_answer(&self.client, request).await;
         let uploaded = uploaded.inspect_err(|err| {
             telemetry::warn_failed!(err, "cannot upload an emoji");
         });
@@ -471,14 +449,5 @@ fn request_emoji(emoji: ReactionEmoji) -> RequestReactionType<'static> {
 const UNKNOWN_MESSAGE: u64 = 10008;
 
 fn unknown_message(err: &Error) -> bool {
-    matches!(
-        err.kind(),
-        ErrorType::Response {
-            error: ApiError::General(GeneralApiError {
-                code: UNKNOWN_MESSAGE,
-                ..
-            }),
-            ..
-        }
-    )
+    err.code() == Some(UNKNOWN_MESSAGE)
 }
