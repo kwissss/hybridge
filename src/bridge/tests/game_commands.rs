@@ -56,6 +56,10 @@ fn game_online_answers_with_the_count() {
 // Pridge shows a line with ": " from the bridge account as a Discord message.
 #[test]
 fn game_answers_hold_no_colon_with_a_space() {
+    let words = all_commands()
+        .map(|definition| definition.name)
+        .chain(["skyblock", "guild", "fun", "soopy", "config", "f7", "xyz"]);
+    let help: Vec<String> = words.map(|word| format!("!help {word}")).collect();
     let commands = [
         "!online",
         "!status",
@@ -67,12 +71,15 @@ fn game_answers_hold_no_colon_with_a_space() {
         "!back",
         "!invite Alex",
     ];
-    for command in commands {
+    for command in commands.into_iter().chain(help.iter().map(String::as_str)) {
         // The player directory knows Steve, so !unlink answers at once.
-        let (mut core, now) = settled_core_with(Kept {
+        let kept = Kept {
             player_names: super::auto_links::directory_knows(&["Steve"]),
             ..Kept::default()
-        });
+        };
+        // While one of them is off, help only says so.
+        let on = settings().with_soopy_commands(true).with_coleweight(true);
+        let (mut core, now) = settled_core_with((on, kept));
         let mut actions = core.handle(
             line(&format!("Guild > [VIP] Steve [Member]: {command}")),
             now,

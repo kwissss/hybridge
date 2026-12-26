@@ -2,7 +2,7 @@ use std::fmt;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::{Argument, Definition, Invocation, Kind, Level, Run};
+use super::{Argument, Category, Definition, Invocation, Kind, Level, Run};
 use crate::bridge::cards::GREEN;
 use crate::bridge::chat_line::{self, ChatLine, ListLine};
 use crate::bridge::components::grouped;
@@ -16,6 +16,8 @@ pub const ONLINE: Definition = Definition {
     aliases: &[],
     title: "Online Members",
     description: "List the guild members who are online",
+    category: Some(Category::Guild),
+    game_help: None,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[

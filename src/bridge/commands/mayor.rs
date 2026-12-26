@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::skyblock::and_list;
-use super::{Definition, Invocation, Level, Run};
+use super::{Category, Definition, Invocation, Level, Run};
 use crate::bridge::cached::{Cached, State};
 use crate::bridge::cards::GREEN;
 use crate::bridge::fetch_queue::{Fetch, unavailable};
@@ -14,6 +14,8 @@ pub const MAYOR: Definition = Definition {
     aliases: &[],
     title: "Mayor",
     description: "Show SkyBlock's mayor and minister with their perks",
+    category: Some(Category::SkyBlock),
+    game_help: None,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[],

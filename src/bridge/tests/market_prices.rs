@@ -514,7 +514,7 @@ fn help_lists_ah_only_while_auction_prices_are_on() {
         let ah = "`/ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n";
         assert_eq!(text.contains(ah), listed, "{text}");
         assert_eq!(text.contains("/ah"), listed, "{text}");
-        let help = core.handle(steve_types("!help"), now);
+        let help = core.handle(steve_types("!help skyblock"), now);
         let sent = sends_over_time(&mut core, help, now);
         assert_eq!(format!("{sent:?}").contains("!ah"), listed, "{sent:?}");
     }

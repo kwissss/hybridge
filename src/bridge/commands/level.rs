@@ -3,7 +3,7 @@ use std::time::Instant;
 use serde_json::Value;
 
 use super::skyblock::{Answer, experience, pridge_level};
-use super::{CORRECTION_COOLDOWN, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
+use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
@@ -13,6 +13,8 @@ pub const LEVEL: Definition = Definition {
     aliases: &["lvl"],
     title: "SkyBlock Level",
     description: "Show a player's SkyBlock level",
+    category: Some(Category::SkyBlock),
+    game_help: None,
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[OPTIONAL_PLAYER],

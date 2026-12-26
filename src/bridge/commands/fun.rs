@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::dice_stats::{DICE_STATS, DICE_TOP};
-use super::{Argument, Definition, Invocation, Kind, Level, Run, Switch};
+use super::{Argument, Category, Definition, Invocation, Kind, Level, Run, Switch};
 use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::cards::{GREEN, RED};
 use crate::bridge::dice::Dice;
@@ -28,6 +28,8 @@ pub(super) const fn fun(
         aliases,
         title,
         description,
+        category: Some(Category::Fun),
+        game_help: None,
         level: Level::Everyone,
         cooldown: Duration::from_secs(10),
         arguments,

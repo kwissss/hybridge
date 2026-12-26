@@ -373,12 +373,16 @@ An action that a member invokes by name, either in guild chat or in the Discord 
 _Avoid_: Bot command
 
 **Command answer**:
-What a command shows whoever ran it, in two forms with the same facts: one line in the game, and a card on Discord. In the code, the `Requester` sends it.
+What a command shows whoever ran it, in two forms: one line in the game, and a card on Discord. Both show the same facts, except that the card of help shows more. In the code, the `Requester` sends it.
 _Avoid_: Command result
 
 **Alias**:
 A short name of a command that works with the prefix, in the game and in a bridge channel, such as `!slayers` for `!slayer`. A slash command has only its name.
 _Avoid_: Shortcut, nickname
+
+**Command category**:
+A group of commands for everyone in help: SkyBlock, Guild, or Fun.
+_Avoid_: Command family
 
 **Moderation command**:
 A command that staff run on Discord, for which the bridge account then carries out a guild action, such as a mute, a kick, or an invite. A mute or a kick is also called a punishment.

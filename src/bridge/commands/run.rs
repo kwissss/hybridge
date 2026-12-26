@@ -6,7 +6,7 @@ use crate::bridge::officer_actions::Asker;
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::setting_fields::set_on_host;
 use crate::bridge::{
-    Action, Caller, CommandAnswer, CooldownOwner, Core, DiscordMessage, Level, MentionNames,
+    Action, Caller, CommandAnswer, CooldownOwner, Core, DiscordMessage, Key, Level, MentionNames,
     MessageRef, Requester, Response, SlashCommand, commands, durations, in_game,
 };
 
@@ -136,17 +136,21 @@ impl Core {
         if definition.is_on(&self.settings) {
             return None;
         }
-        let title = switch.key.field().title;
-        let (are, them) = if title.ends_with('s') {
-            ("are", "them")
-        } else {
-            ("is", "it")
-        };
-        let fix = match self.settings.locked(switch.key) {
-            Some(variable) => set_on_host(variable),
-            None => format!("An admin can turn {them} on in /config."),
-        };
-        Some(format!("{title} {are} off. {fix}"))
+        Some(self.off_on_discord(switch.key))
+    }
+
+    pub(super) fn off_on_discord(&self, key: Key) -> String {
+        let (off, them) = off(key);
+        match self.settings.locked(key) {
+            Some(variable) => format!("{off} {}", set_on_host(variable)),
+            None => format!("{off} An admin can turn {them} on in /config."),
+        }
+    }
+
+    // The variable of the host concerns nobody in the game.
+    pub(super) fn off_in_game(key: Key) -> String {
+        let (off, them) = off(key);
+        format!("{off} An admin can turn {them} on.")
     }
 
     // An officer command with the prefix from a bridge channel runs as its slash command does,
@@ -324,6 +328,16 @@ impl Core {
             names: MentionNames::default(),
         };
         self.run_command(invocation, now)
+    }
+}
+
+// "Fun commands are off.", and the word for them in the next sentence.
+fn off(key: Key) -> (String, &'static str) {
+    let title = key.field().title;
+    if title.ends_with('s') {
+        (format!("{title} are off."), "them")
+    } else {
+        (format!("{title} is off."), "it")
     }
 }
 

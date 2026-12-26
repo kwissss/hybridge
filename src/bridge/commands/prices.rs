@@ -1,7 +1,8 @@
 use std::time::Instant;
 
 use super::{
-    Argument, CORRECTION_COOLDOWN, Definition, Invocation, Kind, Level, Run, Switch, failure_card,
+    Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, Switch,
+    failure_card,
 };
 use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::cards::GREEN;
@@ -23,6 +24,8 @@ pub const BAZAAR: Definition = Definition {
     aliases: &["bazaar"],
     title: "Bazaar",
     description: "Show what an item costs on the bazaar",
+    category: Some(Category::SkyBlock),
+    game_help: None,
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[ITEM],
@@ -42,6 +45,8 @@ pub const AUCTIONS: Definition = Definition {
     aliases: &["lbin"],
     title: "Lowest BIN",
     description: "Show the lowest BIN of an item on the auction house",
+    category: Some(Category::SkyBlock),
+    game_help: None,
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[ITEM],

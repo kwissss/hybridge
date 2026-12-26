@@ -1,6 +1,8 @@
 use std::time::Instant;
 
-use super::{CORRECTION_COOLDOWN, Definition, Invocation, Level, OPTIONAL_PLAYER, Run, Switch};
+use super::{
+    CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run, Switch,
+};
 use crate::bridge::answer_style::{decimals, thousands};
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight::{Coleweight, Reading, no_answer};
@@ -15,6 +17,8 @@ pub const COLEWEIGHT: Definition = Definition {
     aliases: &["cw"],
     title: "Coleweight",
     description: "Show a player's coleweight",
+    category: Some(Category::SkyBlock),
+    game_help: None,
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[OPTIONAL_PLAYER],
