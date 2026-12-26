@@ -8,7 +8,6 @@ use serde_json::{Value, json};
 use crate::bridge::{BazaarRow, Fetch, LowestBinRow, NameRow};
 use crate::telemetry::NOT_THE_JSON;
 
-// The rows of the small table in an answer, or None without a table.
 type Rows = fn(&Value) -> Option<Value>;
 
 // None for a fetch whose whole answer goes to the core.

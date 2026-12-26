@@ -331,7 +331,6 @@ impl SendQueue {
         Some(sent)
     }
 
-    // The last line that went out is no line of a guild command, which only the runner knows.
     pub(super) fn other_line_in_flight(&self) -> bool {
         self.in_flight.is_some()
     }
