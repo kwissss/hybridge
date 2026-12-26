@@ -153,12 +153,13 @@ impl Core {
         (told(Ok(answer)), saved)
     }
 
-    // The running competition, or else the next one, or else the last result.
+    // The running competition, or else the one whose last reads still come, or else the next one,
+    // or else the last result.
     fn competition_shown(&self, wall: SystemTime) -> CommandAnswer {
         let all = &self.competitions.all;
-        // One whose last reads still come runs too.
-        let running = all.iter().find(|one| one.stage == Stage::Running);
-        if let Some(competition) = running {
+        let running = all.iter().filter(|one| one.stage == Stage::Running);
+        // No two share a day, so one that waits for its last reads comes before one that is on.
+        if let Some(competition) = running.max_by_key(|one| one.first) {
             return self.running_answer(competition, wall);
         }
         if let Some(next) = self.competition_to_join(wall) {

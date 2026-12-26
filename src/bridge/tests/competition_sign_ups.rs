@@ -129,3 +129,33 @@ fn a_button_acts_on_the_competition_of_its_card() {
     assert_eq!(world.presses("competition:5:join", 7), over);
     assert_eq!(world.presses("competition:x:join", 7), over);
 }
+
+// The result of Winter Rush waits up to an hour for Bob's read, and Spring Dig runs already.
+#[test]
+fn between_two_competitions_without_a_pause_the_commands_act_on_the_one_of_today() {
+    for (name, winter_first) in [("sign-up-back-a", true), ("sign-up-back-b", false)] {
+        let mut world = World::new(name);
+        let mut plans = [
+            (WINTER, "2023-11-15", "2023-11-15"),
+            ("Spring Dig", "2023-11-16", "2023-11-17"),
+        ];
+        if !winter_first {
+            plans.reverse();
+        }
+        for (name, first, last) in plans {
+            assert_eq!(world.plan(name, first, last), None);
+        }
+        world.go_to(november(15, 12, 0));
+        world.in_game("Bob", "!comp join");
+        world.shows.remove(&BOB);
+        world.go_to(november(16, 0, 10));
+        let line = world.in_game("Bob", "!comp");
+        assert!(
+            line.starts_with("Nobody has signed up for Spring Dig yet. It ends in 1d 23h."),
+            "{line}"
+        );
+        assert!(world.on_discord("").starts_with("## 🏆 Spring Dig\n"));
+        let line = world.in_game("Carl", "!comp join");
+        assert_eq!(line, "Carl signed up for Spring Dig. It ends in 1d 23h.");
+    }
+}
