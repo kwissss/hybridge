@@ -68,7 +68,7 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 `coleweight` (or `cw`) answers with a player's coleweight, a weight for mining, and with their global place and percentile on the leaderboard of [ninjune.dev](https://ninjune.dev). The card on Discord also shows how much of the weight comes from mining experience, powder, collections, and the rest. The service of someone else at ninjune.dev works all of this out, and Hybridge shows it as it is.
 
-A player whose SkyBlock API is hidden has no coleweight: the answer says which APIs to turn on.
+A player whose SkyBlock API is hidden has no coleweight. To show it, the player turns on Skills and Collections in the SkyBlock Menu under Settings, API Settings.
 
 For each lookup, the player's UUID goes to ninjune.dev, and the service puts that player on its public leaderboard. Hybridge sends one:
 
