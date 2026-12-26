@@ -50,7 +50,11 @@ impl Poster {
             Ok(Ok(_)) => {}
             // Each later read would fail the same way, and a set needs no list.
             Ok(Err(err)) if matches!(err.kind(), Deserializing) => {
-                telemetry::warn_failed!(err, "cannot compare the slash commands, so they are set");
+                telemetry::log_error!(
+                    warn,
+                    err,
+                    "cannot compare the slash commands, so they are set"
+                );
             }
             Ok(Err(err)) => {
                 telemetry::warn_failed!(err, "cannot read the slash commands");
