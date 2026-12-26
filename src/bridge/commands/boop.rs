@@ -10,7 +10,7 @@ pub const BOOP: Definition = Definition {
     name: "boop",
     aliases: &["bp"],
     title: "Boop",
-    description: "Boop a player on Hypixel",
+    description: "Make the bridge account boop a player",
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[PLAYER],

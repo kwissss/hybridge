@@ -89,7 +89,6 @@ impl Core {
                             .map_or(Author::Finding(number), Author::Found),
                     }),
                     text: message,
-                    outside: false,
                 };
                 let mut actions = self.relay_line(chat, line, now);
                 actions.extend(self.find_author(&name, number, chat, command, now));

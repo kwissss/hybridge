@@ -9,7 +9,7 @@ fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
         before.blocks.last(),
         Some(&Block::Text("-# Hybridge 0.1.4".into()))
     );
-    for prefix in ["a", "b", "c", "d", "e", "f"] {
+    for prefix in ["?", ".", "+", "$", "%", "&"] {
         core.handle(panel_press("text:commands.prefix", &[prefix], "b1"), now);
     }
     let overview = core.handle(panel_press("area:overview", &[], "b2"), now);
@@ -24,11 +24,11 @@ fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
     assert!(
         shown.ends_with(
             "\n-# **Recent changes**\n\
-            -# <@7> set the command prefix to `f` · <t:1700000002:R>\n\
-            -# <@7> set the command prefix to `e` · <t:1700000002:R>\n\
-            -# <@7> set the command prefix to `d` · <t:1700000002:R>\n\
-            -# <@7> set the command prefix to `c` · <t:1700000002:R>\n\
-            -# <@7> set the command prefix to `b` · <t:1700000002:R>"
+            -# <@7> set the command prefix to `&` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `%` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `$` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `+` · <t:1700000002:R>\n\
+            -# <@7> set the command prefix to `.` · <t:1700000002:R>"
         ),
         "{shown}"
     );
@@ -38,7 +38,7 @@ fn the_overview_ends_with_the_last_change_and_the_bridge_page_lists_five() {
 fn an_officers_overview_ends_with_the_version_without_the_last_change() {
     let (mut core, now) = ready_core_with(settings().with_version("0.1.4"));
     open(&mut core, now);
-    core.handle(panel_press("text:commands.prefix", &["a"], "b1"), now);
+    core.handle(panel_press("text:commands.prefix", &["?"], "b1"), now);
     let overview = core.handle(
         member_press("open:overview", &[], &[OFFICER_ROLE], false, "t2"),
         now,

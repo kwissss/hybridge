@@ -55,7 +55,10 @@ pub enum SettingKind {
     Experience,
 }
 
-const PREFIX: &str = "Write the prefix as 1 to 5 characters without spaces.";
+// A slash, @ and # have a meaning of their own in the game or on Discord. A comma ends a word of a
+// list, Pridge uses | between fields, and a backtick ends a code span even after a backslash.
+const PREFIXES: &str = "!?.-+$%&=*_~>";
+const PREFIX: &str = "Use one of these signs: ! ? . - + $ % & = * _ ~ >";
 const LEVEL: &str = "Write the level as a whole number, such as 100.";
 const LIMIT: &str = "Write the limit as a whole number, such as 10, or off.";
 const CONDITION: &str = "Write a whole number above 0, such as 30, or off.";
@@ -116,16 +119,8 @@ impl SettingKind {
                 .map(SettingValue::Ranks),
             SettingKind::Flag => text.parse().ok().map(SettingValue::Flag),
             SettingKind::Prefix => {
-                if text.is_empty() || text.len() > 5 || text.contains(char::is_whitespace) {
+                if text.len() != 1 || !PREFIXES.contains(text) {
                     return Err(PREFIX.into());
-                }
-                // Hypixel takes a word, a dot and a word in chat for a link, and blocks the line.
-                let mut end = text.chars().rev();
-                if end.next() == Some('.') && end.next().is_some_and(char::is_alphanumeric) {
-                    return Err(format!(
-                        "Hypixel blocks a command such as {text}help as a link, so the prefix \
-                         can't end in a dot after a letter or digit."
-                    ));
                 }
                 Some(SettingValue::Prefix(text.into()))
             }
@@ -171,9 +166,7 @@ impl SettingKind {
             SettingKind::Roles => "a list of Discord role IDs",
             SettingKind::Ranks => "rank names with role IDs, such as Officer=123,Member=456",
             SettingKind::Flag => "true or false",
-            SettingKind::Prefix => {
-                "1 to 5 characters without spaces that don't end in a dot after a letter or digit, such as !"
-            }
+            SettingKind::Prefix => "one of these signs: ! ? . - + $ % & = * _ ~ >",
             SettingKind::Pick(choices) => choices.words,
             SettingKind::Words | SettingKind::RankList => "a list of words",
             SettingKind::Level => "a SkyBlock level, such as 100, or 0 for none",

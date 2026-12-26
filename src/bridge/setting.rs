@@ -93,7 +93,7 @@ settings! {
         );
     Prefix command_prefix with_command_prefix: Prefix(String) -> &str = DEFAULT_PREFIX.into(),
         "commands.prefix", "command prefix", Commands,
-        short_form("Command prefix", "1 to 5 characters, no spaces", 5),
+        short_form("Command prefix", "One of ! ? . - + $ % & = * _ ~ >", 1),
         on_button("Command prefix", "Goes before a command in chat.");
     GameCommands game_commands with_game_commands: Flag(bool) = true,
         "commands.in_game", "commands in the game", Commands, None,
@@ -121,7 +121,7 @@ settings! {
         );
     SoopyPrefix soopy_prefix with_soopy_prefix: Prefix(String) -> &str = "-".into(),
         "soopy.prefix", "Soopy prefix", Commands,
-        short_form("Soopy prefix", "1 to 5 characters, no spaces", 5),
+        short_form("Soopy prefix", "One of ! ? . - + $ % & = * _ ~ >", 1),
         on_button("Soopy prefix", "goes before each one in chat.");
     FilteredWords filtered_words with_filtered_words: Words(Vec<String>) -> &[String] = Vec::new(),
         "relay.filtered_words", "filtered words", Messages,

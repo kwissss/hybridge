@@ -10,7 +10,6 @@ use super::{Action, Chat, Core, LinkEncoder, NO_RANK_COLOR, RelayLine};
 pub(super) struct AnswerPost {
     chat: Chat,
     text: String,
-    outside: bool,
     card: Option<Action>,
 }
 
@@ -61,7 +60,6 @@ impl Core {
         let post = AnswerPost {
             chat,
             text: shown,
-            outside,
             card,
         };
         self.send_queue.push_reply(chat, line, Some(post));
@@ -75,12 +73,7 @@ impl Core {
     }
 
     fn answer_post(&mut self, post: AnswerPost, now: Instant) -> Vec<Action> {
-        let AnswerPost {
-            chat,
-            text,
-            outside,
-            card,
-        } = post;
+        let AnswerPost { chat, text, card } = post;
         let mut actions = Vec::new();
         if let Some(channel) = self.bridge_channel(chat) {
             let account = self
@@ -105,7 +98,6 @@ impl Core {
                     lookup,
                 }),
                 text,
-                outside,
             };
             actions.extend(self.post_line(channel, line, None, now));
         }
