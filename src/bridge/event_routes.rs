@@ -8,7 +8,8 @@ use super::panel::CONFIG;
 use super::stops;
 use super::unhandled::watchdog_broadcast;
 use super::{
-    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, OFFLINE, Response, commands,
+    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, OFFLINE, Rejection, Response,
+    commands,
 };
 
 impl Core {
@@ -31,7 +32,12 @@ impl Core {
                 if let Some(ChatLine::Rejected(rejection)) = line.chat
                     && rejection.for_speed()
                 {
-                    return self.refused_for_speed(rejection, now);
+                    return self.refused_for_speed(rejection, line, now);
+                }
+                if line.chat == Some(ChatLine::Rejected(Rejection::Repeat))
+                    && let Some(actions) = self.in_flight_repeated(now)
+                {
+                    return actions;
                 }
                 if let Some(actions) = self.in_flight_line(&line, now) {
                     return actions;
@@ -39,7 +45,14 @@ impl Core {
                 if line.chat.is_none() {
                     return self.unhandled.came(line, now).into_iter().collect();
                 }
-                self.chat_line(line, None, now)
+                let mut actions = Vec::new();
+                if matches!(line.chat, Some(ChatLine::Rejected(_)))
+                    && !self.send_queue.chat_line_in_flight()
+                {
+                    actions.extend(self.unhandled.came(line.clone(), now));
+                }
+                actions.extend(self.chat_line(line, None, now));
+                actions
             }
             Event::SlashCommand(command) if command.name == CONFIG => {
                 self.config_command(command, now)

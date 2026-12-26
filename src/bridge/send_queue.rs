@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
+use super::chat_line::ClassifiedLine;
 use super::game_answers::AnswerPost;
 use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
@@ -291,10 +292,7 @@ impl SendQueue {
         if self
             .last_send
             .is_some_and(|last| now.duration_since(last) < SEND_INTERVAL)
-            || self
-                .in_flight
-                .as_ref()
-                .is_some_and(|sent| sent.answer_due.is_some())
+            || self.chat_line_in_flight()
         {
             return None;
         }
@@ -317,14 +315,24 @@ impl SendQueue {
         Some(sent)
     }
 
+    fn line_in_flight(&self) -> bool {
+        self.in_flight.is_some()
+    }
+
+    pub(super) fn chat_line_in_flight(&self) -> bool {
+        (self.in_flight.as_ref()).is_some_and(|sent| sent.answer_due.is_some())
+    }
+
     fn set_text_in_flight(&mut self, text: GameLine) {
         if let Some(sent) = &mut self.in_flight {
             sent.line.text = text;
         }
     }
 
-    fn sent_after(&self, at: Instant) -> bool {
-        self.last_send.is_some_and(|last| last > at)
+    // Hypixel answers in order, so a guild command that went out longer than the answer wait ago
+    // got its answer, read or not, once a later line went out.
+    pub(super) fn may_get_answer(&self, sent: Instant, now: Instant) -> bool {
+        now < sent + ANSWER_WAIT || self.last_send.is_none_or(|last| last <= sent)
     }
 
     // The line in flight goes again first, once, and a second refusal fails it.
@@ -494,13 +502,20 @@ impl SendQueue {
 
 impl Core {
     // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
-    // its answer, or else to the last line. A command that went out longer than the answer wait
-    // ago got its answer, read or not, so a refusal after a later line is not its.
-    pub(super) fn refused_for_speed(&mut self, rejection: Rejection, now: Instant) -> Vec<Action> {
+    // its answer, or else to the last line.
+    pub(super) fn refused_for_speed(
+        &mut self,
+        rejection: Rejection,
+        line: ClassifiedLine,
+        now: Instant,
+    ) -> Vec<Action> {
         let command = (self.runner.went_out())
-            .find(|&(_, sent)| now < sent + ANSWER_WAIT || !self.send_queue.sent_after(sent))
+            .find(|&(_, sent)| self.send_queue.may_get_answer(sent, now))
             .map(|(command, _)| command);
         let Some(command) = command else {
+            if !self.send_queue.line_in_flight() {
+                return self.unhandled.came(line, now).into_iter().collect();
+            }
             let error = self.mark_reaction(Mark::Error);
             let mut actions = self.send_queue.line_refused_for_speed(error, now);
             actions.extend(self.answer_posts(now));

@@ -120,6 +120,7 @@ mod rank_holds;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
+mod refused_commands;
 mod rejections;
 mod repeated_text;
 mod requester;
