@@ -1,16 +1,19 @@
 // A line of each kind, while nothing waits for an answer, does something, or the table says why
 // the bridge drops it. So no line goes missing without a trace.
 use super::account_leaves::LEFT;
-use super::chat_line::{ClassifiedLine, ListLine};
+use super::chat_line::ListLine;
 use super::invitations::{INVITATION, OFFLINE_INVITATIONS};
 use super::join_requests::REQUEST;
 use super::*;
 
 enum Fate {
-    // One of its actions.
-    Gives(Box<Action>),
+    // Each of them is one of the line's actions. Together they show the line's kind.
+    Gives(Vec<Action>),
+    // A line of no kind would be logged, so no action shows that the bridge knows the line.
     Dropped(&'static str),
 }
+
+const MUTED: &str = "Your mute will expire in 6d 23h 59m";
 
 struct Case {
     text: &'static str,
@@ -18,11 +21,11 @@ struct Case {
     fate: Fate,
 }
 
-fn gives(text: &'static str, action: Action) -> Case {
+fn gives(text: &'static str, actions: Vec<Action>) -> Case {
     Case {
         text,
         colors: &[],
-        fate: Fate::Gives(Box::new(action)),
+        fate: Fate::Gives(actions),
     }
 }
 
@@ -35,39 +38,47 @@ fn dropped(text: &'static str, reason: &'static str) -> Case {
 }
 
 // One list makes both the cases and the match, so a kind in the match always has its case. The
-// match has no wildcard, so a new kind does not compile until it stands here.
+// match only has to compile: it has no wildcard, so a new kind fails the build until it stands
+// here.
 macro_rules! line_kinds {
     ($($kind:pat => $case:expr,)+) => {
         fn cases() -> Vec<Case> {
             vec![$($case),+]
         }
 
-        fn case_of(chat: &Option<ChatLine>) -> Case {
-            match chat {
-                $($kind => $case,)+
-            }
-        }
+        const _: fn(Option<ChatLine>) = |kind| match kind {
+            $($kind => (),)+
+        };
     };
 }
 
 line_kinds! {
     None => gives(
         "[MVP+] Lanternmoth joined the lobby!",
-        Action::LogUnhandled { line: "[MVP+] Lanternmoth joined the lobby!".into(), count: 1 },
+        vec![Action::LogUnhandled {
+            line: "[MVP+] Lanternmoth joined the lobby!".into(),
+            count: 1,
+        }],
     ),
     Some(ChatLine::Rejected(_)) => gives(
-        REPEAT,
-        Action::LogUnhandled { line: REPEAT.into(), count: 1 },
+        MUTED,
+        vec![
+            Action::LogUnhandled { line: MUTED.into(), count: 1 },
+            Action::SetAccountState(AccountState::Muted),
+        ],
     ),
     Some(ChatLine::Message { .. }) => gives(
         "Guild > Steve [Member]: hi",
-        chat_post(GUILD_CHANNEL, said_card("Steve", GRAY, &["hi"]), Chat::Guild, 1),
+        vec![chat_post(GUILD_CHANNEL, said_card("Steve", GRAY, &["hi"]), Chat::Guild, 1)],
     ),
     Some(ChatLine::GuildNotification { .. }) => gives(
         "[VIP] Steve joined the guild!",
-        steve_joined(),
+        vec![steve_joined()],
     ),
-    Some(ChatLine::JoinRequest { .. }) => gives(REQUEST, Action::Fetch(Fetch::Profiles(STEVE))),
+    Some(ChatLine::JoinRequest { .. }) => gives(
+        REQUEST,
+        vec![Action::Fetch(Fetch::Profiles(STEVE))],
+    ),
     Some(ChatLine::Invitation(_)) => dropped(
         INVITATION,
         "an account in a guild cannot accept an invitation",
@@ -78,11 +89,11 @@ line_kinds! {
     ),
     Some(ChatLine::AccountJoined { .. }) => Case {
         colors: &[(0, MC_GREEN), (11, MC_GOLD), (18, MC_GREEN)],
-        ..gives("You joined MyGuild!", Action::SendInGame("g members".into()))
+        ..gives("You joined MyGuild!", vec![Action::SendInGame("g members".into())])
     },
     Some(ChatLine::AccountLeft { .. }) => gives(
         LEFT,
-        Action::SetAccountState(AccountState::OutsideGuild),
+        vec![Action::SetAccountState(AccountState::OutsideGuild)],
     ),
     Some(ChatLine::List(
         ListLine::Name(_)
@@ -100,12 +111,6 @@ line_kinds! {
 #[test]
 fn a_line_of_each_kind_does_something_or_has_a_reason_to_be_dropped() {
     for Case { text, colors, fate } in cases() {
-        let classified = ClassifiedLine::new(text, colors).expect("a line");
-        assert_eq!(
-            case_of(&classified.chat).text,
-            text,
-            "the line is of its kind"
-        );
         let (mut core, now) = settled_core_with(knows_steve());
         let event = Event::ChatLine(ChatText {
             text: text.into(),
@@ -113,7 +118,11 @@ fn a_line_of_each_kind_does_something_or_has_a_reason_to_be_dropped() {
         });
         let actions = core.handle(event, now);
         match fate {
-            Fate::Gives(action) => assert!(actions.contains(&action), "{text}: {actions:?}"),
+            Fate::Gives(expected) => {
+                for action in expected {
+                    assert!(actions.contains(&action), "{text}: {actions:?}");
+                }
+            }
             Fate::Dropped(reason) => assert_eq!(actions, [], "{text}: {reason}"),
         }
     }

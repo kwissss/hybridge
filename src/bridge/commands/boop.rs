@@ -43,7 +43,7 @@ fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
             Err("That is not a valid player name.".into())
         }
         Some(_) if !core.connections.minecraft() => Err(NOT_CONNECTED.into()),
-        Some(_) if core.runner.went_lately(KIND, GAP, now) => Err(TOO_SOON.into()),
+        Some(_) if core.runner.waits_or_went_out_within(KIND, GAP, now) => Err(TOO_SOON.into()),
         Some(player) => Ok(player),
     };
     let requester = invocation.requester;
@@ -73,7 +73,7 @@ impl GuildCommand for Boop {
     }
 
     // A boop is the same private message each time.
-    fn repeated(&self) -> Option<&'static str> {
+    fn repeat_refusal(&self) -> Option<&'static str> {
         Some("Hypixel refuses two boops in a row. Try again in a few minutes.")
     }
 
