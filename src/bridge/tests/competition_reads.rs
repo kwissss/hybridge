@@ -160,7 +160,9 @@ fn after_an_hour_without_a_good_read_the_last_one_counts_and_the_result_says_so(
         let card = world.posts.last().unwrap();
         assert_eq!(
             card.sections.last().unwrap(),
-            &format!("-# 2023-11-16 to 2023-11-18 UTC. Together they gained 4.\n-# {NOTE}")
+            &format!(
+                "-# 2023-11-16 to 2023-11-18 UTC. 2 members took part and gained 4 together.\n-# {NOTE}"
+            )
         );
     }
 }

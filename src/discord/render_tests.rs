@@ -204,10 +204,27 @@ fn a_list_near_the_text_limit_stays_within_it() {
     check_card("long_member_list", &render_samples::long_member_list());
 }
 
-// The rows of a long result go out in several texts, and no row is cut or lost.
 #[test]
-fn the_result_of_a_full_guild_keeps_each_row_whole() {
+fn a_result_shows_the_podium_the_next_places_and_the_button_for_the_rest() {
     let card = render_samples::full_competition_result();
+    check_card("full_competition_result", &card);
+}
+
+#[test]
+fn the_full_standings_show_a_page_with_the_paging_buttons() {
+    check_card(
+        "full_standings_page",
+        &render_samples::full_standings_page(),
+    );
+}
+
+// The rows of a long section go out in several texts, and no row is cut or lost.
+#[test]
+fn a_long_section_keeps_each_row_whole() {
+    let rows: Vec<String> = (1..=125)
+        .map(|n| format!("#{n} TestPlayer{n} · 12.5"))
+        .collect();
+    let card = Card::new(0, None, vec![rows.join("\n")], Vec::new());
     let drawn = drawn(&card);
     check_limits(&drawn);
     let [Component::Container(container)] = &drawn[..] else {

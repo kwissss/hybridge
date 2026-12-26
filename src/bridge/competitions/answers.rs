@@ -10,10 +10,10 @@ use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Press, Requester};
 
 use super::cards::{heading, signed_up};
+use super::standings::full_button;
 use super::{Competition, Stage};
 
 const TITLE: &str = "Competition";
-const SHOWN: usize = 10;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::bridge) enum SignUp {
@@ -32,7 +32,7 @@ impl SignUp {
 }
 
 // Neither an answer nor a refusal holds formatting, so the card shows each name as it is.
-fn told(answer: Result<String, String>) -> CommandAnswer {
+pub(super) fn told(answer: Result<String, String>) -> CommandAnswer {
     let card = |text: &String| OutsideText::from(text).to_string();
     match answer {
         Ok(text) => {
@@ -203,12 +203,14 @@ impl Core {
             1 => format!("The first in {name} is {}. {ends}", first[0]),
             _ => format!("The first in {name} are {}. {ends}", and_list(&first)),
         };
+        let mut buttons = Vec::new();
         let rows = if board.is_empty() {
             signed_up(0)
         } else if first.is_empty() {
             "Nobody who signed up has gained coleweight yet.".into()
         } else {
-            self.standing_rows(&board, SHOWN)
+            buttons = full_button(&board, competition);
+            self.standing_rows(&board)
         };
         let end = unix(end);
         let mut sections = vec![
@@ -218,7 +220,7 @@ impl Core {
         if let Some(at) = self.coleweight_gains.counted() {
             sections.push(format!("-# The last daily read was <t:{}:R>.", unix(at)));
         }
-        CommandAnswer::new(line, Card::new(GREEN, None, sections, Vec::new()))
+        CommandAnswer::new(line, Card::new(GREEN, None, sections, buttons))
     }
 }
 

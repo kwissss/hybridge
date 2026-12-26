@@ -124,9 +124,8 @@ fn help_names_the_switch_that_is_off() {
     );
 }
 
-// Discord shows a long list in one card.
-#[test]
-fn the_card_of_a_big_guild_shows_the_first_ten() {
+// A guild of 13 whose members have 1 to 13 coleweight, from player_01 to player_13.
+pub(super) fn guild_of_13(also: impl FnOnce(&[PlayerUuid], &mut Kept)) -> (Core, Instant) {
     let players: Vec<(PlayerUuid, String)> = (1..=13)
         .map(|index| {
             (
@@ -138,7 +137,7 @@ fn the_card_of_a_big_guild_shows_the_first_ten() {
     let rows: Vec<(PlayerUuid, &str, u64)> = (players.iter())
         .map(|(uuid, name)| (*uuid, name.as_str(), super::purge::LONG_AGO))
         .collect();
-    let kept = Kept {
+    let mut kept = Kept {
         coleweight: ColeweightHistory {
             last_round: Some(wall(0)),
             profiles: (players.iter())
@@ -154,6 +153,8 @@ fn the_card_of_a_big_guild_shows_the_first_ten() {
         },
         ..seen_members(&rows)
     };
+    let uuids: Vec<PlayerUuid> = players.iter().map(|(uuid, _)| *uuid).collect();
+    also(&uuids, &mut kept);
     let names: String = players
         .iter()
         .map(|(_, name)| format!("{name} ●  "))
@@ -164,8 +165,15 @@ fn the_card_of_a_big_guild_shows_the_first_ten() {
         line("                             -- Member --"),
         super::members_page::listed(&names, &[false; 13]),
     ]);
-    let (mut core, now, _) =
+    let (core, now, _) =
         super::auto_rank_runs::logged_in_with((leaderboards_on(), kept), &GUILD_MASTER, list);
+    (core, now)
+}
+
+// Discord shows a long list in one card.
+#[test]
+fn the_card_of_a_big_guild_shows_the_first_ten() {
+    let (mut core, now) = guild_of_13(|_, _| {});
     let card = on_discord(&mut core, "", now);
     assert!(
         card.starts_with("**Coleweight top**\n#1 player\\_13 · 13\n"),

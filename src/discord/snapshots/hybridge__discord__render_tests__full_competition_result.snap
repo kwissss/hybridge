@@ -1,0 +1,61 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 5763719,
+    "components": [
+      {
+        "type": 9,
+        "components": [
+          {
+            "type": 10,
+            "content": "## 🏆 Winter Rush\n**Player001** won with 200 coleweight.\n🥇 **Player001** · 200\n🥈 **Player002** · 199\n🥉 **Player003** · 198"
+          }
+        ],
+        "accessory": {
+          "type": 11,
+          "media": {
+            "url": "attachment://head.png"
+          }
+        }
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# #4 Player004 · 197\n-# #5 Player005 · 196\n-# #6 Player006 · 195\n-# #7 Player007 · 194\n-# #8 Player008 · 193\n-# #9 Player009 · 192\n-# #10 Player010 · 191"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# 2023-11-11 to 2023-11-12 UTC. 125 members took part and gained 17,250 together."
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "standings:1",
+            "label": "Full standings",
+            "style": 2
+          }
+        ]
+      }
+    ]
+  }
+]

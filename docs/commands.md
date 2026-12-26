@@ -101,7 +101,9 @@ An admin plans a competition on the Competitions page of `/config`, with a name,
 
 `competition join` (or `comp join`) signs you up, and `competition leave` signs you off. They act on the running competition, or else on the next one, and the buttons on a card act on the competition of that card. You can sign up until the end, and your gain counts from the start. The buttons and the command on Discord need a linked account.
 
-`competition` shows the standings, and between competitions the next one or the last result. The standings follow the daily read of the members, so they don't move during the day. The result comes within an hour after the last day. When Hybridge can't read a member then, their last good read counts, and the result says so.
+`competition` shows the standings, and between competitions the next one or the last result. The card shows the first 10, and its "Full standings" button opens the whole list for you alone, at your own place. The standings follow the daily read of the members, so they don't move during the day.
+
+The result comes within an hour after the last day. When Hybridge can't read a member then, their last good read counts, and the result says so.
 
 Hybridge can't tell collections that somebody saved up before the start, such as those of minions, from mining. They count as a gain when the player collects them.
 

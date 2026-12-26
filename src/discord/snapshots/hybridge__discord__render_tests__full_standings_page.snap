@@ -1,0 +1,56 @@
+---
+source: src/discord/render_tests.rs
+expression: components
+---
+[
+  {
+    "type": 17,
+    "accent_color": 5763719,
+    "components": [
+      {
+        "type": 10,
+        "content": "## 🏆 Winter Rush\nYou are **#34** with 167 coleweight."
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "#21 Player021 · 180\n#22 Player022 · 179\n#23 Player023 · 178\n#24 Player024 · 177\n#25 Player025 · 176\n#26 Player026 · 175\n#27 Player027 · 174\n#28 Player028 · 173\n#29 Player029 · 172\n#30 Player030 · 171\n#31 Player031 · 170\n#32 Player032 · 169\n#33 Player033 · 168\n**#34 Player034 · 167**\n#35 Player035 · 166\n#36 Player036 · 165\n#37 Player037 · 164\n#38 Player038 · 163\n#39 Player039 · 162\n#40 Player040 · 161"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 10,
+        "content": "-# Page 2 of 7"
+      },
+      {
+        "type": 14,
+        "divider": true,
+        "spacing": 1
+      },
+      {
+        "type": 1,
+        "components": [
+          {
+            "type": 2,
+            "custom_id": "standings:1:500:prev",
+            "label": "Previous",
+            "style": 2
+          },
+          {
+            "type": 2,
+            "custom_id": "standings:1:500:next",
+            "label": "Next",
+            "style": 2
+          }
+        ]
+      }
+    ]
+  }
+]

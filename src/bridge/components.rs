@@ -160,7 +160,7 @@ const LIST_TEXT: usize = 3000;
 
 // Short enough to read on a phone, and within a select menu, so a page can offer its rows in one
 // menu.
-const PAGE_ROWS: usize = 20;
+pub(super) const PAGE_ROWS: usize = 20;
 const _: () = assert!(PAGE_ROWS <= MENU_OPTIONS);
 
 // A list over pages of at most PAGE_ROWS rows and LIST_TEXT of text.
@@ -201,7 +201,7 @@ impl Paging {
         self.page + 1
     }
 
-    fn pages(&self) -> usize {
+    pub(super) fn pages(&self) -> usize {
         self.bounds.len() - 1
     }
 

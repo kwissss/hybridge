@@ -64,8 +64,8 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
     assert_eq!(
         results(&world),
         ["## 🏆 Winter Rush\n**Carl** won with 1,200 coleweight.\n\
-          🥇 Carl · 1,200\n🥈 Alex · 20.25\n🥉 Bob · 5.5\n\
-          -# 2023-11-16 to 2023-11-18 UTC. Together they gained 1,225.75."]
+          🥇 **Carl** · 1,200\n🥈 **Alex** · 20.25\n🥉 **Bob** · 5.5\n\
+          -# 2023-11-16 to 2023-11-18 UTC. 3 members took part and gained 1,225.75 together."]
     );
     assert_eq!(
         world.lines,
@@ -251,48 +251,6 @@ fn comp_shows_the_next_competition_and_without_any_that_there_is_none() {
          **Nobody has signed up yet.**\n-# You need a linked Minecraft account. Run /link first, \
          or type `!comp join` in guild chat."
     );
-}
-
-#[test]
-fn a_shared_place_shows_on_each_row_and_a_long_list_ends_in_a_count() {
-    let mut world = signed_up("standings-shared", &["Alex", "Bob", "Carl"]);
-    world.go_to(november(16, 0, 5));
-    world.weigh(&[(ALEX, 105.0), (BOB, 105.0), (CARL, 101.0)]);
-    world.go_to(november(19, 0, 5));
-    let result = results(&world).pop().unwrap();
-    assert!(
-        result.contains(
-            "**Alex and Bob** won with 5 coleweight.\n🥇 Alex · 5\n🥇 Bob · 5\n🥉 Carl · 1\n"
-        ),
-        "{result}"
-    );
-    // The members of a full guild gain, and each name takes room.
-    let players: Vec<PlayerUuid> = (0..125)
-        .map(|index| player_uuid(&format!("{index:032x}")))
-        .collect();
-    let ended = Competition {
-        standings: (players.iter().map(|uuid| (*uuid, 1_234.56))).collect(),
-        ..world.stored().remove(0)
-    };
-    let (mut core, now) = settled_core_with((
-        super::coleweight_rounds::leaderboards_on(),
-        Kept {
-            competitions: vec![ended],
-            ..Kept::default()
-        },
-    ));
-    let slash = super::interaction_answers::slash_with(OTHER_CHANNEL, "competition", &[""]);
-    let actions = core.handle(slash, now);
-    let Some(Action::Respond {
-        response: Response::Card(card),
-        ..
-    }) = actions.first()
-    else {
-        panic!("{actions:?}");
-    };
-    let text = card.sections.concat();
-    assert!(text.chars().count() <= 4_000);
-    assert!(text.contains("more."), "{text}");
 }
 
 #[test]

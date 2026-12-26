@@ -1,11 +1,14 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
 use super::auto_ranks::DAY;
 use super::{Action, Card, Core, MessageRef, Part, PlayerUuid, PostTag};
+use full_standings::Reading;
 
 pub(super) mod answers;
 pub(super) mod cards;
+pub(super) mod full_standings;
 pub(super) mod page;
 mod planning;
 mod standings;
@@ -102,6 +105,8 @@ pub(super) struct Competitions {
     queued: HashSet<u64>,
     // What each card with buttons shows.
     shown: HashMap<u64, Card>,
+    // What the private cards with full standings show, by the ID of each card.
+    reading: HashMap<NonZeroU64, Reading>,
 }
 
 impl Competitions {
@@ -112,6 +117,7 @@ impl Competitions {
             refused: HashSet::new(),
             queued: HashSet::new(),
             shown: HashMap::new(),
+            reading: HashMap::new(),
         }
     }
 

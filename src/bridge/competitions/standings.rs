@@ -8,9 +8,10 @@ use crate::bridge::coleweight_gains::Ranked;
 use crate::bridge::coleweight_rounds::TRY_AGAIN;
 use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::member_list::Membership;
-use crate::bridge::{Action, Card, Core, PlayerUuid};
+use crate::bridge::{Action, Button, Card, Core, PlayerUuid};
 
 use super::cards::{OVER, closed, heading};
+use super::full_standings::full_standings;
 use super::planning::days;
 use super::{Competition, HOUR, Stage};
 
@@ -18,11 +19,28 @@ use super::{Competition, HOUR, Stage};
 // after a failed round at midnight comes earlier than this, and the second one does not.
 const START_READ: Duration = TRY_AGAIN.saturating_mul(2);
 const FIRST_IN_GAME: usize = 3;
-// Discord takes 4000 characters of text in a message. The rest holds the other sections.
-const ROWS_LENGTH: usize = 3_600;
+const PODIUM: usize = 3;
+// The rows on a card that everyone sees. The full standings open on a private one.
+const SHOWN: usize = 10;
 
 fn with_gain(board: &[Ranked]) -> impl Iterator<Item = &Ranked> {
     board.iter().filter(|row| row.weight > 0.0)
+}
+
+pub(super) fn full_button(board: &[Ranked], competition: &Competition) -> Vec<Button> {
+    let more = board.len() > SHOWN;
+    more.then(|| full_standings(competition.id))
+        .into_iter()
+        .collect()
+}
+
+fn place(row: &Ranked) -> String {
+    match row.place {
+        1 if row.weight > 0.0 => "🥇".into(),
+        2 if row.weight > 0.0 => "🥈".into(),
+        3 if row.weight > 0.0 => "🥉".into(),
+        place => format!("#{place}"),
+    }
 }
 
 impl Core {
@@ -119,25 +137,17 @@ impl Core {
         actions
     }
 
-    // One row for each member, and a count of those that did not fit.
-    pub(super) fn standing_rows(&self, board: &[Ranked], most: usize) -> String {
-        let mut text = String::new();
-        for (index, row) in board.iter().enumerate() {
-            let place = match row.place {
-                1 if row.weight > 0.0 => "🥇".into(),
-                2 if row.weight > 0.0 => "🥈".into(),
-                3 if row.weight > 0.0 => "🥉".into(),
-                place => format!("#{place}"),
-            };
-            let name = self.shown_name(&row.uuid);
-            let line = format!("{place} {name} · {}\n", decimals(row.weight));
-            if index == most || text.chars().count() + line.chars().count() > ROWS_LENGTH {
-                text.push_str(&format!("and {} more.", board.len() - index));
-                break;
-            }
-            text.push_str(&line);
-        }
-        text.trim_end().into()
+    pub(super) fn standing_row(&self, row: &Ranked) -> String {
+        let name = self.shown_name(&row.uuid);
+        format!("{} {name} · {}", place(row), decimals(row.weight))
+    }
+
+    // The first rows, and a count of the others.
+    pub(super) fn standing_rows(&self, board: &[Ranked]) -> String {
+        let rows = board.iter().take(SHOWN).map(|row| self.standing_row(row));
+        let more = board.len().saturating_sub(SHOWN);
+        let more = (more > 0).then(|| format!("and {more} more."));
+        rows.chain(more).collect::<Vec<_>>().join("\n")
     }
 
     // The first ones as a line names them, such as "Alex with 20.25 and Bob with 5.5".
@@ -167,34 +177,52 @@ impl Core {
 
     pub(super) fn result_card(&self, competition: &Competition) -> Card {
         let board = self.standings(competition);
-        let winners: Vec<String> = with_gain(&board)
+        let first: Vec<PlayerUuid> = with_gain(&board)
             .take_while(|row| row.place == 1)
-            .map(|row| self.shown_name(&row.uuid).to_string())
+            .map(|row| row.uuid)
             .collect();
         let heading = heading(competition);
         let days = format!("{}.", days(competition.first, competition.last));
         let note = unread_note(competition).map(|note| format!("\n-# {note}"));
         let note = note.unwrap_or_default();
-        let sections = match winners.len() {
-            0 => vec![
+        if first.is_empty() {
+            let sections = vec![
                 format!("{heading}\n{}", no_gain(competition)),
                 format!("-# {days}{note}"),
-            ],
-            count => {
-                let gain = decimals(board[0].weight);
-                let winners = match count {
-                    1..=FIRST_IN_GAME => format!("**{}**", and_list(&winners)),
-                    count => format!("**{count} members**"),
-                };
-                let total = decimals(board.iter().map(|row| row.weight).sum());
-                vec![
-                    format!("{heading}\n{winners} won with {gain} coleweight."),
-                    self.standing_rows(&board, board.len()),
-                    format!("-# {days} Together they gained {total}.{note}"),
-                ]
+            ];
+            return Card::new(GREEN, None, sections, Vec::new());
+        }
+        let winners = match first.len() {
+            1..=FIRST_IN_GAME => {
+                let names = first.iter().map(|uuid| self.shown_name(uuid).to_string());
+                format!("**{}**", and_list(&names.collect::<Vec<_>>()))
             }
+            count => format!("**{count} members**"),
         };
-        Card::new(GREEN, None, sections, Vec::new())
+        let gain = decimals(board[0].weight);
+        let mut top = format!("{heading}\n{winners} won with {gain} coleweight.");
+        for row in board.iter().take(PODIUM) {
+            let (name, gain) = (self.shown_name(&row.uuid), decimals(row.weight));
+            top.push_str(&format!("\n{} **{name}** · {gain}", place(row)));
+        }
+        let next: Vec<String> = (board.iter().take(SHOWN).skip(PODIUM))
+            .map(|row| format!("-# {}", self.standing_row(row)))
+            .collect();
+        let mut sections = vec![top];
+        if !next.is_empty() {
+            sections.push(next.join("\n"));
+        }
+        let members = plural(board.len() as u64, "member");
+        let total = decimals(board.iter().map(|row| row.weight).sum());
+        let together = if board.len() == 1 { "" } else { " together" };
+        sections.push(format!(
+            "-# {days} {members} took part and gained {total}{together}.{note}"
+        ));
+        let winner = match first[..] {
+            [winner] => Some(winner),
+            _ => None,
+        };
+        Card::in_depth(GREEN, winner, sections, full_button(&board, competition))
     }
 }
 
