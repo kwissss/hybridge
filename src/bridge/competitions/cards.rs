@@ -3,11 +3,13 @@ use std::time::SystemTime;
 use crate::bridge::calendar;
 use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::full_standings::{Board, full_button};
 use crate::bridge::game_answers::AfterLine;
 use crate::bridge::posts::Owner;
 use crate::bridge::{Action, Button, Card, Chat, Core, MessageRef, Post};
 
 use super::answers::SignUp;
+use super::standings::PODIUM;
 use super::{Competition, HOUR, Stage};
 
 const BUTTON: &str = "competition:";
@@ -97,12 +99,23 @@ impl Core {
             Some(join) => format!("Run /link first, or type `{join}` in guild chat."),
             None => "Run /link first.".into(),
         };
-        let sections = vec![
+        let mut sections = vec![
             format!("{heading}\nWho gains the most coleweight?\n{days}"),
             format!("**{}**", signed_up(competition.sign_ups.len())),
-            format!("-# You need a linked Minecraft account. {hint}"),
         ];
-        Card::new(GREEN, None, sections, buttons(competition.id))
+        let mut buttons = buttons(competition.id);
+        if competition.stage == Stage::Running {
+            let board = self.standings(competition);
+            let podium = self.podium(&board);
+            if !podium.is_empty() {
+                let rows: Vec<String> = podium.into_iter().chain(self.daily_read()).collect();
+                let left_out = board.len().saturating_sub(PODIUM);
+                sections.push(rows.join("\n"));
+                buttons.extend(full_button(Board::Competition(competition.id), left_out));
+            }
+        }
+        sections.push(format!("-# You need a linked Minecraft account. {hint}"));
+        Card::new(GREEN, None, sections, buttons)
     }
 
     fn stage_line(&self, competition: &Competition) -> String {
@@ -184,10 +197,12 @@ impl Core {
     }
 
     // Each card with buttons shows the state of its competition. A card is edited once after a
-    // start too, because a stop can lose an edit.
-    pub(super) fn edit_competition_cards(&mut self) -> Vec<Action> {
+    // start too, because a stop can lose an edit. The gains of a round go out in one edit after
+    // it, and those of the last one with the result.
+    pub(super) fn edit_competition_cards(&mut self, wall: SystemTime) -> Vec<Action> {
         let competitions = &self.competitions;
         let changed: Vec<(u64, MessageRef, Card)> = (competitions.all.iter())
+            .filter(|competition| competition.open(wall))
             .filter(|Competition { id, .. }| !competitions.posting.contains_key(id))
             .filter_map(|competition| {
                 let message = competition.card?;

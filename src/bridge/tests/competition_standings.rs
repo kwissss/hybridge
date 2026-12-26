@@ -266,3 +266,45 @@ fn a_hidden_api_shows_no_gain() {
             .contains("🥇 **Alex** · 1\n#2 **Bob** · 0\n")
     );
 }
+
+// The card in the guild channel follows the race, with one edit after each daily read.
+#[test]
+fn the_card_of_a_running_competition_shows_the_first_three() {
+    let mut world = signed_up("standings-live-card", &["Steve", "Alex", "Bob", "Carl"]);
+    world.go_to(november(16, 0, 10));
+    let started = world.posts.last().unwrap();
+    assert_eq!(started.sections.len(), 3);
+    world.forget();
+    world.weigh(&[(ALEX, 102.0), (BOB, 105.5), (CARL, 101.0), (STEVE, 100.5)]);
+    world.go_to(november(17, 0, 10));
+    let [(_, card, true)] = &world.edits[..] else {
+        panic!("{:?}", world.edits);
+    };
+    assert_eq!(card.sections[1], "**4 members have signed up.**");
+    assert_eq!(
+        card.sections[2],
+        "🥇 **Bob** · 5.5\n🥈 **Alex** · 2\n🥉 **Carl** · 1\n\
+         -# The last daily read was <t:1700179200:R>."
+    );
+    let labels: Vec<&str> = card.buttons.iter().map(|button| button.label).collect();
+    assert_eq!(labels, ["Join", "Leave", "Full standings"]);
+    world.forget();
+    world.in_game("Steve", "!comp leave");
+    // Three members are all on the card.
+    let [(_, card, true)] = &world.edits[..] else {
+        panic!("{:?}", world.edits);
+    };
+    assert_eq!(card.buttons.len(), 2);
+    world.go_to(november(18, 23, 59));
+    world.forget();
+    // The last reads show with the result, and not on this card.
+    world.shows.insert(BOB, Shows::Nothing);
+    world.weigh(&[(ALEX, 190.0)]);
+    world.go_to(november(19, 0, 59));
+    assert_eq!(world.edits, []);
+    world.go_to(november(19, 1, 0));
+    let [(_, closed, false)] = &world.edits[..] else {
+        panic!("{:?}", world.edits);
+    };
+    assert_eq!(closed.buttons.len(), 2);
+}

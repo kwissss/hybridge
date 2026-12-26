@@ -19,7 +19,7 @@ use super::{Competition, HOUR, Stage};
 // after a failed round at midnight comes earlier than this, and the second one does not.
 const START_READ: Duration = TRY_AGAIN.saturating_mul(2);
 const FIRST_IN_GAME: usize = 3;
-const PODIUM: usize = 3;
+pub(super) const PODIUM: usize = 3;
 // The rows on a card that everyone sees. The full standings open on a private one.
 pub(super) const SHOWN: usize = 10;
 
@@ -135,6 +135,12 @@ impl Core {
         format!("{} **{name}** · {}", place(row), decimals(row.weight))
     }
 
+    // The rows of the first members, of those with a gain.
+    pub(super) fn podium(&self, board: &[Ranked]) -> Vec<String> {
+        let first = with_gain(board).take(PODIUM);
+        first.map(|row| self.standing_row(row)).collect()
+    }
+
     // The first rows, and a count of the others.
     pub(super) fn standing_rows(&self, board: &[Ranked]) -> String {
         let rows = board.iter().take(SHOWN).map(|row| self.standing_row(row));
@@ -193,15 +199,12 @@ impl Core {
             count => format!("**{count} members**"),
         };
         let gain = decimals(board[0].weight);
-        let mut top = format!("{heading}\n{winners} won with {gain} coleweight.");
-        let podium = with_gain(&board).take(PODIUM).count();
-        for row in &board[..podium] {
-            top.push_str(&format!("\n{}", self.standing_row(row)));
-        }
-        let next: Vec<String> = (board.iter().take(SHOWN).skip(podium))
+        let podium = self.podium(&board);
+        let next: Vec<String> = (board.iter().take(SHOWN).skip(podium.len()))
             .map(|row| format!("-# {}", self.standing_row(row)))
             .collect();
-        let mut sections = vec![top];
+        let won = format!("{heading}\n{winners} won with {gain} coleweight.");
+        let mut sections = vec![format!("{won}\n{}", podium.join("\n"))];
         if !next.is_empty() {
             sections.push(next.join("\n"));
         }

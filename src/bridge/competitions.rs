@@ -183,7 +183,7 @@ impl Core {
         actions.extend(self.start_competitions(wall));
         actions.extend(self.end_competitions(wall));
         actions.extend(self.post_competitions(wall));
-        actions.extend(self.edit_competition_cards());
+        actions.extend(self.edit_competition_cards(wall));
         actions.extend(self.say_competitions(wall));
         actions
     }
