@@ -29,6 +29,7 @@ pub(super) enum Owner {
     BanCard(PlayerUuid),
     Offer,
     GroupedNotices,
+    RankGrace,
     Chat(LinePost),
     BlankMark(BlankMarkPost),
 }
@@ -108,6 +109,10 @@ impl Core {
             (Waiting::Owner(Owner::Offer), message) => self.offer_dm_sent(tag, message, now),
             (Waiting::Owner(Owner::GroupedNotices), message) => {
                 self.grouped_notices_posted(tag, message)
+            }
+            (Waiting::Owner(Owner::RankGrace), message) => {
+                self.grace_dm_sent(tag, message);
+                vec![]
             }
             (Waiting::Owner(Owner::Chat(line)), message) => {
                 self.chat_posted(line, message);

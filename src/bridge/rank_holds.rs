@@ -5,20 +5,14 @@ use super::sync_runs::first_named;
 use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
 impl Core {
-    // The line of a demotion is the same for /demote, /setrank, and a demotion in the game. The
-    // hold also starts while automatic ranks are off, so it counts once an admin turns them on.
+    // The line of a demotion is the same for /demote, /setrank, and a demotion in the game. An
+    // automatic demotion doesn't get here. The hold also starts while automatic ranks are off, so
+    // it counts once an admin turns them on.
     pub(super) fn rank_hold_notification(
         &mut self,
         kind: Notification,
         uuid: PlayerUuid,
     ) -> Vec<Action> {
-        // The run chose its promotion for the old rank. Later, it would undo a demotion, or lower a
-        // member whom an officer promoted higher.
-        if matches!(kind, Notification::Promoted | Notification::Demoted)
-            && let Some(queued) = self.auto_ranks.promoting.remove(&uuid)
-        {
-            self.withdraw(queued);
-        }
         match kind {
             Notification::Demoted if !self.bridge_account.is(uuid) => self.hold(uuid),
             // A promotion by anyone and a leave end the hold. The bridge can miss a leave while it

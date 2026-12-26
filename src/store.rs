@@ -35,6 +35,7 @@ mod migration;
 mod motd;
 mod permissions;
 mod player_names;
+mod rank_graces;
 mod rank_holds;
 mod rank_rules;
 mod read;
@@ -221,6 +222,23 @@ const MIGRATIONS: &[&str] = &["
         gain REAL NOT NULL,
         PRIMARY KEY (uuid, measure, at)
     ) STRICT;
+", "
+    CREATE TABLE ranks_adopted (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
+    CREATE TABLE given_ranks (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL) STRICT;
+    CREATE TABLE grace_periods (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        rank TEXT NOT NULL,
+        global_place INTEGER NOT NULL,
+        until INTEGER NOT NULL,
+        met INTEGER
+    ) STRICT;
+    CREATE TABLE pending_demotions (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        from_rank TEXT NOT NULL,
+        to_rank TEXT NOT NULL,
+        needed INTEGER NOT NULL,
+        global_place INTEGER
+    ) STRICT;
 "];
 
 #[derive(Clone)]
@@ -297,6 +315,10 @@ impl Store {
             last_rank_run: self.last_rank_run()?,
             skyblock_levels: self.skyblock_levels()?,
             rank_holds: self.rank_holds()?,
+            ranks_adopted: self.ranks_adopted()?,
+            given_ranks: self.given_ranks()?,
+            grace_periods: self.grace_periods()?,
+            pending_demotions: self.pending_demotions()?,
             last_guild_data_read: self.last_guild_data_read()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
@@ -339,6 +361,10 @@ impl Store {
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
             Part::SkyBlockLevels(changes) => self.save_skyblock_levels(changes),
             Part::RankHolds(changes) => self.save_rank_holds(changes),
+            Part::RanksAdopted(adopted) => self.save_ranks_adopted(*adopted),
+            Part::GivenRanks(changes) => self.save_given_ranks(changes),
+            Part::GracePeriods(changes) => self.save_grace_periods(changes),
+            Part::PendingDemotions(changes) => self.save_pending_demotions(changes),
             Part::GuildExperience(changes) => self.save_guild_experience(changes, now),
             Part::LastGuildDataRead(at) => self.save_last_guild_data_read(*at),
             Part::Invites(invites) => self.save_invites(invites, now),

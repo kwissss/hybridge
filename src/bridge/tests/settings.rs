@@ -86,6 +86,7 @@ fn each_page_shows_each_of_its_settings() {
                     .with_auto_accept(true)
                     .with_welcome(true)
                     .with_sync_nicknames(true)
+                    .with_auto_ranks(true)
                     .with_coleweight(true)
                     .with_chat_look(look)
                     .with_player_post(post)
@@ -154,6 +155,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::PurgeNewMembers, "purge"),
         (Key::ProtectedRanks, "purge"),
         (Key::AutoRanks, "auto_ranks"),
+        (Key::DemoteLostPlace, "auto_ranks"),
     ];
     let listed: Vec<Key> = pages.iter().map(|(key, _)| *key).collect();
     assert!(

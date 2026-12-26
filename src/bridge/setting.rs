@@ -276,6 +276,9 @@ settings! {
             "Automatic ranks",
             "Once a day, moves members up to the highest rank whose conditions they meet.",
         );
+    DemoteLostPlace demote_lost_place with_demote_lost_place: Flag(bool) = false,
+        "auto_ranks.demote_lost_place", "demotions for a lost place", AutoRanks, None,
+        on_button("Demote for a lost place", "After a week below their rank's global place.");
     HypixelStatus hypixel_status with_hypixel_status: Flag(bool) = true,
         "hypixel_news.status", "Hypixel status news", News, None,
         on_button("Hypixel status", "Posts Hypixel outages, fixes, and maintenance.");

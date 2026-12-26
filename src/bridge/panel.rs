@@ -398,6 +398,9 @@ impl Core {
             Control::Toggle(Key::SyncNicknames) if self.nickname_preview_wanted() => {
                 actions.extend(self.preview_nicknames(id));
             }
+            Control::Toggle(Key::DemoteLostPlace) if self.demotion_preview_wanted() => {
+                self.preview_demotions(id, now);
+            }
             Control::Set(key) | Control::Toggle(key) | Control::Text(key) => {
                 let new = match self.new_value(&control, *key, &press.values) {
                     Ok(new) => new,

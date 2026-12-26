@@ -8,6 +8,7 @@ mod art;
 mod audit_entries;
 mod auto_link;
 mod auto_rank_levels;
+mod auto_rank_moves;
 mod auto_rank_places;
 mod auto_rank_preview;
 mod auto_ranks;
@@ -122,6 +123,9 @@ mod posts;
 mod profile_links;
 mod purge;
 mod purge_page;
+mod rank_demotion_preview;
+mod rank_grace_notices;
+mod rank_graces;
 mod rank_holds;
 mod rank_limits;
 mod rank_picker;
@@ -287,6 +291,8 @@ pub use permissions::RolePermissions;
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
+use rank_graces::RankGraces;
+pub use rank_graces::{GivenRank, GracePeriod, PendingDemotion};
 use rank_limits::RankWaits;
 pub use rank_rule::RankRule;
 use rejections::Rejection;
@@ -389,6 +395,7 @@ pub struct Core {
     guild_data: GuildData,
     purge: purge::Purge,
     auto_ranks: AutoRanks,
+    rank_graces: RankGraces,
     bans: Bans,
     ban_cards: BanCards,
     joining: Joining,
@@ -446,6 +453,10 @@ impl Core {
             last_rank_run,
             skyblock_levels,
             rank_holds,
+            ranks_adopted,
+            given_ranks,
+            grace_periods,
+            pending_demotions,
             last_guild_data_read,
             invites,
             skyblock_version,
@@ -524,6 +535,12 @@ impl Core {
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds)
                 .with_places(&coleweight.places),
+            rank_graces: RankGraces::new(
+                ranks_adopted,
+                given_ranks,
+                grace_periods,
+                pending_demotions,
+            ),
             coleweight_gains: ColeweightGains::new(coleweight),
             joining: Joining::default(),
             invites: Invites::new(invites),
@@ -613,19 +630,6 @@ impl Core {
         actions.extend(self.fetch_tick(now));
         let actions = self.finish_actions(actions, pressed, stopping, now);
         (actions, std::mem::take(&mut self.trace))
-    }
-
-    fn chat_of(&self, channel: NonZeroU64) -> Option<Chat> {
-        [Chat::Guild, Chat::Officer]
-            .into_iter()
-            .find(|&chat| self.bridge_channel(chat) == Some(channel))
-    }
-
-    fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
-        match chat {
-            Chat::Guild => self.access().guild_channel(),
-            Chat::Officer => self.access().officer_channel(),
-        }
     }
 }
 

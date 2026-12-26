@@ -66,6 +66,10 @@ impl RankPlaces {
         }
     }
 
+    pub(super) fn read_at(&self, uuid: PlayerUuid) -> Option<SystemTime> {
+        self.known.get(&uuid).map(|&(at, _)| at)
+    }
+
     // For a new run or a new round.
     fn reads_started(&mut self, wall: SystemTime) {
         self.known.retain(|_, (at, _)| counts(*at, wall));

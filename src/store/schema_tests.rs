@@ -9,7 +9,7 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 46] = [
+const SCHEMA: [&str; 50] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT",
@@ -24,6 +24,8 @@ const SCHEMA: [&str; 46] = [
     "CREATE TABLE downtimes (since INTEGER NOT NULL PRIMARY KEY, until INTEGER, clean_stop INTEGER NOT NULL) STRICT",
     "CREATE TABLE gains ( uuid TEXT NOT NULL, measure TEXT NOT NULL, at INTEGER NOT NULL, gain REAL NOT NULL, PRIMARY KEY (uuid, measure, at) ) STRICT",
     "CREATE TABLE given_join_roles ( uuid TEXT NOT NULL, role INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (uuid, role) ) STRICT",
+    "CREATE TABLE given_ranks (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL) STRICT",
+    "CREATE TABLE grace_periods ( uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL, global_place INTEGER NOT NULL, until INTEGER NOT NULL, met INTEGER ) STRICT",
     "CREATE TABLE guild_data_read (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
     "CREATE TABLE guild_experience ( uuid TEXT NOT NULL, day TEXT NOT NULL, experience INTEGER NOT NULL, PRIMARY KEY (uuid, day) ) STRICT",
     "CREATE TABLE head_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL, checked INTEGER NOT NULL) STRICT",
@@ -43,10 +45,12 @@ const SCHEMA: [&str; 46] = [
     "CREATE TABLE motd_schedule ( id INTEGER PRIMARY KEY CHECK (id = 1), lines TEXT NOT NULL, start_at INTEGER NOT NULL, end_at INTEGER, officer INTEGER NOT NULL, previous TEXT ) STRICT",
     "CREATE TABLE mutes (uuid TEXT NOT NULL PRIMARY KEY, until INTEGER NOT NULL, place INTEGER NOT NULL) STRICT",
     "CREATE TABLE offers ( member INTEGER PRIMARY KEY, uuid TEXT NOT NULL, until INTEGER NOT NULL, dm_channel INTEGER, dm_message INTEGER ) STRICT",
+    "CREATE TABLE pending_demotions ( uuid TEXT NOT NULL PRIMARY KEY, from_rank TEXT NOT NULL, to_rank TEXT NOT NULL, needed INTEGER NOT NULL, global_place INTEGER ) STRICT",
     "CREATE TABLE player_names (uuid TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, at INTEGER NOT NULL) STRICT",
     "CREATE TABLE rank_holds (uuid TEXT NOT NULL PRIMARY KEY) STRICT",
     "CREATE TABLE rank_rules ( rank TEXT NOT NULL PRIMARY KEY COLLATE NOCASE, experience INTEGER, days INTEGER, level INTEGER, place INTEGER NOT NULL , global_place INTEGER) STRICT",
     "CREATE TABLE rank_run (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
+    "CREATE TABLE ranks_adopted (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT",
     "CREATE TABLE recommended_pressed (item TEXT NOT NULL PRIMARY KEY, place INTEGER NOT NULL) STRICT",
     "CREATE TABLE role_commands ( role INTEGER NOT NULL, command TEXT NOT NULL, allowed INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (role, command) ) STRICT",
     "CREATE TABLE role_permissions (role INTEGER PRIMARY KEY, rank_ceiling TEXT, place INTEGER NOT NULL) STRICT",
@@ -282,6 +286,7 @@ fn the_stored_words_stay_as_released() {
             "purge.new_member_days",
             "purge.protected_ranks",
             "auto_ranks.enabled",
+            "auto_ranks.demote_lost_place",
             "hypixel_news.status",
             "hypixel_news.skyblock_updates",
             "hypixel_news.new_mayor",

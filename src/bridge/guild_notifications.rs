@@ -134,7 +134,7 @@ impl Core {
         actions.extend(self.mute_notification(kind, text, player, line.now, now));
         actions.extend(self.seen_notification(kind, player, line.at));
         if let Some(player) = player {
-            actions.extend(self.rank_hold_notification(kind, player.uuid));
+            actions.extend(self.rank_moved(kind, player.uuid, now));
         }
         let kick = line
             .officer
