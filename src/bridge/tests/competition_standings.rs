@@ -327,10 +327,15 @@ fn the_card_after_a_restart_does_not_show_a_player_who_left_the_guild() {
     world.go_to(november(16, 0, 10));
     world.weigh(&[(ALEX, 102.0), (BOB, 101.0)]);
     world.go_to(november(17, 0, 10));
-    world.members.retain(|name| *name != "Alex");
-    world.forget();
+    // Until Mojang answers, the new name on the list could be one of Alex.
+    world.members = vec!["Steve", "Bob", "Carl", "Dave"];
+    world.mojang_works = false;
     world.start_again();
-    world.wait(60);
+    world.forget();
+    world.wait(3);
+    assert_eq!(world.edits, []);
+    world.mojang_answers();
+    world.wait(3);
     assert!(!world.edits.is_empty());
     for (_, card, _) in &world.edits {
         assert!(

@@ -122,7 +122,7 @@ fn an_admin_removes_a_guild_member_who_is_not_signed_up() {
     );
     assert_eq!(world.in_game("Alex", "!comp join"), REFUSED);
     let again = submit(&mut world, "removed", "Alex");
-    let already = "**Settings**\nAlex is already removed.";
+    let already = "**Settings**\nAlex is already removed. \"Let a player back\" undoes that.";
     assert_eq!(refusal(&again).unwrap(), already);
 }
 
@@ -145,8 +145,22 @@ fn a_form_that_comes_after_the_competition_says_so() {
     assert_eq!(world.plan("Next", "2023-11-20", "2023-11-21"), None);
     let id = world.stored().iter().map(|one| one.id).max().unwrap();
     world.on_page(PAGE, &format!("{PAGE}:cancelled:{id}"), &[]);
-    let answer = world.on_page(PAGE, &format!("{PAGE}:removed:{id}"), &["Alex"]);
-    assert_eq!(refusal(&answer).unwrap(), gone);
+    for action in actions {
+        let answer = world.on_page(PAGE, &format!("{PAGE}:{action}:{id}"), &["Alex"]);
+        assert_eq!(refusal(&answer).unwrap(), gone, "{action}");
+    }
+}
+
+#[test]
+fn a_new_member_whose_name_mojang_has_not_answered_yet_is_no_misspelling() {
+    let mut world = signed_up("removals-pending", &["Alex"]);
+    world.members.push("Dave");
+    world.mojang_works = false;
+    world.start_again();
+    world.wait(3);
+    let refused = submit(&mut world, "removed", "Dave");
+    let wait = "**Settings**\nHybridge is still looking up Dave. Try again in a minute.";
+    assert_eq!(refusal(&refused).unwrap(), wait);
 }
 
 // The card in the guild channel keeps its last state then, and the result is right.
@@ -159,7 +173,10 @@ fn a_player_removed_between_the_end_and_the_result_is_not_in_it() {
     // Without a read of Bob after the end, the result takes an hour.
     world.shows.insert(BOB, Shows::Nothing);
     world.go_to(november(19, 0, 30));
+    world.forget();
     submit(&mut world, "removed", "Alex");
+    world.go_to(november(19, 0, 59));
+    assert_eq!(world.edits, []);
     world.go_to(november(19, 1, 5));
     assert_eq!(world.stored()[0].standings, [(BOB, 1.0)]);
 }

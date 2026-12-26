@@ -36,6 +36,8 @@ pub(super) struct World {
     pub costs: &'static str,
     // The members whom the member list shows, apart from the bridge account.
     pub members: Vec<&'static str>,
+    // Whether Mojang answers. The requests without an answer go to the other actions.
+    pub mojang_works: bool,
     // Whether Discord takes the posts of cards.
     pub posts_work: bool,
     // Whether the game shows a line of the bridge back.
@@ -80,6 +82,7 @@ impl World {
                 .into(),
             costs: COSTS,
             members: members.to_vec(),
+            mojang_works: true,
             posts_work: true,
             chat_works: true,
             posts: vec![],
@@ -157,6 +160,18 @@ impl World {
         }
     }
 
+    // Mojang's answers to the requests that had none.
+    pub fn mojang_answers(&mut self) {
+        self.mojang_works = true;
+        let mut events = VecDeque::new();
+        for action in std::mem::take(&mut self.others) {
+            self.answer(action, &mut events);
+        }
+        for event in events {
+            self.handle(event);
+        }
+    }
+
     pub fn wait(&mut self, seconds: u64) {
         self.go_to(self.now + Duration::from_secs(seconds));
     }
@@ -187,12 +202,12 @@ impl World {
                     _ => super::lookups::answered(coleweight(uuid), 502, "{}"),
                 });
             }
-            Action::Fetch(Fetch::UuidOfName(name)) => {
+            Action::Fetch(Fetch::UuidOfName(name)) if self.mojang_works => {
                 let known = ["Steve", "Alex", "Bob", "Carl", "Dave", "TIDEWATERRRRRRRR"];
                 let name = known.into_iter().find(|n| n.eq_ignore_ascii_case(&name));
                 events.push_back(super::auto_links::mojang(name.unwrap()));
             }
-            Action::Fetch(Fetch::UuidsOfNames(names)) => {
+            Action::Fetch(Fetch::UuidsOfNames(names)) if self.mojang_works => {
                 let players: Vec<String> = (names.iter())
                     .map(|name| {
                         let mut player = name.clone();

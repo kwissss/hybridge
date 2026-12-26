@@ -81,14 +81,27 @@ impl Core {
         };
         let name = OutsideText::from(typed);
         let (uuid, before, after) = if removes {
-            if removed.is_some() {
-                return Err(format!("{name} is already removed."));
+            match signed_up {
+                Some(uuid) => (uuid, "signed up", "removed"),
+                None if removed.is_some() => {
+                    return Err(format!(
+                        "{name} is already removed. \"Let a player back\" undoes that."
+                    ));
+                }
+                None if self.member_list_pending(typed) => {
+                    return Err(format!(
+                        "Hybridge is still looking up {name}. Try again in a minute."
+                    ));
+                }
+                None => {
+                    let uuid = member().ok_or_else(|| {
+                        format!(
+                            "Nobody named {name} is signed up or in the guild. Check the spelling."
+                        )
+                    })?;
+                    (uuid, "not signed up", "removed")
+                }
             }
-            let before = signed_up.map_or("not signed up", |_| "signed up");
-            let uuid = signed_up.or_else(member).ok_or_else(|| {
-                format!("Nobody named {name} is signed up or in the guild. Check the spelling.")
-            })?;
-            (uuid, before, "removed")
         } else {
             let uuid = removed
                 .ok_or_else(|| format!("Nobody named {name} was removed. Check the spelling."))?;

@@ -202,9 +202,10 @@ impl Core {
     // so the card of a running competition waits for the member list.
     pub(super) fn edit_competition_cards(&mut self, wall: SystemTime) -> Vec<Action> {
         let competitions = &self.competitions;
+        let members_read = self.member_list_known() && !self.member_list_finding();
         let changed: Vec<(u64, MessageRef, Card)> = (competitions.all.iter())
             .filter(|competition| competition.open(wall))
-            .filter(|competition| competition.stage == Stage::Planned || self.member_list_known())
+            .filter(|competition| competition.stage == Stage::Planned || members_read)
             .filter(|Competition { id, .. }| !competitions.posting.contains_key(id))
             .filter_map(|competition| {
                 let message = competition.card?;
