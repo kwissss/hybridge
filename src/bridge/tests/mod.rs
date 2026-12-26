@@ -46,6 +46,7 @@ mod competition_full_standings;
 mod competition_lines;
 mod competition_page;
 mod competition_reads;
+mod competition_removals;
 mod competition_sign_ups;
 mod competition_standings;
 mod competition_starts;

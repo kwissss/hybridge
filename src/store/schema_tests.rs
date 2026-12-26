@@ -9,7 +9,7 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 53] = [
+const SCHEMA: [&str; 54] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT",
@@ -19,6 +19,7 @@ const SCHEMA: [&str; 53] = [
     "CREATE TABLE coleweight_places (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL, place INTEGER) STRICT",
     "CREATE TABLE coleweight_profiles ( uuid TEXT NOT NULL, profile TEXT NOT NULL, weight REAL NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (uuid, profile) ) STRICT",
     "CREATE TABLE coleweight_round (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER, costs TEXT) STRICT",
+    "CREATE TABLE competition_removed_players ( competition INTEGER NOT NULL, uuid TEXT NOT NULL, PRIMARY KEY (competition, uuid) ) STRICT",
     "CREATE TABLE competition_sign_ups ( competition INTEGER NOT NULL, uuid TEXT NOT NULL, PRIMARY KEY (competition, uuid) ) STRICT",
     "CREATE TABLE competition_standings ( competition INTEGER NOT NULL, uuid TEXT NOT NULL, gain REAL NOT NULL, PRIMARY KEY (competition, uuid) ) STRICT",
     "CREATE TABLE competitions ( id INTEGER PRIMARY KEY, name TEXT NOT NULL, measure TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, first_set INTEGER NOT NULL, stage TEXT NOT NULL, channel INTEGER, message INTEGER, post_due INTEGER NOT NULL, line_due INTEGER NOT NULL, unread INTEGER NOT NULL ) STRICT",
@@ -186,6 +187,7 @@ fn the_stored_words_stay_as_released() {
         first_set: UNIX_EPOCH,
         stage,
         sign_ups: [].into(),
+        removed_players: [].into(),
         card: None,
         post_due: false,
         line_due: None,

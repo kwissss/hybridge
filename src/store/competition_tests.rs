@@ -16,6 +16,7 @@ fn planned(id: u64, name: &str) -> Competition {
         first_set: day(19_698),
         stage: Stage::Planned,
         sign_ups: [].into(),
+        removed_players: [].into(),
         card: None,
         post_due: true,
         line_due: Some(day(19_699)),
@@ -40,7 +41,8 @@ fn a_competition_survives_a_restart_with_its_sign_ups_its_card_and_its_result() 
         name: "Autumn Dig".into(),
         last: day(19_708),
         stage: Stage::Running,
-        sign_ups: [STEVE, ALEX].into(),
+        sign_ups: [STEVE].into(),
+        removed_players: [ALEX].into(),
         card: Some(MessageRef {
             channel: NonZeroU64::new(42).unwrap(),
             message: NonZeroU64::new(1_234_567_890_123_456_789).unwrap(),
@@ -72,6 +74,7 @@ fn a_removed_competition_leaves_nothing() {
     let store = Store::open(&folder.database()).unwrap();
     let with_members = |id| Competition {
         sign_ups: [STEVE].into(),
+        removed_players: [ALEX].into(),
         standings: vec![(STEVE, 1.0)],
         ..planned(id, "Winter Rush")
     };

@@ -85,7 +85,7 @@ For each lookup, the player's UUID goes to ninjune.dev, and the service puts tha
 
 `nextrank` shows the global place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player. A member who lost the global place of their rank also sees how long they keep the rank.
 
-`cw top` (or `/coleweighttop`) ranks the guild by coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first three, and Discord the first ten. Only `/coleweight` finds a player whose name is one of these words.
+`cw top` (or `/coleweighttop`) ranks the guild by coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first three, and Discord the first ten with a "Full standings" button for the rest. Only `/coleweight` finds a player whose name is one of these words.
 
 While the leaderboards are on, `coleweight` also shows what a guild member gained in 7 days, and the purge list shows the 30 days. A member with less history shows the days behind the gain, such as `12.5 in 3 days`.
 
@@ -101,13 +101,15 @@ An admin plans a competition on the Competitions page of `/config`, with a name,
 
 `competition join` (or `comp join`) signs you up, and `competition leave` signs you off. They act on the running competition, or else on the next one, and the buttons on a card act on the competition of that card. You can sign up until the end, and your gain counts from the start. The buttons and the command on Discord need a linked account.
 
-`competition` shows the standings, and between competitions the next one or the last result. The card shows the first 10, and its "Full standings" button opens the whole list for you alone, at your own place. The standings follow the daily read of the members, so they don't move during the day.
+`competition` shows the standings, and between competitions the next one or the last result. The card shows the first 10, and its "Full standings" button opens the whole list for you alone, at your own place. While a competition runs, its card in the guild channel shows the first 3. The standings follow the daily read of the members, so they don't move during the day.
 
 The result comes within an hour after the last day. When Hybridge can't read a member then, their last good read counts, and the result says so.
 
 Hybridge can't tell collections that somebody saved up before the start, such as those of minions, from mining. They count as a gain when the player collects them.
 
 A member who leaves the guild is off the standings until they come back. Until its start, an admin can change the name and the days of a competition. After it, only the last day can move to a later one. An admin can cancel a competition at any time, and a result stays for 365 days.
+
+With the "Players" button of a competition on the Competitions page, an admin can remove a player until the result. The player is off the standings and can't sign up again, unless an admin lets them back.
 
 ## Fun commands
 

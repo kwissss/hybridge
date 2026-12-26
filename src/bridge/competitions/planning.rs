@@ -104,6 +104,7 @@ impl Core {
             first_set: wall,
             stage: Stage::Planned,
             sign_ups: BTreeSet::new(),
+            removed_players: BTreeSet::new(),
             card: None,
             post_due: true,
             line_due: Some(wall),
@@ -262,6 +263,6 @@ fn texts(press: &Press) -> [&str; 3] {
     [text(0), text(1), text(2)]
 }
 
-fn what(name: &str) -> String {
+pub(super) fn what(name: &str) -> String {
     format!("competition {}", OutsideText::from(name))
 }

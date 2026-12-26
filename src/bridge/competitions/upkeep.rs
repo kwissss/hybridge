@@ -9,11 +9,17 @@ use super::cards::{closed, closed_card};
 use super::{CompetitionChange, Competitions, Stage};
 
 impl Competitions {
-    // The players whose names a result or a sign-up shows.
+    // The players whose names a result, a sign-up, or the page shows.
     pub(in crate::bridge) fn uuids(&self) -> impl Iterator<Item = PlayerUuid> {
         self.all.iter().flat_map(|competition| {
             let ended = competition.standings.iter().map(|(uuid, _)| *uuid);
-            competition.sign_ups.iter().copied().chain(ended)
+            let removed = competition.removed_players.iter().copied();
+            competition
+                .sign_ups
+                .iter()
+                .copied()
+                .chain(ended)
+                .chain(removed)
         })
     }
 }

@@ -40,6 +40,7 @@ mod rank_graces;
 mod rank_holds;
 mod rank_rules;
 mod read;
+mod read_error;
 mod recommended_pressed;
 mod settings;
 mod skyblock_levels;
@@ -49,6 +50,7 @@ mod worker;
 
 pub use migration::OpenError;
 use migration::{check, migrate};
+pub use read_error::ReadError;
 pub use worker::{StoreJob, spawn};
 
 pub const DATABASE: &str = "/config/hybridge.db";
@@ -267,6 +269,12 @@ const MIGRATIONS: &[&str] = &["
         gain REAL NOT NULL,
         PRIMARY KEY (competition, uuid)
     ) STRICT;
+", "
+    CREATE TABLE competition_removed_players (
+        competition INTEGER NOT NULL,
+        uuid TEXT NOT NULL,
+        PRIMARY KEY (competition, uuid)
+    ) STRICT;
 "];
 
 #[derive(Clone)]
@@ -453,34 +461,6 @@ impl Store {
         })
     }
 }
-
-// A save deletes the whole table and writes the core's state, so the start stops on a failed
-// read instead of starting without the rows.
-#[derive(Debug)]
-pub struct ReadError {
-    what: &'static str,
-    err: rusqlite::Error,
-}
-
-impl ReadError {
-    // The error alone, for a caller that retries and so cannot tell the admin to start again.
-    pub fn cause(&self) -> &rusqlite::Error {
-        &self.err
-    }
-}
-
-impl std::fmt::Display for ReadError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "cannot read {} from {DATABASE}: {}. Start again, or restore the file from a backup \
-             if the error stays",
-            self.what, self.err
-        )
-    }
-}
-
-impl std::error::Error for ReadError {}
 
 // Discord IDs stay below 2^63, so they fit SQLite's signed integers.
 fn sql_id(id: NonZeroU64) -> i64 {

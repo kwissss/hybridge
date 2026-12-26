@@ -81,6 +81,7 @@ fn the_names_of_the_competitors_stay() {
         first_set: november(14, 0, 0),
         stage,
         sign_ups: [ALEX].into(),
+        removed_players: [DAVE].into(),
         card: None,
         post_due: false,
         line_due: None,
@@ -89,7 +90,7 @@ fn the_names_of_the_competitors_stay() {
     };
     let kept = Kept {
         competitions: vec![competition(1, Stage::Ended)],
-        player_names: vec![named(ALEX), named(BOB), named(CARL)],
+        player_names: vec![named(ALEX), named(BOB), named(CARL), named(DAVE)],
         ..Kept::default()
     };
     let mut core = core_from((settings(), kept));

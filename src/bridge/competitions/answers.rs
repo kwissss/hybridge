@@ -131,6 +131,10 @@ impl Core {
         let (id, name) = (competition.id, competition.name_in_game());
         let player = self.shown_name(&uuid);
         let player = player.plain();
+        if action == SignUp::Join && competition.removed_players.contains(&uuid) {
+            let removed = format!("{player} was removed from {name}. Ask an admin to change that.");
+            return (told(Err(removed)), None);
+        }
         let answer = match (action, competition.sign_ups.contains(&uuid)) {
             (SignUp::Join, false) => {
                 format!("{player} signed up for {name}. {}", when(competition, wall))

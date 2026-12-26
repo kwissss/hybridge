@@ -8,6 +8,7 @@ pub(super) mod answers;
 pub(super) mod cards;
 pub(super) mod page;
 mod planning;
+mod removals;
 mod standings;
 mod upkeep;
 
@@ -47,6 +48,8 @@ pub struct Competition {
     pub first_set: SystemTime,
     pub stage: Stage,
     pub sign_ups: BTreeSet<PlayerUuid>,
+    // The players whom an admin removed. They can't sign up again.
+    pub removed_players: BTreeSet<PlayerUuid>,
     // The latest card with the buttons.
     pub card: Option<MessageRef>,
     // The post of the stage still has to go out.

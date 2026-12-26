@@ -45,6 +45,8 @@ pub(in crate::bridge) static PAGE: Page = Page {
 pub(in crate::bridge) struct CompetitionsView {
     // The competition that the page asks about before it cancels it.
     cancels: Option<u64>,
+    // The competition whose players the page changes.
+    players: Option<u64>,
 }
 
 impl Core {
@@ -64,59 +66,24 @@ impl Core {
             return parts;
         }
         let view = self.panels.view::<CompetitionsView>(panel);
-        let cancels = view.and_then(|view| view.cancels);
         let mut open: Vec<&Competition> = self.open_competitions().collect();
         open.sort_by_key(|competition| competition.first);
         if open.is_empty() {
             parts.push(Block::Text("No competition is planned.".into()));
         }
         for competition in open {
-            parts.extend(self.competition_blocks(panel, competition, cancels));
+            let id = Some(competition.id);
+            parts.extend(match view {
+                Some(view) if view.players == id => self.players_blocks(panel, competition),
+                Some(view) if view.cancels == id => cancel_blocks(panel, competition),
+                _ => competition_blocks(panel, competition),
+            });
         }
         parts.push(Block::Section {
             text: "**Plan a competition**\nAsks for the name and the days.".into(),
             button: competitions_button(panel, "plan", "Plan", Style::Secondary),
         });
         parts
-    }
-
-    fn competition_blocks(
-        &self,
-        panel: NonZeroU64,
-        competition: &Competition,
-        cancels: Option<u64>,
-    ) -> [Block; 2] {
-        let id = competition.id;
-        let name = OutsideText::from(&competition.name);
-        let button = |action: &str, label: &str, style: Style| {
-            competitions_button(panel, action, label, style)
-        };
-        if cancels == Some(id) {
-            return [
-                Block::Text(format!("Cancel **{name}**? Its sign-ups and gains go.")),
-                Block::Buttons(vec![
-                    button(&format!("cancelled:{id}"), "Yes, cancel it", Style::Danger),
-                    button("keep", "Keep it", Style::Secondary),
-                ]),
-            ];
-        }
-        let (first, end) = (unix(competition.first), unix(competition.end()));
-        let when = match competition.stage {
-            Stage::Planned => format!("starts <t:{first}:R>"),
-            _ => format!("ends <t:{end}:R>"),
-        };
-        let signed_up = match competition.sign_ups.len() {
-            0 => "nobody signed up yet".into(),
-            count => format!("{count} signed up"),
-        };
-        let days = days(competition.first, competition.last);
-        [
-            Block::Text(format!("**{name}** {when}\n-# {days} · {signed_up}")),
-            Block::Buttons(vec![
-                button(&format!("change:{id}"), "Change", Style::Secondary),
-                button(&format!("cancel:{id}"), "Cancel", Style::Danger),
-            ]),
-        ]
     }
 
     fn competitions_control(
@@ -160,12 +127,23 @@ impl Core {
                 form(panel, &action, "Change the competition", fields)
             }
             ("changed", Some(id)) => answer(self.change_competition(id, panel, press, now)),
+            ("remove" | "readmit", Some(id)) => {
+                let (done, title) = match action {
+                    "remove" => ("removed", "Remove a player"),
+                    _ => ("readmitted", "Let a player back"),
+                };
+                let fields = vec![field("Minecraft name", 16, String::new())];
+                form(panel, &format!("{done}:{id}"), title, fields)
+            }
+            ("removed", Some(id)) => answer(self.remove_player(id, panel, press, now)),
+            ("readmitted", Some(id)) => answer(self.readmit_player(id, panel, press, now)),
             ("cancelled", Some(id)) => {
                 Answer::Redraw(self.cancel_competition(id, panel, press, now))
             }
             _ => {
                 if let Some(view) = self.panels.view_mut::<CompetitionsView>(panel) {
                     view.cancels = id.filter(|_| action == "cancel");
+                    view.players = id.filter(|_| action == "players");
                 }
                 Answer::Redraw(vec![])
             }
@@ -173,7 +151,51 @@ impl Core {
     }
 }
 
-fn competitions_button(panel: NonZeroU64, action: &str, label: &str, style: Style) -> PanelButton {
+fn cancel_blocks(panel: NonZeroU64, competition: &Competition) -> [Block; 2] {
+    let name = OutsideText::from(&competition.name);
+    let cancelled = format!("cancelled:{}", competition.id);
+    [
+        Block::Text(format!("Cancel **{name}**? Its sign-ups and gains go.")),
+        Block::Buttons(vec![
+            competitions_button(panel, &cancelled, "Yes, cancel it", Style::Danger),
+            competitions_button(panel, "keep", "Keep it", Style::Secondary),
+        ]),
+    ]
+}
+
+fn competition_blocks(panel: NonZeroU64, competition: &Competition) -> [Block; 2] {
+    let id = competition.id;
+    let name = OutsideText::from(&competition.name);
+    let (first, end) = (unix(competition.first), unix(competition.end()));
+    let when = match competition.stage {
+        Stage::Planned => format!("starts <t:{first}:R>"),
+        _ => format!("ends <t:{end}:R>"),
+    };
+    let signed_up = match competition.sign_ups.len() {
+        0 => "nobody signed up yet".into(),
+        count => format!("{count} signed up"),
+    };
+    let days = days(competition.first, competition.last);
+    let button = |action: &str, label: &str, style: Style| {
+        competitions_button(panel, &format!("{action}:{id}"), label, style)
+    };
+    let mut buttons = vec![button("change", "Change", Style::Secondary)];
+    if !competition.sign_ups.is_empty() || !competition.removed_players.is_empty() {
+        buttons.push(button("players", "Players", Style::Secondary));
+    }
+    buttons.push(button("cancel", "Cancel", Style::Danger));
+    [
+        Block::Text(format!("**{name}** {when}\n-# {days} · {signed_up}")),
+        Block::Buttons(buttons),
+    ]
+}
+
+pub(super) fn competitions_button(
+    panel: NonZeroU64,
+    action: &str,
+    label: &str,
+    style: Style,
+) -> PanelButton {
     page_button(panel, Area::Competitions, action, label, style)
 }
 

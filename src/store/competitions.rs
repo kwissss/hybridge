@@ -42,6 +42,15 @@ impl Store {
                 Ok(player_uuid(row.get(1)?).map(|uuid| (id, uuid)))
             },
         )?;
+        let removed_players = self.rows(
+            "the removed players of the competitions",
+            "SELECT competition, uuid FROM competition_removed_players",
+            [],
+            |row| {
+                let id = id_of(row.get(0)?);
+                Ok(player_uuid(row.get(1)?).map(|uuid| (id, uuid)))
+            },
+        )?;
         let standings = self.rows(
             "the results of the competitions",
             "SELECT competition, uuid, gain FROM competition_standings ORDER BY uuid",
@@ -52,6 +61,7 @@ impl Store {
             },
         )?;
         let mut sign_ups = by_competition(sign_ups);
+        let mut removed_players = by_competition(removed_players);
         let mut standings: HashMap<u64, Vec<(PlayerUuid, f64)>> = by_competition(standings);
         self.rows(
             "the competitions",
@@ -74,6 +84,7 @@ impl Store {
                     first_set: time(row.get(4)?),
                     stage: stage.unwrap_or(Stage::Planned),
                     sign_ups: sign_ups.remove(&id).unwrap_or_default(),
+                    removed_players: removed_players.remove(&id).unwrap_or_default(),
                     card: card.map(|(channel, message)| MessageRef { channel, message }),
                     post_due: row.get(8)?,
                     line_due: line_due(row.get(9)?),
@@ -94,6 +105,7 @@ impl Store {
             for (table, column) in [
                 ("competitions", "id"),
                 ("competition_sign_ups", "competition"),
+                ("competition_removed_players", "competition"),
                 ("competition_standings", "competition"),
             ] {
                 let mut delete =
@@ -128,6 +140,12 @@ impl Store {
             let mut insert = transaction
                 .prepare("INSERT INTO competition_sign_ups (competition, uuid) VALUES (?1, ?2)")?;
             for uuid in &competition.sign_ups {
+                insert.execute(params![id, uuid])?;
+            }
+            let mut insert = transaction.prepare(
+                "INSERT INTO competition_removed_players (competition, uuid) VALUES (?1, ?2)",
+            )?;
+            for uuid in &competition.removed_players {
                 insert.execute(params![id, uuid])?;
             }
             let mut insert = transaction.prepare(
