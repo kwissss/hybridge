@@ -83,11 +83,13 @@ impl Core {
     ) -> Option<(&'static commands::Definition, Vec<String>)> {
         let mut words =
             without_padding(text.strip_prefix(self.settings.command_prefix())?).split(' ');
-        let (first, named) = commands::typed(without_signs(words.next()?))?;
+        let (first, mut named) = commands::typed(without_signs(words.next()?))?;
         let mut words = words.filter(|word| !word.is_empty()).peekable();
         let second = (words.peek()).and_then(|word| first.with_second_word(without_signs(word)));
-        if second.is_some() {
-            words.next();
+        if let Some(second) = second
+            && let Some(word) = words.next()
+        {
+            named = second.choice(without_signs(word));
         }
         let definition = second.unwrap_or(first);
         if !works(definition) || !definition.is_on(&self.settings) {
@@ -132,11 +134,8 @@ impl Core {
         &self,
         definition: &commands::Definition,
     ) -> Option<String> {
-        let switch = definition.switch.as_ref()?;
-        if definition.is_on(&self.settings) {
-            return None;
-        }
-        Some(self.off_on_discord(switch.key))
+        let key = definition.off_key(&self.settings)?;
+        Some(self.off_on_discord(key))
     }
 
     pub(super) fn off_on_discord(&self, key: Key) -> String {

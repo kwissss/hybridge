@@ -110,7 +110,7 @@ A setting that takes one of a fixed list of choices, such as the chat look, the 
 _Avoid_: Enum setting, option
 
 **Switch**:
-A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. Another setting can belong to a switch, such as the welcome message, and then it only matters while the switch is on. In the code, `Key::belongs` names the switch or the pick-one setting that a setting belongs to.
+A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. Another setting can belong to a switch, such as the welcome message, and then it only matters while the switch is on.
 _Avoid_: Feature flag
 
 **Kept state**:
@@ -122,7 +122,7 @@ A copy of the whole database that the bridge writes once a day into the `backups
 _Avoid_: Snapshot, dump, export
 
 **Page**:
-One screen of the `/config` panel, such as Channels or MOTD. A topic page (Members, Chat, Staff, or Bridge) holds a section for each of its sub-pages, a guild page is one that officers can use, and only admins use the settings pages. In the code, a page is an `Area`, and its `Page` describes it.
+One screen of the `/config` panel, such as Channels or MOTD. A topic page (Members, Chat, Staff, or Bridge) holds a section for each of its sub-pages, a guild page is one that officers can use, and only admins use the settings pages.
 _Avoid_: Tab, screen
 
 **View state**:
@@ -138,7 +138,7 @@ The required steps of a first run at the top of the overview, each with a setup 
 _Avoid_: Wizard, onboarding, setup guide
 
 **Recommended list**:
-The settings on an admin's overview that the bridge works without but that an admin usually wants, such as the log channel and the officer roles. An item is handled once it is set or once an admin pressed its button. In the code, an item is a `Recommended`.
+The settings on an admin's overview that the bridge works without but that an admin usually wants, such as the log channel and the officer roles. An item is handled once it is set or once an admin pressed its button.
 _Avoid_: Optional steps
 
 **Login code**:
@@ -331,7 +331,7 @@ The image of a player's head that the head service gives for the player's skin n
 _Avoid_: Head image, skin
 
 **Mark**:
-An emoji of the bot's Discord application before a line, which says at a glance what the line is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the blank mark is transparent and holds the place of a head emoji that is still uploading. In the code, the posts that show the blank mark until their edit are the `BlankMarks`.
+An emoji of the bot's Discord application before a line, which says at a glance what the line is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the blank mark is transparent and holds the place of a head emoji that is still uploading.
 _Avoid_: Icon, icon set, status emoji
 
 **Chat look**:
@@ -603,6 +603,14 @@ _Avoid_: CW, mining weight
 **Global place**:
 A player's place on the coleweight leaderboard of ninjune.dev, where 1 is the best.
 _Avoid_: Global rank, position
+
+**Round**:
+The daily read of every member's coleweight for the guild's own leaderboards. Automatic ranks use its global places.
+_Avoid_: Run (a run gives ranks), scan
+
+**Gain**:
+How far a round found a member's coleweight above the highest one that earlier rounds read on the same profile.
+_Avoid_: Growth, progress
 
 **Member profile**:
 A player's own part of one profile, such as their skills, Catacombs, and slayers. A co-op profile has one member profile for each member.

@@ -5,8 +5,8 @@ use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::STEVE;
 use crate::bridge::{
-    Ban, BanCard, Dice, DiceCount, InactivityGrace, InactivityNotice, MessageRef, RankRule,
-    SkyBlockLevel,
+    Ban, BanCard, ColeweightChange, Dice, DiceCount, InactivityGrace, InactivityNotice, MessageRef,
+    RankRule, SkyBlockLevel,
 };
 
 // A database as a release with the first entries of MIGRATIONS left it.
@@ -331,6 +331,42 @@ fn a_migration_first_keeps_a_private_copy_of_the_old_database() {
     let copy = Connection::open(&backup).unwrap();
     assert_eq!(version_of(&copy), 1);
     assert_eq!(token_of(&copy), "kept");
+}
+
+#[test]
+fn a_database_of_version_8_keeps_its_values_and_has_no_coleweight_history() {
+    let folder = Folder::new("migrate-coleweight");
+    let connection = database_at(&folder, 8);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO settings (key, value) VALUES ('coleweight.enabled', 'true');
+             INSERT INTO rank_run (id, at) VALUES (1, 1700000000);
+             INSERT INTO rank_rules (rank, global_place, place) VALUES ('Elite', 5000, 0);
+             INSERT INTO dice_stats (uuid, dice, rolls, sixes, sevens, dry, longest_dry)
+             VALUES ('{}', 'high', 3, 1, 0, 2, 2);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    let at = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    assert_eq!(state.last_rank_run, Some(at));
+    assert_eq!(state.rank_rules[0].global_place, Some(5_000));
+    assert_eq!(state.dice_stats[0].rolls, 3);
+    let history = state.coleweight;
+    assert_eq!((history.last_round, history.costs), (None, None));
+    assert_eq!(history.profiles, []);
+    assert_eq!(history.gains, []);
+    assert_eq!(history.places, []);
+    save(
+        &store,
+        Part::Coleweight(ColeweightChange::Started(Some(at))),
+    );
+    assert_eq!(kept(&store).coleweight.last_round, Some(at));
+    assert_eq!(backups(&folder), ["hybridge.db.v8.bak"]);
 }
 
 #[test]

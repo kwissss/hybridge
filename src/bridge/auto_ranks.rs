@@ -406,7 +406,7 @@ impl Core {
             self.auto_ranks.running = true;
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
-            self.auto_ranks.places.run_started(wall);
+            self.places_run_started(wall);
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
             let fresh = (self.guild_data.last())
                 .is_some_and(|read| now.duration_since(read.at) < GUILD_FRESH);

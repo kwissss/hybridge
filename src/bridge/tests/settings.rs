@@ -86,6 +86,7 @@ fn each_page_shows_each_of_its_settings() {
                     .with_auto_accept(true)
                     .with_welcome(true)
                     .with_sync_nicknames(true)
+                    .with_coleweight(true)
                     .with_chat_look(look)
                     .with_player_post(post)
                     .with_sources(
@@ -121,6 +122,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::FunCommands, "commands"),
         (Key::AuctionPrices, "commands"),
         (Key::Coleweight, "commands"),
+        (Key::ColeweightLeaderboards, "commands"),
         (Key::SoopyCommands, "commands"),
         (Key::SoopyPrefix, "commands"),
         (Key::ChatLook, "chat_look"),

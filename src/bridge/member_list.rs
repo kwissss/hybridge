@@ -156,6 +156,7 @@ impl Core {
     pub(super) fn member_list_tick(&mut self, now: Instant) {
         let wanted = self.settings.role_sync_on()
             || self.auto_link_on()
+            || self.settings.leaderboards()
             || !self.bridge_account.standing_known();
         if !self.connections.minecraft() || !self.bridge_account.may_read_member_list() {
             return;

@@ -6,13 +6,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, Params, ToSql};
-use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, RowChanges};
-use crate::instruments::Queue;
-use crate::telemetry::{self, Linked, Traced};
+use crate::bridge::{self, Kept, Part, PlayerUuid, RowChanges};
+use crate::telemetry;
 
 mod announced_version;
 mod approvals;
@@ -21,6 +18,7 @@ mod ban_cards;
 mod bans;
 mod been_in_guild;
 mod bridge_server;
+mod coleweight;
 mod departures;
 mod dice_stats;
 mod downtimes;
@@ -45,9 +43,11 @@ mod settings;
 mod skyblock_levels;
 mod skyblock_version;
 mod waitlist;
+mod worker;
 
 pub use migration::OpenError;
 use migration::{check, migrate};
+pub use worker::{StoreJob, spawn};
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
@@ -204,6 +204,23 @@ const MIGRATIONS: &[&str] = &["
     ) STRICT;
 ", "
     ALTER TABLE rank_rules ADD COLUMN global_place INTEGER;
+", "
+    CREATE TABLE coleweight_round (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER, costs TEXT) STRICT;
+    CREATE TABLE coleweight_profiles (
+        uuid TEXT NOT NULL,
+        profile TEXT NOT NULL,
+        weight REAL NOT NULL,
+        at INTEGER NOT NULL,
+        PRIMARY KEY (uuid, profile)
+    ) STRICT;
+    CREATE TABLE coleweight_places (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL, place INTEGER) STRICT;
+    CREATE TABLE gains (
+        uuid TEXT NOT NULL,
+        measure TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        gain REAL NOT NULL,
+        PRIMARY KEY (uuid, measure, at)
+    ) STRICT;
 "];
 
 #[derive(Clone)]
@@ -291,6 +308,7 @@ impl Store {
             mark_art: self.mark_art()?,
             head_art: self.head_art()?,
             dice_stats: self.dice_stats()?,
+            coleweight: self.coleweight()?,
             history: self.history(5)?,
         })
     }
@@ -333,6 +351,7 @@ impl Store {
             Part::MarkArt(marks) => self.save_mark_art(marks),
             Part::HeadArt(heads) => self.save_head_art(heads),
             Part::DiceStats(changes) => self.save_dice_stats(changes),
+            Part::Coleweight(change) => self.save_coleweight(change, now),
         }
     }
 
@@ -435,65 +454,10 @@ fn time(seconds: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
 }
 
-pub enum StoreJob {
-    Setting(Change),
-    Forget(Vec<&'static str>),
-    History(Change),
-    Save(Part),
-    BackUp { day: String, keep: u32 },
-}
-
-// SQLite blocks, so the writes leave the core's task, one at a time and in order. A write takes
-// milliseconds, so a full queue means a stalled disk, and the core then waits instead of losing
-// a write.
-// Each failed write goes back to the core with its error, and so does the first write that works
-// after one, and the outcome of each backup. The core's priority queue takes them, because one
-// comes for each write at most.
-pub fn spawn(
-    store: Store,
-    priority: Linked<Event>,
-) -> (mpsc::Sender<Traced<StoreJob>>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<Traced<StoreJob>>(64);
-    let worker = tokio::spawn(async move {
-        let mut failing = false;
-        while let Some(queued) = queue.recv().await {
-            let (job, span) = queued.start(Queue::Store);
-            let (store, job_span) = (store.clone(), span.clone());
-            let backup = matches!(job, StoreJob::BackUp { .. });
-            let written = tokio::task::spawn_blocking(move || {
-                job_span.in_scope(|| {
-                    let written = match job {
-                        StoreJob::Setting(change) => store.change_setting(&change),
-                        StoreJob::Forget(keys) => store.forget_settings(&keys),
-                        StoreJob::History(change) => store.record_change(&change),
-                        StoreJob::Save(part) => store.save(&part, SystemTime::now()),
-                        StoreJob::BackUp { day, keep } => {
-                            return store.back_up(&day, keep).map_err(|err| err.to_string());
-                        }
-                    };
-                    written.map_err(|err| err.to_string())
-                })
-            })
-            .await
-            .unwrap_or_else(|panicked| Err(panicked.to_string()));
-            let outcome = if backup {
-                Event::BackedUp(written)
-            } else if written.is_err() || failing {
-                failing = written.is_err();
-                Event::Written(written)
-            } else {
-                continue;
-            };
-            span.in_scope(|| {
-                let _ = priority.send(outcome);
-            });
-        }
-    });
-    (jobs, worker)
-}
-
 #[cfg(test)]
 mod backup_tests;
+#[cfg(test)]
+mod coleweight_tests;
 #[cfg(test)]
 mod database_tests;
 #[cfg(test)]

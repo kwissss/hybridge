@@ -63,6 +63,8 @@ pub enum Fetch {
     Coleweight(PlayerUuid),
     // The weights of the first 5,000 places on the leaderboard of ninjune.dev.
     ColeweightLeaderboard,
+    // What a coleweight counts for each thing that a player does, from ninjune.dev.
+    ColeweightCosts,
 }
 
 // Where a fetch goes, which picks its rate policy.
@@ -95,7 +97,9 @@ impl Fetch {
             }
             Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames | Fetch::Bazaar | Fetch::LowestBins => Source::Prices,
-            Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard => Source::Coleweight,
+            Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard | Fetch::ColeweightCosts => {
+                Source::Coleweight
+            }
         }
     }
 }

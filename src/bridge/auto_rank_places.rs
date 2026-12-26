@@ -1,10 +1,10 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
-use super::auto_ranks::DAY;
+use super::auto_ranks::{AutoRanks, DAY};
 use super::cards::{YELLOW, alert};
 use super::coleweight::Reading;
-use super::{Action, AlertKind, Core, PlayerUuid};
+use super::{Action, AlertKind, CheckedPlace, ColeweightChange, Core, Part, PlayerUuid};
 
 // Between an answer of ninjune.dev and the next read that nobody waits for. A small service gets
 // a guild's reads one at a time.
@@ -39,7 +39,25 @@ fn counts(at: SystemTime, wall: SystemTime) -> bool {
     wall.duration_since(at).unwrap_or_default() < DAY
 }
 
+impl AutoRanks {
+    // The places that the last round of the leaderboards read.
+    pub(super) fn with_places(mut self, places: &[CheckedPlace]) -> Self {
+        let known = places.iter().map(|row| (row.uuid, (row.at, row.place)));
+        self.places.known = known.collect();
+        self
+    }
+}
+
 impl RankPlaces {
+    // For a save at the end of a round, so a run after a restart takes its places too.
+    pub(super) fn save(&self) -> Action {
+        let mut places: Vec<CheckedPlace> = (self.known.iter())
+            .map(|(&uuid, &(at, place))| CheckedPlace { uuid, at, place })
+            .collect();
+        places.sort_by_key(|row| row.uuid);
+        Action::Save(Part::Coleweight(ColeweightChange::Places(places)))
+    }
+
     pub(super) fn read(&self, uuid: PlayerUuid, wall: SystemTime) -> PlaceRead {
         match self.known.get(&uuid) {
             Some((at, place)) if counts(*at, wall) => PlaceRead::Known(*place),
@@ -48,10 +66,19 @@ impl RankPlaces {
         }
     }
 
-    pub(super) fn run_started(&mut self, wall: SystemTime) {
+    // For a new run or a new round.
+    fn reads_started(&mut self, wall: SystemTime) {
         self.known.retain(|_, (at, _)| counts(*at, wall));
         self.failed.clear();
         self.forget_waits();
+    }
+
+    pub(super) fn reading(&self) -> bool {
+        self.reading.is_some()
+    }
+
+    pub(super) fn failed(&self, uuid: PlayerUuid) -> bool {
+        self.failed.contains(&uuid)
     }
 
     fn forget_waits(&mut self) {
@@ -59,8 +86,8 @@ impl RankPlaces {
         self.throttled_until = None;
     }
 
-    // Whether the wait until this end is longer than a run or a preview has left.
-    fn waits_too_long(&mut self, ends: Instant, now: Instant) -> bool {
+    // Whether the wait until this end is longer than a round, a run, or a preview has left.
+    pub(super) fn waits_too_long(&mut self, ends: Instant, now: Instant) -> bool {
         let from = self.throttled_until.map_or(now, |counted| counted.max(now));
         self.waited = (self.waited).saturating_add(ends.saturating_duration_since(from));
         self.throttled_until = Some(ends);
@@ -77,8 +104,18 @@ impl Core {
         }
     }
 
-    // For a new preview. A run that is on keeps its limit.
+    // A round that is on goes on, and the run takes its places.
+    pub(super) fn places_run_started(&mut self, wall: SystemTime) {
+        if !self.coleweight_rounds.running() {
+            self.auto_ranks.places.reads_started(wall);
+        }
+    }
+
+    // For a new preview. A run that is on keeps its limit, and a round reads nobody twice.
     pub(super) fn retry_places(&mut self) {
+        if self.coleweight_rounds.running() {
+            return;
+        }
         let running = self.auto_ranks.run_since().is_some();
         let places = &mut self.auto_ranks.places;
         places.failed.clear();
@@ -87,8 +124,16 @@ impl Core {
         }
     }
 
-    // Reads the first one. A throttle that lasts too long fails them all instead.
+    // For automatic ranks, which wait for a round that is on, because it reads their members too.
     pub(super) fn fetch_places(&mut self, missing: &[PlayerUuid], now: Instant) -> Vec<Action> {
+        if self.coleweight_rounds.running() {
+            return vec![];
+        }
+        self.read_place(missing, now)
+    }
+
+    // Reads the first one. A throttle that lasts too long fails them all instead.
+    pub(super) fn read_place(&mut self, missing: &[PlayerUuid], now: Instant) -> Vec<Action> {
         let places = &mut self.auto_ranks.places;
         let Some(&uuid) = missing.first() else {
             return vec![];
@@ -113,11 +158,15 @@ impl Core {
         if self.auto_ranks.places.reading != Some(uuid) {
             return;
         }
-        // The reads of a run count from its start, so the run a day later reads them again.
-        let at = self
-            .auto_ranks
-            .run_since()
-            .unwrap_or_else(|| self.wall_time(now));
+        let wall = self.wall_time(now);
+        // The reads of a round or a run count from its start, so the one a day later reads them
+        // again.
+        let at = (self.coleweight_rounds.since())
+            .or(self.auto_ranks.run_since())
+            .unwrap_or(wall);
+        if *reading != Reading::Failed {
+            self.coleweight_rounds.read(uuid, wall, reading);
+        }
         let places = &mut self.auto_ranks.places;
         places.reading = None;
         places.next_at = Some(now + PAUSE);
