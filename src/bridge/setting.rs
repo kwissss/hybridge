@@ -17,6 +17,9 @@ use super::version_notice::VERSION;
 use super::{Chat, ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost, Rank};
 use crate::config::Source;
 
+#[cfg(test)]
+mod test_builders;
+
 pub const DEFAULT_PREFIX: &str = "!";
 
 const LIMITS: &str = "### Daily limits\nHow many times one officer can do each per day.";
@@ -112,6 +115,12 @@ settings! {
         on_button(
             "Coleweight",
             "The command cw, join requests, and rank places. ninjune.dev gets players' UUIDs and lists them on its public leaderboard.",
+        );
+    ColeweightLeaderboards coleweight_leaderboards with_coleweight_leaderboards: Flag(bool) = false,
+        "coleweight.leaderboards", "coleweight leaderboards", Commands, None,
+        on_button(
+            "Coleweight leaderboards",
+            "cw top, cw week, and cw month. ninjune.dev gets every member's UUID each day and lists them.",
         );
     SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
         "soopy.enabled", "Soopy commands", Commands, None,
@@ -356,48 +365,5 @@ impl Settings {
             Some(Source::Env { var } | Source::SecretFile { var, .. }) => Some(var),
             Some(Source::Default | Source::Discord) | None => None,
         }
-    }
-}
-
-#[cfg(test)]
-impl Settings {
-    pub(super) fn with_sources(mut self, sources: Vec<(Key, Source)>) -> Self {
-        self.sources = sources;
-        self
-    }
-
-    pub(super) fn with_lookups(mut self, lookups: bool) -> Self {
-        self.lookups = lookups;
-        self
-    }
-
-    pub(super) fn with_server(mut self, server: Option<NonZeroU64>) -> Self {
-        self.server = server;
-        self
-    }
-
-    pub(super) fn with_wall_start(mut self, wall_start: SystemTime) -> Self {
-        self.wall_start = wall_start;
-        self
-    }
-
-    pub(super) fn with_backups(mut self, backups: u32) -> Self {
-        self.backups = backups;
-        self
-    }
-
-    pub(super) fn with_raw_commands(mut self, raw_commands: bool) -> Self {
-        self.raw_commands = raw_commands;
-        self
-    }
-
-    pub(super) fn with_test_webhook(mut self, webhook: NonZeroU64) -> Self {
-        self.test_webhook = Some(webhook);
-        self
-    }
-
-    pub(super) fn with_version(mut self, version: &'static str) -> Self {
-        self.version = version;
-        self
     }
 }

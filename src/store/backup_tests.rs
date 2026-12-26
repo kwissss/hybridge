@@ -5,8 +5,9 @@ use opentelemetry::trace::Status;
 
 use super::tests::{Folder, kept, member, save};
 use super::*;
-use crate::bridge::Ban;
 use crate::bridge::tests::{ALEX, STEVE};
+use crate::bridge::{Ban, Event};
+use crate::telemetry::Traced;
 use crate::telemetry::test_spans::{exporting, in_an_action, statuses};
 
 fn files(folder: &Folder) -> Vec<String> {

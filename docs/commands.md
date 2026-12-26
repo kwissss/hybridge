@@ -13,6 +13,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `kuudra [player]`, `trophyfish [player]`, `essence [player]`                              | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `purse [player]`                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
 | `coleweight [player]`                                                                     | shows a player's coleweight, their global place, and their percentile                                                                   |
+| `coleweighttop [period]`                                                                  | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
 | `online [rank] [count]`                                                                   | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `/list`                                                                                   | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                       | shows what a guild member needs for the next rank from automatic ranks                                                                  |
@@ -78,8 +79,15 @@ For each lookup, the player's UUID goes to ninjune.dev, and the service puts tha
 - when the player asks to join the guild, unless auto-accept takes them without a minimum global place
 - when a member joins the waitlist while the guild has a minimum global place
 - once a day for each guild member on the ladder of automatic ranks, while one of its ranks asks for a global place, and also when an admin saves such ranks on the Automatic ranks page
+- once a day for each guild member, while the leaderboards are on
 
 `nextrank` shows the global place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player.
+
+`cw top` (or `/coleweighttop`) ranks the guild by coleweight. `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first three, and Discord the first ten. Only `/coleweight` finds a player whose name is one of these words. `coleweight` then also shows what a guild member gained in 7 days, and the purge list shows the 30 days.
+
+For this, Hybridge reads every member once a day, and automatic ranks use the same reads. A gain is the rise above the highest weight of the same profile, so the first read counts nothing. Neither does a time outside the guild, nor the time around a change of what the service counts. A member with less history shows the days behind the gain, such as `12.5 in 3 days`. The gains of each day stay for 365 days, and for 30 days after a member leaves.
+
+The leaderboards are off until an admin turns on `coleweight.leaderboards`, on the Commands page of `/config`, because ninjune.dev then gets the UUID of every member each day. Turning them off keeps the history.
 
 An admin turns all of this off with the setting `coleweight.enabled`, on the Commands page of `/config`. Nothing goes to the service then.
 

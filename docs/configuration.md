@@ -64,6 +64,7 @@ An environment variable can set each setting too. It then locks that setting in 
 | `commands.fun`                  | `HYBRIDGE__COMMANDS__FUN`                  | `true`                                                                                   |
 | `commands.auction_prices`       | `HYBRIDGE__COMMANDS__AUCTION_PRICES`       | `true`                                                                                   |
 | `coleweight.enabled`            | `HYBRIDGE__COLEWEIGHT__ENABLED`            | `true`                                                                                   |
+| `coleweight.leaderboards`       | `HYBRIDGE__COLEWEIGHT__LEADERBOARDS`       | `false`                                                                                  |
 | `soopy.enabled`                 | `HYBRIDGE__SOOPY__ENABLED`                 | `false`                                                                                  |
 | `soopy.prefix`                  | `HYBRIDGE__SOOPY__PREFIX`                  | `-`, one of `! ? . - + $ % & = * _ ~ >`, not the same as `commands.prefix`               |
 | `lowest_bins.url`               | `HYBRIDGE__LOWEST_BINS__URL`               | `https://lb.tricked.dev/lowestbins?type=auction&price=available`, only with the variable |
@@ -91,6 +92,7 @@ With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight
 
 - `joining.max_coleweight_place` is the lowest global place that auto-accept and the waitlist take, so `5000` takes the top 5,000. Auto-accept leaves a player to the officers when they are not in that top, their SkyBlock API is hidden, or no answer comes within 3 seconds.
 - On the Automatic ranks page, a rank can ask for a global place in the top 5,000, or in a smaller top such as the top 100. Hybridge reads the place of each member on the ladder once a day, one at a time. A member whose place it can't read stays at their rank until the next daily run.
+- `coleweight.leaderboards` turns on the [leaderboards of the guild](commands.md#coleweight). Hybridge then sends the UUID of every member to ninjune.dev once a day. It works only while `coleweight.enabled` is `true`.
 
 While `coleweight.enabled` is `false`, nothing goes to ninjune.dev. With a minimum global place, auto-accept then leaves every request to the officers, and the waitlist takes sign-ups unchecked. Nobody moves up to a rank that asks for a global place. The Joining page and the Automatic ranks page say so.
 

@@ -82,6 +82,12 @@ pub(super) struct ColeweightReads {
     weights: Cached<Vec<f64>>,
 }
 
+impl ColeweightReads {
+    pub(super) fn forget_answers(&mut self) {
+        self.answers.clear();
+    }
+}
+
 // A lower number is a better place, so the lowest place that counts gives a top.
 pub(super) fn meets_place(place: Option<u32>, lowest: u32) -> bool {
     place.is_some_and(|place| place <= lowest)
@@ -139,10 +145,16 @@ impl Core {
             Ok(response) if response.status == 200 => Some(response.body.as_str()),
             _ => None,
         };
-        let Fetch::Coleweight(uuid) = fetched.fetch else {
-            let weights = body.and_then(|body| serde_json::from_str(body).ok());
-            self.coleweight.weights.store(weights, now);
-            return self.next_rank_leaderboard(now);
+        let uuid = match fetched.fetch {
+            Fetch::Coleweight(uuid) => uuid,
+            Fetch::ColeweightCosts => {
+                return self.coleweight_costs_fetched(body);
+            }
+            _ => {
+                let weights = body.and_then(|body| serde_json::from_str(body).ok());
+                self.coleweight.weights.store(weights, now);
+                return self.next_rank_leaderboard(now);
+            }
         };
         let reading = body.map_or(Reading::Failed, Reading::of);
         let answers = &mut self.coleweight.answers;

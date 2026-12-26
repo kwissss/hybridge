@@ -40,6 +40,11 @@ impl Departures {
         }
     }
 
+    pub(super) fn last(&self, uuid: PlayerUuid) -> Option<SystemTime> {
+        let of_player = self.list.iter().filter(|departure| departure.uuid == uuid);
+        of_player.map(|departure| departure.at).max()
+    }
+
     fn save(&self) -> Action {
         Action::Save(Part::Departures(self.list.clone()))
     }

@@ -2,10 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Action, Art, Ban, BanCard, Change, Departure, DiceCount, Downtime, ExperienceDay, HeadArt,
-    InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal, RolePermissions, Seen,
-    SkyBlockLevel, WaitingRemovals, WaitlistState,
+    Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Departure, DiceCount,
+    Downtime, ExperienceDay, HeadArt, InactivityGrace, InactivityNotice, Invite, JoinDate,
+    LimitUse, Link, MotdSchedule, PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended,
+    Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -135,6 +135,9 @@ kept_state! {
     HeadArt head_art: Vec<HeadArt>,
     // A row for each player and each of the dice, so a save holds only the changed row.
     DiceStats dice_stats: Vec<DiceCount> => RowChanges<DiceCount>,
+    // The last daily read of the coleweight leaderboards and what the reads measured, so a save
+    // holds only one change.
+    Coleweight coleweight: ColeweightHistory => ColeweightChange,
     ;
     // The days of each member that a read of the guild data gave, which the store drops after 365
     // days. Rows of members who left stay, because some leave for a short time and come back.

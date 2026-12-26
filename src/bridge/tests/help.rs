@@ -9,7 +9,7 @@ pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online or !link
 
 // Each command that works in the game, with the first and the last floor of each kind.
 const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse coleweight online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse coleweight coleweighttop online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -35,6 +35,7 @@ proptest! {
         prop_assume!(prefix != soopy);
         let settings = settings()
             .with_coleweight(true)
+            .with_coleweight_leaderboards(true)
             .with_command_prefix(prefix.clone())
             .with_soopy_commands(soopy_commands)
             .with_soopy_prefix(soopy);
@@ -66,7 +67,10 @@ proptest! {
 
 #[test]
 fn help_leaves_out_the_fun_commands_while_they_are_off() {
-    let off = settings().with_coleweight(true).with_fun_commands(false);
+    let off = settings()
+        .with_coleweight(true)
+        .with_coleweight_leaderboards(true)
+        .with_fun_commands(false);
     let lists = ["", "skyblock", "guild"]
         .map(|word| answer_in_game(off.clone(), &format!("!help {word}")))
         .concat();
@@ -280,10 +284,14 @@ fn no_two_commands_share_a_name_or_an_alias() {
     );
 }
 
-// Soopy's last commands give up their short names, so that every command keeps its arguments.
+// Soopy's commands give up their short names, and the last ones their place, so that every command
+// of the bridge keeps its arguments.
 #[test]
 fn the_help_card_keeps_the_arguments_with_every_switch_on() {
-    let all_on = settings().with_coleweight(true).with_soopy_commands(true);
+    let all_on = settings()
+        .with_coleweight(true)
+        .with_coleweight_leaderboards(true)
+        .with_soopy_commands(true);
     let (mut core, now) = ready_core_with(all_on);
     let actions = core.handle(slash("help", 7, "t1"), now);
     let [
@@ -304,8 +312,9 @@ fn the_help_card_keeps_the_arguments_with_every_switch_on() {
         "`/ah <item>` (",
         "`/dicestats [player]` · ",
         "`/floor <floor> [player]` (",
+        "`/coleweighttop [period]` · ",
         "\nnw",
-        "irlworth",
+        " more, which `/help soopy` lists.",
     ] {
         assert!(text.contains(shown), "{shown}: {text}");
     }

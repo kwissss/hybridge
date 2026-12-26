@@ -133,6 +133,7 @@ impl Api {
                 "/api/coleweight-leaderboard",
                 "/api/coleweight-leaderboard".into(),
             ),
+            Fetch::ColeweightCosts => (COLEWEIGHT, "/api/cwinfo", "/api/cwinfo".into()),
             Fetch::LowestBins => (
                 self.lowest_bins.host_str().unwrap_or_default(),
                 self.lowest_bins.path(),
@@ -158,7 +159,10 @@ impl Api {
                 let request = self.client.get(url);
                 ("GET", request.header(USER_AGENT, USER_AGENT_TEXT))
             }
-            Fetch::LowestBins | Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard => (
+            Fetch::LowestBins
+            | Fetch::Coleweight(_)
+            | Fetch::ColeweightLeaderboard
+            | Fetch::ColeweightCosts => (
                 "GET",
                 self.client.get(url).header(USER_AGENT, USER_AGENT_TEXT),
             ),
