@@ -1,6 +1,6 @@
 use tracing::{info, warn};
 use twilight_gateway::Intents;
-use twilight_http::Client;
+use twilight_http::{Client, Error};
 use twilight_model::gateway::{CloseCode, CloseFrame};
 use twilight_model::oauth::ApplicationFlags;
 
@@ -16,10 +16,13 @@ const NEEDED: Intents = Intents::GUILDS
 
 pub(super) async fn login_intents(client: &Client) -> Intents {
     // The answer holds until the next restart, so one failed read must not decide it.
-    let application = retried(|| send(client, client.current_user_application())).await;
-    from_flags(match application {
-        Ok(application) => flags_of(application).await,
-        Err(err) => Err(err.into()),
+    let read = || async {
+        flags_of(retried(|| send(client, client.current_user_application())).await?).await
+    };
+    from_flags(match read().await {
+        // `retried` does not see an answer whose body fails.
+        Err(err) if !err.is::<Error>() => read().await,
+        flags => flags,
     })
 }
 

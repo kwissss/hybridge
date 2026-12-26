@@ -131,7 +131,6 @@ impl<T> Try<T> {
 // has no limit here either, because Discord can ask for a long one.
 async fn limited<T: Unpin>(client: &Client, request: &Request) -> Result<Response<T>, Error> {
     let mut current = Try::new(client, request, true);
-    let mut dropped = false;
     let mut limit = None;
     loop {
         let over = async {
@@ -150,18 +149,15 @@ async fn limited<T: Unpin>(client: &Client, request: &Request) -> Result<Respons
             () = over => {}
         }
         // The try reads an error answer, or it waits for a rate limit after a 429. The rate limiter
-        // queues the requests of a bucket, so a copy that goes out first shows that the try no
-        // longer waits there. Only at the bot's global limit can a copy pass a try that waits.
-        let mut copy = Try::new(client, request, !dropped);
+        // queues the requests of a bucket, so a copy that gets its turn first shows that the try no
+        // longer waits there. The copy never goes out, because Discord may have taken the try. Only
+        // at the bot's global limit can a copy pass a try that waits.
+        let mut copy = Try::new(client, request, false);
         select! {
             biased;
             result = &mut current.response => return result,
             () = current.sent.notified() => {}
             result = &mut copy.response => return result,
-            () = copy.sent.notified() => {
-                current = copy;
-                dropped = true;
-            }
         }
         limit = Some(Instant::now() + TRY_LIMIT);
     }

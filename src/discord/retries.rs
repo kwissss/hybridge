@@ -17,8 +17,6 @@ pub(super) enum Failure {
     ServerError,
     // An error answer without JSON, such as a gateway's HTML page.
     ErrorPage,
-    // An error answer that never ended. `send_counted` tried the request again already.
-    Unfinished,
     Refused,
 }
 
@@ -42,13 +40,13 @@ where
 
 pub(super) fn failure(kind: &ErrorType) -> Failure {
     match kind {
-        ErrorType::RequestTimedOut => Failure::TimedOut,
+        // The bridge cancels a request only when its error answer never ends.
+        ErrorType::RequestTimedOut | ErrorType::RequestCanceled => Failure::TimedOut,
         ErrorType::RequestError => Failure::Unreached,
         ErrorType::Response { status, .. } if status.is_server_error() => Failure::ServerError,
         // Discord refuses with JSON, so an error answer without it comes from a server in front of
         // Discord. twilight keeps no status for it.
         ErrorType::Parsing { .. } => Failure::ErrorPage,
-        ErrorType::RequestCanceled => Failure::Unfinished,
         _ => Failure::Refused,
     }
 }
@@ -146,11 +144,10 @@ mod tests {
         assert!(failure(&answered(status)) == Failure::ServerError);
     }
 
-    // The bridge cancels a request only when its error answer never ends.
     #[test]
-    fn a_canceled_request_is_tried_once_and_is_no_refusal() {
+    fn a_canceled_request_is_tried_twice_and_is_no_refusal() {
         let canceled = failure(&ErrorType::RequestCanceled);
         assert!(canceled != Failure::Refused);
-        assert_eq!(tries(canceled), 1);
+        assert_eq!(tries(canceled), 2);
     }
 }
