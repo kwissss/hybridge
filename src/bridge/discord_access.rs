@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::commands::failure_card;
 use super::setting::Settings;
-use super::{Action, Core, Interaction, Part, Response};
+use super::{Action, Chat, Core, Interaction, Part, Response};
 
 const OTHER_SERVER: &str = "This bridge belongs to another Discord server.";
 
@@ -186,6 +186,19 @@ impl Core {
             settings: &self.settings,
             bot: server.and_then(|server| self.discord_access.servers.get(&server)),
             left: self.server_left(),
+        }
+    }
+
+    pub(super) fn chat_of(&self, channel: NonZeroU64) -> Option<Chat> {
+        [Chat::Guild, Chat::Officer]
+            .into_iter()
+            .find(|&chat| self.bridge_channel(chat) == Some(channel))
+    }
+
+    pub(super) fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
+        match chat {
+            Chat::Guild => self.access().guild_channel(),
+            Chat::Officer => self.access().officer_channel(),
         }
     }
 

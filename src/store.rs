@@ -18,13 +18,13 @@ mod ban_cards;
 mod bans;
 mod been_in_guild;
 mod bridge_server;
+mod coleweight;
 mod departures;
 mod dice_stats;
 mod downtimes;
 mod emoji_art;
 mod guild_experience;
 mod inactivity;
-mod jobs;
 mod join_dates;
 mod last_seen;
 mod left_server;
@@ -44,10 +44,11 @@ mod settings;
 mod skyblock_levels;
 mod skyblock_version;
 mod waitlist;
+mod worker;
 
-pub use jobs::{StoreJob, spawn};
 pub use migration::OpenError;
 use migration::{check, migrate};
+pub use worker::{StoreJob, spawn};
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
@@ -205,6 +206,23 @@ const MIGRATIONS: &[&str] = &["
 ", "
     ALTER TABLE rank_rules ADD COLUMN global_place INTEGER;
 ", "
+    CREATE TABLE coleweight_round (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER, costs TEXT) STRICT;
+    CREATE TABLE coleweight_profiles (
+        uuid TEXT NOT NULL,
+        profile TEXT NOT NULL,
+        weight REAL NOT NULL,
+        at INTEGER NOT NULL,
+        PRIMARY KEY (uuid, profile)
+    ) STRICT;
+    CREATE TABLE coleweight_places (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL, place INTEGER) STRICT;
+    CREATE TABLE gains (
+        uuid TEXT NOT NULL,
+        measure TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        gain REAL NOT NULL,
+        PRIMARY KEY (uuid, measure, at)
+    ) STRICT;
+", "
     CREATE TABLE ranks_adopted (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
     CREATE TABLE given_ranks (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL) STRICT;
     CREATE TABLE grace_periods (
@@ -312,6 +330,7 @@ impl Store {
             mark_art: self.mark_art()?,
             head_art: self.head_art()?,
             dice_stats: self.dice_stats()?,
+            coleweight: self.coleweight()?,
             history: self.history(5)?,
         })
     }
@@ -358,6 +377,7 @@ impl Store {
             Part::MarkArt(marks) => self.save_mark_art(marks),
             Part::HeadArt(heads) => self.save_head_art(heads),
             Part::DiceStats(changes) => self.save_dice_stats(changes),
+            Part::Coleweight(change) => self.save_coleweight(change, now),
         }
     }
 
@@ -462,6 +482,8 @@ fn time(seconds: i64) -> SystemTime {
 
 #[cfg(test)]
 mod backup_tests;
+#[cfg(test)]
+mod coleweight_tests;
 #[cfg(test)]
 mod database_tests;
 #[cfg(test)]

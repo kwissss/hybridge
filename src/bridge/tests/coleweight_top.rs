@@ -1,0 +1,178 @@
+use super::auto_rank_runs::logged_in;
+use super::auto_ranks::members;
+use super::coleweight_rounds::{leaderboards_on, round, weights};
+use super::interaction_answers::slash_with;
+use super::soopy::steve_types;
+use super::*;
+
+fn first_round(rows: &[(PlayerUuid, f64)]) -> (Core, Instant) {
+    let (mut core, now, started) = logged_in((leaderboards_on(), members(vec![])));
+    let end = round(&mut core, started, now, weights(rows));
+    (core, end.at)
+}
+
+// The line that the command brings into the game.
+pub(super) fn in_game(core: &mut Core, command: &str, now: Instant) -> String {
+    super::dice_rolls::answers(core, steve_types(command), now)
+}
+
+// The text of the card that a member gets for /coleweighttop.
+pub(super) fn on_discord(core: &mut Core, period: &str, now: Instant) -> String {
+    let event = slash_with(OTHER_CHANNEL, "coleweighttop", &[period]);
+    let actions = without_saves(core.handle(event, now));
+    let [
+        Action::Respond {
+            response: Response::Card(card),
+            ..
+        },
+    ] = actions.as_slice()
+    else {
+        panic!("{actions:?}");
+    };
+    card.sections.join("\n")
+}
+
+const WEIGHTS: [(PlayerUuid, f64); 4] =
+    [(ALEX, 1_500.5), (STEVE, 727.59), (BOB, 727.59), (CARL, 3.0)];
+
+#[test]
+fn cw_top_names_the_first_members_by_weight_in_the_game() {
+    let (mut core, now) = first_round(&WEIGHTS);
+    assert_eq!(
+        in_game(&mut core, "!cw top", now),
+        "The coleweight board starts with Alex at 1,500.5, Bob at 727.59 and Steve at 727.59."
+    );
+}
+
+#[test]
+fn coleweighttop_on_discord_shows_the_card_with_shared_places() {
+    let (mut core, now) = first_round(&WEIGHTS);
+    assert_eq!(
+        on_discord(&mut core, "", now),
+        "**Coleweight top**\n\
+         #1 Alex · 1,500.5\n#2 Bob · 727.59\n#2 Steve · 727.59\n#4 Carl · 3\n\
+         -# The last daily read was <t:1700000002:R>."
+    );
+}
+
+fn steve_core(settings: Settings) -> (Core, Instant) {
+    let kept = Kept {
+        player_names: super::auto_links::directory_knows(&["Steve"]),
+        ..Kept::default()
+    };
+    settled_core_with((settings, kept))
+}
+
+fn told(settings: Settings, period: &str) -> String {
+    let (mut core, now) = settled_core_with(settings);
+    on_discord_privately(&mut core, period, now)
+}
+
+fn on_discord_privately(core: &mut Core, period: &str, now: Instant) -> String {
+    let event = slash_with(OTHER_CHANNEL, "coleweighttop", &[period]);
+    match without_saves(core.handle(event, now)).as_slice() {
+        [
+            Action::Respond {
+                response: Response::PrivateCard(card),
+                ..
+            },
+        ] => card.sections.join("\n"),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_slash_command_names_the_switch_that_is_off() {
+    assert_eq!(
+        told(super::coleweight::coleweight_on(), "week"),
+        "**Coleweight top**\nColeweight leaderboards are off. An admin can turn them on in /config."
+    );
+    let hidden = settings().with_coleweight_leaderboards(true);
+    assert_eq!(
+        told(hidden, ""),
+        "**Coleweight top**\nColeweight is off. An admin can turn it on in /config."
+    );
+}
+
+#[test]
+fn the_words_after_cw_are_only_chat_while_the_leaderboards_are_off() {
+    for command in ["!cw top", "!cw week", "!cw month", "!coleweighttop"] {
+        let (mut core, now) = steve_core(super::coleweight::coleweight_on());
+        let actions = core.handle(steve_types(command), now);
+        assert_eq!(super::coleweight::asked(&actions), [], "{command}");
+        assert_eq!(sends_over_time(&mut core, actions, now), [], "{command}");
+    }
+}
+
+#[test]
+fn help_names_the_switch_that_is_off() {
+    let line = |settings: Settings| {
+        let (mut core, now) = steve_core(settings);
+        in_game(&mut core, "!help cw top", now)
+    };
+    assert_eq!(
+        line(super::coleweight::coleweight_on()),
+        "Coleweight leaderboards are off. An admin can turn them on."
+    );
+    assert_eq!(
+        line(settings().with_coleweight_leaderboards(true)),
+        "Coleweight is off. An admin can turn it on."
+    );
+    assert_eq!(
+        line(leaderboards_on()),
+        "!coleweighttop [period]. Show the guild by coleweight, or by the gain of 7 or 30 days."
+    );
+}
+
+// Discord shows a long list in one card.
+#[test]
+fn the_card_of_a_big_guild_shows_the_first_ten() {
+    let players: Vec<(PlayerUuid, String)> = (1..=13)
+        .map(|index| {
+            (
+                player_uuid(&format!("{index:032x}")),
+                format!("player_{index:02}"),
+            )
+        })
+        .collect();
+    let rows: Vec<(PlayerUuid, &str, u64)> = (players.iter())
+        .map(|(uuid, name)| (*uuid, name.as_str(), super::purge::LONG_AGO))
+        .collect();
+    let kept = Kept {
+        coleweight: ColeweightHistory {
+            last_round: Some(wall(0)),
+            profiles: (players.iter())
+                .zip(1_u32..)
+                .map(|((uuid, _), weight)| ProfileWeight {
+                    uuid: *uuid,
+                    profile: "Apple".into(),
+                    weight: weight.into(),
+                    at: wall(0),
+                })
+                .collect(),
+            ..ColeweightHistory::default()
+        },
+        ..seen_members(&rows)
+    };
+    let names: String = players
+        .iter()
+        .map(|(_, name)| format!("{name} ●  "))
+        .collect();
+    let list = super::members_page::list_of(vec![
+        line("                             -- Guild Master --"),
+        super::members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+        line("                             -- Member --"),
+        super::members_page::listed(&names, &[false; 13]),
+    ]);
+    let (mut core, now, _) =
+        super::auto_rank_runs::logged_in_with((leaderboards_on(), kept), &GUILD_MASTER, list);
+    let card = on_discord(&mut core, "", now);
+    assert!(
+        card.starts_with("**Coleweight top**\n#1 player\\_13 · 13\n"),
+        "{card}"
+    );
+    assert!(
+        card.contains("\n#10 player\\_04 · 4\nand 3 more."),
+        "{card}"
+    );
+}

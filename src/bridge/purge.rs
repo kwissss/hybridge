@@ -2,8 +2,9 @@ use std::collections::{HashSet, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::answer_style::thousands;
+use super::answer_style::{decimals, plural, thousands};
 use super::cards::unix;
+use super::coleweight_gains::MONTH;
 use super::commands::guild::KICK;
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
@@ -159,6 +160,13 @@ impl Core {
                 row.push_str(&format!(
                     " · {} guild experience in 7 days",
                     thousands(experience)
+                ));
+            }
+            if let Some(gain) = self.member_gain(uuid, MONTH) {
+                row.push_str(&format!(
+                    " · {} coleweight in {}",
+                    decimals(gain.amount),
+                    plural(gain.days.into(), "day")
                 ));
             }
             members.push((uuid, row));

@@ -29,6 +29,8 @@ mod chat_look;
 mod chat_posts;
 mod closed;
 mod coleweight;
+mod coleweight_gains;
+mod coleweight_rounds;
 mod commands;
 mod components;
 mod config_change;
@@ -207,6 +209,11 @@ pub use chat_posts::{AsPlayer, ChatPost, RelayedLines};
 use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
 pub use closed::stop_reason;
 use coleweight::ColeweightReads;
+use coleweight_gains::ColeweightGains;
+pub use coleweight_gains::{
+    CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, ProfileWeight,
+};
+use coleweight_rounds::ColeweightRounds;
 use commands::Level;
 #[cfg(test)]
 pub use commands::all as all_commands;
@@ -365,6 +372,8 @@ pub struct Core {
     market_prices: MarketPrices,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
+    coleweight_rounds: ColeweightRounds,
+    coleweight_gains: ColeweightGains,
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
@@ -459,6 +468,7 @@ impl Core {
             mark_art,
             head_art,
             dice_stats,
+            coleweight,
             history,
         } = kept;
         Self {
@@ -520,15 +530,18 @@ impl Core {
             market_prices: MarketPrices::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),
+            coleweight_rounds: ColeweightRounds::new(coleweight.last_round),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds)
+                .with_places(&coleweight.places),
             rank_graces: RankGraces::new(
                 ranks_adopted,
                 given_ranks,
                 grace_periods,
                 pending_demotions,
             ),
+            coleweight_gains: ColeweightGains::new(coleweight),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),
@@ -596,6 +609,7 @@ impl Core {
         actions.extend(self.expire_notice_replies(now));
         actions.extend(self.motd_schedule_tick(now));
         actions.extend(self.anniversaries_tick(now));
+        actions.extend(self.coleweight_round_tick(now));
         actions.extend(self.auto_ranks_tick(now));
         actions.extend(self.guild_data_tick(now));
         actions.extend(self.news_tick(now));
@@ -616,19 +630,6 @@ impl Core {
         actions.extend(self.fetch_tick(now));
         let actions = self.finish_actions(actions, pressed, stopping, now);
         (actions, std::mem::take(&mut self.trace))
-    }
-
-    fn chat_of(&self, channel: NonZeroU64) -> Option<Chat> {
-        [Chat::Guild, Chat::Officer]
-            .into_iter()
-            .find(|&chat| self.bridge_channel(chat) == Some(channel))
-    }
-
-    fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
-        match chat {
-            Chat::Guild => self.access().guild_channel(),
-            Chat::Officer => self.access().officer_channel(),
-        }
     }
 }
 

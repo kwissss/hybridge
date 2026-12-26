@@ -35,6 +35,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("commands.fun", "false"),
         ("commands.auction_prices", "false"),
         ("coleweight.enabled", "false"),
+        ("coleweight.leaderboards", "true"),
         ("soopy.enabled", "true"),
         ("soopy.prefix", "."),
         ("relay.link_encoder", "none"),

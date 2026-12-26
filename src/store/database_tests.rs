@@ -140,7 +140,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let folder = Folder::new("newer");
     drop(Store::open(&folder.database()).unwrap());
     let connection = Connection::open(folder.database()).unwrap();
-    connection.pragma_update(None, "user_version", 10).unwrap();
+    connection.pragma_update(None, "user_version", 11).unwrap();
     drop(connection);
     let Err(err) = Store::open(&folder.database()) else {
         panic!("a newer database opened");
@@ -148,7 +148,7 @@ fn a_database_from_a_newer_version_stops_the_start() {
     let err: Box<dyn std::error::Error + Send + Sync> = Box::new(err);
     assert_eq!(
         err.to_string(),
-        "/config/hybridge.db has schema version 10, but this Hybridge knows only up to 9, so \
+        "/config/hybridge.db has schema version 11, but this Hybridge knows only up to 10, so \
          start the newer Hybridge that wrote it"
     );
 }

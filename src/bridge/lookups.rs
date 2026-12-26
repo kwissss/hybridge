@@ -78,7 +78,8 @@ impl Question {
             | Fetch::Bazaar
             | Fetch::LowestBins
             | Fetch::Coleweight(_)
-            | Fetch::ColeweightLeaderboard => None,
+            | Fetch::ColeweightLeaderboard
+            | Fetch::ColeweightCosts => None,
         }
     }
 
@@ -270,7 +271,8 @@ impl Lookups {
             | Fetch::Bazaar
             | Fetch::LowestBins
             | Fetch::Coleweight(_)
-            | Fetch::ColeweightLeaderboard => (Duration::ZERO, false),
+            | Fetch::ColeweightLeaderboard
+            | Fetch::ColeweightCosts => (Duration::ZERO, false),
         };
         if usable {
             let cached = Cached {

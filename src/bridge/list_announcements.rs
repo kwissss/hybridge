@@ -38,6 +38,7 @@ impl Core {
                 actions.extend(self.levels_outside());
                 actions.extend(self.holds_outside());
                 actions.extend(self.given_ranks_listed(now));
+                actions.extend(self.gains_outside(now));
                 self.slots_after_list(now);
                 actions
             }
@@ -69,6 +70,7 @@ impl Core {
                 actions.extend(self.levels_outside());
                 actions.extend(self.holds_outside());
                 actions.extend(self.given_ranks_listed(now));
+                actions.extend(self.gains_outside(now));
                 actions.extend(self.bans_outside());
                 actions
             }
