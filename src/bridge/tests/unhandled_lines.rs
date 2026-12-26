@@ -1,4 +1,6 @@
 use super::account_standing::LIMBO_GREETING;
+use super::boop::slash_boop;
+use super::moderation::officer_slash;
 use super::queries::{INFO, info_shown};
 use super::*;
 
@@ -50,9 +52,17 @@ fn only_lines_that_the_bridge_does_not_handle_are_logged() {
             "Guild > [MVP+] Steve [Officer]: ",
             vec![],
         ),
-        ("captured: repeated message rejection", REPEAT, vec![]),
-        ("captured: too many commands", TOO_MANY, vec![]),
-        ("captured: excessive spam", SPAM, vec![]),
+        (
+            "captured: repeated message rejection",
+            REPEAT,
+            vec![unhandled(REPEAT, 1)],
+        ),
+        (
+            "captured: too many commands",
+            TOO_MANY,
+            vec![unhandled(TOO_MANY, 1)],
+        ),
+        ("captured: excessive spam", SPAM, vec![unhandled(SPAM, 1)]),
         ("captured: Limbo greeting", LIMBO_GREETING[0], vec![]),
         ("captured: Limbo hint", LIMBO_GREETING[1], vec![]),
         ("blank line", "  ", vec![]),
@@ -92,6 +102,50 @@ fn a_line_that_a_waiting_guild_command_takes_is_not_logged() {
         .flat_map(|text| core.handle(line(text), now))
         .collect();
     assert_eq!(logged(actions), []);
+}
+
+fn refusals() -> impl Iterator<Item = &'static str> {
+    REJECTIONS.into_iter().chain([TOO_FAST, TOO_MANY, SPAM])
+}
+
+#[test]
+fn a_refusal_that_nothing_takes_is_logged() {
+    for refusal in refusals() {
+        let (mut core, now) = settled_core();
+        core.handle(discord("Alice", "hi"), now);
+        core.handle(echo("Alice: hi"), now);
+        assert_eq!(
+            logged(core.handle(line(refusal), now)),
+            [unhandled(refusal, 1)],
+            "{refusal}"
+        );
+    }
+}
+
+// The bridge gave up on the message after 3 seconds, so nothing takes the refusal.
+#[test]
+fn a_refusal_that_comes_too_late_for_its_message_is_logged() {
+    let (mut core, now) = settled_core();
+    core.handle(discord("Alice", "hi"), now);
+    core.handle(Event::Tick, now + Duration::from_secs(3));
+    let late = core.handle(line(REPEAT), now + Duration::from_secs(4));
+    assert_eq!(logged(late), [unhandled(REPEAT, 1)]);
+}
+
+#[test]
+fn a_refusal_of_a_message_or_a_command_is_not_logged() {
+    let unmute = || officer_slash("unmute", &["Steve"], "t1");
+    for refusal in refusals() {
+        for (label, event) in [("message", discord("Alice", "hi")), ("unmute", unmute())] {
+            let (mut core, now) = settled_core();
+            assert_eq!(sends(core.handle(event, now)).len(), 1, "{label}");
+            let actions = core.handle(line(refusal), now);
+            assert_eq!(logged(actions), [], "{label}: {refusal}");
+        }
+    }
+    let (mut core, now) = settled_core();
+    core.handle(slash_boop("alex"), now);
+    assert_eq!(logged(core.handle(line(REPEAT), now)), [], "boop");
 }
 
 #[test]

@@ -359,7 +359,7 @@ A message in the log channel that tells staff about the state of the bridge, suc
 _Avoid_: Log message, guild notification
 
 **Unhandled line**:
-A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed.
+A chat line from the game that the bridge does not understand and that no waiting guild command takes, such as a lobby line or a message that Hypixel changed. A rejection that belongs to no guild command and no chat line in flight is one too.
 _Avoid_: Unknown message, unparsed line
 
 **Trace note**:

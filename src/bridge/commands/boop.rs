@@ -27,7 +27,13 @@ pub const BOOP: Definition = Definition {
 
 pub(super) const COMMANDS: &[Definition] = &[BOOP];
 
-fn boop(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
+const KIND: &str = "boop";
+
+// Hypixel refuses a boop that comes less than about 5 seconds after the account's last one, also
+// one of another player.
+const GAP: Duration = Duration::from_secs(5);
+
+fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let player = match invocation.argument() {
         None => Err(format!(
             "Name a player, for example {}boop PolarBlunk.",
@@ -37,6 +43,7 @@ fn boop(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
             Err("That is not a valid player name.".into())
         }
         Some(_) if !core.connections.minecraft() => Err(NOT_CONNECTED.into()),
+        Some(_) if core.runner.waits_or_went_out_within(KIND, GAP, now) => Err(TOO_SOON.into()),
         Some(player) => Ok(player),
     };
     let requester = invocation.requester;
@@ -58,11 +65,16 @@ struct Boop {
 
 impl GuildCommand for Boop {
     fn kind(&self) -> &'static str {
-        "boop"
+        KIND
     }
 
     fn read(&self, line: &ReplyLine) -> Option<Outcome> {
         read(&self.player, &line.line.text)
+    }
+
+    // A boop is the same private message each time.
+    fn repeat_refusal(&self) -> Option<&'static str> {
+        Some("Hypixel refuses two boops in a row. Try again in a few minutes.")
     }
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, _: Instant) -> Vec<Action> {
@@ -70,8 +82,11 @@ impl GuildCommand for Boop {
     }
 }
 
+const TOO_SOON: &str = "Someone was booped a moment ago. Try again in a few seconds.";
+
 // Hypixel's refusals of a boop, and the plain words for each.
-const REFUSALS: [(&str, &str); 3] = [
+const REFUSALS: [(&str, &str); 4] = [
+    ("This command is on cooldown!", TOO_SOON),
     (
         "That player is not online!",
         "{player} is not online. Boop them when they are.",

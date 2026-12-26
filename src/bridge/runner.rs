@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 
 use super::cards::{GREEN, RED, YELLOW};
@@ -12,15 +12,13 @@ use super::game_permissions::GamePermission;
 use super::guild_reads::{Framed, GuildRead};
 use super::in_game::GameLine;
 use super::send_queue::LineId;
-use super::{Action, Core, Rejection};
+use super::{Action, Core};
 
 // Hypixel answers a guild command at once, so a longer wait means no answer.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 pub(super) const NO_ANSWER: &str = "Hypixel did not answer.";
 pub(super) const STOPPED: &str = "The bridge stopped before Hypixel answered.";
 const TOOK_TOO_LONG: &str = "The bridge took too long to send it. Try again.";
-const COMMANDS_TOO_FAST: &str = "Hypixel got commands too fast. Try again in a few seconds.";
-const MESSAGES_TOO_FAST: &str = "Hypixel got messages too fast. Try again in a few seconds.";
 
 // A guild command in flight that waits for one reply to its game line, such as a kick, a boop,
 // or a MOTD step. It knows how it reads Hypixel's reply, the guild permission that a refusal
@@ -41,6 +39,12 @@ pub(super) trait GuildCommand: Send + 'static {
 
     // The guild notification of the same line names the officer instead of the bridge account.
     fn credit(&self, _outcome: &Outcome) -> Option<Credit> {
+        None
+    }
+
+    // The plain words for Hypixel's refusal of a repeated message. None for a line that sends no
+    // message.
+    fn repeat_refusal(&self) -> Option<&'static str> {
         None
     }
 
@@ -129,7 +133,7 @@ impl Outcome {
     }
 }
 
-struct Entry {
+pub(super) struct Entry {
     line: GameLine,
     // The line in the send queue, until it goes out.
     queued: LineId,
@@ -141,6 +145,13 @@ struct Entry {
     // Hypixel refused the line for speed once, or the command was withdrawn after its line went
     // out, so the next refusal for speed fails it.
     retried: bool,
+}
+
+impl Entry {
+    pub(super) fn fail(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
+        core.trace.ended.extend(self.sent);
+        self.work.fail_with(core, reason, now)
+    }
 }
 
 // A guild command's line that goes again.
@@ -191,6 +202,13 @@ impl Work {
         self
     }
 
+    fn repeat_refusal(&self) -> Option<&'static str> {
+        match self {
+            Work::Command { command, .. } => command.repeat_refusal(),
+            Work::Read { .. } => None,
+        }
+    }
+
     fn swallows(&self) -> bool {
         matches!(self, Work::Read { .. })
     }
@@ -235,6 +253,8 @@ impl Work {
 #[derive(Default)]
 pub(super) struct Runner {
     entries: VecDeque<Entry>,
+    // When the last line of each kind went out.
+    last_sent: HashMap<&'static str, Instant>,
 }
 
 struct Taken {
@@ -252,7 +272,14 @@ impl Runner {
         {
             entry.sent = Some(now);
             entry.written = written;
+            self.last_sent.insert(entry.work.kind(), now);
         }
+    }
+
+    // Whether a line of this kind waits to go out, or went out less than `gap` ago.
+    pub(super) fn waits_or_went_out_within(&self, kind: &str, gap: Duration, now: Instant) -> bool {
+        (self.entries.iter()).any(|entry| entry.sent.is_none() && entry.work.kind() == kind)
+            || (self.last_sent.get(kind)).is_some_and(|&sent| now < sent + gap)
     }
 
     fn read(&mut self, line: &ReplyLine) -> Option<Taken> {
@@ -330,7 +357,20 @@ impl Runner {
         (self.entries.iter()).filter_map(|entry| Some((entry.queued, entry.sent?)))
     }
 
-    fn take(&mut self, queued: LineId) -> Option<Entry> {
+    // The oldest command in flight that sends a message, and whose answer can still come, with
+    // its words for the refusal of a repeat.
+    pub(super) fn take_repeated(
+        &mut self,
+        waits: impl Fn(Instant) -> bool,
+    ) -> Option<(Entry, &'static str)> {
+        let (index, text) = (self.entries.iter().enumerate()).find_map(|(index, entry)| {
+            entry.sent.filter(|&sent| waits(sent))?;
+            Some((index, entry.work.repeat_refusal()?))
+        })?;
+        Some((self.entries.remove(index)?, text))
+    }
+
+    pub(super) fn take(&mut self, queued: LineId) -> Option<Entry> {
         let index = self
             .entries
             .iter()
@@ -369,7 +409,7 @@ impl Core {
     // The line goes out through the send queue, and the command's kind gets one outcome, unless
     // `withdraw` takes the line back.
     pub(super) fn run_in_game(&mut self, line: GameLine, command: impl GuildCommand) -> LineId {
-        let queued = self.send_queue.push(command.kind(), line.clone());
+        let queued = self.send_queue.push_command(command.kind(), line.clone());
         let work = Work::Command {
             command: Box::new(command),
             outcome: None,
@@ -412,14 +452,16 @@ impl Core {
 
     pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
         let line = read.line();
-        let queued = self.send_queue.push(read.kind(), line.clone());
+        let queued = self.send_queue.push_command(read.kind(), line.clone());
         self.runner.push(line, queued, guild_read(read));
     }
 
     // Ahead of the lines that wait, so its answer comes before theirs.
     pub(super) fn read_first(&mut self, read: impl GuildRead) {
         let line = read.line();
-        let queued = self.send_queue.push_first(read.kind(), line.clone());
+        let queued = self
+            .send_queue
+            .push_command_first(read.kind(), line.clone());
         self.runner.push_first(line, queued, guild_read(read));
     }
 
@@ -454,25 +496,6 @@ impl Core {
         Some(actions)
     }
 
-    // The command's own kind may not read a refusal, such as `g online`, so the refusal fails it
-    // here, and no later command takes it.
-    pub(super) fn in_flight_refused_twice(
-        &mut self,
-        queued: LineId,
-        rejection: Rejection,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Some(entry) = self.runner.take(queued) else {
-            return Vec::new();
-        };
-        self.trace.ended.extend(entry.sent);
-        let reason = match rejection {
-            Rejection::Spam => MESSAGES_TOO_FAST,
-            _ => COMMANDS_TOO_FAST,
-        };
-        entry.work.fail_with(self, reason, now)
-    }
-
     pub(super) fn in_flight_expired(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for (sent, work) in self.runner.expired(now) {
@@ -496,7 +519,7 @@ impl Core {
         let mut actions = Vec::new();
         for entry in self.runner.unsent_asked(&late) {
             self.send_queue.remove(entry.queued);
-            actions.extend(entry.work.fail_with(self, reason, now));
+            actions.extend(entry.fail(self, reason, now));
         }
         actions
     }

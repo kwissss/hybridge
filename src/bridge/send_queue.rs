@@ -7,8 +7,7 @@ use super::late_answers::{LateAnswers, UnansweredLine};
 use super::lost_messages::{LostReplies, Origin};
 use super::runner::Retry;
 use super::{
-    Action, Chat, Core, LostReason, Mark, ONLINE_LINE, ReactionEmoji, Rejection, SEND_INTERVAL,
-    SentLine,
+    Action, Chat, Core, LostReason, Mark, ONLINE_LINE, ReactionEmoji, SEND_INTERVAL, SentLine,
 };
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
@@ -31,8 +30,17 @@ enum Sort {
     // The online line, which shows whether the account can speak. No person waits for it, so
     // it waits for the connection however long it takes.
     Probe,
-    // A guild command, whose answer the runner reads, or another line, such as `limbo`.
+    // A guild command, whose answer the runner reads.
+    Command,
+    // A line that the runner does not know, such as `limbo` or a raw line.
     Other,
+}
+
+impl Sort {
+    // Hypixel shows only these back or rejects them.
+    fn is_chat(self) -> bool {
+        matches!(self, Sort::Chat | Sort::Probe)
+    }
 }
 
 struct Line {
@@ -144,6 +152,11 @@ impl SendQueue {
         self.push_back(line)
     }
 
+    pub(super) fn push_command(&mut self, kind: &'static str, line: GameLine) -> LineId {
+        let line = self.line(kind, Sort::Command, line);
+        self.push_back(line)
+    }
+
     // Hypixel answers a raw line of guild chat or officer chat as it answers each other one.
     pub(super) fn push_raw(&mut self, line: GameLine) -> LineId {
         let text = line.sent();
@@ -199,8 +212,8 @@ impl SendQueue {
         id
     }
 
-    pub(super) fn push_first(&mut self, kind: &'static str, line: GameLine) -> LineId {
-        let line = self.line(kind, Sort::Other, line);
+    pub(super) fn push_command_first(&mut self, kind: &'static str, line: GameLine) -> LineId {
+        let line = self.line(kind, Sort::Command, line);
         self.push_front(line)
     }
 
@@ -220,13 +233,14 @@ impl SendQueue {
     }
 
     pub(super) fn push_fixed_first(&mut self, line: &'static str) {
-        self.push_first(line, GameLine::fixed(line));
+        let line = self.line(line, Sort::Other, GameLine::fixed(line));
+        self.push_front(line);
     }
 
     // No chat line waits ahead of the probe.
     pub(super) fn probe_waits_first(&self) -> bool {
         (self.lines.iter())
-            .find(|line| line.sort != Sort::Other)
+            .find(|line| line.sort.is_chat())
             .is_some_and(|line| line.sort == Sort::Probe)
     }
 
@@ -291,17 +305,14 @@ impl SendQueue {
         if self
             .last_send
             .is_some_and(|last| now.duration_since(last) < SEND_INTERVAL)
-            || self
-                .in_flight
-                .as_ref()
-                .is_some_and(|sent| sent.answer_due.is_some())
+            || self.chat_line_in_flight()
         {
             return None;
         }
         let line = self.lines.pop_front()?;
         self.last_send = Some(now);
-        // Hypixel shows only a chat line back. The runner waits for the answer of a guild command.
-        let answer_due = matches!(line.sort, Sort::Chat | Sort::Probe).then_some(now + ANSWER_WAIT);
+        // The runner waits for the answer of a guild command.
+        let answer_due = line.sort.is_chat().then_some(now + ANSWER_WAIT);
         let sent = Sent {
             id: line.id,
             kind: line.kind,
@@ -317,18 +328,33 @@ impl SendQueue {
         Some(sent)
     }
 
+    // The runner knows when a guild command is finished, so its line does not count.
+    pub(super) fn other_line_in_flight(&self) -> bool {
+        (self.in_flight.as_ref()).is_some_and(|sent| sent.line.sort != Sort::Command)
+    }
+
+    pub(super) fn chat_line_in_flight(&self) -> bool {
+        (self.in_flight.as_ref()).is_some_and(|sent| sent.answer_due.is_some())
+    }
+
     fn set_text_in_flight(&mut self, text: GameLine) {
         if let Some(sent) = &mut self.in_flight {
             sent.line.text = text;
         }
     }
 
-    fn sent_after(&self, at: Instant) -> bool {
-        self.last_send.is_some_and(|last| last > at)
+    // Hypixel answers in order, so a guild command that went out longer than the answer wait ago
+    // got its answer, read or not, once a later line went out.
+    pub(super) fn may_get_answer(&self, sent: Instant, now: Instant) -> bool {
+        now < sent + ANSWER_WAIT || self.last_send.is_none_or(|last| last <= sent)
     }
 
     // The line in flight goes again first, once, and a second refusal fails it.
-    fn line_refused_for_speed(&mut self, error: ReactionEmoji, now: Instant) -> Vec<Action> {
+    pub(super) fn line_refused_for_speed(
+        &mut self,
+        error: ReactionEmoji,
+        now: Instant,
+    ) -> Vec<Action> {
         let Some(InFlight { mut line, .. }) = self.in_flight.take() else {
             return Vec::new();
         };
@@ -342,19 +368,19 @@ impl SendQueue {
     }
 
     // The runner keeps a guild command's line, which goes again first.
-    fn retry_command(&mut self, id: LineId, retry: Retry) {
+    pub(super) fn retry_command(&mut self, id: LineId, retry: Retry) {
         self.forget(id);
         let line = Line {
             id,
             written: retry.written,
             retried: true,
-            ..self.line(retry.kind, Sort::Other, retry.line)
+            ..self.line(retry.kind, Sort::Command, retry.line)
         };
         self.push_front(line);
     }
 
     // The line of a guild command in flight is the runner's, which reads Hypixel's answer.
-    fn forget(&mut self, id: LineId) {
+    pub(super) fn forget(&mut self, id: LineId) {
         self.in_flight.take_if(|sent| sent.line.id == id);
     }
 
@@ -493,31 +519,6 @@ impl SendQueue {
 }
 
 impl Core {
-    // Hypixel answers in order, so the refusal belongs to the oldest guild command that waits for
-    // its answer, or else to the last line. A command that went out longer than the answer wait
-    // ago got its answer, read or not, so a refusal after a later line is not its.
-    pub(super) fn refused_for_speed(&mut self, rejection: Rejection, now: Instant) -> Vec<Action> {
-        let command = (self.runner.went_out())
-            .find(|&(_, sent)| now < sent + ANSWER_WAIT || !self.send_queue.sent_after(sent))
-            .map(|(command, _)| command);
-        let Some(command) = command else {
-            let error = self.mark_reaction(Mark::Error);
-            let mut actions = self.send_queue.line_refused_for_speed(error, now);
-            actions.extend(self.answer_posts(now));
-            return actions;
-        };
-        match self.runner.retry(command) {
-            Some(retry) => {
-                self.send_queue.retry_command(command, retry);
-                Vec::new()
-            }
-            None => {
-                self.send_queue.forget(command);
-                self.in_flight_refused_twice(command, rejection, now)
-            }
-        }
-    }
-
     pub(super) fn send_next(&mut self, now: Instant) -> Vec<Action> {
         let error = self.mark_reaction(Mark::Error);
         let mut actions = self.send_queue.unanswered(now, error);
