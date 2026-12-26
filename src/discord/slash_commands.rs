@@ -1,5 +1,8 @@
 use std::num::NonZeroU64;
+use std::time::Duration;
 
+use tokio::time::timeout;
+use twilight_http::response::DeserializeBodyErrorType::Deserializing;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionChoice, CommandOptionChoiceValue, CommandOptionType,
     CommandType,
@@ -14,6 +17,10 @@ use super::post::Poster;
 use super::retries::{Failure, failure, retried};
 use crate::bridge::{Argument, CONFIG, Definition, Kind, config_areas, slash_commands};
 use crate::telemetry;
+
+// twilight's own timeout ends at the headers of an answer, and a body that never ends would hold up
+// the queue of slash commands for good.
+const BODY_TIMEOUT: Duration = Duration::from_secs(10);
 
 impl Poster {
     // Commands for one server appear at once, unlike global commands. Discord can hold a set back
@@ -32,16 +39,25 @@ impl Poster {
         })
         .await;
         let listed = match read {
-            Ok(response) => response.models().await,
+            Ok(response) => timeout(BODY_TIMEOUT, response.models()).await,
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot read the slash commands");
                 return failure(err.kind()) == Failure::Refused;
             }
         };
         match listed {
-            Ok(listed) if same_commands(commands, &listed) => return true,
-            Ok(_) => {}
-            Err(err) => {
+            Ok(Ok(listed)) if same_commands(commands, &listed) => return true,
+            Ok(Ok(_)) => {}
+            // Each later read would fail the same way, and a set needs no list.
+            Ok(Err(err)) if matches!(err.kind(), Deserializing) => {
+                telemetry::warn_failed!(err, "cannot compare the slash commands, so they are set");
+            }
+            Ok(Err(err)) => {
+                telemetry::warn_failed!(err, "cannot read the slash commands");
+                return false;
+            }
+            Err(_) => {
+                let err = "the list of Discord did not end in time";
                 telemetry::warn_failed!(err, "cannot read the slash commands");
                 return false;
             }
