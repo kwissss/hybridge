@@ -2,6 +2,7 @@ use super::auto_rank_runs::read_list;
 use super::auto_ranks::rule;
 use super::coleweight::asked;
 use super::coleweight_ranks::{member_elite_officer, placed, promotions};
+use super::coleweight_rounds::round;
 use super::panel::{member_press, panel_press};
 use super::rank_demotions::given;
 use super::rank_graces::Read::*;
@@ -179,4 +180,44 @@ fn coleweight_that_turns_off_during_a_run_demotes_nobody() {
     let off = press(&mut guild, "commands", "toggle:coleweight.enabled");
     let sent = sends_over_time(&mut guild.core, off, at);
     assert_eq!(promotions(&sent), Vec::<&str>::new());
+}
+
+// With the leaderboards on, the round starts 2 seconds after the run here, so the run of the next
+// day still takes its places.
+#[test]
+fn one_read_that_two_runs_take_counts_as_one_good_run() {
+    let (settings, kept) = demoting(member_elite_officer());
+    let elite = GivenRank {
+        uuid: CARL,
+        rank: "Elite".into(),
+    };
+    let kept = Kept {
+        ranks_adopted: true,
+        given_ranks: vec![elite],
+        grace_periods: vec![carls_grace(WEEK_LATER, None)],
+        coleweight: ColeweightHistory {
+            last_round: Some(wall(4) - DAY),
+            ..ColeweightHistory::default()
+        },
+        ..kept
+    };
+    let settings = settings.with_coleweight_leaderboards(true);
+    let mut guild = Guild::with((settings, kept), "Officer", "Elite");
+    let mut seen = Vec::new();
+    for day in 0..3 {
+        let (start, started) = match day {
+            0 => (guild.now, guild.started()),
+            day => {
+                let start = guild.first + DAY * day;
+                (start, guild.core.handle(Event::Tick, start))
+            }
+        };
+        let list = list_with("Officer", "Elite");
+        let (later, mut ran) = read_list(&mut guild.core, started, start, list);
+        let costs = vec![Action::Fetch(Fetch::ColeweightCosts)];
+        ran.extend(round(&mut guild.core, costs, later, |uuid| answer(uuid, &[])).actions);
+        seen.push(graces(&ran));
+    }
+    let once = carls_grace(WEEK_LATER, Some(4));
+    assert_eq!(seen, [written(once), none(), ended(CARL)]);
 }

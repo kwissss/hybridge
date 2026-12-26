@@ -29,7 +29,7 @@ pub struct GracePeriod {
     // The place that the rank asked for at the last run.
     pub place: u32,
     pub until: SystemTime,
-    // The run that found the place met, until the next good read.
+    // When the read came that first met the place again. A miss clears it.
     pub met: Option<SystemTime>,
 }
 
@@ -313,10 +313,11 @@ impl Core {
                     }
                     match grace {
                         Some(grace) if grace.met.is_none() => changed.push(GracePeriod {
-                            met: Some(at),
+                            met: self.auto_ranks.places.read_at(uuid),
                             ..grace
                         }),
-                        // Confirmed rules start a run at once, which reads no place again.
+                        // Two runs can take one read, which counts for less than a day. Confirmed
+                        // rules start a run at once, and a round can start after its run.
                         Some(grace)
                             if (grace.met).is_some_and(|met| {
                                 at.duration_since(met).unwrap_or_default() >= DAY
