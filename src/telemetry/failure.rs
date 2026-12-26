@@ -1,5 +1,6 @@
 use azalea::auth::RefreshMicrosoftAuthTokenError;
 use opentelemetry::trace::Status;
+use tokio::time::error::Elapsed;
 use tracing::Span;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use twilight_gateway::error::{ReceiveMessageError, ReceiveMessageErrorType};
@@ -16,6 +17,8 @@ pub(crate) const FULL_ERROR: &str = "hybridge::full_error";
 // Also for an error answer without JSON, such as a gateway's HTML page, because twilight keeps no
 // HTTP status for it.
 pub(crate) const NOT_THE_JSON: &str = "the answer is not the expected JSON";
+
+const UNFINISHED: &str = "the answer did not end in time";
 
 // The text for an error in the exports, in its log line and in the error status. The Display of an error can hold a
 // message or a name: twilight's appends the body of Discord's answer, and reqwest's the URL. So each
@@ -59,7 +62,9 @@ impl StatusText for ErrorType {
             }
             Self::Parsing { .. } => NOT_THE_JSON.into(),
             Self::RequestTimedOut => "the request timed out".into(),
-            Self::RequestCanceled | Self::RequestError => "the request failed".into(),
+            // The bridge cancels a request only when its error answer never ends.
+            Self::RequestCanceled => UNFINISHED.into(),
+            Self::RequestError => "the request failed".into(),
             Self::Unauthorized => "the token is not valid".into(),
             _ => "the request cannot be built".into(),
         }
@@ -140,6 +145,8 @@ impl StatusText for Box<dyn std::error::Error + Send + Sync> {
             err.status_text()
         } else if let Some(err) = self.downcast_ref::<DeserializeBodyError>() {
             err.status_text()
+        } else if self.is::<Elapsed>() {
+            UNFINISHED.into()
         } else {
             "another error, whose full text only the logs on stdout hold".into()
         }
@@ -190,6 +197,7 @@ pub(crate) use warn_failed;
 mod tests {
     use std::error::Error;
     use std::fmt;
+    use std::time::Duration;
 
     use axum::http;
     use azalea::auth::RefreshMicrosoftAuthTokenError;
@@ -232,6 +240,16 @@ mod tests {
         let body = b"meet me at the hub".to_vec();
         let text = "the answer is not the expected JSON";
         assert_eq!(marked(ErrorType::Parsing { body }), [text, text]);
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_never_ends_marks_the_spans_with_that() {
+        let endless = std::future::pending::<()>();
+        let body = tokio::time::timeout(Duration::ZERO, endless).await;
+        let body: Box<dyn Error + Send + Sync> = body.expect_err("it never ends").into();
+        let text = "the answer did not end in time";
+        assert_eq!(marked(body), [text, text]);
+        assert_eq!(marked(ErrorType::RequestCanceled), [text, text]);
     }
 
     #[test]

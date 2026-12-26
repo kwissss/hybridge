@@ -17,6 +17,8 @@ pub(super) enum Failure {
     ServerError,
     // An error answer without JSON, such as a gateway's HTML page.
     ErrorPage,
+    // An error answer that never ended. `send_counted` tried the request again already.
+    Unfinished,
     Refused,
 }
 
@@ -46,6 +48,7 @@ pub(super) fn failure(kind: &ErrorType) -> Failure {
         // Discord refuses with JSON, so an error answer without it comes from a server in front of
         // Discord. twilight keeps no status for it.
         ErrorType::Parsing { .. } => Failure::ErrorPage,
+        ErrorType::RequestCanceled => Failure::Unfinished,
         _ => Failure::Refused,
     }
 }
@@ -141,5 +144,13 @@ mod tests {
     fn a_502_with_json_is_a_server_error() {
         let status = StatusCode::GATEWAY_UNAVAILABLE;
         assert!(failure(&answered(status)) == Failure::ServerError);
+    }
+
+    // The bridge cancels a request only when its error answer never ends.
+    #[test]
+    fn a_canceled_request_is_tried_once_and_is_no_refusal() {
+        let canceled = failure(&ErrorType::RequestCanceled);
+        assert!(canceled != Failure::Refused);
+        assert_eq!(tries(canceled), 1);
     }
 }

@@ -8,7 +8,7 @@ use twilight_model::id::marker::GuildMarker;
 use twilight_model::oauth::{Application, ApplicationFlags};
 
 use super::avatar;
-use super::http::send;
+use super::http::{read_body, send};
 use super::role_sync::{CallError, known_server};
 use crate::bridge::{MemberSearch, ServerMember, ServerMemberRead};
 use crate::telemetry;
@@ -34,16 +34,14 @@ impl MemberFinder {
     pub async fn find(&self, server: Option<NonZeroU64>, username: &str) -> MemberSearch {
         let members = async {
             let server = known_server(server)?;
-            send(
+            let found = send(
                 &self.client,
                 self.client
                     .search_guild_members(server, username)
                     .limit(SEARCH_LIMIT),
             )
-            .await?
-            .models()
-            .await
-            .map_err(CallError::from)
+            .await?;
+            read_body(found.models()).await
         }
         .await;
         let members = match members {
@@ -93,7 +91,7 @@ pub(super) async fn list_members<T>(
         if let Some(after) = after {
             request = request.after(after);
         }
-        let page = send(client, request).await?.models().await?;
+        let page = read_body(send(client, request).await?.models()).await?;
         let full = page.len() == usize::from(PAGE);
         after = page.last().map(|member| member.user.id);
         found.extend(page.into_iter().filter_map(&keep));
@@ -110,7 +108,7 @@ pub(super) async fn application_flags(client: &Client) -> Result<ApplicationFlag
 pub(super) async fn flags_of(
     application: Response<Application>,
 ) -> Result<ApplicationFlags, CallError> {
-    let flags = application.model().await?.flags;
+    let flags = read_body(application.model()).await?.flags;
     flags.ok_or_else(|| "Discord sent no flags".into())
 }
 

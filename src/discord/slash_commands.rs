@@ -1,7 +1,6 @@
 use std::num::NonZeroU64;
-use std::time::Duration;
 
-use tokio::time::timeout;
+use twilight_http::response::DeserializeBodyError;
 use twilight_http::response::DeserializeBodyErrorType::Deserializing;
 use twilight_model::application::command::{
     Command, CommandOption, CommandOptionChoice, CommandOptionChoiceValue, CommandOptionType,
@@ -12,15 +11,11 @@ use twilight_model::application::interaction::application_command::{
 };
 use twilight_model::id::Id;
 
-use super::http::send;
+use super::http::{read_body, send};
 use super::post::Poster;
 use super::retries::{Failure, failure, retried};
 use crate::bridge::{Argument, CONFIG, Definition, Kind, config_areas, slash_commands};
 use crate::telemetry;
-
-// twilight's own timeout ends at the headers of an answer, and a body that never ends would hold up
-// the queue of slash commands for good.
-const BODY_TIMEOUT: Duration = Duration::from_secs(10);
 
 impl Poster {
     // Commands for one server appear at once, unlike global commands. Discord can hold a set back
@@ -39,29 +34,27 @@ impl Poster {
         })
         .await;
         let listed = match read {
-            Ok(response) => timeout(BODY_TIMEOUT, response.models()).await,
+            Ok(response) => read_body(response.models()).await,
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot read the slash commands");
                 return failure(err.kind()) == Failure::Refused;
             }
         };
         match listed {
-            Ok(Ok(listed)) if same_commands(commands, &listed) => return true,
-            Ok(Ok(_)) => {}
+            Ok(listed) if same_commands(commands, &listed) => return true,
+            Ok(_) => {}
             // Each later read would fail the same way, and a set needs no list.
-            Ok(Err(err)) if matches!(err.kind(), Deserializing) => {
+            Err(err)
+                if (err.downcast_ref::<DeserializeBodyError>())
+                    .is_some_and(|err| matches!(err.kind(), Deserializing)) =>
+            {
                 telemetry::log_error!(
                     warn,
                     err,
                     "cannot compare the slash commands, so they are set"
                 );
             }
-            Ok(Err(err)) => {
-                telemetry::warn_failed!(err, "cannot read the slash commands");
-                return false;
-            }
-            Err(_) => {
-                let err = "the list of Discord did not end in time";
+            Err(err) => {
                 telemetry::warn_failed!(err, "cannot read the slash commands");
                 return false;
             }

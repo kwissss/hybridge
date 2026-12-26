@@ -17,7 +17,7 @@ use twilight_model::id::marker::ApplicationMarker;
 
 use super::application::Application;
 use super::card;
-use super::http::send;
+use super::http::{read_body, send};
 use super::retries::retried;
 pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
@@ -104,7 +104,7 @@ pub async fn create_message(
 }
 
 async fn message_id(posted: Posted<Message>) -> Option<NonZeroU64> {
-    let message = posted.model().await;
+    let message = read_body(posted.model()).await;
     let message = message.inspect_err(|err| {
         telemetry::warn_failed!(err, "cannot read a post");
     });
@@ -279,7 +279,7 @@ impl Poster {
                 self.client.create_private_channel(Id::from(member)),
             )
             .await?;
-            Ok::<_, Box<dyn std::error::Error + Send + Sync>>(channel.model().await?.id)
+            Ok::<_, Failure>(read_body(channel.model()).await?.id)
         };
         let channel = channel
             .await
@@ -329,7 +329,7 @@ impl Poster {
         let application = self.application.id().await?;
         let listed = async {
             let request = self.client.get_application_emojis(application);
-            Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
+            read_body(send(&self.client, request).await?.model()).await
         };
         let listed = listed.await;
         let listed = listed.inspect_err(|err| {
@@ -407,7 +407,7 @@ impl Poster {
         let image = format!("data:image/png;base64,{}", STANDARD.encode(png));
         let uploaded = async {
             let request = (self.client).add_application_emoji(application, name, &image);
-            Ok::<_, Failure>(send(&self.client, request).await?.model().await?)
+            read_body(send(&self.client, request).await?.model()).await
         };
         let uploaded = uploaded.await;
         let uploaded = uploaded.inspect_err(|err| {

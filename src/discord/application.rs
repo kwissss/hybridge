@@ -5,7 +5,7 @@ use twilight_http::Client;
 use twilight_model::id::Id;
 use twilight_model::id::marker::ApplicationMarker;
 
-use super::http::send;
+use super::http::{read_body, send};
 use crate::telemetry;
 
 // The posters share one, so Discord is asked for the ID at most once after a start.
@@ -40,7 +40,7 @@ impl Application {
             .id
             .get_or_try_init(|| async {
                 let response = send(&self.client, self.client.current_user_application()).await?;
-                let application = response.model().await?;
+                let application = read_body(response.model()).await?;
                 Ok::<_, Box<dyn std::error::Error + Send + Sync>>(application.id)
             })
             .await;

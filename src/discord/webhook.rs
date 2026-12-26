@@ -13,7 +13,7 @@ use twilight_model::channel::message::component::Component;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
-use super::http::{code, send, status};
+use super::http::{code, read_body, send, status};
 use super::post::allowed_mentions;
 use super::retries::retried;
 use crate::bridge::AsPlayer;
@@ -100,7 +100,7 @@ impl Webhooks {
         })
         .await;
         match posted {
-            Ok(Ok(posted)) => match posted.model().await {
+            Ok(Ok(posted)) => match read_body(posted.model()).await {
                 Ok(message) => Sent::Posted(message.id.into_nonzero()),
                 Err(err) => {
                     telemetry::warn_failed!(err, "cannot read a post");
@@ -154,7 +154,7 @@ impl Webhooks {
     ) -> Result<Webhook, Failure> {
         let channel = Id::from(channel);
         let listed = send(&self.client, self.client.channel_webhooks(channel)).await?;
-        let owned = (listed.models().await?.into_iter())
+        let owned = (read_body(listed.models()).await?.into_iter())
             .filter(|webhook| {
                 webhook.application_id == Some(application)
                     && Some(webhook.id.into_nonzero()) != self.test_webhook
@@ -165,7 +165,7 @@ impl Webhooks {
         }
         let create = self.client.create_webhook(channel, NAME).reason(REASON);
         let created = send(&self.client, create).await?;
-        let created = created.model().await?;
+        let created = read_body(created.model()).await?;
         let token = created.token.ok_or("the new webhook has no token")?;
         Ok((created.id, token))
     }

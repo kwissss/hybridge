@@ -15,7 +15,7 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
 use super::application::Application;
-use super::http::{send, send_counted, status};
+use super::http::{read_body, send, send_counted, status};
 use super::panel_components::{components, form_data, panel_data, text};
 use crate::bridge::{
     BotAccess, ChannelPermission, Event, Interaction, MessageRef, Panel, PanelResponse,
@@ -263,9 +263,8 @@ impl PanelPoster {
                 &self.client,
                 self.client.create_private_channel(Id::from(member)),
             )
-            .await?
-            .model()
             .await?;
+            let channel = read_body(channel.model()).await?;
             send_counted(
                 &self.client,
                 self.client
@@ -322,7 +321,7 @@ impl PanelPoster {
             request = request.reply(Id::from(message));
         }
         let result = send_counted(&self.client, request, Some(component_count(panel))).await;
-        let sent = result?.model().await?;
+        let sent = read_body(result?.model()).await?;
         Ok(MessageRef {
             channel,
             message: sent.id.into_nonzero(),
