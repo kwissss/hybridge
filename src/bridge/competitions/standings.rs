@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime};
 
 use crate::bridge::answer_style::{decimals, plural};
 use crate::bridge::auto_ranks::DAY;
@@ -28,16 +28,14 @@ fn with_gain(board: &[Ranked]) -> impl Iterator<Item = &Ranked> {
 impl Core {
     // Counts from the read at the start, or from the last good one in the day before it, or else
     // from the first one after it. A round right after midnight is the read at the start, unless
-    // the plan of the day made it due.
+    // the plan of the day, or a move to that day, made it due.
     fn competition_gain(&self, competition: &Competition, uuid: PlayerUuid) -> f64 {
         let (first, end) = (competition.first, competition.end());
         let reads = (first - DAY)..end;
-        // The ID is the time of the plan.
-        let planned = UNIX_EPOCH + Duration::from_secs(competition.id);
-        let counts_from = if planned < first {
+        let counts_from = if competition.first_set < first {
             first + START_READ
         } else {
-            planned.min(first + START_READ)
+            competition.first_set.min(first + START_READ)
         };
         let rounds = counts_from..=(end + HOUR);
         self.coleweight_gains.gain_between(uuid, rounds, reads)

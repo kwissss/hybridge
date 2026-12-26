@@ -248,6 +248,7 @@ const MIGRATIONS: &[&str] = &["
         measure TEXT NOT NULL,
         first INTEGER NOT NULL,
         last INTEGER NOT NULL,
+        first_set INTEGER NOT NULL,
         stage TEXT NOT NULL,
         channel INTEGER,
         message INTEGER,

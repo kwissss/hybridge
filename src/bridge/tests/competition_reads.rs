@@ -61,6 +61,29 @@ fn a_competition_planned_in_the_first_hour_of_its_first_day_counts_from_the_read
     }
 }
 
+// The same with a competition planned on the 14th for later, whose first day moves to today.
+#[test]
+fn a_competition_moved_to_today_counts_like_one_planned_at_that_time() {
+    for (name, minute) in [("reads-move-5", 5), ("reads-move-55", 55)] {
+        let mut world = World::new(name);
+        assert_eq!(world.plan("Winter Rush", "2023-11-18", "2023-11-18"), None);
+        world.go_to(november(15, 23, 0));
+        world.weigh(&[(ALEX, 130.0)]);
+        world.go_to(november(16, 0, minute));
+        let moves = format!("competitions:changed:{}", world.stored()[0].id);
+        let today = ["Winter Rush", "2023-11-16", "2023-11-16"];
+        let moved = world.on_page("competitions", &moves, &today);
+        assert_eq!(super::competition_world::refusal(&moved), None);
+        world.in_game("Alex", "!comp join");
+        world.start_again();
+        world.go_to(november(16, 12, 0));
+        world.weigh(&[(ALEX, 131.0)]);
+        world.go_to(november(17, 0, 5));
+        let winner = "Winter Rush is over. The winner is Alex with 31.";
+        assert_eq!(result(&world), Some(winner), "{minute}");
+    }
+}
+
 #[test]
 fn a_bridge_that_comes_back_in_the_first_hour_counts_from_the_read_before_the_start() {
     let mut world = signed_up("reads-back-first-hour", &["Alex"]);
