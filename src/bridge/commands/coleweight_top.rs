@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::list::NOT_READ;
 use super::skyblock::and_list;
 use super::{
     Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, Switch,
@@ -43,6 +44,9 @@ const SHOWN: usize = 10;
 const SHOWN_IN_GAME: usize = 3;
 
 fn coleweight_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
+    if !core.member_list_known() {
+        return core.lookup_failure(&COLEWEIGHT_TOP, invocation.requester, NOT_READ.into());
+    }
     let word = invocation.argument().map(|word| word.to_lowercase());
     let period = match word.as_deref() {
         Some("week") => Some(WEEK),
