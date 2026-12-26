@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.9](https://github.com/kwissss/hybridge/compare/0.1.8...0.1.9) (2026-12-26)
+
+
+### Features
+
+* **commands:** short help with categories, and help for one command ([#393](https://github.com/kwissss/hybridge/issues/393)) ([e6034a2](https://github.com/kwissss/hybridge/commit/e6034a2ef90d00e969d4e328680cf1ba3ced0a31))
+
 ## [0.1.8](https://github.com/kwissss/hybridge/compare/0.1.7...0.1.8) (2026-12-26)
 
 
