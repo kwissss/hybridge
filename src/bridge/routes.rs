@@ -8,7 +8,7 @@ use super::commands::approvals::approval_button;
 use super::commands::confirmations::{check_form, confirmation_button};
 use super::commands::moderation::invitation_button;
 use super::competitions::cards::competition_button;
-use super::competitions::full_standings::standings_button;
+use super::full_standings::standings_button;
 use super::join_cards::{accept_button, invite_button};
 use super::link_notice::NoticeButton;
 use super::panel::is_panel_control;

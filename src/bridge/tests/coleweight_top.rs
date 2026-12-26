@@ -50,7 +50,7 @@ fn coleweighttop_on_discord_shows_the_card_with_shared_places() {
     assert_eq!(
         on_discord(&mut core, "", now),
         "**Coleweight top**\n\
-         #1 Alex · 1,500.5\n#2 Bob · 727.59\n#2 Steve · 727.59\n#4 Carl · 3\n\
+         #1 **Alex** · 1,500.5\n#2 **Bob** · 727.59\n#2 **Steve** · 727.59\n#4 **Carl** · 3\n\
          -# The last daily read was <t:1700000002:R>."
     );
 }
@@ -176,13 +176,124 @@ fn the_card_of_a_big_guild_shows_the_first_ten() {
     let (mut core, now) = guild_of_13(|_, _| {});
     let card = on_discord(&mut core, "", now);
     assert!(
-        card.starts_with("**Coleweight top**\n#1 player\\_13 · 13\n"),
+        card.starts_with("**Coleweight top**\n#1 **player\\_13** · 13\n"),
         "{card}"
     );
     assert!(
-        card.contains("\n#10 player\\_04 · 4\nand 3 more."),
+        card.contains("\n#10 **player\\_04** · 4\nand 3 more."),
         "{card}"
     );
+}
+
+// What a press on a button of the card answers with.
+fn pressed(core: &mut Core, button: &str, now: Instant) -> Vec<String> {
+    let mut actions = core.handle(super::auto_links::press(button, 7), now);
+    match actions.remove(0) {
+        Action::Respond {
+            response: Response::PrivateCard(card) | Response::UpdateCard(card),
+            ..
+        } => card.sections,
+        other => panic!("{other:?}"),
+    }
+}
+
+// The button of the card for this period.
+fn full_button(core: &mut Core, period: &str, now: Instant) -> Vec<String> {
+    let event = slash_with(OTHER_CHANNEL, "coleweighttop", &[period]);
+    match core.handle(event, now).remove(0) {
+        Action::Respond {
+            response: Response::Card(card),
+            ..
+        } => card.buttons.into_iter().map(|button| button.id).collect(),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_full_standings_show_every_weight_and_the_place_of_the_reader() {
+    // The member with ID 7 is player_02.
+    let (mut core, now) = guild_of_13(|members, kept| {
+        kept.links = vec![Link {
+            discord: NonZeroU64::new(7).unwrap(),
+            uuid: members[1],
+        }];
+    });
+    let buttons = full_button(&mut core, "", now);
+    assert_eq!(buttons, ["standings:weights"]);
+    let shown = pressed(&mut core, &buttons[0], now);
+    assert_eq!(
+        shown[0],
+        "**Coleweight top**\nYou are **#12** with 2 coleweight."
+    );
+    let rows: Vec<&str> = shown[1].lines().collect();
+    assert_eq!(rows.len(), 13);
+    assert_eq!(rows[0], "#1 **player\\_13** · 13");
+    assert_eq!(rows[11], "#12 **player\\_02** · 2 ← you");
+}
+
+#[test]
+fn the_full_standings_of_a_gain_name_its_days_and_a_short_history() {
+    let day = Duration::from_secs(86_400);
+    let (mut core, now) = guild_of_13(|members, kept| {
+        kept.links = vec![Link {
+            discord: NonZeroU64::new(7).unwrap(),
+            uuid: members[12],
+        }];
+        let rows = members.iter().zip(1_u32..).flat_map(|(uuid, times)| {
+            let row = |at, since, gain| ColeweightGain {
+                uuid: *uuid,
+                at,
+                since,
+                gain,
+            };
+            // The history of the last member is a day shorter than a week.
+            let first = wall(0) - day * if times == 13 { 6 } else { 8 };
+            [
+                row(first, None, 0.0),
+                row(wall(0), Some(wall(0) - day), f64::from(times)),
+            ]
+        });
+        kept.coleweight.gains = rows.collect();
+    });
+    let buttons = full_button(&mut core, "week", now);
+    assert_eq!(buttons, ["standings:week"]);
+    let shown = pressed(&mut core, &buttons[0], now);
+    assert_eq!(
+        shown[0],
+        "**Coleweight top**\nThe gains of the last 7 days.\nYou are **#1** with a gain of 13."
+    );
+    assert!(
+        shown[1].starts_with("#1 **player\\_13** · 13 in 6 days ← you\n#2 **player\\_12** · 12\n"),
+        "{shown:?}"
+    );
+    assert_eq!(shown[2], "-# The last daily read was <t:1700000000:R>.");
+    let later = now + Duration::from_secs(10);
+    assert_eq!(full_button(&mut core, "month", later), ["standings:month"]);
+    let month = pressed(&mut core, "standings:month", now);
+    assert!(month[0].contains("The gains of the last 30 days."));
+}
+
+#[test]
+fn a_board_that_shows_everyone_has_no_button() {
+    let (mut core, now) = first_round(&WEIGHTS);
+    assert_eq!(full_button(&mut core, "", now), Vec::<String>::new());
+}
+
+// The card can be older than a restart, or than a change of the setting.
+#[test]
+fn the_button_of_an_old_card_says_why_there_are_no_standings() {
+    let off = "Coleweight leaderboards are off. An admin can turn them on in /config.";
+    let unread = "The bridge has not read the member list yet. Try again in a minute.";
+    let (mut core, now) = settled_core_with(super::coleweight::coleweight_on());
+    let shown = pressed(&mut core, "standings:weights", now);
+    assert_eq!(shown, [format!("**Coleweight top**\n{off}")]);
+    let (mut core, now) = ready_core_with(leaderboards_on());
+    let shown = pressed(&mut core, "standings:week", now);
+    assert_eq!(shown, [format!("**Coleweight top**\n{unread}")]);
+    let (mut core, now) = settled_core_with(leaderboards_on());
+    let shown = pressed(&mut core, "standings:weights", now);
+    let none = "There are no coleweights yet. Hybridge reads every member once a day.";
+    assert_eq!(shown, [format!("**Coleweight top**\n{none}")]);
 }
 
 #[test]

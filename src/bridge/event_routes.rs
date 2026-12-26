@@ -3,13 +3,13 @@ use std::time::Instant;
 use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::{ChatLine, ClassifiedLine};
 use super::chat_posts::WebhookRefusal;
+use super::connection::OFFLINE;
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::stops;
 use super::unhandled::watchdog_broadcast;
 use super::{
-    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, OFFLINE, Rejection, Response,
-    commands,
+    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, Rejection, Response, commands,
 };
 
 impl Core {

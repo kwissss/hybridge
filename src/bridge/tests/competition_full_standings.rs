@@ -218,8 +218,7 @@ fn a_running_competition_shows_its_full_standings_too() {
     world.in_game("Bob", "!comp leave");
     assert_eq!(
         world.presses(&button, 7),
-        "## 🏆 Winter Rush\nNobody has signed up yet.\n\
-         -# The last daily read was <t:1700179200:R>."
+        "**Competition**\nNobody is signed up for Winter Rush."
     );
 }
 

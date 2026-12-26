@@ -7,11 +7,11 @@ use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight_gains::Ranked;
 use crate::bridge::coleweight_rounds::TRY_AGAIN;
 use crate::bridge::commands::skyblock::and_list;
+use crate::bridge::full_standings::{Board, full_button};
 use crate::bridge::member_list::Membership;
-use crate::bridge::{Action, Button, Card, Core, PlayerUuid};
+use crate::bridge::{Action, Card, Core, PlayerUuid};
 
 use super::cards::{OVER, closed, heading};
-use super::full_standings::full_standings;
 use super::planning::days;
 use super::{Competition, HOUR, Stage};
 
@@ -21,17 +21,10 @@ const START_READ: Duration = TRY_AGAIN.saturating_mul(2);
 const FIRST_IN_GAME: usize = 3;
 const PODIUM: usize = 3;
 // The rows on a card that everyone sees. The full standings open on a private one.
-const SHOWN: usize = 10;
+pub(super) const SHOWN: usize = 10;
 
 fn with_gain(board: &[Ranked]) -> impl Iterator<Item = &Ranked> {
     board.iter().filter(|row| row.weight > 0.0)
-}
-
-pub(super) fn full_button(board: &[Ranked], competition: &Competition) -> Vec<Button> {
-    let more = board.len() > SHOWN;
-    more.then(|| full_standings(competition.id))
-        .into_iter()
-        .collect()
 }
 
 fn place(row: &Ranked) -> String {
@@ -222,7 +215,9 @@ impl Core {
             [winner] => Some(winner),
             _ => None,
         };
-        Card::in_depth(GREEN, winner, sections, full_button(&board, competition))
+        let left_out = board.len().saturating_sub(SHOWN);
+        let button = full_button(Board::Competition(competition.id), left_out);
+        Card::in_depth(GREEN, winner, sections, button.into_iter().collect())
     }
 }
 

@@ -3,6 +3,7 @@ use std::ops::{Range, RangeInclusive};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::auto_ranks::DAY;
+use super::cards::unix;
 use super::coleweight::Coleweight;
 use super::member_list::Membership;
 use super::{Action, Core, Part, PlayerUuid};
@@ -325,6 +326,11 @@ impl Core {
         vec![Action::Save(Part::Coleweight(ColeweightChange::Forgotten(
             players,
         )))]
+    }
+
+    pub(super) fn daily_read(&self) -> Option<String> {
+        let at = self.coleweight_gains.counted()?;
+        Some(format!("-# The last daily read was <t:{}:R>.", unix(at)))
     }
 
     // The members of the guild with a weight, from the highest to the lowest, and by name in a

@@ -90,7 +90,7 @@ fn a_gain_is_the_rise_between_the_daily_reads() {
     assert_eq!(
         on_discord(&mut days.core, "month", at),
         "**Coleweight top**\nThe guild gained 18 coleweight in the last 30 days.\n\
-         #1 Alex · 15 in 2 days\n#2 Bob · 3 in 1 day\n\
+         #1 **Alex** · 15 in 2 days\n#2 **Bob** · 3 in 1 day\n\
          -# The last daily read was <t:1700172802:R>."
     );
 }
@@ -532,5 +532,5 @@ fn a_leave_during_a_round_keeps_the_gain_up_to_the_read() {
     }
     days.core.handle(line("[MVP+] Alex joined the guild!"), at);
     days.core.handle(mojang("Alex"), at);
-    assert!(on_discord(&mut days.core, "week", at).contains("#1 Alex · 4 in 1 day"));
+    assert!(on_discord(&mut days.core, "week", at).contains("#1 **Alex** · 4 in 1 day"));
 }

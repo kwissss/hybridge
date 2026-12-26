@@ -1,16 +1,17 @@
 use std::time::{Instant, SystemTime};
 
-use crate::bridge::answer_style::duration;
+use crate::bridge::answer_style::{decimals, duration};
 use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::commands::{Invocation, failure_card};
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::full_standings::{Board, Standings, full_button};
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Press, Requester};
 
 use super::cards::{heading, signed_up};
-use super::standings::full_button;
+use super::standings::SHOWN;
 use super::{Competition, Stage};
 
 const TITLE: &str = "Competition";
@@ -32,7 +33,7 @@ impl SignUp {
 }
 
 // Neither an answer nor a refusal holds formatting, so the card shows each name as it is.
-pub(super) fn told(answer: Result<String, String>) -> CommandAnswer {
+fn told(answer: Result<String, String>) -> CommandAnswer {
     let card = |text: &String| OutsideText::from(text).to_string();
     match answer {
         Ok(text) => {
@@ -153,6 +154,42 @@ impl Core {
         (told(Ok(answer)), saved)
     }
 
+    // The full standings, or the answer without them.
+    pub(in crate::bridge) fn competition_standings(
+        &self,
+        id: u64,
+        reader: Option<PlayerUuid>,
+        wall: SystemTime,
+    ) -> Result<Standings, Box<CommandAnswer>> {
+        let Some(competition) = self.competitions.get(id) else {
+            let gone = "This competition was cancelled, or its result is over a year old. \
+                        /competition shows the latest one.";
+            return Err(Box::new(told(Err(gone.into()))));
+        };
+        if let Some(answer) = result_to_come(competition, wall) {
+            return Err(Box::new(answer));
+        }
+        let board = self.standings(competition);
+        if board.is_empty() {
+            let name = competition.name_in_game();
+            let nobody = format!("Nobody is signed up for {name}.");
+            return Err(Box::new(told(Ok(nobody))));
+        }
+        let own = board.iter().position(|row| Some(row.uuid) == reader);
+        let mut top = heading(competition);
+        if let Some(row) = own.map(|index| &board[index]) {
+            let (place, gain) = (row.place, decimals(row.weight));
+            top.push_str(&format!("\nYou are **#{place}** with {gain} coleweight."));
+        }
+        let running = competition.stage == Stage::Running;
+        Ok(Standings {
+            top,
+            rows: board.iter().map(|row| self.standing_row(row)).collect(),
+            own,
+            note: self.daily_read().filter(|_| running),
+        })
+    }
+
     // The running competition, or else the one whose last reads still come, or else the next one,
     // or else the last result.
     fn competition_shown(&self, wall: SystemTime) -> CommandAnswer {
@@ -207,7 +244,8 @@ impl Core {
         } else if first.is_empty() {
             "Nobody who signed up has gained coleweight yet.".into()
         } else {
-            buttons = full_button(&board, competition);
+            let left_out = board.len().saturating_sub(SHOWN);
+            buttons.extend(full_button(Board::Competition(competition.id), left_out));
             self.standing_rows(&board)
         };
         let end = unix(end);
@@ -215,15 +253,13 @@ impl Core {
             format!("{heading}\n**Ends** <t:{end}:F>, <t:{end}:R>"),
             rows,
         ];
-        if let Some(at) = self.coleweight_gains.counted() {
-            sections.push(format!("-# The last daily read was <t:{}:R>.", unix(at)));
-        }
+        sections.extend(self.daily_read());
         CommandAnswer::new(line, Card::new(GREEN, None, sections, buttons))
     }
 }
 
 // After the end, the last standings are not the result before the last reads are in.
-pub(super) fn result_to_come(competition: &Competition, wall: SystemTime) -> Option<CommandAnswer> {
+fn result_to_come(competition: &Competition, wall: SystemTime) -> Option<CommandAnswer> {
     (competition.stage == Stage::Running && competition.end() <= wall).then(|| {
         let name = competition.name_in_game();
         let line = format!("{name} is over. The result comes within an hour.");

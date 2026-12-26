@@ -49,6 +49,7 @@ mod emoji_slots;
 mod event_routes;
 mod events;
 mod fetch_queue;
+mod full_standings;
 mod game_answers;
 mod game_permissions;
 mod game_text;
@@ -246,6 +247,7 @@ pub use events::{
 };
 use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
+use full_standings::FullStandings;
 use game_permissions::GameRefusals;
 use grouped_notices::GroupedNotices;
 pub use guild_data::ExperienceDay;
@@ -319,12 +321,6 @@ use version_notice::VersionNotice;
 use waitlist::Waitlist;
 pub use waitlist::{Offer, WaitlistState};
 
-// Hypixel's answer to this line shows at once whether the bridge account can speak.
-const ONLINE_LINE: &str = "gc Bridge is online.";
-
-const ONLINE: &str = "Bridge is online.";
-const OFFLINE: &str = "Bridge is offline.";
-
 // Hypixel publishes no rate limit. Measured live for a VIP+ account: commands go through 0.25 s
 // apart and are refused at about 8 in a second, and about 10 chat lines in 2.5 s are refused as
 // spam, while 20 chat lines 0.5 s apart all went through.
@@ -364,6 +360,7 @@ pub struct Core {
     coleweight_rounds: ColeweightRounds,
     coleweight_gains: ColeweightGains,
     competitions: Competitions,
+    full_standings: FullStandings,
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
@@ -534,6 +531,7 @@ impl Core {
             ),
             coleweight_gains: ColeweightGains::new(coleweight),
             competitions: Competitions::new(competitions),
+            full_standings: FullStandings::default(),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),

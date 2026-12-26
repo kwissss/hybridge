@@ -6,9 +6,7 @@ use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
 use super::lost_messages::{LostReplies, Origin};
 use super::runner::Retry;
-use super::{
-    Action, Chat, Core, LostReason, Mark, ONLINE_LINE, ReactionEmoji, SEND_INTERVAL, SentLine,
-};
+use super::{Action, Chat, Core, LostReason, Mark, ReactionEmoji, SEND_INTERVAL, SentLine};
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
 // answer at all.
@@ -17,6 +15,9 @@ const ANSWER_WAIT: Duration = Duration::from_secs(3);
 // Guild chat is instant messaging, so a chat line or a guild command that someone waits for
 // never goes after this long in the queue.
 const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
+
+// Hypixel's answer to this line shows at once whether the bridge account can speak.
+const ONLINE_LINE: &str = "gc Bridge is online.";
 
 // Hypixel takes an ending of one sign for said after one line, and it compares a line with
 // about the last three.
