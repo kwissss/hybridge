@@ -85,9 +85,9 @@ fn a_result_shows_the_podium_beside_the_winners_head_and_the_next_seven_in_small
         [
             "## 🏆 Winter Rush\n**Player001** won with 200 coleweight.\n\
              🥇 **Player001** · 200\n🥈 **Player002** · 199\n🥉 **Player003** · 198",
-            "-# #4 Player004 · 197\n-# #5 Player005 · 196\n-# #6 Player006 · 195\n\
-             -# #7 Player007 · 194\n-# #8 Player008 · 193\n-# #9 Player009 · 192\n\
-             -# #10 Player010 · 191",
+            "-# #4 **Player004** · 197\n-# #5 **Player005** · 196\n-# #6 **Player006** · 195\n\
+             -# #7 **Player007** · 194\n-# #8 **Player008** · 193\n-# #9 **Player009** · 192\n\
+             -# #10 **Player010** · 191",
             "-# 2023-11-11 to 2023-11-12 UTC. 45 members took part and gained 8,010 together.",
         ]
     );
@@ -117,9 +117,9 @@ fn the_full_standings_open_on_the_page_of_the_reader() {
     );
     let shown = rows(&card);
     assert_eq!(shown.len(), 20);
-    assert_eq!(shown[0], "#21 Player021 · 180");
-    assert_eq!(shown[13], "**#34 Player034 · 167**");
-    assert_eq!(shown[19], "#40 Player040 · 161");
+    assert_eq!(shown[0], "#21 **Player021** · 180");
+    assert_eq!(shown[13], "#34 **Player034** · 167 ← you");
+    assert_eq!(shown[19], "#40 **Player040** · 161");
     assert_eq!(card.sections[2], "-# Page 2 of 3");
 }
 
@@ -129,7 +129,7 @@ fn a_reader_without_a_link_or_a_place_starts_at_the_first_page() {
     let full = button(&result_of(&mut core, now), "Full standings");
     let card = pressed(&mut core, &full, 8, now);
     assert_eq!(card.sections[0], "## 🏆 Winter Rush");
-    assert_eq!(rows(&card)[0], "🥇 Player001 · 200");
+    assert_eq!(rows(&card)[0], "🥇 **Player001** · 200");
     // Player034 is linked and did not take part.
     let (mut core, now) = ended_with(33);
     let card = pressed(&mut core, &full, READER, now);
@@ -212,7 +212,7 @@ fn a_running_competition_shows_its_full_standings_too() {
     assert_eq!(
         world.presses(&button, 7),
         "## 🏆 Winter Rush\nYou are **#2** with 1 coleweight.\n\
-         🥇 Bob · 3\n**🥈 Alex · 1**\n-# The last daily read was <t:1700179200:R>."
+         🥇 **Bob** · 3\n🥈 **Alex** · 1 ← you\n-# The last daily read was <t:1700179200:R>."
     );
     world.in_game("Alex", "!comp leave");
     world.in_game("Bob", "!comp leave");
@@ -258,7 +258,7 @@ fn a_running_competition_with_more_than_ten_members_has_the_button_once_somebody
     };
     let some = card(2.0);
     assert!(
-        some.sections[1].ends_with("\n#10 player\\_04 · 8\nand 3 more."),
+        some.sections[1].ends_with("\n#10 **player\\_04** · 8\nand 3 more."),
         "{:?}",
         some.sections
     );
@@ -302,7 +302,7 @@ fn a_member_without_a_gain_stands_below_the_podium() {
         world.posts.last().unwrap().sections[..2],
         [
             "## 🏆 Winter Rush\n**Alex** won with 1 coleweight.\n🥇 **Alex** · 1",
-            "-# #2 Bob · 0"
+            "-# #2 **Bob** · 0"
         ]
     );
 }

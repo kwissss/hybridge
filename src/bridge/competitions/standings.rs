@@ -139,7 +139,7 @@ impl Core {
 
     pub(super) fn standing_row(&self, row: &Ranked) -> String {
         let name = self.shown_name(&row.uuid);
-        format!("{} {name} · {}", place(row), decimals(row.weight))
+        format!("{} **{name}** · {}", place(row), decimals(row.weight))
     }
 
     // The first rows, and a count of the others.
@@ -203,8 +203,7 @@ impl Core {
         let mut top = format!("{heading}\n{winners} won with {gain} coleweight.");
         let podium = with_gain(&board).take(PODIUM).count();
         for row in &board[..podium] {
-            let (name, gain) = (self.shown_name(&row.uuid), decimals(row.weight));
-            top.push_str(&format!("\n{} **{name}** · {gain}", place(row)));
+            top.push_str(&format!("\n{}", self.standing_row(row)));
         }
         let next: Vec<String> = (board.iter().take(SHOWN).skip(podium))
             .map(|row| format!("-# {}", self.standing_row(row)))

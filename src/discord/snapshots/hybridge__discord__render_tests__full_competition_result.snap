@@ -29,7 +29,7 @@ expression: components
       },
       {
         "type": 10,
-        "content": "-# #4 Player004 · 197\n-# #5 Player005 · 196\n-# #6 Player006 · 195\n-# #7 Player007 · 194\n-# #8 Player008 · 193\n-# #9 Player009 · 192\n-# #10 Player010 · 191"
+        "content": "-# #4 **Player004** · 197\n-# #5 **Player005** · 196\n-# #6 **Player006** · 195\n-# #7 **Player007** · 194\n-# #8 **Player008** · 193\n-# #9 **Player009** · 192\n-# #10 **Player010** · 191"
       },
       {
         "type": 14,

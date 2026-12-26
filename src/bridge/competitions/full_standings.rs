@@ -73,7 +73,7 @@ impl Core {
             .map(|(index, row)| {
                 let row = self.standing_row(row);
                 if Some(index) == own {
-                    format!("**{row}**")
+                    format!("{row} ← you")
                 } else {
                     row
                 }

@@ -51,7 +51,7 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
     assert_eq!(
         shown,
         "## 🏆 Winter Rush\n**Ends** <t:1700352000:F>, <t:1700352000:R>\n\
-         🥇 Carl · 1,200\n🥈 Bob · 5.5\n🥉 Alex · 2\n\
+         🥇 **Carl** · 1,200\n🥈 **Bob** · 5.5\n🥉 **Alex** · 2\n\
          -# The last daily read was <t:1700179200:R>."
     );
     world.go_to(november(18, 23, 59));
@@ -260,5 +260,9 @@ fn a_hidden_api_shows_no_gain() {
     world.go_to(november(16, 0, 5));
     world.weigh(&[(ALEX, 101.0)]);
     world.go_to(november(17, 0, 5));
-    assert!(world.on_discord("").contains("🥇 Alex · 1\n#2 Bob · 0\n"));
+    assert!(
+        world
+            .on_discord("")
+            .contains("🥇 **Alex** · 1\n#2 **Bob** · 0\n")
+    );
 }
