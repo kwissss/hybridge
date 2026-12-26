@@ -6,9 +6,9 @@ use super::auto_rank_preview::{confirm_row, place_lines, unknown_line};
 use super::auto_ranks_page::{AutoRanksView, NOT_DONE};
 use super::coleweight::top;
 use super::components::Paging;
+use super::lost_ranks::PlaceCheck;
 use super::panel_pages::{Answer, Area};
 use super::panel_view::Block;
-use super::rank_graces::PlaceCheck;
 use super::setting::{Key, SettingValue};
 use super::{Core, Press, RankRule};
 

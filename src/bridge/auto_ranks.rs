@@ -8,7 +8,6 @@ use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
 use super::rank_rule::{RankRule, has_conditions};
-use super::send_queue::LineId;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
 
@@ -118,11 +117,6 @@ pub(super) struct AutoRanks {
     pub(super) fetching: HashSet<PlayerUuid>,
     // The members whose place the run that is on reads again before it demotes them.
     pub(super) again: HashSet<PlayerUuid>,
-    // The members whom somebody demoted since their last promotion.
-    pub(super) holds: HashSet<PlayerUuid>,
-    // The line and the rank of each promotion of the last run, which can still wait in the send
-    // queue.
-    pub(super) promoting: HashMap<PlayerUuid, (LineId, Rank)>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
@@ -137,13 +131,11 @@ impl AutoRanks {
         rules: Vec<RankRule>,
         last_run: Option<SystemTime>,
         levels: Vec<SkyBlockLevel>,
-        holds: Vec<PlayerUuid>,
     ) -> Self {
         AutoRanks {
             rules,
             last_run,
             levels: (levels.into_iter()).map(|row| (row.uuid, row)).collect(),
-            holds: holds.into_iter().collect(),
             ..AutoRanks::default()
         }
     }
@@ -220,7 +212,7 @@ impl Core {
         if !chosen || facts.bridge_account {
             return Some(Climb::Unchanged);
         }
-        if self.auto_ranks.holds.contains(&uuid) {
+        if self.rank_records.held(uuid) {
             return Some(Climb::Held);
         }
         let reach = self.rank_reach();

@@ -387,7 +387,7 @@ impl Core {
 
     // What a running grace period takes from the member, for the game and for Discord.
     fn rank_loss_forms(&self, uuid: PlayerUuid, now: Instant) -> Option<(String, String)> {
-        let grace = self.rank_graces.grace(uuid)?;
+        let grace = self.rank_records.grace(uuid)?;
         let (rank, place) = (&grace.rank, top(grace.place));
         let left = grace.until.duration_since(self.wall_time(now)).ok();
         let (game, discord) = match left.filter(|left| !left.is_zero()) {
