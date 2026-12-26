@@ -41,7 +41,8 @@ pub(super) enum OwnWeight {
 }
 
 impl Coleweight {
-    // None when the weight can belong to another profile than the place.
+    // None when the weight can belong to another profile than the place, and the leaderboard does
+    // not have the place.
     pub(super) fn own_weight(&self) -> Option<OwnWeight> {
         if self.only_profile {
             Some(OwnWeight::Exact(self.weight))
