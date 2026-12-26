@@ -1,3 +1,4 @@
+use super::moderation::{officer_slash, result, slash_interaction};
 use super::*;
 
 const TITLE: &str = "Raw Command";
@@ -185,6 +186,38 @@ fn the_next_line_waits_for_the_answer_of_a_raw_chat_line() {
     assert_eq!(
         sends(core.handle(echo("test"), after(now, 700))),
         [gc("Alice: hi")]
+    );
+}
+
+#[test]
+fn the_reply_to_a_raw_line_does_not_answer_an_officer_whose_same_line_still_waits() {
+    const UNMUTED: &str = "[MVP+] TIDEWATERRRRRRRR has unmuted [VIP] Steve";
+    let unmute = || Action::SendInGame("g unmute Steve".into());
+    let (mut core, now) = settled_core_with(raw_settings());
+    assert_eq!(
+        sends(core.handle(discord("Alice", "hi"), now)),
+        [gc("Alice: hi")]
+    );
+    for event in [
+        admin_raw("g unmute Steve"),
+        officer_slash("unmute", &["Steve"], "t2"),
+    ] {
+        assert_eq!(sends(core.handle(event, after(now, 100))), []);
+    }
+    assert_eq!(
+        sends(core.handle(echo("Alice: hi"), after(now, 600))),
+        [unmute()]
+    );
+    let answered = result(slash_interaction("t2"), "Unmute", UNMUTED, GREEN);
+    let raw_reply = core.handle(line(UNMUTED), after(now, 700));
+    assert!(!raw_reply.contains(&answered), "{raw_reply:?}");
+    assert_eq!(core.handle(Event::Tick, after(now, 1_100)), [unmute()]);
+    let own_reply = core.handle(line(UNMUTED), after(now, 1_200));
+    assert!(own_reply.contains(&answered), "{own_reply:?}");
+    let both = format!("```\n{UNMUTED}\n{UNMUTED}\n```");
+    assert_eq!(
+        core.handle(Event::Tick, after(now, 2_600)),
+        [shown(&both, GREEN)]
     );
 }
 

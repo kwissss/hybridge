@@ -8,16 +8,36 @@ use serde_json::{Value, json};
 use crate::bridge::{BazaarRow, Fetch, LowestBinRow, NameRow};
 use crate::telemetry::NOT_THE_JSON;
 
+type Rows = fn(&Value) -> Option<Value>;
+
+// None for a fetch whose whole answer goes to the core.
+pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
+    let rows: Rows = match fetch {
+        Fetch::ItemNames => |answer| item_names(answer).map(|rows| json!(rows)),
+        Fetch::Bazaar => |answer| bazaar(answer).map(|rows| json!(rows)),
+        Fetch::LowestBins => |answer| lowest_bins(answer).map(|rows| json!(rows)),
+        Fetch::ColeweightLeaderboard => |answer| weights(answer).map(|rows| json!(rows)),
+        Fetch::UuidOfName(_)
+        | Fetch::UuidsOfNames(_)
+        | Fetch::NameOfUuid(_)
+        | Fetch::Profiles(_)
+        | Fetch::Player(_)
+        | Fetch::KeyCheck
+        | Fetch::Guild(_)
+        | Fetch::HypixelStatus
+        | Fetch::HypixelMaintenance
+        | Fetch::SkyBlockVersion
+        | Fetch::Election
+        | Fetch::Soopy { .. }
+        | Fetch::Coleweight(_)
+        | Fetch::ColeweightCosts => return None,
+    };
+    Some(rows)
+}
+
 pub fn table(fetch: &Fetch, body: &str) -> Result<String, &'static str> {
     let answer: Value = serde_json::from_str(body).map_err(|_| NOT_THE_JSON)?;
-    let rows = match fetch {
-        Fetch::ItemNames => item_names(&answer).map(|rows| json!(rows)),
-        Fetch::Bazaar => bazaar(&answer).map(|rows| json!(rows)),
-        Fetch::LowestBins => lowest_bins(&answer).map(|rows| json!(rows)),
-        Fetch::ColeweightLeaderboard => weights(&answer).map(|rows| json!(rows)),
-        _ => None,
-    };
-    match rows {
+    match rows_of(fetch).and_then(|rows| rows(&answer)) {
         Some(rows) if rows != json!([]) => Ok(rows.to_string()),
         _ => Err(NOT_THE_JSON),
     }

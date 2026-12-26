@@ -31,7 +31,7 @@ enum Sort {
     // The online line, which shows whether the account can speak. No person waits for it, so
     // it waits for the connection however long it takes.
     Probe,
-    // A guild command, whose answer the runner reads.
+    // A guild command or a guild read, whose line the runner keeps once it went out.
     Command,
     // A line that the runner does not know, such as `limbo` or a raw line.
     Other,
@@ -72,8 +72,8 @@ impl Line {
     }
 }
 
-// The last send, which an echo or a rejection belongs to. After a chat line, the next line
-// waits for one of them, so that the answer cannot land on the next line.
+// The last send, unless the runner took its line. An echo or a rejection belongs to it. After a
+// chat line, the next line waits for one of them, so that the answer cannot land on the next line.
 struct InFlight {
     line: Line,
     sent: Instant,
@@ -315,7 +315,6 @@ impl SendQueue {
         let mut line = self.lines.pop_front()?;
         line.went_out = true;
         self.last_send = Some(now);
-        // The runner waits for the answer of a guild command.
         let answer_due = line.sort.is_chat().then_some(now + ANSWER_WAIT);
         let sent = Sent {
             id: line.id,
@@ -324,7 +323,7 @@ impl SendQueue {
             new_probe: line.sort == Sort::Probe && !line.retried,
             written: line.written,
         };
-        self.in_flight = Some(InFlight {
+        self.in_flight = (line.sort != Sort::Command).then_some(InFlight {
             line,
             sent: now,
             answer_due,
@@ -332,9 +331,8 @@ impl SendQueue {
         Some(sent)
     }
 
-    // The runner knows when a guild command is finished, so its line does not count.
     pub(super) fn other_line_in_flight(&self) -> bool {
-        (self.in_flight.as_ref()).is_some_and(|sent| sent.line.sort != Sort::Command)
+        self.in_flight.is_some()
     }
 
     pub(super) fn chat_line_in_flight(&self) -> bool {
@@ -371,21 +369,14 @@ impl SendQueue {
         Vec::new()
     }
 
-    // The runner keeps a guild command's line, which goes again first.
+    // The runner gives a guild command's line back, which goes again first.
     pub(super) fn retry_command(&mut self, id: LineId, retry: Retry) {
-        self.forget(id);
         let line = Line {
             id,
             written: retry.written,
-            retried: true,
             ..self.line(retry.kind, Sort::Command, retry.line)
         };
         self.push_front(line);
-    }
-
-    // The line of a guild command in flight is the runner's, which reads Hypixel's answer.
-    pub(super) fn forget(&mut self, id: LineId) {
-        self.in_flight.take_if(|sent| sent.line.id == id);
     }
 
     // The bridge account's own line came back from the game.
@@ -546,16 +537,14 @@ impl Core {
             (sent.line, version_save) = self.online_line_sent();
             self.send_queue.set_text_in_flight(sent.line.clone());
         }
-        // The runner knows its line by the text, which a raw line can share.
-        if !self.raw_lines.sent(sent.id, now) {
-            self.runner.sent(&sent.line, sent.written, now);
-        }
+        self.raw_lines.sent(sent.id, now);
         self.trace.sent = Some(SentLine {
             kind: sent.kind,
             // Only when an earlier event queued the line.
             queued: sent.written.filter(|&written| written != now),
         });
         actions.push(Action::SendInGame(sent.line.sent()));
+        self.runner.sent(sent.id, sent.line, sent.written, now);
         actions.extend(version_save);
         actions
     }
