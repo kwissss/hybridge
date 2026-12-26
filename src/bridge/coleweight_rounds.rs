@@ -107,6 +107,10 @@ impl Core {
         if !missing.is_empty() {
             return self.read_place(&missing, now);
         }
+        // A listed member whose name still waits for its UUID needs a read too.
+        if self.member_list_finding() {
+            return vec![];
+        }
         if let Some(ends) = self.fetches.coleweight_throttled(now) {
             if self.auto_ranks.places.waits_too_long(ends, now) {
                 self.coleweight_rounds.running = None;

@@ -1,10 +1,12 @@
 use super::auto_rank_runs::{logged_in, on, read};
-use super::auto_ranks::members;
+use super::auto_ranks::{MOJANG_DAVE, list_with_dave, members};
 use super::coleweight::{
     GOOD, asked, at_place, changed, coleweight, coleweight_on, hidden, throttled,
 };
 use super::coleweight_ranks::{answer_reads, member_elite_officer, promotions, with_coleweight};
 use super::coleweight_top::in_game;
+use super::lookups::answered;
+use super::members_page::feed;
 use super::panel::{member_press, panel_press};
 use super::soopy::steve_types;
 use super::*;
@@ -285,6 +287,58 @@ fn a_short_throttle_holds_the_round_until_it_ends() {
     assert_eq!(reads.len(), 4);
     assert!(!reads.contains(&coleweight(uuid)));
     assert_eq!(reads[3], Fetch::ColeweightCosts);
+}
+
+// Answers each read as it comes, for a minute, and gives what the round asked for.
+fn asked_in_a_minute(core: &mut Core, mut asks: Vec<Fetch>, from: Instant) -> Vec<Fetch> {
+    let mut all = Vec::new();
+    for second in 0..60 {
+        let at = from + Duration::from_secs(second);
+        asks.extend(asked(&core.handle(Event::Tick, at)));
+        while let Some(fetch) = asks.pop() {
+            if let Fetch::Coleweight(uuid) = fetch {
+                asks.extend(asked(&core.handle(fetched(coleweight(uuid), GOOD), at)));
+            }
+            all.push(fetch);
+        }
+    }
+    all
+}
+
+#[test]
+fn a_round_waits_for_the_names_of_a_list_that_comes_meanwhile() {
+    let name = Fetch::UuidOfName("dave".into());
+    let dave = coleweight(DAVE);
+    let answers = [
+        (
+            fetched(name.clone(), MOJANG_DAVE),
+            vec![dave, Fetch::ColeweightCosts],
+        ),
+        (answered(name, 502, ""), vec![Fetch::ColeweightCosts]),
+    ];
+    for (answer, expected) in answers {
+        let (mut core, now, started) = logged_in((leaderboards_on(), members(vec![])));
+        round(&mut core, started, now, |uuid| {
+            fetched(coleweight(uuid), GOOD)
+        });
+        // The refresh of the list, every 6 hours, falls together with the next round.
+        let next = core.handle(Event::Tick, now + DAY);
+        assert_eq!(asked(&next), [Fetch::ColeweightCosts]);
+        let sent = sends_over_time(&mut core, next, now + DAY);
+        assert!(
+            sent.contains(&Action::SendInGame("g members".into())),
+            "{sent:?}"
+        );
+        let listed = now + DAY + Duration::from_secs(6);
+        let first = asked(&core.handle(costs(COSTS), listed));
+        feed(&mut core, list_with_dave(), listed);
+        let known = asked_in_a_minute(&mut core, first, listed);
+        assert_eq!(known.len(), MEMBERS.len(), "{known:?}");
+        assert!(!known.contains(&Fetch::ColeweightCosts), "{known:?}");
+        let later = listed + Duration::from_secs(60);
+        let named = asked(&core.handle(answer, later));
+        assert_eq!(asked_in_a_minute(&mut core, named, later), expected);
+    }
 }
 
 #[test]
