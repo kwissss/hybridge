@@ -22,8 +22,8 @@ enum Origin {
     },
 }
 
-// A member command's answer in its two forms, which show the same facts: one line in the game,
-// and a card on Discord.
+// A member command's answer in its two forms: one line in the game, and a card on Discord. They
+// show the same facts, except for help, whose card shows more.
 pub(super) struct CommandAnswer {
     line: Option<String>,
     card: Option<Card>,

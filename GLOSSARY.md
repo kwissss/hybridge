@@ -373,7 +373,7 @@ An action that a member invokes by name, either in guild chat or in the Discord 
 _Avoid_: Bot command
 
 **Command answer**:
-What a command shows whoever ran it, in two forms with the same facts: one line in the game, and a card on Discord. In the code, the `Requester` sends it.
+What a command shows whoever ran it, in two forms: one line in the game, and a card on Discord. Both show the same facts, except that the card of help shows more. In the code, the `Requester` sends it.
 _Avoid_: Command result
 
 **Alias**:

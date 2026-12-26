@@ -287,7 +287,7 @@ pub enum Kind {
 
 impl Kind {
     // Whether the prefix can take the argument. The first one that it cannot take ends them.
-    fn with_prefix(self) -> bool {
+    fn works_with_prefix(self) -> bool {
         !matches!(self, Kind::Flag | Kind::Member | Kind::GuildMember)
     }
 }

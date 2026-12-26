@@ -12,8 +12,8 @@ pub(super) fn answer_in_game(settings: Settings, typed: &str) -> String {
 }
 
 // What a member with the prefix in the guild channel gets in the game, and nothing on Discord.
-fn answer_in_channel(typed: &str) -> String {
-    let (mut core, now) = settled_core();
+fn answer_in_channel(settings: Settings, typed: &str) -> String {
+    let (mut core, now) = settled_core_with(settings);
     let mut actions = core.handle(discord("Alice", typed), now);
     for second in 1..=5 {
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
@@ -50,17 +50,18 @@ const UNKNOWN: &str = "No command or category is named that. Try !help.";
 
 #[test]
 fn help_answers_a_word_in_one_line_in_the_game_and_in_a_bridge_channel() {
-    for (typed, expected) in [
-        ("!help", super::help::HELP),
-        ("!help skyblock", SKYBLOCK),
-        ("!help guild", GUILD),
-        ("!help fun", FUN),
-        ("!help catacombs", CATACOMBS),
-        ("!help level", LEVEL),
-        ("!help xyz", UNKNOWN),
+    for (given, typed, expected) in [
+        (settings(), "!help", super::help::HELP),
+        (settings(), "!help skyblock", SKYBLOCK),
+        (settings(), "!help guild", GUILD),
+        (settings(), "!help fun", FUN),
+        (settings(), "!help catacombs", CATACOMBS),
+        (settings(), "!help level", LEVEL),
+        (settings(), "!help xyz", UNKNOWN),
+        (super::soopy::soopy_on(), "!help soopy", SOOPY),
     ] {
-        assert_eq!(answer_in_game(settings(), typed), expected, "{typed}");
-        assert_eq!(answer_in_channel(typed), expected, "{typed}");
+        assert_eq!(answer_in_game(given.clone(), typed), expected, "{typed}");
+        assert_eq!(answer_in_channel(given, typed), expected, "{typed}");
     }
 }
 
