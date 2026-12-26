@@ -211,7 +211,15 @@ impl Core {
         let mut actions = self.coleweight_shown(uuid, reading);
         actions.extend(self.join_coleweight_found(uuid, reading, now));
         actions.extend(self.sign_up_place_found(uuid, reading, now));
-        self.rank_place_found(uuid, reading, now);
+        let wall = self.wall_time(now);
+        // The reads of a round or a run count from its start, so the one a day later reads them
+        // again.
+        let at = (self.coleweight_rounds.since())
+            .or(self.auto_ranks.run_since())
+            .unwrap_or(wall);
+        if self.global_places.answered(uuid, reading, at, now) && *reading != Reading::Failed {
+            self.coleweight_rounds.read(uuid, wall, reading);
+        }
         actions.extend(self.next_rank_place(uuid, reading, now));
         actions
     }

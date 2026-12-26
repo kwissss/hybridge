@@ -53,6 +53,7 @@ mod full_standings;
 mod game_answers;
 mod game_permissions;
 mod game_text;
+mod global_places;
 mod grouped_notices;
 mod guild_api;
 mod guild_data;
@@ -249,6 +250,7 @@ use fetch_queue::FetchQueue;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
 use full_standings::FullStandings;
 use game_permissions::GameRefusals;
+use global_places::GlobalPlaces;
 use grouped_notices::GroupedNotices;
 pub use guild_data::ExperienceDay;
 use guild_data::GuildData;
@@ -357,6 +359,7 @@ pub struct Core {
     market_prices: MarketPrices,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
+    global_places: GlobalPlaces,
     coleweight_rounds: ColeweightRounds,
     coleweight_gains: ColeweightGains,
     competitions: Competitions,
@@ -518,11 +521,11 @@ impl Core {
             market_prices: MarketPrices::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),
+            global_places: GlobalPlaces::new(&coleweight.places),
             coleweight_rounds: ColeweightRounds::new(coleweight.last_round),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds)
-                .with_places(&coleweight.places),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),
             rank_graces: RankGraces::new(
                 ranks_adopted,
                 given_ranks,

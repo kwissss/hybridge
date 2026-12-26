@@ -2,9 +2,9 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::thousands;
-use super::auto_rank_places::PlaceRead;
 use super::auto_ranks::{DAY, Promotion};
 use super::coleweight::{meets_place, top};
+use super::global_places::PlaceRead;
 use super::member_list::{ListWanted, Membership};
 use super::rank_grace_notices::GraceNotices;
 use super::runner::{Outcome, STOPPED};
@@ -174,7 +174,7 @@ impl Core {
         let Some(needed) = ladder[at].global_place else {
             return Some(PlaceCheck::Met);
         };
-        let place = match self.auto_ranks.places.read(uuid, self.wall_time(now)) {
+        let place = match self.global_places.read(uuid, self.wall_time(now)) {
             PlaceRead::Known(place) => place,
             PlaceRead::Failed | PlaceRead::Missing => return None,
         };
@@ -301,7 +301,7 @@ impl Core {
         }
         let mut uuids = sorted(&self.rank_graces.graces);
         uuids.retain(|uuid| {
-            !self.auto_ranks.places.again.contains(uuid)
+            !self.auto_ranks.again.contains(uuid)
                 && !promotions.iter().any(|promotion| promotion.uuid == *uuid)
                 && matches!(self.place_check(rules, *uuid, now), Some(PlaceCheck::Lost { needed, .. })
                     if self.loses_rank(&self.rank_graces.graces[uuid], needed, at))
@@ -340,7 +340,7 @@ impl Core {
                     }
                     match grace {
                         Some(grace) if grace.met.is_none() => changed.push(GracePeriod {
-                            met: self.auto_ranks.places.read_at(uuid),
+                            met: self.global_places.read_at(uuid),
                             ..grace
                         }),
                         // Two runs can take one read, which counts for less than a day. Confirmed
