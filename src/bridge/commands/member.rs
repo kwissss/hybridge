@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
-use super::help::HELP;
-use super::{Category, Definition, Invocation, Level, Run};
+use super::help::help;
+use super::{Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run};
 use crate::bridge::answer_style::{duration, plural};
 use crate::bridge::cards::{GREEN, RED};
 use crate::bridge::version_notice::VERSION;
@@ -18,6 +18,33 @@ pub const STATUS: Definition = Definition {
     cooldown: Duration::from_secs(10),
     arguments: &[],
     run: Run::Answer(status),
+    limit: None,
+    approval: None,
+    link_hint: false,
+    always_in_game: false,
+    grantable: false,
+    prefix_names: &[],
+    second_words: &[],
+    switch: None,
+};
+
+pub const HELP: Definition = Definition {
+    name: "help",
+    aliases: &[],
+    title: "Help",
+    description: "List the commands, or explain one",
+    category: None,
+    game_help: None,
+    level: Level::Everyone,
+    cooldown: CORRECTION_COOLDOWN,
+    arguments: &[Argument {
+        name: "command",
+        description: "A command or a category, such as bz or fun",
+        max_length: 32,
+        required: false,
+        kind: Kind::Rest,
+    }],
+    run: Run::Answer(help),
     limit: None,
     approval: None,
     link_hint: false,
