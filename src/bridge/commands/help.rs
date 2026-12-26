@@ -49,7 +49,6 @@ const CATEGORIES: [Category; 3] = [Category::SkyBlock, Category::Guild, Category
 const SOOPY: &str = "soopy";
 const FROM_SOOPY: &str = "From Soopy";
 
-// What the word after help names.
 enum Topic {
     Everything,
     Category(Category),
@@ -240,7 +239,7 @@ fn command_line(definition: &Definition, prefix: &str) -> String {
     let named = usize::from(!definition.prefix_names.is_empty());
     let arguments = (definition.arguments.iter())
         .skip(named)
-        .take_while(|argument| argument.kind.with_prefix());
+        .take_while(|argument| argument.kind.works_with_prefix());
     let usage = usage(name, arguments);
     let aliases: Vec<String> = (definition.aliases.iter())
         .map(|alias| format!("{prefix}{alias}"))
@@ -297,7 +296,6 @@ fn command_text(definition: &Definition, prefix: &str) -> String {
     text
 }
 
-// One line for each command that is on.
 fn rows(definitions: impl Iterator<Item = &'static Definition>, settings: &Settings) -> String {
     let prefix = settings.command_prefix();
     definitions

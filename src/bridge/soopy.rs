@@ -258,8 +258,9 @@ fn soopy_text(fetched: &Fetched) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
 }
 
-// The section of the help card, without its heading. The names stand without the prefix, so that the card stays below
-// Discord's limit. In a room of too few characters, the last commands lose their short names.
+// The section of the help card, without its heading. The names stand without the prefix, so that
+// the card stays below Discord's limit. In a room of too few characters, the last commands lose
+// their short names.
 pub(super) fn help_section(prefix: &str, room: usize) -> String {
     let section = |with_short_names: usize| {
         let names: Vec<String> = (COMMANDS.iter().enumerate())

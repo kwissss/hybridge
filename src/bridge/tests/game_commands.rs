@@ -73,10 +73,13 @@ fn game_answers_hold_no_colon_with_a_space() {
     ];
     for command in commands.into_iter().chain(help.iter().map(String::as_str)) {
         // The player directory knows Steve, so !unlink answers at once.
-        let (mut core, now) = settled_core_with(Kept {
+        let kept = Kept {
             player_names: super::auto_links::directory_knows(&["Steve"]),
             ..Kept::default()
-        });
+        };
+        // While one of them is off, help only says so.
+        let on = settings().with_soopy_commands(true).with_coleweight(true);
+        let (mut core, now) = settled_core_with((on, kept));
         let mut actions = core.handle(
             line(&format!("Guild > [VIP] Steve [Member]: {command}")),
             now,

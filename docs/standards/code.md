@@ -55,7 +55,7 @@
 
 - Every post, answer, alert, and audit entry on Discord is a card (`Card` in `src/bridge/cards.rs`), which the adapter sends with the `IS_COMPONENTS_V2` flag. Do not add an embed.
 - A card holds at most 4,000 characters of text. A long answer shortens itself, as /online ends with "and N more.".
-- A command answers in two forms that show the same facts: one line in the game, and for a slash command a card. Only the layout differs.
+- A command answers in two forms that show the same facts: one line in the game, and for a slash command a card. Only the layout differs. Help is the exception: its lists in the game only name commands and categories, and its card also has usage, descriptions, and the commands that work only on Discord.
 - A command gives its answer, the line and the card, to the `Requester`, which sends each form where it belongs and defers a slash command whose answer comes later. A command on Discord only does the same, and a button that does what a command does gives its answer to `Requester::press`. A command never matches on who asked.
 - A command whose answer does not fit in one line, such as /list, runs on Discord only, as `Run::Discord`. It answers only the slash command, with no line in the game.
 - The bridge channel shows the answer to an in-game command as the game shows it, as one line. Discord shows the line of each answer with its markdown escaped, and the line in the game has no backslash. `CommandAnswer::outside` marks an answer with text that the bridge did not write, and encodes the links in its game line.
