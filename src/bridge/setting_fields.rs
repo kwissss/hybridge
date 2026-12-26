@@ -161,11 +161,9 @@ impl Core {
         }
         let value = self.settings.get(key);
         let shown = value.on_button()?;
-        let label = match (key.field().group, &value) {
-            (Some(_), _) => format!("{title}: {shown}"),
-            // The prefix is shown as typed, because a command matches it only in that case.
-            (None, SettingValue::Prefix(_)) => shown,
-            (None, _) => capitalized(&shown),
+        let label = match key.field().group {
+            Some(_) => format!("{title}: {shown}"),
+            None => capitalized(&shown),
         };
         Some(match value {
             SettingValue::Flag(on) => button(
