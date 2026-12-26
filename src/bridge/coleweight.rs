@@ -90,7 +90,7 @@ impl Core {
             let reading = reading.clone();
             return self.coleweight_answered(uuid, &reading, now);
         }
-        if self.fetches.coleweight_throttled(now) {
+        if self.fetches.coleweight_throttled(now).is_some() {
             return self.coleweight_answered(uuid, &Reading::Failed, now);
         }
         self.fetch(Fetch::Coleweight(uuid), now)
@@ -101,7 +101,7 @@ impl Core {
     pub(super) fn ask_leaderboard(&mut self, now: Instant) -> Option<Vec<Action>> {
         let reads = self.settings.coleweight()
             && self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing
-            && !self.fetches.coleweight_throttled(now);
+            && self.fetches.coleweight_throttled(now).is_none();
         reads.then(|| self.fetch(Fetch::ColeweightLeaderboard, now))
     }
 

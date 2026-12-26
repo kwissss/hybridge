@@ -1,6 +1,6 @@
 use super::auto_rank_runs::{logged_in, on, read};
 use super::auto_ranks::{members, opened, rule};
-use super::coleweight::{asked, at_place, coleweight};
+use super::coleweight::{asked, at_place, coleweight, throttled};
 use super::coleweight_ranks::{answer_reads, member_elite_officer, placed, with_coleweight};
 use super::joining_page::private_text;
 use super::lookups::answered;
@@ -203,4 +203,31 @@ fn while_coleweight_is_off_the_preview_reads_nothing() {
     let panel = panel_of(&saved);
     assert!(text(panel).ends_with("**Nobody would move up now.**"));
     assert_eq!(buttons(panel)[1].0, "Confirm");
+}
+
+// The admin does not wait for hours, and the members without a place stay at their rank.
+#[test]
+fn a_long_throttle_ends_the_reads_of_the_preview_and_confirm_appears() {
+    let (mut core, now) = page(start_and_elite());
+    core.handle(elite_asks_for("5000"), now);
+    let throttle = Duration::from_secs(6 * 3_600);
+    let failed = "**Nobody would move up now.**\n\
+                  -# Couldn't check the coleweight of 3 members, so they stay at their rank.";
+    let saved = core.handle(panel_press("auto_ranks:save", &[], "b2"), now);
+    let [Fetch::Coleweight(first)] = asked(&saved)[..] else {
+        panic!("{saved:?}");
+    };
+    let answered = core.handle(throttled(first, Some(throttle)), now);
+    let shown = edited(&answered);
+    assert!(shown.ends_with(failed), "{shown}");
+    assert_eq!(asked(&answered), []);
+    // A new preview during the throttle has its answer at once too.
+    core.handle(panel_press("auto_ranks:cancel", &[], "b3"), now);
+    let at = now + Duration::from_secs(60);
+    let saved = core.handle(panel_press("auto_ranks:save", &[], "b4"), at);
+    let shown = edited(&saved);
+    assert!(shown.ends_with(failed), "{shown}");
+    assert_eq!(asked(&saved), []);
+    let page = core.handle(panel_press("auto_ranks:next", &[], "b5"), at);
+    assert_eq!(buttons(panel_of(&page))[1].0, "Confirm");
 }

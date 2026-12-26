@@ -434,10 +434,13 @@ impl Core {
             ));
             return actions;
         }
-        let judgement = self.judge(&rules, now);
-        if judgement.only_places_missing() && !judgement.places_missing.is_empty() {
+        let mut judgement = self.judge(&rules, now);
+        if judgement.only_places_missing() {
             actions.extend(self.fetch_places(&judgement.places_missing, now));
-            return actions;
+            judgement = self.judge(&rules, now);
+            if !judgement.places_missing.is_empty() {
+                return actions;
+            }
         }
         self.auto_ranks.running = false;
         if !judgement.complete() {

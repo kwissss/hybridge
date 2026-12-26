@@ -367,7 +367,7 @@ impl Core {
                     });
                 }
                 self.auto_ranks.retry_levels();
-                self.auto_ranks.places.retry();
+                self.retry_places();
                 Answer::Redraw(vec![])
             }
             "cancel" => {

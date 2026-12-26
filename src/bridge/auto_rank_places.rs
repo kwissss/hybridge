@@ -9,6 +9,8 @@ use super::{Action, AlertKind, Core, PlayerUuid};
 // Between an answer of ninjune.dev and the next read that nobody waits for. A small service gets
 // a guild's reads one at a time.
 const PAUSE: Duration = Duration::from_secs(2);
+// How long a run or a preview waits for ninjune.dev in all, from its first 429.
+const WAITS: Duration = Duration::from_secs(300);
 
 // The global coleweight places of the members on the ladder.
 #[derive(Default)]
@@ -20,6 +22,8 @@ pub(super) struct RankPlaces {
     failed: HashSet<PlayerUuid>,
     reading: Option<PlayerUuid>,
     next_at: Option<Instant>,
+    // The end of WAITS, once the last run or preview met a throttle.
+    waits_until: Option<Instant>,
     // The last run had a failed read, and its alert went out.
     alerted: bool,
 }
@@ -43,13 +47,10 @@ impl RankPlaces {
         }
     }
 
-    pub(super) fn retry(&mut self) {
-        self.failed.clear();
-    }
-
     pub(super) fn run_started(&mut self, wall: SystemTime) {
         self.known.retain(|_, (at, _)| counts(*at, wall));
         self.failed.clear();
+        self.waits_until = None;
     }
 }
 
@@ -62,17 +63,34 @@ impl Core {
         }
     }
 
+    // For a new preview. A run that is on keeps its limit.
+    pub(super) fn retry_places(&mut self) {
+        let running = self.auto_ranks.run_since().is_some();
+        let places = &mut self.auto_ranks.places;
+        places.failed.clear();
+        if !running {
+            places.waits_until = None;
+        }
+    }
+
+    // Reads the first one. A throttle that lasts too long fails them all instead.
     pub(super) fn fetch_places(&mut self, missing: &[PlayerUuid], now: Instant) -> Vec<Action> {
         let places = &mut self.auto_ranks.places;
-        if places.reading.is_some()
-            || places.next_at.is_some_and(|at| now < at)
-            || self.fetches.coleweight_throttled(now)
-        {
-            return vec![];
-        }
         let Some(&uuid) = missing.first() else {
             return vec![];
         };
+        if places.reading.is_some() {
+            return vec![];
+        }
+        if let Some(ends) = self.fetches.coleweight_throttled(now) {
+            if ends > *places.waits_until.get_or_insert(now + WAITS) {
+                places.failed.extend(missing);
+            }
+            return vec![];
+        }
+        if places.next_at.is_some_and(|at| now < at) {
+            return vec![];
+        }
         places.reading = Some(uuid);
         self.ask_coleweight(uuid, now)
     }

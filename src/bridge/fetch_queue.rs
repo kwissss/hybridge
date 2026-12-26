@@ -327,9 +327,9 @@ impl FetchQueue {
         self.soopy_paused_until.is_some_and(|until| now < until)
     }
 
-    // The same for ninjune.dev.
-    pub fn coleweight_throttled(&self, now: Instant) -> bool {
-        (self.coleweight_paused_until).is_some_and(|until| now < until)
+    // The same for ninjune.dev, with the end of the wait.
+    pub fn coleweight_throttled(&self, now: Instant) -> Option<Instant> {
+        self.coleweight_paused_until.filter(|until| now < *until)
     }
 
     pub fn tick(&mut self, now: Instant) -> Vec<Fetch> {
