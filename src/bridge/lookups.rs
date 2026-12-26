@@ -157,6 +157,12 @@ impl<T> Asking<T> {
             .collect()
     }
 
+    pub fn extract_if(&mut self, mut ends: impl FnMut(&T) -> bool) -> impl Iterator<Item = T> {
+        self.0
+            .extract_if(.., move |(_, entry)| ends(entry))
+            .map(|(_, entry)| entry)
+    }
+
     pub fn entries(&mut self) -> impl Iterator<Item = &mut T> {
         self.0.iter_mut().map(|(_, entry)| entry)
     }

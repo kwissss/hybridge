@@ -31,6 +31,7 @@ mod chat_look_replies;
 mod chat_looks;
 mod coleweight;
 mod coleweight_joins;
+mod coleweight_waitlist;
 mod commands;
 mod commands_in_flight;
 mod config_changes;
