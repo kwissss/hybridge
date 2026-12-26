@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use super::answer_style::thousands;
-use super::cards::{YELLOW, unix};
-use super::coleweight::top;
-use super::components::grouped;
-use super::posts::Owner;
-use super::rank_graces::{GracePeriod, PendingDemotion};
-use super::{Action, Card, Core, MessageRef, PlayerUuid, Post, PostTag, Rank};
+use super::{GracePeriod, PendingDemotion};
+use crate::bridge::answer_style::thousands;
+use crate::bridge::cards::{YELLOW, unix};
+use crate::bridge::coleweight::top;
+use crate::bridge::components::grouped;
+use crate::bridge::posts::Owner;
+use crate::bridge::{Action, Card, Core, MessageRef, PlayerUuid, Post, PostTag, Rank};
 
 // How long the officers' notice waits for the DMs and the demotions of a run.
 const WAIT: Duration = Duration::from_secs(300);
@@ -41,7 +41,7 @@ fn why(rank: &Rank, needed: u32, place: Option<u32>) -> String {
 }
 
 impl Core {
-    pub(super) fn warn_of_lost_place(
+    pub(in crate::bridge) fn warn_of_lost_place(
         &mut self,
         grace: &GracePeriod,
         place: Option<u32>,
@@ -91,7 +91,7 @@ impl Core {
     }
 
     fn grace_notice(&mut self, now: Instant) -> &mut Notice {
-        self.rank_graces.notices.0.get_or_insert_with(|| Notice {
+        self.rank_records.notices.0.get_or_insert_with(|| Notice {
             since: now,
             warned: vec![],
             demoted: vec![],
@@ -117,8 +117,8 @@ impl Core {
         vec![dm]
     }
 
-    pub(super) fn grace_dm_sent(&mut self, tag: PostTag, message: Option<MessageRef>) {
-        if let Some(notice) = &mut self.rank_graces.notices.0
+    pub(in crate::bridge) fn grace_dm_sent(&mut self, tag: PostTag, message: Option<MessageRef>) {
+        if let Some(notice) = &mut self.rank_records.notices.0
             && let Some(uuid) = notice.sent.remove(&tag)
             && message.is_none()
         {
@@ -126,9 +126,9 @@ impl Core {
         }
     }
 
-    pub(super) fn grace_notice_tick(&mut self, now: Instant) -> Vec<Action> {
-        let waits = self.demotions_unconfirmed();
-        match &self.rank_graces.notices.0 {
+    pub(in crate::bridge) fn grace_notice_tick(&mut self, now: Instant) -> Vec<Action> {
+        let waits = self.rank_records.demotions_unconfirmed();
+        match &self.rank_records.notices.0 {
             Some(notice) if (notice.sent.is_empty() && !waits) || now >= notice.since + WAIT => {
                 self.post_grace_notice()
             }
@@ -136,8 +136,8 @@ impl Core {
         }
     }
 
-    pub(super) fn post_grace_notice(&mut self) -> Vec<Action> {
-        let Some(notice) = self.rank_graces.notices.0.take() else {
+    pub(in crate::bridge) fn post_grace_notice(&mut self) -> Vec<Action> {
+        let Some(notice) = self.rank_records.notices.0.take() else {
             return vec![];
         };
         let Some(channel) = self.access().officer_or_log_channel() else {

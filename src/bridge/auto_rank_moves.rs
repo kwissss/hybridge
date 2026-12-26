@@ -1,16 +1,15 @@
+use std::collections::HashMap;
 use std::time::Instant;
 
 use super::audit_entries::{OwnAudited, moderation_entry};
 use super::auto_ranks::Promotion;
 use super::cards::GREEN;
-use super::chat_line::Notification;
 use super::commands::Definition;
 use super::commands::guild::{self, LineError, Reply, SETRANK};
 use super::in_game::GameLine;
-use super::rank_graces::PendingDemotion;
 use super::runner::{EntryCommand, Outcome};
 use super::shown_name::ShownName;
-use super::{Action, Core, PlayerUuid, Rank};
+use super::{Action, Core, PendingDemotion, PlayerUuid, Rank};
 
 // An officer can give the member another rank while the line is out, and the line of that is
 // not the answer.
@@ -39,9 +38,8 @@ impl EntryCommand for AutoMove {
         let mut actions = Vec::new();
         if self.demotion {
             actions.extend(core.demotion_answered(self.uuid, &outcome, now));
-        } else if !matches!(outcome, Outcome::Answered(_)) {
-            // A later promotion of the member to the same rank is then somebody else's.
-            core.auto_ranks.promoting.remove(&self.uuid);
+        } else {
+            core.rank_records.promotion_answered(self.uuid, &outcome);
         }
         actions.extend(Box::new(self.entry).answered(core, outcome, now));
         actions
@@ -79,8 +77,7 @@ impl Core {
     }
 
     pub(super) fn promote(&mut self, promotions: Vec<Promotion>, now: Instant) -> Vec<Action> {
-        self.auto_ranks.promoting.clear();
-        let mut actions = Vec::new();
+        let (mut actions, mut promoting) = (Vec::new(), HashMap::new());
         for promotion in promotions {
             let reason = format!(
                 "From {} to {}, whose rule asks for {}.",
@@ -94,11 +91,12 @@ impl Core {
             match line {
                 Ok(line) => {
                     let queued = self.run_in_game(line, promote);
-                    self.auto_ranks.promoting.insert(uuid, (queued, to));
+                    promoting.insert(uuid, (queued, to));
                 }
                 refused => actions.extend(self.run_or_fail(refused, promote, now)),
             }
         }
+        self.rank_records.promotions_queued(promoting);
         actions
     }
 
@@ -111,7 +109,7 @@ impl Core {
         match line {
             Ok(line) => {
                 let queued = self.run_in_game(line, demote);
-                self.demotion_queued(demotion, queued)
+                self.rank_records.demotion_queued(demotion, queued)
             }
             refused => self.run_or_fail(refused, demote, now),
         }
@@ -126,44 +124,5 @@ impl Core {
         );
         let facts = [("Player", name.to_string()), ("Reason", demotion.reason())];
         moderation_entry("Member demoted", &text, GREEN, Some(demotion.uuid), &facts)
-    }
-
-    // The line of a rank change names nobody who made it, so a change that the bridge sent is
-    // told by the member and the new rank.
-    pub(super) fn rank_moved(
-        &mut self,
-        kind: Notification,
-        uuid: PlayerUuid,
-        now: Instant,
-    ) -> Vec<Action> {
-        let mut actions = Vec::new();
-        match kind {
-            Notification::Promoted | Notification::Demoted => {
-                let rank = self.listed_rank(uuid).cloned();
-                if let Some(rank) = &rank
-                    && self.demotion_went_out(uuid, rank)
-                {
-                    return self.demotion_confirmed(uuid, now);
-                }
-                let own = match self.auto_ranks.promoting.remove(&uuid) {
-                    Some((queued, to)) => {
-                        let own =
-                            rank.as_ref() == Some(&to) && !self.runner.waits_to_go_out(queued);
-                        // The run chose its promotion for the old rank. Later, it would undo a
-                        // demotion, or lower a member whom an officer promoted higher.
-                        self.withdraw(queued);
-                        own
-                    }
-                    None => false,
-                };
-                actions.extend(self.given_rank_changed(uuid, rank.filter(|_| own)));
-            }
-            Notification::LeftGuild | Notification::Kicked | Notification::JoinedGuild => {
-                actions.extend(self.given_rank_changed(uuid, None));
-            }
-            _ => {}
-        }
-        actions.extend(self.rank_hold_notification(kind, uuid));
-        actions
     }
 }

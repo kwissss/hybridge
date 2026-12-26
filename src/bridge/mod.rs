@@ -92,6 +92,7 @@ mod login_notices;
 mod lookup_answers;
 mod lookups;
 mod lost_messages;
+mod lost_ranks;
 mod market_prices;
 mod marks;
 mod member_answers;
@@ -127,12 +128,10 @@ mod profile_links;
 mod purge;
 mod purge_page;
 mod rank_demotion_preview;
-mod rank_grace_notices;
-mod rank_graces;
-mod rank_holds;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
+mod rank_records;
 mod rank_rule;
 mod refused_commands;
 mod rejections;
@@ -297,9 +296,9 @@ pub use permissions::RolePermissions;
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
-use rank_graces::RankGraces;
-pub use rank_graces::{GivenRank, GracePeriod, PendingDemotion};
 use rank_limits::RankWaits;
+use rank_records::RankRecords;
+pub use rank_records::{GivenRank, GracePeriod, PendingDemotion};
 pub use rank_rule::RankRule;
 use rejections::Rejection;
 use requester::{Caller, CommandAnswer, CooldownOwner, Requester};
@@ -385,7 +384,7 @@ pub struct Core {
     guild_data: GuildData,
     purge: purge::Purge,
     auto_ranks: AutoRanks,
-    rank_graces: RankGraces,
+    rank_records: RankRecords,
     bans: Bans,
     ban_cards: BanCards,
     joining: Joining,
@@ -525,8 +524,9 @@ impl Core {
             coleweight_rounds: ColeweightRounds::new(coleweight.last_round),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),
-            rank_graces: RankGraces::new(
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
+            rank_records: RankRecords::new(
+                rank_holds,
                 ranks_adopted,
                 given_ranks,
                 grace_periods,
