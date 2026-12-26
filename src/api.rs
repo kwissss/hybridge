@@ -14,6 +14,7 @@ const HYPIXEL: &str = "api.hypixel.net";
 const MOJANG: &str = "api.minecraftservices.com";
 const STATUS: &str = "status.hypixel.net";
 const SOOPY: &str = "soopy.dev";
+const COLEWEIGHT: &str = "ninjune.dev";
 
 pub const LOWEST_BINS: &str = "https://lb.tricked.dev/lowestbins?type=auction&price=available";
 
@@ -121,6 +122,17 @@ impl Api {
                 "/v2/resources/skyblock/items".into(),
             ),
             Fetch::Bazaar => (HYPIXEL, "/v2/skyblock/bazaar", "/v2/skyblock/bazaar".into()),
+            // The service takes a UUID as the username.
+            Fetch::Coleweight(uuid) => (
+                COLEWEIGHT,
+                "/api/coleweight",
+                format!("/api/coleweight?username={uuid}"),
+            ),
+            Fetch::ColeweightLeaderboard => (
+                COLEWEIGHT,
+                "/api/coleweight-leaderboard",
+                "/api/coleweight-leaderboard".into(),
+            ),
             Fetch::LowestBins => (
                 self.lowest_bins.host_str().unwrap_or_default(),
                 self.lowest_bins.path(),
@@ -146,7 +158,7 @@ impl Api {
                 let request = self.client.get(url);
                 ("GET", request.header(USER_AGENT, USER_AGENT_TEXT))
             }
-            Fetch::LowestBins => (
+            Fetch::LowestBins | Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard => (
                 "GET",
                 self.client.get(url).header(USER_AGENT, USER_AGENT_TEXT),
             ),
@@ -192,13 +204,17 @@ impl Api {
             err.to_string()
         });
         let result = match result {
-            Ok(response) if fetch.source() == Source::Prices && response.status == 200 => {
+            Ok(response) if has_table(&fetch) && response.status == 200 => {
                 price_table(&fetch, response).await
             }
             result => result,
         };
         Fetched { fetch, result }
     }
+}
+
+fn has_table(fetch: &Fetch) -> bool {
+    fetch.source() == Source::Prices || *fetch == Fetch::ColeweightLeaderboard
 }
 
 // The parse of a big answer takes long enough to hold up a worker thread.
@@ -210,7 +226,7 @@ async fn price_table(fetch: &Fetch, mut response: ApiResponse) -> Result<ApiResp
     match table {
         Ok(body) => Ok(ApiResponse { body, ..response }),
         Err(err) => {
-            telemetry::warn_failed!(err, ?fetch, "an answer has no prices");
+            telemetry::warn_failed!(err, ?fetch, "an answer has no table");
             Err(err.into())
         }
     }

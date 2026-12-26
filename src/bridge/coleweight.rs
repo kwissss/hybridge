@@ -1,0 +1,168 @@
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use super::answer_style::thousands;
+use super::cached::{Cached, State};
+use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::{Action, Core, PlayerUuid};
+
+// Any member can cause a read, so every answer, also a failed one, counts for this long.
+const COUNTS: Duration = Duration::from_secs(60);
+const LEADERBOARD_COUNTS: Duration = Duration::from_secs(600);
+
+// A player's coleweight as ninjune.dev gives it. Hybridge never works out a weight itself.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct Coleweight {
+    pub weight: f64,
+    // The global place, which starts at 1.
+    pub place: u32,
+    // 13.33 is the top 13.33% of the leaderboard.
+    pub percentile: f64,
+    pub profile: String,
+    pub experience: f64,
+    pub powder: f64,
+    pub collections: f64,
+    pub rest: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Reading {
+    Good(Coleweight),
+    // The player's SkyBlock API shows no mining experience or no collections, so the weight and
+    // the place are wrong.
+    Hidden,
+    Failed,
+}
+
+impl Reading {
+    // None for a player without one, whose SkyBlock API is hidden or whose read failed.
+    pub(super) fn place(&self) -> Option<u32> {
+        match self {
+            Reading::Good(read) => Some(read.place),
+            Reading::Hidden | Reading::Failed => None,
+        }
+    }
+
+    fn of(body: &str) -> Self {
+        Self::read(body).unwrap_or(Reading::Failed)
+    }
+
+    // The service sends its errors with status 200 too, and each one lacks these fields.
+    fn read(body: &str) -> Option<Self> {
+        let json: Value = serde_json::from_str(body).ok()?;
+        let total = |category: &str| json[category]["total"].as_f64();
+        let (experience, collections) = (total("experience")?, total("collection")?);
+        let (powder, rest) = (total("powder")?, total("miscellaneous")?);
+        let place = json["rank"].as_u64().filter(|place| *place > 0)?;
+        let read = Coleweight {
+            weight: json["coleweight"].as_f64()?,
+            place: u32::try_from(place).ok()?,
+            percentile: json["percentile"].as_f64()?,
+            profile: json["profile"].as_str()?.into(),
+            experience,
+            powder,
+            collections,
+            rest,
+        };
+        Some(if experience > 0.0 && collections > 0.0 {
+            Reading::Good(read)
+        } else {
+            Reading::Hidden
+        })
+    }
+}
+
+#[derive(Default)]
+pub(super) struct ColeweightReads {
+    // The last answer about each player, with its time.
+    answers: HashMap<PlayerUuid, (Instant, Reading)>,
+    // The weight of each place on the leaderboard, from the first one on.
+    weights: Cached<Vec<f64>>,
+}
+
+// A lower number is a better place, so the lowest place that counts gives a top.
+pub(super) fn meets_place(place: Option<u32>, lowest: u32) -> bool {
+    place.is_some_and(|place| place <= lowest)
+}
+
+pub(super) fn top(lowest: u32) -> String {
+    format!("the top {}", thousands(u64::from(lowest)))
+}
+
+pub(super) fn no_answer() -> String {
+    unavailable(&Fetch::ColeweightLeaderboard)
+}
+
+impl Core {
+    // For a read that somebody waits for. A feature keeps its entry in its own state first,
+    // because an answer that still counts comes at once. While coleweight is off, every read fails.
+    pub(super) fn ask_coleweight(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        if !self.settings.coleweight() {
+            return self.coleweight_answered(uuid, &Reading::Failed, now);
+        }
+        if let Some((at, reading)) = self.coleweight.answers.get(&uuid)
+            && now.duration_since(*at) < COUNTS
+        {
+            let reading = reading.clone();
+            return self.coleweight_answered(uuid, &reading, now);
+        }
+        if self.fetches.coleweight_throttled(now).is_some() {
+            return self.coleweight_answered(uuid, &Reading::Failed, now);
+        }
+        self.fetch(Fetch::Coleweight(uuid), now)
+    }
+
+    // The read of the leaderboard that must come first. None when it is there, and while it can't
+    // be read.
+    pub(super) fn ask_leaderboard(&mut self, now: Instant) -> Option<Vec<Action>> {
+        let reads = self.settings.coleweight()
+            && self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing
+            && self.fetches.coleweight_throttled(now).is_none();
+        reads.then(|| self.fetch(Fetch::ColeweightLeaderboard, now))
+    }
+
+    // The coleweight that a player with this weight still needs for the place.
+    pub(super) fn missing_coleweight(&self, weight: f64, place: u32, now: Instant) -> Option<f64> {
+        let weights = &self.coleweight.weights;
+        if weights.state(LEADERBOARD_COUNTS, now) != State::Ready {
+            return None;
+        }
+        let index = usize::try_from(place).ok()?.checked_sub(1)?;
+        let missing = weights.value()?.get(index)? - weight;
+        (missing > 0.0).then_some(missing)
+    }
+
+    pub(super) fn coleweight_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
+        let body = match &fetched.result {
+            Ok(response) if response.status == 200 => Some(response.body.as_str()),
+            _ => None,
+        };
+        let Fetch::Coleweight(uuid) = fetched.fetch else {
+            let weights = body.and_then(|body| serde_json::from_str(body).ok());
+            self.coleweight.weights.store(weights, now);
+            return self.next_rank_leaderboard(now);
+        };
+        let reading = body.map_or(Reading::Failed, Reading::of);
+        let answers = &mut self.coleweight.answers;
+        answers.retain(|_, (at, _)| now.duration_since(*at) < COUNTS);
+        answers.insert(uuid, (now, reading.clone()));
+        self.coleweight_answered(uuid, &reading, now)
+    }
+
+    // Each feature takes the entries that waited for the answer from its own state.
+    fn coleweight_answered(
+        &mut self,
+        uuid: PlayerUuid,
+        reading: &Reading,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = self.coleweight_shown(uuid, reading);
+        actions.extend(self.join_coleweight_found(uuid, reading, now));
+        actions.extend(self.sign_up_place_found(uuid, reading, now));
+        self.rank_place_found(uuid, reading, now);
+        actions.extend(self.next_rank_place(uuid, reading, now));
+        actions
+    }
+}

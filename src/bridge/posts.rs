@@ -97,9 +97,7 @@ impl Core {
                 pings: Vec::new(),
             }],
             (Waiting::Ended(_), None) => vec![],
-            (Waiting::Owner(Owner::JoinCard), message) => {
-                self.join_card_posted(tag, message).into_iter().collect()
-            }
+            (Waiting::Owner(Owner::JoinCard), message) => self.join_card_posted(tag, message),
             (Waiting::Owner(Owner::SignUp(channel)), message) => {
                 self.sign_up_posted(channel, message, now)
             }

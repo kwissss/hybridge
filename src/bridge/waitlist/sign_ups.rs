@@ -2,7 +2,9 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Change, Eligibility};
+use crate::bridge::answer_style::thousands;
 use crate::bridge::cards::{GREEN, RED};
+use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
 use crate::bridge::lookups::{Asking, Profile, Question};
 use crate::bridge::requester::{CommandAnswer, Requester};
 use crate::bridge::{Action, Card, Core, PlayerUuid, Press};
@@ -11,6 +13,8 @@ use crate::bridge::{Action, Card, Core, PlayerUuid, Press};
 const FAILED_PAUSE: Duration = Duration::from_secs(60);
 const ONCE_REACHED: &str = "Press Join again once you reach it.";
 const NOT_CHECKED: &str = "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
+const PLACE_NOT_CHECKED: &str = "Hybridge couldn't check your coleweight. Try again in a minute.";
+const HIDDEN_API: &str = "Your SkyBlock API is hidden, so Hybridge can't check your coleweight. Turn on Skills and Collections in the SkyBlock Menu under Settings, API Settings, then press Join again in a minute.";
 pub(super) const LEFT_FIRST: &str = "You pressed Leave, so you didn't join the waitlist.";
 
 #[derive(Default)]
@@ -18,6 +22,8 @@ pub(in crate::bridge) struct LevelChecks {
     // The presses on Join that wait for the player's level. A press is None once its member
     // pressed Leave. It still takes the answer, because a failed one pauses the checks.
     pub(in crate::bridge) asking: Asking<Option<SignUp>>,
+    // The presses that wait for the player's global place, after the level.
+    asking_place: Asking<SignUp>,
     failed_at: Option<Instant>,
 }
 
@@ -37,7 +43,7 @@ impl Core {
             Err((text, color)) => return self.sign_up_answer(sign_up.requester, &text, color),
         };
         if self.settings.min_level() == 0 || !self.settings.lookups() {
-            return self.join_queue(sign_up, now);
+            return self.check_place(sign_up, uuid, now);
         }
         let checks = &mut self.waitlist.level_checks;
         if (checks.failed_at).is_some_and(|at| now.duration_since(at) < FAILED_PAUSE) {
@@ -59,9 +65,11 @@ impl Core {
     // Each press on Join that still waits for the member's level gets its final answer.
     pub(super) fn withdraw_sign_ups(&mut self, member: NonZeroU64) -> Vec<Action> {
         let asking = &mut self.waitlist.level_checks.asking;
-        let withdrawn: Vec<SignUp> = (asking.entries())
+        let mut withdrawn: Vec<SignUp> = (asking.entries())
             .filter_map(|entry| entry.take_if(|sign_up| sign_up.member == member))
             .collect();
+        let asking = &mut self.waitlist.level_checks.asking_place;
+        withdrawn.extend(asking.extract_if(|sign_up| sign_up.member == member));
         (withdrawn.into_iter())
             .flat_map(|sign_up| self.sign_up_answer(sign_up.requester, LEFT_FIRST, GREEN))
             .collect()
@@ -103,7 +111,64 @@ impl Core {
         };
         match refused {
             Some((text, color)) => self.sign_up_answer(sign_up.requester, &text, color),
-            None => self.join_queue(sign_up, now),
+            None => self.check_place(sign_up, asked, now),
+        }
+    }
+
+    // After the level, so that the service lists nobody who is refused anyway.
+    fn check_place(&mut self, sign_up: SignUp, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        if self.settings.max_coleweight_place().is_none() || !self.settings.coleweight() {
+            return self.join_queue(sign_up, now);
+        }
+        let (wait, requester) = sign_up.requester.waits(true);
+        self.waitlist.level_checks.asking_place.push(
+            uuid,
+            SignUp {
+                requester,
+                ..sign_up
+            },
+        );
+        let mut actions: Vec<Action> = wait.into_iter().collect();
+        actions.extend(self.ask_coleweight(uuid, now));
+        actions
+    }
+
+    // Each check runs again, as after the level.
+    pub(in crate::bridge) fn sign_up_place_found(
+        &mut self,
+        asked: PlayerUuid,
+        reading: &Reading,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = Vec::new();
+        for sign_up in self.waitlist.level_checks.asking_place.collect(asked) {
+            let refused = match self.may_sign_up(sign_up.member) {
+                Err(refused) => Some(refused),
+                Ok(uuid) if uuid != asked => Some((PLACE_NOT_CHECKED.into(), RED)),
+                Ok(_) => self.place_refusal(reading).map(|text| (text, RED)),
+            };
+            actions.extend(match refused {
+                Some((text, color)) => self.sign_up_answer(sign_up.requester, &text, color),
+                None => self.join_queue(sign_up, now),
+            });
+        }
+        actions
+    }
+
+    fn place_refusal(&self, reading: &Reading) -> Option<String> {
+        let max = self.settings.max_coleweight_place()?;
+        match reading {
+            Reading::Failed => Some(PLACE_NOT_CHECKED.into()),
+            Reading::Hidden => Some(HIDDEN_API.into()),
+            Reading::Good(Coleweight { place, .. }) => {
+                (!meets_place(Some(*place), max)).then(|| {
+                    format!(
+                        "You're at global place {}, and the guild asks for {}. {ONCE_REACHED}",
+                        thousands(u64::from(*place)),
+                        top(max)
+                    )
+                })
+            }
         }
     }
 

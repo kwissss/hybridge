@@ -9,8 +9,8 @@ use super::directory::{Player, Unknown, Waiting};
 use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
 use super::in_game::GameLine;
-use super::join_cards::{JoinCheck, Progress};
-use super::lookups::{Asking, Question};
+use super::join_cards::JoinCheck;
+use super::join_checks::{JoinChecks, waits_until};
 use super::runner::{EntryCommand, Outcome};
 use super::{Action, AlertKind, Chat, Core, PlayerUuid};
 
@@ -41,19 +41,18 @@ pub(super) fn welcome_template(text: &str, filtered_words: &[String]) -> Result<
 #[derive(Default)]
 pub struct Joining {
     pub(super) finding: Waiting<JoinFinding>,
-    // The progress whose SkyBlock level auto-accept checks, with the player's name.
-    pub(super) asking: Asking<String>,
+    pub(super) checks: JoinChecks,
 }
 
 pub(super) enum JoinFinding {
-    // A join request, which a banned player makes without an Accept button.
-    Request,
+    // A join request at this time, which a banned player makes without an Accept button.
+    Request(Instant),
 }
 
 impl Core {
     // Bans, offers, links, and departures go by UUID.
     pub(super) fn join_requested(&mut self, player: &str, now: Instant) -> Vec<Action> {
-        self.joining.finding.push(player, JoinFinding::Request);
+        self.joining.finding.push(player, JoinFinding::Request(now));
         self.find_uuid(player, now)
     }
 
@@ -108,9 +107,11 @@ impl Core {
     pub(super) fn join_request_checked(
         &mut self,
         found: Result<Player, Unknown>,
+        requested: Instant,
         now: Instant,
     ) -> Vec<Action> {
-        // Without the UUID, the ban, link, offer, and level cannot be checked.
+        let until = waits_until(requested);
+        // Without the UUID, the ban, link, offer, level, and coleweight cannot be checked.
         let Player { uuid, name } = match found {
             Ok(player) => player,
             Err(unknown) => {
@@ -124,19 +125,23 @@ impl Core {
                     ban,
                     note: String::new(),
                 };
-                let progress = self.settings.lookups().then_some(Err(text));
-                return self.join_request(&unknown.name, check, progress, now);
+                return self.join_request_unnamed(&unknown.name, check, &text, now);
             }
         };
+        // Mojang can name the player after an officer let them in.
+        let joined = self.member_facts(uuid).joined;
+        if joined.is_some_and(|joined| joined >= self.wall_time(requested)) {
+            return vec![];
+        }
         if let Some(ban) = self.bans.of(uuid) {
             let check = JoinCheck {
                 uuid: Some(uuid),
                 ban: Ok(Some(ban.reason.clone())),
                 note: String::new(),
             };
-            return self.join_request(name.plain(), check, None, now);
+            return self.join_request(name.plain(), check, until, now);
         }
-        self.join_unbanned(name.plain(), uuid, now)
+        self.join_unbanned(name.plain(), uuid, until, now)
     }
 
     fn join_checked(
@@ -233,7 +238,13 @@ impl Core {
     }
 
     // The ban check came first, so the player is not banned.
-    fn join_unbanned(&mut self, player: &str, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+    fn join_unbanned(
+        &mut self,
+        player: &str,
+        uuid: PlayerUuid,
+        until: Instant,
+        now: Instant,
+    ) -> Vec<Action> {
         // The waitlist already let the offer holder in, so auto-accept need not be on.
         if self.holds_offer(uuid) {
             let reason = "Holds an offer from the waitlist.".into();
@@ -245,68 +256,22 @@ impl Core {
             || !self.settings.auto_accept()
             || !self.can_run(Feature::AutoAccept)
         {
-            return self.join_request(player, JoinCheck::unbanned(uuid, ""), None, now);
+            return self.join_request(player, JoinCheck::unbanned(uuid, ""), until, now);
         }
-        if self.settings.min_level() == 0 || self.link_of_uuid(uuid).is_none() {
-            return self.auto_accept(player, uuid, None, now);
-        }
-        if !self.settings.lookups() {
-            return self.not_taken(
-                player,
-                uuid,
-                "there's no Hypixel API key to check the SkyBlock level",
-                None,
-                now,
-            );
-        }
-        self.joining.asking.push(uuid, player.into());
-        self.ask_hypixel(Question::Profile(uuid), now)
-    }
-
-    pub(super) fn join_progress_found(
-        &mut self,
-        player: &str,
-        uuid: PlayerUuid,
-        progress: Result<Progress, String>,
-        now: Instant,
-    ) -> Vec<Action> {
-        match progress {
-            Ok(progress) => self.auto_accept(player, uuid, Some(progress), now),
-            Err(text) => {
-                let why = "Hybridge couldn't check the SkyBlock level";
-                self.not_taken(player, uuid, why, Some(Err(text)), now)
-            }
-        }
-    }
-
-    // The progress is None when no minimum applies.
-    fn auto_accept(
-        &mut self,
-        player: &str,
-        uuid: PlayerUuid,
-        progress: Option<Progress>,
-        now: Instant,
-    ) -> Vec<Action> {
-        let Some(member) = self.link_of_uuid(uuid).map(|link| link.discord) else {
-            let why = "they have no linked Discord account";
-            return self.not_taken(player, uuid, why, progress.map(Ok), now);
+        let settings = &self.settings;
+        let why = if self.link_of_uuid(uuid).is_none() {
+            "they have no linked Discord account"
+        } else if settings.min_level() > 0 && !settings.lookups() {
+            "there's no Hypixel API key to check the SkyBlock level"
+        } else if settings.max_coleweight_place().is_some() && !settings.coleweight() {
+            "there's a minimum global place, but coleweight is off"
+        } else {
+            return self.auto_accept_checks(player, uuid, until, now);
         };
-        let min = self.settings.min_level();
-        let reason = match progress {
-            Some(progress) if progress.level < u64::from(min) => {
-                let level = progress.level;
-                let why = format!("their SkyBlock level is {level}, below the minimum of {min}");
-                return self.not_taken(player, uuid, &why, Some(Ok(progress)), now);
-            }
-            Some(Progress { level, .. }) => format!(
-                "Linked to <@{member}>, not banned, and SkyBlock level {level} of at least {min}."
-            ),
-            None => format!("Linked to <@{member}>, and not banned."),
-        };
-        self.accept_on_own(player, uuid, reason, now)
+        self.not_taken(player, uuid, why, until, now)
     }
 
-    fn accept_on_own(
+    pub(super) fn accept_on_own(
         &mut self,
         player: &str,
         uuid: PlayerUuid,
@@ -324,16 +289,16 @@ impl Core {
         self.run_or_fail(line, accept, now)
     }
 
-    fn not_taken(
+    pub(super) fn not_taken(
         &mut self,
         player: &str,
         uuid: PlayerUuid,
         why: &str,
-        progress: Option<Result<Progress, String>>,
+        until: Instant,
         now: Instant,
     ) -> Vec<Action> {
         let note = format!("Auto-accept didn't take this player, because {why}.");
-        self.join_request(player, JoinCheck::unbanned(uuid, note), progress, now)
+        self.join_request(player, JoinCheck::unbanned(uuid, note), until, now)
     }
 }
 

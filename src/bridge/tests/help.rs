@@ -37,7 +37,9 @@ fn help_lines(settings: Settings) -> Vec<String> {
 // The full list is in HELP only, so a new command changes one expected answer.
 #[test]
 fn another_prefix_and_the_soopy_commands_leave_help_on_two_lines() {
-    let other = settings().with_command_prefix("?".into());
+    let other = settings()
+        .with_coleweight(true)
+        .with_command_prefix("?".into());
     for (settings, prefix, end) in [
         (other.clone(), "?", "."),
         (
@@ -61,7 +63,7 @@ fn another_prefix_and_the_soopy_commands_leave_help_on_two_lines() {
 
 // Each command that works in the game, with the first and the last floor of each kind.
 const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse coleweight online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
     help link unlink inactivity back bz ah";
 
 fn prefix() -> impl Strategy<Value = String> {
@@ -85,6 +87,7 @@ proptest! {
         prop_assume!(prefix != soopy);
         let lines = help_lines(
             settings()
+                .with_coleweight(true)
                 .with_command_prefix(prefix.clone())
                 .with_soopy_commands(soopy_commands)
                 .with_soopy_prefix(soopy),
@@ -109,7 +112,7 @@ proptest! {
 
 #[test]
 fn help_leaves_out_the_fun_commands_while_they_are_off() {
-    let off = settings().with_fun_commands(false);
+    let off = settings().with_coleweight(true).with_fun_commands(false);
     let lines = help_lines(off.clone());
     let [game] = &lines[..] else {
         panic!("{lines:?}");
@@ -312,7 +315,8 @@ fn no_two_commands_share_a_name_or_an_alias() {
 // Soopy's last commands give up their short names, so that every command keeps its arguments.
 #[test]
 fn the_help_card_keeps_the_arguments_with_every_switch_on() {
-    let (mut core, now) = ready_core_with(settings().with_soopy_commands(true));
+    let all_on = settings().with_coleweight(true).with_soopy_commands(true);
+    let (mut core, now) = ready_core_with(all_on);
     let actions = core.handle(slash("help", 7, "t1"), now);
     let [
         Action::Respond {

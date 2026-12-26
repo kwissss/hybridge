@@ -6,7 +6,8 @@ use super::panel::{member_press, panel_of, panel_press, text};
 use super::waitlist::{ONE, edited, open_waitlist, private, refused, saved, sign_up_ref};
 use super::*;
 
-const JOINED: &str = "You're number 1 on the waitlist. You get a DM when a slot is yours.";
+pub(super) const JOINED: &str =
+    "You're number 1 on the waitlist. You get a DM when a slot is yours.";
 const TRY_AGAIN: &str = "Hybridge couldn't check your SkyBlock level. Try again in a minute.";
 const NO_LEVEL_CHECK: &str =
     "⚠️ **The waitlist doesn't check SkyBlock levels** until Hybridge has a Hypixel API key.";
@@ -17,7 +18,7 @@ fn level_200() -> (Settings, Kept) {
     (settings.with_min_level(200), kept)
 }
 
-fn pressed(member: u64, token: &str) -> Event {
+pub(super) fn pressed(member: u64, token: &str) -> Event {
     let Event::Press(press) = press("waitlist:join", member) else {
         panic!("a press");
     };
@@ -27,14 +28,14 @@ fn pressed(member: u64, token: &str) -> Event {
     })
 }
 
-fn deferred(token: &str) -> Action {
+pub(super) fn deferred(token: &str) -> Action {
     Action::Respond {
         interaction: interaction(token),
         response: Response::Deferred { ephemeral: true },
     }
 }
 
-fn replaced(token: &str, text: &str, color: u32) -> Action {
+pub(super) fn replaced(token: &str, text: &str, color: u32) -> Action {
     Action::EditResponse {
         interaction: interaction(token),
         card: answer("Waitlist", text, color),
@@ -42,7 +43,7 @@ fn replaced(token: &str, text: &str, color: u32) -> Action {
 }
 
 // Steve joins the queue, and the bridge looks for a free slot.
-fn steve_joins(token: &str) -> [Action; 4] {
+pub(super) fn steve_joins(token: &str) -> [Action; 4] {
     [
         replaced(token, JOINED, GREEN),
         saved(&[8], Some(sign_up_ref())),
@@ -64,11 +65,11 @@ fn steve_has(experience: u64) -> Event {
 }
 
 // Whether Steve is in the queue, which Leave tells.
-fn steve_is_queued(core: &mut Core, now: Instant) -> bool {
+pub(super) fn steve_is_queued(core: &mut Core, now: Instant) -> bool {
     core.handle(press("waitlist:leave", 8), now)[0] == private("You left the waitlist.")
 }
 
-const LEFT_FIRST: &str = "You pressed Leave, so you didn't join the waitlist.";
+pub(super) const LEFT_FIRST: &str = "You pressed Leave, so you didn't join the waitlist.";
 
 #[test]
 fn a_leave_during_the_level_check_withdraws_the_sign_up() {

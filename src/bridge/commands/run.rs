@@ -127,6 +127,28 @@ impl Core {
         Some((definition, arguments))
     }
 
+    // Why the command does not run while its setting is off.
+    pub(in crate::bridge) fn switched_off(
+        &self,
+        definition: &commands::Definition,
+    ) -> Option<String> {
+        let switch = definition.switch.as_ref()?;
+        if definition.is_on(&self.settings) {
+            return None;
+        }
+        let title = switch.key.field().title;
+        let (are, them) = if title.ends_with('s') {
+            ("are", "them")
+        } else {
+            ("is", "it")
+        };
+        let fix = match self.settings.locked(switch.key) {
+            Some(variable) => set_on_host(variable),
+            None => format!("An admin can turn {them} on in /config."),
+        };
+        Some(format!("{title} {are} off. {fix}"))
+    }
+
     // An officer command with the prefix from a bridge channel runs as its slash command does,
     // and it answers with a reply to the message.
     pub(in crate::bridge) fn officer_prefix_command(
@@ -209,14 +231,7 @@ impl Core {
                 format!("Hybridge has no /{name} command."),
             );
         };
-        if let Some(switch) = &definition.switch
-            && !definition.is_on(&self.settings)
-        {
-            let fix = match self.settings.locked(switch.key) {
-                Some(variable) => set_on_host(variable),
-                None => "An admin can turn them on in /config.".into(),
-            };
-            let text = format!("{} are off. {fix}", switch.key.field().title);
+        if let Some(text) = self.switched_off(definition) {
             return refusal(definition.title, text);
         }
         if commands::starts_officer_action(definition) {

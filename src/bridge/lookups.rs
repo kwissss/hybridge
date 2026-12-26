@@ -76,7 +76,9 @@ impl Question {
             | Fetch::Soopy { .. }
             | Fetch::ItemNames
             | Fetch::Bazaar
-            | Fetch::LowestBins => None,
+            | Fetch::LowestBins
+            | Fetch::Coleweight(_)
+            | Fetch::ColeweightLeaderboard => None,
         }
     }
 
@@ -153,6 +155,12 @@ impl<T> Asking<T> {
             .extract_if(.., |(asked, _)| *asked == uuid)
             .map(|(_, entry)| entry)
             .collect()
+    }
+
+    pub fn extract_if(&mut self, mut ends: impl FnMut(&T) -> bool) -> impl Iterator<Item = T> {
+        self.0
+            .extract_if(.., move |(_, entry)| ends(entry))
+            .map(|(_, entry)| entry)
     }
 
     pub fn entries(&mut self) -> impl Iterator<Item = &mut T> {
@@ -260,7 +268,9 @@ impl Lookups {
             | Fetch::Soopy { .. }
             | Fetch::ItemNames
             | Fetch::Bazaar
-            | Fetch::LowestBins => (Duration::ZERO, false),
+            | Fetch::LowestBins
+            | Fetch::Coleweight(_)
+            | Fetch::ColeweightLeaderboard => (Duration::ZERO, false),
         };
         if usable {
             let cached = Cached {

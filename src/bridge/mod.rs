@@ -8,6 +8,8 @@ mod art;
 mod audit_entries;
 mod auto_link;
 mod auto_rank_levels;
+mod auto_rank_places;
+mod auto_rank_preview;
 mod auto_ranks;
 mod auto_ranks_page;
 mod backups;
@@ -25,6 +27,7 @@ mod chat_line;
 mod chat_look;
 mod chat_posts;
 mod closed;
+mod coleweight;
 mod commands;
 mod components;
 mod config_change;
@@ -63,6 +66,7 @@ mod invites;
 mod item_names;
 mod item_search;
 mod join_cards;
+mod join_checks;
 mod joining;
 mod joining_page;
 mod kept;
@@ -120,6 +124,7 @@ mod rank_holds;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
+mod rank_rule;
 mod refused_commands;
 mod rejections;
 mod repeated_text;
@@ -180,7 +185,6 @@ use auto_link::AutoLinks;
 pub use auto_link::Refusal;
 pub use auto_rank_levels::SkyBlockLevel;
 use auto_ranks::AutoRanks;
-pub use auto_ranks::RankRule;
 use backups::Backups;
 pub use ban_cards::BanCard;
 use ban_cards::BanCards;
@@ -198,10 +202,12 @@ pub use chat_look::{ChatColor, ChatLook, HeadSize, PlayerPost};
 pub use chat_posts::{AsPlayer, ChatPost, RelayedLines};
 use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
 pub use closed::stop_reason;
+use coleweight::ColeweightReads;
 use commands::Level;
 #[cfg(test)]
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
+use commands::coleweight::ColeweightCommands;
 pub use commands::fun::Random;
 use commands::mayor::Mayors;
 use commands::moderation::Moderation;
@@ -275,6 +281,7 @@ pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
 use rank_limits::RankWaits;
+pub use rank_rule::RankRule;
 use rejections::Rejection;
 use requester::{CommandAnswer, Requester};
 pub use role_queue::ROLE_QUEUE;
@@ -350,6 +357,8 @@ pub struct Core {
     mayors: Mayors,
     soopy: Soopy,
     market_prices: MarketPrices,
+    coleweight: ColeweightReads,
+    coleweight_commands: ColeweightCommands,
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
@@ -498,6 +507,8 @@ impl Core {
             mayors: Mayors::default(),
             soopy: Soopy::default(),
             market_prices: MarketPrices::default(),
+            coleweight: ColeweightReads::default(),
+            coleweight_commands: ColeweightCommands::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),
@@ -563,6 +574,7 @@ impl Core {
             actions.extend(self.ban_cards_tick());
         }
         actions.extend(self.expire_inactivity_notices(now));
+        actions.extend(self.join_checks_tick(now));
         actions.extend(self.expire_join_requests(now));
         actions.extend(self.expire_notice_replies(now));
         actions.extend(self.motd_schedule_tick(now));

@@ -473,7 +473,7 @@ The bridge's own promotions of guild members by the rank rules, once a day. The 
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
-A guild rank on the ladder of automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, or a SkyBlock level.
+A guild rank on the ladder of automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, a SkyBlock level, or a global place.
 _Avoid_: Rank requirement, promotion condition
 
 **Rank hold**:
@@ -591,6 +591,14 @@ _Avoid_: SB level, Skyblock XP
 **Best level**:
 The highest SkyBlock level among a player's profiles. A profile that the player left does not count.
 _Avoid_: Highest level, top level
+
+**Coleweight**:
+The weight for mining that ninjune.dev gives a player.
+_Avoid_: CW, mining weight
+
+**Global place**:
+A player's place on the coleweight leaderboard of ninjune.dev, where 1 is the best.
+_Avoid_: Global rank, position
 
 **Member profile**:
 A player's own part of one profile, such as their skills, Catacombs, and slayers. A co-op profile has one member profile for each member.

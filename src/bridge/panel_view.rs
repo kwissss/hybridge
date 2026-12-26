@@ -274,9 +274,9 @@ impl Core {
     // the rank reach, the roles above the bot's, and the deleted roles.
     pub(super) fn problems(&self) -> Vec<String> {
         let mut lines = self.disabled_lines();
-        lines.extend(self.unchecked_levels());
+        lines.extend(self.unchecked_minimums());
         if self.settings.auto_ranks() {
-            lines.extend(self.out_of_reach(&self.auto_ranks.rules));
+            lines.extend(self.closed_ranks(&self.auto_ranks.rules));
         }
         for role in self.bot_reach().synced_roles_out_of_reach() {
             let warning = self.mark(Mark::Warning);

@@ -214,6 +214,7 @@ fn each_alert_kind_logs_at_its_level() {
         (AlertKind::AccountJoined, AlertLevel::Info),
         (AlertKind::ApiKeyRefused, AlertLevel::Error),
         (AlertKind::AutoRanksSkipped, AlertLevel::Warn),
+        (AlertKind::AutoRanksUnchecked, AlertLevel::Warn),
         (AlertKind::BackOnline, AlertLevel::Info),
         (AlertKind::BackupFailed, AlertLevel::Error),
         (AlertKind::BackupWorks, AlertLevel::Info),

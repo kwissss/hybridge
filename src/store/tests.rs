@@ -326,6 +326,7 @@ fn rank_rules_in_their_order_and_the_last_run_survive_a_restart() {
         experience,
         days,
         level,
+        ..RankRule::default()
     };
     let rules = vec![
         rule("Member", None, None, None),

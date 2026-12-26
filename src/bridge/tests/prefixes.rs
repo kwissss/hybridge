@@ -9,6 +9,7 @@ fn a_reset_that_makes_both_prefixes_the_same_changes_nothing() {
                         Change the other settings one by one.";
     let start = |command: &str, soopy: &str| {
         settings()
+            .with_coleweight(true)
             .with_soopy_commands(true)
             .with_command_prefix(command.into())
             .with_soopy_prefix(soopy.into())

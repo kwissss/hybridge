@@ -2,15 +2,17 @@ use std::time::Instant;
 
 use super::list::NOT_READ;
 use super::{CORRECTION_COOLDOWN, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
-use crate::bridge::answer_style::thousands;
+use crate::bridge::answer_style::{decimals, thousands};
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::cards::GREEN;
+use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
 use crate::bridge::directory::{Player, Unknown, Waiting};
+use crate::bridge::in_game::GameLine;
 use crate::bridge::lookup_answers::AskedPlayer;
-use crate::bridge::lookups::{Asking, Profile, Question};
+use crate::bridge::lookups::{Profile, Question};
 use crate::bridge::member_list::Membership;
 use crate::bridge::shown_name::ShownName;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Mark, PlayerUuid, Rank, Requester};
+use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Mark, PlayerUuid, Rank, Requester};
 
 pub const NEXT_RANK: Definition = Definition {
     name: "nextrank",
@@ -39,12 +41,24 @@ const OFF: &str = "Officers give the ranks in this guild.";
 pub(in crate::bridge) struct NextRanks {
     // A typed name goes through the player directory first.
     pub(in crate::bridge) finding: Waiting<Requester>,
-    // The answer names a rank that asks for a SkyBlock level.
-    asking: Asking<(Requester, Player)>,
+    // The answers that still wait for a read.
+    asking: Vec<PendingAnswer>,
+}
+
+struct PendingAnswer {
+    requester: Requester,
+    player: Player,
+    level_waits: bool,
+    place_waits: bool,
+    leaderboard_waits: bool,
+    // The coleweight, once the service answered.
+    reading: Option<Reading>,
 }
 
 struct Condition {
     text: String,
+    // For a line of the game that is too long with the whole text.
+    short: Option<String>,
     met: bool,
 }
 
@@ -58,11 +72,12 @@ fn condition(
     let shown = value.map_or_else(|| "unknown".into(), thousands);
     Some(Condition {
         text: written(format!("{shown} of {}", thousands(least))),
+        short: None,
         met: value.is_some_and(|value| value >= least),
     })
 }
 
-fn conditions(prospects: &Prospects) -> Option<(Rank, Vec<Condition>)> {
+fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Vec<Condition>)> {
     let rule = prospects.next()?;
     let level = condition(rule.level, prospects.level, |count| {
         format!("SkyBlock level {count}")
@@ -73,12 +88,30 @@ fn conditions(prospects: &Prospects) -> Option<(Rank, Vec<Condition>)> {
     let experience = condition(rule.experience, prospects.experience, |count| {
         format!("{count} guild experience in 7 days")
     });
-    let conditions = [level, days, experience].into_iter().flatten().collect();
-    Some((rule.rank.clone(), conditions))
+    let place = rule.global_place.map(|lowest| {
+        let shown =
+            (prospects.place).map_or_else(|| "unknown".into(), |place| thousands(place.into()));
+        let place = format!("global place {shown} (needs {}", top(lowest));
+        Condition {
+            text: match detail {
+                Some(detail) => format!("{place}{detail})"),
+                None => format!("{place})"),
+            },
+            short: Some(format!("{place})")),
+            met: meets_place(prospects.place, lowest),
+        }
+    });
+    let conditions = [level, days, experience, place];
+    Some((
+        rule.rank.clone(),
+        conditions.into_iter().flatten().collect(),
+    ))
 }
 
-fn game_list(conditions: &[Condition]) -> String {
-    let texts: Vec<&str> = conditions.iter().map(|one| one.text.as_str()).collect();
+fn game_list(conditions: &[Condition], short: bool) -> String {
+    let texts: Vec<&str> = (conditions.iter())
+        .map(|one| one.short.as_deref().filter(|_| short).unwrap_or(&one.text))
+        .collect();
     match texts.split_last() {
         Some((last, others)) if !others.is_empty() => {
             format!("{} and {last}", others.join(", "))
@@ -125,18 +158,31 @@ impl Core {
     }
 
     fn next_rank_of(&mut self, requester: Requester, player: Player, now: Instant) -> Vec<Action> {
-        let rules = &self.auto_ranks.rules;
-        let level_wanted = self.membership(player.uuid) == Membership::In
-            && matches!(
-                self.climb(rules, player.uuid, now),
-                Some(Climb::Rises(prospects)) if prospects.want_level()
-            );
-        if !level_wanted || !self.settings.lookups() {
-            return self.next_rank_answer(requester, &player, now);
-        }
         let uuid = player.uuid;
-        self.next_ranks.asking.push(uuid, (requester, player));
-        self.ask_hypixel(Question::Profile(uuid), now)
+        let (level, place) = match self.climb(&self.auto_ranks.rules, uuid, now) {
+            Some(Climb::Rises(prospects)) if self.membership(uuid) == Membership::In => (
+                prospects.want_level() && self.settings.lookups(),
+                prospects.want_place() && self.settings.coleweight(),
+            ),
+            _ => (false, false),
+        };
+        self.next_ranks.asking.push(PendingAnswer {
+            requester,
+            player,
+            level_waits: level,
+            place_waits: place,
+            leaderboard_waits: false,
+            reading: None,
+        });
+        let mut actions = Vec::new();
+        if level {
+            actions.extend(self.ask_hypixel(Question::Profile(uuid), now));
+        }
+        if place {
+            actions.extend(self.ask_coleweight(uuid, now));
+        }
+        actions.extend(self.next_ranks_ready(now));
+        actions
     }
 
     pub(in crate::bridge) fn next_rank_profile(
@@ -145,21 +191,96 @@ impl Core {
         profile: &Result<Option<Profile>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let mut actions = Vec::new();
-        for (requester, player) in self.next_ranks.asking.collect(uuid) {
-            // The player can leave while the lookup runs.
-            if self.membership(uuid) == Membership::In {
-                actions.extend(self.rank_level_changed(uuid, profile, now));
+        let mut waited = false;
+        for asked in &mut self.next_ranks.asking {
+            if asked.player.uuid == uuid {
+                waited |= std::mem::take(&mut asked.level_waits);
             }
-            actions.extend(self.next_rank_answer(requester, &player, now));
+        }
+        let mut actions = Vec::new();
+        // The player can leave while the lookup runs.
+        if waited && self.membership(uuid) == Membership::In {
+            actions.extend(self.rank_level_changed(uuid, profile, now));
+        }
+        actions.extend(self.next_ranks_ready(now));
+        actions
+    }
+
+    pub(in crate::bridge) fn next_rank_place(
+        &mut self,
+        uuid: PlayerUuid,
+        reading: &Reading,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut waited = false;
+        for asked in &mut self.next_ranks.asking {
+            if asked.player.uuid == uuid && std::mem::take(&mut asked.place_waits) {
+                waited = true;
+                asked.reading = Some(reading.clone());
+            }
+        }
+        if waited && self.membership(uuid) == Membership::In {
+            self.rank_place_changed(uuid, reading, now);
+        }
+        self.next_ranks_ready(now)
+    }
+
+    pub(in crate::bridge) fn next_rank_leaderboard(&mut self, now: Instant) -> Vec<Action> {
+        for asked in &mut self.next_ranks.asking {
+            asked.leaderboard_waits = false;
+        }
+        self.next_ranks_ready(now)
+    }
+
+    // Answers whoever waits for nothing more. The leaderboard comes last, because only a member
+    // who misses the place needs it.
+    fn next_ranks_ready(&mut self, now: Instant) -> Vec<Action> {
+        let mut actions = Vec::new();
+        while let Some(at) = (self.next_ranks.asking.iter())
+            .position(|asked| !asked.level_waits && !asked.place_waits && !asked.leaderboard_waits)
+        {
+            let asked = self.next_ranks.asking.remove(at);
+            let gap = self.place_gap(&asked, now);
+            if gap.is_some()
+                && let Some(read) = self.ask_leaderboard(now)
+            {
+                self.next_ranks.asking.push(PendingAnswer {
+                    leaderboard_waits: true,
+                    ..asked
+                });
+                actions.extend(read);
+                continue;
+            }
+            let detail = match &asked.reading {
+                _ if !self.settings.coleweight() => Some(", coleweight is off".into()),
+                Some(Reading::Hidden) => Some(", SkyBlock API hidden".into()),
+                _ => gap
+                    .and_then(|(weight, place)| self.missing_coleweight(weight, place, now))
+                    .map(|missing| format!(" and {} more coleweight", decimals(missing))),
+            };
+            actions.extend(self.next_rank_answer(asked.requester, &asked.player, detail, now));
         }
         actions
+    }
+
+    // The member's weight, and the place of the next rank that the member misses.
+    fn place_gap(&self, asked: &PendingAnswer, now: Instant) -> Option<(f64, u32)> {
+        let Some(Reading::Good(Coleweight { weight, place, .. })) = asked.reading else {
+            return None;
+        };
+        let rules = &self.auto_ranks.rules;
+        let Some(Climb::Rises(prospects)) = self.climb(rules, asked.player.uuid, now) else {
+            return None;
+        };
+        let lowest = prospects.next()?.global_place?;
+        (!meets_place(Some(place), lowest)).then_some((weight, lowest))
     }
 
     fn next_rank_answer(
         &mut self,
         requester: Requester,
         Player { uuid, name }: &Player,
+        place_detail: Option<String>,
         now: Instant,
     ) -> Vec<Action> {
         if !self.settings.auto_ranks() {
@@ -177,7 +298,7 @@ impl Core {
         if let Some(text) = failure {
             return self.lookup_failure(&NEXT_RANK, requester, text);
         }
-        let (line, text) = self.next_rank_forms(*uuid, name, now);
+        let (line, text) = self.next_rank_forms(*uuid, name, place_detail, now);
         let text = format!("**{}**\n{text}", NEXT_RANK.title);
         let card = Card::in_depth(GREEN, Some(*uuid), vec![text], Vec::new());
         self.answer(requester, CommandAnswer::new(line, card))
@@ -188,6 +309,7 @@ impl Core {
         &self,
         uuid: PlayerUuid,
         name: &ShownName,
+        place_detail: Option<String>,
         now: Instant,
     ) -> (String, String) {
         let both = |text: &dyn Fn(&str) -> String| (text(name.plain()), text(&name.to_string()));
@@ -206,7 +328,7 @@ impl Core {
         if self.guild_data.state().waiting_for_run(now).is_some() {
             prospects.experience = None;
         }
-        let Some((next, conditions)) = conditions(&prospects) else {
+        let Some((next, conditions)) = conditions(&prospects, place_detail) else {
             let own = self.listed_rank(uuid).cloned().unwrap_or_default();
             let text = |name: &str, rank: &str| {
                 format!("{name} has the rank {rank}, and automatic ranks give no higher one.")
@@ -216,25 +338,34 @@ impl Core {
                 text(&name.to_string(), &own.to_string()),
             );
         };
-        let mut line = format!(
-            "{}'s next rank is {}, with {}.",
-            name.plain(),
-            next.as_str(),
-            game_list(&conditions)
-        );
+        let gets = |rank: &str| format!("They get {rank} with the next daily run.");
+        let given = self.rank_of_run(uuid, now);
+        let game_line = |short| {
+            let mut line = format!(
+                "{}'s next rank is {}, with {}.",
+                name.plain(),
+                next.as_str(),
+                game_list(&conditions, short)
+            );
+            if let Some(rank) = &given {
+                line.push_str(&format!(" {}", gets(rank.as_str())));
+            }
+            line
+        };
+        let mut line = game_line(false);
+        let room = GameLine::room(Chat::Guild.chat_prefix());
+        if GameLine::chat_text_length(&line, self.settings.filtered_words()) > room {
+            line = game_line(true);
+        }
         let mut lines = vec![format!("{name}'s next rank is {next}.")];
-        lines.extend(conditions.into_iter().map(|condition| {
+        lines.extend(conditions.iter().map(|condition| {
             if condition.met {
                 format!("{} {}", self.mark(Mark::Success), condition.text)
             } else {
-                condition.text
+                condition.text.clone()
             }
         }));
-        if let Some(rank) = self.rank_of_run(uuid, now) {
-            let gets = |rank: &str| format!("They get {rank} with the next daily run.");
-            line.push_str(&format!(" {}", gets(rank.as_str())));
-            lines.push(gets(&rank.to_string()));
-        }
+        lines.extend(given.map(|rank| gets(&rank.to_string())));
         (line, lines.join("\n"))
     }
 

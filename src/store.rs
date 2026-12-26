@@ -202,6 +202,8 @@ const MIGRATIONS: &[&str] = &["
         longest_dry INTEGER NOT NULL,
         PRIMARY KEY (uuid, dice)
     ) STRICT;
+", "
+    ALTER TABLE rank_rules ADD COLUMN global_place INTEGER;
 "];
 
 #[derive(Clone)]

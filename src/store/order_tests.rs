@@ -121,7 +121,7 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
             rank: rank.into(),
             experience: None,
             days: Some(7),
-            level: None,
+            ..RankRule::default()
         })
         .into();
     let invites: Vec<Invite> = [2, 1]
