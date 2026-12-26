@@ -5,7 +5,7 @@ use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTION
 use crate::bridge::answer_style::{decimals, duration, thousands};
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::cards::{GREEN, unix};
-use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
+use crate::bridge::coleweight::{Reading, Standing, meets_place, top};
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::in_game::GameLine;
 use crate::bridge::lookup_answers::AskedPlayer;
@@ -257,7 +257,7 @@ impl Core {
                 _ if !self.settings.coleweight() => Some(", coleweight is off".into()),
                 Some(Reading::Hidden) => Some(", SkyBlock API hidden".into()),
                 _ => gap
-                    .and_then(|(weight, place)| self.missing_coleweight(weight, place, now))
+                    .and_then(|(standing, place)| self.missing_coleweight(standing, place, now))
                     .map(|missing| format!(" and {} more coleweight", decimals(missing))),
             };
             actions.extend(self.next_rank_answer(asked.requester, &asked.player, detail, now));
@@ -265,9 +265,10 @@ impl Core {
         actions
     }
 
-    // The member's weight, and the place of the next rank that the member misses.
-    fn place_gap(&self, asked: &PendingAnswer, now: Instant) -> Option<(f64, u32)> {
-        let Some(Reading::Good(Coleweight { weight, place, .. })) = asked.reading else {
+    // Where the member stands, and the place of the next rank that the member misses. None too
+    // when the standing isn't known, so the leaderboard is not read for nothing.
+    fn place_gap(&self, asked: &PendingAnswer, now: Instant) -> Option<(Standing, u32)> {
+        let Some(Reading::Good(read)) = &asked.reading else {
             return None;
         };
         let rules = &self.auto_ranks.rules;
@@ -275,7 +276,10 @@ impl Core {
             return None;
         };
         let lowest = prospects.next()?.global_place?;
-        (!meets_place(Some(place), lowest)).then_some((weight, lowest))
+        if meets_place(Some(read.place), lowest) {
+            return None;
+        }
+        Some((read.standing()?, lowest))
     }
 
     fn next_rank_answer(

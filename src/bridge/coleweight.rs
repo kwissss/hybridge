@@ -11,8 +11,11 @@ use super::{Action, Core, PlayerUuid};
 // Any member can cause a read, so every answer, also a failed one, counts for this long.
 const COUNTS: Duration = Duration::from_secs(60);
 const LEADERBOARD_COUNTS: Duration = Duration::from_secs(600);
+// How many places the public leaderboard gives.
+const LEADERBOARD_PLACES: u32 = 5_000;
 
-// A player's coleweight as ninjune.dev gives it. Hybridge never works out a weight itself.
+// A player's coleweight as ninjune.dev gives it. Hybridge never works out a weight itself. The
+// weight is the one of the named profile, and the place may belong to another profile.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Coleweight {
     pub weight: f64,
@@ -21,10 +24,31 @@ pub(super) struct Coleweight {
     // 13.33 is the top 13.33% of the leaderboard.
     pub percentile: f64,
     pub profile: String,
+    // The answer lists exactly one profile, so the weight and the place belong together.
+    pub only_profile: bool,
     pub experience: f64,
     pub powder: f64,
     pub collections: f64,
     pub rest: f64,
+}
+
+// Where a player stands, to compare with a better place on the leaderboard.
+#[derive(Clone, Copy)]
+pub(super) enum Standing {
+    // A place on the leaderboard, which gives its weight.
+    Place(u32),
+    Weight(f64),
+}
+
+impl Coleweight {
+    // None when the weight can belong to another profile than the place.
+    pub(super) fn standing(&self) -> Option<Standing> {
+        if self.place <= LEADERBOARD_PLACES {
+            Some(Standing::Place(self.place))
+        } else {
+            self.only_profile.then_some(Standing::Weight(self.weight))
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -61,6 +85,7 @@ impl Reading {
             place: u32::try_from(place).ok()?,
             percentile: json["percentile"].as_f64()?,
             profile: json["profile"].as_str()?.into(),
+            only_profile: (json["profiles"].as_array()).is_some_and(|all| all.len() == 1),
             experience,
             powder,
             collections,
@@ -129,14 +154,26 @@ impl Core {
         reads.then(|| self.fetch(Fetch::ColeweightLeaderboard, now))
     }
 
-    // The coleweight that a player with this weight still needs for the place.
-    pub(super) fn missing_coleweight(&self, weight: f64, place: u32, now: Instant) -> Option<f64> {
+    // The coleweight that a player with this standing still needs for the place.
+    pub(super) fn missing_coleweight(
+        &self,
+        standing: Standing,
+        place: u32,
+        now: Instant,
+    ) -> Option<f64> {
         let weights = &self.coleweight.weights;
         if weights.state(LEADERBOARD_COUNTS, now) != State::Ready {
             return None;
         }
-        let index = usize::try_from(place).ok()?.checked_sub(1)?;
-        let missing = weights.value()?.get(index)? - weight;
+        let weight_at = |place: u32| {
+            let index = usize::try_from(place).ok()?.checked_sub(1)?;
+            weights.value()?.get(index).copied()
+        };
+        let own = match standing {
+            Standing::Place(place) => weight_at(place)?,
+            Standing::Weight(weight) => weight,
+        };
+        let missing = weight_at(place)? - own;
         (missing > 0.0).then_some(missing)
     }
 
