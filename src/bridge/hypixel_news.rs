@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::calendar::timestamp;
 use super::cards::{GREEN, RED, YELLOW, alert, unix};
 use super::discord_text::OutsideText;
-use super::fetch_queue::{ApiResponse, Fetch, Fetched};
+use super::fetch_queue::Fetch;
 use super::skyblock_election::Election;
 use super::skyblock_events::SkyBlockEvents;
 use super::{Action, Card, Chat, Core, Part};
@@ -42,7 +42,7 @@ impl SeenUpdates {
 
 // The status page has a list for each, and both have the same shape.
 #[derive(Clone, Copy, PartialEq)]
-enum Listed {
+pub(super) enum Listed {
     Incident,
     Maintenance,
 }
@@ -171,34 +171,33 @@ impl Core {
 
     // The status page and the API are outside the bridge, so a failed read only waits for the
     // next one.
-    pub(super) fn news_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
-        let json = match fetched.result {
-            Ok(ApiResponse {
-                status: 200, body, ..
-            }) => serde_json::from_str::<Value>(&body).ok(),
-            _ => None,
-        };
-        if fetched.fetch == Fetch::Election {
-            let election = json.as_ref().and_then(Election::read);
-            let mut actions = self.election_read(election.as_ref());
-            actions.extend(self.mayor_read(election, now));
-            return actions;
-        }
-        let Some(json) = json else {
+    pub(super) fn status_fetched(&mut self, body: Option<&str>, listed: Listed) -> Vec<Action> {
+        let json = body.and_then(|body| serde_json::from_str::<Value>(body).ok());
+        let Some(json) = json.filter(|_| self.settings.hypixel_status()) else {
             return vec![];
         };
-        match fetched.fetch {
-            Fetch::HypixelStatus if self.settings.hypixel_status() => {
-                self.status_read(&json["incidents"], Listed::Incident)
-            }
-            Fetch::HypixelMaintenance if self.settings.hypixel_status() => {
-                self.status_read(&json["scheduled_maintenances"], Listed::Maintenance)
-            }
-            Fetch::SkyBlockVersion if self.settings.skyblock_updates() => {
-                self.version_read(&json, now)
-            }
-            _ => vec![],
-        }
+        let list = match listed {
+            Listed::Incident => "incidents",
+            Listed::Maintenance => "scheduled_maintenances",
+        };
+        self.status_read(&json[list], listed)
+    }
+
+    pub(super) fn version_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
+        let json = body.and_then(|body| serde_json::from_str::<Value>(body).ok());
+        let Some(json) = json.filter(|_| self.settings.skyblock_updates()) else {
+            return vec![];
+        };
+        self.version_read(&json, now)
+    }
+
+    // The members who wait for the mayor get an answer after a failed read too.
+    pub(super) fn election_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
+        let json = body.and_then(|body| serde_json::from_str(body).ok());
+        let election = json.as_ref().and_then(Election::read);
+        let mut actions = self.election_read(election.as_ref());
+        actions.extend(self.mayor_read(election, now));
+        actions
     }
 
     fn status_read(&mut self, list: &Value, listed: Listed) -> Vec<Action> {
