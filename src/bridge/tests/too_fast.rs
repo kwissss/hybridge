@@ -1,3 +1,4 @@
+use super::boop::{BOOPED, slash_boop};
 use super::lost_replies::{TOO_MANY_AT_ONCE, lost_reply};
 use super::moderation::{officer_slash, result, slash_interaction};
 use super::*;
@@ -230,4 +231,58 @@ fn a_refusal_long_after_an_unanswered_command_sends_the_chat_line_again() {
         actions.contains(&Action::RelayedToGame(Chat::Guild)),
         "{actions:?}"
     );
+}
+
+const SPEED_REFUSALS: [&str; 3] = [TOO_FAST, TOO_MANY, SPAM];
+
+fn logged(refusal: &str) -> Action {
+    Action::LogUnhandled {
+        line: refusal.into(),
+        count: 1,
+    }
+}
+
+// The command went out as the last line, and no chat line came after it.
+#[test]
+fn a_speed_refusal_after_the_last_command_finished_is_logged_and_sends_nothing_again() {
+    type Make = fn() -> Event;
+    let boop: Make = || slash_boop("alex");
+    let unmute: Make = || officer_slash("unmute", &["Steve"], "t1");
+    let cases: [(&str, Make, u64, Make); 3] = [
+        ("answered boop", boop, 100, || line(BOOPED)),
+        ("answered unmute", unmute, 100, || line(UNMUTED)),
+        ("boop without an answer", boop, 10_000, || Event::Tick),
+    ];
+    for (label, command, finished, finish) in cases {
+        for refusal in SPEED_REFUSALS {
+            for wait in [100, 20_000] {
+                let label = format!("{label}, {refusal}, {wait} ms later");
+                let (mut core, now) = settled_core();
+                let at = |ms| now + Duration::from_millis(ms);
+                assert_eq!(sends(core.handle(command(), now)).len(), 1, "{label}");
+                assert_ne!(core.handle(finish(), at(finished)), [], "{label}");
+                let refused = finished + wait;
+                let mut actions = core.handle(red(refusal), at(refused));
+                actions.extend(core.handle(Event::Tick, at(refused + 1000)));
+                actions.retain(|action| {
+                    matches!(action, Action::LogUnhandled { .. } | Action::SendInGame(_))
+                });
+                assert_eq!(actions, [logged(refusal)], "{label}");
+            }
+        }
+    }
+}
+
+// No guild command waits for the answer to `limbo`, so the refusal can only be its.
+#[test]
+fn limbo_refused_for_speed_right_after_its_send_goes_again() {
+    for refusal in SPEED_REFUSALS {
+        let mut core = core_from(settings());
+        let now = Instant::now();
+        let at = |ms| now + Duration::from_millis(ms);
+        let connected = core.handle(Event::Connected(Side::Minecraft), now);
+        assert_eq!(sends(connected), [limbo()], "{refusal}");
+        assert_eq!(core.handle(red(refusal), at(100)), [], "{refusal}");
+        assert_eq!(sends(core.handle(Event::Tick, at(500))), [limbo()]);
+    }
 }

@@ -204,7 +204,14 @@ fn a_rejection_blames_only_the_last_undelivered_message() {
     let steps = [
         (account_login("TIDEWATERRRRRRRR"), 0, vec![]),
         (Event::Connected(Side::Minecraft), 0, vec![limbo()]),
-        (line(REPEAT), 0, vec![]),
+        (
+            line(REPEAT),
+            0,
+            vec![Action::LogUnhandled {
+                line: REPEAT.into(),
+                count: 1,
+            }],
+        ),
         (Event::Tick, 1, vec![online_line()]),
         (echo("Bridge is online."), 1, vec![]),
         (Event::Tick, 2, vec![members()]),
