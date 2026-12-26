@@ -28,7 +28,7 @@ impl Core {
     pub(super) fn forget_places_of_demotions(&mut self, uuids: &[PlayerUuid]) {
         for uuid in uuids {
             self.global_places.forget(*uuid);
-            self.auto_ranks.again.insert(*uuid);
+            self.auto_ranks.read_again.insert(*uuid);
         }
     }
 
@@ -42,7 +42,7 @@ impl Core {
 
     // One alert until a run goes through without a failed read.
     pub(super) fn places_checked(&mut self, failed: usize) -> Option<Action> {
-        let alerted = std::mem::replace(&mut self.auto_ranks.alerted, failed > 0);
+        let alerted = std::mem::replace(&mut self.auto_ranks.places_alerted, failed > 0);
         if failed == 0 || alerted {
             return None;
         }

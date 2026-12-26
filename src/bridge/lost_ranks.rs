@@ -105,7 +105,7 @@ impl Core {
         (self.rank_records.graces().into_iter())
             .filter(|grace| {
                 let uuid = grace.uuid;
-                !self.auto_ranks.again.contains(&uuid)
+                !self.auto_ranks.read_again.contains(&uuid)
                     && !promotions.iter().any(|promotion| promotion.uuid == uuid)
                     && matches!(self.place_check(rules, uuid, now),
                         Some(PlaceCheck::Lost { needed, .. }) if self.loses_rank(grace, needed, at))

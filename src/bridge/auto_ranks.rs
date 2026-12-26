@@ -116,14 +116,14 @@ pub(super) struct AutoRanks {
     pub(super) levels: HashMap<PlayerUuid, SkyBlockLevel>,
     pub(super) fetching: HashSet<PlayerUuid>,
     // The members whose place the run that is on reads again before it demotes them.
-    pub(super) again: HashSet<PlayerUuid>,
+    pub(super) read_again: HashSet<PlayerUuid>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
     // The last run missed data, and its alert went out.
     missed: bool,
     // The last run had a failed read of a place, and its alert went out.
-    pub(super) alerted: bool,
+    pub(super) places_alerted: bool,
 }
 
 impl AutoRanks {
@@ -368,7 +368,7 @@ impl Core {
             self.auto_ranks.running = true;
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
-            self.auto_ranks.again.clear();
+            self.auto_ranks.read_again.clear();
             self.places_run_started(wall);
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
             let fresh = (self.guild_data.last())

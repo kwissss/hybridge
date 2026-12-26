@@ -70,7 +70,6 @@ impl RankRecords {
         }
     }
 
-    // The promotions of a new run, in place of those of the last one.
     pub(super) fn promotions_queued(&mut self, queued: HashMap<PlayerUuid, (LineId, Rank)>) {
         self.promoting = queued;
     }
