@@ -71,9 +71,14 @@ impl Competition {
         self.stage == Stage::Ended || self.open(wall)
     }
 
-    // A Pridge client takes a line with ": " for a Discord message.
+    // A Pridge client takes a line with ": " for a Discord message, and a line can go on with a
+    // space after the name.
     fn name_in_game(&self) -> String {
-        self.name.replace(": ", " - ")
+        let mut name = self.name.trim_end_matches([':', ' ']).to_string();
+        while name.contains(":: ") {
+            name = name.replace(":: ", ": ");
+        }
+        name.replace(": ", " - ")
     }
 }
 

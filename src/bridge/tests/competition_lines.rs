@@ -86,3 +86,33 @@ fn a_refused_line_whose_second_try_gets_too_old_does_not_go_again() {
     world.go_to(november(14, 23, 0));
     assert_eq!(planned_lines(&world), 1);
 }
+
+// A Pridge client takes a line with ": " for a Discord message.
+#[test]
+fn no_line_holds_the_colon_of_a_name_before_a_space() {
+    for (index, (name, shown)) in [
+        ("Winter Rush:", "Winter Rush"),
+        ("Winter Rush::", "Winter Rush"),
+        ("Winter: Rush", "Winter - Rush"),
+        ("Winter:: Rush", "Winter - Rush"),
+        ("Rush 12:30", "Rush 12:30"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut world = World::new(&format!("lines-colon-{index}"));
+        assert_eq!(world.plan(name, "2023-11-15", "2023-11-15"), None);
+        world.wait(5);
+        let mut lines = std::mem::take(&mut world.lines);
+        lines.push(world.in_game("Bob", "!comp join"));
+        lines.push(world.in_game("Bob", "!comp"));
+        world.lines.clear();
+        world.go_to(november(16, 0, 10));
+        lines.append(&mut world.lines);
+        lines.push(world.in_game("Bob", "!comp"));
+        assert_eq!(lines.len(), 6, "{lines:?}");
+        for line in lines {
+            assert!(!line.contains(": ") && line.contains(shown), "{line}");
+        }
+    }
+}
