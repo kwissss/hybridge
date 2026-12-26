@@ -91,7 +91,7 @@ For each lookup, the player's UUID goes to ninjune.dev, and the service puts tha
 
 `cw top` (or `/coleweighttop`) ranks the guild by coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first three, and Discord the first ten with a "Full standings" button for the rest. Only `/coleweight` finds a player whose name is one of these words.
 
-While the leaderboards are on, `coleweight` also shows what a guild member gained in 7 days, and the purge list shows the 30 days. A member with less history shows the days behind the gain, such as `12.5 in 3 days`. A gain of 0 shows only on the card of `coleweight`, not in the game. The gain counts every profile that the daily reads saw, so it can be higher than the weight that `coleweight` shows for one profile.
+While the leaderboards are on, `coleweight` also shows what a guild member gained in 7 days, and the purge list shows the 30 days. A member with less history shows the days behind the gain, such as `12.5 in 3 days`. A gain of 0 shows only on the card of `coleweight`, and its line in the game and in a bridge channel leaves it out. The gain counts every profile that the daily reads saw, so it can be higher than the weight that `coleweight` shows for one profile.
 
 For this, Hybridge reads every member once a day, and automatic ranks use the same reads. A gain is the rise above the highest weight of the same profile, so the first read counts nothing. Neither does a time outside the guild, nor the time around a change of what the service counts. The gains of each day stay for 365 days, and for 30 days after a member leaves.
 
