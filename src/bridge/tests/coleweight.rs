@@ -1,3 +1,7 @@
+use super::auto_rank_runs::logged_in;
+use super::auto_ranks::members;
+use super::coleweight_gains::gained;
+use super::coleweight_rounds::leaderboards_on;
 use super::interaction_answers::slash_with;
 use super::lookups::{deferred, edited};
 use super::panel::{member_press, open, panel_of, panel_press, text};
@@ -98,9 +102,73 @@ fn cw_answers_in_the_game_with_the_weight_the_place_and_the_percentile() {
     let answer = game_answer(fetched(coleweight(STEVE), GOOD));
     assert_eq!(
         answer,
-        "Steve has 727.59 coleweight, at global place 17,745, in the top 13.33% of the leaderboard."
+        "Steve (Banana) has 728 coleweight (#17,745, top 13.33%)."
     );
     assert!(!answer.contains(": "), "{answer}");
+}
+
+#[test]
+fn cw_names_the_profile_and_rounds_a_weight_from_100_on() {
+    let week = |gain| vec![(ALEX, 9, 0.0), (ALEX, 0, gain)];
+    let cases = [
+        (
+            ("Apple", 1_491.08, 6_560, 4.93),
+            vec![],
+            "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%).",
+        ),
+        (
+            ("Grapes", 9.19, 5_938, 4.46),
+            vec![],
+            "Alex (Grapes) has 9.19 coleweight (#5,938, top 4.46%).",
+        ),
+        (
+            ("Grapes", 99.99, 5_938, 4.46),
+            vec![],
+            "Alex (Grapes) has 99.99 coleweight (#5,938, top 4.46%).",
+        ),
+        (
+            ("Apple", 100.5, 6_560, 4.93),
+            vec![],
+            "Alex (Apple) has 101 coleweight (#6,560, top 4.93%).",
+        ),
+        (
+            ("Apple", 1_491.08, 6_560, 4.93),
+            week(12.5),
+            "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%), +12.5 in 7 days.",
+        ),
+        (
+            ("Grapes", 9.19, 5_938, 4.46),
+            week(1_234.56),
+            "Alex (Grapes) has 9.19 coleweight (#5,938, top 4.46%), +1,234.56 in 7 days.",
+        ),
+        (
+            ("Apple", 1_491.08, 6_560, 4.93),
+            vec![(ALEX, 1, 0.0), (ALEX, 0, 2.5)],
+            "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%), +2.5 in 1 day.",
+        ),
+        (
+            ("Apple", 1_491.08, 6_560, 4.93),
+            week(0.004),
+            "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%), +0 in 7 days.",
+        ),
+    ];
+    for ((profile, weight, place, percentile), gains, expected) in cases {
+        let kept = Kept {
+            coleweight: gained(&gains),
+            ..members(vec![])
+        };
+        let (mut core, now, _) = logged_in((leaderboards_on(), kept));
+        core.handle(alex_types("!cw"), now);
+        let body = changed(|body| {
+            body["profile"] = profile.into();
+            body["coleweight"] = weight.into();
+            body["rank"] = place.into();
+            body["percentile"] = percentile.into();
+        });
+        let answered = core.handle(fetched(coleweight(ALEX), &body), now);
+        let sent = sends_over_time(&mut core, answered, now);
+        assert_eq!(sent.last(), Some(&gc(expected)));
+    }
 }
 
 #[test]

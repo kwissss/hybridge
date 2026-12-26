@@ -71,36 +71,35 @@ fn coleweight(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
 }
 
 fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>) -> CommandAnswer {
-    let weight = decimals(read.weight);
     let place = thousands(u64::from(read.place));
     let percentile = decimals(read.percentile);
+    let profile = OutsideText::from(&read.profile);
+    let short_weight = if read.weight < 100.0 {
+        read.weight
+    } else {
+        read.weight.round()
+    };
     let gained = gain.as_ref().map(|gain| {
-        let amount = match decimals(gain.amount) {
-            none if none == "0" => "nothing".into(),
-            amount => amount,
-        };
-        let last = match gain.days {
-            1 => "the last day".into(),
-            days => format!("the last {days} days"),
-        };
-        format!(", and gained {amount} in {last}")
+        let days = plural(gain.days.into(), "day");
+        format!(", +{} in {days}", decimals(gain.amount))
     });
     let line = format!(
-        "{} has {weight} coleweight, at global place {place}, in the top {percentile}% of the \
-         leaderboard{}.",
+        "{} ({}) has {} coleweight (#{place}, top {percentile}%){}.",
         name.plain(),
+        profile.plain(),
+        decimals(short_weight),
         gained.unwrap_or_default()
     );
     let fact = |name: &str, value: String| (name.to_string(), value);
     let mut facts = vec![
-        fact("Coleweight", weight),
+        fact("Coleweight", decimals(read.weight)),
         fact("Global place", place),
         fact("Leaderboard", format!("top {percentile}%")),
         fact("Experience", decimals(read.experience)),
         fact("Powder", decimals(read.powder)),
         fact("Collections", decimals(read.collections)),
         fact("Rest", decimals(read.rest)),
-        fact("Profile", OutsideText::from(&read.profile).to_string()),
+        fact("Profile", profile.to_string()),
     ];
     facts.extend(gain.map(|gain| {
         let days = plural(gain.days.into(), "day");
