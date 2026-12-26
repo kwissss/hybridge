@@ -79,17 +79,21 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
     } else {
         read.weight.round()
     };
-    let gained = gain.as_ref().map(|gain| {
-        let days = plural(gain.days.into(), "day");
-        format!(", +{} in {days}", decimals(gain.amount))
-    });
-    let line = format!(
-        "{} ({}) has {} coleweight (#{place}, top {percentile}%){}.",
-        name.plain(),
-        profile.plain(),
-        decimals(short_weight),
-        gained.unwrap_or_default()
-    );
+    let weight = decimals(short_weight);
+    // The game shows `**` as typed, so only the line for the bridge channel has it.
+    let line = |name: &str, profile: &str, bold: &str| {
+        let gained = gain.as_ref().map(|gain| {
+            let days = plural(gain.days.into(), "day");
+            format!(", {bold}+{}{bold} in {days}", decimals(gain.amount))
+        });
+        format!(
+            "{bold}{name}{bold} ({profile}) has {bold}{weight}{bold} coleweight \
+             ({bold}#{place}{bold}, top {bold}{percentile}%{bold}){}.",
+            gained.unwrap_or_default()
+        )
+    };
+    let plain = line(name.plain(), profile.plain(), "");
+    let bold = line(&name.to_string(), &profile.to_string(), "**");
     let fact = |name: &str, value: String| (name.to_string(), value);
     let mut facts = vec![
         fact("Coleweight", decimals(read.weight)),
@@ -107,7 +111,7 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
     }));
     let title = vec![format!("**{name}**")];
     let card = Card::in_depth(GREEN, Some(*uuid), title, Vec::new()).with_facts(facts);
-    CommandAnswer::new(line, card)
+    CommandAnswer::new(plain, card).with_bold(bold)
 }
 
 impl Core {

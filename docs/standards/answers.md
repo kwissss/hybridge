@@ -21,3 +21,7 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 6. A count of a total is `12 of 40`, never `12/40`.
 7. Apart from the Pridge shapes of rule 1, the parts of an answer are joined with commas or a new sentence. An answer has no `|`, no `·`, and no emojis. The only marker symbol is `➩`, which Pridge needs for split messages.
 8. The same kind of answer uses the same wording. For example, the game's answer to /online with a rank is `2 with the rank Officer online.`, as the count on Discord is. When the list went to Discord, after a slash command, the prefix in a bridge channel, or the prefix in the game, `List sent to Discord.` follows. The list for the prefix in the game goes to the guild channel, and while the bridge cannot post there, the game gets only the count. An error says what to do next.
+
+## Bold in a bridge channel
+
+The game shows `**` as typed, so no line in the game has bold. In a bridge channel, the answer of `coleweight` shows the player's name and every number in bold, except the days of the gain: `**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**), **+12.5** in 7 days.` A sign, a `#`, or a `%` is part of its number. The words are the same as in the game. Every other answer shows without bold.

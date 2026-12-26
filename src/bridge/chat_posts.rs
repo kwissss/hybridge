@@ -244,14 +244,13 @@ impl Core {
         chat: Option<Chat>,
         now: Instant,
     ) -> Vec<Action> {
-        // Only a line from the game names its chat. In an answer of the bridge, nobody wrote
-        // markdown on purpose, and it pings nobody.
+        // Only a line from the game names its chat. An answer of the bridge is Discord text,
+        // escaped already, and it pings nobody.
         let pings = if chat.is_some() {
             let (text, pings) = self.with_name_pings(&shown_as_typed(&line.text));
             line.text = text;
             pings
         } else {
-            line.text = OutsideText::from(&line.text).to_string();
             Vec::new()
         };
         let look = self.look(channel, &line.author, now);
