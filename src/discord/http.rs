@@ -101,7 +101,6 @@ where
     result
 }
 
-// Reads the body of a good answer, from the response's `model()` or `models()`.
 pub async fn read_body<T>(
     body: impl Future<Output = Result<T, DeserializeBodyError>>,
 ) -> Result<T, Box<dyn std::error::Error + Send + Sync>> {
@@ -128,8 +127,8 @@ impl<T> Try<T> {
     }
 }
 
-// Drops a try whose error answer never ends, which twilight reads without a limit, and fails the
-// request with RequestCanceled at the second one. A wait for the rate limiter has no limit.
+// twilight reads an error answer inside the request and without a limit. A wait in the rate limiter
+// has no limit here either, because Discord can ask for a long one.
 async fn limited<T: Unpin>(client: &Client, request: &Request) -> Result<Response<T>, Error> {
     let mut current = Try::new(client, request, true);
     let mut dropped = false;
@@ -151,8 +150,8 @@ async fn limited<T: Unpin>(client: &Client, request: &Request) -> Result<Respons
             () = over => {}
         }
         // The try reads an error answer, or it waits for a rate limit after a 429. The rate limiter
-        // lets the requests of a bucket out in order, so a copy goes out first only when the try
-        // no longer waits there.
+        // queues the requests of a bucket, so a copy that goes out first shows that the try no
+        // longer waits there. Only at the bot's global limit can a copy pass a try that waits.
         let mut copy = Try::new(client, request, !dropped);
         select! {
             biased;
