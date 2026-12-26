@@ -1,0 +1,300 @@
+use reqwest::Url;
+
+use crate::bridge::Fetch;
+
+pub(super) const HYPIXEL: &str = "api.hypixel.net";
+const MOJANG: &str = "api.minecraftservices.com";
+const STATUS: &str = "status.hypixel.net";
+const SOOPY: &str = "soopy.dev";
+const COLEWEIGHT: &str = "ninjune.dev";
+
+pub(super) struct OutsideRequest {
+    pub method: Method,
+    pub url: Url,
+    // The path without the query and the player, so the metric has few series.
+    pub template: String,
+    pub carries: Carries,
+}
+
+#[derive(Debug, PartialEq)]
+pub(super) enum Method {
+    Get,
+    // With a JSON body.
+    Post(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum Carries {
+    ApiKey,
+    UserAgent,
+    Neither,
+}
+
+// The core checks the name and the UUID, so both are safe in a URL path.
+pub(super) fn request(fetch: &Fetch, lowest_bins: &Url) -> OutsideRequest {
+    match fetch {
+        Fetch::UuidOfName(name) => get(
+            address(MOJANG, &format!("/minecraft/profile/lookup/name/{name}")),
+            "/minecraft/profile/lookup/name/{name}",
+            Carries::Neither,
+        ),
+        Fetch::UuidsOfNames(names) => OutsideRequest {
+            method: Method::Post(serde_json::to_string(names).expect("names serialize to JSON")),
+            ..fixed(
+                MOJANG,
+                "/minecraft/profile/lookup/bulk/byname",
+                Carries::Neither,
+            )
+        },
+        Fetch::NameOfUuid(uuid) => get(
+            address(MOJANG, &format!("/minecraft/profile/lookup/{uuid}")),
+            "/minecraft/profile/lookup/{uuid}",
+            Carries::Neither,
+        ),
+        Fetch::Profiles(uuid) => get(
+            address(HYPIXEL, &format!("/v2/skyblock/profiles?uuid={uuid}")),
+            "/v2/skyblock/profiles",
+            Carries::ApiKey,
+        ),
+        Fetch::Player(uuid) => get(
+            address(HYPIXEL, &format!("/v2/player?uuid={uuid}")),
+            "/v2/player",
+            Carries::ApiKey,
+        ),
+        // The smallest Hypixel endpoint that needs a key.
+        Fetch::KeyCheck => fixed(HYPIXEL, "/v2/punishmentstats", Carries::ApiKey),
+        Fetch::Guild(uuid) => get(
+            address(HYPIXEL, &format!("/v2/guild?player={uuid}")),
+            "/v2/guild",
+            Carries::ApiKey,
+        ),
+        Fetch::HypixelStatus => fixed(STATUS, "/api/v2/incidents.json", Carries::Neither),
+        Fetch::HypixelMaintenance => fixed(
+            STATUS,
+            "/api/v2/scheduled-maintenances.json",
+            Carries::Neither,
+        ),
+        Fetch::SkyBlockVersion => fixed(HYPIXEL, "/v2/resources/skyblock/skills", Carries::Neither),
+        Fetch::Election => fixed(HYPIXEL, "/v2/resources/skyblock/election", Carries::Neither),
+        // A member typed the command, so it is encoded.
+        Fetch::Soopy { user, command } => {
+            let template = "/api/guildBot/runCommand";
+            let query = [("user", user), ("cmd", command)];
+            let url = Url::parse_with_params(address(SOOPY, template).as_str(), query)
+                .expect("the URL is valid");
+            get(url, template, Carries::UserAgent)
+        }
+        Fetch::ItemNames => fixed(HYPIXEL, "/v2/resources/skyblock/items", Carries::Neither),
+        Fetch::Bazaar => fixed(HYPIXEL, "/v2/skyblock/bazaar", Carries::Neither),
+        Fetch::LowestBins => get(lowest_bins.clone(), lowest_bins.path(), Carries::UserAgent),
+        // The service takes a UUID as the username.
+        Fetch::Coleweight(uuid) => get(
+            address(COLEWEIGHT, &format!("/api/coleweight?username={uuid}")),
+            "/api/coleweight",
+            Carries::UserAgent,
+        ),
+        Fetch::ColeweightLeaderboard => fixed(
+            COLEWEIGHT,
+            "/api/coleweight-leaderboard",
+            Carries::UserAgent,
+        ),
+        Fetch::ColeweightCosts => fixed(COLEWEIGHT, "/api/cwinfo", Carries::UserAgent),
+    }
+}
+
+fn get(url: Url, template: &str, carries: Carries) -> OutsideRequest {
+    OutsideRequest {
+        method: Method::Get,
+        url,
+        template: template.into(),
+        carries,
+    }
+}
+
+// For a path that names nobody, which is its own template.
+fn fixed(host: &str, path: &str, carries: Carries) -> OutsideRequest {
+    get(address(host, path), path, carries)
+}
+
+fn address(host: &str, path: &str) -> Url {
+    Url::parse(&format!("https://{host}{path}")).expect("the URL is valid")
+}
+
+#[cfg(test)]
+mod tests {
+    use reqwest::Url;
+
+    use super::{Carries, Method, request};
+    use crate::bridge::{Fetch, PlayerUuid};
+
+    const STEVE: PlayerUuid = PlayerUuid::parse("8667ba71b85a4004af54457a9734eed7").unwrap();
+
+    // The row of each fetch in the table below. A new fetch needs a row there too.
+    fn row(fetch: &Fetch) -> usize {
+        match fetch {
+            Fetch::UuidOfName(_) => 0,
+            Fetch::UuidsOfNames(_) => 1,
+            Fetch::NameOfUuid(_) => 2,
+            Fetch::Profiles(_) => 3,
+            Fetch::Player(_) => 4,
+            Fetch::KeyCheck => 5,
+            Fetch::Guild(_) => 6,
+            Fetch::HypixelStatus => 7,
+            Fetch::HypixelMaintenance => 8,
+            Fetch::SkyBlockVersion => 9,
+            Fetch::Election => 10,
+            Fetch::Soopy { .. } => 11,
+            Fetch::ItemNames => 12,
+            Fetch::Bazaar => 13,
+            Fetch::LowestBins => 14,
+            Fetch::Coleweight(_) => 15,
+            Fetch::ColeweightLeaderboard => 16,
+            Fetch::ColeweightCosts => 17,
+        }
+    }
+
+    #[test]
+    fn each_fetch_has_its_request() {
+        let lowest_bins = "http://bins.example:8080/lowestbins?type=auction&price=available";
+        let table = [
+            (
+                Fetch::UuidOfName("steve".into()),
+                Method::Get,
+                "https://api.minecraftservices.com/minecraft/profile/lookup/name/steve",
+                "/minecraft/profile/lookup/name/{name}",
+                Carries::Neither,
+            ),
+            (
+                Fetch::UuidsOfNames(vec!["steve".into(), "alex".into()]),
+                Method::Post(r#"["steve","alex"]"#.into()),
+                "https://api.minecraftservices.com/minecraft/profile/lookup/bulk/byname",
+                "/minecraft/profile/lookup/bulk/byname",
+                Carries::Neither,
+            ),
+            (
+                Fetch::NameOfUuid(STEVE),
+                Method::Get,
+                "https://api.minecraftservices.com/minecraft/profile/lookup/8667ba71b85a4004af54457a9734eed7",
+                "/minecraft/profile/lookup/{uuid}",
+                Carries::Neither,
+            ),
+            (
+                Fetch::Profiles(STEVE),
+                Method::Get,
+                "https://api.hypixel.net/v2/skyblock/profiles?uuid=8667ba71b85a4004af54457a9734eed7",
+                "/v2/skyblock/profiles",
+                Carries::ApiKey,
+            ),
+            (
+                Fetch::Player(STEVE),
+                Method::Get,
+                "https://api.hypixel.net/v2/player?uuid=8667ba71b85a4004af54457a9734eed7",
+                "/v2/player",
+                Carries::ApiKey,
+            ),
+            (
+                Fetch::KeyCheck,
+                Method::Get,
+                "https://api.hypixel.net/v2/punishmentstats",
+                "/v2/punishmentstats",
+                Carries::ApiKey,
+            ),
+            (
+                Fetch::Guild(STEVE),
+                Method::Get,
+                "https://api.hypixel.net/v2/guild?player=8667ba71b85a4004af54457a9734eed7",
+                "/v2/guild",
+                Carries::ApiKey,
+            ),
+            (
+                Fetch::HypixelStatus,
+                Method::Get,
+                "https://status.hypixel.net/api/v2/incidents.json",
+                "/api/v2/incidents.json",
+                Carries::Neither,
+            ),
+            (
+                Fetch::HypixelMaintenance,
+                Method::Get,
+                "https://status.hypixel.net/api/v2/scheduled-maintenances.json",
+                "/api/v2/scheduled-maintenances.json",
+                Carries::Neither,
+            ),
+            (
+                Fetch::SkyBlockVersion,
+                Method::Get,
+                "https://api.hypixel.net/v2/resources/skyblock/skills",
+                "/v2/resources/skyblock/skills",
+                Carries::Neither,
+            ),
+            (
+                Fetch::Election,
+                Method::Get,
+                "https://api.hypixel.net/v2/resources/skyblock/election",
+                "/v2/resources/skyblock/election",
+                Carries::Neither,
+            ),
+            (
+                Fetch::Soopy {
+                    user: "Steve".into(),
+                    command: "skills a&b".into(),
+                },
+                Method::Get,
+                "https://soopy.dev/api/guildBot/runCommand?user=Steve&cmd=skills+a%26b",
+                "/api/guildBot/runCommand",
+                Carries::UserAgent,
+            ),
+            (
+                Fetch::ItemNames,
+                Method::Get,
+                "https://api.hypixel.net/v2/resources/skyblock/items",
+                "/v2/resources/skyblock/items",
+                Carries::Neither,
+            ),
+            (
+                Fetch::Bazaar,
+                Method::Get,
+                "https://api.hypixel.net/v2/skyblock/bazaar",
+                "/v2/skyblock/bazaar",
+                Carries::Neither,
+            ),
+            (
+                Fetch::LowestBins,
+                Method::Get,
+                lowest_bins,
+                "/lowestbins",
+                Carries::UserAgent,
+            ),
+            (
+                Fetch::Coleweight(STEVE),
+                Method::Get,
+                "https://ninjune.dev/api/coleweight?username=8667ba71b85a4004af54457a9734eed7",
+                "/api/coleweight",
+                Carries::UserAgent,
+            ),
+            (
+                Fetch::ColeweightLeaderboard,
+                Method::Get,
+                "https://ninjune.dev/api/coleweight-leaderboard",
+                "/api/coleweight-leaderboard",
+                Carries::UserAgent,
+            ),
+            (
+                Fetch::ColeweightCosts,
+                Method::Get,
+                "https://ninjune.dev/api/cwinfo",
+                "/api/cwinfo",
+                Carries::UserAgent,
+            ),
+        ];
+        let address = Url::parse(lowest_bins).unwrap();
+        for (at, (fetch, method, url, template, carries)) in table.into_iter().enumerate() {
+            assert_eq!(row(&fetch), at, "{fetch:?}");
+            let request = request(&fetch, &address);
+            assert_eq!(request.method, method, "{fetch:?}");
+            assert_eq!(request.url.as_str(), url, "{fetch:?}");
+            assert_eq!(request.template, template, "{fetch:?}");
+            assert_eq!(request.carries, carries, "{fetch:?}");
+        }
+    }
+}

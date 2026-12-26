@@ -246,7 +246,9 @@ pub use events::{
     RoleResult, Side, SlashCommand, SyncOutcome,
 };
 use fetch_queue::FetchQueue;
-pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit, Source};
+#[cfg(test)]
+pub use fetch_queue::Source;
+pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
 use full_standings::FullStandings;
 use game_permissions::GameRefusals;
 use grouped_notices::GroupedNotices;

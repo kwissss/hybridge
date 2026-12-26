@@ -1,20 +1,17 @@
 use std::time::Duration;
 
-use reqwest::header::{CONTENT_TYPE, HeaderMap, USER_AGENT};
+use reqwest::header::{CONTENT_TYPE, HeaderMap};
 use reqwest::redirect::Policy;
 use reqwest::{Client, Url};
 use tracing::Instrument;
 
-use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit, Source};
+use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit};
 use crate::telemetry::{self, HttpRequest, Outcome};
 
 pub mod price_tables;
+mod requests;
 
-const HYPIXEL: &str = "api.hypixel.net";
-const MOJANG: &str = "api.minecraftservices.com";
-const STATUS: &str = "status.hypixel.net";
-const SOOPY: &str = "soopy.dev";
-const COLEWEIGHT: &str = "ninjune.dev";
+use requests::{Carries, HYPIXEL, Method, OutsideRequest, request};
 
 pub const LOWEST_BINS: &str = "https://lb.tricked.dev/lowestbins?type=auction&price=available";
 
@@ -64,117 +61,32 @@ impl Api {
     }
 
     pub async fn fetch(&self, fetch: Fetch) -> Fetched {
-        // The core checks the name and the UUID, so both are safe in a URL path. The template
-        // leaves the player out, so the metric has few series.
-        let (host, template, path) = match &fetch {
-            Fetch::UuidOfName(name) => (
-                MOJANG,
-                "/minecraft/profile/lookup/name/{name}",
-                format!("/minecraft/profile/lookup/name/{name}"),
-            ),
-            Fetch::UuidsOfNames(_) => (
-                MOJANG,
-                "/minecraft/profile/lookup/bulk/byname",
-                "/minecraft/profile/lookup/bulk/byname".into(),
-            ),
-            Fetch::NameOfUuid(uuid) => (
-                MOJANG,
-                "/minecraft/profile/lookup/{uuid}",
-                format!("/minecraft/profile/lookup/{uuid}"),
-            ),
-            Fetch::Player(uuid) => (HYPIXEL, "/v2/player", format!("/v2/player?uuid={uuid}")),
-            // The smallest Hypixel endpoint that needs a key.
-            Fetch::KeyCheck => (HYPIXEL, "/v2/punishmentstats", "/v2/punishmentstats".into()),
-            Fetch::Profiles(uuid) => (
-                HYPIXEL,
-                "/v2/skyblock/profiles",
-                format!("/v2/skyblock/profiles?uuid={uuid}"),
-            ),
-            Fetch::Guild(uuid) => (HYPIXEL, "/v2/guild", format!("/v2/guild?player={uuid}")),
-            Fetch::HypixelStatus => (
-                STATUS,
-                "/api/v2/incidents.json",
-                "/api/v2/incidents.json".into(),
-            ),
-            Fetch::HypixelMaintenance => (
-                STATUS,
-                "/api/v2/scheduled-maintenances.json",
-                "/api/v2/scheduled-maintenances.json".into(),
-            ),
-            Fetch::SkyBlockVersion => (
-                HYPIXEL,
-                "/v2/resources/skyblock/skills",
-                "/v2/resources/skyblock/skills".into(),
-            ),
-            Fetch::Election => (
-                HYPIXEL,
-                "/v2/resources/skyblock/election",
-                "/v2/resources/skyblock/election".into(),
-            ),
-            Fetch::Soopy { .. } => (
-                SOOPY,
-                "/api/guildBot/runCommand",
-                "/api/guildBot/runCommand".into(),
-            ),
-            Fetch::ItemNames => (
-                HYPIXEL,
-                "/v2/resources/skyblock/items",
-                "/v2/resources/skyblock/items".into(),
-            ),
-            Fetch::Bazaar => (HYPIXEL, "/v2/skyblock/bazaar", "/v2/skyblock/bazaar".into()),
-            // The service takes a UUID as the username.
-            Fetch::Coleweight(uuid) => (
-                COLEWEIGHT,
-                "/api/coleweight",
-                format!("/api/coleweight?username={uuid}"),
-            ),
-            Fetch::ColeweightLeaderboard => (
-                COLEWEIGHT,
-                "/api/coleweight-leaderboard",
-                "/api/coleweight-leaderboard".into(),
-            ),
-            Fetch::ColeweightCosts => (COLEWEIGHT, "/api/cwinfo", "/api/cwinfo".into()),
-            Fetch::LowestBins => (
-                self.lowest_bins.host_str().unwrap_or_default(),
-                self.lowest_bins.path(),
-                String::new(),
-            ),
+        let OutsideRequest {
+            method,
+            url,
+            template,
+            carries,
+        } = request(&fetch, &self.lowest_bins);
+        let host = url.host_str().unwrap_or_default().to_string();
+        let (client, header) = match carries {
+            Carries::ApiKey => (&self.hypixel, Some(("API-Key", self.key.as_str()))),
+            Carries::UserAgent => (&self.client, Some(("User-Agent", USER_AGENT_TEXT))),
+            Carries::Neither => (&self.client, None),
         };
-        let url = match &fetch {
-            Fetch::LowestBins => self.lowest_bins.to_string(),
-            _ => format!("https://{host}{path}"),
-        };
-        let (method, request) = match &fetch {
-            Fetch::UuidsOfNames(names) => (
-                "POST",
-                self.client
-                    .post(url)
-                    .header(CONTENT_TYPE, "application/json")
-                    .body(serde_json::to_string(names).expect("names serialize to JSON")),
-            ),
-            // A member typed the command, so it is encoded.
-            Fetch::Soopy { user, command } => {
-                let query = [("user", user), ("cmd", command)];
-                let url = Url::parse_with_params(&url, query).expect("the URL is valid");
-                let request = self.client.get(url);
-                ("GET", request.header(USER_AGENT, USER_AGENT_TEXT))
+        let (method, mut sent) = match method {
+            Method::Get => ("GET", client.get(url)),
+            Method::Post(body) => {
+                let post = client.post(url).header(CONTENT_TYPE, "application/json");
+                ("POST", post.body(body))
             }
-            Fetch::LowestBins
-            | Fetch::Coleweight(_)
-            | Fetch::ColeweightLeaderboard
-            | Fetch::ColeweightCosts => (
-                "GET",
-                self.client.get(url).header(USER_AGENT, USER_AGENT_TEXT),
-            ),
-            _ if fetch.source() == Source::Hypixel => {
-                ("GET", self.hypixel.get(url).header("API-Key", &self.key))
-            }
-            _ => ("GET", self.client.get(url)),
         };
-        let http = HttpRequest::start(host, method, template.into());
+        if let Some((name, value)) = header {
+            sent = sent.header(name, value);
+        }
+        let http = HttpRequest::start(&host, method, template);
         let span = http.span();
         let result = async {
-            let response = request.send().await?;
+            let response = sent.send().await?;
             let status = response.status().as_u16();
             let rate_limit = rate_limit(response.headers());
             let retry_after = retry_after(response.headers());
@@ -208,17 +120,13 @@ impl Api {
             err.to_string()
         });
         let result = match result {
-            Ok(response) if has_table(&fetch) && response.status == 200 => {
+            Ok(response) if response.status == 200 && price_tables::rows_of(&fetch).is_some() => {
                 price_table(&fetch, response).await
             }
             result => result,
         };
         Fetched { fetch, result }
     }
-}
-
-fn has_table(fetch: &Fetch) -> bool {
-    fetch.source() == Source::Prices || *fetch == Fetch::ColeweightLeaderboard
 }
 
 // The parse of a big answer takes long enough to hold up a worker thread.
