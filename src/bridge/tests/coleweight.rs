@@ -8,7 +8,7 @@ use super::*;
 pub(super) const GOOD: &str = include_str!("fixtures/coleweight.json");
 
 const NO_ANSWER: &str = "The coleweight service didn't answer. Try again later.";
-const HIDDEN: &str = "Steve's SkyBlock API is hidden, so there's no coleweight. Turn on Skills and Collections in the SkyBlock Menu under Settings, API Settings, then try again.";
+const HIDDEN: &str = "Steve's SkyBlock API is hidden, so there's no coleweight.";
 
 pub(super) fn coleweight_on() -> Settings {
     settings().with_coleweight(true)

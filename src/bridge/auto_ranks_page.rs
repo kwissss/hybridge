@@ -332,7 +332,7 @@ impl Core {
                         ),
                         condition_field("Least days in the guild, or off", rule.days),
                         condition_field("Least SkyBlock level, or off", rule.level),
-                        condition_field("Lowest global place, or off", rule.global_place),
+                        condition_field("Global place in the top, or off", rule.global_place),
                     ],
                 })
             }

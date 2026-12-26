@@ -121,8 +121,7 @@ impl Core {
                     continue;
                 }
                 Reading::Hidden => format!(
-                    "{}'s SkyBlock API is hidden, so there's no coleweight. Turn on Skills and \
-                     Collections in the SkyBlock Menu under Settings, API Settings, then try again.",
+                    "{}'s SkyBlock API is hidden, so there's no coleweight.",
                     player.name.plain()
                 ),
                 Reading::Failed => (self.switched_off(&COLEWEIGHT)).unwrap_or_else(no_answer),

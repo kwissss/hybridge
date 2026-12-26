@@ -94,7 +94,7 @@ fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Ve
         let place = format!("global place {shown} (needs {}", top(lowest));
         Condition {
             text: match detail {
-                Some(detail) => format!("{place}, {detail})"),
+                Some(detail) => format!("{place}{detail})"),
                 None => format!("{place})"),
             },
             short: Some(format!("{place})")),
@@ -252,11 +252,11 @@ impl Core {
                 continue;
             }
             let detail = match &asked.reading {
-                _ if !self.settings.coleweight() => Some("coleweight is off".into()),
-                Some(Reading::Hidden) => Some("SkyBlock API hidden".into()),
+                _ if !self.settings.coleweight() => Some(", coleweight is off".into()),
+                Some(Reading::Hidden) => Some(", SkyBlock API hidden".into()),
                 _ => gap
                     .and_then(|(weight, place)| self.missing_coleweight(weight, place, now))
-                    .map(|missing| format!("{} more coleweight", decimals(missing))),
+                    .map(|missing| format!(" and {} more coleweight", decimals(missing))),
             };
             actions.extend(self.next_rank_answer(asked.requester, &asked.player, detail, now));
         }

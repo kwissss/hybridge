@@ -76,11 +76,11 @@ fn nextrank_shows_the_place_and_the_coleweight_that_is_missing_for_it() {
     let (line, card) = both(|| elite_at(5), answers);
     assert_eq!(
         line,
-        "Alex's next rank is Elite, with global place 17,745 (needs the top 5, 24,613.24 more coleweight)."
+        "Alex's next rank is Elite, with global place 17,745 (needs the top 5 and 24,613.24 more coleweight)."
     );
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\nglobal place 17,745 (needs the top 5, 24,613.24 more coleweight)"
+        "Alex's next rank is Elite.\nglobal place 17,745 (needs the top 5 and 24,613.24 more coleweight)"
     );
 }
 
@@ -157,7 +157,7 @@ fn the_level_and_the_place_are_read_at_the_same_time() {
     let level = || fetched(profiles(ALEX), &profile(ALEX, 18_850));
     let expected = "Alex's next rank is Elite.\n\
          SkyBlock level 188 of 200\n\
-         global place 17,745 (needs the top 5, 24,613.24 more coleweight)";
+         global place 17,745 (needs the top 5 and 24,613.24 more coleweight)";
     for level_first in [true, false] {
         let (mut core, now) = with_guild_data(with_coleweight(start(rules.clone())));
         let first = core.handle(asked("Alex"), now);

@@ -50,7 +50,7 @@ fn an_admin_sets_a_place_from_1_to_5000() {
     assert_eq!(fields.len(), 4);
     assert_eq!(
         (fields[3].label.as_str(), fields[3].value.as_str()),
-        ("Lowest global place, or off", "off")
+        ("Global place in the top, or off", "off")
     );
     for wrong in ["0", "5001", "top 10"] {
         let refused = core.handle(elite_asks_for(wrong), now);

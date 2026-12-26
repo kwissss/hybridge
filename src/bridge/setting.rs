@@ -181,7 +181,7 @@ settings! {
         .also_for("the waitlist");
     MaxColeweightPlace max_coleweight_place with_max_coleweight_place: Experience(Option<u32>) = None,
         "joining.max_coleweight_place", "minimum global place", Joining,
-        short_form("Minimum global place", "Lowest global place that may join, or off", 10),
+        short_form("Minimum global place", "Global place in the top, or off", 10),
         on_button(
             "Minimum global place",
             "only players at this global place or better. ninjune.dev lists each player it checks on its public leaderboard.",
