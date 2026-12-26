@@ -109,7 +109,7 @@ impl Core {
         let name = competition.name_in_game();
         let sign_up = self.sign_up_hint();
         let (first, last) = (day(competition.first), day(competition.last));
-        let wins = format!("Whoever gains the most coleweight by the end of {last} wins.");
+        let wins = format!("Whoever gains the most coleweight by the end of {last} UTC wins.");
         match competition.stage {
             Stage::Planned => format!("{name} starts on {first}. {wins} {sign_up}"),
             Stage::Running => format!("{name} has started. {wins} {sign_up}"),

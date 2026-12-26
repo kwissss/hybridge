@@ -73,7 +73,7 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: judgment
 - No request goes to Discord that Discord would refuse, and a refused request does not go again for each event
   - Check: judgment
-- A time shown on Discord uses a Discord timestamp (`<t:…>`)
+- A time shown on Discord uses a Discord timestamp (`<t:…>`). The days of a competition are whole UTC days, so they stay plain dates with "UTC"
   - Check: judgment
 - A post, answer, alert, or audit entry on Discord is a card, never an embed
   - Check: judgment

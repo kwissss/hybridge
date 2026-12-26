@@ -7,6 +7,9 @@ use super::coleweight::Coleweight;
 use super::member_list::Membership;
 use super::{Action, Core, Part, PlayerUuid};
 
+// The store keeps the gains and the results of competitions for this long, so no competition takes
+// longer.
+pub const HISTORY_KEPT: Duration = Duration::from_secs(365 * 86_400);
 pub(super) const WEEK: u32 = 7;
 pub(super) const MONTH: u32 = 30;
 // A player outside the guild keeps their history for this long.
@@ -55,7 +58,7 @@ pub enum ColeweightChange {
     Started(Option<SystemTime>),
     // The places of a round, whole.
     Places(Vec<CheckedPlace>),
-    // The profiles whole, and the gains that the round adds. The store drops gains after 365 days.
+    // The profiles whole, and the gains that the round adds. The store drops gains after `HISTORY_KEPT`.
     Counted {
         costs: Option<String>,
         profiles: Vec<ProfileWeight>,

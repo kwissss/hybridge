@@ -226,7 +226,7 @@ fn a_cost_table_that_changed_between_two_rounds_sets_new_starting_values() {
     assert!(days.asks("!cw week").contains("is 5 by Alex"));
     assert_eq!(
         days.asks("!cw top"),
-        "The coleweight board starts with Alex at 80."
+        "The coleweight leaderboard starts with Alex at 80."
     );
     days.round_with(3, table(), weights(&[(ALEX, 81.0), (BOB, 90.0)]));
     assert!(days.asks("!cw week").contains("is 6 by Alex"));
@@ -273,7 +273,7 @@ fn a_round_without_its_first_cost_table_reads_nobody_and_tries_again_in_an_hour(
         days.round(0, weights(&[(ALEX, 100.0)]));
         assert_eq!(
             days.asks("!cw top"),
-            "The coleweight board starts with Alex at 100."
+            "The coleweight leaderboard starts with Alex at 100."
         );
     }
 }

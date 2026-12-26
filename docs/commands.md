@@ -85,9 +85,11 @@ For each lookup, the player's UUID goes to ninjune.dev, and the service puts tha
 
 `nextrank` shows the global place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player. A member who lost the global place of their rank also sees how long they keep the rank.
 
-`cw top` (or `/coleweighttop`) ranks the guild by coleweight. `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first three, and Discord the first ten. Only `/coleweight` finds a player whose name is one of these words. `coleweight` then also shows what a guild member gained in 7 days, and the purge list shows the 30 days.
+`cw top` (or `/coleweighttop`) ranks the guild by coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first three, and Discord the first ten. Only `/coleweight` finds a player whose name is one of these words.
 
-For this, Hybridge reads every member once a day, and automatic ranks use the same reads. A gain is the rise above the highest weight of the same profile, so the first read counts nothing. Neither does a time outside the guild, nor the time around a change of what the service counts. A member with less history shows the days behind the gain, such as `12.5 in 3 days`. The gains of each day stay for 365 days, and for 30 days after a member leaves.
+While the leaderboards are on, `coleweight` also shows what a guild member gained in 7 days, and the purge list shows the 30 days. A member with less history shows the days behind the gain, such as `12.5 in 3 days`.
+
+For this, Hybridge reads every member once a day, and automatic ranks use the same reads. A gain is the rise above the highest weight of the same profile, so the first read counts nothing. Neither does a time outside the guild, nor the time around a change of what the service counts. The gains of each day stay for 365 days, and for 30 days after a member leaves.
 
 The leaderboards are off until an admin turns on `coleweight.leaderboards`, on the Commands page of `/config`, because ninjune.dev then gets the UUID of every member each day. Turning them off keeps the history.
 
@@ -97,7 +99,7 @@ An admin turns all of this off with the setting `coleweight.enabled`, on the Com
 
 An admin plans a competition on the Competitions page of `/config`, with a name, a first day, and a last day. It runs for whole days in UTC, and the last day counts in full. Whoever gains the most coleweight wins, and there are no prizes. Competitions need the [leaderboards](#coleweight).
 
-`competition join` (or `comp join`) signs you up, and `competition leave` signs you off. They act on the running competition, or else on the next one, and the buttons on a card act on the competition of that card. You can sign up until the end, and your gain counts from the start. On Discord you need a linked account, in guild chat you don't.
+`competition join` (or `comp join`) signs you up, and `competition leave` signs you off. They act on the running competition, or else on the next one, and the buttons on a card act on the competition of that card. You can sign up until the end, and your gain counts from the start. The buttons and the command on Discord need a linked account.
 
 `competition` shows the standings, and between competitions the next one or the last result. The standings follow the daily read of the members, so they don't move during the day. The result comes within an hour after the last day. When Hybridge can't read a member then, their last good read counts, and the result says so.
 

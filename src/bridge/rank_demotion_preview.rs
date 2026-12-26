@@ -8,7 +8,7 @@ use super::coleweight::top;
 use super::components::Paging;
 use super::panel_pages::{Answer, Area};
 use super::panel_view::Block;
-use super::rank_graces::Standing;
+use super::rank_graces::PlaceCheck;
 use super::setting::{Key, SettingValue};
 use super::{Core, Press, RankRule};
 
@@ -51,8 +51,8 @@ impl Core {
         let mut rows: Vec<(String, String)> = (self.listed_members().into_iter())
             .filter_map(|member| {
                 let (name, rank) = (&member.name, member.rank?);
-                let Some(Standing::Lost { needed, place }) =
-                    self.standing(rules, member.uuid?, now)
+                let Some(PlaceCheck::Lost { needed, place }) =
+                    self.place_check(rules, member.uuid?, now)
                 else {
                     return None;
                 };

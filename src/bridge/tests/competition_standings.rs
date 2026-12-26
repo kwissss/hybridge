@@ -65,7 +65,7 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
         results(&world),
         ["## 🏆 Winter Rush\n**Carl** won with 1,200 coleweight.\n\
           🥇 Carl · 1,200\n🥈 Alex · 20.25\n🥉 Bob · 5.5\n\
-          -# 2023-11-16 to 2023-11-18. Together they gained 1,225.75."]
+          -# 2023-11-16 to 2023-11-18 UTC. Together they gained 1,225.75."]
     );
     assert_eq!(
         world.lines,

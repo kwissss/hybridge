@@ -68,7 +68,7 @@ struct DemotionLine {
 }
 
 // How a member stands against the place that their rank asks for.
-pub(super) enum Standing {
+pub(super) enum PlaceCheck {
     Met,
     // With the place, or None while their SkyBlock API is hidden.
     Lost { needed: u32, place: Option<u32> },
@@ -159,12 +159,12 @@ impl Core {
     }
 
     // None while the bridge does not know, and for a rank that nobody can lose this way.
-    pub(super) fn standing(
+    pub(super) fn place_check(
         &self,
         rules: &[RankRule],
         uuid: PlayerUuid,
         now: Instant,
-    ) -> Option<Standing> {
+    ) -> Option<PlaceCheck> {
         let rank = self.listed_rank(uuid)?;
         let ladder = self.ladder(rules);
         let at = ladder.iter().position(|rule| rule.rank == *rank)?;
@@ -172,17 +172,17 @@ impl Core {
             return None;
         }
         let Some(needed) = ladder[at].global_place else {
-            return Some(Standing::Met);
+            return Some(PlaceCheck::Met);
         };
         let place = match self.auto_ranks.places.read(uuid, self.wall_time(now)) {
             PlaceRead::Known(place) => place,
             PlaceRead::Failed | PlaceRead::Missing => return None,
         };
         if meets_place(place, needed) {
-            return Some(Standing::Met);
+            return Some(PlaceCheck::Met);
         }
         let can_demote = at > 0 && self.rank_reach().reaches_rank(rank);
-        can_demote.then_some(Standing::Lost { needed, place })
+        can_demote.then_some(PlaceCheck::Lost { needed, place })
     }
 
     // The rank below that the member keeps. Everybody meets the start.
@@ -303,7 +303,7 @@ impl Core {
         uuids.retain(|uuid| {
             !self.auto_ranks.places.again.contains(uuid)
                 && !promotions.iter().any(|promotion| promotion.uuid == *uuid)
-                && matches!(self.standing(rules, *uuid, now), Some(Standing::Lost { needed, .. })
+                && matches!(self.place_check(rules, *uuid, now), Some(PlaceCheck::Lost { needed, .. })
                     if self.loses_rank(&self.rank_graces.graces[uuid], needed, at))
         });
         uuids
@@ -328,13 +328,13 @@ impl Core {
         let (mut given, mut changed, mut ended, mut demotions) = (vec![], vec![], vec![], vec![]);
         let mut warned = vec![];
         for (uuid, rank) in members {
-            let Some(standing) = self.standing(rules, uuid, now) else {
+            let Some(check) = self.place_check(rules, uuid, now) else {
                 continue;
             };
             let own = self.rank_graces.given.get(&uuid) == Some(&rank);
             let grace = self.rank_graces.graces.get(&uuid).cloned();
-            match (standing, grace) {
-                (Standing::Met, grace) => {
+            match (check, grace) {
+                (PlaceCheck::Met, grace) => {
                     if !own {
                         given.push(GivenRank { uuid, rank });
                     }
@@ -355,8 +355,8 @@ impl Core {
                         _ => {}
                     }
                 }
-                (Standing::Lost { .. }, _) if !own => {}
-                (Standing::Lost { needed, place }, Some(grace)) if needed >= grace.place => {
+                (PlaceCheck::Lost { .. }, _) if !own => {}
+                (PlaceCheck::Lost { needed, place }, Some(grace)) if needed >= grace.place => {
                     let missed = GracePeriod {
                         place: needed,
                         met: None,
@@ -378,7 +378,7 @@ impl Core {
                     }
                 }
                 // Without a grace period, or with one for a wider place.
-                (Standing::Lost { needed, place }, _) => {
+                (PlaceCheck::Lost { needed, place }, _) => {
                     let grace = GracePeriod {
                         uuid,
                         rank,

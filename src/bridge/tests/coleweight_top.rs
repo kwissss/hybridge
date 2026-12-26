@@ -40,7 +40,7 @@ fn cw_top_names_the_first_members_by_weight_in_the_game() {
     let (mut core, now) = first_round(&WEIGHTS);
     assert_eq!(
         in_game(&mut core, "!cw top", now),
-        "The coleweight board starts with Alex at 1,500.5, Bob at 727.59 and Steve at 727.59."
+        "The coleweight leaderboard starts with Alex at 1,500.5, Bob at 727.59 and Steve at 727.59."
     );
 }
 

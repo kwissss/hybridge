@@ -1,25 +1,23 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Instant, SystemTime};
 
-use crate::bridge::answer_style::and_list;
 use crate::bridge::auto_ranks::DAY;
 use crate::bridge::calendar::midnight_of;
 use crate::bridge::cards::{RED, unix};
+use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::panel_pages::Area;
-use crate::bridge::{Action, Core, Key, Part, Press, SettingValue};
+use crate::bridge::{Action, Core, HISTORY_KEPT, Key, Part, Press, SettingValue};
 
 use super::cards::{closed, closed_card, day};
 use super::{Competition, CompetitionChange, Stage};
 
 // The page shows each open competition in full, so all of them have to fit in its message.
 const MOST: usize = 5;
-// The store keeps the gains of a member for as long.
-const LONGEST: Duration = Duration::from_secs(365 * 86_400);
 
 pub(super) fn days(first: SystemTime, last: SystemTime) -> String {
-    format!("{} to {}", day(first), day(last))
+    format!("{} to {} UTC", day(first), day(last))
 }
 
 struct Plan {
@@ -29,7 +27,7 @@ struct Plan {
 }
 
 impl Core {
-    fn open_competitions(&self) -> impl Iterator<Item = &Competition> {
+    pub(super) fn open_competitions(&self) -> impl Iterator<Item = &Competition> {
         (self.competitions.all.iter()).filter(|competition| competition.stage != Stage::Ended)
     }
 
@@ -64,7 +62,7 @@ impl Core {
 
     // No two competitions share a day.
     fn fits(&self, of: Option<u64>, first: SystemTime, last: SystemTime) -> Result<(), String> {
-        if last + DAY > first + LONGEST {
+        if last + DAY > first + HISTORY_KEPT {
             return Err("A competition can take at most 365 days.".into());
         }
         let other = (self.open_competitions())
@@ -251,7 +249,6 @@ impl Core {
         let names: Vec<String> = (self.open_competitions())
             .map(|open| OutsideText::from(&open.name).to_string())
             .collect();
-        let names: Vec<&str> = names.iter().map(String::as_str).collect();
         (!names.is_empty()).then(|| format!("This cancels {}.", and_list(&names)))
     }
 }

@@ -3,8 +3,8 @@ use super::*;
 
 const SIGN_UP: &str =
     "-# You need a linked Minecraft account. Run /link first, or type `!comp join` in guild chat.";
-const PLANNED_LINE: &str = "Winter Rush starts on 2023-11-16. Whoever gains the most coleweight by the end of 2023-11-18 wins. Sign up with !comp join.";
-const STARTED_LINE: &str = "Winter Rush has started. Whoever gains the most coleweight by the end of 2023-11-18 wins. Sign up with !comp join.";
+const PLANNED_LINE: &str = "Winter Rush starts on 2023-11-16. Whoever gains the most coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
+const STARTED_LINE: &str = "Winter Rush has started. Whoever gains the most coleweight by the end of 2023-11-18 UTC wins. Sign up with !comp join.";
 const EVERYONE: [PlayerUuid; 4] = [STEVE, ALEX, BOB, CARL];
 
 fn shown(card: &Card) -> String {

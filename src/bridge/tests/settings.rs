@@ -36,7 +36,7 @@ fn reset_to_defaults_asks_first_and_resets_every_setting_of_its_page_on_reset() 
             Block::Text("Reset all settings on this page?".into()),
             Block::Buttons(vec![
                 panel_button("confirm_reset:joining", "Reset", Style::Danger),
-                panel_button("cancel_reset:joining", "Cancel", Style::Secondary),
+                panel_button("cancel_question:joining", "Cancel", Style::Secondary),
             ]),
         ]
     );
@@ -57,7 +57,7 @@ fn cancel_returns_the_reset_row_and_changes_nothing() {
     open(&mut core, now);
     core.handle(panel_press("area:joining", &[], "b0"), now);
     core.handle(panel_press("reset:joining", &[], "b1"), now);
-    let cancelled = core.handle(panel_press("cancel_reset:joining", &[], "b2"), now);
+    let cancelled = core.handle(panel_press("cancel_question:joining", &[], "b2"), now);
     assert_eq!(audits(&cancelled), Vec::<String>::new());
     assert_eq!(
         last_blocks(&cancelled, 1),

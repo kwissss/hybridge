@@ -9,7 +9,8 @@ use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Card, Core, PlayerUuid};
 
-use super::cards::{OVER, closed, day, heading};
+use super::cards::{OVER, closed, heading};
+use super::planning::days;
 use super::{Competition, HOUR, Stage};
 
 // A round that starts later after midnight counts as a gain from the read before it.
@@ -171,7 +172,7 @@ impl Core {
             .map(|row| self.shown_name(&row.uuid).to_string())
             .collect();
         let heading = heading(competition);
-        let days = format!("{} to {}.", day(competition.first), day(competition.last));
+        let days = format!("{}.", days(competition.first, competition.last));
         let note = unread_note(competition).map(|note| format!("\n-# {note}"));
         let note = note.unwrap_or_default();
         let sections = match winners.len() {

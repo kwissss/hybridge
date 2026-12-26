@@ -65,7 +65,7 @@ fn the_page_lists_the_competitions_and_plans_a_new_one() {
             "Plan a competition",
             vec![
                 ("Name", ""),
-                ("First day, such as 2023-11-14", ""),
+                ("First day in UTC, such as 2023-11-14", ""),
                 ("Last day, which counts in full", "")
             ]
         )
@@ -80,7 +80,7 @@ fn the_page_lists_the_competitions_and_plans_a_new_one() {
     assert_eq!(
         text(shown),
         format!(
-            "{HEAD}\n**\\*Winter\\* Rush** starts <t:1700092800:R>\n-# 2023-11-16 to 2023-11-18 · \
+            "{HEAD}\n**\\*Winter\\* Rush** starts <t:1700092800:R>\n-# 2023-11-16 to 2023-11-18 UTC · \
              nobody signed up yet\n{plan}"
         )
     );
@@ -89,14 +89,13 @@ fn the_page_lists_the_competitions_and_plans_a_new_one() {
         audits(&planned),
         [
             "Competition \\*Winter\\* Rush · Members › Competitions\n**Before:** none\n**After:** \
-             2023-11-16 to 2023-11-18"
+             2023-11-16 to 2023-11-18 UTC"
         ]
     );
     world.in_game("Bob", "!comp join");
     world.go_to(november(16, 1, 0));
     let running = world.open(PAGE);
-    let row =
-        "**\\*Winter\\* Rush** ends <t:1700352000:R>\n-# 2023-11-16 to 2023-11-18 · 1 signed up";
+    let row = "**\\*Winter\\* Rush** ends <t:1700352000:R>\n-# 2023-11-16 to 2023-11-18 UTC · 1 signed up";
     assert_eq!(text(panel_of(&running)), format!("{HEAD}\n{row}\n{plan}"));
     // The section on the page above.
     let topic = world.open("members_topic");
@@ -153,8 +152,8 @@ fn competitions_never_overlap() {
             "**Settings**\nThese days overlap with {name}, which takes {days}."
         ))
     };
-    let winter = overlap("Winter Rush", "2023-11-16 to 2023-11-18");
-    let spring = overlap("Spring Dig", "2023-11-20 to 2023-11-21");
+    let winter = overlap("Winter Rush", "2023-11-16 to 2023-11-18 UTC");
+    let spring = overlap("Spring Dig", "2023-11-20 to 2023-11-21 UTC");
     assert_eq!(world.plan("Rush", "2023-11-18", "2023-11-19"), winter);
     assert_eq!(world.plan("Rush", "2023-11-14", "2023-11-16"), winter);
     assert_eq!(world.plan("Rush", "2023-11-17", "2023-11-17"), winter);
@@ -187,7 +186,7 @@ fn the_name_and_the_days_change_until_the_start() {
             "Change the competition",
             vec![
                 ("Name", "Winter Rush"),
-                ("First day, such as 2023-11-14", "2023-11-16"),
+                ("First day in UTC, such as 2023-11-14", "2023-11-16"),
                 ("Last day, which counts in full", "2023-11-18")
             ]
         )
@@ -204,7 +203,7 @@ fn the_name_and_the_days_change_until_the_start() {
         audits(&changed),
         [
             "Competition Winter Rush · Members › Competitions\n**Before:** Winter Rush, \
-             2023-11-16 to 2023-11-18\n**After:** Ice Rush, 2023-11-17 to 2023-11-19"
+             2023-11-16 to 2023-11-18 UTC\n**After:** Ice Rush, 2023-11-17 to 2023-11-19 UTC"
         ]
     );
     world.wait(5);
@@ -234,7 +233,7 @@ fn after_the_start_only_the_last_day_moves_and_only_to_a_later_one() {
         form(&asked),
         (
             "Change the competition",
-            vec![("Last day, which counts in full", "2023-11-18")]
+            vec![("Last day in UTC, which counts in full", "2023-11-18")]
         )
     );
     // A form from before the start.
@@ -300,7 +299,7 @@ fn an_admin_cancels_a_competition_after_a_question() {
         audits(&cancelled),
         [
             "Competition Winter Rush · Members › Competitions\n**Before:** 2023-11-16 to \
-             2023-11-18\n**After:** cancelled"
+             2023-11-18 UTC\n**After:** cancelled"
         ]
     );
     world.on_page(PAGE, &format!("{PAGE}:cancelled:{spring}"), &[]);
@@ -394,7 +393,7 @@ fn turning_off_coleweight_or_the_leaderboards_asks_and_cancels_all() {
         assert_eq!(world.stored().len(), 2);
         // Without a yes, nothing changes.
         let kept = world.handle(super::panel::panel_press(
-            "cancel_reset:commands",
+            "cancel_question:commands",
             &[],
             "b1",
         ));
@@ -410,10 +409,11 @@ fn turning_off_coleweight_or_the_leaderboards_asks_and_cancels_all() {
         assert_eq!(
             text(panel_of(&opened)),
             format!(
-                "{HEAD}\nCompetitions need the coleweight leaderboards. Turn them on under Chat › \
-                 Commands."
+                "{HEAD}\n> ⚠️ **Competitions are off** until the coleweight leaderboards are on. Turn \
+                 them on under Chat › Commands."
             )
         );
+        assert_eq!(panel_of(&opened).color, YELLOW);
         let off = "**Settings**\nTurn on the coleweight leaderboards under Chat › Commands first.";
         let refused = world.plan("Rush", "2023-11-16", "2023-11-18");
         assert_eq!(refused.unwrap(), off);

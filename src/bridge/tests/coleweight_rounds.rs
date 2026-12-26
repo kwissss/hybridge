@@ -258,7 +258,7 @@ fn a_long_throttle_ends_the_round_and_the_next_one_comes_a_day_later() {
     round(&mut core, next, now + DAY, placed_alex);
     assert_eq!(
         in_game(&mut core, "!cw top", now + DAY + hour),
-        "The coleweight board starts with Alex at 727.59, Bob at 727.59 and Carl at 727.59."
+        "The coleweight leaderboard starts with Alex at 727.59, Bob at 727.59 and Carl at 727.59."
     );
 }
 

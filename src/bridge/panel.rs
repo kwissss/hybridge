@@ -351,7 +351,10 @@ impl Core {
                 }
             }
             Control::Toggle(_) if asks => {}
-            Control::Reset(_) | Control::CancelReset(_) | Control::Move | Control::CancelMove => {}
+            Control::Reset(_)
+            | Control::CancelQuestion(_)
+            | Control::Move
+            | Control::CancelMove => {}
             Control::ConfirmMove => {
                 if let Some(actions) = self.move_server(id, &press, now) {
                     return actions;

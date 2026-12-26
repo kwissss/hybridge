@@ -211,7 +211,7 @@ pub use closed::stop_reason;
 use coleweight::ColeweightReads;
 use coleweight_gains::ColeweightGains;
 pub use coleweight_gains::{
-    CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, ProfileWeight,
+    CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, HISTORY_KEPT, ProfileWeight,
 };
 use coleweight_rounds::ColeweightRounds;
 use commands::Level;
