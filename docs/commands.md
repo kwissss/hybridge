@@ -12,6 +12,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `f1 [player]` to `f7 [player]`, `m1 [player]` to `m7 [player]`, `/floor <floor> [player]` | shows the completions and the fastest times of a dungeon floor                                                                          |
 | `kuudra [player]`, `trophyfish [player]`, `essence [player]`                              | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `purse [player]`                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
+| `coleweight [player]`                                                                     | shows a player's coleweight, their global place, and their percentile                                                                   |
 | `online [rank] [count]`                                                                   | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `/list`                                                                                   | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                       | shows what a guild member needs for the next rank from automatic ranks                                                                  |
@@ -62,6 +63,21 @@ The game shortens the prices, such as `13.3M`, and the cards on Discord show the
 The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), an open source service of someone else at lb.tricked.dev, and not a part of Hybridge. Hybridge always asks it for the whole table, so it learns no player and no item. To run the service yourself, set its address with `HYBRIDGE__LOWEST_BINS__URL`.
 
 An admin turns off `ah` with the setting `commands.auction_prices`, on the Commands page of `/config`. Nothing goes to the service then.
+
+## Coleweight
+
+`coleweight` (or `cw`) answers with a player's coleweight, a weight for mining, and with their global place and percentile on the leaderboard of [ninjune.dev](https://ninjune.dev). The card on Discord also shows how much of the weight comes from mining experience, powder, collections, and the rest. The service of someone else at ninjune.dev works all of this out, and Hybridge shows it as it is.
+
+A player whose SkyBlock API is hidden has no coleweight: the answer says which APIs to turn on.
+
+For each lookup, the player's UUID goes to ninjune.dev, and the service puts that player on its public leaderboard. Hybridge sends one:
+
+- when somebody uses `coleweight` or `nextrank` about the player
+- when the player asks to join the guild
+- when a member joins the waitlist while the guild has a minimum place
+- once a day for each guild member on the ladder of automatic ranks, while one of its ranks asks for a global place, and also when an admin saves such ranks on the Automatic ranks page
+
+An admin turns all of this off with the setting `coleweight.enabled`, on the Commands page of `/config`. Nothing goes to the service then.
 
 ## Fun commands
 

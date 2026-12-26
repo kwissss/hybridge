@@ -29,10 +29,11 @@ fn an_admin_turns_auto_accept_on_from_the_joining_page() {
         now,
     );
     assert_eq!(
-        values(panel_of(&opened))[..3],
+        values(panel_of(&opened))[..4],
         [
             ("Auto-accept", "Off"),
             ("↳ Minimum level", "None"),
+            ("↳ Minimum place", "Off"),
             ("Welcome", "Off")
         ]
     );

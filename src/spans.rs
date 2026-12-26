@@ -323,6 +323,8 @@ fn fetch_fields(fetch: &Fetch) -> Fields {
         Fetch::ItemNames => ("item_names", None),
         Fetch::Bazaar => ("bazaar", None),
         Fetch::LowestBins => ("lowest_bins", None),
+        Fetch::Coleweight(uuid) => ("coleweight", Some(uuid)),
+        Fetch::ColeweightLeaderboard => ("coleweight_leaderboard", None),
     };
     let mut fields = vec![("hybridge.fetch", kind.into())];
     fields.extend(player.map(|uuid| ("hybridge.player.uuid", uuid.as_str().to_string())));

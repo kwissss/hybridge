@@ -14,6 +14,7 @@ const HYPIXEL: &str = "api.hypixel.net";
 const MOJANG: &str = "api.minecraftservices.com";
 const STATUS: &str = "status.hypixel.net";
 const SOOPY: &str = "soopy.dev";
+const COLEWEIGHT: &str = "ninjune.dev";
 
 pub const LOWEST_BINS: &str = "https://lb.tricked.dev/lowestbins?type=auction&price=available";
 
@@ -121,6 +122,17 @@ impl Api {
                 "/v2/resources/skyblock/items".into(),
             ),
             Fetch::Bazaar => (HYPIXEL, "/v2/skyblock/bazaar", "/v2/skyblock/bazaar".into()),
+            // The service takes a UUID as the username.
+            Fetch::Coleweight(uuid) => (
+                COLEWEIGHT,
+                "/api/coleweight",
+                format!("/api/coleweight?username={uuid}"),
+            ),
+            Fetch::ColeweightLeaderboard => (
+                COLEWEIGHT,
+                "/api/coleweight-leaderboard",
+                "/api/coleweight-leaderboard".into(),
+            ),
             Fetch::LowestBins => (
                 self.lowest_bins.host_str().unwrap_or_default(),
                 self.lowest_bins.path(),
@@ -146,7 +158,7 @@ impl Api {
                 let request = self.client.get(url);
                 ("GET", request.header(USER_AGENT, USER_AGENT_TEXT))
             }
-            Fetch::LowestBins => (
+            Fetch::LowestBins | Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard => (
                 "GET",
                 self.client.get(url).header(USER_AGENT, USER_AGENT_TEXT),
             ),

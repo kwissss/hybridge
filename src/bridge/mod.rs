@@ -25,6 +25,7 @@ mod chat_line;
 mod chat_look;
 mod chat_posts;
 mod closed;
+mod coleweight;
 mod commands;
 mod components;
 mod config_change;
@@ -197,10 +198,12 @@ pub use chat_look::{ChatColor, ChatLook, HeadSize, PlayerPost};
 pub use chat_posts::{AsPlayer, ChatPost, RelayedLines};
 use chat_posts::{ChatPosts, NO_RANK_COLOR, RelayLine};
 pub use closed::stop_reason;
+use coleweight::ColeweightReads;
 use commands::Level;
 #[cfg(test)]
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
+use commands::coleweight::ColeweightCommands;
 pub use commands::fun::Random;
 use commands::mayor::Mayors;
 use commands::moderation::Moderation;
@@ -349,6 +352,8 @@ pub struct Core {
     mayors: Mayors,
     soopy: Soopy,
     market_prices: MarketPrices,
+    coleweight: ColeweightReads,
+    coleweight_commands: ColeweightCommands,
     links: Links,
     auto_links: AutoLinks,
     profile_names: ProfileNames,
@@ -497,6 +502,8 @@ impl Core {
             mayors: Mayors::default(),
             soopy: Soopy::default(),
             market_prices: MarketPrices::default(),
+            coleweight: ColeweightReads::default(),
+            coleweight_commands: ColeweightCommands::default(),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),

@@ -76,7 +76,9 @@ impl Question {
             | Fetch::Soopy { .. }
             | Fetch::ItemNames
             | Fetch::Bazaar
-            | Fetch::LowestBins => None,
+            | Fetch::LowestBins
+            | Fetch::Coleweight(_)
+            | Fetch::ColeweightLeaderboard => None,
         }
     }
 
@@ -260,7 +262,9 @@ impl Lookups {
             | Fetch::Soopy { .. }
             | Fetch::ItemNames
             | Fetch::Bazaar
-            | Fetch::LowestBins => (Duration::ZERO, false),
+            | Fetch::LowestBins
+            | Fetch::Coleweight(_)
+            | Fetch::ColeweightLeaderboard => (Duration::ZERO, false),
         };
         if usable {
             let cached = Cached {

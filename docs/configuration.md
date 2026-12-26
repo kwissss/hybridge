@@ -35,6 +35,7 @@ An environment variable can set each setting too. It then locks that setting in 
 | `guild_notifications.channel`   | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL`   | the guild channel                                                                        |
 | `joining.auto_accept`           | `HYBRIDGE__JOINING__AUTO_ACCEPT`           | `false`                                                                                  |
 | `joining.min_level`             | `HYBRIDGE__JOINING__MIN_LEVEL`             | `0`                                                                                      |
+| `joining.max_coleweight_place`  | `HYBRIDGE__JOINING__MAX_COLEWEIGHT_PLACE`  | `off`, or the lowest global place that may join, such as `17000`                         |
 | `joining.waitlist_channel`      | `HYBRIDGE__JOINING__WAITLIST_CHANNEL`      | none                                                                                     |
 | `inactivity.max_duration`       | `HYBRIDGE__INACTIVITY__MAX_DURATION`       | `30d`, as `2 weeks` or `14d`                                                             |
 | `joining.welcome`               | `HYBRIDGE__JOINING__WELCOME`               | `false`                                                                                  |
@@ -62,6 +63,7 @@ An environment variable can set each setting too. It then locks that setting in 
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                   |
 | `commands.fun`                  | `HYBRIDGE__COMMANDS__FUN`                  | `true`                                                                                   |
 | `commands.auction_prices`       | `HYBRIDGE__COMMANDS__AUCTION_PRICES`       | `true`                                                                                   |
+| `coleweight.enabled`            | `HYBRIDGE__COLEWEIGHT__ENABLED`            | `true`                                                                                   |
 | `soopy.enabled`                 | `HYBRIDGE__SOOPY__ENABLED`                 | `false`                                                                                  |
 | `soopy.prefix`                  | `HYBRIDGE__SOOPY__PREFIX`                  | `-`, not the same as `commands.prefix`                                                   |
 | `lowest_bins.url`               | `HYBRIDGE__LOWEST_BINS__URL`               | `https://lb.tricked.dev/lowestbins?type=auction&price=available`, only with the variable |

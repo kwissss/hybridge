@@ -107,6 +107,12 @@ settings! {
     AuctionPrices auction_prices with_auction_prices: Flag(bool) = true,
         "commands.auction_prices", "auction prices", Commands, None,
         on_button("Auction prices", "The command ah. Its prices come from lowestbins.");
+    Coleweight coleweight with_coleweight: Flag(bool) = true,
+        "coleweight.enabled", "coleweight", Commands, None,
+        on_button(
+            "Coleweight",
+            "The command cw, join requests, and rank places. ninjune.dev gets players' UUIDs and lists them on its public leaderboard.",
+        );
     SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
         "soopy.enabled", "Soopy commands", Commands, None,
         on_button(
@@ -171,6 +177,14 @@ settings! {
         on_button(
             "Minimum level",
             "only players at this SkyBlock level or higher.",
+        )
+        .also_for("the waitlist");
+    MaxColeweightPlace max_coleweight_place with_max_coleweight_place: Experience(Option<u32>) = None,
+        "joining.max_coleweight_place", "minimum coleweight place", Joining,
+        short_form("Minimum coleweight place", "Lowest global place that may join, or off", 10),
+        on_button(
+            "Minimum place",
+            "only players at this global coleweight place or higher. ninjune.dev lists each player it checks on its public leaderboard.",
         )
         .also_for("the waitlist");
     Welcome welcome with_welcome: Flag(bool) = false,

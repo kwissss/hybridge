@@ -30,6 +30,17 @@ pub fn thousands(number: u64) -> String {
     text
 }
 
+// "1,726.85" with at most two decimals, and no zero at the end.
+pub fn decimals(number: f64) -> String {
+    let hundredths = (number * 100.0).round() as u64;
+    let whole = thousands(hundredths / 100);
+    match hundredths % 100 {
+        0 => whole,
+        rest if rest % 10 == 0 => format!("{whole}.{}", rest / 10),
+        rest => format!("{whole}.{rest:02}"),
+    }
+}
+
 // "675", "33.6K", "1.4M", or "2.1B", with at most one decimal.
 pub fn shortened(number: u64) -> String {
     let (unit, suffix) = match number {

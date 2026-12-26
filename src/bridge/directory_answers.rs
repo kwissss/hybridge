@@ -53,6 +53,9 @@ impl Core {
         for (requester, found) in self.next_ranks.finding.collect(announcement) {
             actions.extend(self.next_rank_found(requester, found, now));
         }
+        for (requester, found) in self.coleweight_commands.finding.collect(announcement) {
+            actions.extend(self.coleweight_found(requester, found, now));
+        }
         for (requester, found) in self.dice_stats.finding.collect(announcement) {
             actions.extend(self.dice_stats_found(requester, found));
         }
