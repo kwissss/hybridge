@@ -224,8 +224,8 @@ A linked member's note to the officers that they are away from the game until an
 _Avoid_: Absence, leave, away status
 
 **Inactivity grace**:
-The 3 days after an inactivity notice ran out, or the member ended it with `back`, in which the purge spares the member.
-_Avoid_: Cooldown, grace period (of a guild rank)
+The 3 days after an inactivity notice ran out, or the member ended it with `back`, in which the purge spares the member. A grace period is about a guild rank.
+_Avoid_: Cooldown
 
 **Anniversary**:
 The day, in UTC, each full year after a guild member joined the guild.
@@ -605,7 +605,7 @@ The weight for mining that ninjune.dev gives a player.
 _Avoid_: CW, mining weight
 
 **Global place**:
-A player's place on the coleweight leaderboard of ninjune.dev, where 1 is the best.
+A player's place on the coleweight leaderboard of ninjune.dev, where 1 is best.
 _Avoid_: Global rank, position
 
 **Round**:
@@ -613,11 +613,11 @@ The daily read of every member's coleweight for the guild's leaderboards and com
 _Avoid_: Run (a run gives ranks), scan
 
 **Coleweight leaderboard**:
-The guild's members in the order of their coleweight in the last round, or of their gain in 7 or 30 days.
+The guild members in order of highest coleweight since the cost table last changed, or of gain in 7 or 30 days.
 _Avoid_: Leaderboard alone, for the public one of ninjune.dev
 
 **Gain**:
-How far a round found a member's coleweight above the highest one that earlier rounds read on the same profile.
+How far a round found a member's coleweight above the highest one of earlier rounds on the same profile.
 _Avoid_: Growth, progress
 
 **Competition**:
