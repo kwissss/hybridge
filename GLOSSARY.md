@@ -11,7 +11,7 @@ A guild on the Hypixel Minecraft server. In this project, "guild" always means t
 _Avoid_: Using "guild" for the Discord side, even where Discord itself calls a server a guild
 
 **Discord server**:
-The Discord community that the guild uses, with the channels that the bridge relays to. The bot can be in more servers, but only one is the bridge's server: the one that the variable `HYBRIDGE__DISCORD__SERVER` names, or else the one where `/config` first opened.
+The Discord community that the guild uses, with the channels that the bridge relays to. Of the bot's servers, only one is the bridge's: the one that the variable `HYBRIDGE__DISCORD__SERVER` names, or else the one where `/config` first opened.
 _Avoid_: Guild, Discord guild
 
 **Left server**:
@@ -110,7 +110,7 @@ A setting that takes one of a fixed list of choices, such as the chat look, the 
 _Avoid_: Enum setting, option
 
 **Switch**:
-A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. Another setting can belong to a switch, such as the welcome message, and then it only matters while the switch is on. In the code, `Key::belongs` names the switch or the pick-one setting that a setting belongs to.
+A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. Another setting can belong to a switch, such as the welcome message, and then it only matters while the switch is on. In the code, `Key::belongs` names what a setting belongs to.
 _Avoid_: Feature flag
 
 **Kept state**:
@@ -138,7 +138,7 @@ The required steps of a first run at the top of the overview, each with a setup 
 _Avoid_: Wizard, onboarding, setup guide
 
 **Recommended list**:
-The settings on an admin's overview that the bridge works without but that an admin usually wants, such as the log channel and the officer roles. An item is handled once it is set or once an admin pressed its button. In the code, an item is a `Recommended`.
+The settings on an admin's overview that the bridge works without but that an admin usually wants, such as the log channel and the officer roles. An item is handled once it is set or its button is pressed. In the code, an item is a `Recommended`.
 _Avoid_: Optional steps
 
 **Login code**:
@@ -166,7 +166,7 @@ A MOTD that the bridge writes at a start time that an officer sets. At the optio
 _Avoid_: Timed MOTD, MOTD event
 
 **Member list**:
-The guild's members and their ranks, which the bridge reads in the game with `/g members`, also 10 seconds after a join while the new member's rank is not known. A listed name is pending until the player directory gives its UUID.
+The guild's members and their ranks, which the bridge reads in the game with `/g members`. A listed name is pending until the player directory gives its UUID.
 _Avoid_: Roster
 
 **Membership**:
@@ -212,7 +212,7 @@ The guild's data from the Hypixel API: its members by UUID, with each member's j
 _Avoid_: Guild API data, guild info (that is the answer to `/g info`)
 
 **Member facts**:
-What the bridge knows about one guild member, gathered in one place, so a fact means the same everywhere: the rank, the last seen time, the link, the inactivity notice, the guild experience, and the join date.
+What the bridge knows about one guild member, so a fact means the same everywhere: the rank, the last seen time, the link, the inactivity notice, the guild experience, and the join date.
 _Avoid_: Member info, member data, member profile
 
 **Member card**:
@@ -224,8 +224,8 @@ A linked member's note to the officers that they are away from the game until an
 _Avoid_: Absence, leave, away status
 
 **Inactivity grace**:
-The 3 days after an inactivity notice ran out, or after the member ended it with `back`, in which the purge still spares the member.
-_Avoid_: Grace period, cooldown
+The 3 days after an inactivity notice ran out, or after the member ended it with `back`, in which the purge still spares the member. A grace period is about a guild rank instead.
+_Avoid_: Cooldown
 
 **Anniversary**:
 The day, in UTC, each full year after a guild member joined the guild.
@@ -240,7 +240,7 @@ A card in the guild channel and a line in guild chat about Hypixel itself: an up
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
-A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The bridge computes the days of the festivals from the SkyBlock calendar and reads the mayor, the minister, and their perks from Hypixel's election data. The Fishing Festival is the regular one of Marina's perk, not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
+A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The days of the festivals come from the SkyBlock calendar, and the mayor, the minister, and their perks from Hypixel's election data. Only the regular Fishing Festival of Marina's perk counts, not one of Jerry's or Foxy's perks.
 _Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
 
 **Change history**:
@@ -331,7 +331,7 @@ The image of a player's head that the head service gives for the player's skin n
 _Avoid_: Head image, skin
 
 **Mark**:
-An emoji of the bot's Discord application before a line, which says at a glance what the line is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the blank mark is transparent and holds the place of a head emoji that is still uploading. In the code, the posts that show the blank mark until their edit are the `BlankMarks`.
+An emoji of the bot's Discord application before a line, which says what the line is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the transparent blank mark holds the place of a head emoji that is still uploading. In the code, the posts that show the blank mark until their edit are the `BlankMarks`.
 _Avoid_: Icon, icon set, status emoji
 
 **Chat look**:
@@ -401,7 +401,7 @@ A record in Discord of one moderation command or one change on the panel: who di
 _Avoid_: Mod log, action log
 
 **Audit log reason**:
-The short plain text that Discord's own audit log shows beside a change that the bot made on the Discord server, such as "Steve is Officer in the guild" for a synced role. It is not an audit entry, which the bridge posts itself.
+The short plain text that Discord's own audit log shows beside a change that the bot made on the Discord server, such as "Steve is Officer in the guild". It is not an audit entry, which the bridge posts itself.
 _Avoid_: Audit entry, for this text
 
 **Join request**:
@@ -473,16 +473,20 @@ A member on the purge list whom the admin leaves out of the kicks of this review
 _Avoid_: Excluded member, protected member
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
+The bridge's own promotions of guild members by the rank rules, once a day, and demotions for a lost global place. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
-A guild rank on the ladder of automatic ranks, with the conditions to reach it: at least an amount of guild experience in 7 days, a number of days in the guild, a SkyBlock level, or a global place.
+A guild rank on the ladder of automatic ranks, with the conditions to reach it: guild experience in 7 days, days in the guild, a SkyBlock level, or a global place.
 _Avoid_: Rank requirement, promotion condition
 
 **Rank hold**:
-The mark of a member whom somebody demoted, which keeps automatic ranks from promoting them.
+The mark of a member whom somebody demoted, which keeps automatic ranks from promoting them. An automatic demotion starts none.
 _Avoid_: Rank lock, promotion ban, cooldown
+
+**Grace period**:
+The 7 days that a member keeps a guild rank after losing its global place, before automatic ranks demote them. An inactivity grace is about the purge instead.
+_Avoid_: Probation, cooldown
 
 **Auto-accept**:
 The bridge accepts a join request without an officer.

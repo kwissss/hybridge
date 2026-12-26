@@ -77,9 +77,9 @@ For each lookup, the player's UUID goes to ninjune.dev, and the service puts tha
 - when somebody uses `coleweight` or `nextrank` about the player
 - when the player asks to join the guild, unless auto-accept takes them without a minimum global place
 - when a member joins the waitlist while the guild has a minimum global place
-- once a day for each guild member on the ladder of automatic ranks, while one of its ranks asks for a global place, and also when an admin saves such ranks on the Automatic ranks page
+- once a day for each guild member on the ladder of automatic ranks, while one of its ranks asks for a global place, and also when an admin previews such ranks, or demotions for a lost place, on the Automatic ranks page
 
-`nextrank` shows the global place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player.
+`nextrank` shows the global place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player. A member who lost the global place of their rank also sees how long they keep the rank.
 
 An admin turns all of this off with the setting `coleweight.enabled`, on the Commands page of `/config`. Nothing goes to the service then.
 

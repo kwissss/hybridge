@@ -2,10 +2,10 @@ use std::num::NonZeroU64;
 use std::time::{Duration, SystemTime};
 
 use super::{
-    Action, Art, Ban, BanCard, Change, Departure, DiceCount, Downtime, ExperienceDay, HeadArt,
-    InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PlayerName, PlayerUuid, RankRule, Recommended, Refusal, RolePermissions, Seen,
-    SkyBlockLevel, WaitingRemovals, WaitlistState,
+    Action, Art, Ban, BanCard, Change, Departure, DiceCount, Downtime, ExperienceDay, GivenRank,
+    GracePeriod, HeadArt, InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link,
+    MotdSchedule, PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended,
+    Refusal, RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -113,6 +113,13 @@ kept_state! {
     SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => RowChanges<SkyBlockLevel>,
     // The members with a rank hold.
     RankHolds rank_holds: Vec<PlayerUuid> => RowChanges<PlayerUuid>,
+    // Whether the ranks of the members were adopted since demotions for a lost place turned on.
+    RanksAdopted ranks_adopted: bool,
+    // The last rank that automatic ranks gave or adopted for each member.
+    GivenRanks given_ranks: Vec<GivenRank> => RowChanges<GivenRank>,
+    GracePeriods grace_periods: Vec<GracePeriod> => RowChanges<GracePeriod>,
+    // The automatic demotions that Hypixel has not confirmed.
+    PendingDemotions pending_demotions: Vec<PendingDemotion> => RowChanges<PendingDemotion>,
     // The last read of the guild data, for a page, a run, or the daily read.
     LastGuildDataRead last_guild_data_read: Option<SystemTime>,
     // The officers' invites that Hypixel took, with the time left.

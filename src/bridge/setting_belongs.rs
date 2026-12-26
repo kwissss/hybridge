@@ -17,6 +17,7 @@ impl Key {
             Key::MinLevel | Key::MaxColeweightPlace => (Key::AutoAccept, |_, _| true),
             Key::WelcomeTemplate => (Key::Welcome, |s, _| s.welcome()),
             Key::NicknameExemptRoles => (Key::SyncNicknames, |_, _| true),
+            Key::DemoteLostPlace => (Key::AutoRanks, |s, _| s.auto_ranks()),
             Key::SoopyPrefix => (Key::SoopyCommands, |_, _| true),
             Key::CardHead
             | Key::PlayerPost

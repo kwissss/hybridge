@@ -6,13 +6,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, Params, ToSql};
-use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, RowChanges};
-use crate::instruments::Queue;
-use crate::telemetry::{self, Linked, Traced};
+use crate::bridge::{self, Kept, Part, PlayerUuid, RowChanges};
+use crate::telemetry;
 
 mod announced_version;
 mod approvals;
@@ -27,6 +24,7 @@ mod downtimes;
 mod emoji_art;
 mod guild_experience;
 mod inactivity;
+mod jobs;
 mod join_dates;
 mod last_seen;
 mod left_server;
@@ -37,6 +35,7 @@ mod migration;
 mod motd;
 mod permissions;
 mod player_names;
+mod rank_graces;
 mod rank_holds;
 mod rank_rules;
 mod read;
@@ -46,6 +45,7 @@ mod skyblock_levels;
 mod skyblock_version;
 mod waitlist;
 
+pub use jobs::{StoreJob, spawn};
 pub use migration::OpenError;
 use migration::{check, migrate};
 
@@ -204,6 +204,23 @@ const MIGRATIONS: &[&str] = &["
     ) STRICT;
 ", "
     ALTER TABLE rank_rules ADD COLUMN global_place INTEGER;
+", "
+    CREATE TABLE ranks_adopted (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
+    CREATE TABLE given_ranks (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL) STRICT;
+    CREATE TABLE grace_periods (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        rank TEXT NOT NULL,
+        global_place INTEGER NOT NULL,
+        until INTEGER NOT NULL,
+        met INTEGER
+    ) STRICT;
+    CREATE TABLE pending_demotions (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        from_rank TEXT NOT NULL,
+        to_rank TEXT NOT NULL,
+        needed INTEGER NOT NULL,
+        global_place INTEGER
+    ) STRICT;
 "];
 
 #[derive(Clone)]
@@ -280,6 +297,10 @@ impl Store {
             last_rank_run: self.last_rank_run()?,
             skyblock_levels: self.skyblock_levels()?,
             rank_holds: self.rank_holds()?,
+            ranks_adopted: self.ranks_adopted()?,
+            given_ranks: self.given_ranks()?,
+            grace_periods: self.grace_periods()?,
+            pending_demotions: self.pending_demotions()?,
             last_guild_data_read: self.last_guild_data_read()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
@@ -321,6 +342,10 @@ impl Store {
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
             Part::SkyBlockLevels(changes) => self.save_skyblock_levels(changes),
             Part::RankHolds(changes) => self.save_rank_holds(changes),
+            Part::RanksAdopted(adopted) => self.save_ranks_adopted(*adopted),
+            Part::GivenRanks(changes) => self.save_given_ranks(changes),
+            Part::GracePeriods(changes) => self.save_grace_periods(changes),
+            Part::PendingDemotions(changes) => self.save_pending_demotions(changes),
             Part::GuildExperience(changes) => self.save_guild_experience(changes, now),
             Part::LastGuildDataRead(at) => self.save_last_guild_data_read(*at),
             Part::Invites(invites) => self.save_invites(invites, now),
@@ -433,63 +458,6 @@ fn unix(time: SystemTime) -> i64 {
 
 fn time(seconds: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
-}
-
-pub enum StoreJob {
-    Setting(Change),
-    Forget(Vec<&'static str>),
-    History(Change),
-    Save(Part),
-    BackUp { day: String, keep: u32 },
-}
-
-// SQLite blocks, so the writes leave the core's task, one at a time and in order. A write takes
-// milliseconds, so a full queue means a stalled disk, and the core then waits instead of losing
-// a write.
-// Each failed write goes back to the core with its error, and so does the first write that works
-// after one, and the outcome of each backup. The core's priority queue takes them, because one
-// comes for each write at most.
-pub fn spawn(
-    store: Store,
-    priority: Linked<Event>,
-) -> (mpsc::Sender<Traced<StoreJob>>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<Traced<StoreJob>>(64);
-    let worker = tokio::spawn(async move {
-        let mut failing = false;
-        while let Some(queued) = queue.recv().await {
-            let (job, span) = queued.start(Queue::Store);
-            let (store, job_span) = (store.clone(), span.clone());
-            let backup = matches!(job, StoreJob::BackUp { .. });
-            let written = tokio::task::spawn_blocking(move || {
-                job_span.in_scope(|| {
-                    let written = match job {
-                        StoreJob::Setting(change) => store.change_setting(&change),
-                        StoreJob::Forget(keys) => store.forget_settings(&keys),
-                        StoreJob::History(change) => store.record_change(&change),
-                        StoreJob::Save(part) => store.save(&part, SystemTime::now()),
-                        StoreJob::BackUp { day, keep } => {
-                            return store.back_up(&day, keep).map_err(|err| err.to_string());
-                        }
-                    };
-                    written.map_err(|err| err.to_string())
-                })
-            })
-            .await
-            .unwrap_or_else(|panicked| Err(panicked.to_string()));
-            let outcome = if backup {
-                Event::BackedUp(written)
-            } else if written.is_err() || failing {
-                failing = written.is_err();
-                Event::Written(written)
-            } else {
-                continue;
-            };
-            span.in_scope(|| {
-                let _ = priority.send(outcome);
-            });
-        }
-    });
-    (jobs, worker)
 }
 
 #[cfg(test)]

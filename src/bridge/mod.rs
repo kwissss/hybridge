@@ -8,6 +8,7 @@ mod art;
 mod audit_entries;
 mod auto_link;
 mod auto_rank_levels;
+mod auto_rank_moves;
 mod auto_rank_places;
 mod auto_rank_preview;
 mod auto_ranks;
@@ -120,6 +121,9 @@ mod posts;
 mod profile_links;
 mod purge;
 mod purge_page;
+mod rank_demotion_preview;
+mod rank_grace_notices;
+mod rank_graces;
 mod rank_holds;
 mod rank_limits;
 mod rank_picker;
@@ -280,6 +284,8 @@ pub use permissions::RolePermissions;
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
+use rank_graces::RankGraces;
+pub use rank_graces::{GivenRank, GracePeriod, PendingDemotion};
 use rank_limits::RankWaits;
 pub use rank_rule::RankRule;
 use rejections::Rejection;
@@ -380,6 +386,7 @@ pub struct Core {
     guild_data: GuildData,
     purge: purge::Purge,
     auto_ranks: AutoRanks,
+    rank_graces: RankGraces,
     bans: Bans,
     ban_cards: BanCards,
     joining: Joining,
@@ -437,6 +444,10 @@ impl Core {
             last_rank_run,
             skyblock_levels,
             rank_holds,
+            ranks_adopted,
+            given_ranks,
+            grace_periods,
+            pending_demotions,
             last_guild_data_read,
             invites,
             skyblock_version,
@@ -512,6 +523,12 @@ impl Core {
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
             auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds),
+            rank_graces: RankGraces::new(
+                ranks_adopted,
+                given_ranks,
+                grace_periods,
+                pending_demotions,
+            ),
             joining: Joining::default(),
             invites: Invites::new(invites),
             join_cards: JoinCards::default(),

@@ -9,6 +9,7 @@ use super::guild_ranks::Rank;
 use super::hypixel_answers::Asked;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
+use super::rank_demotion_preview::DemotionPreview;
 use super::rank_picker::{RANKS_OFFLINE, READING_RANKS};
 use super::rank_reach::RANK_UNKNOWN;
 use super::rank_rule::{RankRule, has_conditions};
@@ -48,6 +49,7 @@ const NO_RANKS: &str =
 const NO_HELD_RANKS: &str = "No member holds a rank to climb yet. Ranks that nobody holds show here with a Hypixel API key, or once a member holds one.";
 const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridge account's rank.";
 
+pub(super) const NOT_DONE: &str = "The preview isn't done yet. Confirm once it shows every member.";
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
 const PLACE_OFF: &str = "Write a place from 1 to 5,000, such as 1000, or off.";
 // The public leaderboard of ninjune.dev has this many places.
@@ -114,6 +116,8 @@ pub(super) struct AutoRanksView {
     preview: Option<Preview>,
     // Starts with the panel's first change. Until then, the page shows the rules in use.
     draft: Option<Draft>,
+    // Of the switch for demotions, before it turns on.
+    pub(super) demotions: Option<DemotionPreview>,
 }
 
 impl Core {
@@ -145,12 +149,17 @@ impl Core {
             .collect()
     }
 
-    // The rules of each panel that shows the preview.
+    // The rules of each panel that shows a preview, whose places it needs.
     pub(super) fn previewed(&self) -> Vec<Vec<RankRule>> {
-        (self.panels.views::<AutoRanksView>())
-            .filter(|view| view.preview.is_some())
-            .map(|view| self.view_rules(view).to_vec())
-            .collect()
+        let mut rules = Vec::new();
+        for view in self.panels.views::<AutoRanksView>() {
+            if view.demotions.is_some() {
+                rules.push(self.place_rules());
+            } else if view.preview.is_some() {
+                rules.push(self.view_rules(view).to_vec());
+            }
+        }
+        rules
     }
 
     fn view_rules<'a>(&'a self, view: &'a AutoRanksView) -> &'a [RankRule] {
@@ -173,6 +182,10 @@ impl Core {
         ]);
         parts.settings(self.setting_fields(panel, Area::AutoRanks));
         parts.push(Block::Divider { big: false });
+        if let Some(blocks) = self.demotion_preview_blocks(panel) {
+            parts.extend(blocks);
+            return parts;
+        }
         match self.rank_preview(panel) {
             Some(preview) => {
                 let judgement = self.judge(self.draft(panel), preview.at);
@@ -281,6 +294,9 @@ impl Core {
         press: &Press,
         now: Instant,
     ) -> Answer {
+        if let Some(answer) = self.demotion_preview_control(panel, action, press, now) {
+            return answer;
+        }
         let turned = self.rank_preview(panel).and_then(|preview| {
             let judgement = self.judge(self.draft(panel), preview.at);
             Paging::of_rows(preview_rows(&judgement), preview.page).turned(action)
@@ -380,9 +396,9 @@ impl Core {
                 "The rules changed since you opened this page. Open it again.".into(),
             ),
             "confirm" if let Some(refusal) = self.ladder_refusal(panel) => refusal,
-            "confirm" if !self.judge(self.draft(panel), now).complete() => Answer::Refusal(
-                "The preview isn't done yet. Confirm once it shows every member.".into(),
-            ),
+            "confirm" if !self.judge(self.draft(panel), now).complete() => {
+                Answer::Refusal(NOT_DONE.into())
+            }
             "confirm" => {
                 let draft = self.draft(panel).to_vec();
                 self.drop_rank_preview(panel);

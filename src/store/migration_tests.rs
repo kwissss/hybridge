@@ -5,8 +5,8 @@ use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::STEVE;
 use crate::bridge::{
-    Ban, BanCard, Dice, DiceCount, InactivityGrace, InactivityNotice, MessageRef, RankRule,
-    SkyBlockLevel,
+    Ban, BanCard, Dice, DiceCount, GracePeriod, InactivityGrace, InactivityNotice, MessageRef,
+    RankRule, SkyBlockLevel,
 };
 
 // A database as a release with the first entries of MIGRATIONS left it.
@@ -354,6 +354,48 @@ fn a_failed_copy_stops_the_start_before_the_migration() {
     let connection = Connection::open(folder.database()).unwrap();
     assert_eq!(version_of(&connection), 1);
     assert_eq!(token_of(&connection), "kept");
+}
+
+// Version 8 is the one of release 0.1.8.
+#[test]
+fn a_database_of_version_8_keeps_its_rank_rules_and_has_no_grace_periods() {
+    let folder = Folder::new("migrate-rank-graces");
+    let connection = database_at(&folder, 8);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO rank_rules (rank, global_place, place) VALUES ('Elite', 5000, 0);
+             INSERT INTO rank_holds (uuid) VALUES ('{}');",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    let elite = RankRule {
+        rank: "Elite".into(),
+        global_place: Some(5_000),
+        ..RankRule::default()
+    };
+    assert_eq!(state.rank_rules, [elite]);
+    assert_eq!(state.rank_holds, [STEVE]);
+    assert!(!state.ranks_adopted);
+    assert_eq!(state.grace_periods, []);
+    let grace = GracePeriod {
+        uuid: STEVE,
+        rank: "Elite".into(),
+        place: 5_000,
+        until: UNIX_EPOCH + Duration::from_secs(1_700_604_800),
+        met: None,
+    };
+    let changes = RowChanges {
+        written: vec![grace.clone()],
+        removed: vec![],
+    };
+    save(&store, Part::GracePeriods(changes));
+    assert_eq!(kept(&store).grace_periods, [grace]);
+    assert_eq!(backups(&folder), ["hybridge.db.v8.bak"]);
 }
 
 // Both entries are pending. The first one runs, and the second one fails over a table that it

@@ -79,7 +79,7 @@ fn sorted(mut players: Vec<PlayerUuid>) -> Vec<PlayerUuid> {
     players
 }
 
-fn promotions(actions: &[Action]) -> Vec<&str> {
+pub(super) fn promotions(actions: &[Action]) -> Vec<&str> {
     (actions.iter())
         .filter_map(|action| match action {
             Action::SendInGame(line) => line.strip_prefix("g setrank "),

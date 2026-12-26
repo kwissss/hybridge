@@ -357,6 +357,10 @@ impl Runner {
         (self.entries.iter()).filter_map(|entry| Some((entry.queued, entry.sent?)))
     }
 
+    pub(super) fn waits_to_go_out(&self, queued: LineId) -> bool {
+        (self.entries.iter()).any(|entry| entry.queued == queued && entry.sent.is_none())
+    }
+
     // The oldest command in flight that sends a message, and whose answer can still come, with
     // its words for the refusal of a repeat.
     pub(super) fn take_repeated(
