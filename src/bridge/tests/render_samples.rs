@@ -1,5 +1,6 @@
 // Cards and panel pages as the core makes them, for the render tests of the Discord adapter in
 // src/discord/render_tests.rs.
+use super::auto_links::{directory_knows, uuid_for};
 use super::link_members::{each_source, page_core, press};
 use super::logout::admin_slash;
 use super::marks::list_marks;
@@ -97,6 +98,43 @@ pub(crate) fn long_member_list() -> Card {
     let (names, list) = full_guild(|index| format!("{}{index:04}", "_".repeat(12)));
     let (mut core, later) = full_guild_core(&names, list);
     match core.handle(slash("list", 9, "t1"), later).remove(0) {
+        Action::Respond {
+            response: Response::Card(card),
+            ..
+        } => card,
+        other => panic!("{other:?}"),
+    }
+}
+
+// The result of a competition that everyone in a full guild signed up for, with names of 16
+// characters.
+pub(crate) fn full_competition_result() -> Card {
+    let names: Vec<String> = (1..=125).map(|n| format!("TestPlayerNo{n:04}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let first = wall(0) - Duration::from_secs(3 * 86_400);
+    let result = Competition {
+        id: 1,
+        name: "Winter Rush".into(),
+        first,
+        last: first + Duration::from_secs(86_400),
+        first_set: first,
+        stage: Stage::Ended,
+        sign_ups: names.iter().map(|name| uuid_for(name)).collect(),
+        card: None,
+        post_due: false,
+        line_due: None,
+        standings: (names.iter().map(|name| (uuid_for(name), 1_234.56))).collect(),
+        unread: 0,
+    };
+    let (mut core, now) = settled_core_with((
+        super::coleweight_rounds::leaderboards_on(),
+        Kept {
+            competitions: vec![result],
+            player_names: directory_knows(&names),
+            ..Kept::default()
+        },
+    ));
+    match core.handle(slash("competition", 9, "t1"), now).remove(0) {
         Action::Respond {
             response: Response::Card(card),
             ..

@@ -10,6 +10,8 @@ use crate::heads::Head;
 // Discord's limits for a message with layout components, from its component reference.
 const COMPONENTS: usize = 40;
 const TEXT: usize = 4000;
+// twilight refuses a post with a longer text component.
+const TEXT_IN_A_COMPONENT: usize = 2000;
 const CUSTOM_ID: usize = 100;
 const BUTTON_LABEL: usize = 80;
 const BUTTONS_IN_A_ROW: usize = 5;
@@ -59,6 +61,20 @@ fn text_length(components: &[Component]) -> usize {
             _ => 0,
         })
         .sum()
+}
+
+fn check_texts(components: &[Component]) {
+    for component in components {
+        match component {
+            Component::Container(container) => check_texts(&container.components),
+            Component::Section(section) => check_texts(&section.components),
+            Component::TextDisplay(text) => {
+                let length = text.content.chars().count();
+                assert!((1..=TEXT_IN_A_COMPONENT).contains(&length), "{length}");
+            }
+            _ => {}
+        }
+    }
 }
 
 fn check_custom_id(id: &str) {
@@ -119,6 +135,7 @@ fn check_limits(components: &[Component]) {
         "{}",
         text_length(components)
     );
+    check_texts(components);
     check_controls(components);
 }
 
@@ -185,6 +202,37 @@ fn a_confirmation_shows_its_question_and_buttons() {
 #[test]
 fn a_list_near_the_text_limit_stays_within_it() {
     check_card("long_member_list", &render_samples::long_member_list());
+}
+
+// The rows of a long result go out in several texts, and no row is cut or lost.
+#[test]
+fn the_result_of_a_full_guild_keeps_each_row_whole() {
+    let card = render_samples::full_competition_result();
+    let drawn = drawn(&card);
+    check_limits(&drawn);
+    let [Component::Container(container)] = &drawn[..] else {
+        panic!("{drawn:?}");
+    };
+    let texts = container.components.iter().filter_map(|part| match part {
+        Component::TextDisplay(text) => Some(text.content.as_str()),
+        _ => None,
+    });
+    let shown = texts.collect::<Vec<_>>().join("\n");
+    assert_eq!(shown, card.sections.join("\n"));
+}
+
+// A cut would leave each half with one fence of the block.
+#[test]
+fn a_long_code_block_stays_whole() {
+    let block = format!("```\n{}```", "TestPlayer_0001 ●\n".repeat(200));
+    let card = Card::new(0, None, vec![block.clone()], Vec::new());
+    let [Component::Container(container)] = &drawn(&card)[..] else {
+        panic!("one container");
+    };
+    let [Component::TextDisplay(text)] = &container.components[..] else {
+        panic!("{:?}", container.components);
+    };
+    assert_eq!(text.content, block);
 }
 
 #[test]
