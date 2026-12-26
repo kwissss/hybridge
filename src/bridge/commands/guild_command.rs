@@ -206,6 +206,8 @@ pub(super) const fn officer(
         aliases: &[],
         title,
         description,
+        category: None,
+        game_help: None,
         level: Level::Officer,
         cooldown: Duration::ZERO,
         arguments,

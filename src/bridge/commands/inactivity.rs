@@ -1,6 +1,9 @@
 use std::time::{Duration, Instant};
 
-use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run, failure_card};
+use super::{
+    Argument, Category, Definition, GameHelp, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
+    failure_card,
+};
 use crate::bridge::cards::GREEN;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::inactivity::{LONGEST_REASON, NoticeChange};
@@ -11,6 +14,8 @@ pub const INACTIVITY: Definition = Definition {
     aliases: &[],
     title: "Inactivity notice",
     description: "Tell the officers you're away",
+    category: Some(Category::Guild),
+    game_help: None,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[
@@ -45,6 +50,11 @@ pub const BACK: Definition = Definition {
     aliases: &[],
     title: "Back",
     description: "End your inactivity notice, or as an officer a player's",
+    category: Some(Category::Guild),
+    game_help: Some(GameHelp {
+        arguments: "",
+        description: "End your inactivity notice",
+    }),
     level: Level::Everyone,
     cooldown: Duration::ZERO,
     arguments: &[OPTIONAL_PLAYER],

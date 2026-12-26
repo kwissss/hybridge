@@ -1,7 +1,7 @@
 use std::time::Instant;
 
 use super::list::NOT_READ;
-use super::{CORRECTION_COOLDOWN, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
+use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::{decimals, thousands};
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::cards::GREEN;
@@ -19,6 +19,8 @@ pub const NEXT_RANK: Definition = Definition {
     aliases: &[],
     title: "Next rank",
     description: "Show what a guild member needs for the next rank",
+    category: Some(Category::Guild),
+    game_help: None,
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[OPTIONAL_PLAYER],

@@ -11,12 +11,14 @@ use super::{Action, Caller, CommandAnswer, CooldownOwner, Core, Requester};
 // An item, a mob, or a guild can have a name of several words.
 const ANY: usize = usize::MAX;
 
+type Command = (&'static str, Option<usize>, usize, &'static [&'static str]);
+
 // The SkyBlock commands of https://soopy.dev/commands/list, each with the place of the player in its
 // arguments, with their number, and with its aliases. The number leaves out `current`, which picks
 // the current profile, and a type that only changes Soopy's raw output. Its other commands
 // stay out: the bridge account would repeat any text from the web in guild chat, and Hypixel could
 // mute it. The list gives `catacomb` to `sblvl` too.
-const COMMANDS: [(&str, Option<usize>, usize, &[&str]); 50] = [
+const COMMANDS: [Command; 50] = [
     ("nw", Some(0), 1, &["networth"]),
     ("skills", Some(0), 1, &[]),
     ("skilllevel", Some(1), 2, &["sl"]),
@@ -96,11 +98,7 @@ impl Core {
         }
         let mut words = line.split(char::is_whitespace);
         let typed = without_signs(words.next()?);
-        let (name, place, most, _) = COMMANDS.iter().find(|(name, .., aliases)| {
-            std::iter::once(name)
-                .chain(*aliases)
-                .any(|known| known.eq_ignore_ascii_case(typed))
-        })?;
+        let (name, place, most, _) = find(typed)?;
         // Players put any characters after a command that they send again, and some stop Soopy's
         // answer.
         let mut taken = 0;
@@ -218,6 +216,18 @@ impl Core {
     }
 }
 
+fn find(typed: &str) -> Option<&'static Command> {
+    COMMANDS.iter().find(|(name, .., aliases)| {
+        std::iter::once(name)
+            .chain(*aliases)
+            .any(|known| known.eq_ignore_ascii_case(typed))
+    })
+}
+
+pub(super) fn is_command(name: &str) -> bool {
+    find(name).is_some()
+}
+
 fn command_name(fetch: &Fetch) -> Option<&str> {
     match fetch {
         Fetch::Soopy { command, .. } => command.split(' ').next(),
@@ -248,7 +258,7 @@ fn soopy_text(fetched: &Fetched) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
 }
 
-// The section of the help card. The names stand without the prefix, so that the card stays below
+// The section of the help card, without its heading. The names stand without the prefix, so that the card stays below
 // Discord's limit. In a room of too few characters, the last commands lose their short names.
 pub(super) fn help_section(prefix: &str, room: usize) -> String {
     let section = |with_short_names: usize| {
@@ -259,7 +269,7 @@ pub(super) fn help_section(prefix: &str, room: usize) -> String {
             })
             .collect();
         format!(
-            "**From Soopy**\nType `{prefix}` before one, such as `{prefix}nw`.\n{}",
+            "Type `{prefix}` before one, such as `{prefix}nw`.\n{}",
             names.join(", ")
         )
     };

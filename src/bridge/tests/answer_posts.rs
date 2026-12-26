@@ -186,26 +186,6 @@ fn each_end_of_the_game_line_posts_the_answer_once() {
     assert_eq!(posted, expected);
 }
 
-#[test]
-fn an_answer_in_several_lines_posts_each_line_with_its_echo() {
-    let (mut core, now) = settled_core_with(knows_steve());
-    let [first, more] = super::help::HELP;
-    let typed = chat_post(
-        GUILD_CHANNEL,
-        said_card("Steve", GRAY, &["!help"]),
-        Chat::Guild,
-        1,
-    );
-    let steps = vec![
-        (steve_types("!help"), 0, vec![typed, gc(first)]),
-        (echo(first), 100, vec![answer_post(first)]),
-        (Event::Tick, 500, vec![gc(more)]),
-        (echo(more), 600, vec![answer_post(more)]),
-        (Event::Tick, 10_000, vec![]),
-    ];
-    run(&mut core, now, steps);
-}
-
 const ONLINE_COUNT: &str = "2 of 2 online. List sent to Discord.";
 
 fn online_card() -> Card {

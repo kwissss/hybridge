@@ -1,7 +1,8 @@
 use std::time::Instant;
 
 use super::{
-    Argument, CORRECTION_COOLDOWN, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
+    Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER,
+    Run,
 };
 use crate::bridge::Card;
 use crate::bridge::answer_style::{shortened, thousands};
@@ -16,6 +17,8 @@ pub const SKILLS: Definition = Definition {
     aliases: &["skill", "sa"],
     title: "Skills",
     description: "Show a player's skill average, or one skill",
+    category: Some(Category::SkyBlock),
+    game_help: None,
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[
@@ -38,6 +41,8 @@ pub const CATACOMBS: Definition = Definition {
     aliases: &["cata", "dungeons"],
     title: "Catacombs",
     description: "Show a player's Catacombs level, or one class level",
+    category: Some(Category::SkyBlock),
+    game_help: None,
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[
@@ -60,6 +65,8 @@ pub const SLAYER: Definition = Definition {
     aliases: &["slayers"],
     title: "Slayers",
     description: "Show a player's slayer levels, or one slayer",
+    category: Some(Category::SkyBlock),
+    game_help: None,
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[
@@ -261,9 +268,17 @@ fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 }
 
 pub(super) fn and_list(items: &[String]) -> String {
+    listed(items, "and")
+}
+
+pub(super) fn or_list(items: &[String]) -> String {
+    listed(items, "or")
+}
+
+fn listed(items: &[String], conjunction: &str) -> String {
     match items.split_last() {
         Some((last, [])) => last.clone(),
-        Some((last, others)) => format!("{} and {last}", others.join(", ")),
+        Some((last, others)) => format!("{} {conjunction} {last}", others.join(", ")),
         None => String::new(),
     }
 }

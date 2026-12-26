@@ -4,7 +4,8 @@ use serde_json::Value;
 
 use super::skyblock::{Answer, and_list, api_off, experience, profile_card};
 use super::{
-    Argument, CORRECTION_COOLDOWN, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
+    Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER,
+    Run,
 };
 use crate::bridge::answer_style::{duration, shortened, thousands};
 use crate::bridge::discord_text::OutsideText;
@@ -100,6 +101,8 @@ const fn lookup(
         aliases,
         title,
         description,
+        category: Some(Category::SkyBlock),
+        game_help: None,
         level: Level::Everyone,
         cooldown: CORRECTION_COOLDOWN,
         arguments: &[OPTIONAL_PLAYER],

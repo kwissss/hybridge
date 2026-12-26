@@ -1,13 +1,20 @@
 use std::time::{Duration, Instant};
 
-use super::{Argument, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER, PLAYER, Run};
+use super::{
+    Argument, Category, Definition, GameHelp, Invocation, Kind, Level, OPTIONAL_PLAYER, PLAYER, Run,
+};
 use crate::bridge::{Action, Caller, Core};
 
 pub const LINK: Definition = Definition {
     name: "link",
     aliases: &[],
     title: "Link",
-    description: "Link your Discord account to your Minecraft account",
+    description: "Link your Discord and Minecraft accounts",
+    category: Some(Category::Guild),
+    game_help: Some(GameHelp {
+        arguments: " <code>",
+        description: "Get the code with /link on Discord",
+    }),
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[OPTIONAL_PLAYER],
@@ -28,6 +35,11 @@ pub const UNLINK: Definition = Definition {
     aliases: &[],
     title: "Unlink",
     description: "Remove your link, or as an admin a player's link",
+    category: Some(Category::Guild),
+    game_help: Some(GameHelp {
+        arguments: "",
+        description: "Remove your link",
+    }),
     level: Level::Everyone,
     cooldown: Duration::ZERO,
     arguments: &[OPTIONAL_PLAYER],
@@ -47,6 +59,8 @@ pub const FORCELINK: Definition = Definition {
     aliases: &[],
     title: "Force link",
     description: "Link a Discord member to a Minecraft account, without proof",
+    category: None,
+    game_help: None,
     level: Level::Admin,
     cooldown: Duration::ZERO,
     arguments: &[

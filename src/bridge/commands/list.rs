@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{Definition, Invocation, Level, Run, failure_card};
+use super::{Category, Definition, Invocation, Level, Run, failure_card};
 use crate::bridge::answer_style::plural;
 use crate::bridge::cards::GREEN;
 use crate::bridge::components::grouped;
@@ -12,6 +12,8 @@ pub const LIST: Definition = Definition {
     aliases: &[],
     title: "Guild Members",
     description: "List every guild member by rank",
+    category: Some(Category::Guild),
+    game_help: None,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[],

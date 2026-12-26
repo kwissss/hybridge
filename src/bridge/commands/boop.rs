@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{Definition, Invocation, Level, PLAYER, Run, valid_player_name};
+use super::{Category, Definition, Invocation, Level, PLAYER, Run, valid_player_name};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::runner::{GuildCommand, Outcome, ReplyLine};
@@ -11,6 +11,8 @@ pub const BOOP: Definition = Definition {
     aliases: &["bp"],
     title: "Boop",
     description: "Make the bridge account boop a player",
+    category: Some(Category::Guild),
+    game_help: None,
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[PLAYER],

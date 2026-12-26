@@ -12,6 +12,8 @@ pub const BAN: Definition = Definition {
     aliases: &[],
     title: "Ban",
     description: "Ban a player from the guild",
+    category: None,
+    game_help: None,
     level: Level::Officer,
     cooldown: Duration::ZERO,
     arguments: &[
@@ -47,6 +49,8 @@ pub const UNBAN: Definition = Definition {
     aliases: &[],
     title: "Unban",
     description: "Lift a player's ban",
+    category: None,
+    game_help: None,
     level: Level::Officer,
     cooldown: Duration::ZERO,
     arguments: &[PLAYER],

@@ -473,10 +473,7 @@ fn help_lists_the_soopy_commands_apart_while_they_are_on() {
     let Some(Action::SendInGame(line)) = lines.last() else {
         panic!("no line");
     };
-    assert!(
-        line.ends_with(". Soopy commands start with -, such as -nw."),
-        "{line}"
-    );
+    assert!(line.ends_with(", !help fun or !help soopy."), "{line}");
 }
 
 fn answer_text() -> impl Strategy<Value = String> {
