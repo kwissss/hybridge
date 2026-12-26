@@ -294,6 +294,31 @@ fn while_coleweight_is_off_nobody_moves_to_a_rank_with_a_place_and_the_others_go
     assert!(text(panel_of(&overview)).contains(&format!("↳ {problem}")));
 }
 
+// The place rule no longer counts, and the run ends with what the other rules give.
+#[test]
+fn turning_coleweight_off_during_a_run_stops_its_reads() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, Some(200), None),
+        placed("Officer", 100),
+    ];
+    let (mut core, now, listed) = running(rules);
+    let [on_the_way] = &asked(&listed)[..] else {
+        panic!("{listed:?}");
+    };
+    core.handle(
+        member_press("open:commands", &[], &[ADMIN_ROLE], false, "t1"),
+        now,
+    );
+    let mut all = core.handle(panel_press("toggle:coleweight.enabled", &[], "b1"), now);
+    all.extend(core.handle(fetched(on_the_way.clone(), GOOD), now));
+    for second in 1..20 {
+        all.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
+    }
+    assert_eq!(asked(&all), []);
+    assert_eq!(promotions(&all)[0], "Alex Elite");
+}
+
 #[test]
 fn a_run_without_a_place_rule_reads_no_coleweight() {
     let rules = vec![

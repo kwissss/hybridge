@@ -204,13 +204,17 @@ impl Api {
             err.to_string()
         });
         let result = match result {
-            Ok(response) if fetch.source() == Source::Prices && response.status == 200 => {
+            Ok(response) if has_table(&fetch) && response.status == 200 => {
                 price_table(&fetch, response).await
             }
             result => result,
         };
         Fetched { fetch, result }
     }
+}
+
+fn has_table(fetch: &Fetch) -> bool {
+    fetch.source() == Source::Prices || *fetch == Fetch::ColeweightLeaderboard
 }
 
 // The parse of a big answer takes long enough to hold up a worker thread.
@@ -222,7 +226,7 @@ async fn price_table(fetch: &Fetch, mut response: ApiResponse) -> Result<ApiResp
     match table {
         Ok(body) => Ok(ApiResponse { body, ..response }),
         Err(err) => {
-            telemetry::warn_failed!(err, ?fetch, "an answer has no prices");
+            telemetry::warn_failed!(err, ?fetch, "an answer has no table");
             Err(err.into())
         }
     }

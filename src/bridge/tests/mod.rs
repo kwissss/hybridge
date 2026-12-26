@@ -31,6 +31,7 @@ mod chat_look_replies;
 mod chat_looks;
 mod coleweight;
 mod coleweight_joins;
+mod coleweight_next_ranks;
 mod coleweight_previews;
 mod coleweight_ranks;
 mod coleweight_waitlist;

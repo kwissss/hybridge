@@ -3,11 +3,13 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::cached::{Cached, State};
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::{Action, Core, PlayerUuid};
 
 // Any member can cause a read, so every answer, also a failed one, counts for this long.
 const COUNTS: Duration = Duration::from_secs(60);
+const LEADERBOARD_COUNTS: Duration = Duration::from_secs(600);
 
 // A player's coleweight as ninjune.dev gives it. Hybridge never works out a weight itself.
 #[derive(Debug, Clone, PartialEq)]
@@ -67,6 +69,8 @@ impl Reading {
 pub(super) struct ColeweightReads {
     // The last answer about each player, with its time.
     answers: HashMap<PlayerUuid, (Instant, Reading)>,
+    // The weight of each place on the leaderboard, from the first one on.
+    weights: Cached<Vec<f64>>,
 }
 
 pub(super) fn no_answer() -> String {
@@ -89,13 +93,32 @@ impl Core {
         self.fetch(Fetch::Coleweight(uuid), now)
     }
 
+    // Whether the leaderboard must be read first. While it can't be read, it stays unknown.
+    pub(super) fn needs_leaderboard(&self, now: Instant) -> bool {
+        self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing
+            && !self.fetches.coleweight_throttled(now)
+    }
+
+    // The coleweight that a player with this weight still needs for the place.
+    pub(super) fn missing_coleweight(&self, weight: f64, place: u32, now: Instant) -> Option<f64> {
+        let weights = &self.coleweight.weights;
+        if weights.state(LEADERBOARD_COUNTS, now) != State::Ready {
+            return None;
+        }
+        let index = usize::try_from(place).ok()?.checked_sub(1)?;
+        let missing = weights.value()?.get(index)? - weight;
+        (missing > 0.0).then_some(missing)
+    }
+
     pub(super) fn coleweight_fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
         let body = match &fetched.result {
             Ok(response) if response.status == 200 => Some(response.body.as_str()),
             _ => None,
         };
         let Fetch::Coleweight(uuid) = fetched.fetch else {
-            return vec![];
+            let weights = body.and_then(|body| serde_json::from_str(body).ok());
+            self.coleweight.weights.store(weights, now);
+            return self.next_rank_leaderboard(now);
         };
         let reading = body.map_or(Reading::Failed, Reading::of);
         let answers = &mut self.coleweight.answers;
@@ -115,6 +138,7 @@ impl Core {
         actions.extend(self.join_coleweight_found(uuid, reading, now));
         actions.extend(self.sign_up_place_found(uuid, reading, now));
         self.rank_place_found(uuid, reading, now);
+        actions.extend(self.next_rank_place(uuid, reading, now));
         actions
     }
 }

@@ -1,7 +1,8 @@
 // The item names and the price tables come in answers of up to 5 MB, so the core gets a small
 // table instead: the ID and the name of each item, the ID, both prices, and the trade of each
-// bazaar product, or the ID and the lowest BIN of each item. An answer without a table counts as
-// a failed read.
+// bazaar product, or the ID and the lowest BIN of each item. The coleweight leaderboard of 5,000
+// players comes down to the weight of each place. An answer without a table counts as a failed
+// read.
 use serde_json::{Value, json};
 
 use crate::bridge::{BazaarRow, Fetch, LowestBinRow, NameRow};
@@ -13,6 +14,7 @@ pub fn table(fetch: &Fetch, body: &str) -> Result<String, &'static str> {
         Fetch::ItemNames => item_names(&answer).map(|rows| json!(rows)),
         Fetch::Bazaar => bazaar(&answer).map(|rows| json!(rows)),
         Fetch::LowestBins => lowest_bins(&answer).map(|rows| json!(rows)),
+        Fetch::ColeweightLeaderboard => weights(&answer).map(|rows| json!(rows)),
         _ => None,
     };
     match rows {
@@ -54,4 +56,14 @@ fn lowest_bins(answer: &Value) -> Option<Vec<LowestBinRow>> {
     let prices = answer.as_object()?.iter();
     let rows = prices.filter_map(|(id, price)| Some((id.clone(), price.as_f64()?)));
     Some(rows.collect())
+}
+
+// The weight of each place, from the first one on. A missing row would move the places after it.
+fn weights(answer: &Value) -> Option<Vec<f64>> {
+    let rows = answer.as_array()?.iter().zip(1_u64..);
+    rows.map(|(row, place)| {
+        let weight = row["coleweight"].as_str()?.parse().ok()?;
+        (row["rank"] == place).then_some(weight)
+    })
+    .collect()
 }

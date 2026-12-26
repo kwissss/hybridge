@@ -75,12 +75,16 @@ pub(super) struct Prospects<'a> {
     pub(super) experience: Option<u64>,
     pub(super) days: Option<u64>,
     pub(super) level: Option<u64>,
-    place: Option<u32>,
+    pub(super) place: Option<u32>,
 }
 
 impl<'a> Prospects<'a> {
     pub(super) fn want_level(&self) -> bool {
         self.higher.iter().any(|(_, rule)| rule.level.is_some())
+    }
+
+    pub(super) fn want_place(&self) -> bool {
+        self.higher.iter().any(|(_, rule)| rule.place.is_some())
     }
 
     pub(super) fn next(&self) -> Option<&'a RankRule> {

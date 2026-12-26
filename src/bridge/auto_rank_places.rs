@@ -102,6 +102,21 @@ impl Core {
         }
     }
 
+    // A run counts a known place for a day, so without this it could miss the place that /nextrank
+    // showed since. The same place again changes nothing, also from a cached answer.
+    pub(super) fn rank_place_changed(&mut self, uuid: PlayerUuid, reading: &Reading, now: Instant) {
+        let place = match reading {
+            Reading::Good(Coleweight { place, .. }) => Some(*place),
+            Reading::Hidden => None,
+            Reading::Failed => return,
+        };
+        let wall = self.wall_time(now);
+        let places = &mut self.auto_ranks.places;
+        if !matches!(places.read(uuid, wall), PlaceRead::Known(known) if known == place) {
+            places.known.insert(uuid, (wall, place));
+        }
+    }
+
     // One alert until a run goes through without a failed read.
     pub(super) fn places_checked(&mut self, failed: usize) -> Option<Action> {
         let alerted = std::mem::replace(&mut self.auto_ranks.places.alerted, failed > 0);
