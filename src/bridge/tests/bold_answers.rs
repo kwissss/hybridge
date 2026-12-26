@@ -42,32 +42,31 @@ fn last_shown(core: &mut Core, actions: Vec<Action>, now: Instant) -> [Option<Ac
 
 #[test]
 fn the_bridge_channel_shows_the_name_and_the_numbers_of_cw_in_bold() {
-    let rows: [(fn() -> Event, &str, NonZeroU64); 4] = [
-        (|| alex_types("!cw"), "gc", GUILD_CHANNEL),
+    for (gains, plain, bold) in [
+        (vec![], PLAIN, BOLD),
         (
-            || line("Officer > [VIP] Alex [Officer]: !cw"),
-            "oc",
-            OFFICER_CHANNEL,
+            vec![(ALEX, 9, 0.0), (ALEX, 0, 12.5)],
+            "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%), +12.5 in 7 days.",
+            "**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**), **+12.5** in 7 \
+             days.",
         ),
-        (|| prefix_in(GUILD_CHANNEL), "gc", GUILD_CHANNEL),
-        (|| prefix_in(OFFICER_CHANNEL), "oc", OFFICER_CHANNEL),
-    ];
-    for (typed, chat, channel) in rows {
-        for (gains, plain, bold) in [
-            (vec![], PLAIN, BOLD),
+    ] {
+        for (typed, chat, channel) in [
+            (alex_types("!cw"), "gc", GUILD_CHANNEL),
             (
-                vec![(ALEX, 9, 0.0), (ALEX, 0, 12.5)],
-                "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%), +12.5 in 7 days.",
-                "**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**), **+12.5** \
-                 in 7 days.",
+                line("Officer > [VIP] Alex [Officer]: !cw"),
+                "oc",
+                OFFICER_CHANNEL,
             ),
+            (prefix_in(GUILD_CHANNEL), "gc", GUILD_CHANNEL),
+            (prefix_in(OFFICER_CHANNEL), "oc", OFFICER_CHANNEL),
         ] {
             let kept = Kept {
                 coleweight: gained(&gains),
                 ..members(vec![])
             };
             let (mut core, now, _) = logged_in((leaderboards_on(), kept));
-            let mut actions = core.handle(typed(), now);
+            let mut actions = core.handle(typed, now);
             actions.extend(core.handle(fetched(coleweight(ALEX), &on_profile("Apple")), now));
             assert_eq!(
                 last_shown(&mut core, actions, now),
