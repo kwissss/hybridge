@@ -461,6 +461,7 @@ impl Core {
     }
 
     pub(super) fn join_request_joined(&mut self, uuid: PlayerUuid) -> Vec<Action> {
+        self.drop_join_checks(uuid);
         self.end_join_requests(Shown::Joined, |_, card| card.uuid == Some(uuid))
     }
 

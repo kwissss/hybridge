@@ -415,3 +415,56 @@ fn an_admin_sets_the_minimum_place_on_the_joining_page() {
     let answer = fetched(coleweight(STEVE), &at_place(16_999));
     assert!(accepts(&core.handle(answer, now)));
 }
+
+// An officer accepted the player in the game before the card went out.
+#[test]
+fn a_player_who_joins_before_the_card_goes_out_gets_no_card_and_no_accept() {
+    let weight = || fetched(coleweight(STEVE), GOOD);
+    let level = || fetched(profiles(STEVE), &profile(STEVE, 20_000));
+    let place_100 = || fetched(coleweight(STEVE), &at_place(100));
+    let least_level = || settings().with_auto_accept(true).with_min_level(200);
+    for (label, settings, at, late) in [
+        ("the coleweight", officers_decide(), 2, weight()),
+        (
+            "the coleweight after the limit",
+            officers_decide(),
+            4,
+            weight(),
+        ),
+        ("the level", settings(), 2, level()),
+        ("the level after the limit", settings(), 4, level()),
+        ("the place of auto-accept", least_5000(), 2, place_100()),
+        ("the level of auto-accept", least_level(), 2, level()),
+    ] {
+        let (mut core, now) = connected_core_with(linked_steve(settings));
+        core.handle(account_login("TIDEWATERRRRRRRR"), now);
+        core.handle(line_of_request(), now);
+        core.handle(line(JOINED), now + seconds(1));
+        let mut after = core.handle(Event::Tick, now + seconds(at - 1));
+        after.extend(core.handle(late, now + seconds(at)));
+        for second in [5, 6, 306] {
+            after.extend(core.handle(Event::Tick, now + seconds(second)));
+        }
+        assert!(!accepts(&after), "{label}: {after:?}");
+        assert_eq!(posts(after), [], "{label}");
+    }
+}
+
+// The name of the player comes from Mojang after the join.
+#[test]
+fn a_player_who_joins_before_their_name_is_known_gets_no_card() {
+    let (settings, kept) = linked_steve(officers_decide());
+    let kept = Kept {
+        player_names: vec![],
+        ..kept
+    };
+    let (mut core, now) = connected_core_with((settings, kept));
+    core.handle(line_of_request(), now);
+    core.handle(line(JOINED), now + seconds(1));
+    let mojang = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
+    let mut after = core.handle(mojang, now + seconds(2));
+    after.extend(core.handle(Event::Tick, now + seconds(3)));
+    let requests = |action: &Action| format!("{action:?}").contains("wants to join the guild");
+    assert!(!after.iter().any(requests), "{after:?}");
+    assert_eq!(asked(&after), []);
+}

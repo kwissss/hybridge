@@ -286,6 +286,11 @@ impl Core {
         actions
     }
 
+    // The player is in the guild, so nobody decides about the request any more.
+    pub(super) fn drop_join_checks(&mut self, uuid: PlayerUuid) {
+        self.joining.checks.0.retain(|check| check.uuid != uuid);
+    }
+
     fn join_checks_of(&mut self, uuid: PlayerUuid) -> impl Iterator<Item = &mut Pending> {
         let pending = self.joining.checks.0.iter_mut();
         pending.filter(move |check| check.uuid == uuid)

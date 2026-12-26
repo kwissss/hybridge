@@ -128,6 +128,11 @@ impl Core {
                 return self.join_request_unnamed(&unknown.name, check, &text, now);
             }
         };
+        // Mojang can name the player after an officer let them in.
+        let joined = self.member_facts(uuid).joined;
+        if joined.is_some_and(|joined| joined >= self.wall_time(requested)) {
+            return vec![];
+        }
         if let Some(ban) = self.bans.of(uuid) {
             let check = JoinCheck {
                 uuid: Some(uuid),
