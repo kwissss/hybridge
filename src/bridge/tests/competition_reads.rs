@@ -205,3 +205,50 @@ fn a_bridge_that_was_down_for_the_whole_competition_only_gives_the_result() {
     assert_eq!(world.posts.len(), 1);
     assert_eq!(world.posts[0].buttons, []);
 }
+
+// The daily read of the 15th at 22:13 shows 100 coleweight, and Alex gains 30 before midnight.
+#[test]
+fn the_first_try_after_a_failed_round_at_midnight_is_the_read_at_the_start() {
+    // The second try comes too late for the read at the start.
+    for (name, minute, gained) in [("reads-try-1", 5, "1"), ("reads-try-2", 15, "31")] {
+        let mut world = signed_up(name, &["Alex"]);
+        world.go_to(november(15, 23, 0));
+        world.weigh(&[(ALEX, 130.0)]);
+        world.costs = "[]";
+        world.go_to(november(16, 0, minute));
+        world.costs = super::coleweight_rounds::COSTS;
+        world.go_to(november(16, 12, 0));
+        world.weigh(&[(ALEX, 131.0)]);
+        world.go_to(november(17, 0, 30));
+        let line = world.in_game("Alex", "!comp");
+        let expected = format!("is Alex with {gained}.");
+        assert!(line.contains(&expected), "{minute}: {line}");
+    }
+}
+
+// Spring Dig ends when Winter Rush starts, and the read of Alex at that midnight fails.
+#[test]
+fn a_gain_before_midnight_counts_in_only_one_of_two_competitions_in_a_row() {
+    let mut world = World::new("reads-back-to-back");
+    world.plan("Spring Dig", "2023-11-15", "2023-11-15");
+    world.plan("Winter Rush", "2023-11-16", "2023-11-16");
+    world.in_game("Alex", "!comp join");
+    world.go_to(november(15, 12, 0));
+    world.weigh(&[(ALEX, 150.0)]);
+    world.go_to(november(15, 23, 50));
+    world.shows.insert(ALEX, Shows::Nothing);
+    world.go_to(november(16, 0, 4));
+    world.weigh(&[(ALEX, 150.0)]);
+    world.go_to(november(16, 0, 30));
+    let winner = "Spring Dig is over. The winner is Alex with 50.";
+    assert!(world.lines.iter().any(|line| line == winner));
+    world.in_game("Alex", "!comp join");
+    let line = world.in_game("Alex", "!comp");
+    assert!(line.starts_with("Nobody who signed up"), "{line}");
+    world.weigh(&[(ALEX, 152.0)]);
+    world.go_to(november(17, 0, 5));
+    assert_eq!(
+        result(&world),
+        Some("Winter Rush is over. The winner is Alex with 2.")
+    );
+}

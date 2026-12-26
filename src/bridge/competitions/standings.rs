@@ -5,6 +5,7 @@ use crate::bridge::answer_style::{decimals, plural};
 use crate::bridge::auto_ranks::DAY;
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight_gains::Ranked;
+use crate::bridge::coleweight_rounds::TRY_AGAIN;
 use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Card, Core, PlayerUuid};
@@ -13,8 +14,9 @@ use super::cards::{OVER, closed, heading};
 use super::planning::days;
 use super::{Competition, HOUR, Stage};
 
-// A round that starts later after midnight counts as a gain from the read before it.
-const START_READ: Duration = Duration::from_secs(600);
+// A round that starts later after midnight counts as a gain from the read before it. The first try
+// after a failed round at midnight comes earlier than this, and the second one does not.
+const START_READ: Duration = TRY_AGAIN.saturating_mul(2);
 const FIRST_IN_GAME: usize = 3;
 // Discord takes 4000 characters of text in a message. The rest holds the other sections.
 const ROWS_LENGTH: usize = 3_600;
