@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.9](https://github.com/kwissss/hybridge/compare/0.1.8...0.1.9) (2026-12-26)
+
+
+### Features
+
+* **auto-ranks:** demote members who lose their coleweight place, after a week of grace ([9c10673](https://github.com/kwissss/hybridge/commit/9c10673c0cf771fa3e8c3cbb1c1c2265649d57ae))
+* **coleweight:** bold parts of the answer in the bridge channel ([2d42625](https://github.com/kwissss/hybridge/commit/2d42625849b1bd16cbaa60561c2632f0633b6f78))
+* **coleweight:** leave a percentage below 1% out of the answer ([2d42625](https://github.com/kwissss/hybridge/commit/2d42625849b1bd16cbaa60561c2632f0633b6f78))
+* **coleweight:** show guild leaderboards of coleweight by week and month ([9c10673](https://github.com/kwissss/hybridge/commit/9c10673c0cf771fa3e8c3cbb1c1c2265649d57ae))
+* **commands:** short help with categories, and help for one command ([#393](https://github.com/kwissss/hybridge/issues/393)) ([e6034a2](https://github.com/kwissss/hybridge/commit/e6034a2ef90d00e969d4e328680cf1ba3ced0a31))
+* **competitions:** run guild competitions for the most coleweight ([9c10673](https://github.com/kwissss/hybridge/commit/9c10673c0cf771fa3e8c3cbb1c1c2265649d57ae))
+
+
+### Bug Fixes
+
+* **coleweight:** name the profile in the answer, which is shorter in the game ([d51a7bf](https://github.com/kwissss/hybridge/commit/d51a7bfcb214977124dd2ce37269cec213e0ae9d))
+* **coleweight:** name the profile on the card of a join request ([d51a7bf](https://github.com/kwissss/hybridge/commit/d51a7bfcb214977124dd2ce37269cec213e0ae9d))
+* **discord:** let no request wait for a body that never ends ([#403](https://github.com/kwissss/hybridge/issues/403)) ([099df67](https://github.com/kwissss/hybridge/commit/099df676fa906db7c4a08b306d1e1ad3031a49fa))
+* **discord:** set slash commands only when they changed, and let no post wait for them ([#402](https://github.com/kwissss/hybridge/issues/402)) ([9aaee96](https://github.com/kwissss/hybridge/commit/9aaee96e080db5433d2134c45c4b9683850110e7))
+* **discord:** try a post only once more after an error page that breaks off ([#415](https://github.com/kwissss/hybridge/issues/415)) ([5550929](https://github.com/kwissss/hybridge/commit/55509292d8749b63d84cefad3bba57d29c8fd392))
+* **nextrank:** show no wrong amount of missing coleweight for a player with several profiles ([d51a7bf](https://github.com/kwissss/hybridge/commit/d51a7bfcb214977124dd2ce37269cec213e0ae9d))
+* **online:** show a long list of online members on Discord ([9c10673](https://github.com/kwissss/hybridge/commit/9c10673c0cf771fa3e8c3cbb1c1c2265649d57ae))
+
 ## [0.1.8](https://github.com/kwissss/hybridge/compare/0.1.7...0.1.8) (2026-12-26)
 
 
