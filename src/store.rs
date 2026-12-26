@@ -19,6 +19,7 @@ mod bans;
 mod been_in_guild;
 mod bridge_server;
 mod coleweight;
+mod competitions;
 mod departures;
 mod dice_stats;
 mod downtimes;
@@ -239,6 +240,32 @@ const MIGRATIONS: &[&str] = &["
         needed INTEGER NOT NULL,
         global_place INTEGER
     ) STRICT;
+", "
+    ALTER TABLE gains ADD COLUMN since INTEGER;
+    CREATE TABLE competitions (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        measure TEXT NOT NULL,
+        first INTEGER NOT NULL,
+        last INTEGER NOT NULL,
+        stage TEXT NOT NULL,
+        channel INTEGER,
+        message INTEGER,
+        post_due INTEGER NOT NULL,
+        line_due INTEGER NOT NULL,
+        unread INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE competition_sign_ups (
+        competition INTEGER NOT NULL,
+        uuid TEXT NOT NULL,
+        PRIMARY KEY (competition, uuid)
+    ) STRICT;
+    CREATE TABLE competition_standings (
+        competition INTEGER NOT NULL,
+        uuid TEXT NOT NULL,
+        gain REAL NOT NULL,
+        PRIMARY KEY (competition, uuid)
+    ) STRICT;
 "];
 
 #[derive(Clone)]
@@ -331,6 +358,7 @@ impl Store {
             head_art: self.head_art()?,
             dice_stats: self.dice_stats()?,
             coleweight: self.coleweight()?,
+            competitions: self.competitions()?,
             history: self.history(5)?,
         })
     }
@@ -378,6 +406,7 @@ impl Store {
             Part::HeadArt(heads) => self.save_head_art(heads),
             Part::DiceStats(changes) => self.save_dice_stats(changes),
             Part::Coleweight(change) => self.save_coleweight(change, now),
+            Part::Competitions(change) => self.save_competitions(change),
         }
     }
 
@@ -484,6 +513,8 @@ fn time(seconds: i64) -> SystemTime {
 mod backup_tests;
 #[cfg(test)]
 mod coleweight_tests;
+#[cfg(test)]
+mod competition_tests;
 #[cfg(test)]
 mod database_tests;
 #[cfg(test)]

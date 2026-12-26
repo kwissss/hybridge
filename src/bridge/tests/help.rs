@@ -9,7 +9,7 @@ pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online or !link
 
 // Each command that works in the game, with the first and the last floor of each kind.
 const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse coleweight coleweighttop online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse coleweight coleweighttop competition online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -313,6 +313,7 @@ fn the_help_card_keeps_the_arguments_with_every_switch_on() {
         "`/dicestats [player]` · ",
         "`/floor <floor> [player]` (",
         "`/coleweighttop [period]` · ",
+        "`/competition [action]` (",
         "\nnw",
         " more, which `/help soopy` lists.",
     ] {

@@ -120,7 +120,7 @@ settings! {
         "coleweight.leaderboards", "coleweight leaderboards", Commands, None,
         on_button(
             "Coleweight leaderboards",
-            "cw top, cw week, and cw month. ninjune.dev gets every member's UUID each day and lists them.",
+            "cw top, cw week, cw month, and competitions. ninjune.dev gets every member's UUID each day and lists them.",
         );
     SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
         "soopy.enabled", "Soopy commands", Commands, None,

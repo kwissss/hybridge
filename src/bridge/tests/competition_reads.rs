@@ -1,0 +1,162 @@
+use super::competition_standings::signed_up;
+use super::competition_world::{Shows, World, november};
+use super::*;
+
+const NOTE: &str = "Hybridge couldn't read 1 member at the end, so their last good read counts.";
+
+fn result(world: &World) -> Option<&str> {
+    let mut lines = world.lines.iter().map(String::as_str);
+    lines.find(|line| line.starts_with("Winter Rush is over."))
+}
+
+#[test]
+fn a_member_without_a_read_at_the_start_starts_from_the_last_good_one_in_the_day_before() {
+    for (name, shows) in [
+        ("reads-start-failed", Shows::Nothing),
+        ("reads-start-hidden", Shows::Hidden),
+    ] {
+        let mut world = signed_up(name, &["Bob"]);
+        // The daily read at 22:13 shows 100 coleweight.
+        world.go_to(november(15, 23, 0));
+        world.shows.insert(BOB, shows);
+        world.go_to(november(16, 12, 0));
+        world.weigh(&[(BOB, 104.0)]);
+        world.go_to(november(17, 0, 5));
+        let line = world.in_game("Bob", "!comp");
+        assert!(line.contains("is Bob with 4."), "{line}");
+    }
+}
+
+#[test]
+fn a_member_without_a_read_in_the_day_before_the_start_starts_from_the_first_one_after_it() {
+    let mut world = signed_up("reads-start-late", &["Bob"]);
+    // The last good read is the one of the 14th.
+    world.shows.insert(BOB, Shows::Nothing);
+    world.go_to(november(16, 12, 0));
+    world.weigh(&[(BOB, 104.0)]);
+    world.go_to(november(17, 12, 0));
+    let line = world.in_game("Bob", "!comp");
+    assert!(line.starts_with("Nobody who signed up"), "{line}");
+    world.weigh(&[(BOB, 106.0)]);
+    world.go_to(november(18, 0, 5));
+    let line = world.in_game("Bob", "!comp");
+    assert!(line.contains("is Bob with 2."), "{line}");
+}
+
+#[test]
+fn a_failed_read_at_the_end_is_tried_again_and_the_result_waits_for_it() {
+    let mut world = signed_up("reads-end-again", &["Alex", "Bob"]);
+    world.go_to(november(18, 23, 59));
+    world.weigh(&[(ALEX, 101.0)]);
+    world.shows.insert(BOB, Shows::Nothing);
+    // Nobody waits for a member who did not sign up.
+    world.shows.insert(CARL, Shows::Nothing);
+    world.go_to(november(19, 0, 5));
+    assert_eq!(result(&world), None);
+    let waits = "Winter Rush is over. The result comes within an hour.";
+    assert_eq!(world.in_game("Bob", "!comp"), waits);
+    assert_eq!(
+        world.on_discord(""),
+        "## 🏆 Winter Rush\nIt is over. The result comes within an hour."
+    );
+    world.forget();
+    world.go_to(november(19, 0, 9));
+    assert_eq!(world.read, []);
+    world.go_to(november(19, 0, 15));
+    assert_eq!(world.read, [BOB]);
+    world.weigh(&[(BOB, 102.0)]);
+    world.go_to(november(19, 0, 25));
+    assert_eq!(world.read, [BOB, BOB]);
+    assert_eq!(
+        result(&world),
+        Some("Winter Rush is over. The first 2 are Bob with 2 and Alex with 1.")
+    );
+}
+
+#[test]
+fn after_an_hour_without_a_good_read_the_last_one_counts_and_the_result_says_so() {
+    for (name, shows) in [
+        ("reads-end-failed", Shows::Nothing),
+        ("reads-end-hidden", Shows::Hidden),
+    ] {
+        let mut world = signed_up(name, &["Alex", "Bob"]);
+        world.go_to(november(16, 0, 5));
+        world.weigh(&[(ALEX, 101.0), (BOB, 103.0)]);
+        world.go_to(november(18, 12, 0));
+        world.shows.insert(BOB, shows);
+        world.go_to(november(19, 0, 59));
+        assert_eq!(result(&world), None);
+        world.go_to(november(19, 1, 0));
+        let line = "Winter Rush is over. The first 2 are Bob with 3 and Alex with 1. ";
+        assert_eq!(result(&world), Some(&*format!("{line}{NOTE}")));
+        let card = world.posts.last().unwrap();
+        assert_eq!(
+            card.sections.last().unwrap(),
+            &format!("-# 2023-11-16 to 2023-11-18. Together they gained 4.\n-# {NOTE}")
+        );
+    }
+}
+
+#[test]
+fn a_bridge_that_comes_back_late_uses_the_reads_from_before_the_end() {
+    let mut world = signed_up("reads-down", &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 101.0)]);
+    world.go_to(november(18, 12, 0));
+    world.weigh(&[(ALEX, 150.0), (BOB, 150.0)]);
+    world.forget();
+    world.down_until(november(19, 1, 1));
+    world.go_to(november(19, 2, 0));
+    assert_eq!(
+        result(&world),
+        Some(
+            "Winter Rush is over. The winner is Alex with 1. Hybridge couldn't read 2 members at \
+             the end, so their last good reads count."
+        )
+    );
+    // The daily read comes after the result.
+    assert_eq!(world.read.len(), 4);
+}
+
+#[test]
+fn a_bridge_that_comes_back_within_the_hour_reads_the_members() {
+    let mut world = signed_up("reads-down-short", &["Alex", "Bob"]);
+    world.go_to(november(18, 12, 0));
+    world.weigh(&[(ALEX, 150.0), (BOB, 151.0)]);
+    world.down_until(november(19, 0, 50));
+    world.go_to(november(19, 2, 0));
+    assert_eq!(
+        result(&world),
+        Some("Winter Rush is over. The first 2 are Bob with 51 and Alex with 50.")
+    );
+}
+
+#[test]
+fn a_new_cost_table_after_the_end_gives_everyone_a_new_starting_value() {
+    let mut world = signed_up("reads-end-costs", &["Alex", "Bob"]);
+    world.go_to(november(18, 23, 59));
+    world.weigh(&[(ALEX, 101.0)]);
+    world.shows.insert(BOB, Shows::Nothing);
+    world.go_to(november(19, 0, 5));
+    world.costs = super::coleweight_gains::OTHER_COSTS;
+    world.weigh(&[(ALEX, 700.0), (BOB, 800.0)]);
+    world.forget();
+    world.go_to(november(19, 0, 15));
+    world.read.sort();
+    assert_eq!(world.read, [STEVE, ALEX, BOB, CARL]);
+    assert_eq!(
+        result(&world),
+        Some("Winter Rush is over. The winner is Alex with 1.")
+    );
+}
+
+#[test]
+fn a_bridge_that_was_down_for_the_whole_competition_only_gives_the_result() {
+    let mut world = signed_up("reads-down-whole", &["Alex"]);
+    world.down_until(november(20, 0, 0));
+    world.wait(60);
+    assert_eq!(world.lines.len(), 1);
+    assert!(result(&world).is_some());
+    assert_eq!(world.posts.len(), 1);
+    assert_eq!(world.posts[0].buttons, []);
+}

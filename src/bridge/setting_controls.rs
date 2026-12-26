@@ -43,6 +43,7 @@ impl Core {
         let ids: Vec<NonZeroU64> = values.iter().filter_map(|id| id.parse().ok()).collect();
         Ok(match (control, self.settings.get(key)) {
             (Control::Toggle(_), SettingValue::Flag(on)) => SettingValue::Flag(!on),
+            (Control::ConfirmOff(_), SettingValue::Flag(_)) => SettingValue::Flag(false),
             (Control::Set(_), SettingValue::Channel(_)) => {
                 SettingValue::Channel(ids.first().copied())
             }

@@ -1,0 +1,306 @@
+use super::competition_world::{Shows, World, november};
+use super::*;
+
+const NONE: &str = "There is no competition yet. An admin can plan one with /config.";
+
+// Winter Rush runs from the 16th to the 18th, and the members signed up on the 15th.
+pub(super) fn signed_up(name: &str, players: &[&str]) -> World {
+    let mut world = World::new(name);
+    assert_eq!(world.plan("Winter Rush", "2023-11-16", "2023-11-18"), None);
+    for player in players {
+        world.in_game(player, "!comp join");
+    }
+    world.go_to(november(15, 12, 0));
+    world.forget();
+    world
+}
+
+fn results(world: &World) -> Vec<String> {
+    let cards = world.posts.iter().map(|card| card.sections.join("\n"));
+    cards.filter(|text| !text.contains("**Started**")).collect()
+}
+
+#[test]
+fn a_competition_goes_from_the_sign_ups_to_the_result() {
+    let mut world = signed_up("standings-whole", &["Alex", "Bob"]);
+    // The daily read of the 15th at 22:13 shows a gain from before the start.
+    world.weigh(&[(ALEX, 150.0)]);
+    world.go_to(november(16, 0, 10));
+    let line = world.in_game("Bob", "!comp");
+    assert_eq!(
+        line,
+        "Nobody who signed up for Winter Rush has gained coleweight yet. It ends in 2d 23h."
+    );
+    world.weigh(&[(ALEX, 152.0), (BOB, 105.5), (CARL, 1_300.0)]);
+    world.go_to(november(17, 0, 10));
+    // Carl is not signed up.
+    let line = world.in_game("Bob", "!comp");
+    assert_eq!(
+        line,
+        "The first in Winter Rush are Bob with 5.5 and Alex with 2. It ends in 1d 23h."
+    );
+    // A late sign-up has the gain from the start.
+    world.in_game("Carl", "!comp join");
+    let line = world.in_game("Bob", "!comp");
+    assert_eq!(
+        line,
+        "The first in Winter Rush are Carl with 1,200, Bob with 5.5 and Alex with 2. It ends in \
+         1d 23h."
+    );
+    let shown = world.on_discord("");
+    assert_eq!(
+        shown,
+        "## 🏆 Winter Rush\n**Ends** <t:1700352000:F>, <t:1700352000:R>\n\
+         🥇 Carl · 1,200\n🥈 Bob · 5.5\n🥉 Alex · 2\n\
+         -# The last daily read was <t:1700179200:R>."
+    );
+    world.go_to(november(18, 23, 59));
+    world.weigh(&[(ALEX, 170.25)]);
+    world.forget();
+    world.go_to(november(19, 0, 5));
+    // The members are read at the end, and the result comes with the last of them.
+    world.read.sort();
+    assert_eq!(world.read, [STEVE, ALEX, BOB, CARL]);
+    assert_eq!(
+        results(&world),
+        ["## 🏆 Winter Rush\n**Carl** won with 1,200 coleweight.\n\
+          🥇 Carl · 1,200\n🥈 Alex · 20.25\n🥉 Bob · 5.5\n\
+          -# 2023-11-16 to 2023-11-18. Together they gained 1,225.75."]
+    );
+    assert_eq!(
+        world.lines,
+        ["Winter Rush is over. The first 3 are Carl with 1,200, Alex with 20.25 and Bob with 5.5."]
+    );
+    let [(_, closed, false)] = &world.edits[..] else {
+        panic!("{:?}", world.edits);
+    };
+    assert_eq!(
+        closed.sections,
+        ["## 🏆 Winter Rush\nThis competition is over."]
+    );
+    // Later gains change nothing, and the last result stays for !comp.
+    world.weigh(&[(BOB, 9_000.0)]);
+    world.go_to(november(20, 12, 0));
+    world.forget();
+    assert_eq!(
+        world.in_game("Bob", "!comp"),
+        "Winter Rush is over. The first 3 are Carl with 1,200, Alex with 20.25 and Bob with 5.5."
+    );
+    assert_eq!(world.posts, []);
+}
+
+#[test]
+fn a_restart_between_the_start_and_the_end_changes_no_result() {
+    let mut world = signed_up("standings-restart", &["Alex", "Bob"]);
+    world.go_to(november(15, 23, 59));
+    world.forget();
+    world.go_to(november(16, 0, 0));
+    // The round of the start is on.
+    assert!(world.read.len() < 4);
+    world.start_again();
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 110.0)]);
+    world.go_to(november(17, 12, 0));
+    world.start_again();
+    world.weigh(&[(ALEX, 111.0), (BOB, 101.0)]);
+    world.go_to(november(19, 0, 0));
+    // And so is the one of the end.
+    world.start_again();
+    world.go_to(november(19, 0, 5));
+    assert!(
+        world
+            .lines
+            .iter()
+            .any(|i| i == "Winter Rush is over. The first 2 are Alex with 11 and Bob with 1.")
+    );
+}
+
+#[test]
+fn a_start_today_counts_from_the_last_midnight() {
+    let mut world = World::new("standings-today");
+    // The daily read of the 15th at 22:13 stands for the start of the 16th, because the bridge
+    // was away then.
+    world.go_to(november(15, 23, 0));
+    world.down_until(november(16, 13, 0));
+    world.weigh(&[(ALEX, 130.0)]);
+    world.go_to(november(16, 23, 0));
+    world.weigh(&[(ALEX, 131.0)]);
+    assert_eq!(world.plan("Winter Rush", "2023-11-16", "2023-11-17"), None);
+    let joined = world.in_game("Alex", "!comp join");
+    assert_eq!(joined, "Alex signed up for Winter Rush. It ends in 1d.");
+    assert_eq!(
+        world.in_game("Alex", "!comp"),
+        "The first in Winter Rush is Alex with 30. It ends in 1d."
+    );
+    world.go_to(november(18, 0, 5));
+    assert!(
+        world
+            .lines
+            .iter()
+            .any(|i| i == "Winter Rush is over. The winner is Alex with 31."),
+        "{:?}",
+        world.lines
+    );
+}
+
+#[test]
+fn a_member_who_leaves_is_off_the_standings_and_returns_with_the_gains_and_the_sign_up() {
+    let mut world = signed_up("standings-leave", &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 110.0), (BOB, 101.0)]);
+    world.go_to(november(17, 0, 5));
+    world.handle(line("[MVP+] Alex left the guild!"));
+    world.members.retain(|name| *name != "Alex");
+    let without = "The first in Winter Rush is Bob with 1. It ends in 1d 23h.";
+    assert_eq!(world.in_game("Bob", "!comp"), without);
+    world.weigh(&[(ALEX, 500.0)]);
+    world.go_to(november(17, 12, 0));
+    world.handle(line("[MVP+] Alex joined the guild!"));
+    world.members.push("Alex");
+    world.wait(5);
+    let back = "The first in Winter Rush are Alex with 10 and Bob with 1. It ends in 1d 11h.";
+    assert_eq!(world.in_game("Bob", "!comp"), back);
+    // What Alex gained outside the guild does not count.
+    world.go_to(november(18, 0, 5));
+    world.weigh(&[(ALEX, 503.0)]);
+    world.handle(line("[MVP+] Bob left the guild!"));
+    world.members.retain(|name| *name != "Bob");
+    world.go_to(november(19, 0, 5));
+    let result = "Winter Rush is over. The winner is Alex with 13.";
+    assert!(world.lines.iter().any(|i| i == result));
+}
+
+#[test]
+fn the_gains_of_a_member_who_left_stay_until_the_result() {
+    let mut world = World::new("standings-60-days");
+    world.plan("Winter Rush", "2023-11-14", "2024-01-20");
+    world.in_game("Alex", "!comp join");
+    world.weigh(&[(ALEX, 110.0)]);
+    world.go_to(november(15, 23, 0));
+    world.handle(line("[MVP+] Alex left the guild!"));
+    world.members.retain(|name| *name != "Alex");
+    world.go_to(november(15 + 50, 0, 0));
+    world.handle(line("[MVP+] Alex joined the guild!"));
+    world.members.push("Alex");
+    world.wait(5);
+    let line = world.in_game("Alex", "!comp");
+    assert_eq!(
+        line,
+        "The first in Winter Rush is Alex with 10. It ends in 16d 23h."
+    );
+}
+
+#[test]
+fn a_new_cost_table_keeps_the_gains_and_sets_new_starting_values() {
+    let mut world = signed_up("standings-costs", &["Alex"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 110.0)]);
+    world.go_to(november(17, 0, 5));
+    world.costs = super::coleweight_gains::OTHER_COSTS;
+    world.weigh(&[(ALEX, 700.0)]);
+    world.go_to(november(18, 0, 5));
+    let line = world.in_game("Alex", "!comp");
+    assert!(line.contains("is Alex with 10."), "{line}");
+    world.weigh(&[(ALEX, 702.5)]);
+    world.go_to(november(19, 0, 5));
+    let result = "Winter Rush is over. The winner is Alex with 12.5.";
+    assert!(world.lines.iter().any(|i| i == result));
+}
+
+#[test]
+fn without_a_gain_or_a_sign_up_the_result_says_so() {
+    for (name, players, text) in [
+        ("standings-empty", &[][..], "Nobody signed up."),
+        (
+            "standings-no-gain",
+            &["Alex"][..],
+            "Nobody who signed up gained coleweight.",
+        ),
+    ] {
+        let mut world = signed_up(name, players);
+        world.go_to(november(19, 0, 5));
+        let result = results(&world);
+        assert_eq!(result.len(), 1);
+        assert!(result[0].contains(text), "{result:?}");
+        assert!(
+            world
+                .lines
+                .contains(&format!("Winter Rush is over. {text}")),
+            "{:?}",
+            world.lines
+        );
+    }
+}
+
+#[test]
+fn comp_shows_the_next_competition_and_without_any_that_there_is_none() {
+    let mut world = World::new("standings-next");
+    assert_eq!(world.in_game("Bob", "!comp"), NONE);
+    assert_eq!(world.on_discord(""), format!("**Competition**\n{NONE}"));
+    world.plan("Winter Rush", "2023-11-16", "2023-11-18");
+    world.go_to(november(14, 23, 0));
+    assert_eq!(
+        world.in_game("Bob", "!comp"),
+        "Winter Rush starts in 1d. Nobody has signed up yet. Sign up with !comp join."
+    );
+    let shown = world.on_discord("");
+    assert_eq!(
+        shown,
+        "## 🏆 Winter Rush\nWho gains the most coleweight?\n\
+         **Starts** <t:1700092800:F>, <t:1700092800:R>\n**Ends** <t:1700352000:F>\n\
+         **Nobody has signed up yet.**\n-# You need a linked Minecraft account. Run /link first, \
+         or type `!comp join` in guild chat."
+    );
+}
+
+#[test]
+fn a_shared_place_shows_on_each_row_and_a_long_list_ends_in_a_count() {
+    let mut world = signed_up("standings-shared", &["Alex", "Bob", "Carl"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 105.0), (BOB, 105.0), (CARL, 101.0)]);
+    world.go_to(november(19, 0, 5));
+    let result = results(&world).pop().unwrap();
+    assert!(
+        result.contains(
+            "**Alex and Bob** won with 5 coleweight.\n🥇 Alex · 5\n🥇 Bob · 5\n🥉 Carl · 1\n"
+        ),
+        "{result}"
+    );
+    // The members of a full guild gain, and each name takes room.
+    let players: Vec<PlayerUuid> = (0..125)
+        .map(|index| player_uuid(&format!("{index:032x}")))
+        .collect();
+    let ended = Competition {
+        standings: (players.iter().map(|uuid| (*uuid, 1_234.56))).collect(),
+        ..world.stored().remove(0)
+    };
+    let (mut core, now) = settled_core_with((
+        super::coleweight_rounds::leaderboards_on(),
+        Kept {
+            competitions: vec![ended],
+            ..Kept::default()
+        },
+    ));
+    let slash = super::interaction_answers::slash_with(OTHER_CHANNEL, "competition", &[""]);
+    let actions = core.handle(slash, now);
+    let Some(Action::Respond {
+        response: Response::Card(card),
+        ..
+    }) = actions.first()
+    else {
+        panic!("{actions:?}");
+    };
+    let text = card.sections.concat();
+    assert!(text.chars().count() <= 4_000);
+    assert!(text.contains("more."), "{text}");
+}
+
+#[test]
+fn a_hidden_api_shows_no_gain() {
+    let mut world = signed_up("standings-hidden", &["Alex", "Bob"]);
+    world.shows.insert(BOB, Shows::Hidden);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 101.0)]);
+    world.go_to(november(17, 0, 5));
+    assert!(world.on_discord("").contains("🥇 Alex · 1\n#2 Bob · 0\n"));
+}

@@ -129,7 +129,7 @@ impl Core {
                 actions.extend(self.raw_lines_stopped());
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error, now));
-                actions.extend(self.answer_posts(now));
+                actions.extend(self.after_lines(now));
                 if self.connections.ready() {
                     actions.extend(self.notice(OFFLINE));
                 }

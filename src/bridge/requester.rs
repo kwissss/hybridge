@@ -1,4 +1,20 @@
-use super::{Action, Card, Chat, Core, Interaction, MessageRef, Response};
+use std::num::NonZeroU64;
+
+use super::directory::Player;
+use super::{Action, Card, Chat, Core, Interaction, MessageRef, PlayerUuid, Response};
+
+pub(super) enum Caller {
+    // After the player directory named the author of the chat line.
+    Game(Player),
+    Discord(NonZeroU64),
+}
+
+// Whose cooldown a command starts. A player's is kept by UUID, so a name change keeps it.
+#[derive(PartialEq, Eq, Hash)]
+pub(super) enum CooldownOwner {
+    Member(NonZeroU64),
+    Player(PlayerUuid),
+}
 
 // Who asked for a command, which decides where each form of its answer goes. A command gives its
 // answer here and never asks who asked.

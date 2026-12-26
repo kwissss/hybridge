@@ -1,4 +1,5 @@
 use super::auto_ranks_page::AutoRanksView;
+use super::competitions::page::CompetitionsView;
 use super::link_members_page::LinkMembersView;
 use super::members_page::MembersView;
 use super::motd_page::MotdView;
@@ -59,4 +60,5 @@ views! {
     Nicknames => NicknamesView,
     Purge => PurgeView,
     AutoRanks => AutoRanksView,
+    Competitions => CompetitionsView,
 }

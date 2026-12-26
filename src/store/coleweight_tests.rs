@@ -13,6 +13,7 @@ fn gain(uuid: PlayerUuid, seconds: u64, gain: f64) -> ColeweightGain {
     ColeweightGain {
         uuid,
         at: at(seconds),
+        since: Some(at(seconds + 1)),
         gain,
     }
 }

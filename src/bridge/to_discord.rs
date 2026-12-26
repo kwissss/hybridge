@@ -30,7 +30,7 @@ impl Core {
                 ..
             }) if self.bridge_account_named(&name) => {
                 let mut actions = self.send_queue.delivered(chat, &message, now);
-                actions.extend(self.answer_posts(now));
+                actions.extend(self.after_lines(now));
                 actions.extend(self.account_spoke(now));
                 actions
             }
@@ -40,7 +40,7 @@ impl Core {
                 let rejected =
                     (self.send_queue).rejected(rejection == Rejection::Repeat, error, now);
                 let mut actions = rejected.actions;
-                actions.extend(self.answer_posts(now));
+                actions.extend(self.after_lines(now));
                 actions.extend(self.account_rejected(rejection, &line, now));
                 actions
             }

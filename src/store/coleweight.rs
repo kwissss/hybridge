@@ -7,8 +7,8 @@ use crate::bridge::{
     CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, ProfileWeight,
 };
 
-// What a row of the gains counts. No other measure is stored yet.
-const MEASURE: &str = "coleweight";
+// What a row of the gains and a competition count. No other measure is stored yet.
+pub(super) const MEASURE: &str = "coleweight";
 
 impl Store {
     pub(super) fn coleweight(&self) -> Result<ColeweightHistory, ReadError> {
@@ -37,11 +37,17 @@ impl Store {
             )?,
             gains: self.rows(
                 "the coleweight gains",
-                "SELECT uuid, at, gain FROM gains WHERE measure = ?1 ORDER BY uuid, at",
+                "SELECT uuid, at, since, gain FROM gains WHERE measure = ?1 ORDER BY uuid, at",
                 [MEASURE],
                 |row| {
-                    let (at, gain) = (time(row.get(1)?), row.get(2)?);
-                    Ok(player_uuid(row.get(0)?).map(|uuid| ColeweightGain { uuid, at, gain }))
+                    let since: Option<i64> = row.get(2)?;
+                    let (at, since, gain) = (time(row.get(1)?), since.map(time), row.get(3)?);
+                    Ok(player_uuid(row.get(0)?).map(|uuid| ColeweightGain {
+                        uuid,
+                        at,
+                        since,
+                        gain,
+                    }))
                 },
             )?,
             places: self.rows(
@@ -99,11 +105,12 @@ impl Store {
                     insert.execute(params![row.uuid, row.profile, row.weight, unix(row.at)])?;
                 }
                 let mut insert = transaction.prepare(
-                    "INSERT OR REPLACE INTO gains (uuid, measure, at, gain) \
-                     VALUES (?1, ?2, ?3, ?4)",
+                    "INSERT OR REPLACE INTO gains (uuid, measure, at, since, gain) \
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
                 )?;
                 for row in gains {
-                    insert.execute(params![row.uuid, MEASURE, unix(row.at), row.gain])?;
+                    let since = row.since.map(unix);
+                    insert.execute(params![row.uuid, MEASURE, unix(row.at), since, row.gain])?;
                 }
                 transaction
                     .execute("DELETE FROM gains WHERE at < ?1 - 365 * 86400", [unix(now)])?;

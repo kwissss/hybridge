@@ -74,6 +74,7 @@ fn every_page_is_reached_through_a_topic_and_back_leads_to_the_page_above() {
             "chat_look",
             "chat_topic",
             "commands",
+            "competitions",
             "joining",
             "limits",
             "link_members",

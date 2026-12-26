@@ -14,6 +14,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `purse [player]`                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
 | `coleweight [player]`                                                                     | shows a player's coleweight, their global place, and their percentile                                                                   |
 | `coleweighttop [period]`                                                                  | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
+| `competition [action]`                                                                    | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
 | `online [rank] [count]`                                                                   | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `/list`                                                                                   | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                       | shows what a guild member needs for the next rank from automatic ranks                                                                  |
@@ -79,7 +80,7 @@ For each lookup, the player's UUID goes to ninjune.dev, and the service puts tha
 - when the player asks to join the guild, unless auto-accept takes them without a minimum global place
 - when a member joins the waitlist while the guild has a minimum global place
 - once a day for each guild member on the ladder of automatic ranks, while one of its ranks asks for a global place, and also when an admin saves such ranks, or turns on demotions for a lost place, on the Automatic ranks page
-- once a day for each guild member, while the leaderboards are on
+- once a day for each guild member, while the leaderboards are on, and again for up to an hour after a [competition](#competitions) for those who signed up and whose read failed
 
 `nextrank` shows the global place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player. A member who lost the global place of their rank also sees how long they keep the rank.
 
@@ -90,6 +91,18 @@ For this, Hybridge reads every member once a day, and automatic ranks use the sa
 The leaderboards are off until an admin turns on `coleweight.leaderboards`, on the Commands page of `/config`, because ninjune.dev then gets the UUID of every member each day. Turning them off keeps the history.
 
 An admin turns all of this off with the setting `coleweight.enabled`, on the Commands page of `/config`. Nothing goes to the service then.
+
+## Competitions
+
+An admin plans a competition on the Competitions page of `/config`, with a name, a first day, and a last day. It runs for whole days in UTC, and the last day counts in full. Whoever gains the most coleweight wins, and there are no prizes. Competitions need the [leaderboards](#coleweight).
+
+`competition join` (or `comp join`) signs you up, and `competition leave` signs you off. They act on the running competition, or else on the next one, and the buttons on a card act on the competition of that card. You can sign up until the end, and your gain counts from the start. On Discord you need a linked account, in guild chat you don't.
+
+`competition` shows the standings, and between competitions the next one or the last result. The standings follow the daily read of the members, so they don't move during the day. The result comes within an hour after the last day. When Hybridge can't read a member then, their last good read counts, and the result says so.
+
+Hybridge can't tell collections that somebody saved up before the start, such as those of minions, from mining. They count as a gain when the player collects them.
+
+A member who leaves the guild is off the standings until they come back. Until its start, an admin can change the name and the days of a competition. After it, only the last day can move to a later one. An admin can cancel a competition at any time, and a result stays for 365 days.
 
 ## Fun commands
 
