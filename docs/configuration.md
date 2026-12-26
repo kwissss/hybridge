@@ -87,6 +87,13 @@ With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod
 
 With `soopy.enabled`, players can also use the [Soopy commands](commands.md#soopy-commands). Their names then go to soopy.dev.
 
+With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight), the card of a join request shows the player's coleweight and global place, and the settings below work. The UUIDs of the players then go to ninjune.dev, which puts each of them on its public leaderboard. [Commands](commands.md#coleweight) lists when Hybridge sends one.
+
+- `joining.max_coleweight_place` is the lowest global place that auto-accept and the waitlist take. Auto-accept leaves a player to the officers when the place is lower, the SkyBlock API is hidden, or no answer comes within 3 seconds.
+- On the Automatic ranks page, a rank can ask for a global place from 1 to 5,000. Hybridge reads the place of each member on the ladder once a day, one at a time. A member whose place it can't read stays at their rank until the next daily run.
+
+While `coleweight.enabled` is `false`, nothing goes to ninjune.dev. With a minimum place, auto-accept then leaves every request to the officers, and the waitlist takes sign-ups unchecked. Nobody moves up to a rank that asks for a place. The Joining page and the Automatic ranks page say so.
+
 With `commands.auction_prices`, players can use [`ah`](commands.md#prices), whose prices come from the service at `lowest_bins.url`. An address of your own has to answer like [lowestbins](https://github.com/Tricked-dev/lowestbins): a JSON object with the price of each item ID.
 
 The setting `hypixel_news.fishing_festival` announces only the regular festival of Marina's perk, and not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
