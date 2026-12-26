@@ -100,11 +100,14 @@ impl Core {
             let standings = board.map(|row| (row.uuid, row.weight)).collect();
             let unread = self.unread(competition).count() as u32;
             let mut old = None;
-            actions.extend(self.competitions.advance(id, Stage::Ended, |competition| {
-                competition.standings = standings;
-                competition.unread = unread;
-                old = competition.card.take();
-            }));
+            actions.extend(
+                self.competitions
+                    .advance(id, Stage::Ended, wall, |competition| {
+                        competition.standings = standings;
+                        competition.unread = unread;
+                        old = competition.card.take();
+                    }),
+            );
             let competition = self.competitions.get(id);
             actions.extend(
                 competition

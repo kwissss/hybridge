@@ -11,7 +11,7 @@ mod planning;
 mod standings;
 mod upkeep;
 
-// How long the bridge tries to read the members after a start or an end.
+// How long the bridge tries to read the members after a start or an end, and to say a line.
 const HOUR: Duration = Duration::from_secs(3_600);
 
 // How far a competition is. A cancelled one leaves nothing.
@@ -47,9 +47,10 @@ pub struct Competition {
     pub sign_ups: BTreeSet<PlayerUuid>,
     // The latest card with the buttons.
     pub card: Option<MessageRef>,
-    // The post and the line of the stage still have to go out.
+    // The post of the stage still has to go out.
     pub post_due: bool,
-    pub line_due: bool,
+    // Since when the line of the stage has to go out, until it is out or an hour is over.
+    pub line_due: Option<SystemTime>,
     // The result: what each member who signed up gained.
     pub standings: Vec<(PlayerUuid, f64)>,
     // The members in the result whose last read at the end failed, so an earlier one counts.
@@ -150,13 +151,14 @@ impl Competitions {
         &mut self,
         id: u64,
         stage: Stage,
+        wall: SystemTime,
         change: impl FnOnce(&mut Competition),
     ) -> Option<Action> {
         self.refused.remove(&id);
         self.change(id, |competition| {
             competition.stage = stage;
             competition.post_due = true;
-            competition.line_due = true;
+            competition.line_due = Some(wall);
             change(competition);
         })
     }
@@ -175,7 +177,7 @@ impl Core {
         actions.extend(self.end_competitions(wall));
         actions.extend(self.post_competitions(wall));
         actions.extend(self.edit_competition_cards());
-        self.say_competitions(wall);
+        actions.extend(self.say_competitions(wall));
         actions
     }
 
@@ -185,7 +187,7 @@ impl Core {
             .map(|competition| competition.id)
             .collect();
         let starts = (due.into_iter())
-            .filter_map(|id| self.competitions.advance(id, Stage::Running, |_| {}));
+            .filter_map(|id| self.competitions.advance(id, Stage::Running, wall, |_| {}));
         starts.collect()
     }
 }

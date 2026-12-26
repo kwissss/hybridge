@@ -82,7 +82,7 @@ fn the_names_of_the_competitors_stay() {
         sign_ups: [ALEX].into(),
         card: None,
         post_due: false,
-        line_due: false,
+        line_due: None,
         standings: vec![(BOB, 5.0)],
         unread: 0,
     };

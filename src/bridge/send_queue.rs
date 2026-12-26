@@ -61,6 +61,7 @@ struct Line {
     written: Option<Instant>,
     // Hypixel refused it for speed once, so a second refusal fails it.
     retried: bool,
+    went_out: bool,
 }
 
 impl Line {
@@ -138,6 +139,7 @@ impl SendQueue {
             goes_again: false,
             written: self.event,
             retried: false,
+            went_out: false,
         }
     }
 
@@ -309,7 +311,8 @@ impl SendQueue {
         {
             return None;
         }
-        let line = self.lines.pop_front()?;
+        let mut line = self.lines.pop_front()?;
+        line.went_out = true;
         self.last_send = Some(now);
         // The runner waits for the answer of a guild command.
         let answer_due = line.sort.is_chat().then_some(now + ANSWER_WAIT);
@@ -424,6 +427,7 @@ impl SendQueue {
                 last_part: line.last_part,
                 after: line.after.take(),
                 written: line.written,
+                went_out: true,
                 ..self.line(line.kind, line.sort, with_ending)
             };
             self.push_front(repeat);
@@ -483,11 +487,7 @@ impl SendQueue {
             .as_mut()
             .and_then(|sent| sent.line.after.take());
         self.after_lines.extend(on_its_way);
-        let mut queued = std::mem::take(&mut self.lines);
-        // The line of a competition goes out after the next start.
-        for line in &mut queued {
-            (line.after).take_if(|after| matches!(after, AfterLine::Competition(..)));
-        }
+        let queued = std::mem::take(&mut self.lines);
         self.unsent(queued, LostReason::Stopping, error, now)
     }
 
@@ -505,7 +505,12 @@ impl SendQueue {
     ) -> Vec<Action> {
         let mut origins: Vec<Origin> = Vec::new();
         for line in lines {
-            self.after_lines.extend(line.after);
+            self.after_lines.extend(match line.after {
+                Some(AfterLine::Competition(id, _)) if !line.went_out => {
+                    Some(AfterLine::CompetitionUnsent(id))
+                }
+                after => after,
+            });
             if let Some(origin) = line.origin
                 && !origins.contains(&origin)
             {

@@ -18,6 +18,8 @@ pub(super) enum AfterLine {
     Answer(Box<AnswerPost>),
     // The line of a competition's stage, by the ID of the competition.
     Competition(u64, Stage),
+    // The same line, which never went out. It goes into the queue again.
+    CompetitionUnsent(u64),
 }
 
 impl Core {
@@ -85,6 +87,10 @@ impl Core {
                 AfterLine::Answer(post) => self.answer_post(*post, now),
                 AfterLine::Competition(id, stage) => {
                     self.competition_line_done(id, stage).into_iter().collect()
+                }
+                AfterLine::CompetitionUnsent(id) => {
+                    self.competition_line_unsent(id);
+                    vec![]
                 }
             })
             .collect()

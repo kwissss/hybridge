@@ -107,7 +107,7 @@ impl Core {
             sign_ups: BTreeSet::new(),
             card: None,
             post_due: true,
-            line_due: true,
+            line_due: Some(wall),
             standings: Vec::new(),
             unread: 0,
         };
