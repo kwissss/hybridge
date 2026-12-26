@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use super::http::{send, status};
+use super::http::{read_body, send, status};
 use super::linked_members::LinkedMembers;
 use crate::bridge::{
     Event, MemberSync, NamedMember, NicknameRead, NicknameResult, ROLE_QUEUE, RoleResult,
@@ -47,7 +47,7 @@ impl RoleSyncer {
         let read = match send(&self.client, self.client.guild_member(server, user)).await {
             Err(err) if not_on_server(&err) => return SyncOutcome::NotOnServer,
             Err(err) => Err(CallError::from(err)),
-            Ok(response) => response.model().await.map_err(CallError::from),
+            Ok(response) => read_body(response.model()).await,
         };
         let found = match read {
             Ok(found) => found,
@@ -184,7 +184,7 @@ impl RoleSyncer {
                     Err(err) if not_on_server(&err) => continue,
                     response => response?,
                 };
-                let read = response.model().await?;
+                let read = read_body(response.model()).await?;
                 found.push(NamedMember {
                     member,
                     name: read

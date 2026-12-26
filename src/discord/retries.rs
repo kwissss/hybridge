@@ -40,7 +40,8 @@ where
 
 pub(super) fn failure(kind: &ErrorType) -> Failure {
     match kind {
-        ErrorType::RequestTimedOut => Failure::TimedOut,
+        // The bridge cancels a request only when its error answer never ends.
+        ErrorType::RequestTimedOut | ErrorType::RequestCanceled => Failure::TimedOut,
         ErrorType::RequestError => Failure::Unreached,
         ErrorType::Response { status, .. } if status.is_server_error() => Failure::ServerError,
         // Discord refuses with JSON, so an error answer without it comes from a server in front of
@@ -141,5 +142,12 @@ mod tests {
     fn a_502_with_json_is_a_server_error() {
         let status = StatusCode::GATEWAY_UNAVAILABLE;
         assert!(failure(&answered(status)) == Failure::ServerError);
+    }
+
+    #[test]
+    fn a_canceled_request_is_tried_twice_and_is_no_refusal() {
+        let canceled = failure(&ErrorType::RequestCanceled);
+        assert!(canceled != Failure::Refused);
+        assert_eq!(tries(canceled), 2);
     }
 }
