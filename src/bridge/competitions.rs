@@ -44,6 +44,8 @@ pub struct Competition {
     // The starts of the first and the last day in UTC. The last day counts in full.
     pub first: SystemTime,
     pub last: SystemTime,
+    // The start of the last day to sign up, which counts in full. None is the end.
+    pub sign_up_until: Option<SystemTime>,
     // When an admin last set the first day.
     pub first_set: SystemTime,
     pub stage: Stage,
@@ -69,6 +71,15 @@ impl Competition {
 
     fn open(&self, wall: SystemTime) -> bool {
         self.stage != Stage::Ended && wall < self.end()
+    }
+
+    // When sign-ups close before the end.
+    fn sign_ups_close(&self) -> Option<SystemTime> {
+        self.sign_up_until.map(|day| day + DAY)
+    }
+
+    fn takes_sign_ups(&self, wall: SystemTime) -> bool {
+        self.open(wall) && self.sign_ups_close().is_none_or(|close| wall < close)
     }
 
     // One that is over waits for its result and says nothing about its start.

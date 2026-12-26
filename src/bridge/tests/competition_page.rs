@@ -66,7 +66,8 @@ fn the_page_lists_the_competitions_and_plans_a_new_one() {
             vec![
                 ("Name", ""),
                 ("First day in UTC, such as 2023-11-14", ""),
-                ("Last day, which counts in full", "")
+                ("Last day, which counts in full", ""),
+                ("Last day to sign up (optional)", "")
             ]
         )
     );
@@ -74,7 +75,7 @@ fn the_page_lists_the_competitions_and_plans_a_new_one() {
     let planned = world.on_page(
         PAGE,
         control,
-        &[" *Winter* Rush ", "2023-11-16", "2023-11-18"],
+        &[" *Winter* Rush ", "2023-11-16", "2023-11-18", ""],
     );
     let shown = panel_of(&planned);
     assert_eq!(
@@ -161,11 +162,11 @@ fn competitions_never_overlap() {
     let moved = change(
         &mut world,
         "Winter Rush",
-        &["Rush", "2023-11-17", "2023-11-20"],
+        &["Rush", "2023-11-17", "2023-11-20", ""],
     );
     assert_eq!(refusal(&moved), spring);
     world.go_to(november(16, 12, 0));
-    let moved = change(&mut world, "Winter Rush", &["2023-11-20"]);
+    let moved = change(&mut world, "Winter Rush", &["2023-11-20", ""]);
     assert_eq!(refusal(&moved), spring);
     assert_eq!(world.stored().len(), 2);
     // The day between them is free.
@@ -187,7 +188,8 @@ fn the_name_and_the_days_change_until_the_start() {
             vec![
                 ("Name", "Winter Rush"),
                 ("First day in UTC, such as 2023-11-14", "2023-11-16"),
-                ("Last day, which counts in full", "2023-11-18")
+                ("Last day, which counts in full", "2023-11-18"),
+                ("Last day to sign up (optional)", "")
             ]
         )
     );
@@ -195,7 +197,7 @@ fn the_name_and_the_days_change_until_the_start() {
     let changed = change(
         &mut world,
         "Winter Rush",
-        &["Ice Rush", "2023-11-17", "2023-11-19"],
+        &["Ice Rush", "2023-11-17", "2023-11-19", ""],
     );
     let (first, last) = (november(17, 0, 0), november(19, 0, 0));
     assert_eq!(stored(&world), [("Ice Rush".into(), first, last)]);
@@ -216,7 +218,7 @@ fn the_name_and_the_days_change_until_the_start() {
     let same = change(
         &mut world,
         "Ice Rush",
-        &["Ice Rush", "2023-11-17", "2023-11-19"],
+        &["Ice Rush", "2023-11-17", "2023-11-19", ""],
     );
     assert_eq!(audits(&same), Vec::<String>::new());
 }
@@ -233,23 +235,26 @@ fn after_the_start_only_the_last_day_moves_and_only_to_a_later_one() {
         form(&asked),
         (
             "Change the competition",
-            vec![("Last day in UTC, which counts in full", "2023-11-18")]
+            vec![
+                ("Last day in UTC, which counts in full", "2023-11-18"),
+                ("Last day to sign up (optional)", "")
+            ]
         )
     );
     // A form from before the start.
     let old = change(
         &mut world,
         "Winter Rush",
-        &["Rush", "2023-11-17", "2023-11-19"],
+        &["Rush", "2023-11-17", "2023-11-19", ""],
     );
     let started =
         "**Settings**\nWinter Rush has started since you opened this form. Open it again.";
     assert_eq!(refusal(&old).unwrap(), started);
     let later =
         "**Settings**\nWinter Rush has started, so its last day can only move to a later one.";
-    let earlier = change(&mut world, "Winter Rush", &["2023-11-17"]);
+    let earlier = change(&mut world, "Winter Rush", &["2023-11-17", ""]);
     assert_eq!(refusal(&earlier).unwrap(), later);
-    change(&mut world, "Winter Rush", &["2023-11-19"]);
+    change(&mut world, "Winter Rush", &["2023-11-19", ""]);
     world.wait(5);
     let [(_, card, true)] = &world.edits[..] else {
         panic!("{:?}", world.edits);
@@ -276,7 +281,7 @@ fn a_competition_whose_last_reads_come_no_longer_moves() {
     world.in_game("Alex", "!comp join");
     world.shows.remove(&ALEX);
     world.go_to(november(15, 0, 5));
-    let moved = change(&mut world, "Winter Rush", &["2023-11-16"]);
+    let moved = change(&mut world, "Winter Rush", &["2023-11-16", ""]);
     let over = "**Settings**\nWinter Rush is over. Its result comes within an hour.";
     assert_eq!(refusal(&moved).unwrap(), over);
 }
@@ -329,7 +334,7 @@ fn a_card_that_discord_posts_after_the_cancel_says_so() {
     let (mut core, now) = settled_core_with(super::coleweight_rounds::leaderboards_on());
     let open = super::panel::member_press("open:competitions", &[], &[ADMIN_ROLE], false, "t1");
     core.handle(open, now);
-    let values = ["Winter Rush", "2023-11-16", "2023-11-18"];
+    let values = ["Winter Rush", "2023-11-16", "2023-11-18", ""];
     let save = super::panel::panel_press("competitions:save", &values, "b1");
     let mut planned = core.handle(save, now);
     planned.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));

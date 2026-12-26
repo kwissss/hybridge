@@ -78,6 +78,7 @@ fn the_names_of_the_competitors_stay() {
         name: "Winter Rush".into(),
         first: november(16, 0, 0),
         last: november(18, 0, 0),
+        sign_up_until: None,
         first_set: november(14, 0, 0),
         stage,
         sign_ups: [ALEX].into(),

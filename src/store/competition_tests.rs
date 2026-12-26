@@ -13,6 +13,7 @@ fn planned(id: u64, name: &str) -> Competition {
         name: name.into(),
         first: day(19_700),
         last: day(19_706),
+        sign_up_until: None,
         first_set: day(19_698),
         stage: Stage::Planned,
         sign_ups: [].into(),
@@ -40,6 +41,7 @@ fn a_competition_survives_a_restart_with_its_sign_ups_its_card_and_its_result() 
     let running = Competition {
         name: "Autumn Dig".into(),
         last: day(19_708),
+        sign_up_until: Some(day(19_702)),
         stage: Stage::Running,
         sign_ups: [STEVE].into(),
         removed_players: [ALEX].into(),

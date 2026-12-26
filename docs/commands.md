@@ -97,9 +97,9 @@ An admin turns all of this off with the setting `coleweight.enabled`, on the Com
 
 ## Competitions
 
-An admin plans a competition on the Competitions page of `/config`, with a name, a first day, and a last day. It runs for whole days in UTC, and the last day counts in full. Whoever gains the most coleweight wins, and there are no prizes. Competitions need the [leaderboards](#coleweight).
+An admin plans a competition on the Competitions page of `/config`, with a name, a first day, a last day, and optionally a last day to sign up. It runs for whole days in UTC, and the last day counts in full. Whoever gains the most coleweight wins, and there are no prizes. Competitions need the [leaderboards](#coleweight).
 
-`competition join` (or `comp join`) signs you up, and `competition leave` signs you off. They act on the running competition, or else on the next one, and the buttons on a card act on the competition of that card. You can sign up until the end, and your gain counts from the start. The buttons and the command on Discord need a linked account.
+`competition join` (or `comp join`) signs you up, and `competition leave` signs you off. `join` acts on the running competition, or on the next one when the running one takes no more sign-ups. `leave` acts on the first competition that you signed up for. The buttons on a card act on the competition of that card. You can sign up until the end, or until the last day to sign up when the admin set one, and your gain counts from the start. The buttons and the command on Discord need a linked account.
 
 `competition` shows the standings, and between competitions the next one or the last result. The card shows the first 10, and its "Full standings" button opens the whole list for you alone, at your own place. While a competition runs, its card in the guild channel shows the first 3. The standings follow the daily read of the members, so they don't move during the day.
 
@@ -107,9 +107,9 @@ The result comes within an hour after the last day. When Hybridge can't read a m
 
 Hybridge can't tell collections that somebody saved up before the start, such as those of minions, from mining. They count as a gain when the player collects them.
 
-A member who leaves the guild is off the standings until they come back. Until its start, an admin can change the name and the days of a competition. After it, only the last day can move to a later one. An admin can cancel a competition at any time, and a result stays for 365 days.
+A member who leaves the guild is off the standings until they come back. Until its start, an admin can change the name and the days of a competition. After it, the last day can only move to a later one, and the last day to sign up can still change. An admin can cancel a competition at any time, and a result stays for 365 days.
 
-With the "Players" button of a competition on the Competitions page, an admin can remove a player until the result, also a guild member who isn't signed up. The player is off the standings and can't sign up again, unless an admin lets them back.
+With the "Players" button of a competition on the Competitions page, an admin can remove a player until the result, also a guild member who isn't signed up. The player is off the standings and can't sign up again, unless an admin lets them back. After sign-ups close, that also signs them up.
 
 ## Fun commands
 

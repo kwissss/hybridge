@@ -11,11 +11,12 @@ use crate::bridge::panel_view::{Block, PanelButton, Style, page_button};
 use crate::bridge::{Core, FormField, Mark, PanelResponse, Press};
 
 use super::cards::day;
-use super::planning::days;
+use super::planning::all_days;
 use super::{Competition, Stage};
 
 const LONGEST_NAME: u16 = 40;
 const LAST_DAY: &str = "Last day, which counts in full";
+const SIGN_UP_UNTIL: &str = "Last day to sign up (optional)";
 
 pub(in crate::bridge) static PAGE: Page = Page {
     summary: Some(Summary {
@@ -115,11 +116,8 @@ impl Core {
                 let fields = match self.competitions.get(id) {
                     Some(open) if open.stage == Stage::Planned => plan_fields(&today, Some(open)),
                     Some(open) if open.stage == Stage::Running => {
-                        vec![field(
-                            "Last day in UTC, which counts in full",
-                            10,
-                            day(open.last),
-                        )]
+                        let label = "Last day in UTC, which counts in full";
+                        vec![field(label, 10, day(open.last)), sign_up_field(Some(open))]
                     }
                     _ => return Answer::Redraw(vec![]),
                 };
@@ -175,7 +173,11 @@ fn competition_blocks(panel: NonZeroU64, competition: &Competition) -> [Block; 2
         0 => "nobody signed up yet".into(),
         count => format!("{count} signed up"),
     };
-    let days = days(competition.first, competition.last);
+    let days = all_days(
+        competition.first,
+        competition.last,
+        competition.sign_up_until,
+    );
     let button = |action: &str, label: &str, style: Style| {
         competitions_button(panel, &format!("{action}:{id}"), label, style)
     };
@@ -213,7 +215,16 @@ fn plan_fields(today: &str, competition: Option<&Competition>) -> Vec<FormField>
         field("Name", LONGEST_NAME, value(|one| one.name.clone())),
         field(&first, 10, value(|one| day(one.first))),
         field(LAST_DAY, 10, value(|one| day(one.last))),
+        sign_up_field(competition),
     ]
+}
+
+fn sign_up_field(competition: Option<&Competition>) -> FormField {
+    let until = competition.and_then(|one| one.sign_up_until);
+    FormField {
+        required: false,
+        ..field(SIGN_UP_UNTIL, 10, until.map(day).unwrap_or_default())
+    }
 }
 
 fn field(label: &str, max_length: u16, value: String) -> FormField {

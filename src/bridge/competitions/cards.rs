@@ -21,14 +21,14 @@ pub(super) fn day(time: SystemTime) -> String {
     format!("{year}-{month:02}-{day:02}")
 }
 
-fn buttons(id: u64) -> Vec<Button> {
+fn buttons(id: u64, takes_sign_ups: bool) -> Vec<Button> {
     [("join", "Join"), ("leave", "Leave")]
         .map(|(action, label)| Button {
             id: format!("{BUTTON}{id}:{action}"),
             label,
             danger: false,
             emoji: None,
-            disabled: false,
+            disabled: action == "join" && !takes_sign_ups,
         })
         .into()
 }
@@ -60,7 +60,7 @@ pub(super) fn closed(
 
 pub(super) fn closed_card(competition: &Competition, text: &str, color: u32) -> Card {
     let section = format!("{}\n{text}", heading(competition));
-    Card::new(color, None, vec![section], buttons(competition.id))
+    Card::new(color, None, vec![section], buttons(competition.id, true))
 }
 
 pub(super) fn signed_up(count: usize) -> String {
@@ -78,22 +78,37 @@ impl Core {
         (settings.game_commands()).then(|| format!("{}comp join", settings.command_prefix()))
     }
 
-    pub(super) fn sign_up_hint(&self) -> String {
+    pub(super) fn sign_up_hint(&self, competition: &Competition, wall: SystemTime) -> String {
+        if !competition.takes_sign_ups(wall) {
+            return "Sign-ups are closed.".into();
+        }
+        let until = match competition.sign_up_until {
+            Some(last) => format!(" by the end of {} UTC", day(last)),
+            None => String::new(),
+        };
         match self.join_command() {
-            Some(join) => format!("Sign up with {join}."),
-            None => "Sign up on Discord.".into(),
+            Some(join) => format!("Sign up with {join}{until}."),
+            None => format!("Sign up on Discord{until}."),
         }
     }
 
     // The card with the buttons of a competition without a result.
-    pub(super) fn open_card(&self, competition: &Competition) -> Card {
+    pub(super) fn open_card(&self, competition: &Competition, wall: SystemTime) -> Card {
         let (first, end) = (unix(competition.first), unix(competition.end()));
-        let days = match competition.stage {
+        let mut days = match competition.stage {
             Stage::Planned => {
                 format!("**Starts** <t:{first}:F>, <t:{first}:R>\n**Ends** <t:{end}:F>")
             }
             _ => format!("**Started** <t:{first}:F>\n**Ends** <t:{end}:F>, <t:{end}:R>"),
         };
+        let takes_sign_ups = competition.takes_sign_ups(wall);
+        if let Some(close) = competition.sign_ups_close().map(unix) {
+            days.push_str(&if takes_sign_ups {
+                format!("\n**Sign-ups close** <t:{close}:F>, <t:{close}:R>")
+            } else {
+                format!("\n**Sign-ups closed** <t:{close}:F>")
+            });
+        }
         let heading = heading(competition);
         let hint = match self.join_command() {
             Some(join) => format!("Run /link first, or type `{join}` in guild chat."),
@@ -103,7 +118,7 @@ impl Core {
             format!("{heading}\nWho gains the most coleweight?\n{days}"),
             format!("**{}**", signed_up(competition.sign_ups.len())),
         ];
-        let mut buttons = buttons(competition.id);
+        let mut buttons = buttons(competition.id, takes_sign_ups);
         if competition.stage == Stage::Running {
             let board = self.standings(competition);
             let podium = self.podium(&board);
@@ -114,13 +129,15 @@ impl Core {
                 buttons.extend(full_button(Board::Competition(competition.id), left_out));
             }
         }
-        sections.push(format!("-# You need a linked Minecraft account. {hint}"));
+        if takes_sign_ups {
+            sections.push(format!("-# You need a linked Minecraft account. {hint}"));
+        }
         Card::new(GREEN, None, sections, buttons)
     }
 
-    fn stage_line(&self, competition: &Competition) -> String {
+    fn stage_line(&self, competition: &Competition, wall: SystemTime) -> String {
         let name = competition.name_in_game();
-        let sign_up = self.sign_up_hint();
+        let sign_up = self.sign_up_hint(competition, wall);
         let (first, last) = (day(competition.first), day(competition.last));
         let wins = format!("Whoever gains the most coleweight by the end of {last} UTC wins.");
         match competition.stage {
@@ -144,7 +161,7 @@ impl Core {
             .map(|competition| {
                 let card = match competition.stage {
                     Stage::Ended => self.result_card(competition),
-                    _ => self.open_card(competition),
+                    _ => self.open_card(competition, wall),
                 };
                 (competition.id, competition.stage, card)
             })
@@ -209,7 +226,7 @@ impl Core {
             .filter(|Competition { id, .. }| !competitions.posting.contains_key(id))
             .filter_map(|competition| {
                 let message = competition.card?;
-                let card = self.open_card(competition);
+                let card = self.open_card(competition, wall);
                 let shown = competitions.shown.get(&competition.id) == Some(&card);
                 (!shown && self.access().can_edit_in(message.channel)).then_some((
                     competition.id,
@@ -251,7 +268,7 @@ impl Core {
                 (
                     competition.id,
                     competition.stage,
-                    self.stage_line(competition),
+                    self.stage_line(competition, wall),
                 )
             })
             .collect();

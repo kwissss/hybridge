@@ -66,7 +66,7 @@ impl Store {
         self.rows(
             "the competitions",
             "SELECT id, name, first, last, first_set, stage, channel, message, post_due, \
-             line_due, unread FROM competitions WHERE measure = ?1 ORDER BY id",
+             line_due, unread, sign_up_until FROM competitions WHERE measure = ?1 ORDER BY id",
             [MEASURE],
             |row| {
                 let id = id_of(row.get(0)?);
@@ -81,6 +81,7 @@ impl Store {
                     name: row.get(1)?,
                     first: time(row.get(2)?),
                     last: time(row.get(3)?),
+                    sign_up_until: row.get::<_, Option<i64>>(11)?.map(time),
                     first_set: time(row.get(4)?),
                     stage: stage.unwrap_or(Stage::Planned),
                     sign_ups: sign_ups.remove(&id).unwrap_or_default(),
@@ -120,8 +121,8 @@ impl Store {
             let id = sql(competition.id);
             transaction.execute(
                 "INSERT INTO competitions (id, name, measure, first, last, first_set, stage, \
-                 channel, message, post_due, line_due, unread) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 channel, message, post_due, line_due, unread, sign_up_until) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     id,
                     competition.name,
@@ -134,7 +135,8 @@ impl Store {
                     competition.card.map(|card| sql_id(card.message)),
                     competition.post_due,
                     competition.line_due.map_or(0, unix),
-                    competition.unread
+                    competition.unread,
+                    competition.sign_up_until.map(unix)
                 ],
             )?;
             let mut insert = transaction

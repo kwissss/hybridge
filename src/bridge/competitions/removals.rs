@@ -30,6 +30,9 @@ impl Core {
             "**{name}** has {}.\nA removed player is off the standings and can't sign up again.",
             plural(competition.sign_ups.len() as u64, "player")
         );
+        if competition.sign_up_until.is_some() {
+            text.push_str(" After sign-ups close, letting a player back signs them up.");
+        }
         if !removed.is_empty() {
             let mut names: Vec<String> = (removed.iter().take(NAMED))
                 .map(|uuid| self.shown_name(uuid).to_string())
@@ -55,8 +58,9 @@ impl Core {
         [Block::Text(text), Block::Buttons(buttons)]
     }
 
-    // Removes the player of the typed name, or lets them sign up again on their own. A removal also
-    // takes a guild member who isn't signed up, because a player can leave right before it.
+    // Removes the player of the typed name, or lets them sign up again on their own. After sign-ups
+    // close they can't, so letting them back signs them up. A removal also takes a guild member who
+    // isn't signed up, because a player can leave right before it.
     pub(super) fn change_player(
         &mut self,
         id: u64,
@@ -68,6 +72,7 @@ impl Core {
         let Some(competition) = self.open_competitions().find(|open| open.id == id) else {
             return Err(GONE.into());
         };
+        let signs_up = !removes && !competition.takes_sign_ups(self.wall_time(now));
         let typed = press.values.first().map_or("", |name| name.trim());
         let named = |uuid: &PlayerUuid| {
             let name = self.shown_name(uuid);
@@ -105,7 +110,12 @@ impl Core {
         } else {
             let uuid = removed
                 .ok_or_else(|| format!("Nobody named {name} was removed. Check the spelling."))?;
-            (uuid, "removed", "can sign up again")
+            let after = if signs_up {
+                "signed up"
+            } else {
+                "can sign up again"
+            };
+            (uuid, "removed", after)
         };
         let player = self.shown_name(&uuid);
         let what = what(&competition.name);
@@ -118,6 +128,9 @@ impl Core {
                         competition.removed_players.insert(uuid);
                     } else {
                         competition.removed_players.remove(&uuid);
+                        if signs_up {
+                            competition.sign_ups.insert(uuid);
+                        }
                     }
                 })?;
                 Some((texts.0, texts.1, written))

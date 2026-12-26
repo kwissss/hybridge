@@ -20,10 +20,20 @@ pub(super) fn days(first: SystemTime, last: SystemTime) -> String {
     format!("{} to {} UTC", day(first), day(last))
 }
 
+// The days, with the last one to sign up.
+pub(super) fn all_days(first: SystemTime, last: SystemTime, until: Option<SystemTime>) -> String {
+    let days = days(first, last);
+    match until {
+        Some(until) => format!("{days}, sign-ups until {}", day(until)),
+        None => days,
+    }
+}
+
 struct Plan {
     name: String,
     first: SystemTime,
     last: SystemTime,
+    sign_up_until: Option<SystemTime>,
 }
 
 impl Core {
@@ -35,7 +45,7 @@ impl Core {
     fn plan(
         &self,
         of: Option<u64>,
-        [name, first, last]: [&str; 3],
+        [name, first, last, until]: [&str; 4],
         wall: SystemTime,
     ) -> Result<Plan, String> {
         let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -53,7 +63,38 @@ impl Core {
             return Err("The last day can't be before the first day.".into());
         }
         self.fits(of, first, last)?;
-        Ok(Plan { name, first, last })
+        let sign_up_until = self.sign_up_until(of, until, last, wall)?;
+        Ok(Plan {
+            name,
+            first,
+            last,
+            sign_up_until,
+        })
+    }
+
+    // A day in the past stays when the form still has it.
+    fn sign_up_until(
+        &self,
+        of: Option<u64>,
+        text: &str,
+        last: SystemTime,
+        wall: SystemTime,
+    ) -> Result<Option<SystemTime>, String> {
+        if text.trim().is_empty() {
+            return Ok(None);
+        }
+        let until = self.day_of(text, wall)?;
+        if until > last {
+            return Err("The last day to sign up can't be after the last day.".into());
+        }
+        let old = of.and_then(|id| self.competitions.get(id)?.sign_up_until);
+        if until + DAY <= wall && old != Some(until) {
+            let today = day(wall);
+            return Err(format!(
+                "The last day to sign up has to be today or later. Today is {today} in UTC."
+            ));
+        }
+        Ok(Some(until))
     }
 
     fn day_of(&self, text: &str, wall: SystemTime) -> Result<SystemTime, String> {
@@ -93,7 +134,12 @@ impl Core {
             ));
         }
         let wall = self.wall_time(now);
-        let Plan { name, first, last } = self.plan(None, texts(press), wall)?;
+        let Plan {
+            name,
+            first,
+            last,
+            sign_up_until,
+        } = self.plan(None, texts(press), wall)?;
         // The time of the plan. Two can come within a second.
         let newest = self.competitions.all.iter().map(|one| one.id + 1).max();
         let competition = Competition {
@@ -101,6 +147,7 @@ impl Core {
             name,
             first,
             last,
+            sign_up_until,
             first_set: wall,
             stage: Stage::Planned,
             sign_ups: BTreeSet::new(),
@@ -116,12 +163,12 @@ impl Core {
             self.change_kept(panel, press, now, what, Area::Competitions, |core| {
                 core.competitions.all.push(competition.clone());
                 let part = Part::Competitions(CompetitionChange::Written(competition));
-                Some(("none".into(), days(first, last), part))
+                Some(("none".into(), all_days(first, last, sign_up_until), part))
             }),
         )
     }
 
-    // The form of a running competition has only the last day.
+    // The form of a running competition has only the last day and the last one to sign up.
     pub(super) fn change_competition(
         &mut self,
         id: u64,
@@ -135,11 +182,11 @@ impl Core {
         };
         let shown = OutsideText::from(&competition.name);
         let new = match (competition.stage, &press.values[..]) {
-            (Stage::Planned, [_, _, _]) => self.plan(Some(id), texts(press), wall)?,
+            (Stage::Planned, [_, _, _, _]) => self.plan(Some(id), texts(press), wall)?,
             (Stage::Running, _) if !competition.open(wall) => {
                 return Err(format!("{shown} is over. Its result comes within an hour."));
             }
-            (Stage::Running, [last]) => {
+            (Stage::Running, [last, until]) => {
                 let last = self.day_of(last, wall)?;
                 if last < competition.last {
                     return Err(format!(
@@ -151,6 +198,7 @@ impl Core {
                     name: competition.name.clone(),
                     first: competition.first,
                     last,
+                    sign_up_until: self.sign_up_until(Some(id), until, last, wall)?,
                 }
             }
             (Stage::Ended, _) => return Err(GONE.into()),
@@ -161,10 +209,14 @@ impl Core {
             }
         };
         let old = competition;
-        if (&old.name, old.first, old.last) == (&new.name, new.first, new.last) {
+        let same_days = (old.first, old.last) == (new.first, new.last);
+        if old.name == new.name && same_days && old.sign_up_until == new.sign_up_until {
             return Ok(vec![]);
         }
-        let mut texts = (days(old.first, old.last), days(new.first, new.last));
+        let mut texts = (
+            all_days(old.first, old.last, old.sign_up_until),
+            all_days(new.first, new.last, new.sign_up_until),
+        );
         if old.name != new.name {
             let name = OutsideText::from(&new.name);
             texts = (
@@ -175,7 +227,12 @@ impl Core {
         let what = what(&old.name);
         Ok(
             self.change_kept(panel, press, now, what, Area::Competitions, |core| {
-                let Plan { name, first, last } = new;
+                let Plan {
+                    name,
+                    first,
+                    last,
+                    sign_up_until,
+                } = new;
                 let written = core.competitions.write(id, |competition| {
                     competition.name = name;
                     if competition.first != first {
@@ -183,6 +240,7 @@ impl Core {
                     }
                     competition.first = first;
                     competition.last = last;
+                    competition.sign_up_until = sign_up_until;
                 })?;
                 Some((texts.0, texts.1, written))
             }),
@@ -258,9 +316,9 @@ impl Core {
     }
 }
 
-fn texts(press: &Press) -> [&str; 3] {
+fn texts(press: &Press) -> [&str; 4] {
     let text = |index: usize| press.values.get(index).map_or("", String::as_str);
-    [text(0), text(1), text(2)]
+    [text(0), text(1), text(2), text(3)]
 }
 
 pub(super) fn what(name: &str) -> String {

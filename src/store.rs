@@ -275,6 +275,8 @@ const MIGRATIONS: &[&str] = &["
         uuid TEXT NOT NULL,
         PRIMARY KEY (competition, uuid)
     ) STRICT;
+", "
+    ALTER TABLE competitions ADD COLUMN sign_up_until INTEGER;
 "];
 
 #[derive(Clone)]

@@ -189,6 +189,7 @@ fn planned(id: u64) -> Competition {
         name: format!("Rush {id}"),
         first: day,
         last: day,
+        sign_up_until: None,
         first_set: wall(0),
         stage: Stage::Planned,
         sign_ups: [ALEX, BOB].into(),

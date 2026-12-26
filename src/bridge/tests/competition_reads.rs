@@ -71,7 +71,7 @@ fn a_competition_moved_to_today_counts_like_one_planned_at_that_time() {
         world.weigh(&[(ALEX, 130.0)]);
         world.go_to(november(16, 0, minute));
         let moves = format!("competitions:changed:{}", world.stored()[0].id);
-        let today = ["Winter Rush", "2023-11-16", "2023-11-16"];
+        let today = ["Winter Rush", "2023-11-16", "2023-11-16", ""];
         let moved = world.on_page("competitions", &moves, &today);
         assert_eq!(super::competition_world::refusal(&moved), None);
         world.in_game("Alex", "!comp join");

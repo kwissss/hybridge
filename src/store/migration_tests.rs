@@ -425,6 +425,33 @@ fn a_database_of_version_11_keeps_its_competitions_and_has_no_removed_players() 
 }
 
 #[test]
+fn a_database_of_version_12_keeps_its_competitions_and_their_sign_ups_stay_open() {
+    let folder = Folder::new("migrate-sign-up-until");
+    let connection = database_at(&folder, 12);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO competitions (id, name, measure, first, last, first_set, stage,
+             post_due, line_due, unread)
+             VALUES (5, 'Winter Rush', 'coleweight', 0, 0, 0, 'running', 0, 0, 3);
+             INSERT INTO competition_removed_players (competition, uuid) VALUES (5, '{}');",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let [competition] = &kept(&store).competitions[..] else {
+        panic!("one competition");
+    };
+    assert_eq!(competition.name, "Winter Rush");
+    assert_eq!(competition.unread, 3);
+    assert_eq!(competition.removed_players, [STEVE].into());
+    assert_eq!(competition.sign_up_until, None);
+    assert_eq!(backups(&folder), ["hybridge.db.v12.bak"]);
+}
+
+#[test]
 fn a_failed_copy_stops_the_start_before_the_migration() {
     let folder = Folder::new("backup-fails");
     let connection = database_at(&folder, 1);

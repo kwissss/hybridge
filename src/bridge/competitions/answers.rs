@@ -10,7 +10,7 @@ use crate::bridge::full_standings::{Board, Standings, full_button};
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Press, Requester};
 
-use super::cards::{GONE, heading, signed_up};
+use super::cards::{GONE, day, heading, signed_up};
 use super::standings::SHOWN;
 use super::{Competition, Stage};
 
@@ -59,7 +59,7 @@ impl Core {
             let answer = self.competition_shown(wall);
             return self.answer(invocation.requester, answer);
         };
-        let target = self.competition_to_join(wall).map(|target| target.id);
+        let target = self.sign_up_target(action, &invocation.caller, wall);
         let no_target = "There is no competition to sign up for.";
         let (answer, saved) = self.sign_up(target, no_target, action, &invocation.caller, wall);
         let mut actions = self.answer(invocation.requester, answer);
@@ -86,10 +86,34 @@ impl Core {
     }
 
     // The running one, or else the next one. No two overlap.
-    fn competition_to_join(&self, wall: SystemTime) -> Option<&Competition> {
+    fn running_or_next(&self, wall: SystemTime) -> Option<&Competition> {
+        self.first_open(wall, |_| true)
+    }
+
+    fn first_open(
+        &self,
+        wall: SystemTime,
+        which: impl Fn(&Competition) -> bool,
+    ) -> Option<&Competition> {
         (self.competitions.all.iter())
-            .filter(|competition| competition.open(wall))
+            .filter(|competition| competition.open(wall) && which(competition))
             .min_by_key(|competition| competition.first)
+    }
+
+    // While the running one takes no more sign-ups, a member can join the next one. So a member
+    // leaves the first one with their own sign-up.
+    fn sign_up_target(&self, action: SignUp, caller: &Caller, wall: SystemTime) -> Option<u64> {
+        let target = match action {
+            SignUp::Join => self.first_open(wall, |one| one.takes_sign_ups(wall)),
+            SignUp::Leave => {
+                let uuid = self.competitor(caller, action).ok();
+                self.first_open(wall, |one| {
+                    uuid.is_some_and(|uuid| one.sign_ups.contains(&uuid))
+                })
+            }
+        };
+        let target = target.or_else(|| self.running_or_next(wall));
+        target.map(|target| target.id)
     }
 
     // Only a member of the guild writes in guild chat.
@@ -135,9 +159,21 @@ impl Core {
             return (told(Err(removed)), None);
         }
         let answer = match (action, competition.sign_ups.contains(&uuid)) {
+            (SignUp::Join, false) if !competition.takes_sign_ups(wall) => {
+                let last = competition.sign_up_until.unwrap_or(competition.last);
+                let closed = format!(
+                    "Sign-ups for {name} closed at the end of {} UTC.",
+                    day(last)
+                );
+                return (told(Err(closed)), None);
+            }
             (SignUp::Join, false) => {
                 format!("{player} signed up for {name}. {}", when(competition, wall))
             }
+            (SignUp::Leave, true) if !competition.takes_sign_ups(wall) => format!(
+                "{player} is no longer signed up for {name}, and can't sign up again, because \
+                 sign-ups are closed."
+            ),
             (SignUp::Leave, true) => format!("{player} is no longer signed up for {name}."),
             (SignUp::Join, true) => {
                 let answer = format!("{player} is already signed up for {name}.");
@@ -202,15 +238,15 @@ impl Core {
         if let Some(competition) = running.max_by_key(|one| one.first) {
             return self.running_answer(competition, wall);
         }
-        if let Some(next) = self.competition_to_join(wall) {
+        if let Some(next) = self.running_or_next(wall) {
             let line = format!(
                 "{} {} {} {}",
                 next.name_in_game(),
                 when(next, wall).trim_start_matches("It "),
                 signed_up(next.sign_ups.len()),
-                self.sign_up_hint()
+                self.sign_up_hint(next, wall)
             );
-            return CommandAnswer::new(line, self.open_card(next));
+            return CommandAnswer::new(line, self.open_card(next, wall));
         }
         let last = (all.iter())
             .filter(|competition| competition.stage == Stage::Ended)
@@ -234,7 +270,7 @@ impl Core {
         let ends = when(competition, wall);
         let line = match first.len() {
             _ if board.is_empty() => {
-                let hint = self.sign_up_hint();
+                let hint = self.sign_up_hint(competition, wall);
                 format!("Nobody has signed up for {name} yet. {ends} {hint}")
             }
             0 => format!("Nobody who signed up for {name} has gained coleweight yet. {ends}"),

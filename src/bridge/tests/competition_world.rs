@@ -308,7 +308,11 @@ impl World {
 
     // Plans a competition on its page. The refusal, if it is refused.
     pub fn plan(&mut self, name: &str, first: &str, last: &str) -> Option<String> {
-        let actions = self.on_page("competitions", "competitions:save", &[name, first, last]);
+        let actions = self.on_page(
+            "competitions",
+            "competitions:save",
+            &[name, first, last, ""],
+        );
         refusal(&actions)
     }
 
