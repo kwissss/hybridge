@@ -5,16 +5,14 @@ use super::{CORRECTION_COOLDOWN, Definition, Invocation, Level, OPTIONAL_PLAYER,
 use crate::bridge::answer_style::{decimals, thousands};
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::cards::GREEN;
-use crate::bridge::coleweight::{Coleweight, Reading};
+use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::in_game::GameLine;
 use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::lookups::{Profile, Question};
 use crate::bridge::member_list::Membership;
 use crate::bridge::shown_name::ShownName;
-use crate::bridge::{
-    Action, Card, Chat, CommandAnswer, Core, Fetch, Mark, PlayerUuid, Rank, Requester,
-};
+use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Mark, PlayerUuid, Rank, Requester};
 
 pub const NEXT_RANK: Definition = Definition {
     name: "nextrank",
@@ -44,10 +42,10 @@ pub(in crate::bridge) struct NextRanks {
     // A typed name goes through the player directory first.
     pub(in crate::bridge) finding: Waiting<Requester>,
     // The answers that still wait for a read.
-    asking: Vec<Asked>,
+    asking: Vec<PendingAnswer>,
 }
 
-struct Asked {
+struct PendingAnswer {
     requester: Requester,
     player: Player,
     level_waits: bool,
@@ -59,8 +57,8 @@ struct Asked {
 
 struct Condition {
     text: String,
-    // What a line of the game leaves out when it is too long.
-    detail: Option<String>,
+    // For a line of the game that is too long with the whole text.
+    short: Option<String>,
     met: bool,
 }
 
@@ -74,7 +72,7 @@ fn condition(
     let shown = value.map_or_else(|| "unknown".into(), thousands);
     Some(Condition {
         text: written(format!("{shown} of {}", thousands(least))),
-        detail: None,
+        short: None,
         met: value.is_some_and(|value| value >= least),
     })
 }
@@ -90,13 +88,18 @@ fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Ve
     let experience = condition(rule.experience, prospects.experience, |count| {
         format!("{count} guild experience in 7 days")
     });
-    let place = condition(rule.place, prospects.place.map(u64::from), |count| {
-        format!("coleweight place {count}")
-    })
-    .map(|place| Condition {
-        detail,
-        met: (prospects.place).is_some_and(|place| Some(place) <= rule.place),
-        ..place
+    let place = rule.global_place.map(|lowest| {
+        let shown =
+            (prospects.place).map_or_else(|| "unknown".into(), |place| thousands(place.into()));
+        let place = format!("global place {shown} (needs {}", top(lowest));
+        Condition {
+            text: match detail {
+                Some(detail) => format!("{place}, {detail})"),
+                None => format!("{place})"),
+            },
+            short: Some(format!("{place})")),
+            met: meets_place(prospects.place, lowest),
+        }
     });
     let conditions = [level, days, experience, place];
     Some((
@@ -105,13 +108,9 @@ fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Ve
     ))
 }
 
-fn with_detail(text: &str, detail: Option<&str>) -> String {
-    detail.map_or_else(|| text.into(), |detail| format!("{text} ({detail})"))
-}
-
-fn game_list(conditions: &[Condition], details: bool) -> String {
-    let texts: Vec<String> = (conditions.iter())
-        .map(|one| with_detail(&one.text, one.detail.as_deref().filter(|_| details)))
+fn game_list(conditions: &[Condition], short: bool) -> String {
+    let texts: Vec<&str> = (conditions.iter())
+        .map(|one| one.short.as_deref().filter(|_| short).unwrap_or(&one.text))
         .collect();
     match texts.split_last() {
         Some((last, others)) if !others.is_empty() => {
@@ -167,7 +166,7 @@ impl Core {
             ),
             _ => (false, false),
         };
-        self.next_ranks.asking.push(Asked {
+        self.next_ranks.asking.push(PendingAnswer {
             requester,
             player,
             level_waits: level,
@@ -242,12 +241,14 @@ impl Core {
         {
             let asked = self.next_ranks.asking.remove(at);
             let gap = self.place_gap(&asked, now);
-            if gap.is_some() && self.needs_leaderboard(now) {
-                self.next_ranks.asking.push(Asked {
+            if gap.is_some()
+                && let Some(read) = self.ask_leaderboard(now)
+            {
+                self.next_ranks.asking.push(PendingAnswer {
                     leaderboard_waits: true,
                     ..asked
                 });
-                actions.extend(self.fetch(Fetch::ColeweightLeaderboard, now));
+                actions.extend(read);
                 continue;
             }
             let detail = match &asked.reading {
@@ -255,7 +256,7 @@ impl Core {
                 Some(Reading::Hidden) => Some("SkyBlock API hidden".into()),
                 _ => gap
                     .and_then(|(weight, place)| self.missing_coleweight(weight, place, now))
-                    .map(|missing| format!("{} coleweight missing", decimals(missing))),
+                    .map(|missing| format!("{} more coleweight", decimals(missing))),
             };
             actions.extend(self.next_rank_answer(asked.requester, &asked.player, detail, now));
         }
@@ -263,7 +264,7 @@ impl Core {
     }
 
     // The member's weight, and the place of the next rank that the member misses.
-    fn place_gap(&self, asked: &Asked, now: Instant) -> Option<(f64, u32)> {
+    fn place_gap(&self, asked: &PendingAnswer, now: Instant) -> Option<(f64, u32)> {
         let Some(Reading::Good(Coleweight { weight, place, .. })) = asked.reading else {
             return None;
         };
@@ -271,8 +272,8 @@ impl Core {
         let Some(Climb::Rises(prospects)) = self.climb(rules, asked.player.uuid, now) else {
             return None;
         };
-        let wanted = prospects.next()?.place?;
-        (place > wanted).then_some((weight, wanted))
+        let lowest = prospects.next()?.global_place?;
+        (!meets_place(Some(place), lowest)).then_some((weight, lowest))
     }
 
     fn next_rank_answer(
@@ -339,30 +340,29 @@ impl Core {
         };
         let gets = |rank: &str| format!("They get {rank} with the next daily run.");
         let given = self.rank_of_run(uuid, now);
-        let game_line = |details| {
+        let game_line = |short| {
             let mut line = format!(
                 "{}'s next rank is {}, with {}.",
                 name.plain(),
                 next.as_str(),
-                game_list(&conditions, details)
+                game_list(&conditions, short)
             );
             if let Some(rank) = &given {
                 line.push_str(&format!(" {}", gets(rank.as_str())));
             }
             line
         };
-        let mut line = game_line(true);
+        let mut line = game_line(false);
         let room = GameLine::room(Chat::Guild.chat_prefix());
         if GameLine::chat_text_length(&line, self.settings.filtered_words()) > room {
-            line = game_line(false);
+            line = game_line(true);
         }
         let mut lines = vec![format!("{name}'s next rank is {next}.")];
         lines.extend(conditions.iter().map(|condition| {
-            let text = with_detail(&condition.text, condition.detail.as_deref());
             if condition.met {
-                format!("{} {text}", self.mark(Mark::Success))
+                format!("{} {}", self.mark(Mark::Success), condition.text)
             } else {
-                text
+                condition.text.clone()
             }
         }));
         lines.extend(given.map(|rank| gets(&rank.to_string())));

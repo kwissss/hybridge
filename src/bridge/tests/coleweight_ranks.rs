@@ -13,7 +13,7 @@ const ON_THE_LADDER: [PlayerUuid; 4] = [ALEX, BOB, CARL, STEVE];
 
 pub(super) fn placed(rank: &str, place: u32) -> RankRule {
     RankRule {
-        place: Some(place),
+        global_place: Some(place),
         ..rule(rank, None, None, None)
     }
 }
@@ -131,7 +131,7 @@ fn the_audit_of_a_promotion_names_the_place_that_the_rule_asks_for() {
     let rules = vec![
         rule("Member", None, None, None),
         RankRule {
-            place: Some(5_000),
+            global_place: Some(5_000),
             ..rule("Elite", None, Some(200), None)
         },
     ];
@@ -140,7 +140,7 @@ fn the_audit_of_a_promotion_names_the_place_that_the_rule_asks_for() {
     assert_eq!(promotions(&all), ["Alex Elite"]);
     let promoted = "[MVP+] Alex was promoted from Member to Elite";
     let replied = core.handle(line(promoted), at);
-    let reason = "From Member to Elite, whose rule asks for 200 days in the guild and global place 5,000 or higher.";
+    let reason = "From Member to Elite, whose rule asks for 200 days in the guild and global place in the top 5,000.";
     assert!(
         replied.iter().any(|action| matches!(action,
             Action::Audit { card, .. } if format!("{card:?}").contains(reason))),
@@ -264,13 +264,111 @@ fn a_throttle_stops_the_reads_until_it_ends() {
     assert_eq!(alerts(&all), [&unchecked("1 member, so they stay")]);
 }
 
+// Ticks once a minute for this long.
+fn ticks(core: &mut Core, from: Instant, length: Duration) -> Vec<Action> {
+    (1..=length.as_secs() / 60)
+        .flat_map(|minute| core.handle(Event::Tick, from + Duration::from_secs(60 * minute)))
+        .collect()
+}
+
+// A run waits 5 minutes for ninjune.dev at most. The members read so far still move up.
+#[test]
+fn a_long_throttle_ends_the_reads_of_the_run_at_once() {
+    let rules = vec![
+        rule("Member", None, None, None),
+        rule("Elite", None, Some(200), None),
+        placed("Officer", 100),
+    ];
+    let (mut core, now, listed) = running(rules);
+    let throttle = HOUR * 6;
+    // The reads have no fixed order, so /nextrank reads Alex first.
+    core.handle(super::next_ranks::asked("Alex"), now);
+    let mut all = core.handle(fetched(coleweight(ALEX), GOOD), now);
+    let mut reads = [asked(&listed), asked(&all)].concat();
+    reads.retain(|fetch| {
+        !matches!(fetch, Fetch::ColeweightLeaderboard) && *fetch != coleweight(ALEX)
+    });
+    let mut at = now;
+    if reads.is_empty() {
+        at += Duration::from_secs(2);
+        reads = asked(&core.handle(Event::Tick, at));
+    }
+    let [Fetch::Coleweight(uuid)] = reads[..] else {
+        panic!("{reads:?}");
+    };
+    all = core.handle(throttled(uuid, Some(throttle)), at);
+    all.extend(ticks(&mut core, at, throttle));
+    assert_eq!(asked(&all), []);
+    assert_eq!(promotions(&all), ["Alex Elite"]);
+    assert_eq!(alerts(&all), [&unchecked("3 members, so they stay")]);
+    // The next daily run tries again.
+    let start = now + DAY;
+    let started = core.handle(Event::Tick, start);
+    let (later, listed) = read(&mut core, started, start);
+    let (_, players, _) = answer_reads(&mut core, listed, later, places(&[]));
+    assert_eq!(players.len(), 4);
+}
+
+#[test]
+fn the_alert_counts_the_members_whom_a_long_throttle_left_unread() {
+    let (mut core, now, listed) = running(member_elite_officer());
+    let fails = |uuid| throttled(uuid, Some(Duration::from_secs(301)));
+    let (_, players, all) = answer_reads(&mut core, listed, now, fails);
+    assert_eq!(players.len(), 1);
+    assert_eq!(alerts(&all), [&unchecked("4 members, so they stay")]);
+}
+
+// Each throttle is short, but the third one ends 7 minutes after the first one came.
+#[test]
+fn short_throttles_that_repeat_end_the_reads_of_the_run_too() {
+    let (mut core, now, listed) = running(member_elite_officer());
+    let wait = Duration::from_secs(140);
+    let mut actions = listed;
+    for count in 0..3 {
+        let at = now + wait * count;
+        let [Fetch::Coleweight(uuid)] = asked(&actions)[..] else {
+            panic!("read {count}: {actions:?}");
+        };
+        assert_eq!(alerts(&actions), Vec::<&Action>::new(), "read {count}");
+        let mut waited = core.handle(throttled(uuid, Some(wait)), at);
+        waited.extend(core.handle(Event::Tick, at + wait - Duration::from_secs(1)));
+        assert_eq!(asked(&waited), [], "read {count}");
+        if count == 2 {
+            assert_eq!(alerts(&waited), [&unchecked("4 members, so they stay")]);
+        }
+        actions = core.handle(Event::Tick, at + wait);
+    }
+    assert_eq!(asked(&actions), []);
+}
+
+// Save starts the failed reads again, and the run still waits 5 minutes at most.
+#[test]
+fn a_preview_during_a_run_does_not_make_the_run_wait_longer() {
+    let (mut core, now, listed) = running(member_elite_officer());
+    let at = |seconds| now + Duration::from_secs(seconds);
+    let wait = Some(Duration::from_secs(200));
+    let [Fetch::Coleweight(first)] = asked(&listed)[..] else {
+        panic!("{listed:?}");
+    };
+    core.handle(throttled(first, wait), now);
+    let open = member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1");
+    core.handle(open, at(190));
+    core.handle(panel_press("auto_ranks:save", &[], "b1"), at(190));
+    let next = core.handle(Event::Tick, at(200));
+    let [Fetch::Coleweight(second)] = asked(&next)[..] else {
+        panic!("{next:?}");
+    };
+    let ended = core.handle(throttled(second, wait), at(200));
+    assert_eq!(alerts(&ended), [&unchecked("4 members, so they stay")]);
+}
+
 #[test]
 fn while_coleweight_is_off_nobody_moves_to_a_rank_with_a_place_and_the_others_go_on() {
     let rules = vec![
         rule("Member", None, None, None),
         rule("Elite", None, Some(200), None),
         RankRule {
-            place: Some(5_000),
+            global_place: Some(5_000),
             ..rule("Officer", None, Some(1), None)
         },
     ];

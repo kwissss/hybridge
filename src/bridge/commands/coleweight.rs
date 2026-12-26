@@ -125,7 +125,7 @@ impl Core {
                      Collections in the SkyBlock Menu under Settings, API Settings, then try again.",
                     player.name.plain()
                 ),
-                Reading::Failed => no_answer(),
+                Reading::Failed => (self.switched_off(&COLEWEIGHT)).unwrap_or_else(no_answer),
             };
             actions.extend(self.lookup_failure(&COLEWEIGHT, requester, failure));
         }

@@ -128,6 +128,11 @@ impl Core {
                 return self.join_request_unnamed(&unknown.name, check, &text, now);
             }
         };
+        // Mojang can name the player after an officer let them in.
+        let joined = self.member_facts(uuid).joined;
+        if joined.is_some_and(|joined| joined >= self.wall_time(requested)) {
+            return vec![];
+        }
         if let Some(ban) = self.bans.of(uuid) {
             let check = JoinCheck {
                 uuid: Some(uuid),
@@ -259,7 +264,7 @@ impl Core {
         } else if settings.min_level() > 0 && !settings.lookups() {
             "there's no Hypixel API key to check the SkyBlock level"
         } else if settings.max_coleweight_place().is_some() && !settings.coleweight() {
-            "there's a minimum coleweight place, but coleweight is off"
+            "there's a minimum global place, but coleweight is off"
         } else {
             return self.auto_accept_checks(player, uuid, until, now);
         };

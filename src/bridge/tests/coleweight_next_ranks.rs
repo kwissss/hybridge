@@ -1,5 +1,7 @@
 use super::auto_ranks::{guild, profile, rule};
-use super::coleweight::{GOOD, asked as asked_service, at_place, coleweight, hidden};
+use super::coleweight::{
+    GOOD, asked as asked_service, at_place, coleweight, hidden, turn_coleweight_off,
+};
 use super::coleweight_ranks::{placed, with_coleweight};
 use super::lookups::{answered, profiles};
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
@@ -74,11 +76,11 @@ fn nextrank_shows_the_place_and_the_coleweight_that_is_missing_for_it() {
     let (line, card) = both(|| elite_at(5), answers);
     assert_eq!(
         line,
-        "Alex's next rank is Elite, with coleweight place 17,745 of 5 (24,613.24 coleweight missing)."
+        "Alex's next rank is Elite, with global place 17,745 (needs the top 5, 24,613.24 more coleweight)."
     );
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\ncoleweight place 17,745 of 5 (24,613.24 coleweight missing)"
+        "Alex's next rank is Elite.\nglobal place 17,745 (needs the top 5, 24,613.24 more coleweight)"
     );
 }
 
@@ -92,7 +94,7 @@ fn a_member_who_meets_the_place_needs_no_leaderboard() {
     assert_eq!(
         card_text(&answer_card(answered)),
         "Alex's next rank is Elite.\n\
-         ✅ coleweight place 5,000 of 5,000\n\
+         ✅ global place 5,000 (needs the top 5,000)\n\
          They get Elite with the next daily run."
     );
 }
@@ -100,22 +102,22 @@ fn a_member_who_meets_the_place_needs_no_leaderboard() {
 #[test]
 fn what_is_not_known_is_left_out_and_the_place_still_shows() {
     let board_failed = || vec![alex(GOOD), answered(Fetch::ColeweightLeaderboard, 502, "")];
-    let unknown = "coleweight place unknown of 5";
+    let unknown = "global place unknown (needs the top 5";
     for (label, answers, text) in [
         (
             "no leaderboard",
             board_failed(),
-            "coleweight place 17,745 of 5".to_string(),
+            "global place 17,745 (needs the top 5)".to_string(),
         ),
         (
             "a failed read",
             vec![answered(coleweight(ALEX), 502, "")],
-            unknown.into(),
+            format!("{unknown})"),
         ),
         (
             "a hidden API",
             vec![alex(&hidden())],
-            format!("{unknown} (SkyBlock API hidden)"),
+            format!("{unknown}, SkyBlock API hidden)"),
         ),
     ] {
         let (mut core, now) = with_guild_data(elite_at(5));
@@ -139,7 +141,7 @@ fn no_missing_coleweight_shows_when_the_leaderboard_already_has_less() {
     let (_, card) = both(|| elite_at(5), answers);
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\ncoleweight place 17,745 of 5"
+        "Alex's next rank is Elite.\nglobal place 17,745 (needs the top 5)"
     );
 }
 
@@ -148,14 +150,14 @@ fn the_level_and_the_place_are_read_at_the_same_time() {
     let rules = vec![
         member_start(),
         RankRule {
-            place: Some(5),
+            global_place: Some(5),
             ..rule("Elite", None, None, Some(200))
         },
     ];
     let level = || fetched(profiles(ALEX), &profile(ALEX, 18_850));
     let expected = "Alex's next rank is Elite.\n\
          SkyBlock level 188 of 200\n\
-         coleweight place 17,745 of 5 (24,613.24 coleweight missing)";
+         global place 17,745 (needs the top 5, 24,613.24 more coleweight)";
     for level_first in [true, false] {
         let (mut core, now) = with_guild_data(with_coleweight(start(rules.clone())));
         let first = core.handle(asked("Alex"), now);
@@ -211,7 +213,21 @@ fn while_coleweight_is_off_nextrank_reads_nothing_and_says_why() {
     assert_eq!(asked_service(&actions), []);
     assert_eq!(
         card_text(&answer_card(actions)),
-        "Alex's next rank is Elite.\ncoleweight place unknown of 5,000 (coleweight is off)"
+        "Alex's next rank is Elite.\nglobal place unknown (needs the top 5,000, coleweight is off)"
+    );
+}
+
+// An admin turns coleweight off while the place is on its way.
+#[test]
+fn nextrank_reads_no_leaderboard_once_coleweight_is_off() {
+    let (mut core, now) = with_guild_data(elite_at(5));
+    core.handle(asked("Alex"), now);
+    turn_coleweight_off(&mut core, now);
+    let actions = core.handle(alex(GOOD), now);
+    assert_eq!(asked_service(&actions), []);
+    assert_eq!(
+        card_text(&answer_card(actions)),
+        "Alex's next rank is Elite.\nglobal place unknown (needs the top 5, coleweight is off)"
     );
 }
 
@@ -223,7 +239,7 @@ fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
         vec![
             member_start(),
             RankRule {
-                place: Some(5),
+                global_place: Some(5),
                 ..rule(rank, Some(250_000), Some(1_000), Some(500))
             },
             rule("Officer", None, Some(200), None),
@@ -260,6 +276,6 @@ fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
     actions.extend(core.handle(alex(GOOD), now));
     actions.extend(core.handle(leaderboard(), now));
     let sent = sends_over_time(&mut core, actions, now);
-    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days and coleweight place 17,745 of 5. They get Officer with the next daily run.";
+    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days and global place 17,745 (needs the top 5). They get Officer with the next daily run.";
     assert!(sent.contains(&Action::SendInGame(whole.into())), "{sent:?}");
 }

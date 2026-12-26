@@ -1,6 +1,6 @@
 use super::auto_rank_runs::{logged_in, on, read};
 use super::auto_ranks::{members, opened, rule};
-use super::coleweight::{asked, at_place, coleweight};
+use super::coleweight::{asked, at_place, coleweight, throttled};
 use super::coleweight_ranks::{answer_reads, member_elite_officer, placed, with_coleweight};
 use super::joining_page::private_text;
 use super::lookups::answered;
@@ -50,7 +50,7 @@ fn an_admin_sets_a_place_from_1_to_5000() {
     assert_eq!(fields.len(), 4);
     assert_eq!(
         (fields[3].label.as_str(), fields[3].value.as_str()),
-        ("Lowest global coleweight place, or off", "off")
+        ("Lowest global place, or off", "off")
     );
     for wrong in ["0", "5001", "top 10"] {
         let refused = core.handle(elite_asks_for(wrong), now);
@@ -61,8 +61,8 @@ fn an_admin_sets_a_place_from_1_to_5000() {
         );
     }
     for (place, line) in [
-        ("5000", "**Elite** · global place 5,000 or higher\n"),
-        ("1", "**Elite** · global place 1 or higher\n"),
+        ("5000", "**Elite** · global place in the top 5,000\n"),
+        ("1", "**Elite** · global place in the top 1\n"),
         ("OFF", "**Elite** · needs a condition\n"),
     ] {
         let set = core.handle(elite_asks_for(place), now);
@@ -89,7 +89,7 @@ fn the_preview_fills_in_as_places_arrive_and_a_failed_read_does_not_block_confir
     assert!(
         shown.ends_with(
             "**Nobody would move up now.**\n\
-             -# Coleweight places read for 0 of 3. The list fills in as they come."
+             -# Global places read for 0 of 3. The list fills in as they come."
         ),
         "{shown}"
     );
@@ -114,8 +114,8 @@ fn the_preview_fills_in_as_places_arrive_and_a_failed_read_does_not_block_confir
         at += Duration::from_secs(2);
         reads = asked(&core.handle(Event::Tick, at));
     }
-    assert!(pages[0].contains("-# Coleweight places read for 1 of 3."));
-    assert!(pages[1].contains("-# Coleweight places read for 2 of 3."));
+    assert!(pages[0].contains("-# Global places read for 1 of 3."));
+    assert!(pages[1].contains("-# Global places read for 2 of 3."));
     assert!(
         pages[2].ends_with(
             "**1 member would move up now.** Check the list, then confirm.\n\
@@ -131,7 +131,7 @@ fn the_preview_fills_in_as_places_arrive_and_a_failed_read_does_not_block_confir
     assert_eq!(
         audits(&confirmed),
         [
-            "Rank rules · Members › Automatic ranks\n**Before:** Member; Elite with 300 days in the guild\n**After:** Member; Elite with global place 5,000 or higher"
+            "Rank rules · Members › Automatic ranks\n**Before:** Member; Elite with 300 days in the guild\n**After:** Member; Elite with global place in the top 5,000"
         ]
     );
 }
@@ -203,4 +203,31 @@ fn while_coleweight_is_off_the_preview_reads_nothing() {
     let panel = panel_of(&saved);
     assert!(text(panel).ends_with("**Nobody would move up now.**"));
     assert_eq!(buttons(panel)[1].0, "Confirm");
+}
+
+// The admin does not wait for hours, and the members without a place stay at their rank.
+#[test]
+fn a_long_throttle_ends_the_reads_of_the_preview_and_confirm_appears() {
+    let (mut core, now) = page(start_and_elite());
+    core.handle(elite_asks_for("5000"), now);
+    let throttle = Duration::from_secs(6 * 3_600);
+    let failed = "**Nobody would move up now.**\n\
+                  -# Couldn't check the coleweight of 3 members, so they stay at their rank.";
+    let saved = core.handle(panel_press("auto_ranks:save", &[], "b2"), now);
+    let [Fetch::Coleweight(first)] = asked(&saved)[..] else {
+        panic!("{saved:?}");
+    };
+    let answered = core.handle(throttled(first, Some(throttle)), now);
+    let shown = edited(&answered);
+    assert!(shown.ends_with(failed), "{shown}");
+    assert_eq!(asked(&answered), []);
+    // A new preview during the throttle has its answer at once too.
+    core.handle(panel_press("auto_ranks:cancel", &[], "b3"), now);
+    let at = now + Duration::from_secs(60);
+    let saved = core.handle(panel_press("auto_ranks:save", &[], "b4"), at);
+    let shown = edited(&saved);
+    assert!(shown.ends_with(failed), "{shown}");
+    assert_eq!(asked(&saved), []);
+    let page = core.handle(panel_press("auto_ranks:next", &[], "b5"), at);
+    assert_eq!(buttons(panel_of(&page))[1].0, "Confirm");
 }

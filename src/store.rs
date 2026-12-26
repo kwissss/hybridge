@@ -203,7 +203,7 @@ const MIGRATIONS: &[&str] = &["
         PRIMARY KEY (uuid, dice)
     ) STRICT;
 ", "
-    ALTER TABLE rank_rules ADD COLUMN coleweight_place INTEGER;
+    ALTER TABLE rank_rules ADD COLUMN global_place INTEGER;
 "];
 
 #[derive(Clone)]

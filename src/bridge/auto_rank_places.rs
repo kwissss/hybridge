@@ -3,14 +3,16 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::auto_ranks::DAY;
 use super::cards::{YELLOW, alert};
-use super::coleweight::{Coleweight, Reading};
+use super::coleweight::Reading;
 use super::{Action, AlertKind, Core, PlayerUuid};
 
 // Between an answer of ninjune.dev and the next read that nobody waits for. A small service gets
 // a guild's reads one at a time.
 const PAUSE: Duration = Duration::from_secs(2);
+// How long a run or a preview waits for ninjune.dev in all, from its first 429.
+const WAITS: Duration = Duration::from_secs(300);
 
-// The global coleweight places of the members on the ladder.
+// The global places of the members on the ladder.
 #[derive(Default)]
 pub(super) struct RankPlaces {
     // With the time from which the read counts for a day. The place is None while the member's
@@ -20,6 +22,8 @@ pub(super) struct RankPlaces {
     failed: HashSet<PlayerUuid>,
     reading: Option<PlayerUuid>,
     next_at: Option<Instant>,
+    // The end of WAITS, once the last run or preview met a throttle.
+    waits_until: Option<Instant>,
     // The last run had a failed read, and its alert went out.
     alerted: bool,
 }
@@ -43,13 +47,10 @@ impl RankPlaces {
         }
     }
 
-    pub(super) fn retry(&mut self) {
-        self.failed.clear();
-    }
-
     pub(super) fn run_started(&mut self, wall: SystemTime) {
         self.known.retain(|_, (at, _)| counts(*at, wall));
         self.failed.clear();
+        self.waits_until = None;
     }
 }
 
@@ -62,17 +63,34 @@ impl Core {
         }
     }
 
+    // For a new preview. A run that is on keeps its limit.
+    pub(super) fn retry_places(&mut self) {
+        let running = self.auto_ranks.run_since().is_some();
+        let places = &mut self.auto_ranks.places;
+        places.failed.clear();
+        if !running {
+            places.waits_until = None;
+        }
+    }
+
+    // Reads the first one. A throttle that lasts too long fails them all instead.
     pub(super) fn fetch_places(&mut self, missing: &[PlayerUuid], now: Instant) -> Vec<Action> {
         let places = &mut self.auto_ranks.places;
-        if places.reading.is_some()
-            || places.next_at.is_some_and(|at| now < at)
-            || self.fetches.coleweight_throttled(now)
-        {
-            return vec![];
-        }
         let Some(&uuid) = missing.first() else {
             return vec![];
         };
+        if places.reading.is_some() {
+            return vec![];
+        }
+        if let Some(ends) = self.fetches.coleweight_throttled(now) {
+            if ends > *places.waits_until.get_or_insert(now + WAITS) {
+                places.failed.extend(missing);
+            }
+            return vec![];
+        }
+        if places.next_at.is_some_and(|at| now < at) {
+            return vec![];
+        }
         places.reading = Some(uuid);
         self.ask_coleweight(uuid, now)
     }
@@ -89,27 +107,20 @@ impl Core {
         let places = &mut self.auto_ranks.places;
         places.reading = None;
         places.next_at = Some(now + PAUSE);
-        match reading {
-            Reading::Good(Coleweight { place, .. }) => {
-                places.known.insert(uuid, (at, Some(*place)));
-            }
-            Reading::Hidden => {
-                places.known.insert(uuid, (at, None));
-            }
-            Reading::Failed => {
-                places.failed.insert(uuid);
-            }
+        if *reading == Reading::Failed {
+            places.failed.insert(uuid);
+        } else {
+            places.known.insert(uuid, (at, reading.place()));
         }
     }
 
     // A run counts a known place for a day, so without this it could miss the place that /nextrank
     // showed since. The same place again changes nothing, also from a cached answer.
     pub(super) fn rank_place_changed(&mut self, uuid: PlayerUuid, reading: &Reading, now: Instant) {
-        let place = match reading {
-            Reading::Good(Coleweight { place, .. }) => Some(*place),
-            Reading::Hidden => None,
-            Reading::Failed => return,
-        };
+        if *reading == Reading::Failed {
+            return;
+        }
+        let place = reading.place();
         let wall = self.wall_time(now);
         let places = &mut self.auto_ranks.places;
         if !matches!(places.read(uuid, wall), PlaceRead::Known(known) if known == place) {

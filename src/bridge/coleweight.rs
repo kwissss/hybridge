@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
+use super::answer_style::thousands;
 use super::cached::{Cached, State};
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::{Action, Core, PlayerUuid};
@@ -36,6 +37,14 @@ pub(super) enum Reading {
 }
 
 impl Reading {
+    // None for a player without one, whose SkyBlock API is hidden or whose read failed.
+    pub(super) fn place(&self) -> Option<u32> {
+        match self {
+            Reading::Good(read) => Some(read.place),
+            Reading::Hidden | Reading::Failed => None,
+        }
+    }
+
     fn of(body: &str) -> Self {
         Self::read(body).unwrap_or(Reading::Failed)
     }
@@ -73,30 +82,45 @@ pub(super) struct ColeweightReads {
     weights: Cached<Vec<f64>>,
 }
 
+// A lower number is a better place, so the lowest place that counts gives a top.
+pub(super) fn meets_place(place: Option<u32>, lowest: u32) -> bool {
+    place.is_some_and(|place| place <= lowest)
+}
+
+pub(super) fn top(lowest: u32) -> String {
+    format!("the top {}", thousands(u64::from(lowest)))
+}
+
 pub(super) fn no_answer() -> String {
     unavailable(&Fetch::ColeweightLeaderboard)
 }
 
 impl Core {
     // For a read that somebody waits for. A feature keeps its entry in its own state first,
-    // because an answer that still counts comes at once.
+    // because an answer that still counts comes at once. While coleweight is off, every read fails.
     pub(super) fn ask_coleweight(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        if !self.settings.coleweight() {
+            return self.coleweight_answered(uuid, &Reading::Failed, now);
+        }
         if let Some((at, reading)) = self.coleweight.answers.get(&uuid)
             && now.duration_since(*at) < COUNTS
         {
             let reading = reading.clone();
             return self.coleweight_answered(uuid, &reading, now);
         }
-        if self.fetches.coleweight_throttled(now) {
+        if self.fetches.coleweight_throttled(now).is_some() {
             return self.coleweight_answered(uuid, &Reading::Failed, now);
         }
         self.fetch(Fetch::Coleweight(uuid), now)
     }
 
-    // Whether the leaderboard must be read first. While it can't be read, it stays unknown.
-    pub(super) fn needs_leaderboard(&self, now: Instant) -> bool {
-        self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing
-            && !self.fetches.coleweight_throttled(now)
+    // The read of the leaderboard that must come first. None when it is there, and while it can't
+    // be read.
+    pub(super) fn ask_leaderboard(&mut self, now: Instant) -> Option<Vec<Action>> {
+        let reads = self.settings.coleweight()
+            && self.coleweight.weights.state(LEADERBOARD_COUNTS, now) == State::Missing
+            && self.fetches.coleweight_throttled(now).is_none();
+        reads.then(|| self.fetch(Fetch::ColeweightLeaderboard, now))
     }
 
     // The coleweight that a player with this weight still needs for the place.

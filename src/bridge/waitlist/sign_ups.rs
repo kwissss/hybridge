@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use super::{Change, Eligibility};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::cards::{GREEN, RED};
-use crate::bridge::coleweight::{Coleweight, Reading};
+use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
 use crate::bridge::lookups::{Asking, Profile, Question};
 use crate::bridge::requester::{CommandAnswer, Requester};
 use crate::bridge::{Action, Card, Core, PlayerUuid, Press};
@@ -160,13 +160,15 @@ impl Core {
         match reading {
             Reading::Failed => Some(PLACE_NOT_CHECKED.into()),
             Reading::Hidden => Some(HIDDEN_API.into()),
-            Reading::Good(Coleweight { place, .. }) => (*place > max).then(|| {
-                format!(
-                    "You're at global place {} of the coleweight leaderboard, and the guild asks for place {} or higher. {ONCE_REACHED}",
-                    thousands(u64::from(*place)),
-                    thousands(u64::from(max))
-                )
-            }),
+            Reading::Good(Coleweight { place, .. }) => {
+                (!meets_place(Some(*place), max)).then(|| {
+                    format!(
+                        "You're at global place {}, and the guild asks for {}. {ONCE_REACHED}",
+                        thousands(u64::from(*place)),
+                        top(max)
+                    )
+                })
+            }
         }
     }
 

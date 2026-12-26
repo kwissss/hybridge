@@ -78,7 +78,7 @@ pub(super) fn preview_blocks(
     }
     if !judgement.places_missing.is_empty() {
         lines.push(format!(
-            "-# Coleweight places read for {} of {}. The list fills in as they come.",
+            "-# Global places read for {} of {}. The list fills in as they come.",
             judgement.places_wanted - judgement.places_missing.len(),
             judgement.places_wanted
         ));
