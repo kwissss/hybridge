@@ -1,6 +1,5 @@
 use azalea::auth::RefreshMicrosoftAuthTokenError;
 use opentelemetry::trace::Status;
-use tokio::time::error::Elapsed;
 use tracing::Span;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use twilight_gateway::error::{ReceiveMessageError, ReceiveMessageErrorType};
@@ -9,6 +8,7 @@ use twilight_http::error::ErrorType;
 use twilight_http::response::DeserializeBodyError;
 
 use super::root_end::mark_root;
+use crate::discord::http::{self, Unreadable};
 
 // The target of a log line that holds the full text of an error, which can hold a message or a name.
 // The logs on stdout keep the line for the admin, and the trace and log exports drop it.
@@ -19,6 +19,8 @@ pub(crate) const FULL_ERROR: &str = "hybridge::full_error";
 pub(crate) const NOT_THE_JSON: &str = "the answer is not the expected JSON";
 
 const UNFINISHED: &str = "the answer did not end in time";
+
+const OTHER: &str = "another error, whose full text only the logs on stdout hold";
 
 // The text for an error in the exports, in its log line and in the error status. The Display of an error can hold a
 // message or a name: twilight's appends the body of Discord's answer, and reqwest's the URL. So each
@@ -83,6 +85,17 @@ impl StatusText for DeserializeBodyError {
     }
 }
 
+impl StatusText for http::Error {
+    fn status_text(&self) -> String {
+        match self {
+            Self::Request(err) => err.status_text(),
+            Self::Answer(Unreadable::Body(err)) => err.status_text(),
+            Self::Answer(Unreadable::Unfinished(_)) => UNFINISHED.into(),
+            Self::Text(_) => OTHER.into(),
+        }
+    }
+}
+
 impl StatusText for reqwest::Error {
     fn status_text(&self) -> String {
         if self.is_timeout() {
@@ -141,15 +154,7 @@ impl StatusText for rusqlite::Error {
 
 impl StatusText for Box<dyn std::error::Error + Send + Sync> {
     fn status_text(&self) -> String {
-        if let Some(err) = self.downcast_ref::<twilight_http::Error>() {
-            err.status_text()
-        } else if let Some(err) = self.downcast_ref::<DeserializeBodyError>() {
-            err.status_text()
-        } else if self.is::<Elapsed>() {
-            UNFINISHED.into()
-        } else {
-            "another error, whose full text only the logs on stdout hold".into()
-        }
+        OTHER.into()
     }
 }
 
@@ -246,7 +251,7 @@ mod tests {
     async fn an_answer_that_never_ends_marks_the_spans_with_that() {
         let endless = std::future::pending::<()>();
         let body = tokio::time::timeout(Duration::ZERO, endless).await;
-        let body: Box<dyn Error + Send + Sync> = body.expect_err("it never ends").into();
+        let body: crate::discord::http::Error = body.expect_err("it never ends").into();
         let text = "the answer did not end in time";
         assert_eq!(marked(body), [text, text]);
         assert_eq!(marked(ErrorType::RequestCanceled), [text, text]);

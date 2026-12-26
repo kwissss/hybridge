@@ -34,7 +34,6 @@ REVIEWED = {
     "src/api.rs number": "missing and unreadable headers both mean no header",
     "src/store.rs discord_id": "a stored ID that is not a Discord ID is no ID",
     "src/discord/post.rs create_message": "a post that works is always Some",
-    "src/discord/post.rs message_id": "a post always has an ID",
     "src/discord/post.rs direct_message": "a DM that works is always Some",
     "src/discord/post.rs head_emojis": "an empty list is Some, so None is a failure",
     "src/discord/post.rs upload_emoji": "an uploaded emoji always has an ID",
