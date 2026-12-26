@@ -169,7 +169,7 @@ fn competition_blocks(panel: NonZeroU64, competition: &Competition) -> [Block; 2
         Stage::Planned => format!("starts <t:{first}:R>"),
         _ => format!("ends <t:{end}:R>"),
     };
-    let signed_up = match competition.sign_ups.len() {
+    let signed_up = match competition.players().count() {
         0 => "nobody signed up yet".into(),
         count => format!("{count} signed up"),
     };

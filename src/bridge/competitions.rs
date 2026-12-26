@@ -49,8 +49,9 @@ pub struct Competition {
     // When an admin last set the first day.
     pub first_set: SystemTime,
     pub stage: Stage,
+    // Those of removed players too, for when an admin lets them back.
     pub sign_ups: BTreeSet<PlayerUuid>,
-    // The players whom an admin removed. They can't sign up again.
+    // The players whom an admin removed. They don't take part and can't sign up.
     pub removed_players: BTreeSet<PlayerUuid>,
     // The latest card with the buttons.
     pub card: Option<MessageRef>,
@@ -71,6 +72,11 @@ impl Competition {
 
     fn open(&self, wall: SystemTime) -> bool {
         self.stage != Stage::Ended && wall < self.end()
+    }
+
+    // Who takes part.
+    fn players(&self) -> impl Iterator<Item = &PlayerUuid> {
+        self.sign_ups.difference(&self.removed_players)
     }
 
     // When sign-ups close before the end.

@@ -6,7 +6,8 @@ use super::*;
 use crate::bridge::components::{COMPONENTS, component_count};
 
 const PAGE: &str = "competitions";
-const RULE: &str = "A removed player is off the standings and can't sign up again.";
+const RULE: &str = "A removed player is off the standings and can't sign up. Letting them back also \
+                    brings back their sign-up.";
 const REFUSED: &str = "Alex was removed from Winter Rush. Ask an admin to change that.";
 
 fn control(world: &World, action: &str) -> String {
@@ -72,7 +73,10 @@ fn an_admin_removes_a_player_who_cannot_sign_up_again() {
 fn an_admin_lets_a_removed_player_back() {
     let mut world = signed_up("removals-readmit", &["Alex"]);
     submit(&mut world, "removed", "Alex");
-    assert_eq!(world.stored()[0].sign_ups, [].into());
+    assert_eq!(
+        world.in_game("Alex", "!comp leave"),
+        "Alex isn't signed up for Winter Rush."
+    );
     // Nobody is signed up, and the page still leads to the removed player.
     let opened = world.open(PAGE);
     assert_eq!(rows(panel_of(&opened))[0], ["Change", "Players", "Cancel"]);
@@ -81,16 +85,13 @@ fn an_admin_lets_a_removed_player_back() {
         audits(&back),
         [
             "Competition Winter Rush · Members › Competitions\n**Before:** Alex removed\n\
-             **After:** Alex can sign up again"
+             **After:** Alex signed up"
         ]
     );
     let opened = world.open(PAGE);
     assert!(!text(panel_of(&opened)).contains("Removed"));
-    let line = world.in_game("Alex", "!comp join");
-    assert!(
-        line.starts_with("Alex signed up for Winter Rush."),
-        "{line}"
-    );
+    let again = world.in_game("Alex", "!comp join");
+    assert_eq!(again, "Alex is already signed up for Winter Rush.");
 }
 
 #[test]
@@ -124,6 +125,23 @@ fn an_admin_removes_a_guild_member_who_is_not_signed_up() {
     let again = submit(&mut world, "removed", "Alex");
     let already = "**Settings**\nAlex is already removed. \"Let a player back\" undoes that.";
     assert_eq!(refusal(&again).unwrap(), already);
+}
+
+// An undone mistake signs up nobody, and brings back who was signed up, up to the result.
+#[test]
+fn letting_a_player_back_between_the_end_and_the_result_restores_the_state_before() {
+    let mut world = signed_up("removals-undo", &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 110.0), (BOB, 101.0), (CARL, 190.0)]);
+    world.go_to(november(18, 23, 59));
+    world.shows.insert(BOB, Shows::Nothing);
+    world.go_to(november(19, 0, 30));
+    for player in ["Alex", "Carl"] {
+        submit(&mut world, "removed", player);
+        submit(&mut world, "readmitted", player);
+    }
+    world.go_to(november(19, 1, 5));
+    assert_eq!(world.stored()[0].standings, [(ALEX, 10.0), (BOB, 1.0)]);
 }
 
 #[test]
@@ -226,7 +244,7 @@ fn a_removed_player_with_the_old_name_does_not_hide_one_who_is_signed_up() {
         Action::Save(Part::Competitions(CompetitionChange::Written(written))) => Some(written),
         _ => None,
     });
-    assert_eq!(saved.unwrap().sign_ups, [BOB].into());
+    assert_eq!(saved.unwrap().removed_players, [ALEX, CARL].into());
 }
 
 #[test]

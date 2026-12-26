@@ -100,16 +100,16 @@ impl Core {
             .min_by_key(|competition| competition.first)
     }
 
-    // While the running one takes no more sign-ups, a member can join the next one. So a member
-    // leaves the first one with their own sign-up.
+    // While the running one takes no more sign-ups, a member can join the next one. A member leaves
+    // the one that they can still join again first, because the other way is for good.
     fn sign_up_target(&self, action: SignUp, caller: &Caller, wall: SystemTime) -> Option<u64> {
         let target = match action {
             SignUp::Join => self.first_open(wall, |one| one.takes_sign_ups(wall)),
             SignUp::Leave => {
                 let uuid = self.competitor(caller, action).ok();
-                self.first_open(wall, |one| {
-                    uuid.is_some_and(|uuid| one.sign_ups.contains(&uuid))
-                })
+                let own = |one: &Competition| one.players().any(|player| Some(*player) == uuid);
+                self.first_open(wall, |one| own(one) && one.takes_sign_ups(wall))
+                    .or_else(|| self.first_open(wall, own))
             }
         };
         let target = target.or_else(|| self.running_or_next(wall));
@@ -158,7 +158,7 @@ impl Core {
             let removed = format!("{player} was removed from {name}. Ask an admin to change that.");
             return (told(Err(removed)), None);
         }
-        let answer = match (action, competition.sign_ups.contains(&uuid)) {
+        let answer = match (action, competition.players().any(|player| *player == uuid)) {
             (SignUp::Join, false) if !competition.takes_sign_ups(wall) => {
                 let last = competition.sign_up_until.unwrap_or(competition.last);
                 let closed = format!(
@@ -243,7 +243,7 @@ impl Core {
                 "{} {} {} {}",
                 next.name_in_game(),
                 when(next, wall).trim_start_matches("It "),
-                signed_up(next.sign_ups.len()),
+                signed_up(next.players().count()),
                 self.sign_up_hint(next, wall)
             );
             return CommandAnswer::new(line, self.open_card(next, wall));

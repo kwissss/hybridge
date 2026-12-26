@@ -116,7 +116,7 @@ impl Core {
         };
         let mut sections = vec![
             format!("{heading}\nWho gains the most coleweight?\n{days}"),
-            format!("**{}**", signed_up(competition.sign_ups.len())),
+            format!("**{}**", signed_up(competition.players().count())),
         ];
         let mut buttons = buttons(competition.id, takes_sign_ups);
         if competition.stage == Stage::Running {

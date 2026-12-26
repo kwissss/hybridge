@@ -27,12 +27,10 @@ impl Core {
         let name = OutsideText::from(&competition.name);
         let removed = &competition.removed_players;
         let mut text = format!(
-            "**{name}** has {}.\nA removed player is off the standings and can't sign up again.",
-            plural(competition.sign_ups.len() as u64, "player")
+            "**{name}** has {}.\nA removed player is off the standings and can't sign up. Letting \
+             them back also brings back their sign-up.",
+            plural(competition.players().count() as u64, "player")
         );
-        if competition.sign_up_until.is_some() {
-            text.push_str(" After sign-ups close, letting a player back signs them up.");
-        }
         if !removed.is_empty() {
             let mut names: Vec<String> = (removed.iter().take(NAMED))
                 .map(|uuid| self.shown_name(uuid).to_string())
@@ -58,9 +56,9 @@ impl Core {
         [Block::Text(text), Block::Buttons(buttons)]
     }
 
-    // Removes the player of the typed name, or lets them sign up again on their own. After sign-ups
-    // close they can't, so letting them back signs them up. A removal also takes a guild member who
-    // isn't signed up, because a player can leave right before it.
+    // Removes the player of the typed name, or undoes that, which brings back a sign-up from before
+    // it. A removal also takes a guild member who isn't signed up, because a player can leave right
+    // before it.
     pub(super) fn change_player(
         &mut self,
         id: u64,
@@ -72,14 +70,13 @@ impl Core {
         let Some(competition) = self.open_competitions().find(|open| open.id == id) else {
             return Err(GONE.into());
         };
-        let signs_up = !removes && !competition.takes_sign_ups(self.wall_time(now));
         let typed = press.values.first().map_or("", |name| name.trim());
         let named = |uuid: &PlayerUuid| {
             let name = self.shown_name(uuid);
             name.plain().eq_ignore_ascii_case(typed)
         };
         let removed = competition.removed_players.iter().copied().find(named);
-        let signed_up = competition.sign_ups.iter().copied().find(named);
+        let signed_up = competition.players().copied().find(named);
         let member = || {
             let uuid = self.uuid_of(typed)?;
             (self.membership(uuid) != Membership::Outside).then_some(uuid)
@@ -110,10 +107,10 @@ impl Core {
         } else {
             let uuid = removed
                 .ok_or_else(|| format!("Nobody named {name} was removed. Check the spelling."))?;
-            let after = if signs_up {
+            let after = if competition.sign_ups.contains(&uuid) {
                 "signed up"
             } else {
-                "can sign up again"
+                "not signed up"
             };
             (uuid, "removed", after)
         };
@@ -124,13 +121,9 @@ impl Core {
             self.change_kept(panel, press, now, what, Area::Competitions, |core| {
                 let written = core.competitions.write(id, |competition| {
                     if removes {
-                        competition.sign_ups.remove(&uuid);
                         competition.removed_players.insert(uuid);
                     } else {
                         competition.removed_players.remove(&uuid);
-                        if signs_up {
-                            competition.sign_ups.insert(uuid);
-                        }
                     }
                 })?;
                 Some((texts.0, texts.1, written))

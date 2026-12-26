@@ -54,7 +54,7 @@ impl Core {
 
     // The members who signed up and are in the guild, as far as the bridge knows.
     fn competitors(&self, competition: &Competition) -> impl Iterator<Item = PlayerUuid> {
-        (competition.sign_ups.iter().copied())
+        (competition.players().copied())
             .filter(|uuid| self.membership(*uuid) != Membership::Outside)
     }
 
