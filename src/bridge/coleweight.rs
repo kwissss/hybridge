@@ -81,10 +81,10 @@ impl Core {
             && now.duration_since(*at) < COUNTS
         {
             let reading = reading.clone();
-            return self.coleweight_answered(uuid, &reading);
+            return self.coleweight_answered(uuid, &reading, now);
         }
         if self.fetches.coleweight_throttled(now) {
-            return self.coleweight_answered(uuid, &Reading::Failed);
+            return self.coleweight_answered(uuid, &Reading::Failed, now);
         }
         self.fetch(Fetch::Coleweight(uuid), now)
     }
@@ -101,11 +101,18 @@ impl Core {
         let answers = &mut self.coleweight.answers;
         answers.retain(|_, (at, _)| now.duration_since(*at) < COUNTS);
         answers.insert(uuid, (now, reading.clone()));
-        self.coleweight_answered(uuid, &reading)
+        self.coleweight_answered(uuid, &reading, now)
     }
 
     // Each feature takes the entries that waited for the answer from its own state.
-    fn coleweight_answered(&mut self, uuid: PlayerUuid, reading: &Reading) -> Vec<Action> {
-        self.coleweight_shown(uuid, reading)
+    fn coleweight_answered(
+        &mut self,
+        uuid: PlayerUuid,
+        reading: &Reading,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut actions = self.coleweight_shown(uuid, reading);
+        actions.extend(self.join_coleweight_found(uuid, reading, now));
+        actions
     }
 }

@@ -1,12 +1,15 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
+use super::answer_style::{decimals, thousands};
 use super::cards::{GREEN, RED, YELLOW};
 use super::commands;
 use super::commands::skyblock::levels_line;
 use super::commands::{ModerationCommand, guild};
 use super::discord_text::OutsideText;
-use super::lookups::{Asking, Profile, Question};
+use super::join_checks::{FoundColeweight, FoundLevel, Part};
+use super::lookup_answers::needed;
+use super::lookups::Profile;
 use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
@@ -31,6 +34,23 @@ pub(super) fn invite_button(id: &str) -> Option<&str> {
     id.strip_prefix(INVITE)
 }
 
+const COLEWEIGHT_WAITS: &str = "⛏️ Still looking up the coleweight.";
+
+fn coleweight_line(read: &FoundColeweight) -> String {
+    match read {
+        Ok(Some(read)) => format!(
+            "⛏️ {} coleweight, global place {}.",
+            decimals(read.weight),
+            thousands(u64::from(read.place))
+        ),
+        Ok(None) => "⛏️ No coleweight, because the SkyBlock API is hidden.".into(),
+        Err(text) => format!(
+            "⛏️ Couldn't check the coleweight. {}",
+            OutsideText::from(text)
+        ),
+    }
+}
+
 fn button(prefix: &str, label: &'static str, player: &str) -> Button {
     Button {
         id: format!("{prefix}{player}"),
@@ -41,7 +61,7 @@ fn button(prefix: &str, label: &'static str, player: &str) -> Button {
     }
 }
 
-// What the bridge found out about a join request before its SkyBlock level.
+// What the bridge found out about a join request before its SkyBlock level and coleweight.
 pub struct JoinCheck {
     // None when Mojang could not name the player.
     pub uuid: Option<PlayerUuid>,
@@ -78,20 +98,78 @@ impl Progress {
 }
 
 #[derive(Clone, Copy)]
-enum End {
+enum Shown {
+    Open,
     Joined,
     Expired,
     // Expired, with the Invite button.
     Invitable,
 }
 
-// A card that changes once the player joins or the request expires, and again when its Invite
-// button goes away.
+// The lines about one part of the card.
+struct Lines {
+    text: Option<String>,
+    // The answer is still on its way.
+    waits: bool,
+}
+
+impl Lines {
+    fn found(text: String) -> Self {
+        Self {
+            text: Some(text),
+            waits: false,
+        }
+    }
+
+    fn of<T>(part: Part<T>, waiting: String, text: impl FnOnce(T) -> String) -> Self {
+        match part {
+            Part::NotLookedUp => Self {
+                text: None,
+                waits: false,
+            },
+            Part::ToAsk | Part::Asked => Self {
+                text: Some(waiting),
+                waits: true,
+            },
+            Part::Found(found) => Self::found(text(found)),
+        }
+    }
+}
+
+struct Facts {
+    // The link and the ban.
+    first: String,
+    level: Lines,
+    coleweight: Lines,
+    waitlist: Option<String>,
+    // The sections after the facts.
+    rest: Vec<String>,
+}
+
+impl Facts {
+    // A card that ended does not say that an answer is on its way.
+    fn sections(&self, ended: bool) -> Vec<String> {
+        let mut lines = vec![self.first.as_str()];
+        for part in [&self.level, &self.coleweight] {
+            lines.extend(part.text.as_deref().filter(|_| !(ended && part.waits)));
+        }
+        lines.extend(self.waitlist.as_deref());
+        let mut sections = vec![lines.join("\n")];
+        sections.extend(self.rest.iter().cloned());
+        sections
+    }
+}
+
+// A card that changes with a late answer, once the player joins or the request expires, and
+// again when its Invite button goes away.
 struct Posted {
     player: String,
     uuid: Option<PlayerUuid>,
-    // The sections after the header.
-    facts: Vec<String>,
+    facts: Facts,
+    // A ban at the time of the request rules the Accept button out.
+    accept: bool,
+    // The card changed before Discord named its message.
+    changed: bool,
     // The end of the request, and then of the Invite button.
     until: Instant,
     // The request expired, and the card has the Invite button.
@@ -109,102 +187,220 @@ struct Posted {
 #[derive(Default)]
 pub struct JoinCards {
     posted: Vec<Posted>,
-    // The progress for a card, with the player's name.
-    pub(super) asking: Asking<(String, JoinCheck)>,
-}
-
-fn ended_card(posted: &Posted, end: End, joined: &str) -> Card {
-    let player = OutsideText::from(&posted.player);
-    let (header, color) = match end {
-        End::Joined => (
-            format!("## {joined} Join request\n**{player}** joined the guild."),
-            GREEN,
-        ),
-        End::Expired | End::Invitable => (
-            format!("## ⌛ Join request\nThe request from **{player}** expired."),
-            RED,
-        ),
-    };
-    let mut sections = vec![header];
-    sections.extend(posted.facts.iter().cloned());
-    let buttons = matches!(end, End::Invitable)
-        .then(|| button(INVITE, "Invite", &posted.player))
-        .into_iter()
-        .collect();
-    Card::in_depth(color, posted.uuid, sections, buttons)
-}
-
-fn edit(posted: &Posted, message: MessageRef, end: End, joined: &str) -> Action {
-    Action::EditMessage {
-        message,
-        card: ended_card(posted, end, joined),
-        enabled: matches!(end, End::Invitable),
-        pings: Vec::new(),
-    }
 }
 
 impl Core {
-    // Officers see join requests where they talk, or else where alerts go. Without the progress, the
-    // card waits for one lookup, unless lookups are not configured.
+    fn join_card(&self, posted: &Posted, shown: Shown) -> Card {
+        let player = OutsideText::from(&posted.player);
+        let (mark, text, color, button) = match shown {
+            Shown::Open => (
+                self.mark(Mark::JoinRequest),
+                format!("**{player}** wants to join the guild."),
+                YELLOW,
+                posted.accept.then_some((ACCEPT, "Accept")),
+            ),
+            Shown::Joined => (
+                self.mark(Mark::Joined),
+                format!("**{player}** joined the guild."),
+                GREEN,
+                None,
+            ),
+            Shown::Expired | Shown::Invitable => (
+                "⌛".into(),
+                format!("The request from **{player}** expired."),
+                RED,
+                matches!(shown, Shown::Invitable).then_some((INVITE, "Invite")),
+            ),
+        };
+        let mut sections = vec![format!("## {mark} Join request\n{text}")];
+        sections.extend(posted.facts.sections(!matches!(shown, Shown::Open)));
+        let buttons = button
+            .map(|(prefix, label)| self::button(prefix, label, &posted.player))
+            .into_iter()
+            .collect();
+        Card::in_depth(color, posted.uuid, sections, buttons)
+    }
+
+    // None while Discord has not named the message.
+    fn edit_join_card(&self, posted: &Posted, shown: Shown) -> Option<Action> {
+        Some(Action::EditMessage {
+            message: posted.message?,
+            card: self.join_card(posted, shown),
+            enabled: matches!(shown, Shown::Open | Shown::Invitable),
+            pings: Vec::new(),
+        })
+    }
+
+    // Officers see join requests where they talk, or else where alerts go.
+    fn join_card_channel(&self, player: &str) -> Option<NonZeroU64> {
+        let channel = self.access().officer_or_log_channel();
+        channel.filter(|_| commands::valid_player_name(player))
+    }
+
+    // The card waits for the SkyBlock level and the coleweight until this time at the latest.
     pub(super) fn join_request(
         &mut self,
         player: &str,
         check: JoinCheck,
-        progress: Option<Result<Progress, String>>,
+        until: Instant,
         now: Instant,
     ) -> Vec<Action> {
-        let channel = self.access().officer_or_log_channel();
-        let Some(channel) = channel.filter(|_| commands::valid_player_name(player)) else {
+        match check.uuid {
+            Some(uuid) if self.join_card_channel(player).is_some() => {
+                self.join_card_checks(player, uuid, check, until, now)
+            }
+            _ => vec![],
+        }
+    }
+
+    // Mojang could not name the player, and the text says why.
+    pub(super) fn join_request_unnamed(
+        &mut self,
+        player: &str,
+        check: JoinCheck,
+        text: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        fn unknown<T>(looked_up: bool, text: &str) -> Part<Result<T, String>> {
+            match looked_up {
+                true => Part::Found(Err(text.into())),
+                false => Part::NotLookedUp,
+            }
+        }
+        let level = unknown(self.settings.lookups(), text);
+        let coleweight = unknown(self.settings.coleweight(), text);
+        self.post_join_card(player, check, level, coleweight, now)
+    }
+
+    pub(super) fn post_join_card(
+        &mut self,
+        player: &str,
+        check: JoinCheck,
+        level: Part<FoundLevel>,
+        coleweight: Part<FoundColeweight>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let Some(channel) = self.join_card_channel(player) else {
             return vec![];
         };
-        if let (None, Some(uuid)) = (&progress, check.uuid)
-            && self.settings.lookups()
-        {
-            self.join_cards.asking.push(uuid, (player.into(), check));
-            return self.ask_hypixel(Question::Profile(uuid), now);
-        }
         let uuid = check.uuid;
-        let invitable = !matches!(check.ban, Ok(Some(_)));
-        let mut facts = vec![self.request_facts(uuid, &check.ban, progress)];
-        facts.extend(uuid.and_then(|uuid| self.history(uuid)));
-        if !check.note.is_empty() {
-            facts.push(check.note);
-        }
-        let mut sections = vec![format!(
-            "## {} Join request\n**{}** wants to join the guild.",
-            self.mark(Mark::JoinRequest),
-            OutsideText::from(player)
-        )];
-        sections.extend(facts.iter().cloned());
-        let buttons = invitable
-            .then(|| button(ACCEPT, "Accept", player))
+        let accept = !matches!(check.ban, Ok(Some(_)));
+        let mut rest: Vec<String> = uuid
+            .and_then(|uuid| self.history(uuid))
             .into_iter()
             .collect();
-        let card = Card::in_depth(YELLOW, uuid, sections, buttons);
+        if !check.note.is_empty() {
+            rest.push(check.note);
+        }
+        let facts = Facts {
+            first: self.link_and_ban(uuid, &check.ban),
+            level: Lines::of(level, self.level_waits(), |level| self.level_lines(level)),
+            coleweight: Lines::of(coleweight, COLEWEIGHT_WAITS.into(), |read| {
+                coleweight_line(&read)
+            }),
+            waitlist: self.waitlist_line(uuid),
+            rest,
+        };
         let mut actions = uuid.map_or_else(Vec::new, |uuid| self.requested_again(uuid));
-        let (tag, post) = self
-            .posts
-            .post(Owner::JoinCard, Post::Card { channel, card });
-        self.join_cards.posted.push(Posted {
+        let mut posted = Posted {
             player: player.into(),
             uuid,
             facts,
+            accept,
+            changed: false,
             until: now + REQUEST_TIME,
             expired: false,
-            invitable,
+            invitable: accept,
             invites: Vec::new(),
-            tag,
+            tag: PostTag::default(),
             message: None,
-        });
+        };
+        let card = self.join_card(&posted, Shown::Open);
+        let (tag, post) = self
+            .posts
+            .post(Owner::JoinCard, Post::Card { channel, card });
+        posted.tag = tag;
+        self.join_cards.posted.push(posted);
         actions.push(post);
         actions
     }
 
-    fn request_facts(
+    fn level_waits(&self) -> String {
+        format!(
+            "{} Still looking up the SkyBlock level.",
+            self.mark(Mark::SkyBlockLevel)
+        )
+    }
+
+    fn level_lines(&self, level: FoundLevel) -> String {
+        let mark = self.mark(Mark::SkyBlockLevel);
+        match level {
+            Ok(Progress { level, levels }) => format!("{mark} SkyBlock level {level}.\n{levels}"),
+            Err(text) => format!(
+                "{mark} Couldn't check the SkyBlock level. {}",
+                OutsideText::from(&text)
+            ),
+        }
+    }
+
+    pub(super) fn late_join_level(
+        &mut self,
+        uuid: PlayerUuid,
+        profile: &Result<Option<Profile>, String>,
+    ) -> Vec<Action> {
+        self.late_answer(uuid, |core, card| {
+            if card.facts.level.waits {
+                let level = needed(profile, &card.player).map(Progress::of);
+                card.facts.level = Lines::found(core.level_lines(level));
+                card.changed = true;
+            }
+        })
+    }
+
+    pub(super) fn late_join_coleweight(
+        &mut self,
+        uuid: PlayerUuid,
+        read: &FoundColeweight,
+    ) -> Vec<Action> {
+        self.late_answer(uuid, |_, card| {
+            if card.facts.coleweight.waits {
+                card.facts.coleweight = Lines::found(coleweight_line(read));
+                card.changed = true;
+            }
+        })
+    }
+
+    fn late_answer(&mut self, uuid: PlayerUuid, add: impl Fn(&Self, &mut Posted)) -> Vec<Action> {
+        let mut posted = std::mem::take(&mut self.join_cards.posted);
+        for card in posted.iter_mut().filter(|card| card.uuid == Some(uuid)) {
+            add(self, card);
+        }
+        self.join_cards.posted = posted;
+        self.edit_changed_join_cards()
+    }
+
+    fn edit_changed_join_cards(&mut self) -> Vec<Action> {
+        let mut posted = std::mem::take(&mut self.join_cards.posted);
+        let mut actions = Vec::new();
+        for card in posted.iter_mut().filter(|card| card.changed) {
+            let shown = if card.expired {
+                Shown::Invitable
+            } else {
+                Shown::Open
+            };
+            if let Some(edit) = self.edit_join_card(card, shown) {
+                card.changed = false;
+                actions.push(edit);
+            }
+        }
+        self.join_cards.posted = posted;
+        actions
+    }
+
+    fn link_and_ban(
         &self,
         uuid: Option<PlayerUuid>,
         ban: &Result<Option<String>, String>,
-        progress: Option<Result<Progress, String>>,
     ) -> String {
         let link = self.mark(Mark::Link);
         let mut lines = vec![match uuid.and_then(|uuid| self.link_of_uuid(uuid)) {
@@ -225,48 +421,36 @@ impl Core {
                 )
             }
         });
-        let level_mark = self.mark(Mark::SkyBlockLevel);
-        match progress {
-            Some(Ok(Progress { level, levels })) => {
-                lines.push(format!("{level_mark} SkyBlock level {level}."));
-                lines.push(levels);
-            }
-            Some(Err(text)) => {
-                lines.push(format!(
-                    "{level_mark} Couldn't check the SkyBlock level. {}",
-                    OutsideText::from(&text)
-                ));
-            }
-            None => {}
-        }
-        if self.waitlist_open() {
-            let queue = self.queued_members().len();
-            lines.push(match uuid.and_then(|uuid| self.queue_place(uuid)) {
-                Some(place) => format!("⏳ Number {place} on the waitlist."),
-                None if queue > 0 => format!("⏳ Not on the waitlist, and {}", waiting(queue)),
-                None if self.offers_hold_slots() => {
-                    "⏳ Not on the waitlist. Offers hold the free slots.".into()
-                }
-                None => "⏳ Not on the waitlist.".into(),
-            });
-        }
         lines.join("\n")
+    }
+
+    fn waitlist_line(&self, uuid: Option<PlayerUuid>) -> Option<String> {
+        if !self.waitlist_open() {
+            return None;
+        }
+        let queue = self.queued_members().len();
+        Some(match uuid.and_then(|uuid| self.queue_place(uuid)) {
+            Some(place) => format!("⏳ Number {place} on the waitlist."),
+            None if queue > 0 => format!("⏳ Not on the waitlist, and {}", waiting(queue)),
+            None if self.offers_hold_slots() => {
+                "⏳ Not on the waitlist. Offers hold the free slots.".into()
+            }
+            None => "⏳ Not on the waitlist.".into(),
+        })
     }
 
     pub(super) fn join_card_posted(
         &mut self,
         tag: PostTag,
         message: Option<MessageRef>,
-    ) -> Option<Action> {
-        let joined = self.mark(Mark::Joined);
+    ) -> Vec<Action> {
         let posted = &mut self.join_cards.posted;
-        let Some(message) = message else {
+        if message.is_none() {
             posted.retain(|card| card.tag != tag);
-            return None;
-        };
-        let card = posted.iter_mut().find(|card| card.tag == tag)?;
-        card.message = Some(message);
-        (card.expired).then(|| edit(card, message, End::Invitable, &joined))
+        } else if let Some(card) = posted.iter_mut().find(|card| card.tag == tag) {
+            card.message = message;
+        }
+        self.edit_changed_join_cards()
     }
 
     pub(super) fn join_cards_deleted(&mut self, messages: &[NonZeroU64]) {
@@ -277,7 +461,7 @@ impl Core {
     }
 
     pub(super) fn join_request_joined(&mut self, uuid: PlayerUuid) -> Vec<Action> {
-        self.end_join_requests(End::Joined, |_, card| card.uuid == Some(uuid))
+        self.end_join_requests(Shown::Joined, |_, card| card.uuid == Some(uuid))
     }
 
     // Only the newest card of a player offers an invite.
@@ -285,26 +469,25 @@ impl Core {
         for card in &mut self.join_cards.posted {
             card.invitable &= card.uuid != Some(uuid);
         }
-        self.end_join_requests(End::Expired, |_, card| card.expired && !card.invitable)
+        self.end_join_requests(Shown::Expired, |_, card| card.expired && !card.invitable)
     }
 
     pub(super) fn expire_join_requests(&mut self, now: Instant) -> Vec<Action> {
-        let mut actions = self.end_join_requests(End::Expired, |core, card| {
+        let mut actions = self.end_join_requests(Shown::Expired, |core, card| {
             let banned = card.uuid.is_some_and(|uuid| core.bans.of(uuid).is_some());
             match card.expired {
                 true => banned || now >= card.until,
                 false => now >= card.until && (banned || !card.invitable),
             }
         });
-        let joined = self.mark(Mark::Joined);
         for card in &mut self.join_cards.posted {
             if !card.expired && now >= card.until {
                 card.expired = true;
+                card.changed = true;
                 card.until += INVITE_BUTTON_TIME;
-                let offer = |message| edit(card, message, End::Invitable, &joined);
-                actions.extend(card.message.map(offer));
             }
         }
+        actions.extend(self.edit_changed_join_cards());
         actions
     }
 
@@ -338,12 +521,12 @@ impl Core {
         let (Some(pressed), Outcome::Answered(_)) = (pressed, outcome) else {
             return vec![];
         };
-        self.end_join_requests(End::Expired, |_, card| card.invites.contains(&pressed))
+        self.end_join_requests(Shown::Expired, |_, card| card.invites.contains(&pressed))
     }
 
     fn end_join_requests(
         &mut self,
-        end: End,
+        end: Shown,
         ends: impl Fn(&Self, &Posted) -> bool,
     ) -> Vec<Action> {
         let (ended, open) = std::mem::take(&mut self.join_cards.posted)
@@ -351,11 +534,10 @@ impl Core {
             .partition(|card| ends(self, card));
         self.join_cards.posted = open;
         let mut actions = Vec::new();
-        let joined = self.mark(Mark::Joined);
         for card in ended {
-            match card.message {
-                Some(message) => actions.push(edit(&card, message, end, &joined)),
-                None => self.posts.ended(card.tag, ended_card(&card, end, &joined)),
+            match self.edit_join_card(&card, end) {
+                Some(edit) => actions.push(edit),
+                None => self.posts.ended(card.tag, self.join_card(&card, end)),
             }
         }
         actions

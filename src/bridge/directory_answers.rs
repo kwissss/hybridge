@@ -33,8 +33,8 @@ impl Core {
         for ((action, reply), found) in self.moderation.finding.collect(announcement) {
             actions.extend(self.officer_player_found(*action, reply, found, now));
         }
-        for (JoinFinding::Request, found) in self.joining.finding.collect(announcement) {
-            actions.extend(self.join_request_checked(found, now));
+        for (JoinFinding::Request(requested), found) in self.joining.finding.collect(announcement) {
+            actions.extend(self.join_request_checked(found, requested, now));
         }
         for (finding, found) in self.links.finding.collect(announcement) {
             actions.extend(match finding {

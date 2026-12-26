@@ -64,6 +64,7 @@ mod invites;
 mod item_names;
 mod item_search;
 mod join_cards;
+mod join_checks;
 mod joining;
 mod joining_page;
 mod kept;
@@ -569,6 +570,7 @@ impl Core {
             actions.extend(self.ban_cards_tick());
         }
         actions.extend(self.expire_inactivity_notices(now));
+        actions.extend(self.join_checks_tick(now));
         actions.extend(self.expire_join_requests(now));
         actions.extend(self.expire_notice_replies(now));
         actions.extend(self.motd_schedule_tick(now));
