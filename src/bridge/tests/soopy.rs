@@ -452,12 +452,12 @@ fn help_card(settings: Settings) -> String {
 #[test]
 fn help_lists_the_soopy_commands_apart_while_they_are_on() {
     assert!(!help_card(settings()).contains("Soopy"));
-    let text = help_card(soopy_on().with_soopy_prefix("$$$$$".into()));
+    let text = help_card(soopy_on().with_soopy_prefix("$".into()));
     let (own, soopys) = text.split_once("\n**From Soopy**\n").expect(&text);
     assert!(own.contains("`/logout`"), "{own}");
     assert!(
         soopys.starts_with(
-            "Type `$$$$$` before one, such as `$$$$$nw`.\nnw (networth), skills, skilllevel (sl), "
+            "Type `$` before one, such as `$nw`.\nnw (networth), skills, skilllevel (sl), "
         ),
         "{soopys}"
     );

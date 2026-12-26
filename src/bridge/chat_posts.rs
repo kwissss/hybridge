@@ -49,8 +49,6 @@ pub struct ChatPost {
 pub struct RelayLine {
     pub(super) author: Box<LineAuthor>,
     pub text: String,
-    // An outside service wrote the text, and no player wrote its markdown on purpose.
-    pub outside: bool,
 }
 
 // The name without the Hypixel rank before it, as in "[MVP+] Steve".
@@ -246,17 +244,14 @@ impl Core {
         chat: Option<Chat>,
         now: Instant,
     ) -> Vec<Action> {
-        line.text = if line.outside {
-            OutsideText::from(&line.text).to_string()
-        } else {
-            shown_as_typed(&line.text)
-        };
-        // Only a line from the game names its chat, and an answer of the bridge pings nobody.
+        // Only a line from the game names its chat. In an answer of the bridge, nobody wrote
+        // markdown on purpose, and it pings nobody.
         let pings = if chat.is_some() {
-            let (text, pings) = self.with_name_pings(&line.text);
+            let (text, pings) = self.with_name_pings(&shown_as_typed(&line.text));
             line.text = text;
             pings
         } else {
+            line.text = OutsideText::from(&line.text).to_string();
             Vec::new()
         };
         let look = self.look(channel, &line.author, now);

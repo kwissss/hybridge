@@ -96,12 +96,12 @@ fn errors() {
             }],
         ),
         (
-            "a prefix that Hypixel takes for a link",
+            "a prefix of more than one sign",
             &[TOKEN, CHANNEL, ("HYBRIDGE__COMMANDS__PREFIX", "hb.")],
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
-                expected: "1 to 5 characters without spaces that don't end in a dot after a letter or digit, such as !",
+                expected: "one of these signs: ! ? . - + $ % & = * _ ~ >",
             }],
         ),
         (
@@ -310,7 +310,7 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
-                expected: "1 to 5 characters without spaces that don't end in a dot after a letter or digit, such as !",
+                expected: "one of these signs: ! ? . - + $ % & = * _ ~ >",
             }],
         ),
         (
@@ -320,7 +320,7 @@ fn errors() {
             &[],
             &[ConfigError::Invalid {
                 source: env_source("HYBRIDGE__COMMANDS__PREFIX"),
-                expected: "1 to 5 characters without spaces that don't end in a dot after a letter or digit, such as !",
+                expected: "one of these signs: ! ? . - + $ % & = * _ ~ >",
             }],
         ),
         (
@@ -382,5 +382,43 @@ fn equal_prefixes_stop_the_start_only_when_variables_can_part_them() {
         let vars = (env.iter()).map(|(name, value)| (OsString::from(name), OsString::from(value)));
         let config = resolve(vars, &stored, |_| unreachable!());
         assert_eq!(config.is_ok(), starts, "{env:?} {stored:?}");
+    }
+}
+
+const PREFIXES: [(Key, &str); 2] = [
+    (Key::Prefix, "HYBRIDGE__COMMANDS__PREFIX"),
+    (Key::SoopyPrefix, "HYBRIDGE__SOOPY__PREFIX"),
+];
+
+#[test]
+fn a_prefix_in_a_variable_is_one_of_the_signs() {
+    for (key, var) in PREFIXES {
+        for sign in [
+            "!", "?", ".", "-", "+", "$", "%", "&", "=", "*", "_", "~", ">",
+        ] {
+            let config = run(&[TOKEN, CHANNEL, (var, sign)], &[]).unwrap();
+            assert_eq!(shown(&config, key), (sign.into(), env_source(var)));
+        }
+        for text in ["hb!", "!!", "a", "/", "@", "#", ",", "|", "`", "§", " ", ""] {
+            let errors = run(&[TOKEN, CHANNEL, (var, text)], &[]).unwrap_err();
+            let expected = "one of these signs: ! ? . - + $ % & = * _ ~ >";
+            let source = env_source(var);
+            assert_eq!(
+                errors,
+                [ConfigError::Invalid { source, expected }],
+                "{var} {text:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_stored_prefix_of_more_than_one_sign_gives_way_to_the_default() {
+    for ((key, _), default) in PREFIXES.into_iter().zip(["!", "-"]) {
+        let stored = [(key.name().to_string(), "hb!".to_string())];
+        let vars = [TOKEN].map(|(name, value)| (OsString::from(name), OsString::from(value)));
+        let config = resolve(vars, &stored, |_| unreachable!()).unwrap();
+        assert_eq!(shown(&config, key), (default.into(), Source::Default));
+        assert_eq!(config.unreadable, stored);
     }
 }
