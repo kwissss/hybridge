@@ -397,7 +397,7 @@ pub fn levels_line(member: &serde_json::Value) -> String {
 
 pub(super) fn api_off(api: &str, profile: &MemberProfile) -> String {
     format!(
-        "{} turned off the {api} API on {}. Turn it on in the SkyBlock Menu under Settings, API Settings, then try again.",
+        "{} turned off the {api} API on {}.",
         profile.player, profile.profile
     )
 }

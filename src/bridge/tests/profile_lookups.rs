@@ -181,7 +181,7 @@ fn the_name_of_an_essence_changes_neither_the_card_nor_the_shape_of_the_line() {
 
 // Each recorded member profile without the inventory also had no essence.
 #[test]
-fn hidden_essence_gets_a_reply_that_says_how_to_show_it() {
+fn hidden_essence_gets_a_reply_that_says_so() {
     let without = |inventory: serde_json::Value| {
         let profiles = apple_with(|member| {
             member["currencies"]
@@ -194,8 +194,7 @@ fn hidden_essence_gets_a_reply_that_says_how_to_show_it() {
     };
     assert_eq!(
         without(serde_json::json!({"bag_contents": {"sacks_bag": {}}})),
-        "PolarBlunk turned off the Inventory API on Apple. Turn it on in the SkyBlock Menu under \
-         Settings, API Settings, then try again."
+        "PolarBlunk turned off the Inventory API on Apple."
     );
     assert_eq!(
         without(serde_json::json!({"inv_contents": {}})),
@@ -310,8 +309,8 @@ fn purse_tells_an_empty_bank_from_a_hidden_one() {
 fn purse_says_that_a_profile_shows_no_coins() {
     assert_eq!(
         game_answer("!purse PolarBlunk", HYPIXEL_EMPTY_PROFILE),
-        "The Hypixel API shows no coins for PolarBlunk (Cucumber). If the Banking API is off, turn \
-         it on in the SkyBlock Menu under Settings, API Settings, then try again."
+        "The Hypixel API shows no coins for PolarBlunk (Cucumber). The Banking API may \
+         be off."
     );
 }
 

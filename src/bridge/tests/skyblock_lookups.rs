@@ -251,13 +251,9 @@ fn an_unknown_skill_class_or_slayer_gets_the_whole_answer() {
 }
 
 #[test]
-fn hidden_skills_get_a_reply_that_says_how_to_show_them() {
+fn hidden_skills_get_a_reply_that_says_so() {
     let answer = game_answer("!skills PolarBlunk", HYPIXEL_SKILLS_OFF);
-    assert_eq!(
-        answer,
-        "PolarBlunk turned off the Skills API on Apple. Turn it on in the SkyBlock Menu under \
-         Settings, API Settings, then try again."
-    );
+    assert_eq!(answer, "PolarBlunk turned off the Skills API on Apple.");
 }
 
 // The card shows the facts of the game line.
