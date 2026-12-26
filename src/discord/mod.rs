@@ -397,3 +397,5 @@ mod message_tests;
 mod render_tests;
 #[cfg(test)]
 mod role_sync_tests;
+#[cfg(test)]
+mod slash_commands_tests;

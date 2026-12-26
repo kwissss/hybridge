@@ -16,7 +16,8 @@ use crate::bridge::{Argument, CONFIG, Definition, Kind, config_areas, slash_comm
 use crate::telemetry;
 
 impl Poster {
-    // Commands for one server appear at once, unlike global commands. False when the call
+    // Commands for one server appear at once, unlike global commands. Discord can hold a set back
+    // for many minutes, also one that changes nothing, so only a change is set. False when a call
     // failed and Discord did not refuse it, so a later call can work.
     pub async fn set_commands(&self, server: NonZeroU64, shown: bool, raw: bool) -> bool {
         let Some(application) = self.application.id().await else {
@@ -24,6 +25,27 @@ impl Poster {
         };
         let commands = &if shown { commands(raw) } else { Vec::new() };
         let client = &self.client.interaction(application);
+        let read = retried(|| async move {
+            // Without its localizations, a command that has some would differ at every start.
+            let request = (client.guild_commands(Id::from(server))).with_localizations(true);
+            send(&self.client, request).await
+        })
+        .await;
+        let listed = match read {
+            Ok(response) => response.models().await,
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot read the slash commands");
+                return failure(err.kind()) == Failure::Refused;
+            }
+        };
+        match listed {
+            Ok(listed) if same_commands(commands, &listed) => return true,
+            Ok(_) => {}
+            Err(err) => {
+                telemetry::warn_failed!(err, "cannot read the slash commands");
+                return false;
+            }
+        }
         let set = retried(|| async move {
             let request = client.set_guild_commands(Id::from(server), commands);
             send(&self.client, request).await
@@ -34,6 +56,34 @@ impl Poster {
         };
         telemetry::warn_failed!(err, shown, "cannot set the slash commands");
         failure(err.kind()) == Failure::Refused
+    }
+}
+
+// Members see the order of the options and of their choices, but not that of the commands.
+pub(super) fn same_commands(ours: &[Command], listed: &[Command]) -> bool {
+    let comparable = |commands: &[Command]| {
+        let mut commands: Vec<_> = commands.iter().cloned().map(comparable).collect();
+        commands.sort_by(|one, other| one.name.cmp(&other.name));
+        commands
+    };
+    comparable(ours) == comparable(listed)
+}
+
+// Discord adds the IDs and the version, and it leaves out some fields that have their default.
+fn comparable(command: Command) -> Command {
+    let options = command.options.into_iter().map(|option| CommandOption {
+        autocomplete: Some(option.autocomplete.unwrap_or_default()),
+        required: Some(option.required.unwrap_or_default()),
+        ..option
+    });
+    Command {
+        application_id: None,
+        guild_id: None,
+        id: None,
+        nsfw: Some(command.nsfw.unwrap_or_default()),
+        options: options.collect(),
+        version: Id::new(1),
+        ..command
     }
 }
 
