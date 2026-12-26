@@ -44,6 +44,7 @@ fn last_shown(core: &mut Core, actions: Vec<Action>, now: Instant) -> [Option<Ac
 fn the_bridge_channel_shows_the_name_and_the_numbers_of_cw_in_bold() {
     for (gains, plain, bold) in [
         (vec![], PLAIN, BOLD),
+        (vec![(ALEX, 9, 0.0), (ALEX, 0, 0.0)], PLAIN, BOLD),
         (
             vec![(ALEX, 9, 0.0), (ALEX, 0, 12.5)],
             "Alex (Apple) has 1,491 coleweight (#6,560, top 4.93%), +12.5 in 7 days.",
