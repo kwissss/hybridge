@@ -39,6 +39,8 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
+A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
+
 ## Pings from the game
 
 `@` and a player's full name in guild chat or officer chat, such as `@Steve are you there?`, pings that player on Discord. It works for guild members with a linked account. `@everyone`, `@here`, and roles ping nobody, and neither does a name inside a link or inside code.

@@ -13,7 +13,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
    - A tail that says what something does not have, such as "Admins have no limit."
    - A description that repeats its label.
    - A list of three where one or two words say it.
-6. An error says what went wrong and what to do next, in one or two short sentences. The next step works in each case that shows the text, also in a log line. A log line can leave the step out.
+6. An error says what went wrong and what to do next, in one or two short sentences. The next step works in each case that shows the text, also in a log line. A log line can leave the step out. So can an answer about a player who may be somebody else, when only that player can do the step.
 7. The same thing has the same name everywhere, and the name comes from `GLOSSARY.md`.
 8. Each setting and each action of a page is a section: its name, one line that says what it does, and its value or action on the button at the right. A click on the button changes the setting or runs the action. A page with many settings of one kind, such as the daily limits, can keep one shared row of buttons such as "Kicks: 10 a day", with one line above the row that explains the group. A menu cannot sit in a section, so a setting with a menu shows its name and line above the menu.
 9. A setting that belongs to a switch shows right under the switch's row. Discord cannot indent a row, so its title starts with "↳ ", and its line starts with "For" and the switch's name, also when a variable sets it. The settings of the chat look belong to its menu in the same way, but the chat look has a page of its own, so their lines leave its name out and start with a capital letter.
