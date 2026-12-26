@@ -50,6 +50,8 @@ pub(super) struct CommandAnswer {
     unlisted: Option<String>,
     // The line holds text that the bridge did not write, so the game gets its links encoded.
     outside: bool,
+    // The line with its bold parts, for the bridge channel. It is Discord text, escaped already.
+    bold: Option<String>,
 }
 
 impl CommandAnswer {
@@ -72,6 +74,7 @@ impl CommandAnswer {
             private: false,
             unlisted: None,
             outside: false,
+            bold: None,
         }
     }
 
@@ -85,6 +88,13 @@ impl CommandAnswer {
     pub(super) fn outside(self) -> Self {
         Self {
             outside: true,
+            ..self
+        }
+    }
+
+    pub(super) fn with_bold(self, bold: String) -> Self {
+        Self {
+            bold: Some(bold),
             ..self
         }
     }
@@ -164,23 +174,24 @@ impl Core {
             private,
             unlisted,
             outside,
+            bold,
         } = answer;
         match requester.0 {
             Origin::Game(chat) => {
                 let posted = unlisted.as_ref().and(self.access().guild_channel());
-                let line = match unlisted {
-                    Some(unlisted) if posted.is_none() => Some(unlisted),
-                    _ => line,
+                let (line, bold) = match unlisted {
+                    Some(unlisted) if posted.is_none() => (Some(unlisted), None),
+                    _ => (line, bold),
                 };
                 let card = posted
                     .zip(card)
                     .map(|(channel, card)| Action::PostCard { channel, card });
-                self.answer_line(chat, line, outside, card)
+                self.answer_line(chat, line, outside, bold, card)
             }
             Origin::Unanswered => vec![],
             Origin::Prefix(chat, message) => {
                 let card = unlisted.and(card).map(|card| message.reply(card));
-                self.answer_line(chat, line, outside, card)
+                self.answer_line(chat, line, outside, bold, card)
             }
             Origin::Slash {
                 interaction,
@@ -248,12 +259,13 @@ impl Core {
         chat: Chat,
         line: Option<String>,
         outside: bool,
+        bold: Option<String>,
         card: Option<Action>,
     ) -> Vec<Action> {
         let Some(line) = line else {
             return card.into_iter().collect();
         };
-        self.reply_in_game(chat, line, outside, card);
+        self.reply_in_game(chat, line, outside, bold, card);
         vec![]
     }
 }

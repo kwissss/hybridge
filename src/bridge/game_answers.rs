@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
+use super::discord_text::OutsideText;
 use super::in_game::GameLine;
 use super::links;
 use super::{Action, Chat, Core, LinkEncoder, NO_RANK_COLOR, RelayLine, Stage};
@@ -9,6 +10,7 @@ use super::{Action, Chat, Core, LinkEncoder, NO_RANK_COLOR, RelayLine, Stage};
 // What Discord shows of an answer's line in the game. It waits in the send queue with the line.
 pub(super) struct AnswerPost {
     chat: Chat,
+    // Discord text, escaped already.
     text: String,
     card: Option<Action>,
 }
@@ -64,12 +66,17 @@ impl Core {
         chat: Chat,
         text: String,
         outside: bool,
+        bold: Option<String>,
         card: Option<Action>,
     ) {
         // The bridge channel shows the answer as the game got it, but a link stays a link there.
-        let shown = GameLine::chat(chat, &text, self.settings.filtered_words())
-            .text_after(chat.chat_prefix())
-            .to_string();
+        let plain = GameLine::chat(chat, &text, self.settings.filtered_words());
+        let plain = plain.text_after(chat.chat_prefix());
+        // The filter, a rewrite, or the cut could split a pair of `**`, so a line that one of them
+        // changed shows without bold.
+        let shown = bold
+            .filter(|_| plain == text)
+            .unwrap_or_else(|| OutsideText::from(plain).to_string());
         let line = self.answer_game_line(chat, &text, outside);
         let post = AnswerPost {
             chat,

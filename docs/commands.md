@@ -72,7 +72,7 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 `coleweight` (or `cw`) answers with a player's coleweight, a weight for mining, and with their global place and percentile on the leaderboard of [ninjune.dev](https://ninjune.dev). The card on Discord also shows how much of the weight comes from mining experience, powder, collections, and the rest. The service of someone else at ninjune.dev works all of this out, and Hybridge shows it as it is.
 
-The weight is the one of the profile that the answer names, and the global place can come from another profile of the player. The answer in the game rounds a weight from 100 on to a whole number, and the card on Discord shows it in full.
+The weight is the one of the profile that the answer names, and the global place can come from another profile of the player. The answer in the game rounds a weight from 100 on to a whole number, and the card on Discord shows it in full. In the game and in a bridge channel, a percentile below 1% is left out, because the place alone says enough there. The card always shows it.
 
 A player whose SkyBlock API is hidden has no coleweight. To show it, the player turns on Skills and Collections in the SkyBlock Menu under Settings, API Settings.
 
