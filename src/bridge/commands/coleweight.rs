@@ -1,11 +1,13 @@
 use std::time::Instant;
 
+use super::coleweight_top::COLEWEIGHT_TOP;
 use super::{
     CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run, Switch,
 };
-use crate::bridge::answer_style::{decimals, thousands};
+use crate::bridge::answer_style::{decimals, plural, thousands};
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight::{Coleweight, Reading, no_answer};
+use crate::bridge::coleweight_gains::{Gain, WEEK};
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::AskedPlayer;
@@ -29,14 +31,18 @@ pub const COLEWEIGHT: Definition = Definition {
     always_in_game: false,
     grantable: false,
     prefix_names: &[],
-    second_words: &[],
+    second_words: &[
+        ("top", &COLEWEIGHT_TOP),
+        ("week", &COLEWEIGHT_TOP),
+        ("month", &COLEWEIGHT_TOP),
+    ],
     switch: Some(Switch {
         key: Key::Coleweight,
         is_on: Settings::coleweight,
     }),
 };
 
-pub(super) const COMMANDS: &[Definition] = &[COLEWEIGHT];
+pub(super) const COMMANDS: &[Definition] = &[COLEWEIGHT, COLEWEIGHT_TOP];
 
 #[derive(Default)]
 pub(in crate::bridge) struct ColeweightCommands {
@@ -64,17 +70,29 @@ fn coleweight(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
     actions
 }
 
-fn answer(Player { uuid, name }: &Player, read: &Coleweight) -> CommandAnswer {
+fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>) -> CommandAnswer {
     let weight = decimals(read.weight);
     let place = thousands(u64::from(read.place));
     let percentile = decimals(read.percentile);
+    let gained = gain.as_ref().map(|gain| {
+        let amount = match decimals(gain.amount) {
+            none if none == "0" => "nothing".into(),
+            amount => amount,
+        };
+        let last = match gain.days {
+            1 => "the last day".into(),
+            days => format!("the last {days} days"),
+        };
+        format!(", and gained {amount} in {last}")
+    });
     let line = format!(
         "{} has {weight} coleweight, at global place {place}, in the top {percentile}% of the \
-         leaderboard.",
-        name.plain()
+         leaderboard{}.",
+        name.plain(),
+        gained.unwrap_or_default()
     );
     let fact = |name: &str, value: String| (name.to_string(), value);
-    let facts = vec![
+    let mut facts = vec![
         fact("Coleweight", weight),
         fact("Global place", place),
         fact("Leaderboard", format!("top {percentile}%")),
@@ -84,6 +102,10 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight) -> CommandAnswer {
         fact("Rest", decimals(read.rest)),
         fact("Profile", OutsideText::from(&read.profile).to_string()),
     ];
+    facts.extend(gain.map(|gain| {
+        let days = plural(gain.days.into(), "day");
+        fact(&format!("Gain in {days}"), decimals(gain.amount))
+    }));
     let title = vec![format!("**{name}**")];
     let card = Card::in_depth(GREEN, Some(*uuid), title, Vec::new()).with_facts(facts);
     CommandAnswer::new(line, card)
@@ -121,7 +143,8 @@ impl Core {
         for (requester, player) in self.coleweight_commands.asking.collect(uuid) {
             let failure = match reading {
                 Reading::Good(read) => {
-                    actions.extend(self.answer(requester, answer(&player, read)));
+                    let gain = self.member_gain(uuid, WEEK);
+                    actions.extend(self.answer(requester, answer(&player, read, gain)));
                     continue;
                 }
                 Reading::Hidden => format!(

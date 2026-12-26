@@ -1,5 +1,6 @@
 // Cards and panel pages as the core makes them, for the render tests of the Discord adapter in
 // src/discord/render_tests.rs.
+use super::competition_full_standings::{ended_with, pressed, result_of};
 use super::link_members::{each_source, page_core, press};
 use super::logout::admin_slash;
 use super::marks::list_marks;
@@ -103,6 +104,18 @@ pub(crate) fn long_member_list() -> Card {
         } => card,
         other => panic!("{other:?}"),
     }
+}
+
+// The result of a competition that everyone in a full guild signed up for.
+pub(crate) fn full_competition_result() -> Card {
+    let (mut core, now) = ended_with(125);
+    result_of(&mut core, now)
+}
+
+// The page of its full standings with the place of the member who pressed the button.
+pub(crate) fn full_standings_page() -> Card {
+    let (mut core, now) = ended_with(125);
+    pressed(&mut core, "standings:1", 7, now)
 }
 
 // /top week for a guild of 13, which ends in a count of the rest and the age of the guild data.

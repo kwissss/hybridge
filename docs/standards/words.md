@@ -57,6 +57,7 @@ Rules for these pages:
 | **Steve**, an online member in /list                                                                                     | 🟢 Steve, with a plain name as in the member list                                                                                                                               |
 | **Alex** · Member · seen 2 months ago, in the purge list                                                                 | Alex · Member · seen 2 months ago, with plain names as in the member list                                                                                                       |
 | **Alex** · Member → Officer, in the Automatic ranks preview                                                              | Alex · Member → Officer, with plain names as in the member list and the purge list                                                                                              |
+| #21 Alex · 180, in the standings of a competition                                                                        | #21 **Alex** · 180, with each name in bold, unlike in the member list, so it stands out between the place and the gain                                                          |
 | A "Pick a member" menu, and only a "Next" button on the first page                                                       | A "Pick a member on this page" menu, and "Previous" and "Next" on one row on every page, with "Previous" disabled on the first page and "Next" disabled on the last             |
 
 ## Chat look

@@ -2,7 +2,8 @@ use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{POLARBLUNK, STEVE, day, player_uuid, saved_days};
 use crate::bridge::{
-    Departure, Dice, DiceCount, JoinDate, Kick, PlayerName, RowChanges, Seen, SkyBlockLevel,
+    Departure, Dice, DiceCount, GivenRank, GracePeriod, JoinDate, Kick, PendingDemotion,
+    PlayerName, RowChanges, Seen, SkyBlockLevel,
 };
 
 #[test]
@@ -135,6 +136,59 @@ fn rank_holds_survive_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).rank_holds, [STEVE]);
+}
+
+#[test]
+fn the_state_of_demotions_for_a_lost_place_survives_a_restart() {
+    let folder = Folder::new("rank-graces");
+    let store = Store::open(&folder.database()).unwrap();
+    let start = kept(&store);
+    assert!(!start.ranks_adopted);
+    assert_eq!(start.given_ranks, []);
+    assert_eq!(start.grace_periods, []);
+    assert_eq!(start.pending_demotions, []);
+    let at = |seconds| UNIX_EPOCH + Duration::from_secs(seconds);
+    let given = |uuid, rank: &str| GivenRank {
+        uuid,
+        rank: rank.into(),
+    };
+    let grace = |uuid, met| GracePeriod {
+        uuid,
+        rank: "Elite".into(),
+        place: 5_000,
+        until: at(1_700_604_800),
+        met,
+    };
+    let demotion = |uuid, place| PendingDemotion {
+        uuid,
+        from: "Elite".into(),
+        to: "Member".into(),
+        needed: 5_000,
+        place,
+    };
+    save(&store, Part::RanksAdopted(true));
+    let ranks = |written, removed| Part::GivenRanks(RowChanges { written, removed });
+    let both = vec![given(STEVE, "Officer"), given(POLARBLUNK, "Elite")];
+    save(&store, ranks(both, vec![]));
+    save(&store, ranks(vec![given(STEVE, "Elite")], vec![POLARBLUNK]));
+    let graces = |written, removed| Part::GracePeriods(RowChanges { written, removed });
+    let both = vec![grace(STEVE, None), grace(POLARBLUNK, None)];
+    save(&store, graces(both, vec![]));
+    let met = grace(STEVE, Some(at(1_700_086_400)));
+    save(&store, graces(vec![met.clone()], vec![]));
+    let pending = |written, removed| Part::PendingDemotions(RowChanges { written, removed });
+    let both = vec![demotion(STEVE, Some(5_431)), demotion(POLARBLUNK, None)];
+    save(&store, pending(both, vec![]));
+    save(&store, pending(vec![], vec![STEVE]));
+    drop(store);
+    let store = Store::open(&folder.database()).unwrap();
+    let state = kept(&store);
+    assert!(state.ranks_adopted);
+    assert_eq!(state.given_ranks, [given(STEVE, "Elite")]);
+    assert_eq!(state.grace_periods, [grace(POLARBLUNK, None), met]);
+    assert_eq!(state.pending_demotions, [demotion(POLARBLUNK, None)]);
+    save(&store, Part::RanksAdopted(false));
+    assert!(!kept(&store).ranks_adopted);
 }
 
 #[test]

@@ -52,10 +52,9 @@ struct OpenPanel {
     // The roles of the member at the last press, for a page that a command permission opens.
     roles: Vec<NonZeroU64>,
     changes: Vec<String>,
-    // Reset to defaults was pressed, and the page asks before it resets.
-    asks_reset: bool,
-    // Move to another server was pressed, and the page asks before it moves.
-    asks_move: bool,
+    // The pressed control that the page asks about first: Reset to defaults, Move to another
+    // server, or a switch that cancels competitions.
+    asks: Option<Control>,
     // The view state of the page that the panel shows.
     view: PageView,
     // The view that the member sees, from the last answer or edit.
@@ -87,12 +86,8 @@ impl Panels {
         }
     }
 
-    pub(super) fn asks_reset(&self, panel: NonZeroU64) -> bool {
-        self.open.get(&panel).is_some_and(|open| open.asks_reset)
-    }
-
-    pub(super) fn asks_move(&self, panel: NonZeroU64) -> bool {
-        self.open.get(&panel).is_some_and(|open| open.asks_move)
+    pub(super) fn asks(&self, panel: NonZeroU64) -> Option<&Control> {
+        self.open.get(&panel)?.asks.as_ref()
     }
 
     // The view state of the page, while the panel shows it.
@@ -224,8 +219,7 @@ impl Core {
                 level,
                 roles,
                 changes: Vec::new(),
-                asks_reset: false,
-                asks_move: false,
+                asks: None,
                 view: PageView::fresh(area),
                 shown: Panel {
                     color: 0,
@@ -308,6 +302,11 @@ impl Core {
         {
             return private(press.interaction, &format!("{why}."));
         }
+        let asks = match &control {
+            Control::Reset(_) | Control::Move => true,
+            Control::Toggle(key) => self.cancelled_by_turning_off(*key).is_some(),
+            _ => false,
+        };
         // After a restart, the old panel's controls lead nowhere.
         let Some(open) = self.panels.open.get_mut(&id) else {
             return lost(press.interaction);
@@ -351,7 +350,11 @@ impl Core {
                     }];
                 }
             }
-            Control::Reset(_) | Control::CancelReset(_) | Control::Move | Control::CancelMove => {}
+            Control::Toggle(_) if asks => {}
+            Control::Reset(_)
+            | Control::CancelQuestion(_)
+            | Control::Move
+            | Control::CancelMove => {}
             Control::ConfirmMove => {
                 if let Some(actions) = self.move_server(id, &press, now) {
                     return actions;
@@ -398,7 +401,13 @@ impl Core {
             Control::Toggle(Key::SyncNicknames) if self.nickname_preview_wanted() => {
                 actions.extend(self.preview_nicknames(id));
             }
-            Control::Set(key) | Control::Toggle(key) | Control::Text(key) => {
+            Control::Toggle(Key::DemoteLostPlace) if self.demotion_preview_wanted() => {
+                self.preview_demotions(id, now);
+            }
+            Control::Set(key)
+            | Control::Toggle(key)
+            | Control::ConfirmOff(key)
+            | Control::Text(key) => {
                 let new = match self.new_value(&control, *key, &press.values) {
                     Ok(new) => new,
                     Err(problem) => return private(press.interaction, &problem),
@@ -418,8 +427,7 @@ impl Core {
             Some(open) => {
                 open.interaction = press.interaction.clone();
                 open.used = now;
-                open.asks_reset = matches!(control, Control::Reset(_));
-                open.asks_move = control == Control::Move;
+                open.asks = asks.then_some(control);
                 (open.area, open.level)
             }
             None => (Area::Overview, level),

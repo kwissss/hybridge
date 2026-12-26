@@ -1,5 +1,6 @@
+use super::connection::ONLINE;
 use super::in_game::GameLine;
-use super::{Action, Chat, Core, ONLINE, Part};
+use super::{Action, Chat, Core, Part};
 
 pub(super) const VERSION: &str = env!("CARGO_PKG_VERSION");
 

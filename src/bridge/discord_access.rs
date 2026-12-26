@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::commands::failure_card;
 use super::setting::Settings;
-use super::{Action, Core, Interaction, Part, Response};
+use super::{Action, Chat, Core, Interaction, Part, Response};
 
 const OTHER_SERVER: &str = "This bridge belongs to another Discord server.";
 
@@ -189,6 +189,19 @@ impl Core {
         }
     }
 
+    pub(super) fn chat_of(&self, channel: NonZeroU64) -> Option<Chat> {
+        [Chat::Guild, Chat::Officer]
+            .into_iter()
+            .find(|&chat| self.bridge_channel(chat) == Some(channel))
+    }
+
+    pub(super) fn bridge_channel(&self, chat: Chat) -> Option<NonZeroU64> {
+        match chat {
+            Chat::Guild => self.access().guild_channel(),
+            Chat::Officer => self.access().officer_channel(),
+        }
+    }
+
     // The bot can be in more servers than the bridge's, and Manage Server in any of them would
     // open the panel. Before the first /config, any server can.
     pub(super) fn is_other_server(&self, server: NonZeroU64) -> bool {
@@ -294,6 +307,7 @@ impl Core {
         actions.extend(self.sync_roles_below_bot(&above));
         actions.extend(self.send_held_renames());
         actions.extend(self.waitlist_access(sign_up_reached, now));
+        self.competitions.access_changed();
         actions
     }
 }

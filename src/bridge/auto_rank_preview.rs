@@ -52,13 +52,7 @@ pub(super) fn preview_blocks(
     if let Some(at) = judgement.old_guild_data {
         lines.push(old_guild_data_note(at));
     }
-    match judgement.unknown.len() {
-        0 => {}
-        1 => lines.push("-# Still looking up 1 member, so they're not on the list yet.".into()),
-        count => lines.push(format!(
-            "-# Still looking up {count} members, so they're not on the list yet."
-        )),
-    }
+    lines.extend(unknown_line(judgement));
     match judgement.no_join_date {
         0 => {}
         1 => lines.push(
@@ -76,6 +70,27 @@ pub(super) fn preview_blocks(
             judgement.wanted.len()
         ));
     }
+    lines.extend(place_lines(judgement));
+    let mut blocks = vec![Block::Text(lines.join("\n"))];
+    blocks.extend(paging.buttons(panel, Area::AutoRanks));
+    blocks.push(confirm_row(panel, judgement.complete()));
+    blocks
+}
+
+pub(super) fn unknown_line(judgement: &Judgement) -> Option<String> {
+    let members = match judgement.unknown.len() {
+        0 => return None,
+        1 => "1 member".into(),
+        count => format!("{count} members"),
+    };
+    Some(format!(
+        "-# Still looking up {members}, so they're not on the list yet."
+    ))
+}
+
+// What the reads of the places gave so far.
+pub(super) fn place_lines(judgement: &Judgement) -> Vec<String> {
+    let mut lines = Vec::new();
     if !judgement.places_missing.is_empty() {
         lines.push(format!(
             "-# Global places read for {} of {}. The list fills in as they come.",
@@ -92,25 +107,15 @@ pub(super) fn preview_blocks(
             "-# Couldn't check the coleweight of {count} members, so they stay at their rank."
         )),
     }
-    let mut blocks = vec![Block::Text(lines.join("\n"))];
-    blocks.extend(paging.buttons(panel, Area::AutoRanks));
+    lines
+}
+
+pub(super) fn confirm_row(panel: NonZeroU64, complete: bool) -> Block {
+    let button = |action, label, style| page_button(panel, Area::AutoRanks, action, label, style);
     let mut row = Vec::new();
-    if judgement.complete() {
-        row.push(page_button(
-            panel,
-            Area::AutoRanks,
-            "confirm",
-            "Confirm",
-            Style::Success,
-        ));
+    if complete {
+        row.push(button("confirm", "Confirm", Style::Success));
     }
-    row.push(page_button(
-        panel,
-        Area::AutoRanks,
-        "cancel",
-        "Cancel",
-        Style::Secondary,
-    ));
-    blocks.push(Block::Buttons(row));
-    blocks
+    row.push(button("cancel", "Cancel", Style::Secondary));
+    Block::Buttons(row)
 }

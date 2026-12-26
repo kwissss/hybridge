@@ -3,13 +3,13 @@ use std::time::Instant;
 use super::cards::{RED, YELLOW, alert, login_prompt};
 use super::chat_line::{ChatLine, ClassifiedLine};
 use super::chat_posts::WebhookRefusal;
+use super::connection::OFFLINE;
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
 use super::stops;
 use super::unhandled::watchdog_broadcast;
 use super::{
-    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, OFFLINE, Rejection, Response,
-    commands,
+    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, Rejection, Response, commands,
 };
 
 impl Core {
@@ -125,10 +125,11 @@ impl Core {
                 actions.extend(self.close_all_panels());
                 actions.extend(self.stopping_login_replies(now));
                 actions.extend(self.in_flight_stopped(now));
+                actions.extend(self.post_grace_notice());
                 actions.extend(self.raw_lines_stopped());
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error, now));
-                actions.extend(self.answer_posts(now));
+                actions.extend(self.after_lines(now));
                 if self.connections.ready() {
                     actions.extend(self.notice(OFFLINE));
                 }

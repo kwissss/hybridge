@@ -74,11 +74,7 @@ fn topic(text: &str, settings: &Settings) -> Topic {
 impl Core {
     // The setting that turns off what the topic names, while it is off.
     fn help_switch(&self, topic: &Topic) -> Option<Key> {
-        let off = |definition: &Definition| {
-            (definition.switch.as_ref())
-                .filter(|_| !definition.is_on(&self.settings))
-                .map(|switch| switch.key)
-        };
+        let off = |definition: &Definition| definition.off_key(&self.settings);
         match topic {
             Topic::Category(category) if !category.is_on(&self.settings) => {
                 category.commands().find_map(off)

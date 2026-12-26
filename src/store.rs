@@ -6,13 +6,10 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rusqlite::{Connection, Params, ToSql};
-use tokio::sync::mpsc;
-use tokio::task::JoinHandle;
 use tracing::warn;
 
-use crate::bridge::{self, Change, Event, Kept, Part, PlayerUuid, RowChanges};
-use crate::instruments::Queue;
-use crate::telemetry::{self, Linked, Traced};
+use crate::bridge::{self, Kept, Part, PlayerUuid, RowChanges};
+use crate::telemetry;
 
 mod announced_version;
 mod approvals;
@@ -21,6 +18,8 @@ mod ban_cards;
 mod bans;
 mod been_in_guild;
 mod bridge_server;
+mod coleweight;
+mod competitions;
 mod departures;
 mod dice_stats;
 mod downtimes;
@@ -37,17 +36,22 @@ mod migration;
 mod motd;
 mod permissions;
 mod player_names;
+mod rank_graces;
 mod rank_holds;
 mod rank_rules;
 mod read;
+mod read_error;
 mod recommended_pressed;
 mod settings;
 mod skyblock_levels;
 mod skyblock_version;
 mod waitlist;
+mod worker;
 
 pub use migration::OpenError;
 use migration::{check, migrate};
+pub use read_error::ReadError;
+pub use worker::{StoreJob, spawn};
 
 pub const DATABASE: &str = "/config/hybridge.db";
 
@@ -204,6 +208,75 @@ const MIGRATIONS: &[&str] = &["
     ) STRICT;
 ", "
     ALTER TABLE rank_rules ADD COLUMN global_place INTEGER;
+", "
+    CREATE TABLE coleweight_round (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER, costs TEXT) STRICT;
+    CREATE TABLE coleweight_profiles (
+        uuid TEXT NOT NULL,
+        profile TEXT NOT NULL,
+        weight REAL NOT NULL,
+        at INTEGER NOT NULL,
+        PRIMARY KEY (uuid, profile)
+    ) STRICT;
+    CREATE TABLE coleweight_places (uuid TEXT NOT NULL PRIMARY KEY, at INTEGER NOT NULL, place INTEGER) STRICT;
+    CREATE TABLE gains (
+        uuid TEXT NOT NULL,
+        measure TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        gain REAL NOT NULL,
+        PRIMARY KEY (uuid, measure, at)
+    ) STRICT;
+", "
+    CREATE TABLE ranks_adopted (id INTEGER PRIMARY KEY CHECK (id = 1)) STRICT;
+    CREATE TABLE given_ranks (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL) STRICT;
+    CREATE TABLE grace_periods (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        rank TEXT NOT NULL,
+        global_place INTEGER NOT NULL,
+        until INTEGER NOT NULL,
+        met INTEGER
+    ) STRICT;
+    CREATE TABLE pending_demotions (
+        uuid TEXT NOT NULL PRIMARY KEY,
+        from_rank TEXT NOT NULL,
+        to_rank TEXT NOT NULL,
+        needed INTEGER NOT NULL,
+        global_place INTEGER
+    ) STRICT;
+", "
+    ALTER TABLE gains ADD COLUMN since INTEGER;
+    CREATE TABLE competitions (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        measure TEXT NOT NULL,
+        first INTEGER NOT NULL,
+        last INTEGER NOT NULL,
+        first_set INTEGER NOT NULL,
+        stage TEXT NOT NULL,
+        channel INTEGER,
+        message INTEGER,
+        post_due INTEGER NOT NULL,
+        line_due INTEGER NOT NULL,
+        unread INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE competition_sign_ups (
+        competition INTEGER NOT NULL,
+        uuid TEXT NOT NULL,
+        PRIMARY KEY (competition, uuid)
+    ) STRICT;
+    CREATE TABLE competition_standings (
+        competition INTEGER NOT NULL,
+        uuid TEXT NOT NULL,
+        gain REAL NOT NULL,
+        PRIMARY KEY (competition, uuid)
+    ) STRICT;
+", "
+    CREATE TABLE competition_removed_players (
+        competition INTEGER NOT NULL,
+        uuid TEXT NOT NULL,
+        PRIMARY KEY (competition, uuid)
+    ) STRICT;
+", "
+    ALTER TABLE competitions ADD COLUMN sign_up_until INTEGER;
 "];
 
 #[derive(Clone)]
@@ -280,6 +353,10 @@ impl Store {
             last_rank_run: self.last_rank_run()?,
             skyblock_levels: self.skyblock_levels()?,
             rank_holds: self.rank_holds()?,
+            ranks_adopted: self.ranks_adopted()?,
+            given_ranks: self.given_ranks()?,
+            grace_periods: self.grace_periods()?,
+            pending_demotions: self.pending_demotions()?,
             last_guild_data_read: self.last_guild_data_read()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
@@ -291,6 +368,8 @@ impl Store {
             mark_art: self.mark_art()?,
             head_art: self.head_art()?,
             dice_stats: self.dice_stats()?,
+            coleweight: self.coleweight()?,
+            competitions: self.competitions()?,
             history: self.history(5)?,
         })
     }
@@ -321,6 +400,10 @@ impl Store {
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
             Part::SkyBlockLevels(changes) => self.save_skyblock_levels(changes),
             Part::RankHolds(changes) => self.save_rank_holds(changes),
+            Part::RanksAdopted(adopted) => self.save_ranks_adopted(*adopted),
+            Part::GivenRanks(changes) => self.save_given_ranks(changes),
+            Part::GracePeriods(changes) => self.save_grace_periods(changes),
+            Part::PendingDemotions(changes) => self.save_pending_demotions(changes),
             Part::GuildExperience(changes) => self.save_guild_experience(changes, now),
             Part::LastGuildDataRead(at) => self.save_last_guild_data_read(*at),
             Part::Invites(invites) => self.save_invites(invites, now),
@@ -333,6 +416,8 @@ impl Store {
             Part::MarkArt(marks) => self.save_mark_art(marks),
             Part::HeadArt(heads) => self.save_head_art(heads),
             Part::DiceStats(changes) => self.save_dice_stats(changes),
+            Part::Coleweight(change) => self.save_coleweight(change, now),
+            Part::Competitions(change) => self.save_competitions(change),
         }
     }
 
@@ -379,34 +464,6 @@ impl Store {
     }
 }
 
-// A save deletes the whole table and writes the core's state, so the start stops on a failed
-// read instead of starting without the rows.
-#[derive(Debug)]
-pub struct ReadError {
-    what: &'static str,
-    err: rusqlite::Error,
-}
-
-impl ReadError {
-    // The error alone, for a caller that retries and so cannot tell the admin to start again.
-    pub fn cause(&self) -> &rusqlite::Error {
-        &self.err
-    }
-}
-
-impl std::fmt::Display for ReadError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "cannot read {} from {DATABASE}: {}. Start again, or restore the file from a backup \
-             if the error stays",
-            self.what, self.err
-        )
-    }
-}
-
-impl std::error::Error for ReadError {}
-
 // Discord IDs stay below 2^63, so they fit SQLite's signed integers.
 fn sql_id(id: NonZeroU64) -> i64 {
     i64::try_from(id.get()).unwrap_or(i64::MAX)
@@ -435,65 +492,12 @@ fn time(seconds: i64) -> SystemTime {
     UNIX_EPOCH + Duration::from_secs(u64::try_from(seconds).unwrap_or_default())
 }
 
-pub enum StoreJob {
-    Setting(Change),
-    Forget(Vec<&'static str>),
-    History(Change),
-    Save(Part),
-    BackUp { day: String, keep: u32 },
-}
-
-// SQLite blocks, so the writes leave the core's task, one at a time and in order. A write takes
-// milliseconds, so a full queue means a stalled disk, and the core then waits instead of losing
-// a write.
-// Each failed write goes back to the core with its error, and so does the first write that works
-// after one, and the outcome of each backup. The core's priority queue takes them, because one
-// comes for each write at most.
-pub fn spawn(
-    store: Store,
-    priority: Linked<Event>,
-) -> (mpsc::Sender<Traced<StoreJob>>, JoinHandle<()>) {
-    let (jobs, mut queue) = mpsc::channel::<Traced<StoreJob>>(64);
-    let worker = tokio::spawn(async move {
-        let mut failing = false;
-        while let Some(queued) = queue.recv().await {
-            let (job, span) = queued.start(Queue::Store);
-            let (store, job_span) = (store.clone(), span.clone());
-            let backup = matches!(job, StoreJob::BackUp { .. });
-            let written = tokio::task::spawn_blocking(move || {
-                job_span.in_scope(|| {
-                    let written = match job {
-                        StoreJob::Setting(change) => store.change_setting(&change),
-                        StoreJob::Forget(keys) => store.forget_settings(&keys),
-                        StoreJob::History(change) => store.record_change(&change),
-                        StoreJob::Save(part) => store.save(&part, SystemTime::now()),
-                        StoreJob::BackUp { day, keep } => {
-                            return store.back_up(&day, keep).map_err(|err| err.to_string());
-                        }
-                    };
-                    written.map_err(|err| err.to_string())
-                })
-            })
-            .await
-            .unwrap_or_else(|panicked| Err(panicked.to_string()));
-            let outcome = if backup {
-                Event::BackedUp(written)
-            } else if written.is_err() || failing {
-                failing = written.is_err();
-                Event::Written(written)
-            } else {
-                continue;
-            };
-            span.in_scope(|| {
-                let _ = priority.send(outcome);
-            });
-        }
-    });
-    (jobs, worker)
-}
-
 #[cfg(test)]
 mod backup_tests;
+#[cfg(test)]
+mod coleweight_tests;
+#[cfg(test)]
+mod competition_tests;
 #[cfg(test)]
 mod database_tests;
 #[cfg(test)]

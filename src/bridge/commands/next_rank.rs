@@ -2,9 +2,9 @@ use std::time::Instant;
 
 use super::list::NOT_READ;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
-use crate::bridge::answer_style::{decimals, thousands};
+use crate::bridge::answer_style::{decimals, duration, thousands};
 use crate::bridge::auto_ranks::{Climb, Prospects};
-use crate::bridge::cards::GREEN;
+use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::in_game::GameLine;
@@ -315,14 +315,19 @@ impl Core {
         now: Instant,
     ) -> (String, String) {
         let both = |text: &dyn Fn(&str) -> String| (text(name.plain()), text(&name.to_string()));
+        let loss = self.rank_loss_forms(uuid, now);
+        let with_loss = |(line, card): (String, String)| match &loss {
+            Some((game, discord)) => (format!("{line} {game}"), format!("{card}\n{discord}")),
+            None => (line, card),
+        };
         let mut prospects = match self.climb(&self.auto_ranks.rules, uuid, now) {
             None | Some(Climb::Unchanged) => {
                 return both(&|name| format!("Automatic ranks don't change {name}'s rank."));
             }
             Some(Climb::Held) => {
-                return both(&|name| {
+                return with_loss(both(&|name| {
                     format!("{name} was demoted, so the officers decide on their next rank.")
-                });
+                }));
             }
             Some(Climb::Rises(prospects)) => prospects,
         };
@@ -335,10 +340,10 @@ impl Core {
             let text = |name: &str, rank: &str| {
                 format!("{name} has the rank {rank}, and automatic ranks give no higher one.")
             };
-            return (
+            return with_loss((
                 text(name.plain(), own.as_str()),
                 text(&name.to_string(), &own.to_string()),
-            );
+            ));
         };
         let gets = |rank: &str| format!("They get {rank} with the next daily run.");
         let given = self.rank_of_run(uuid, now);
@@ -351,6 +356,8 @@ impl Core {
             );
             if let Some(rank) = &given {
                 line.push_str(&format!(" {}", gets(rank.as_str())));
+            } else if let Some((loss, _)) = &loss {
+                line.push_str(&format!(" {loss}"));
             }
             line
         };
@@ -367,8 +374,35 @@ impl Core {
                 condition.text.clone()
             }
         }));
-        lines.extend(given.map(|rank| gets(&rank.to_string())));
+        lines.extend(match given {
+            Some(rank) => Some(gets(&rank.to_string())),
+            None => loss.map(|(_, loss)| loss),
+        });
         (line, lines.join("\n"))
+    }
+
+    // What a running grace period takes from the member, for the game and for Discord.
+    fn rank_loss_forms(&self, uuid: PlayerUuid, now: Instant) -> Option<(String, String)> {
+        let grace = self.rank_graces.grace(uuid)?;
+        let (rank, place) = (&grace.rank, top(grace.place));
+        let left = grace.until.duration_since(self.wall_time(now)).ok();
+        let (game, discord) = match left.filter(|left| !left.is_zero()) {
+            Some(left) => (
+                format!("in {}", duration(left)),
+                format!("<t:{}:R>", unix(grace.until)),
+            ),
+            None => (
+                "with the next daily run".into(),
+                "with the next daily run".into(),
+            ),
+        };
+        let text = |rank: &str, when: &str| {
+            format!("Without a global place in {place}, they lose {rank} {when}.")
+        };
+        Some((
+            text(rank.as_str(), &game),
+            text(&rank.to_string(), &discord),
+        ))
     }
 
     fn next_rank_text(&mut self, requester: Requester, text: &str) -> Vec<Action> {

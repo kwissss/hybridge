@@ -11,6 +11,9 @@ use crate::bridge::{BUTTONS_IN_A_ROW, Card};
 use crate::heads::Head;
 
 const FILE: &str = "head.png";
+// twilight refuses a post with a longer text component, although Discord allows 4000 characters in
+// a message.
+const TEXT: usize = 2000;
 
 pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
     let url = match head {
@@ -20,7 +23,7 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
     };
     let mut inner = Vec::new();
     if card.spaced {
-        let texts: Vec<Component> = card.sections.iter().map(|section| text(section)).collect();
+        let texts: Vec<Component> = card.sections.iter().flat_map(|part| texts(part)).collect();
         // A section holds at most three texts beside its thumbnail.
         match url.filter(|_| texts.len() <= 3) {
             Some(url) => inner.push(Component::Section(Section {
@@ -35,14 +38,14 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
             if index > 0 {
                 inner.push(divider());
             }
-            inner.push(match url.clone().filter(|_| index == 0) {
-                Some(url) => Component::Section(Section {
+            match url.clone().filter(|_| index == 0) {
+                Some(url) => inner.push(Component::Section(Section {
                     accessory: Box::new(thumbnail(url)),
-                    components: vec![text(section)],
+                    components: texts(section),
                     id: None,
-                }),
-                None => text(section),
-            });
+                })),
+                None => inner.extend(texts(section)),
+            }
         }
     }
     if !card.buttons.is_empty() {
@@ -62,6 +65,27 @@ pub fn components(card: &Card, head: &Head, enabled: bool) -> Vec<Component> {
         id: None,
         spoiler: None,
     })]
+}
+
+// A long text goes out in several components. It ends each one at the end of a line, or else of an
+// item of a list. A code block stays whole, because a cut would part its fences.
+fn texts(content: &str) -> Vec<Component> {
+    if content.contains("```") {
+        return vec![text(content)];
+    }
+    let mut texts = Vec::new();
+    let mut rest = content;
+    while let Some((most, _)) = rest.char_indices().nth(TEXT) {
+        let fits = &rest[..most];
+        let (end, next) = (fits.rfind('\n').map(|end| (end, end + 1)))
+            .or_else(|| fits.rfind(", ").map(|end| (end + 1, end + 2)))
+            .filter(|(end, _)| *end > 0)
+            .unwrap_or((most, most));
+        texts.push(text(&rest[..end]));
+        rest = &rest[next..];
+    }
+    texts.push(text(rest));
+    texts
 }
 
 pub fn attachments(head: Head) -> Vec<Attachment> {

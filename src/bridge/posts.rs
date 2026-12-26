@@ -5,7 +5,7 @@ use std::time::Instant;
 use super::blank_marks::BlankMarkPost;
 use super::chat_posts::ChatPost;
 use super::chat_posts::{LinePost, WebhookRefusal};
-use super::{Action, Card, Core, MessageRef, PlayerUuid};
+use super::{Action, Card, Core, MessageRef, PlayerUuid, Stage};
 
 // The core makes it, and Event::Posted carries it back with the message ID.
 // The default tag is never a real one, so tests can leave the tag out.
@@ -29,8 +29,11 @@ pub(super) enum Owner {
     BanCard(PlayerUuid),
     Offer,
     GroupedNotices,
+    RankGrace,
     Chat(LinePost),
     BlankMark(BlankMarkPost),
+    // The card of a competition's stage, by the ID of the competition.
+    Competition(u64, Stage),
 }
 
 enum Waiting {
@@ -109,12 +112,19 @@ impl Core {
             (Waiting::Owner(Owner::GroupedNotices), message) => {
                 self.grouped_notices_posted(tag, message)
             }
+            (Waiting::Owner(Owner::RankGrace), message) => {
+                self.grace_dm_sent(tag, message);
+                vec![]
+            }
             (Waiting::Owner(Owner::Chat(line)), message) => {
                 self.chat_posted(line, message);
                 vec![]
             }
             (Waiting::Owner(Owner::BlankMark(post)), message) => {
                 self.blank_mark_posted(post, message, now)
+            }
+            (Waiting::Owner(Owner::Competition(id, stage)), message) => {
+                self.competition_posted(id, stage, message)
             }
         }
     }

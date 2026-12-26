@@ -13,7 +13,8 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - Officers invite, kick, mute, ban, and promote from Discord. Daily limits and approvals protect the guild from a stolen officer account.
 - Members link their Minecraft account, and their Discord roles and nickname can then follow the guild. With the optional Server Members intent, a member who rejoins the server gets them back at once.
 - New players can be accepted automatically, wait on a waitlist while the guild is full, and get a welcome message.
-- Automatic ranks promote active members, and a purge kicks the members who fail the conditions that you set.
+- Automatic ranks promote active members and can demote those who lose their coleweight place, and a purge kicks the members who fail the conditions that you set.
+- Guild competitions rank who gains the most coleweight in the days that an admin picks.
 - Players look up SkyBlock levels, skills, Catacombs, and slayers from the game or from Discord.
 - `!bz` and `!ah` answer with the bazaar price or the lowest BIN of an item. The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), which is not part of Hybridge.
 - `!cw` shows a player's coleweight and global place from [ninjune.dev](https://ninjune.dev), which is not part of Hybridge, and new members and automatic ranks can need a place. The players' UUIDs then go to ninjune.dev.

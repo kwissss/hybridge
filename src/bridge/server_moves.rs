@@ -22,7 +22,7 @@ impl Core {
         if !self.can_move() {
             return vec![];
         }
-        if self.panels.asks_move(panel) {
+        if self.panels.asks(panel) == Some(&Control::Move) {
             return vec![
                 Block::Text(MOVE_QUESTION.into()),
                 Block::Buttons(vec![
@@ -126,6 +126,7 @@ impl Core {
         actions.extend(self.forget_server_roles());
         self.forget_member_searches();
         actions.extend(self.forget_sign_up(on_server, now));
+        actions.extend(self.competitions_moved(on_server));
         actions.extend(self.close_all_panels());
         actions
     }

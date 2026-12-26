@@ -267,7 +267,7 @@ fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
     }
 }
 
-pub(super) fn and_list(items: &[String]) -> String {
+pub(in crate::bridge) fn and_list(items: &[String]) -> String {
     listed(items, "and")
 }
 

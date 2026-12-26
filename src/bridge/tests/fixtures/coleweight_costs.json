@@ -1,0 +1,215 @@
+[
+  {
+    "cost": "2400000",
+    "path": ["player_data", "experience", "SKILL_MINING"],
+    "nameStringed": "Mining Experience",
+    "category": "experience"
+  },
+  {
+    "cost": "700000",
+    "path": ["mining_core", "powder_mithril_total"],
+    "path2": ["mining_core", "powder_spent_mithril"],
+    "nameStringed": "Mithril Powder",
+    "category": "powder"
+  },
+  {
+    "cost": "700000",
+    "path": ["mining_core", "powder_gemstone_total"],
+    "path2": ["mining_core", "powder_spent_gemstone"],
+    "nameStringed": "Gemstone Powder",
+    "category": "powder"
+  },
+  {
+    "cost": "700000",
+    "path": ["mining_core", "powder_glacite_total"],
+    "path2": ["mining_core", "powder_spent_glacite"],
+    "nameStringed": "Glacite Powder",
+    "category": "powder"
+  },
+  {
+    "cost": 350000,
+    "path": ["collection", "MITHRIL_ORE"],
+    "nameStringed": "Mithril",
+    "category": "collection"
+  },
+  {
+    "cost": "1450000",
+    "path": ["collection", "GEMSTONE_COLLECTION"],
+    "nameStringed": "Gemstone",
+    "category": "collection"
+  },
+  {
+    "cost": "1450000",
+    "path": ["collection", "GOLD_INGOT"],
+    "nameStringed": "Gold Ingot",
+    "category": "collection"
+  },
+  {
+    "cost": "1500000",
+    "path": ["collection", "NETHERRACK"],
+    "nameStringed": "Netherrack",
+    "category": "collection"
+  },
+  {
+    "cost": "500000",
+    "path": ["collection", "DIAMOND"],
+    "nameStringed": "Diamond",
+    "category": "collection"
+  },
+  {
+    "cost": 1000000,
+    "path": ["collection", "ICE"],
+    "nameStringed": "Ice",
+    "category": "collection"
+  },
+  {
+    "cost": 1000000,
+    "path": ["collection", "REDSTONE"],
+    "nameStringed": "Redstone",
+    "category": "collection"
+  },
+  {
+    "cost": 1000000,
+    "path": ["collection", "INK_SACK:4"],
+    "nameStringed": "Lapis",
+    "category": "collection"
+  },
+  {
+    "cost": 9999999999,
+    "path": ["collection", "SULPHUR"],
+    "nameStringed": "Sulphur",
+    "category": "collection"
+  },
+  {
+    "cost": "850000",
+    "path": ["collection", "COAL"],
+    "nameStringed": "Coal",
+    "category": "collection"
+  },
+  {
+    "cost": 600000,
+    "path": ["collection", "EMERALD"],
+    "nameStringed": "Emerald",
+    "category": "collection"
+  },
+  {
+    "cost": 2000000,
+    "path": ["collection", "ENDER_STONE"],
+    "nameStringed": "End Stone",
+    "category": "collection"
+  },
+  {
+    "cost": 400000,
+    "path": ["collection", "GLOWSTONE_DUST"],
+    "nameStringed": "Glowstone Dust",
+    "category": "collection"
+  },
+  {
+    "cost": "425000",
+    "path": ["collection", "GRAVEL"],
+    "nameStringed": "Gravel",
+    "category": "collection"
+  },
+  {
+    "cost": 500000,
+    "path": ["collection", "IRON_INGOT"],
+    "nameStringed": "Iron Ingot",
+    "category": "collection"
+  },
+  {
+    "cost": 600000,
+    "path": ["collection", "MYCEL"],
+    "nameStringed": "Mycelium",
+    "category": "collection"
+  },
+  {
+    "cost": "600000",
+    "path": ["collection", "QUARTZ"],
+    "nameStringed": "Quartz",
+    "category": "collection"
+  },
+  {
+    "cost": "400000",
+    "path": ["collection", "OBSIDIAN"],
+    "nameStringed": "Obsidian",
+    "category": "collection"
+  },
+  {
+    "cost": 600000,
+    "path": ["collection", "SAND:1"],
+    "nameStringed": "Red Sand",
+    "category": "collection"
+  },
+  {
+    "cost": "800000",
+    "path": ["collection", "SAND"],
+    "nameStringed": "Sand",
+    "category": "collection"
+  },
+  {
+    "cost": "2000000",
+    "path": ["collection", "COBBLESTONE"],
+    "nameStringed": "Cobblestone",
+    "category": "collection"
+  },
+  {
+    "cost": 2000000,
+    "path": ["collection", "HARD_STONE"],
+    "nameStringed": "Hard Stone",
+    "category": "collection"
+  },
+  {
+    "cost": 40,
+    "path": ["collection", "METAL_HEART"],
+    "nameStringed": "Living Metal Heart",
+    "category": "collection"
+  },
+  {
+    "cost": 80000,
+    "path": ["collection", "GLACITE"],
+    "nameStringed": "Glacite",
+    "category": "collection"
+  },
+  {
+    "cost": "67000",
+    "path": ["collection", "TUNGSTEN"],
+    "nameStringed": "Tungsten",
+    "category": "collection"
+  },
+  {
+    "cost": "65000",
+    "path": ["collection", "UMBER"],
+    "nameStringed": "Umber",
+    "category": "collection"
+  },
+  {
+    "cost": 350,
+    "path": ["collection", "TIMITE"],
+    "nameStringed": "Timite",
+    "category": "collection"
+  },
+  {
+    "cost": 850000,
+    "path": ["collection", "COPPER_INGOT"],
+    "nameStringed": "Copper",
+    "category": "collection"
+  },
+  {
+    "cost": "8",
+    "path": ["bestiary", "kills", "scatha_10"],
+    "nameStringed": "Scatha Kills",
+    "category": "miscellaneous"
+  },
+  {
+    "cost": "12",
+    "path": ["bestiary", "kills", "worm_5"],
+    "nameStringed": "Worm Kills",
+    "category": "miscellaneous"
+  },
+  {
+    "cost": "4",
+    "path": ["mining_core", "crystals", "jade_crystal", "total_placed"],
+    "nameStringed": "Nucleus Runs",
+    "category": "miscellaneous"
+  }
+]

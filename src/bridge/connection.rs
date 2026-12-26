@@ -6,11 +6,10 @@ use super::head_emojis::HEAD_GAP;
 use super::silence_watch::{Silence, SilenceWatch};
 use super::stops::StopReason;
 
-use super::{
-    Action, AlertKind, Card, Core, GREEN, Mark, OFFLINE, ONLINE, RED, Side, YELLOW, alert,
-    small_lines,
-};
+use super::{Action, AlertKind, Card, Core, GREEN, Mark, RED, Side, YELLOW, alert, small_lines};
 
+pub(super) const ONLINE: &str = "Bridge is online.";
+pub(super) const OFFLINE: &str = "Bridge is offline.";
 const RECONNECTING: &str = "The bridge is reconnecting.";
 pub(super) const NOT_CONNECTED: &str = "The bridge is not connected to Hypixel.";
 const RECONNECT_GRACE: Duration = Duration::from_secs(60);
@@ -255,7 +254,7 @@ impl Core {
         if side == Side::Minecraft && !up {
             let error = self.mark_reaction(Mark::Error);
             actions.extend(self.send_queue.connection_lost(error, now));
-            actions.extend(self.answer_posts(now));
+            actions.extend(self.after_lines(now));
         }
         actions
     }

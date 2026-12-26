@@ -5,8 +5,8 @@ use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::STEVE;
 use crate::bridge::{
-    Ban, BanCard, Dice, DiceCount, InactivityGrace, InactivityNotice, MessageRef, RankRule,
-    SkyBlockLevel,
+    Ban, BanCard, ColeweightChange, ColeweightGain, Dice, DiceCount, GracePeriod, InactivityGrace,
+    InactivityNotice, MessageRef, RankRule, SkyBlockLevel,
 };
 
 // A database as a release with the first entries of MIGRATIONS left it.
@@ -334,6 +334,124 @@ fn a_migration_first_keeps_a_private_copy_of_the_old_database() {
 }
 
 #[test]
+fn a_database_of_version_8_keeps_its_values_and_has_no_coleweight_history() {
+    let folder = Folder::new("migrate-coleweight");
+    let connection = database_at(&folder, 8);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO settings (key, value) VALUES ('coleweight.enabled', 'true');
+             INSERT INTO rank_run (id, at) VALUES (1, 1700000000);
+             INSERT INTO rank_rules (rank, global_place, place) VALUES ('Elite', 5000, 0);
+             INSERT INTO dice_stats (uuid, dice, rolls, sixes, sevens, dry, longest_dry)
+             VALUES ('{}', 'high', 3, 1, 0, 2, 2);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    let at = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    assert_eq!(state.last_rank_run, Some(at));
+    assert_eq!(state.rank_rules[0].global_place, Some(5_000));
+    assert_eq!(state.dice_stats[0].rolls, 3);
+    let history = state.coleweight;
+    assert_eq!((history.last_round, history.costs), (None, None));
+    assert_eq!(history.profiles, []);
+    assert_eq!(history.gains, []);
+    assert_eq!(history.places, []);
+    save(
+        &store,
+        Part::Coleweight(ColeweightChange::Started(Some(at))),
+    );
+    assert_eq!(kept(&store).coleweight.last_round, Some(at));
+    assert_eq!(backups(&folder), ["hybridge.db.v8.bak"]);
+}
+
+#[test]
+fn a_database_of_version_10_keeps_its_gains_and_has_no_competitions() {
+    let folder = Folder::new("migrate-competitions");
+    let connection = database_at(&folder, 10);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO gains (uuid, measure, at, gain)
+             VALUES ('{0}', 'coleweight', 1700000000, 2.5);
+             INSERT INTO given_ranks (uuid, rank) VALUES ('{0}', 'Elite');",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    let gain = ColeweightGain {
+        uuid: STEVE,
+        at: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        since: None,
+        gain: 2.5,
+    };
+    assert_eq!(state.coleweight.gains, [gain]);
+    assert_eq!(state.given_ranks.len(), 1);
+    assert_eq!(state.competitions, []);
+    assert_eq!(backups(&folder), ["hybridge.db.v10.bak"]);
+}
+
+#[test]
+fn a_database_of_version_11_keeps_its_competitions_and_has_no_removed_players() {
+    let folder = Folder::new("migrate-removed-players");
+    let connection = database_at(&folder, 11);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO competitions (id, name, measure, first, last, first_set, stage,
+             post_due, line_due, unread)
+             VALUES (5, 'Winter Rush', 'coleweight', 0, 0, 0, 'running', 0, 0, 0);
+             INSERT INTO competition_sign_ups (competition, uuid) VALUES (5, '{}');",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let [competition] = &kept(&store).competitions[..] else {
+        panic!("one competition");
+    };
+    assert_eq!(competition.name, "Winter Rush");
+    assert_eq!(competition.sign_ups, [STEVE].into());
+    assert_eq!(competition.removed_players, [].into());
+    assert_eq!(backups(&folder), ["hybridge.db.v11.bak"]);
+}
+
+#[test]
+fn a_database_of_version_12_keeps_its_competitions_and_their_sign_ups_stay_open() {
+    let folder = Folder::new("migrate-sign-up-until");
+    let connection = database_at(&folder, 12);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO competitions (id, name, measure, first, last, first_set, stage,
+             post_due, line_due, unread)
+             VALUES (5, 'Winter Rush', 'coleweight', 0, 0, 0, 'running', 0, 0, 3);
+             INSERT INTO competition_removed_players (competition, uuid) VALUES (5, '{}');",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let [competition] = &kept(&store).competitions[..] else {
+        panic!("one competition");
+    };
+    assert_eq!(competition.name, "Winter Rush");
+    assert_eq!(competition.unread, 3);
+    assert_eq!(competition.removed_players, [STEVE].into());
+    assert_eq!(competition.sign_up_until, None);
+    assert_eq!(backups(&folder), ["hybridge.db.v12.bak"]);
+}
+
+#[test]
 fn a_failed_copy_stops_the_start_before_the_migration() {
     let folder = Folder::new("backup-fails");
     let connection = database_at(&folder, 1);
@@ -354,6 +472,48 @@ fn a_failed_copy_stops_the_start_before_the_migration() {
     let connection = Connection::open(folder.database()).unwrap();
     assert_eq!(version_of(&connection), 1);
     assert_eq!(token_of(&connection), "kept");
+}
+
+// Version 8 is the one of release 0.1.8.
+#[test]
+fn a_database_of_version_9_keeps_its_rank_rules_and_has_no_grace_periods() {
+    let folder = Folder::new("migrate-rank-graces");
+    let connection = database_at(&folder, 9);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO rank_rules (rank, global_place, place) VALUES ('Elite', 5000, 0);
+             INSERT INTO rank_holds (uuid) VALUES ('{}');",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    let elite = RankRule {
+        rank: "Elite".into(),
+        global_place: Some(5_000),
+        ..RankRule::default()
+    };
+    assert_eq!(state.rank_rules, [elite]);
+    assert_eq!(state.rank_holds, [STEVE]);
+    assert!(!state.ranks_adopted);
+    assert_eq!(state.grace_periods, []);
+    let grace = GracePeriod {
+        uuid: STEVE,
+        rank: "Elite".into(),
+        place: 5_000,
+        until: UNIX_EPOCH + Duration::from_secs(1_700_604_800),
+        met: None,
+    };
+    let changes = RowChanges {
+        written: vec![grace.clone()],
+        removed: vec![],
+    };
+    save(&store, Part::GracePeriods(changes));
+    assert_eq!(kept(&store).grace_periods, [grace]);
+    assert_eq!(backups(&folder), ["hybridge.db.v9.bak"]);
 }
 
 // Both entries are pending. The first one runs, and the second one fails over a table that it

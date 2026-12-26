@@ -1,18 +1,13 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
-use super::audit_entries::OwnAudited;
 use super::auto_rank_places::{PlaceRead, RankPlaces};
 use super::cards::{YELLOW, alert};
-use super::commands::Definition;
-use super::commands::guild::{self, LineError, Reply, SETRANK};
 use super::disabled::{Feature, notice};
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
-use super::in_game::GameLine;
 use super::rank_rule::{RankRule, has_conditions};
-use super::runner::{EntryCommand, Outcome};
 use super::send_queue::LineId;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
@@ -32,32 +27,6 @@ pub(super) struct Promotion {
     pub(super) from: Rank,
     pub(super) to: Rank,
     pub(super) rule: RankRule,
-}
-
-// An officer can give the member another rank while the promotion is out, and the line of that is
-// not the answer.
-struct AutoPromotion {
-    entry: OwnAudited,
-    to: Rank,
-}
-
-impl EntryCommand for AutoPromotion {
-    fn definition(&self) -> &'static Definition {
-        self.entry.definition
-    }
-
-    fn player(&self) -> &str {
-        &self.entry.player
-    }
-
-    fn succeeded(&self, reply: &Reply) -> bool {
-        (guild::of(self.entry.definition).succeeded)(reply)
-            && reply.line.ends_with(&format!(" to {}", self.to.as_str()))
-    }
-
-    fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
-        Box::new(self.entry).answered(core, outcome, now)
-    }
 }
 
 // What rules can do for a member of the guild.
@@ -150,8 +119,9 @@ pub(super) struct AutoRanks {
     pub(super) places: RankPlaces,
     // The members whom somebody demoted since their last promotion.
     pub(super) holds: HashSet<PlayerUuid>,
-    // The line of each promotion of the last run, which can still wait in the send queue.
-    pub(super) promoting: HashMap<PlayerUuid, LineId>,
+    // The line and the rank of each promotion of the last run, which can still wait in the send
+    // queue.
+    pub(super) promoting: HashMap<PlayerUuid, (LineId, Rank)>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
@@ -265,8 +235,8 @@ impl Core {
         }))
     }
 
-    // Officers demote by hand, so the rules only promote. The rules decide the ranks here, so no
-    // officer's rank limit applies, only the rank reach.
+    // The promotions alone, because check_lost_places decides who moves down. The rules decide the
+    // ranks here, so no officer's rank limit applies, only the rank reach.
     pub(super) fn judge(&self, rules: &[RankRule], now: Instant) -> Judgement {
         let mut judgement = Judgement::default();
         let experience_rule = rules.iter().any(|rule| rule.experience.is_some());
@@ -357,10 +327,6 @@ impl Core {
             && self.bridge_account.may_run_ranks()
     }
 
-    fn promotion_line(&self, promotion: &Promotion) -> Result<GameLine, LineError> {
-        self.guild_line(&SETRANK, promotion.name.plain(), promotion.to.as_str())
-    }
-
     // The rank that a run would give the member now.
     pub(super) fn rank_of_run(&self, uuid: PlayerUuid, now: Instant) -> Option<Rank> {
         let rules = &self.auto_ranks.rules;
@@ -373,14 +339,15 @@ impl Core {
         }
         let mut promotions = judgement.promotions.into_iter();
         let promotion = promotions.find(|promotion| promotion.uuid == uuid)?;
-        self.promotion_line(&promotion).ok()?;
+        self.rank_line(&promotion.name, &promotion.to).ok()?;
         Some(promotion.to)
     }
 
     // Hypixel's API policy limits a regular check of the guild's members, so the run comes once
     // a day, and levels refresh only while a rule asks for them.
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
-        let mut actions = Vec::new();
+        let mut actions = self.rank_graces_tick();
+        actions.extend(self.grace_notice_tick(now));
         for draft in self.drafts() {
             actions.extend(self.fetch_levels(&draft, Asked::BySomebody, now));
         }
@@ -406,7 +373,8 @@ impl Core {
             self.auto_ranks.running = true;
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
-            self.auto_ranks.places.run_started(wall);
+            self.auto_ranks.places.again.clear();
+            self.places_run_started(wall);
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
             let fresh = (self.guild_data.last())
                 .is_some_and(|read| now.duration_since(read.at) < GUILD_FRESH);
@@ -437,6 +405,15 @@ impl Core {
             return actions;
         }
         let mut judgement = self.judge(&rules, now);
+        if judgement.complete()
+            && let Some(at) = self.auto_ranks.last_run
+        {
+            let again = self.places_before_demotions(&rules, &judgement.promotions, at, now);
+            if !again.is_empty() {
+                self.forget_places_of_demotions(&again);
+                judgement = self.judge(&rules, now);
+            }
+        }
         if judgement.only_places_missing() {
             actions.extend(self.fetch_places(&judgement.places_missing, now));
             judgement = self.judge(&rules, now);
@@ -468,33 +445,12 @@ impl Core {
         }
         self.auto_ranks.missed = false;
         actions.extend(self.places_checked(judgement.places_failed));
-        self.auto_ranks.promoting.clear();
-        for promotion in judgement.promotions {
-            let reason = format!(
-                "From {} to {}, whose rule asks for {}.",
-                promotion.from,
-                promotion.to,
-                promotion.rule.conditions().join(" and ")
-            );
-            let line = self.promotion_line(&promotion);
-            let entry = OwnAudited {
-                definition: &SETRANK,
-                titles: ("Automatic rank", "Member promoted"),
-                player: promotion.name.plain().to_string(),
-                uuid: Some(promotion.uuid),
-                reason,
-            };
-            let promote = AutoPromotion {
-                entry,
-                to: promotion.to,
-            };
-            match line {
-                Ok(line) => {
-                    let queued = self.run_in_game(line, promote);
-                    self.auto_ranks.promoting.insert(promotion.uuid, queued);
-                }
-                refused => actions.extend(self.run_or_fail(refused, promote, now)),
-            }
+        let promoted = (judgement.promotions.iter())
+            .map(|promotion| promotion.uuid)
+            .collect();
+        actions.extend(self.promote(judgement.promotions, now));
+        if let Some(at) = self.auto_ranks.last_run {
+            actions.extend(self.check_lost_places(&rules, &promoted, at, now));
         }
         actions
     }

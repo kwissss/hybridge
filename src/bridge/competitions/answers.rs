@@ -1,0 +1,317 @@
+use std::time::{Instant, SystemTime};
+
+use crate::bridge::answer_style::{decimals, duration};
+use crate::bridge::cards::{GREEN, unix};
+use crate::bridge::commands::skyblock::and_list;
+use crate::bridge::commands::{Invocation, failure_card};
+use crate::bridge::directory::Player;
+use crate::bridge::discord_text::OutsideText;
+use crate::bridge::full_standings::{Board, Standings, full_button};
+use crate::bridge::member_list::Membership;
+use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Press, Requester};
+
+use super::cards::{GONE, day, heading, signed_up};
+use super::standings::SHOWN;
+use super::{Competition, Stage};
+
+const TITLE: &str = "Competition";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::bridge) enum SignUp {
+    Join,
+    Leave,
+}
+
+impl SignUp {
+    pub(super) fn parse(word: &str) -> Option<Self> {
+        match word.to_lowercase().as_str() {
+            "join" => Some(SignUp::Join),
+            "leave" => Some(SignUp::Leave),
+            _ => None,
+        }
+    }
+}
+
+// Neither an answer nor a refusal holds formatting, so the card shows each name as it is.
+fn told(answer: Result<String, String>) -> CommandAnswer {
+    let card = |text: &String| OutsideText::from(text).to_string();
+    match answer {
+        Ok(text) => {
+            let card = Card::titled(TITLE, &card(&text), GREEN);
+            CommandAnswer::new(text, card)
+        }
+        Err(text) => {
+            let card = failure_card(TITLE, &card(&text));
+            CommandAnswer::new(text, card)
+        }
+    }
+}
+
+impl Core {
+    pub(in crate::bridge) fn competition_command(
+        &mut self,
+        invocation: Invocation,
+        now: Instant,
+    ) -> Vec<Action> {
+        let wall = self.wall_time(now);
+        let action = (invocation.argument()).and_then(|word| SignUp::parse(&word));
+        let Some(action) = action else {
+            let answer = self.competition_shown(wall);
+            return self.answer(invocation.requester, answer);
+        };
+        let target = self.sign_up_target(action, &invocation.caller, wall);
+        let no_target = "There is no competition to sign up for.";
+        let (answer, saved) = self.sign_up(target, no_target, action, &invocation.caller, wall);
+        let mut actions = self.answer(invocation.requester, answer);
+        actions.extend(saved);
+        actions
+    }
+
+    pub(in crate::bridge) fn competition_pressed(
+        &mut self,
+        press: Press,
+        competition: Option<u64>,
+        action: SignUp,
+        now: Instant,
+    ) -> Vec<Action> {
+        let caller = Caller::Discord(press.user);
+        let wall = self.wall_time(now);
+        let open = competition.filter(|id| {
+            (self.competitions.get(*id)).is_some_and(|competition| competition.open(wall))
+        });
+        let (answer, saved) = self.sign_up(open, GONE, action, &caller, wall);
+        let mut actions = self.answer(Requester::press(press.interaction), answer.private());
+        actions.extend(saved);
+        actions
+    }
+
+    // The running one, or else the next one. No two overlap.
+    fn running_or_next(&self, wall: SystemTime) -> Option<&Competition> {
+        self.first_open(wall, |_| true)
+    }
+
+    fn first_open(
+        &self,
+        wall: SystemTime,
+        which: impl Fn(&Competition) -> bool,
+    ) -> Option<&Competition> {
+        (self.competitions.all.iter())
+            .filter(|competition| competition.open(wall) && which(competition))
+            .min_by_key(|competition| competition.first)
+    }
+
+    // While the running one takes no more sign-ups, a member can join the next one. A member leaves
+    // the one that they can still join again first, because the other way is for good.
+    fn sign_up_target(&self, action: SignUp, caller: &Caller, wall: SystemTime) -> Option<u64> {
+        let target = match action {
+            SignUp::Join => self.first_open(wall, |one| one.takes_sign_ups(wall)),
+            SignUp::Leave => {
+                let uuid = self.competitor(caller, action).ok();
+                let own = |one: &Competition| one.players().any(|player| Some(*player) == uuid);
+                self.first_open(wall, |one| own(one) && one.takes_sign_ups(wall))
+                    .or_else(|| self.first_open(wall, own))
+            }
+        };
+        let target = target.or_else(|| self.running_or_next(wall));
+        target.map(|target| target.id)
+    }
+
+    // Only a member of the guild writes in guild chat.
+    fn competitor(&self, caller: &Caller, action: SignUp) -> Result<PlayerUuid, String> {
+        let member = match caller {
+            Caller::Game(Player { uuid, .. }) => return Ok(*uuid),
+            Caller::Discord(member) => member,
+        };
+        let Some(link) = self.links.of_discord(*member) else {
+            return Err("You need a linked Minecraft account to sign up. Run /link first.".into());
+        };
+        match self.membership(link.uuid) {
+            Membership::Outside if action == SignUp::Join => {
+                Err("Only guild members can sign up.".into())
+            }
+            Membership::Unknown if action == SignUp::Join => {
+                Err("Hybridge doesn't know yet who is in the guild. Try again in a minute.".into())
+            }
+            _ => Ok(link.uuid),
+        }
+    }
+
+    fn sign_up(
+        &mut self,
+        id: Option<u64>,
+        without: &str,
+        action: SignUp,
+        caller: &Caller,
+        wall: SystemTime,
+    ) -> (CommandAnswer, Option<Action>) {
+        let Some(competition) = id.and_then(|id| self.competitions.get(id)) else {
+            return (told(Err(without.into())), None);
+        };
+        let uuid = match self.competitor(caller, action) {
+            Ok(uuid) => uuid,
+            Err(refusal) => return (told(Err(refusal)), None),
+        };
+        let (id, name) = (competition.id, competition.name_in_game());
+        let player = self.shown_name(&uuid);
+        let player = player.plain();
+        if action == SignUp::Join && competition.removed_players.contains(&uuid) {
+            let removed = format!("{player} was removed from {name}. Ask an admin to change that.");
+            return (told(Err(removed)), None);
+        }
+        let answer = match (action, competition.players().any(|player| *player == uuid)) {
+            (SignUp::Join, false) if !competition.takes_sign_ups(wall) => {
+                let last = competition.sign_up_until.unwrap_or(competition.last);
+                let closed = format!(
+                    "Sign-ups for {name} closed at the end of {} UTC.",
+                    day(last)
+                );
+                return (told(Err(closed)), None);
+            }
+            (SignUp::Join, false) => {
+                format!("{player} signed up for {name}. {}", when(competition, wall))
+            }
+            (SignUp::Leave, true) if !competition.takes_sign_ups(wall) => format!(
+                "{player} is no longer signed up for {name}, and can't sign up again, because \
+                 sign-ups are closed."
+            ),
+            (SignUp::Leave, true) => format!("{player} is no longer signed up for {name}."),
+            (SignUp::Join, true) => {
+                let answer = format!("{player} is already signed up for {name}.");
+                return (told(Ok(answer)), None);
+            }
+            (SignUp::Leave, false) => {
+                let answer = format!("{player} isn't signed up for {name}.");
+                return (told(Ok(answer)), None);
+            }
+        };
+        let saved = self.competitions.change(id, |competition| {
+            match action {
+                SignUp::Join => competition.sign_ups.insert(uuid),
+                SignUp::Leave => competition.sign_ups.remove(&uuid),
+            };
+        });
+        (told(Ok(answer)), saved)
+    }
+
+    // The full standings, or the answer without them.
+    pub(in crate::bridge) fn competition_standings(
+        &self,
+        id: u64,
+        reader: Option<PlayerUuid>,
+        wall: SystemTime,
+    ) -> Result<Standings, Box<CommandAnswer>> {
+        let Some(competition) = self.competitions.get(id) else {
+            let gone = "This competition was cancelled, or its result is over a year old. \
+                        /competition shows the latest one.";
+            return Err(Box::new(told(Err(gone.into()))));
+        };
+        if let Some(answer) = result_to_come(competition, wall) {
+            return Err(Box::new(answer));
+        }
+        let board = self.standings(competition);
+        if board.is_empty() {
+            let name = competition.name_in_game();
+            let nobody = format!("Nobody is signed up for {name}.");
+            return Err(Box::new(told(Ok(nobody))));
+        }
+        let own = board.iter().position(|row| Some(row.uuid) == reader);
+        let mut top = heading(competition);
+        if let Some(row) = own.map(|index| &board[index]) {
+            let (place, gain) = (row.place, decimals(row.weight));
+            top.push_str(&format!("\nYou are **#{place}** with {gain} coleweight."));
+        }
+        let running = competition.stage == Stage::Running;
+        Ok(Standings {
+            top,
+            rows: board.iter().map(|row| self.standing_row(row)).collect(),
+            own,
+            note: self.daily_read().filter(|_| running),
+        })
+    }
+
+    // The running competition, or else the one whose last reads still come, or else the next one,
+    // or else the last result.
+    fn competition_shown(&self, wall: SystemTime) -> CommandAnswer {
+        let all = &self.competitions.all;
+        let running = all.iter().filter(|one| one.stage == Stage::Running);
+        // No two share a day, so one that waits for its last reads comes before one that is on.
+        if let Some(competition) = running.max_by_key(|one| one.first) {
+            return self.running_answer(competition, wall);
+        }
+        if let Some(next) = self.running_or_next(wall) {
+            let line = format!(
+                "{} {} {} {}",
+                next.name_in_game(),
+                when(next, wall).trim_start_matches("It "),
+                signed_up(next.players().count()),
+                self.sign_up_hint(next, wall)
+            );
+            return CommandAnswer::new(line, self.open_card(next, wall));
+        }
+        let last = (all.iter())
+            .filter(|competition| competition.stage == Stage::Ended)
+            .max_by_key(|competition| competition.first);
+        match last {
+            Some(last) => CommandAnswer::new(self.result_line(last), self.result_card(last)),
+            None => told(Ok(
+                "There is no competition yet. An admin can plan one with /config.".into(),
+            )),
+        }
+    }
+
+    fn running_answer(&self, competition: &Competition, wall: SystemTime) -> CommandAnswer {
+        let (name, heading) = (competition.name_in_game(), heading(competition));
+        if let Some(answer) = result_to_come(competition, wall) {
+            return answer;
+        }
+        let end = competition.end();
+        let board = self.standings(competition);
+        let first = self.first_in_game(&board);
+        let ends = when(competition, wall);
+        let line = match first.len() {
+            _ if board.is_empty() => {
+                let hint = self.sign_up_hint(competition, wall);
+                format!("Nobody has signed up for {name} yet. {ends} {hint}")
+            }
+            0 => format!("Nobody who signed up for {name} has gained coleweight yet. {ends}"),
+            1 => format!("The first in {name} is {}. {ends}", first[0]),
+            _ => format!("The first in {name} are {}. {ends}", and_list(&first)),
+        };
+        let mut buttons = Vec::new();
+        let rows = if board.is_empty() {
+            signed_up(0)
+        } else if first.is_empty() {
+            "Nobody who signed up has gained coleweight yet.".into()
+        } else {
+            let left_out = board.len().saturating_sub(SHOWN);
+            buttons.extend(full_button(Board::Competition(competition.id), left_out));
+            self.standing_rows(&board)
+        };
+        let end = unix(end);
+        let mut sections = vec![
+            format!("{heading}\n**Ends** <t:{end}:F>, <t:{end}:R>"),
+            rows,
+        ];
+        sections.extend(self.daily_read());
+        CommandAnswer::new(line, Card::new(GREEN, None, sections, buttons))
+    }
+}
+
+// After the end, the last standings are not the result before the last reads are in.
+fn result_to_come(competition: &Competition, wall: SystemTime) -> Option<CommandAnswer> {
+    (competition.stage == Stage::Running && competition.end() <= wall).then(|| {
+        let name = competition.name_in_game();
+        let line = format!("{name} is over. The result comes within an hour.");
+        let heading = heading(competition);
+        let section = format!("{heading}\nIt is over. The result comes within an hour.");
+        CommandAnswer::new(line, Card::new(GREEN, None, vec![section], Vec::new()))
+    })
+}
+
+fn when(competition: &Competition, wall: SystemTime) -> String {
+    let left = |time: SystemTime| duration(time.duration_since(wall).unwrap_or_default());
+    match competition.stage {
+        Stage::Planned => format!("It starts in {}.", left(competition.first)),
+        _ => format!("It ends in {}.", left(competition.end())),
+    }
+}

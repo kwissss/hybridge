@@ -189,7 +189,7 @@ impl Core {
         // The list keeps room for the question of a pressed Reset to defaults, the bottom row's
         // largest form, so the question never takes the page over Discord's limit.
         let mut largest = vec![Block::Divider { big: true }];
-        largest.extend(reset_question(panel, area));
+        largest.extend(self.reset_question(panel, area));
         Panel {
             color: if attention { YELLOW } else { BLURPLE },
             blocks: parts.laid_out(top, bottom, &largest),
@@ -199,8 +199,15 @@ impl Core {
     // Back, and Reset to defaults while the page shows its settings and one is changed, or the
     // question of a pressed Reset to defaults.
     fn bottom_row(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
-        if self.panels.asks_reset(panel) {
-            return reset_question(panel, area);
+        match self.panels.asks(panel) {
+            Some(Control::Reset(_)) => return self.reset_question(panel, area),
+            Some(Control::Toggle(key)) => {
+                let text = format!("Turn off {}?", key.label());
+                let confirm = (Control::ConfirmOff(*key), "Turn off");
+                let also = self.cancelled_by_turning_off(*key);
+                return question(panel, area, text, also, confirm);
+            }
+            _ => {}
         }
         let inside = (area.page().back)(self, panel);
         let back = inside.clone().unwrap_or(Control::Area(area.parent()));
@@ -220,6 +227,15 @@ impl Core {
             ));
         }
         vec![Block::Buttons(row)]
+    }
+
+    fn reset_question(&self, panel: NonZeroU64, area: Area) -> Vec<Block> {
+        // The leaderboards are off by default.
+        let also = (area.keys().contains(&Key::ColeweightLeaderboards))
+            .then(|| self.cancelled_by_turning_off(Key::ColeweightLeaderboards));
+        let text = "Reset all settings on this page?".into();
+        let confirm = (Control::ConfirmReset(area), "Reset");
+        question(panel, area, text, also.flatten(), confirm)
     }
 
     // A value for a page's section, with a lock when the environment sets it.
@@ -368,14 +384,22 @@ impl Core {
     }
 }
 
-fn reset_question(panel: NonZeroU64, area: Area) -> Vec<Block> {
+// The text, what else the change does, and the button that confirms it.
+fn question(
+    panel: NonZeroU64,
+    area: Area,
+    text: String,
+    also: Option<String>,
+    (confirm, label): (Control, &str),
+) -> Vec<Block> {
+    let also = also.map(|also| format!(" {also}")).unwrap_or_default();
     vec![
-        Block::Text("Reset all settings on this page?".into()),
+        Block::Text(format!("{text}{also}")),
         Block::Buttons(vec![
-            button(panel, Control::ConfirmReset(area), "Reset", Style::Danger),
+            button(panel, confirm, label, Style::Danger),
             button(
                 panel,
-                Control::CancelReset(area),
+                Control::CancelQuestion(area),
                 "Cancel",
                 Style::Secondary,
             ),

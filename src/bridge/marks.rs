@@ -64,6 +64,7 @@ marks! {
     PageBans: "page_bans", "🚫";
     PagePurge: "page_purge", "🧹";
     PageAutoRanks: "page_auto_ranks", "📈";
+    PageCompetitions: "page_competitions", "🏆";
     PageRoleSync: "page_role_sync", "🎭";
     PageRankRoles: "page_rank_roles", "🏷️";
     PageNicknames: "page_nicknames", "📛";

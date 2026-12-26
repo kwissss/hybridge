@@ -8,8 +8,8 @@ use super::panel_view::PanelButton;
 use super::setting::{KEYS, Key};
 use super::{
     Action, Core, Mark, PanelResponse, Rank, Recommended, access_page, auto_ranks_page, bans_page,
-    joining_page, link_members_page, members_page, motd_page, nicknames_page, panel_view,
-    permissions_page, purge_page, role_sync_pages, settings_pages, topic_pages,
+    competitions, joining_page, link_members_page, members_page, motd_page, nicknames_page,
+    panel_view, permissions_page, purge_page, role_sync_pages, settings_pages, topic_pages,
 };
 
 // A page of the panel: its name in control IDs, who can open it, its section on the page above
@@ -127,6 +127,7 @@ pages! {
     Bans in MembersTopic, "Bans" => bans_page::PAGE,
     Purge in MembersTopic, "Purge" => purge_page::PAGE,
     AutoRanks in MembersTopic, "Automatic ranks" => auto_ranks_page::PAGE,
+    Competitions in MembersTopic, "Competitions" => competitions::page::PAGE,
     Roles in MembersTopic, "Role sync" => role_sync_pages::ROLES,
     RankRoles in Roles, "Rank roles" => role_sync_pages::RANK_ROLES,
     Nicknames in Roles, "Nicknames" => nicknames_page::PAGE,
@@ -183,11 +184,13 @@ pub(super) enum Control {
     // Reset asks first, and only ConfirmReset changes the settings.
     Reset(Area),
     ConfirmReset(Area),
-    CancelReset(Area),
+    CancelQuestion(Area),
     Form(Key),
     Text(Key),
     Set(Key),
     Toggle(Key),
+    // A switch that cancels competitions asks first, and only ConfirmOff turns it off.
+    ConfirmOff(Key),
     Rank(Rank),
     // Features of the page that lack a permission in the game try again, and the bridge reads its
     // permissions.
@@ -210,11 +213,12 @@ impl Control {
             Control::Area(area) => ("area", area.page().name),
             Control::Reset(area) => ("reset", area.page().name),
             Control::ConfirmReset(area) => ("confirm_reset", area.page().name),
-            Control::CancelReset(area) => ("cancel_reset", area.page().name),
+            Control::CancelQuestion(area) => ("cancel_question", area.page().name),
             Control::Form(key) => ("form", key.name()),
             Control::Text(key) => ("text", key.name()),
             Control::Set(key) => ("set", key.name()),
             Control::Toggle(key) => ("toggle", key.name()),
+            Control::ConfirmOff(key) => ("confirm_off", key.name()),
             Control::Rank(rank) => ("rank", rank.as_str()),
             Control::CheckAgain(area) => ("check_again", area.page().name),
             Control::Page(area, argument) => (area.page().name, argument.as_str()),
@@ -235,11 +239,12 @@ impl Control {
             "area" => Control::Area(Area::from_name(argument)),
             "reset" => Control::Reset(Area::from_name(argument)),
             "confirm_reset" => Control::ConfirmReset(Area::from_name(argument)),
-            "cancel_reset" => Control::CancelReset(Area::from_name(argument)),
+            "cancel_question" => Control::CancelQuestion(Area::from_name(argument)),
             "form" => Control::Form(key()?),
             "text" => Control::Text(key()?),
             "set" => Control::Set(key()?),
             "toggle" => Control::Toggle(key()?),
+            "confirm_off" => Control::ConfirmOff(key()?),
             "rank" => Control::Rank(argument.into()),
             "check_again" => Control::CheckAgain(Area::find(argument)?),
             "login" => Control::Login,

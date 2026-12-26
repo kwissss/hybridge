@@ -2,6 +2,8 @@ pub(super) mod approvals;
 pub(super) mod bans;
 pub(super) mod boop;
 pub(super) mod coleweight;
+mod coleweight_top;
+mod competition;
 pub(super) mod confirmations;
 mod dice_stats;
 pub(super) mod fun;
@@ -241,10 +243,29 @@ impl Definition {
         (self.switch.as_ref()).is_none_or(|switch| (switch.is_on)(settings))
     }
 
+    // The setting that keeps the command off. A setting that belongs to a switch does nothing while
+    // that is off, so then it is the switch.
+    fn off_key(&self, settings: &Settings) -> Option<Key> {
+        let switch = (self.switch.as_ref()).filter(|_| !self.is_on(settings))?;
+        Some(match switch.key.belongs() {
+            Some(belongs) if !settings.in_use(switch.key) => belongs.switch,
+            _ => switch.key,
+        })
+    }
+
     pub(in crate::bridge) fn with_second_word(&self, word: &str) -> Option<&'static Definition> {
         (self.second_words.iter())
             .find(|(second, _)| second.eq_ignore_ascii_case(word))
             .map(|(_, definition)| *definition)
+    }
+
+    // The word as the first argument, where it is a choice of it, so !cw week runs
+    // /coleweighttop week.
+    fn choice(&self, word: &str) -> Option<&'static str> {
+        let Kind::Choice(values) = self.arguments.first()?.kind else {
+            return None;
+        };
+        (values.iter().copied()).find(|value| value.eq_ignore_ascii_case(word))
     }
 }
 
@@ -331,6 +352,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(skyblock::COMMANDS)
         .chain(profile_lookups::COMMANDS)
         .chain(coleweight::COMMANDS)
+        .chain(competition::COMMANDS)
         .chain(online::COMMANDS)
         .chain(list::COMMANDS)
         .chain(next_rank::COMMANDS)

@@ -161,6 +161,7 @@ fn configured() -> (Settings, Kept) {
         .with_welcome(true)
         .with_auto_ranks(true)
         .with_coleweight(true)
+        .with_coleweight_leaderboards(true)
         .with_protected_ranks(vec!["Officer".into(), "Elite".into()])
         .with_last_seen_days(Some(30))
         .with_min_experience(Some(50_000))

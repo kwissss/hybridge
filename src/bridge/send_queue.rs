@@ -1,14 +1,12 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use super::game_answers::AnswerPost;
+use super::game_answers::AfterLine;
 use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
 use super::lost_messages::{LostReplies, Origin};
 use super::runner::Retry;
-use super::{
-    Action, Chat, Core, LostReason, Mark, ONLINE_LINE, ReactionEmoji, SEND_INTERVAL, SentLine,
-};
+use super::{Action, Chat, Core, LostReason, Mark, ReactionEmoji, SEND_INTERVAL, SentLine};
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
 // answer at all.
@@ -17,6 +15,9 @@ const ANSWER_WAIT: Duration = Duration::from_secs(3);
 // Guild chat is instant messaging, so a chat line or a guild command that someone waits for
 // never goes after this long in the queue.
 const LINE_AGE_LIMIT: Duration = Duration::from_secs(15);
+
+// Hypixel's answer to this line shows at once whether the bridge account can speak.
+const ONLINE_LINE: &str = "gc Bridge is online.";
 
 // Hypixel takes an ending of one sign for said after one line, and it compares a line with
 // about the last three.
@@ -51,8 +52,8 @@ struct Line {
     text: GameLine,
     origin: Option<Origin>,
     last_part: bool,
-    // What Discord shows of an answer, once the queue is done with its line.
-    post: Option<AnswerPost>,
+    // What follows once the queue is done with the line.
+    after: Option<AfterLine>,
     // A command reply or a part of a Discord message, which Hypixel can call a repeat of one of
     // the last lines, such as a second !online or "gg" in a row. It goes again once, with a row
     // of one sign at its end.
@@ -61,6 +62,7 @@ struct Line {
     written: Option<Instant>,
     // Hypixel refused it for speed once, so a second refusal fails it.
     retried: bool,
+    went_out: bool,
 }
 
 impl Line {
@@ -108,8 +110,8 @@ pub(super) struct SendQueue {
     // The time of the event that the core handles, which names that event.
     event: Option<Instant>,
     next_id: u64,
-    // The posts of the answers whose lines the queue is done with, which the core takes.
-    answer_posts: Vec<AnswerPost>,
+    // What follows the lines that the queue is done with, which the core takes.
+    after_lines: Vec<AfterLine>,
 }
 
 impl SendQueue {
@@ -117,8 +119,8 @@ impl SendQueue {
         self.event = Some(now);
     }
 
-    pub(super) fn answer_posts(&mut self) -> Vec<AnswerPost> {
-        std::mem::take(&mut self.answer_posts)
+    pub(super) fn after_lines(&mut self) -> Vec<AfterLine> {
+        std::mem::take(&mut self.after_lines)
     }
 
     fn new_id(&mut self) -> LineId {
@@ -134,10 +136,11 @@ impl SendQueue {
             text,
             origin: None,
             last_part: true,
-            post: None,
+            after: None,
             goes_again: false,
             written: self.event,
             retried: false,
+            went_out: false,
         }
     }
 
@@ -183,9 +186,9 @@ impl SendQueue {
         self.push(line, GameLine::fixed(line));
     }
 
-    pub(super) fn push_reply(&mut self, chat: Chat, line: GameLine, post: Option<AnswerPost>) {
+    pub(super) fn push_reply(&mut self, chat: Chat, line: GameLine, after: Option<AfterLine>) {
         let line = Line {
-            post,
+            after,
             goes_again: true,
             ..self.line(chat.chat_prefix(), Sort::Chat, line)
         };
@@ -264,7 +267,7 @@ impl SendQueue {
         else {
             return Vec::new();
         };
-        self.answer_posts.extend(line.post);
+        self.after_lines.extend(line.after);
         self.late_answers.remember(UnansweredLine {
             text: line.text,
             origin: line.origin,
@@ -283,7 +286,7 @@ impl SendQueue {
         else {
             return Vec::new();
         };
-        self.answer_posts.extend(line.post);
+        self.after_lines.extend(line.after);
         self.lose_message(line.origin, LostReason::Disconnected, error, now)
     }
 
@@ -309,7 +312,8 @@ impl SendQueue {
         {
             return None;
         }
-        let line = self.lines.pop_front()?;
+        let mut line = self.lines.pop_front()?;
+        line.went_out = true;
         self.last_send = Some(now);
         // The runner waits for the answer of a guild command.
         let answer_due = line.sort.is_chat().then_some(now + ANSWER_WAIT);
@@ -359,7 +363,7 @@ impl SendQueue {
             return Vec::new();
         };
         if line.retried {
-            self.answer_posts.extend(line.post);
+            self.after_lines.extend(line.after);
             return self.lose_message(line.origin, LostReason::TooFast, error, now);
         }
         line.retried = true;
@@ -397,7 +401,7 @@ impl SendQueue {
         let Some(InFlight { line, .. }) = self.in_flight.take() else {
             return Vec::new();
         };
-        self.answer_posts.extend(line.post);
+        self.after_lines.extend(line.after);
         let relayed = (line.origin).and_then(|origin| origin.relayed(line.last_part));
         relayed.into_iter().collect()
     }
@@ -422,8 +426,9 @@ impl SendQueue {
             let repeat = Line {
                 origin: line.origin,
                 last_part: line.last_part,
-                post: line.post.take(),
+                after: line.after.take(),
                 written: line.written,
+                went_out: true,
                 ..self.line(line.kind, line.sort, with_ending)
             };
             self.push_front(repeat);
@@ -431,7 +436,7 @@ impl SendQueue {
                 actions: Vec::new(),
             };
         }
-        self.answer_posts.extend(line.post);
+        self.after_lines.extend(line.after);
         let reason = if repeat {
             LostReason::Repeat
         } else {
@@ -481,8 +486,8 @@ impl SendQueue {
         let on_its_way = self
             .in_flight
             .as_mut()
-            .and_then(|sent| sent.line.post.take());
-        self.answer_posts.extend(on_its_way);
+            .and_then(|sent| sent.line.after.take());
+        self.after_lines.extend(on_its_way);
         let queued = std::mem::take(&mut self.lines);
         self.unsent(queued, LostReason::Stopping, error, now)
     }
@@ -501,7 +506,12 @@ impl SendQueue {
     ) -> Vec<Action> {
         let mut origins: Vec<Origin> = Vec::new();
         for line in lines {
-            self.answer_posts.extend(line.post);
+            self.after_lines.extend(match line.after {
+                Some(AfterLine::Competition(id, _)) if !line.went_out => {
+                    Some(AfterLine::CompetitionUnsent(id))
+                }
+                after => after,
+            });
             if let Some(origin) = line.origin
                 && !origins.contains(&origin)
             {
@@ -524,7 +534,7 @@ impl Core {
         let mut actions = self.send_queue.unanswered(now, error);
         actions.extend(self.in_flight_late(now));
         actions.extend(self.send_queue.drop_late_chat(now, error));
-        actions.extend(self.answer_posts(now));
+        actions.extend(self.after_lines(now));
         if !self.connections.minecraft() {
             return actions;
         }
