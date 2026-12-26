@@ -185,6 +185,7 @@ mod purge_spare;
 mod queries;
 mod queued_sends;
 mod rank_demotion_previews;
+mod rank_demotion_reads;
 mod rank_demotions;
 mod rank_grace_next_ranks;
 mod rank_grace_notices;

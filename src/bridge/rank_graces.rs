@@ -3,7 +3,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::answer_style::thousands;
 use super::auto_rank_places::PlaceRead;
-use super::auto_ranks::DAY;
+use super::auto_ranks::{DAY, Promotion};
 use super::coleweight::{meets_place, top};
 use super::member_list::{ListWanted, Membership};
 use super::rank_grace_notices::GraceNotices;
@@ -282,6 +282,33 @@ impl Core {
         actions
     }
 
+    fn loses_rank(&self, grace: &GracePeriod, needed: u32, at: SystemTime) -> bool {
+        at >= grace.until
+            && needed >= grace.place
+            && !self.rank_graces.lines.contains_key(&grace.uuid)
+    }
+
+    // The members whom the run would demote by a place that it did not read again yet.
+    pub(super) fn places_before_demotions(
+        &self,
+        rules: &[RankRule],
+        promotions: &[Promotion],
+        at: SystemTime,
+        now: Instant,
+    ) -> Vec<PlayerUuid> {
+        if !self.demotes_for_places() || !self.rank_graces.adopted {
+            return vec![];
+        }
+        let mut uuids = sorted(&self.rank_graces.graces);
+        uuids.retain(|uuid| {
+            !self.auto_ranks.places.again.contains(uuid)
+                && !promotions.iter().any(|promotion| promotion.uuid == *uuid)
+                && matches!(self.standing(rules, *uuid, now), Some(Standing::Lost { needed, .. })
+                    if self.loses_rank(&self.rank_graces.graces[uuid], needed, at))
+        });
+        uuids
+    }
+
     // What a run does with the places of the members whom it did not promote.
     pub(super) fn check_lost_places(
         &mut self,
@@ -335,8 +362,7 @@ impl Core {
                         met: None,
                         ..grace.clone()
                     };
-                    if at >= grace.until
-                        && !self.rank_graces.lines.contains_key(&uuid)
+                    if self.loses_rank(&grace, needed, at)
                         && let Some(to) = self.rank_below(rules, &rank, place)
                     {
                         demotions.push(PendingDemotion {
