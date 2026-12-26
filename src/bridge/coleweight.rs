@@ -12,7 +12,7 @@ use super::{Action, Core, PlayerUuid};
 const COUNTS: Duration = Duration::from_secs(60);
 const LEADERBOARD_COUNTS: Duration = Duration::from_secs(600);
 // How many places the public leaderboard gives.
-const LEADERBOARD_PLACES: u32 = 5_000;
+pub(super) const LEADERBOARD_PLACES: u32 = 5_000;
 
 // A player's coleweight as ninjune.dev gives it. Hybridge never works out a weight itself. The
 // weight is the one of the named profile, and the place may belong to another profile.

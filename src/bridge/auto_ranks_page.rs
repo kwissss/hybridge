@@ -3,6 +3,7 @@ use std::time::Instant;
 
 use super::Press;
 use super::auto_rank_preview::{Preview, preview_blocks, preview_rows};
+use super::coleweight::LEADERBOARD_PLACES;
 use super::commands::Level;
 use super::components::{Paging, Parts, missing_list_line};
 use super::guild_ranks::Rank;
@@ -52,8 +53,6 @@ const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridg
 pub(super) const NOT_DONE: &str = "The preview isn't done yet. Confirm once it shows every member.";
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
 const PLACE_OFF: &str = "Write a place from 1 to 5,000, such as 1000, or off.";
-// The public leaderboard of ninjune.dev has this many places.
-const LOWEST_PLACE: u32 = 5_000;
 const PLACES_NOTE: &str = "-# For a global place, ninjune.dev gets the UUID of each member on the ladder, and lists them on its public leaderboard.";
 
 fn condition_field(label: &str, value: Option<u32>) -> FormField {
@@ -443,7 +442,7 @@ impl Core {
         // The last field of the form is the place.
         let limits = [(u32::MAX, OFF); 3]
             .into_iter()
-            .chain([(LOWEST_PLACE, PLACE_OFF)]);
+            .chain([(LEADERBOARD_PLACES, PLACE_OFF)]);
         let conditions: Result<Vec<Option<u32>>, String> = (values.iter().zip(limits))
             .map(|(value, (highest, refusal))| condition(value, highest, refusal))
             .collect();
