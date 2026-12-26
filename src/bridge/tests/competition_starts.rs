@@ -201,3 +201,37 @@ fn a_muted_account_says_the_line_after_the_mute() {
     world.wait(600);
     assert_eq!(world.lines, [PLANNED_LINE]);
 }
+
+// The daily reads come at 0:05, and the start of the 24th brings the next ones 5 minutes early.
+// The gain of the reads of the 17th lies in the day before the last 7 days, but for 5 minutes.
+#[test]
+fn a_round_at_a_start_adds_no_day_to_the_gain_of_the_last_7_days() {
+    let mut world = World::new("competition-week-early");
+    world.down_until(november(16, 0, 5));
+    world.go_to(november(16, 12, 0));
+    world.weigh(&[(ALEX, 110.0)]);
+    world.go_to(november(17, 12, 0));
+    world.weigh(&[(ALEX, 111.0)]);
+    assert_eq!(world.plan("Winter Rush", "2023-11-24", "2023-11-24"), None);
+    world.go_to(november(23, 12, 0));
+    let line = world.in_game("Bob", "!cw week");
+    assert!(line.contains(" is 11 by Alex"), "{line}");
+    world.go_to(november(24, 0, 4));
+    let line = world.in_game("Bob", "!cw week");
+    assert!(line.contains(" is 1 by Alex."), "{line}");
+}
+
+// The daily reads come at 22:13, so most of the day before those of the 16th lies in the last 7
+// days at the start of the 23rd.
+#[test]
+fn a_round_at_a_start_keeps_a_day_that_lies_mostly_in_the_last_7_days() {
+    let mut world = World::new("competition-week-late");
+    world.go_to(november(16, 12, 0));
+    world.weigh(&[(ALEX, 110.0)]);
+    world.go_to(november(17, 12, 0));
+    world.weigh(&[(ALEX, 111.0)]);
+    assert_eq!(world.plan("Winter Rush", "2023-11-23", "2023-11-23"), None);
+    world.go_to(november(23, 0, 5));
+    let line = world.in_game("Bob", "!cw week");
+    assert!(line.contains(" is 11 by Alex."), "{line}");
+}
