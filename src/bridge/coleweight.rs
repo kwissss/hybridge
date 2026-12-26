@@ -114,6 +114,7 @@ impl Core {
         let mut actions = self.coleweight_shown(uuid, reading);
         actions.extend(self.join_coleweight_found(uuid, reading, now));
         actions.extend(self.sign_up_place_found(uuid, reading, now));
+        self.rank_place_found(uuid, reading, now);
         actions
     }
 }

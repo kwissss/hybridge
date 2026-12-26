@@ -127,6 +127,7 @@ fn a_database_of_version_3_keeps_its_values_and_has_no_rank_holds() {
             experience: Some(50_000),
             days: None,
             level: None,
+            place: None,
         }]
     );
     assert_eq!(
@@ -275,6 +276,43 @@ fn a_database_of_version_6_keeps_its_values_and_has_no_dice_stats() {
     save(&store, Part::DiceStats(changes));
     assert_eq!(kept(&store).dice_stats, [count]);
     assert_eq!(backups(&folder), ["hybridge.db.v6.bak"]);
+}
+
+// Version 7 is the one of release 0.1.7.
+#[test]
+fn a_database_of_version_7_keeps_its_rank_rules_and_has_no_coleweight_places() {
+    let folder = Folder::new("migrate-coleweight-places");
+    let connection = database_at(&folder, 7);
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO rank_rules (rank, experience, days, level, place)
+             VALUES ('Elite', 50000, 30, 240, 1), ('Member', NULL, NULL, NULL, 0);"
+        ))
+        .unwrap();
+    drop(connection);
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let member = RankRule {
+        rank: "Member".into(),
+        ..RankRule::default()
+    };
+    let elite = RankRule {
+        rank: "Elite".into(),
+        experience: Some(50_000),
+        days: Some(30),
+        level: Some(240),
+        place: None,
+    };
+    assert_eq!(kept(&store).rank_rules, [member.clone(), elite.clone()]);
+    let placed = RankRule {
+        place: Some(5_000),
+        ..elite
+    };
+    let rules = vec![member, placed];
+    save(&store, Part::RankRules(rules.clone()));
+    assert_eq!(kept(&store).rank_rules, rules);
+    assert_eq!(backups(&folder), ["hybridge.db.v7.bak"]);
 }
 
 #[test]

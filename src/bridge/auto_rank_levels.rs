@@ -1,9 +1,10 @@
 use std::time::{Instant, SystemTime};
 
-use super::auto_ranks::{DAY, Judgement, RankRule};
+use super::auto_ranks::{DAY, Judgement};
 use super::hypixel_answers::Asked;
 use super::lookups::{Profile, Question};
 use super::member_list::Membership;
+use super::rank_rule::RankRule;
 use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
 // A guild member's SkyBlock level, with the time of Hypixel's answer. The profile stays out of

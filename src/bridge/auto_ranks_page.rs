@@ -2,17 +2,16 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
-use super::auto_ranks::{Judgement, Preview, RankRule, has_conditions};
-
+use super::auto_rank_preview::{Preview, preview_blocks, preview_rows};
 use super::commands::Level;
 use super::components::{Paging, Parts, missing_list_line};
-use super::guild_data::old_guild_data_note;
 use super::guild_ranks::Rank;
 use super::hypixel_answers::Asked;
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, page_button};
 use super::rank_picker::{RANKS_OFFLINE, READING_RANKS};
 use super::rank_reach::RANK_UNKNOWN;
+use super::rank_rule::{RankRule, has_conditions};
 use super::setting::Key;
 use super::{Action, Core, FormField, Mark, PanelResponse};
 
@@ -50,6 +49,10 @@ const NO_HELD_RANKS: &str = "No member holds a rank to climb yet. Ranks that nob
 const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridge account's rank.";
 
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
+const PLACE_OFF: &str = "Write a place from 1 to 5,000, such as 1000, or off.";
+// The public leaderboard of ninjune.dev has this many places.
+const LOWEST_PLACE: u32 = 5_000;
+const PLACES_NOTE: &str = "-# For a global place, ninjune.dev gets the UUID of each member on the ladder, and lists them on its public leaderboard.";
 
 fn condition_field(label: &str, value: Option<u32>) -> FormField {
     FormField {
@@ -61,14 +64,14 @@ fn condition_field(label: &str, value: Option<u32>) -> FormField {
     }
 }
 
-fn condition(text: &str) -> Result<Option<u32>, String> {
+fn condition(text: &str, highest: u32, refusal: &str) -> Result<Option<u32>, String> {
     let text = text.trim();
     if text.eq_ignore_ascii_case("off") {
         return Ok(None);
     }
     match text.parse::<u32>() {
-        Ok(value) if value > 0 => Ok(Some(value)),
-        _ => Err(OFF.into()),
+        Ok(value) if (1..=highest).contains(&value) => Ok(Some(value)),
+        _ => Err(refusal.into()),
     }
 }
 
@@ -121,10 +124,7 @@ impl Core {
 
     fn draft(&self, panel: NonZeroU64) -> &[RankRule] {
         let view = self.panels.view::<AutoRanksView>(panel);
-        match view.and_then(|view| view.draft.as_ref()) {
-            Some(draft) => &draft.rules,
-            None => &self.auto_ranks.rules,
-        }
+        view.map_or(&self.auto_ranks.rules, |view| self.view_rules(view))
     }
 
     fn draft_mut(&mut self, panel: NonZeroU64) -> Option<&mut Vec<RankRule>> {
@@ -141,11 +141,23 @@ impl Core {
     pub(super) fn drafts(&self) -> Vec<Vec<RankRule>> {
         self.panels
             .views::<AutoRanksView>()
-            .map(|view| match &view.draft {
-                Some(draft) => draft.rules.clone(),
-                None => self.auto_ranks.rules.clone(),
-            })
+            .map(|view| self.view_rules(view).to_vec())
             .collect()
+    }
+
+    // The rules of each panel that shows the preview.
+    pub(super) fn previewed(&self) -> Vec<Vec<RankRule>> {
+        (self.panels.views::<AutoRanksView>())
+            .filter(|view| view.preview.is_some())
+            .map(|view| self.view_rules(view).to_vec())
+            .collect()
+    }
+
+    fn view_rules<'a>(&'a self, view: &'a AutoRanksView) -> &'a [RankRule] {
+        match &view.draft {
+            Some(draft) => &draft.rules,
+            None => &self.auto_ranks.rules,
+        }
     }
 
     fn rules_moved(&self, panel: NonZeroU64) -> bool {
@@ -196,7 +208,7 @@ impl Core {
                 .map(|rule| rule_line(rule, start.as_ref() == Some(&rule.rank))),
         );
         lines.extend(
-            self.out_of_reach(draft)
+            self.closed_ranks(draft)
                 .into_iter()
                 .map(|line| parts.mark_problem_and_quote(&line)),
         );
@@ -215,6 +227,9 @@ impl Core {
             .map(|rule| (rule.rank.as_str().into(), rule.rank.as_str().into()))
             .collect();
         if !options.is_empty() {
+            if self.settings.coleweight() {
+                parts.push(Block::Text(PLACES_NOTE.into()));
+            }
             parts.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::AutoRanks, "edit".into()).id(panel),
                 placeholder: "Set the conditions of a rank".into(),
@@ -317,6 +332,7 @@ impl Core {
                         ),
                         condition_field("Least days in the guild, or off", rule.days),
                         condition_field("Least SkyBlock level, or off", rule.level),
+                        condition_field("Lowest global coleweight place, or off", rule.place),
                     ],
                 })
             }
@@ -338,7 +354,10 @@ impl Core {
                     if has_conditions(rule) {
                         new_start = Some(rule.rank.clone());
                     }
-                    (rule.experience, rule.days, rule.level) = (None, None, None);
+                    *rule = RankRule {
+                        rank: rule.rank.clone(),
+                        ..RankRule::default()
+                    };
                 }
                 if let Some(view) = self.panels.view_mut::<AutoRanksView>(panel) {
                     view.preview = Some(Preview {
@@ -348,6 +367,7 @@ impl Core {
                     });
                 }
                 self.auto_ranks.retry_levels();
+                self.auto_ranks.places.retry();
                 Answer::Redraw(vec![])
             }
             "cancel" => {
@@ -404,99 +424,30 @@ impl Core {
     }
 
     fn set_conditions(&mut self, panel: NonZeroU64, rank: &Rank, values: &[String]) -> Answer {
-        let conditions: Vec<Option<u32>> =
-            match values.iter().map(|value| condition(value)).collect() {
-                Ok(conditions) => conditions,
-                Err(text) => return Answer::Refusal(text),
-            };
-        let rule = self
-            .draft_mut(panel)
+        // The last field of the form is the place.
+        let limits = [(u32::MAX, OFF); 3]
             .into_iter()
-            .flatten()
-            .find(|rule| rule.rank == *rank);
-        if let (&[experience, days, level], Some(rule)) = (conditions.as_slice(), rule) {
-            rule.experience = experience;
-            rule.days = days;
-            rule.level = level;
+            .chain([(LOWEST_PLACE, PLACE_OFF)]);
+        let conditions: Result<Vec<Option<u32>>, String> = (values.iter().zip(limits))
+            .map(|(value, (highest, refusal))| condition(value, highest, refusal))
+            .collect();
+        let conditions = match conditions {
+            Ok(conditions) => conditions,
+            Err(text) => return Answer::Refusal(text),
+        };
+        let mut rules = self.draft_mut(panel).into_iter().flatten();
+        if let Some(rule) = rules.find(|rule| rule.rank == *rank) {
+            let RankRule {
+                experience,
+                days,
+                level,
+                place,
+                ..
+            } = rule;
+            for (kept, new) in [experience, days, level, place].into_iter().zip(conditions) {
+                *kept = new;
+            }
         }
         Answer::Redraw(vec![])
     }
-}
-
-fn preview_rows(judgement: &Judgement) -> Vec<String> {
-    let promotions = (judgement.promotions.iter())
-        .map(|promotion| format!("{} · {} → {}", promotion.name, promotion.from, promotion.to));
-    let held = (judgement.held.iter())
-        .map(|(name, rank)| format!("{name} · {rank} · on hold after a demotion"));
-    promotions.chain(held).collect()
-}
-
-fn preview_blocks(panel: NonZeroU64, judgement: &Judgement, preview: &Preview) -> Vec<Block> {
-    let count = judgement.promotions.len();
-    let mut lines = vec!["### Preview".to_string()];
-    if let Some(rank) = &preview.new_start {
-        lines.push(format!(
-            "-# {rank} is now the start, so its conditions were removed."
-        ));
-    }
-    lines.push(match count {
-        0 => "**Nobody would move up now.**".into(),
-        1 => "**1 member would move up now.** Check the list, then confirm.".into(),
-        _ => format!("**{count} members would move up now.** Check the list, then confirm."),
-    });
-    let rows = preview_rows(judgement);
-    let paging = Paging::of_rows(&rows, preview.page);
-    lines.extend(paging.shown(&rows).iter().cloned());
-    lines.extend(paging.line());
-    if let Some(waiting) = judgement.waiting {
-        lines.push(format!("-# {waiting}"));
-    }
-    if let Some(at) = judgement.old_guild_data {
-        lines.push(old_guild_data_note(at));
-    }
-    match judgement.unknown.len() {
-        0 => {}
-        1 => lines.push("-# Still looking up 1 member, so they're not on the list yet.".into()),
-        count => lines.push(format!(
-            "-# Still looking up {count} members, so they're not on the list yet."
-        )),
-    }
-    match judgement.no_join_date {
-        0 => {}
-        1 => lines.push(
-            "-# 1 member has no join date yet, so days in the guild can't count for them.".into(),
-        ),
-        count => lines.push(format!(
-            "-# {count} members have no join date yet, so days in the guild can't count for \
-             them."
-        )),
-    }
-    if judgement.known < judgement.wanted.len() {
-        lines.push(format!(
-            "-# SkyBlock levels known for {} of {}. The list fills in as they come.",
-            judgement.known,
-            judgement.wanted.len()
-        ));
-    }
-    let mut blocks = vec![Block::Text(lines.join("\n"))];
-    blocks.extend(paging.buttons(panel, Area::AutoRanks));
-    let mut row = Vec::new();
-    if judgement.complete() {
-        row.push(page_button(
-            panel,
-            Area::AutoRanks,
-            "confirm",
-            "Confirm",
-            Style::Success,
-        ));
-    }
-    row.push(page_button(
-        panel,
-        Area::AutoRanks,
-        "cancel",
-        "Cancel",
-        Style::Secondary,
-    ));
-    blocks.push(Block::Buttons(row));
-    blocks
 }
