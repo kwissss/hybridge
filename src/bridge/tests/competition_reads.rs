@@ -43,6 +43,51 @@ fn a_member_without_a_read_in_the_day_before_the_start_starts_from_the_first_one
     assert!(line.contains("is Bob with 2."), "{line}");
 }
 
+// Alex gains 30 between the daily read of the 15th at 22:13 and midnight, and 1 on the 16th.
+#[test]
+fn a_competition_planned_in_the_first_hour_of_its_first_day_counts_from_the_read_before_midnight() {
+    for (name, minute) in [("reads-plan-5", 5), ("reads-plan-55", 55)] {
+        let mut world = World::new(name);
+        world.go_to(november(15, 23, 0));
+        world.weigh(&[(ALEX, 130.0)]);
+        world.go_to(november(16, 0, minute));
+        assert_eq!(world.plan("Winter Rush", "2023-11-16", "2023-11-16"), None);
+        world.in_game("Alex", "!comp join");
+        world.go_to(november(16, 12, 0));
+        world.weigh(&[(ALEX, 131.0)]);
+        world.go_to(november(17, 0, 5));
+        let winner = "Winter Rush is over. The winner is Alex with 31.";
+        assert_eq!(result(&world), Some(winner), "{minute}");
+    }
+}
+
+#[test]
+fn a_bridge_that_comes_back_in_the_first_hour_counts_from_the_read_before_the_start() {
+    let mut world = signed_up("reads-back-first-hour", &["Alex"]);
+    world.go_to(november(15, 23, 0));
+    world.weigh(&[(ALEX, 130.0)]);
+    world.down_until(november(16, 0, 50));
+    world.go_to(november(16, 12, 0));
+    let line = world.in_game("Alex", "!comp");
+    assert!(line.contains("is Alex with 30."), "{line}");
+}
+
+// Another competition ends at midnight, so every member is read then, as the day before.
+#[test]
+fn a_read_right_after_midnight_starts_also_a_competition_planned_later_that_day() {
+    let mut world = World::new("reads-plan-later");
+    world.plan("Spring Dig", "2023-11-15", "2023-11-15");
+    world.go_to(november(15, 12, 0));
+    world.weigh(&[(ALEX, 150.0)]);
+    world.go_to(november(16, 0, 30));
+    assert_eq!(world.plan("Winter Rush", "2023-11-16", "2023-11-18"), None);
+    world.in_game("Alex", "!comp join");
+    world.weigh(&[(ALEX, 152.0)]);
+    world.go_to(november(17, 0, 5));
+    let line = world.in_game("Alex", "!comp");
+    assert!(line.contains("is Alex with 2."), "{line}");
+}
+
 #[test]
 fn a_failed_read_at_the_end_is_tried_again_and_the_result_waits_for_it() {
     let mut world = signed_up("reads-end-again", &["Alex", "Bob"]);
@@ -92,7 +137,7 @@ fn after_an_hour_without_a_good_read_the_last_one_counts_and_the_result_says_so(
         let card = world.posts.last().unwrap();
         assert_eq!(
             card.sections.last().unwrap(),
-            &format!("-# 2023-11-16 to 2023-11-18. Together they gained 4.\n-# {NOTE}")
+            &format!("-# 2023-11-16 to 2023-11-18 UTC. Together they gained 4.\n-# {NOTE}")
         );
     }
 }
@@ -138,7 +183,7 @@ fn a_new_cost_table_after_the_end_gives_everyone_a_new_starting_value() {
     world.weigh(&[(ALEX, 101.0)]);
     world.shows.insert(BOB, Shows::Nothing);
     world.go_to(november(19, 0, 5));
-    world.costs = super::coleweight_gains::OTHER_COSTS;
+    world.costs = &super::coleweight_gains::OTHER_COSTS;
     world.weigh(&[(ALEX, 700.0), (BOB, 800.0)]);
     world.forget();
     world.go_to(november(19, 0, 15));

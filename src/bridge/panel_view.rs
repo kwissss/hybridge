@@ -399,7 +399,7 @@ fn question(
             button(panel, confirm, label, Style::Danger),
             button(
                 panel,
-                Control::CancelReset(area),
+                Control::CancelQuestion(area),
                 "Cancel",
                 Style::Secondary,
             ),

@@ -1,14 +1,12 @@
 use std::num::NonZeroU64;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use crate::bridge::cards::GREEN;
 use crate::bridge::deleted_messages::forget_deleted;
-use crate::bridge::{Action, Core, Part, PlayerUuid};
+use crate::bridge::{Action, Core, HISTORY_KEPT, Part, PlayerUuid};
 
 use super::cards::{closed, closed_card};
 use super::{CompetitionChange, Competitions, Stage};
-
-const RESULT_KEPT: Duration = Duration::from_secs(365 * 86_400);
 
 impl Competitions {
     // The players whose names a result or a sign-up shows.
@@ -24,7 +22,7 @@ impl Core {
     pub(super) fn forget_old_results(&mut self, wall: SystemTime) -> Option<Action> {
         let old = (self.competitions.all)
             .extract_if(.., |one| {
-                one.stage == Stage::Ended && one.end() + RESULT_KEPT <= wall
+                one.stage == Stage::Ended && one.end() + HISTORY_KEPT <= wall
             })
             .map(|competition| competition.id);
         let old: Vec<u64> = old.collect();
@@ -61,8 +59,7 @@ impl Core {
         }
         self.competitions.shown.clear();
         self.competitions.refused.clear();
-        let open = (self.competitions.all.iter()).filter(|one| one.stage != Stage::Ended);
-        let open: Vec<u64> = open.map(|one| one.id).collect();
+        let open: Vec<u64> = self.open_competitions().map(|one| one.id).collect();
         actions.extend(open.into_iter().filter_map(|id| {
             self.competitions.change(id, |competition| {
                 competition.card = None;

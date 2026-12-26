@@ -13,8 +13,8 @@ const DAY: Duration = Duration::from_secs(86_400);
 // Everyone in the list of auto_ranks.rs but the bridge account, in the order of the UUIDs.
 const MEMBERS: [PlayerUuid; 4] = [STEVE, ALEX, BOB, CARL];
 
-// Written by hand in the shape of ninjune.dev's /api/cwinfo.
-pub(super) const COSTS: &str = r#"[{"cost":50000,"path":"experience_skill_mining","nameStringed":"Mining XP","category":"experience"}]"#;
+// Recorded on 2026-12-26 from ninjune.dev's /api/cwinfo, which gives some costs as text.
+pub(super) const COSTS: &str = include_str!("fixtures/coleweight_costs.json");
 
 pub(super) fn leaderboards_on() -> Settings {
     coleweight_on().with_coleweight_leaderboards(true)
@@ -258,7 +258,7 @@ fn a_long_throttle_ends_the_round_and_the_next_one_comes_a_day_later() {
     round(&mut core, next, now + DAY, placed_alex);
     assert_eq!(
         in_game(&mut core, "!cw top", now + DAY + hour),
-        "The coleweight board starts with Alex at 727.59, Bob at 727.59 and Carl at 727.59."
+        "The coleweight leaderboard starts with Alex at 727.59, Bob at 727.59 and Carl at 727.59."
     );
 }
 

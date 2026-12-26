@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::time::SystemTime;
 
 use rusqlite::params;
 
@@ -23,6 +24,11 @@ fn by_competition<T, C: FromIterator<T>>(rows: Vec<(u64, T)>) -> HashMap<u64, C>
     (groups.into_iter())
         .map(|(id, rows)| (id, rows.into_iter().collect()))
         .collect()
+}
+
+// The column takes no NULL, so 0 stands for no line.
+fn line_due(seconds: i64) -> Option<SystemTime> {
+    (seconds > 0).then(|| time(seconds))
 }
 
 impl Store {
@@ -69,7 +75,7 @@ impl Store {
                     sign_ups: sign_ups.remove(&id).unwrap_or_default(),
                     card: card.map(|(channel, message)| MessageRef { channel, message }),
                     post_due: row.get(7)?,
-                    line_due: row.get(8)?,
+                    line_due: line_due(row.get(8)?),
                     standings: standings.remove(&id).unwrap_or_default(),
                     unread: row.get(9)?,
                 };
@@ -113,7 +119,7 @@ impl Store {
                     competition.card.map(|card| sql_id(card.channel)),
                     competition.card.map(|card| sql_id(card.message)),
                     competition.post_due,
-                    competition.line_due,
+                    competition.line_due.map_or(0, unix),
                     competition.unread
                 ],
             )?;

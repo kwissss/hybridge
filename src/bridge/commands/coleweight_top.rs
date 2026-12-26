@@ -73,7 +73,10 @@ impl Core {
                 format!("{} at {}", name.plain(), decimals(row.weight))
             })
             .collect();
-        let line = format!("The coleweight board starts with {}.", and_list(&first));
+        let line = format!(
+            "The coleweight leaderboard starts with {}.",
+            and_list(&first)
+        );
         let card = self.board_card(Vec::new(), &board, |row| decimals(row.weight));
         CommandAnswer::new(line, card)
     }

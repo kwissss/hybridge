@@ -3,6 +3,8 @@ use std::time::Instant;
 
 use crate::bridge::cards::unix;
 use crate::bridge::commands::Level;
+use crate::bridge::components::Parts;
+use crate::bridge::disabled::notice;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use crate::bridge::panel_view::{Block, PanelButton, Style, page_button};
@@ -18,12 +20,11 @@ const LAST_DAY: &str = "Last day, which counts in full";
 pub(in crate::bridge) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
-            let open = core.competitions.all.iter();
-            let next = (open.filter(|one| one.stage != Stage::Ended)).min_by_key(|one| one.first);
+            let next = core.open_competitions().min_by_key(|one| one.first);
             let state = match next {
                 None => "None planned".into(),
                 Some(next) if next.stage == Stage::Running => format!("{} is running", next.name),
-                Some(next) => format!("{} starts on {}", next.name, day(next.first)),
+                Some(next) => format!("{} starts on {} UTC", next.name, day(next.first)),
             };
             format!("Competitions\n{}", OutsideText::from(state))
         },
@@ -36,7 +37,7 @@ pub(in crate::bridge) static PAGE: Page = Page {
         "competitions",
         Level::Admin,
         Mark::PageCompetitions,
-        Blocks::Own(|core, panel, _| core.competitions_page(panel).into()),
+        Blocks::Own(|core, panel, _| core.competitions_page(panel)),
     )
 };
 
@@ -47,36 +48,36 @@ pub(in crate::bridge) struct CompetitionsView {
 }
 
 impl Core {
-    fn competitions_page(&self, panel: NonZeroU64) -> Vec<Block> {
-        let mut blocks = vec![
-            Block::Text("## Competitions\nMembers compete for the most coleweight.".into()),
+    fn competitions_page(&self, panel: NonZeroU64) -> Parts<'_> {
+        let heading = "## Competitions\nMembers compete for the most coleweight.";
+        let mut parts = Parts::from(vec![
+            Block::Text(heading.into()),
             Block::Divider { big: false },
-        ];
+        ]);
         if !self.settings.leaderboards() {
-            blocks.push(Block::Text(
-                "Competitions need the coleweight leaderboards. Turn them on under Chat › \
-                 Commands."
-                    .into(),
+            let quote = parts.mark_problem_and_quote(&notice(
+                &self.mark(Mark::Warning),
+                "Competitions are off",
+                "until the coleweight leaderboards are on. Turn them on under Chat › Commands.",
             ));
-            return blocks;
+            parts.push(Block::Text(quote));
+            return parts;
         }
         let view = self.panels.view::<CompetitionsView>(panel);
         let cancels = view.and_then(|view| view.cancels);
-        let mut open: Vec<&Competition> = (self.competitions.all.iter())
-            .filter(|competition| competition.stage != Stage::Ended)
-            .collect();
+        let mut open: Vec<&Competition> = self.open_competitions().collect();
         open.sort_by_key(|competition| competition.first);
         if open.is_empty() {
-            blocks.push(Block::Text("No competition is planned.".into()));
+            parts.push(Block::Text("No competition is planned.".into()));
         }
         for competition in open {
-            blocks.extend(self.competition_blocks(panel, competition, cancels));
+            parts.extend(self.competition_blocks(panel, competition, cancels));
         }
-        blocks.push(Block::Section {
+        parts.push(Block::Section {
             text: "**Plan a competition**\nAsks for the name and the days.".into(),
             button: competitions_button(panel, "plan", "Plan", Style::Secondary),
         });
-        blocks
+        parts
     }
 
     fn competition_blocks(
@@ -147,7 +148,11 @@ impl Core {
                 let fields = match self.competitions.get(id) {
                     Some(open) if open.stage == Stage::Planned => plan_fields(&today, Some(open)),
                     Some(open) if open.stage == Stage::Running => {
-                        vec![field(LAST_DAY, 10, day(open.last))]
+                        vec![field(
+                            "Last day in UTC, which counts in full",
+                            10,
+                            day(open.last),
+                        )]
                     }
                     _ => return Answer::Redraw(vec![]),
                 };
@@ -182,7 +187,7 @@ fn form(panel: NonZeroU64, action: &str, title: &str, fields: Vec<FormField>) ->
 
 fn plan_fields(today: &str, competition: Option<&Competition>) -> Vec<FormField> {
     let value = |text: fn(&Competition) -> String| competition.map(text).unwrap_or_default();
-    let first = format!("First day, such as {today}");
+    let first = format!("First day in UTC, such as {today}");
     vec![
         field("Name", LONGEST_NAME, value(|one| one.name.clone())),
         field(&first, 10, value(|one| day(one.first))),

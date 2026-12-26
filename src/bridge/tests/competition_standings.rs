@@ -65,7 +65,7 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
         results(&world),
         ["## 🏆 Winter Rush\n**Carl** won with 1,200 coleweight.\n\
           🥇 Carl · 1,200\n🥈 Alex · 20.25\n🥉 Bob · 5.5\n\
-          -# 2023-11-16 to 2023-11-18. Together they gained 1,225.75."]
+          -# 2023-11-16 to 2023-11-18 UTC. Together they gained 1,225.75."]
     );
     assert_eq!(
         world.lines,
@@ -196,7 +196,7 @@ fn a_new_cost_table_keeps_the_gains_and_sets_new_starting_values() {
     world.go_to(november(16, 0, 5));
     world.weigh(&[(ALEX, 110.0)]);
     world.go_to(november(17, 0, 5));
-    world.costs = super::coleweight_gains::OTHER_COSTS;
+    world.costs = &super::coleweight_gains::OTHER_COSTS;
     world.weigh(&[(ALEX, 700.0)]);
     world.go_to(november(18, 0, 5));
     let line = world.in_game("Alex", "!comp");

@@ -373,6 +373,7 @@ impl Core {
             self.auto_ranks.running = true;
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
+            self.auto_ranks.places.again.clear();
             self.places_run_started(wall);
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
             let fresh = (self.guild_data.last())
@@ -404,6 +405,15 @@ impl Core {
             return actions;
         }
         let mut judgement = self.judge(&rules, now);
+        if judgement.complete()
+            && let Some(at) = self.auto_ranks.last_run
+        {
+            let again = self.places_before_demotions(&rules, &judgement.promotions, at, now);
+            if !again.is_empty() {
+                self.forget_places_of_demotions(&again);
+                judgement = self.judge(&rules, now);
+            }
+        }
         if judgement.only_places_missing() {
             actions.extend(self.fetch_places(&judgement.places_missing, now));
             judgement = self.judge(&rules, now);

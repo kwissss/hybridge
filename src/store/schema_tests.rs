@@ -187,7 +187,7 @@ fn the_stored_words_stay_as_released() {
         sign_ups: [].into(),
         card: None,
         post_due: false,
-        line_due: false,
+        line_due: None,
         standings: vec![],
         unread: 0,
     };

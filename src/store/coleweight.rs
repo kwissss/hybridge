@@ -4,7 +4,7 @@ use rusqlite::params;
 
 use super::{ReadError, Store, player_uuid, time, unix};
 use crate::bridge::{
-    CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, ProfileWeight,
+    CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, HISTORY_KEPT, ProfileWeight,
 };
 
 // What a row of the gains and a competition count. No other measure is stored yet.
@@ -112,8 +112,10 @@ impl Store {
                     let since = row.since.map(unix);
                     insert.execute(params![row.uuid, MEASURE, unix(row.at), since, row.gain])?;
                 }
-                transaction
-                    .execute("DELETE FROM gains WHERE at < ?1 - 365 * 86400", [unix(now)])?;
+                transaction.execute(
+                    "DELETE FROM gains WHERE at < ?1",
+                    [unix(now - HISTORY_KEPT)],
+                )?;
                 Ok(())
             }
             ColeweightChange::Forgotten(players) => {

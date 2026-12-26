@@ -63,7 +63,7 @@ _Avoid_: Officer bridge channel, staff channel
 
 **Guild notification**:
 A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, or is kicked, promoted, demoted, or muted, or a gift, a guild level-up, or a completed guild quest tier.
-_Avoid_: Guild activity, guild event (events are SkyBlock events, such as the Spooky Festival), guild log
+_Avoid_: Guild activity, guild event (events are of SkyBlock), guild log
 
 **Login notice**:
 The guild notification of a member who logs in or out, as the bridge posts it on Discord in small text.
@@ -87,7 +87,7 @@ _Avoid_: Team, mods
 
 **Operator**:
 A person who deploys and runs a bridge for their guild, with access to the host.
-_Avoid_: Admin (an admin is a Discord member), owner
+_Avoid_: Admin (a Discord member), owner
 
 **Log channel**:
 A Discord channel for staff where the bridge posts its alerts and audit entries.
@@ -102,27 +102,27 @@ All settings of a bridge together, as `/config` shows and changes them.
 _Avoid_: Configuration file, preferences
 
 **Setting**:
-One choice in the config, such as a bridge channel, an officer role, or the command prefix. An environment variable can lock a setting, so it cannot change on Discord.
+One choice in the config, such as a bridge channel or the command prefix. An environment variable can lock a setting, so it cannot change on Discord.
 _Avoid_: Option
 
 **Pick-one setting**:
-A setting that takes one of a fixed list of choices, such as the chat look, the link format, and login notices. In the code, a choice is a `Choice`.
+A setting that takes one of a fixed list of choices, such as the chat look or the link format. In the code, a choice is a `Choice`.
 _Avoid_: Enum setting, option
 
 **Switch**:
-A setting that is on or off, such as Auto-accept, Welcome, or Nickname sync. Another setting can belong to a switch, such as the welcome message, and then it only matters while the switch is on.
+A setting that is on or off, such as Auto-accept or Welcome. Another setting can belong to a switch, such as the welcome message, and then it only matters while the switch is on. In the code, `Key::belongs` names the switch or the pick-one setting that a setting belongs to.
 _Avoid_: Feature flag
 
 **Kept state**:
-What the bridge keeps in its database across a restart, other than the config: for example links, bans, last seen times, and pending approvals.
+What the bridge keeps in its database across a restart, other than the config, such as links, bans, and last seen times.
 _Avoid_: Restored state, persisted state, saved data
 
 **Backup**:
-A copy of the whole database that the bridge writes once a day into the `backups` folder beside it. The copy that a start makes before it changes the schema is no backup, because the bridge never deletes it.
+The bridge's daily copy of the whole database in the `backups` folder beside it. The copy that a start makes before it changes the schema is no backup, because the bridge never deletes it.
 _Avoid_: Snapshot, dump, export
 
 **Page**:
-One screen of the `/config` panel, such as Channels or MOTD. A topic page (Members, Chat, Staff, or Bridge) holds a section for each of its sub-pages, officers can use a guild page, and only admins a settings page.
+One screen of the `/config` panel, such as Channels or MOTD. A topic page (Members, Chat, Staff, or Bridge) holds a section for each of its sub-pages, officers can use a guild page, and only admins a settings page. In the code, a page is an `Area` with a `Page`.
 _Avoid_: Tab, screen
 
 **View state**:
@@ -138,7 +138,7 @@ The required steps of a first run at the top of the overview, each with a setup 
 _Avoid_: Wizard, onboarding, setup guide
 
 **Recommended list**:
-The settings on an admin's overview that the bridge works without but that an admin usually wants, such as the log channel and the officer roles. An item is handled once it is set or its button is pressed.
+The settings on an admin's overview that the bridge works without but an admin usually wants, such as the log channel and the officer roles. An item is handled once it is set or an admin pressed its button. In the code, an item is a `Recommended`.
 _Avoid_: Optional steps
 
 **Login code**:
@@ -174,11 +174,11 @@ Whether a player is in the guild, as the member list shows it: in, outside, or n
 _Avoid_: Listed, in the list (for the answer about one player)
 
 **Guild info**:
-Hypixel's answer to `/g info`: the guild's name, when it was created, its members out of the limit, and its guild experience and level.
+Hypixel's answer to `/g info`: the guild's name, creation date, members out of the limit, guild experience, and level.
 _Avoid_: Guild data (that is the Hypixel API's), guild stats
 
 **Shown guild**:
-What Hypixel last showed in the game about the bridge account's guild: its name, how many members it has, how many are online, its level, and the date when it was created.
+What Hypixel last showed in the game about the bridge account's guild: its name, members, members online, level, and creation date.
 
 **Last seen**:
 The last time that a guild member was in the game, as the bridge saw it: in a login or logout, or with an online dot in the member list.
@@ -188,19 +188,19 @@ _Avoid_: Last online, last active, activity
 A time when the bridge was not running, so it saw no login or logout.
 
 **Unexpected stop**:
-An end of the bridge that the bridge did not see, such as a crash, a kill, or a bridge that was stuck, so it posted no stopping alert. In the code, the downtime after it has `clean_stop` false.
+An end of the bridge that the bridge did not see, such as a crash, so it posted no stopping alert. In the code, the downtime after it has `clean_stop` false.
 _Avoid_: Crash (a kill or a stuck bridge is one too)
 
 **Player directory**:
-The one place in the bridge that turns a player's name into a UUID, and a UUID into a name. Everything else keeps, matches, and stores a player by UUID only.
+The one place in the bridge that turns a player's name into a UUID and back. Everything else keeps, matches, and stores a player by UUID only.
 _Avoid_: Name cache, UUID cache, resolver
 
 **Shown name**:
-The name that the player directory gives for a player's UUID, or the UUID itself until Mojang names it. It is for display only and never keys or matches a player. A shown name is one kind of outside text.
+The name that the player directory gives for a player's UUID, or the UUID itself until Mojang names it. It is for display only and never keys or matches a player.
 _Avoid_: Player label, name text
 
 **Outside text**:
-Text that the bridge did not write: a player's name, a guild's name, a guild rank, a reply from Hypixel, or what a member typed. In the code, outside text is an `OutsideText`, a `ShownName`, or a `Rank`.
+Text that the bridge did not write: a player's name, a guild's name, a guild rank, a reply from Hypixel, or what a member or an officer typed. In the code, outside text is an `OutsideText`, a `ShownName`, or a `Rank`.
 _Avoid_: Untrusted text, user input
 
 **Guild experience**:
@@ -216,7 +216,7 @@ What the bridge knows about one guild member, so a fact means the same everywher
 _Avoid_: Member info, member data, member profile
 
 **Member card**:
-What the Members page of the panel turns into when an officer picks one guild member: the member's facts, with buttons that run the commands for that member.
+The Members page of the panel once an officer picks a guild member: the member's facts, with buttons that run commands for that member.
 _Avoid_: Member panel, profile (a profile is a SkyBlock save)
 
 **Inactivity notice**:
@@ -224,8 +224,8 @@ A linked member's note to the officers that they are away from the game until an
 _Avoid_: Absence, leave, away status
 
 **Inactivity grace**:
-The 3 days after an inactivity notice ran out, or the member ended it with `back`, in which the purge spares the member. A grace period is about a guild rank instead.
-_Avoid_: Cooldown
+The 3 days after an inactivity notice ran out, or the member ended it with `back`, in which the purge spares the member.
+_Avoid_: Cooldown, grace period (of a guild rank)
 
 **Anniversary**:
 The day, in UTC, each full year after a guild member joined the guild.
@@ -240,7 +240,7 @@ A card in the guild channel and a line in guild chat about Hypixel itself: an up
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
-A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The festivals come from the SkyBlock calendar, and the mayor, the minister, and their perks from Hypixel's election data. Of the Fishing Festivals, only the regular one of Marina's perk counts.
+A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The festivals come from the SkyBlock calendar, and the mayor, the minister, and their perks from Hypixel's election data. Of the Fishing Festivals, only the regular one of Marina's perk counts, not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
 _Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
 
 **Change history**:
@@ -278,7 +278,7 @@ A line in guild chat or officer chat that the bridge account wrote itself, as Hy
 _Avoid_: Loopback, mirror line
 
 **Rejection**:
-A reply from Hypixel that it did not deliver a message or carry out a guild command from the bridge account. For example, the message repeats the last message, or the player outranks the bridge account.
+A reply from Hypixel that it did not deliver a message or carry out a guild command from the bridge account, such as for a repeated message or a kick of a player who outranks the bridge account.
 _Avoid_: Error, bounce
 
 **Boundary**:
@@ -320,18 +320,18 @@ A member's use of a control on a message of the bot: a press of a button, a pick
 _Avoid_: Click, panel input, button press (a press can be a menu pick or a form)
 
 **Art**:
-A short hash of the image of an emoji that the bridge uploads, which tells new art from the art that the app has.
+A short hash of the image of an emoji that the bridge uploads, which tells new art from the art that the app has. In the code, a `HeadArt` holds a head's art with the time of its last check.
 
 **Head emoji**:
 A player's head as an emoji of the bot's Discord application, named by the player's UUID, which any server can show.
 _Avoid_: Avatar, skin icon, face (the image that the emoji is made from)
 
 **Face**:
-The image of a player's head that the head service gives for the player's skin now. A face is no emoji: the head emoji is the face as an emoji of the bot's application.
+The image of a player's head that the head service gives for the current skin. A face is no emoji: the head emoji is made from it.
 _Avoid_: Head image, skin
 
 **Mark**:
-An emoji of the bot's Discord application before a line, which says what it is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the transparent blank mark holds the place of a head emoji that is uploading.
+An emoji of the bot's Discord application before a line, which says what it is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the transparent blank mark holds the place of a head emoji that is uploading. In the code, `BlankMarks` are the posts that show the blank mark until their edit.
 _Avoid_: Icon, icon set, status emoji
 
 **Chat look**:
@@ -369,7 +369,7 @@ _Avoid_: Trace action, span action
 ## Commands
 
 **Command**:
-An action that a member invokes by name, either in guild chat or in the Discord server, with the same meaning on both sides. In the game, it is also called a chat command.
+An action that a member invokes by name, in guild chat or on the Discord server, with the same meaning on both sides. In the game, it is also called a chat command.
 _Avoid_: Bot command
 
 **Command answer**:
@@ -385,7 +385,7 @@ A group of commands for everyone in help: SkyBlock, Guild, or Fun.
 _Avoid_: Command family
 
 **Moderation command**:
-A command that staff run on Discord, for which the bridge account then carries out a guild action, such as a mute, a kick, or an invite. A mute or a kick is also called a punishment.
+A command that staff run on Discord and the bridge account carries out as a guild action, such as a mute, a kick, or an invite. A mute or a kick is also called a punishment.
 _Avoid_: Staff command
 
 **Admin command**:
@@ -441,7 +441,7 @@ The ranks that the bridge account can give, and the members that it can kick or 
 _Avoid_: Account rank, kickable ranks
 
 **Rank ceiling**:
-The highest guild rank that the members of a Discord role may give, which admins set. It covers officers who have no guild rank in this guild, such as officers of a sister guild.
+The highest guild rank that the members of a Discord role may give, which admins set. It covers officers who have no guild rank in this guild.
 _Avoid_: Max rank, rank cap
 
 **Officer action**:
@@ -450,7 +450,7 @@ _Avoid_: Moderation request, ban request
 
 **Invite**:
 A guild invite that an officer sends a player through the bridge. An invite that an officer sends in the game is not the bridge's.
-_Avoid_: Invitation (Hypixel's invitation of the bridge account to a guild), offer (a waitlist offer holds a slot and includes an invite)
+_Avoid_: Invitation (of the bridge account to a guild), offer (of the waitlist)
 
 **Invitation**:
 Hypixel's invitation of the bridge account to a guild, which any player can send.
@@ -485,8 +485,8 @@ The mark of a member whom somebody demoted, which keeps automatic ranks from pro
 _Avoid_: Rank lock, promotion ban, cooldown
 
 **Grace period**:
-The 7 days that a member keeps a guild rank after losing its global place, before automatic ranks demote them. An inactivity grace is about the purge instead.
-_Avoid_: Probation, cooldown
+The 7 days that a member keeps a guild rank after losing its global place, before automatic ranks demote them.
+_Avoid_: Probation, cooldown, inactivity grace (of the purge)
 
 **Auto-accept**:
 The bridge accepts a join request without an officer.
@@ -517,7 +517,7 @@ A link that the bridge makes without the member, because the player is in the gu
 _Avoid_: Auto-verify
 
 **Link members**:
-The page under Members where admins, and roles with /forcelink, link unlinked guild members to their Discord accounts, so the members don't each run /link.
+The page under Members where admins, and roles with /forcelink, link unlinked guild members to their Discord accounts.
 _Avoid_: Bulk link, mass link
 
 **Link suggestion**:
@@ -533,7 +533,7 @@ The Discord roles and nickname that follow a link: the verified role, the guild 
 _Avoid_: Verify, for the link itself
 
 **Sync run**:
-The role sync or nickname sync of many linked members at once, one member at a time. A sync of one member, such as after a new link, is no run.
+The role sync or nickname sync of many linked members at once, one member at a time. A sync of one member is no run.
 _Avoid_: Bulk sync, batch
 
 **Full sync**:
@@ -561,7 +561,7 @@ A command that answers with data from the Hypixel API, such as a player's SkyBlo
 _Avoid_: Stats command, API command
 
 **Fun command**:
-A command for a game of chance, such as `/coinflip` or `/dice`, with the dice stats that belong to it. It changes nothing in the guild or on Discord.
+A command for a game of chance, such as `/coinflip` or `/dice`, with its dice stats. It changes nothing in the guild or on Discord.
 _Avoid_: Game command
 
 **Dice profit**:
@@ -589,7 +589,7 @@ The price of the cheapest "Buy It Now" auction of an item on the auction house.
 _Avoid_: LBIN (only `ah` has the short name `lbin`), cheapest auction
 
 **Profile**:
-One SkyBlock save of a player. A player can have several profiles, and a co-op profile has several members. The selected profile is the one that the player plays now.
+One of a player's SkyBlock saves. A co-op profile has several members. The selected profile is the one that the player plays now.
 _Avoid_: Save, island
 
 **SkyBlock level**:
@@ -612,6 +612,10 @@ _Avoid_: Global rank, position
 The daily read of every member's coleweight for the guild's leaderboards and competitions. Automatic ranks use its global places.
 _Avoid_: Run (a run gives ranks), scan
 
+**Coleweight leaderboard**:
+The guild's members in the order of their coleweight in the last round, or of their gain in 7 or 30 days.
+_Avoid_: Leaderboard alone, for the public one of ninjune.dev
+
 **Gain**:
 How far a round found a member's coleweight above the highest one that earlier rounds read on the same profile.
 _Avoid_: Growth, progress
@@ -629,5 +633,5 @@ The mean level of the ten skills that SkyBlock counts. The cosmetic skills, Rune
 _Avoid_: SA, average skill level
 
 **Bestiary milestone**:
-A player's progress over all families of mobs in the bestiary. Hypixel's profile shows only the last milestone whose reward the player claimed, so the one in the game can be higher.
+A player's progress over all families of mobs in the bestiary. Hypixel's profile shows only the last milestone with a claimed reward, so the one in the game can be higher.
 _Avoid_: Bestiary level, bestiary tier

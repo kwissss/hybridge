@@ -20,6 +20,8 @@ pub(super) struct RankPlaces {
     known: HashMap<PlayerUuid, (SystemTime, Option<u32>)>,
     // Since the last run or preview started.
     failed: HashSet<PlayerUuid>,
+    // The members whose place the run that is on reads again before it demotes them.
+    pub(super) again: HashSet<PlayerUuid>,
     reading: Option<PlayerUuid>,
     next_at: Option<Instant>,
     // The time that the last run or preview waited for throttles, up to the end of the last one.
@@ -125,6 +127,18 @@ impl Core {
         places.failed.clear();
         if !running {
             places.forget_waits();
+        }
+    }
+
+    // A kept place can be almost a day old, and the member can have turned the API on or climbed
+    // since. So right before a demotion, the run forgets the place once and reads it like a missing
+    // one.
+    pub(super) fn forget_places_of_demotions(&mut self, uuids: &[PlayerUuid]) {
+        let places = &mut self.auto_ranks.places;
+        for uuid in uuids {
+            places.known.remove(uuid);
+            places.failed.remove(uuid);
+            places.again.insert(*uuid);
         }
     }
 

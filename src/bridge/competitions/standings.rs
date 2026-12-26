@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::bridge::answer_style::{decimals, plural};
 use crate::bridge::auto_ranks::DAY;
@@ -9,9 +9,12 @@ use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Card, Core, PlayerUuid};
 
-use super::cards::{OVER, closed, day, heading};
+use super::cards::{OVER, closed, heading};
+use super::planning::days;
 use super::{Competition, HOUR, Stage};
 
+// A round that starts later after midnight counts as a gain from the read before it.
+const START_READ: Duration = Duration::from_secs(600);
 const FIRST_IN_GAME: usize = 3;
 // Discord takes 4000 characters of text in a message. The rest holds the other sections.
 const ROWS_LENGTH: usize = 3_600;
@@ -22,11 +25,19 @@ fn with_gain(board: &[Ranked]) -> impl Iterator<Item = &Ranked> {
 
 impl Core {
     // Counts from the read at the start, or from the last good one in the day before it, or else
-    // from the first one after it. The rounds of the first hour only set starting values.
+    // from the first one after it. A round right after midnight is the read at the start, unless
+    // the plan of the day made it due.
     fn competition_gain(&self, competition: &Competition, uuid: PlayerUuid) -> f64 {
         let (first, end) = (competition.first, competition.end());
         let reads = (first - DAY)..end;
-        let rounds = (first + HOUR)..=(end + HOUR);
+        // The ID is the time of the plan.
+        let planned = UNIX_EPOCH + Duration::from_secs(competition.id);
+        let counts_from = if planned < first {
+            first + START_READ
+        } else {
+            planned.min(first + START_READ)
+        };
+        let rounds = counts_from..=(end + HOUR);
         self.coleweight_gains.gain_between(uuid, rounds, reads)
     }
 
@@ -90,11 +101,14 @@ impl Core {
             let standings = board.map(|row| (row.uuid, row.weight)).collect();
             let unread = self.unread(competition).count() as u32;
             let mut old = None;
-            actions.extend(self.competitions.advance(id, Stage::Ended, |competition| {
-                competition.standings = standings;
-                competition.unread = unread;
-                old = competition.card.take();
-            }));
+            actions.extend(
+                self.competitions
+                    .advance(id, Stage::Ended, wall, |competition| {
+                        competition.standings = standings;
+                        competition.unread = unread;
+                        old = competition.card.take();
+                    }),
+            );
             let competition = self.competitions.get(id);
             actions.extend(
                 competition
@@ -158,7 +172,7 @@ impl Core {
             .map(|row| self.shown_name(&row.uuid).to_string())
             .collect();
         let heading = heading(competition);
-        let days = format!("{} to {}.", day(competition.first), day(competition.last));
+        let days = format!("{}.", days(competition.first, competition.last));
         let note = unread_note(competition).map(|note| format!("\n-# {note}"));
         let note = note.unwrap_or_default();
         let sections = match winners.len() {

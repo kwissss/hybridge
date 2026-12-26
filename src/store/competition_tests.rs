@@ -17,7 +17,7 @@ fn planned(id: u64, name: &str) -> Competition {
         sign_ups: [].into(),
         card: None,
         post_due: true,
-        line_due: true,
+        line_due: Some(day(19_699)),
         standings: vec![],
         unread: 0,
     }
@@ -56,7 +56,7 @@ fn a_competition_survives_a_restart_with_its_sign_ups_its_card_and_its_result() 
         stage: Stage::Ended,
         sign_ups: [ALEX].into(),
         card: None,
-        line_due: false,
+        line_due: None,
         standings: vec![(ALEX, 12.25)],
         unread: 1,
         ..running

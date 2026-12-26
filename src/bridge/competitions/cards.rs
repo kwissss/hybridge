@@ -8,7 +8,7 @@ use crate::bridge::posts::Owner;
 use crate::bridge::{Action, Button, Card, Chat, Core, MessageRef, Post};
 
 use super::answers::SignUp;
-use super::{Competition, Stage};
+use super::{Competition, HOUR, Stage};
 
 const BUTTON: &str = "competition:";
 pub(super) const OVER: &str = "This competition is over.";
@@ -109,7 +109,7 @@ impl Core {
         let name = competition.name_in_game();
         let sign_up = self.sign_up_hint();
         let (first, last) = (day(competition.first), day(competition.last));
-        let wins = format!("Whoever gains the most coleweight by the end of {last} wins.");
+        let wins = format!("Whoever gains the most coleweight by the end of {last} UTC wins.");
         match competition.stage {
             Stage::Planned => format!("{name} starts on {first}. {wins} {sign_up}"),
             Stage::Running => format!("{name} has started. {wins} {sign_up}"),
@@ -212,13 +212,22 @@ impl Core {
         edits.collect()
     }
 
-    // The line of each stage goes out once, and waits until the bridge account can speak.
-    pub(super) fn say_competitions(&mut self, wall: SystemTime) {
+    // The line of each stage goes out once, and waits up to an hour until the bridge account can
+    // speak and the send queue has room for it.
+    pub(super) fn say_competitions(&mut self, wall: SystemTime) -> Vec<Action> {
+        let competitions = &mut self.competitions;
+        let old: Vec<u64> = (competitions.all.iter())
+            .filter(|competition| competition.line_due.is_some_and(|at| at + HOUR <= wall))
+            .map(|competition| competition.id)
+            .collect();
+        let dropped: Vec<Action> = (old.into_iter())
+            .filter_map(|id| competitions.change(id, |competition| competition.line_due = None))
+            .collect();
         if !self.connections.minecraft() || !self.bridge_account.can_speak() {
-            return;
+            return dropped;
         }
         let due: Vec<(u64, Stage, String)> = (self.competitions.all.iter())
-            .filter(|competition| competition.line_due && competition.tells(wall))
+            .filter(|competition| competition.line_due.is_some() && competition.tells(wall))
             .filter(|competition| !self.competitions.queued.contains(&competition.id))
             .map(|competition| {
                 (
@@ -232,6 +241,11 @@ impl Core {
             self.competitions.queued.insert(id);
             self.say_in_game(Chat::Guild, &line, AfterLine::Competition(id, stage));
         }
+        dropped
+    }
+
+    pub(in crate::bridge) fn competition_line_unsent(&mut self, id: u64) {
+        self.competitions.queued.remove(&id);
     }
 
     pub(in crate::bridge) fn competition_line_done(
@@ -241,7 +255,7 @@ impl Core {
     ) -> Option<Action> {
         self.competitions.queued.remove(&id);
         self.competitions.change(id, |competition| {
-            competition.line_due = competition.stage != stage
+            competition.line_due.take_if(|_| competition.stage == stage);
         })
     }
 }

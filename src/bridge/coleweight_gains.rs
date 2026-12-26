@@ -7,6 +7,9 @@ use super::coleweight::Coleweight;
 use super::member_list::Membership;
 use super::{Action, Core, Part, PlayerUuid};
 
+// The store keeps the gains and the results of competitions for this long, so no competition takes
+// longer.
+pub const HISTORY_KEPT: Duration = Duration::from_secs(365 * 86_400);
 pub(super) const WEEK: u32 = 7;
 pub(super) const MONTH: u32 = 30;
 // A player outside the guild keeps their history for this long.
@@ -55,7 +58,7 @@ pub enum ColeweightChange {
     Started(Option<SystemTime>),
     // The places of a round, whole.
     Places(Vec<CheckedPlace>),
-    // The profiles whole, and the gains that the round adds. The store drops gains after 365 days.
+    // The profiles whole, and the gains that the round adds. The store drops gains after `HISTORY_KEPT`.
     Counted {
         costs: Option<String>,
         profiles: Vec<ProfileWeight>,
@@ -252,7 +255,13 @@ impl ColeweightGains {
         let history = end.duration_since(first).unwrap_or_default();
         let known = (1..=period).rev().find(|count| history >= days(*count))?;
         let start = end.checked_sub(days(period))?;
-        let counts = gains.iter().filter(|row| row.at > start);
+        // A competition moves the time of the daily round, so a gain can lie on both sides of the
+        // start. It counts whole if at least half of its time is after it.
+        let counts = gains.iter().filter(|row| {
+            let since = row.since.unwrap_or(row.at);
+            let before = start.duration_since(since).unwrap_or_default();
+            (row.at.duration_since(start)).is_ok_and(|after| !after.is_zero() && after >= before)
+        });
         Some(Gain {
             amount: counts.map(|row| row.gain).sum(),
             days: known,
