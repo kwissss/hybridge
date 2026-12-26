@@ -134,22 +134,31 @@ impl Outcome {
 }
 
 pub(super) struct Entry {
-    line: GameLine,
-    // The line in the send queue, until it goes out.
+    // The line, which the send queue keeps until it goes out.
     queued: LineId,
     work: Work,
     // Set once the line goes out, so time in the send queue does not count.
-    sent: Option<Instant>,
-    // When the send queue first got the line, which a second try keeps.
-    written: Option<Instant>,
+    sent: Option<WentOut>,
     // Hypixel refused the line for speed once, or the command was withdrawn after its line went
     // out, so the next refusal for speed fails it.
     retried: bool,
 }
 
+// A line that went out, which the entry keeps for a second try.
+struct WentOut {
+    at: Instant,
+    line: GameLine,
+    // When the send queue first got the line, which a second try keeps.
+    written: Option<Instant>,
+}
+
 impl Entry {
+    fn sent_at(&self) -> Option<Instant> {
+        self.sent.as_ref().map(|sent| sent.at)
+    }
+
     pub(super) fn fail(self, core: &mut Core, reason: &str, now: Instant) -> Vec<Action> {
-        core.trace.ended.extend(self.sent);
+        core.trace.ended.extend(self.sent_at());
         self.work.fail_with(core, reason, now)
     }
 }
@@ -264,14 +273,20 @@ struct Taken {
 }
 
 impl Runner {
-    pub(super) fn sent(&mut self, line: &GameLine, written: Option<Instant>, now: Instant) {
-        if let Some(entry) = self
-            .entries
-            .iter_mut()
-            .find(|entry| entry.sent.is_none() && entry.line == *line)
-        {
-            entry.sent = Some(now);
-            entry.written = written;
+    // A line that the runner does not know, such as a raw line, has no entry.
+    pub(super) fn sent(
+        &mut self,
+        queued: LineId,
+        line: GameLine,
+        written: Option<Instant>,
+        now: Instant,
+    ) {
+        if let Some(entry) = (self.entries.iter_mut()).find(|entry| entry.queued == queued) {
+            entry.sent = Some(WentOut {
+                at: now,
+                line,
+                written,
+            });
             self.last_sent.insert(entry.work.kind(), now);
         }
     }
@@ -289,7 +304,7 @@ impl Runner {
             .enumerate()
             .filter(|(_, entry)| line.line.may_answer() || !entry.work.swallows())
             .find_map(|(index, entry)| {
-                let sent = entry.sent?;
+                let sent = entry.sent_at()?;
                 Some((index, sent, entry.work.read(line)?))
             })?;
         let used_up = self.entries[index].work.swallows();
@@ -304,10 +319,10 @@ impl Runner {
     fn expired(&mut self, now: Instant) -> Vec<(Instant, Work)> {
         let (late, waiting): (VecDeque<Entry>, _) = std::mem::take(&mut self.entries)
             .into_iter()
-            .partition(|entry| entry.sent.is_some_and(|sent| now >= sent + REPLY_TIMEOUT));
+            .partition(|entry| (entry.sent_at()).is_some_and(|sent| now >= sent + REPLY_TIMEOUT));
         self.entries = waiting;
         late.into_iter()
-            .filter_map(|entry| Some((entry.sent?, entry.work)))
+            .filter_map(|entry| Some((entry.sent_at()?, entry.work)))
             .collect()
     }
 
@@ -322,25 +337,21 @@ impl Runner {
         unsent
     }
 
-    fn push(&mut self, line: GameLine, queued: LineId, work: Work) {
+    fn push(&mut self, queued: LineId, work: Work) {
         self.entries.push_back(Entry {
-            line,
             queued,
             work,
             sent: None,
-            written: None,
             retried: false,
         });
     }
 
     // Ahead of the lines that wait, so its reply comes before theirs.
-    fn push_first(&mut self, line: GameLine, queued: LineId, work: Work) {
+    fn push_first(&mut self, queued: LineId, work: Work) {
         self.insert_unsent(Entry {
-            line,
             queued,
             work,
             sent: None,
-            written: None,
             retried: false,
         });
     }
@@ -354,7 +365,7 @@ impl Runner {
 
     // Oldest first, with the time that each line went out.
     pub(super) fn went_out(&self) -> impl Iterator<Item = (LineId, Instant)> {
-        (self.entries.iter()).filter_map(|entry| Some((entry.queued, entry.sent?)))
+        (self.entries.iter()).filter_map(|entry| Some((entry.queued, entry.sent_at()?)))
     }
 
     pub(super) fn waits_to_go_out(&self, queued: LineId) -> bool {
@@ -368,7 +379,7 @@ impl Runner {
         waits: impl Fn(Instant) -> bool,
     ) -> Option<(Entry, &'static str)> {
         let (index, text) = (self.entries.iter().enumerate()).find_map(|(index, entry)| {
-            entry.sent.filter(|&sent| waits(sent))?;
+            entry.sent_at().filter(|&sent| waits(sent))?;
             Some((index, entry.work.repeat_refusal()?))
         })?;
         Some((self.entries.remove(index)?, text))
@@ -384,18 +395,15 @@ impl Runner {
 
     // The line goes again after the lines that went before it. None when it went twice already.
     pub(super) fn retry(&mut self, queued: LineId) -> Option<Retry> {
-        let index =
-            (self.entries.iter()).position(|entry| entry.queued == queued && !entry.retried)?;
-        let mut entry = self
-            .entries
-            .remove(index)
-            .expect("the index is in the entries");
-        entry.sent = None;
+        let index = (self.entries.iter())
+            .position(|entry| entry.queued == queued && entry.sent.is_some() && !entry.retried)?;
+        let mut entry = self.entries.remove(index)?;
+        let WentOut { line, written, .. } = entry.sent.take()?;
         entry.retried = true;
         let retry = Retry {
             kind: entry.work.kind(),
-            line: entry.line.clone(),
-            written: entry.written,
+            line,
+            written,
         };
         self.insert_unsent(entry);
         Some(retry)
@@ -413,12 +421,12 @@ impl Core {
     // The line goes out through the send queue, and the command's kind gets one outcome, unless
     // `withdraw` takes the line back.
     pub(super) fn run_in_game(&mut self, line: GameLine, command: impl GuildCommand) -> LineId {
-        let queued = self.send_queue.push_command(command.kind(), line.clone());
+        let queued = self.send_queue.push_command(command.kind(), line);
         let work = Work::Command {
             command: Box::new(command),
             outcome: None,
         };
-        self.runner.push(line, queued, work);
+        self.runner.push(queued, work);
         queued
     }
 
@@ -455,18 +463,14 @@ impl Core {
     }
 
     pub(super) fn read_in_game(&mut self, read: impl GuildRead) {
-        let line = read.line();
-        let queued = self.send_queue.push_command(read.kind(), line.clone());
-        self.runner.push(line, queued, guild_read(read));
+        let queued = self.send_queue.push_command(read.kind(), read.line());
+        self.runner.push(queued, guild_read(read));
     }
 
     // Ahead of the lines that wait, so its answer comes before theirs.
     pub(super) fn read_first(&mut self, read: impl GuildRead) {
-        let line = read.line();
-        let queued = self
-            .send_queue
-            .push_command_first(read.kind(), line.clone());
-        self.runner.push_first(line, queued, guild_read(read));
+        let queued = (self.send_queue).push_command_first(read.kind(), read.line());
+        self.runner.push_first(queued, guild_read(read));
     }
 
     // None when no guild command in flight takes the line.
@@ -544,8 +548,9 @@ impl Core {
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         for entry in entries {
+            let sent = entry.sent_at();
             actions.extend(entry.work.fail(reason).settle(self, now).0);
-            self.trace.ended.extend(entry.sent);
+            self.trace.ended.extend(sent);
         }
         actions
     }

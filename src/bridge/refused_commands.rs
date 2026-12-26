@@ -32,7 +32,6 @@ impl Core {
             self.send_queue.retry_command(command, retry);
             return Vec::new();
         }
-        self.send_queue.forget(command);
         let Some(entry) = self.runner.take(command) else {
             return Vec::new();
         };
