@@ -201,11 +201,12 @@ impl Core {
         };
         let gain = decimals(board[0].weight);
         let mut top = format!("{heading}\n{winners} won with {gain} coleweight.");
-        for row in board.iter().take(PODIUM) {
+        let podium = with_gain(&board).take(PODIUM).count();
+        for row in &board[..podium] {
             let (name, gain) = (self.shown_name(&row.uuid), decimals(row.weight));
             top.push_str(&format!("\n{} **{name}** · {gain}", place(row)));
         }
-        let next: Vec<String> = (board.iter().take(SHOWN).skip(PODIUM))
+        let next: Vec<String> = (board.iter().take(SHOWN).skip(podium))
             .map(|row| format!("-# {}", self.standing_row(row)))
             .collect();
         let mut sections = vec![top];

@@ -1,7 +1,7 @@
 use super::auto_links::{directory_knows, link, press, uuid_for};
 use super::coleweight_top::guild_of_13;
 use super::competition_standings::signed_up;
-use super::competition_world::november;
+use super::competition_world::{Shows, november};
 use super::*;
 
 const READER: u64 = 7;
@@ -178,7 +178,9 @@ fn a_result_that_is_gone_says_so() {
     let card = pressed(&mut core, "standings:2", READER, now);
     assert_eq!(
         card.sections,
-        ["**Competition**\nThe standings of this competition are gone."]
+        [
+            "**Competition**\nThis competition was cancelled, or its result is over a year old. /competition shows the latest one."
+        ]
     );
 }
 
@@ -267,4 +269,69 @@ fn a_running_competition_with_more_than_ten_members_has_the_button_once_somebody
         "Nobody who signed up has gained coleweight yet."
     );
     assert_eq!(none.buttons, []);
+}
+
+// The last day is over, and Bob's last read is still missing.
+#[test]
+fn between_the_end_and_the_result_the_button_shows_no_old_standings() {
+    let mut world = signed_up("full-standings-end", &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 101.0), (BOB, 103.0)]);
+    world.go_to(november(18, 12, 0));
+    let id = world.stored()[0].id;
+    world.shows.insert(BOB, Shows::Nothing);
+    world.go_to(november(19, 0, 30));
+    let over = "## 🏆 Winter Rush\nIt is over. The result comes within an hour.";
+    assert_eq!(world.presses(&format!("standings:{id}"), 7), over);
+    assert_eq!(world.presses(&format!("standings:{id}:9:next"), 7), over);
+    world.go_to(november(19, 1, 0));
+    let result = world.presses(&format!("standings:{id}"), 7);
+    assert!(
+        result.contains("You are **#2** with 1 coleweight."),
+        "{result}"
+    );
+}
+
+#[test]
+fn a_member_without_a_gain_stands_below_the_podium() {
+    let mut world = signed_up("full-standings-podium", &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 101.0)]);
+    world.go_to(november(19, 0, 5));
+    assert_eq!(
+        world.posts.last().unwrap().sections[..2],
+        [
+            "## 🏆 Winter Rush\n**Alex** won with 1 coleweight.\n🥇 **Alex** · 1",
+            "-# #2 Bob · 0"
+        ]
+    );
+}
+
+#[test]
+fn each_private_card_keeps_its_own_page_for_a_day() {
+    let (mut core, now) = ended_with(45);
+    let mut presses = |button: &str, card: u64, later: u64| {
+        let Event::Press(mut press) = press(button, 8) else {
+            unreachable!()
+        };
+        press.interaction.id = NonZeroU64::new(card).unwrap();
+        let actions = core.handle(Event::Press(press), now + Duration::from_secs(later));
+        let card = actions.into_iter().find_map(|action| match action {
+            Action::Respond {
+                response: Response::PrivateCard(card) | Response::UpdateCard(card),
+                ..
+            } => Some(card),
+            _ => None,
+        });
+        card.unwrap().sections[2].clone()
+    };
+    assert_eq!(presses("standings:1", 21, 0), "-# Page 1 of 3");
+    assert_eq!(presses("standings:1:21:next", 31, 1), "-# Page 2 of 3");
+    assert_eq!(presses("standings:1", 22, 2), "-# Page 1 of 3");
+    assert_eq!(presses("standings:1:22:next", 32, 3), "-# Page 2 of 3");
+    // Each press drops the pages that are too old.
+    let hour = 3_600;
+    assert_eq!(presses("standings:1", 23, 19 * hour), "-# Page 1 of 3");
+    let turned = presses("standings:1:21:next", 33, 20 * hour);
+    assert_eq!(turned, "-# Page 3 of 3");
 }

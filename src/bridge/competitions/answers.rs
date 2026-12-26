@@ -185,12 +185,10 @@ impl Core {
 
     fn running_answer(&self, competition: &Competition, wall: SystemTime) -> CommandAnswer {
         let (name, heading) = (competition.name_in_game(), heading(competition));
-        let end = competition.end();
-        if end <= wall {
-            let line = format!("{name} is over. The result comes within an hour.");
-            let section = format!("{heading}\nIt is over. The result comes within an hour.");
-            return CommandAnswer::new(line, Card::new(GREEN, None, vec![section], Vec::new()));
+        if let Some(answer) = result_to_come(competition, wall) {
+            return answer;
         }
+        let end = competition.end();
         let board = self.standings(competition);
         let first = self.first_in_game(&board);
         let ends = when(competition, wall);
@@ -222,6 +220,17 @@ impl Core {
         }
         CommandAnswer::new(line, Card::new(GREEN, None, sections, buttons))
     }
+}
+
+// After the end, the last standings are not the result before the last reads are in.
+pub(super) fn result_to_come(competition: &Competition, wall: SystemTime) -> Option<CommandAnswer> {
+    (competition.stage == Stage::Running && competition.end() <= wall).then(|| {
+        let name = competition.name_in_game();
+        let line = format!("{name} is over. The result comes within an hour.");
+        let heading = heading(competition);
+        let section = format!("{heading}\nIt is over. The result comes within an hour.");
+        CommandAnswer::new(line, Card::new(GREEN, None, vec![section], Vec::new()))
+    })
 }
 
 fn when(competition: &Competition, wall: SystemTime) -> String {

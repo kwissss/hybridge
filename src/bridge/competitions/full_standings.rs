@@ -2,13 +2,14 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use crate::bridge::answer_style::decimals;
+use crate::bridge::auto_ranks::DAY;
 use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::components::{PAGE_ROWS, Paging};
 use crate::bridge::{Action, Button, Card, Core, Press, Requester, Response};
 
-use super::answers::told;
+use super::answers::{result_to_come, told};
 use super::cards::{heading, signed_up};
-use super::{Competition, HOUR, Stage};
+use super::{Competition, Stage};
 
 const BUTTON: &str = "standings:";
 
@@ -57,9 +58,14 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let Some(competition) = self.competitions.get(pressed.competition) else {
-            let gone = told(Err("The standings of this competition are gone.".into()));
-            return self.answer(Requester::press(press.interaction), gone.private());
+            let gone = "This competition was cancelled, or its result is over a year old. \
+                        /competition shows the latest one.";
+            let answer = told(Err(gone.into())).private();
+            return self.answer(Requester::press(press.interaction), answer);
         };
+        if let Some(answer) = result_to_come(competition, self.wall_time(now)) {
+            return self.answer(Requester::press(press.interaction), answer.private());
+        }
         let board = self.standings(competition);
         let reader = self.links.of_discord(press.user).map(|link| link.uuid);
         let own = board.iter().position(|row| Some(row.uuid) == reader);
@@ -102,7 +108,7 @@ impl Core {
         sections.extend(self.small_print(competition, &paging));
         let answer = Card::new(GREEN, None, sections, turns(&paging, competition.id, card));
         let reading = &mut self.competitions.reading;
-        reading.retain(|_, reading| now.saturating_duration_since(reading.at) < HOUR);
+        reading.retain(|_, reading| now.saturating_duration_since(reading.at) < DAY);
         reading.insert(card, Reading { page, at: now });
         vec![Action::Respond {
             interaction: press.interaction,
