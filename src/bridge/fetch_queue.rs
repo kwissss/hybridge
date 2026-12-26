@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
+use super::hypixel_news::Listed;
 use super::{Action, Core, PlayerUuid};
 
 // Mojang publishes no rate limit, and its responses show none. Community documentation gives
@@ -108,6 +109,16 @@ impl Fetch {
 pub struct Fetched {
     pub fetch: Fetch,
     pub result: Result<ApiResponse, String>,
+}
+
+impl Fetched {
+    // None for a failed read.
+    fn body(&self) -> Option<&str> {
+        match &self.result {
+            Ok(response) if response.status == 200 => Some(&response.body),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -414,16 +425,26 @@ impl Core {
         let Some(fetched) = self.fetches.answered(fetched, now) else {
             return vec![];
         };
-        let mut actions = match fetched.fetch.source() {
-            Source::Mojang => self.directory_fetched(fetched, now),
-            Source::News => self.news_fetched(fetched, now),
-            Source::Soopy => self.soopy_fetched(fetched),
-            Source::Prices => self.prices_fetched(fetched, now),
-            Source::Coleweight => self.coleweight_fetched(fetched, now),
-            Source::Hypixel => {
+        let body = fetched.body();
+        let mut actions = match fetched.fetch {
+            Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => {
+                self.directory_fetched(fetched, now)
+            }
+            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
                 let outcomes = self.lookups.fetched(fetched, now);
                 self.hypixel_outcomes(outcomes, now)
             }
+            Fetch::HypixelStatus => self.status_fetched(body, Listed::Incident),
+            Fetch::HypixelMaintenance => self.status_fetched(body, Listed::Maintenance),
+            Fetch::SkyBlockVersion => self.version_fetched(body, now),
+            Fetch::Election => self.election_fetched(body, now),
+            Fetch::Soopy { .. } => self.soopy_fetched(fetched),
+            Fetch::ItemNames => self.item_names_fetched(body, now),
+            Fetch::Bazaar => self.bazaar_fetched(body, now),
+            Fetch::LowestBins => self.lowest_bins_fetched(body, now),
+            Fetch::Coleweight(uuid) => self.coleweight_fetched(uuid, body, now),
+            Fetch::ColeweightLeaderboard => self.leaderboard_fetched(body, now),
+            Fetch::ColeweightCosts => self.coleweight_costs_fetched(body),
         };
         actions.extend(self.fetch_tick(now));
         actions
