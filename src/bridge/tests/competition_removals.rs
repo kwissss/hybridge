@@ -1,5 +1,5 @@
 use super::competition_standings::signed_up;
-use super::competition_world::{World, november, refusal};
+use super::competition_world::{Shows, World, november, refusal};
 use super::panel::{panel_of, panel_press, rows, text};
 use super::setting_entries::audits;
 use super::*;
@@ -85,7 +85,7 @@ fn an_admin_lets_a_removed_player_back() {
         ]
     );
     let opened = world.open(PAGE);
-    assert_eq!(rows(panel_of(&opened))[0], ["Change", "Cancel"]);
+    assert!(!text(panel_of(&opened)).contains("Removed"));
     let line = world.in_game("Alex", "!comp join");
     assert!(
         line.starts_with("Alex signed up for Winter Rush."),
@@ -98,12 +98,70 @@ fn a_name_that_is_not_in_the_competition_changes_nothing() {
     let mut world = signed_up("removals-unknown", &["Alex"]);
     let before = world.stored();
     let refused = submit(&mut world, "removed", "B_ob");
-    let unknown = "**Settings**\nNobody named B\\_ob is signed up. Check the spelling.";
+    let unknown =
+        "**Settings**\nNobody named B\\_ob is signed up or in the guild. Check the spelling.";
     assert_eq!(refusal(&refused).unwrap(), unknown);
     let refused = submit(&mut world, "readmitted", "Alex");
     let unknown = "**Settings**\nNobody named Alex was removed. Check the spelling.";
     assert_eq!(refusal(&refused).unwrap(), unknown);
     assert_eq!(world.stored(), before);
+}
+
+// A player who signs off right before the removal can't come back with the whole gain.
+#[test]
+fn an_admin_removes_a_guild_member_who_is_not_signed_up() {
+    let mut world = signed_up("removals-left", &["Alex"]);
+    world.in_game("Alex", "!comp leave");
+    let removed = submit(&mut world, "removed", "alex");
+    assert_eq!(
+        audits(&removed),
+        [
+            "Competition Winter Rush · Members › Competitions\n**Before:** Alex not signed up\n\
+             **After:** Alex removed"
+        ]
+    );
+    assert_eq!(world.in_game("Alex", "!comp join"), REFUSED);
+    let again = submit(&mut world, "removed", "Alex");
+    let already = "**Settings**\nAlex is already removed.";
+    assert_eq!(refusal(&again).unwrap(), already);
+}
+
+#[test]
+fn a_form_that_comes_after_the_competition_says_so() {
+    let mut world = signed_up("removals-late", &["Alex", "Bob"]);
+    let actions = ["removed", "readmitted", "changed"];
+    let controls = actions.map(|action| control(&world, action));
+    let gone = "**Settings**\nThis competition is over or was cancelled.";
+    let refused = |world: &mut World| {
+        for control in &controls {
+            let answer = world.on_page(PAGE, control, &["Alex"]);
+            assert_eq!(refusal(&answer).unwrap(), gone, "{control}");
+        }
+    };
+    world.go_to(november(19, 0, 5));
+    let ended = world.stored();
+    refused(&mut world);
+    assert_eq!(world.stored(), ended);
+    assert_eq!(world.plan("Next", "2023-11-20", "2023-11-21"), None);
+    let id = world.stored().iter().map(|one| one.id).max().unwrap();
+    world.on_page(PAGE, &format!("{PAGE}:cancelled:{id}"), &[]);
+    let answer = world.on_page(PAGE, &format!("{PAGE}:removed:{id}"), &["Alex"]);
+    assert_eq!(refusal(&answer).unwrap(), gone);
+}
+
+// The card in the guild channel keeps its last state then, and the result is right.
+#[test]
+fn a_player_removed_between_the_end_and_the_result_is_not_in_it() {
+    let mut world = signed_up("removals-end", &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 110.0), (BOB, 101.0)]);
+    world.go_to(november(18, 23, 59));
+    // Without a read of Bob after the end, the result takes an hour.
+    world.shows.insert(BOB, Shows::Nothing);
+    world.go_to(november(19, 0, 30));
+    submit(&mut world, "removed", "Alex");
+    world.go_to(november(19, 1, 5));
+    assert_eq!(world.stored()[0].standings, [(BOB, 1.0)]);
 }
 
 #[test]

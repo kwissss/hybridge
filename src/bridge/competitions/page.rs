@@ -135,8 +135,8 @@ impl Core {
                 let fields = vec![field("Minecraft name", 16, String::new())];
                 form(panel, &format!("{done}:{id}"), title, fields)
             }
-            ("removed", Some(id)) => answer(self.remove_player(id, panel, press, now)),
-            ("readmitted", Some(id)) => answer(self.readmit_player(id, panel, press, now)),
+            ("removed", Some(id)) => answer(self.change_player(id, true, panel, press, now)),
+            ("readmitted", Some(id)) => answer(self.change_player(id, false, panel, press, now)),
             ("cancelled", Some(id)) => {
                 Answer::Redraw(self.cancel_competition(id, panel, press, now))
             }
@@ -179,14 +179,13 @@ fn competition_blocks(panel: NonZeroU64, competition: &Competition) -> [Block; 2
     let button = |action: &str, label: &str, style: Style| {
         competitions_button(panel, &format!("{action}:{id}"), label, style)
     };
-    let mut buttons = vec![button("change", "Change", Style::Secondary)];
-    if !competition.sign_ups.is_empty() || !competition.removed_players.is_empty() {
-        buttons.push(button("players", "Players", Style::Secondary));
-    }
-    buttons.push(button("cancel", "Cancel", Style::Danger));
     [
         Block::Text(format!("**{name}** {when}\n-# {days} · {signed_up}")),
-        Block::Buttons(buttons),
+        Block::Buttons(vec![
+            button("change", "Change", Style::Secondary),
+            button("players", "Players", Style::Secondary),
+            button("cancel", "Cancel", Style::Danger),
+        ]),
     ]
 }
 

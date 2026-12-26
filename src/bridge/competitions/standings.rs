@@ -19,7 +19,7 @@ use super::{Competition, HOUR, Stage};
 // after a failed round at midnight comes earlier than this, and the second one does not.
 const START_READ: Duration = TRY_AGAIN.saturating_mul(2);
 const FIRST_IN_GAME: usize = 3;
-pub(super) const PODIUM: usize = 3;
+const PODIUM: usize = 3;
 // The rows on a card that everyone sees. The full standings open on a private one.
 pub(super) const SHOWN: usize = 10;
 

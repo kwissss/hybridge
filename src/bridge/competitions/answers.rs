@@ -10,7 +10,7 @@ use crate::bridge::full_standings::{Board, Standings, full_button};
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Press, Requester};
 
-use super::cards::{heading, signed_up};
+use super::cards::{GONE, heading, signed_up};
 use super::standings::SHOWN;
 use super::{Competition, Stage};
 
@@ -79,8 +79,7 @@ impl Core {
         let open = competition.filter(|id| {
             (self.competitions.get(*id)).is_some_and(|competition| competition.open(wall))
         });
-        let over = "This competition is over or was cancelled.";
-        let (answer, saved) = self.sign_up(open, over, action, &caller, wall);
+        let (answer, saved) = self.sign_up(open, GONE, action, &caller, wall);
         let mut actions = self.answer(Requester::press(press.interaction), answer.private());
         actions.extend(saved);
         actions

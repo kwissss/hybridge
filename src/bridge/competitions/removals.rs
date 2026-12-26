@@ -1,13 +1,16 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use crate::bridge::answer_style::plural;
 use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::member_list::Membership;
 use crate::bridge::panel_pages::Area;
 use crate::bridge::panel_view::{Block, Style};
 use crate::bridge::{Action, Core, PlayerUuid, Press};
 
 use super::Competition;
+use super::cards::GONE;
 use super::page::competitions_button;
 use super::planning::what;
 
@@ -25,10 +28,7 @@ impl Core {
         let removed = &competition.removed_players;
         let mut text = format!(
             "**{name}** has {}.\nA removed player is off the standings and can't sign up again.",
-            match competition.sign_ups.len() {
-                1 => "1 player".into(),
-                count => format!("{count} players"),
-            }
+            plural(competition.sign_ups.len() as u64, "player")
         );
         if !removed.is_empty() {
             let mut names: Vec<String> = (removed.iter().take(NAMED))
@@ -42,14 +42,8 @@ impl Core {
         let button = |action: &str, label: &str, style: Style| {
             competitions_button(panel, action, label, style)
         };
-        let mut buttons = Vec::new();
-        if !competition.sign_ups.is_empty() {
-            buttons.push(button(
-                &format!("remove:{id}"),
-                "Remove a player",
-                Style::Danger,
-            ));
-        }
+        let remove = format!("remove:{id}");
+        let mut buttons = vec![button(&remove, "Remove a player", Style::Danger)];
         if !removed.is_empty() {
             buttons.push(button(
                 &format!("readmit:{id}"),
@@ -61,73 +55,57 @@ impl Core {
         [Block::Text(text), Block::Buttons(buttons)]
     }
 
-    // The player of the typed name among these.
-    fn named<'a>(
-        &self,
+    // Removes the player of the typed name, or lets them sign up again on their own. A removal also
+    // takes a guild member who isn't signed up, because a player can leave right before it.
+    pub(super) fn change_player(
+        &mut self,
+        id: u64,
+        removes: bool,
+        panel: NonZeroU64,
         press: &Press,
-        mut players: impl Iterator<Item = &'a PlayerUuid>,
-    ) -> Result<PlayerUuid, String> {
+        now: Instant,
+    ) -> Result<Vec<Action>, String> {
+        let Some(competition) = self.open_competitions().find(|open| open.id == id) else {
+            return Err(GONE.into());
+        };
         let typed = press.values.first().map_or("", |name| name.trim());
-        let named = players.find(|uuid| {
+        let named = |uuid: &PlayerUuid| {
             let name = self.shown_name(uuid);
             name.plain().eq_ignore_ascii_case(typed)
-        });
-        named
-            .copied()
-            .ok_or_else(|| OutsideText::from(typed).to_string())
-    }
-
-    pub(super) fn remove_player(
-        &mut self,
-        id: u64,
-        panel: NonZeroU64,
-        press: &Press,
-        now: Instant,
-    ) -> Result<Vec<Action>, String> {
-        let Some(competition) = self.open_competitions().find(|open| open.id == id) else {
-            return Ok(vec![]);
         };
-        let uuid = self
-            .named(press, competition.sign_ups.iter())
-            .map_err(|name| format!("Nobody named {name} is signed up. Check the spelling."))?;
+        let removed = competition.removed_players.iter().copied().find(named);
+        let signed_up = competition.sign_ups.iter().copied().find(named);
+        let member = || {
+            let uuid = self.uuid_of(typed)?;
+            (self.membership(uuid) != Membership::Outside).then_some(uuid)
+        };
+        let name = OutsideText::from(typed);
+        let (uuid, before, after) = if removes {
+            if removed.is_some() {
+                return Err(format!("{name} is already removed."));
+            }
+            let before = signed_up.map_or("not signed up", |_| "signed up");
+            let uuid = signed_up.or_else(member).ok_or_else(|| {
+                format!("Nobody named {name} is signed up or in the guild. Check the spelling.")
+            })?;
+            (uuid, before, "removed")
+        } else {
+            let uuid = removed
+                .ok_or_else(|| format!("Nobody named {name} was removed. Check the spelling."))?;
+            (uuid, "removed", "can sign up again")
+        };
         let player = self.shown_name(&uuid);
         let what = what(&competition.name);
-        let texts = (format!("{player} signed up"), format!("{player} removed"));
+        let texts = (format!("{player} {before}"), format!("{player} {after}"));
         Ok(
             self.change_kept(panel, press, now, what, Area::Competitions, |core| {
                 let written = core.competitions.write(id, |competition| {
-                    competition.sign_ups.remove(&uuid);
-                    competition.removed_players.insert(uuid);
-                })?;
-                Some((texts.0, texts.1, written))
-            }),
-        )
-    }
-
-    // The player signs up again on their own.
-    pub(super) fn readmit_player(
-        &mut self,
-        id: u64,
-        panel: NonZeroU64,
-        press: &Press,
-        now: Instant,
-    ) -> Result<Vec<Action>, String> {
-        let Some(competition) = self.open_competitions().find(|open| open.id == id) else {
-            return Ok(vec![]);
-        };
-        let uuid = self
-            .named(press, competition.removed_players.iter())
-            .map_err(|name| format!("Nobody named {name} was removed. Check the spelling."))?;
-        let player = self.shown_name(&uuid);
-        let what = what(&competition.name);
-        let texts = (
-            format!("{player} removed"),
-            format!("{player} can sign up again"),
-        );
-        Ok(
-            self.change_kept(panel, press, now, what, Area::Competitions, |core| {
-                let written = core.competitions.write(id, |competition| {
-                    competition.removed_players.remove(&uuid);
+                    if removes {
+                        competition.sign_ups.remove(&uuid);
+                        competition.removed_players.insert(uuid);
+                    } else {
+                        competition.removed_players.remove(&uuid);
+                    }
                 })?;
                 Some((texts.0, texts.1, written))
             }),

@@ -109,7 +109,7 @@ Hybridge can't tell collections that somebody saved up before the start, such as
 
 A member who leaves the guild is off the standings until they come back. Until its start, an admin can change the name and the days of a competition. After it, only the last day can move to a later one. An admin can cancel a competition at any time, and a result stays for 365 days.
 
-With the "Players" button of a competition on the Competitions page, an admin can remove a player until the result. The player is off the standings and can't sign up again, unless an admin lets them back.
+With the "Players" button of a competition on the Competitions page, an admin can remove a player until the result, also a guild member who isn't signed up. The player is off the standings and can't sign up again, unless an admin lets them back.
 
 ## Fun commands
 

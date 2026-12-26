@@ -308,3 +308,34 @@ fn the_card_of_a_running_competition_shows_the_first_three() {
     };
     assert_eq!(closed.buttons.len(), 2);
 }
+
+#[test]
+fn the_card_with_fewer_than_three_gains_has_the_full_standings() {
+    let mut world = signed_up("standings-live-few", &["Alex", "Bob", "Carl"]);
+    world.go_to(november(16, 0, 10));
+    world.weigh(&[(ALEX, 102.0)]);
+    world.go_to(november(17, 0, 10));
+    let (_, card, _) = world.edits.last().unwrap();
+    assert!(card.sections[2].starts_with("🥇 **Alex** · 2\n-# "));
+    let labels: Vec<&str> = card.buttons.iter().map(|button| button.label).collect();
+    assert_eq!(labels, ["Join", "Leave", "Full standings"]);
+}
+
+#[test]
+fn the_card_after_a_restart_does_not_show_a_player_who_left_the_guild() {
+    let mut world = signed_up("standings-live-left", &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 10));
+    world.weigh(&[(ALEX, 102.0), (BOB, 101.0)]);
+    world.go_to(november(17, 0, 10));
+    world.members.retain(|name| *name != "Alex");
+    world.forget();
+    world.start_again();
+    world.wait(60);
+    assert!(!world.edits.is_empty());
+    for (_, card, _) in &world.edits {
+        assert!(
+            card.sections[2].starts_with("🥇 **Bob** · 1\n-# "),
+            "{card:?}"
+        );
+    }
+}

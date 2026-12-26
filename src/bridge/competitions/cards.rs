@@ -9,11 +9,11 @@ use crate::bridge::posts::Owner;
 use crate::bridge::{Action, Button, Card, Chat, Core, MessageRef, Post};
 
 use super::answers::SignUp;
-use super::standings::PODIUM;
 use super::{Competition, HOUR, Stage};
 
 const BUTTON: &str = "competition:";
 pub(super) const OVER: &str = "This competition is over.";
+pub(super) const GONE: &str = "This competition is over or was cancelled.";
 
 // A day as the page and the game show it, such as 2026-12-28.
 pub(super) fn day(time: SystemTime) -> String {
@@ -108,8 +108,8 @@ impl Core {
             let board = self.standings(competition);
             let podium = self.podium(&board);
             if !podium.is_empty() {
+                let left_out = board.len() - podium.len();
                 let rows: Vec<String> = podium.into_iter().chain(self.daily_read()).collect();
-                let left_out = board.len().saturating_sub(PODIUM);
                 sections.push(rows.join("\n"));
                 buttons.extend(full_button(Board::Competition(competition.id), left_out));
             }
@@ -198,11 +198,13 @@ impl Core {
 
     // Each card with buttons shows the state of its competition. A card is edited once after a
     // start too, because a stop can lose an edit. The gains of a round go out in one edit after
-    // it, and those of the last one with the result.
+    // it, and those of the last one with the result. The standings hold only members of the guild,
+    // so the card of a running competition waits for the member list.
     pub(super) fn edit_competition_cards(&mut self, wall: SystemTime) -> Vec<Action> {
         let competitions = &self.competitions;
         let changed: Vec<(u64, MessageRef, Card)> = (competitions.all.iter())
             .filter(|competition| competition.open(wall))
+            .filter(|competition| competition.stage == Stage::Planned || self.member_list_known())
             .filter(|Competition { id, .. }| !competitions.posting.contains_key(id))
             .filter_map(|competition| {
                 let message = competition.card?;

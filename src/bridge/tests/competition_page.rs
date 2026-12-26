@@ -84,7 +84,7 @@ fn the_page_lists_the_competitions_and_plans_a_new_one() {
              nobody signed up yet\n{plan}"
         )
     );
-    assert_eq!(rows(shown)[0], ["Change", "Cancel"]);
+    assert_eq!(rows(shown)[0], ["Change", "Players", "Cancel"]);
     assert_eq!(
         audits(&planned),
         [
@@ -292,7 +292,7 @@ fn an_admin_cancels_a_competition_after_a_question() {
     assert!(text(shown).contains("Cancel **Winter Rush**? Its sign-ups and gains go."));
     assert_eq!(rows(shown)[0], ["Yes, cancel it", "Keep it"]);
     let kept = world.handle(super::panel::panel_press("competitions:keep", &[], "b1"));
-    assert_eq!(rows(panel_of(&kept))[0], ["Change", "Cancel"]);
+    assert_eq!(rows(panel_of(&kept))[0], ["Change", "Players", "Cancel"]);
     assert_eq!(world.stored().len(), 2);
     let cancelled = world.on_page(PAGE, &format!("{PAGE}:cancelled:{winter}"), &[]);
     assert_eq!(

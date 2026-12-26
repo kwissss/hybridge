@@ -10,7 +10,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::panel_pages::Area;
 use crate::bridge::{Action, Core, HISTORY_KEPT, Key, Part, Press, SettingValue};
 
-use super::cards::{closed, closed_card, day};
+use super::cards::{GONE, closed, closed_card, day};
 use super::{Competition, CompetitionChange, Stage};
 
 // The page shows each open competition in full, so all of them have to fit in its message.
@@ -131,7 +131,7 @@ impl Core {
     ) -> Result<Vec<Action>, String> {
         let wall = self.wall_time(now);
         let Some(competition) = self.competitions.get(id) else {
-            return Ok(vec![]);
+            return Err(GONE.into());
         };
         let shown = OutsideText::from(&competition.name);
         let new = match (competition.stage, &press.values[..]) {
@@ -153,7 +153,7 @@ impl Core {
                     last,
                 }
             }
-            (Stage::Ended, _) => return Ok(vec![]),
+            (Stage::Ended, _) => return Err(GONE.into()),
             _ => {
                 return Err(format!(
                     "{shown} has started since you opened this form. Open it again."
