@@ -32,8 +32,7 @@ pub(super) struct CommandAnswer {
     // A list that a player in the game gets on Discord too, and the line for when no channel
     // takes it.
     unlisted: Option<String>,
-    // The line holds text of an outside service, so Discord shows its markdown as typed, and the
-    // game gets its links encoded.
+    // The line holds text that the bridge did not write, so the game gets its links encoded.
     outside: bool,
 }
 

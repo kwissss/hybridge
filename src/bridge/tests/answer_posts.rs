@@ -274,3 +274,64 @@ fn the_list_card_of_online_with_the_prefix_comes_with_the_echo_of_the_count() {
     ];
     run(&mut core, now, steps);
 }
+
+// What the game gets for a command of Steve, and the texts of its posts on Discord, the command
+// first.
+fn sent_and_posted(core: &mut Core, command: &str, now: Instant) -> (Vec<Action>, Vec<String>) {
+    let actions = core.handle(steve_types(command), now);
+    let actions = shown_over_time(core, actions, now);
+    let posted = (actions.iter())
+        .filter_map(|action| match action {
+            Action::PostChat(ChatPost {
+                lines: RelayedLines::Card(card),
+                ..
+            }) => Some(card.sections[1].clone()),
+            _ => None,
+        })
+        .collect();
+    (sends(actions), posted)
+}
+
+#[test]
+fn an_answer_shows_each_prefix_as_typed_on_discord_only() {
+    for (prefix, shown) in [
+        ("*", "\\*"),
+        ("_", "\\_"),
+        ("~", "\\~"),
+        (">", ">"),
+        ("!", "!"),
+    ] {
+        let start = settings().with_command_prefix(prefix.into());
+        let (mut core, now) = settled_core_with((start, knows_steve()));
+        let (sent, posted) = sent_and_posted(&mut core, &format!("{prefix}dicetop"), now);
+        let answer = |prefix| {
+            format!(
+                "Nobody has 10 rolls yet. Roll with {prefix}dice for a place on the dice board."
+            )
+        };
+        assert_eq!(sent, [gc(&answer(prefix))]);
+        assert_eq!(posted[1..], [answer(shown)]);
+    }
+}
+
+#[test]
+fn an_answer_shows_a_name_as_typed_on_discord_only() {
+    let (mut core, now) = settled_core_with(knows_steve());
+    core.handle(steve_types("!boop _Eve_"), now);
+    let later = now + Duration::from_secs(6);
+    let actions = core.handle(line("To [MVP+] _Eve_: Boop!"), later);
+    let actions = shown_over_time(&mut core, actions, later);
+    assert!(actions.contains(&gc("Booped _Eve_.")), "{actions:?}");
+    assert!(
+        actions.contains(&answer_post("Booped \\_Eve\\_.")),
+        "{actions:?}"
+    );
+}
+
+#[test]
+fn a_line_of_a_player_keeps_its_formatting() {
+    let start = settings().with_command_prefix("*".into());
+    let (mut core, now) = settled_core_with((start, knows_steve()));
+    let (_, posted) = sent_and_posted(&mut core, "**nice** _run_ ~~Bob~~", now);
+    assert_eq!(posted, ["**nice** _run_ ~~Bob~~"]);
+}

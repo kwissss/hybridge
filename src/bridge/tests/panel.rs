@@ -336,10 +336,10 @@ fn a_prefix_with_spaces_is_refused_privately() {
 fn the_prefix_button_shows_the_prefix_as_typed() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    core.handle(panel_press("text:commands.prefix", &["hb!"], "b1"), now);
+    core.handle(panel_press("text:commands.prefix", &["?"], "b1"), now);
     let commands = core.handle(panel_press("area:commands", &[], "b2"), now);
     let shown = labels(panel_of(&commands));
-    assert!(shown.contains(&"hb!"), "{shown:?}");
+    assert!(shown.contains(&"?"), "{shown:?}");
 }
 
 #[test]

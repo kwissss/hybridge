@@ -224,13 +224,8 @@ fn text_that_a_setting_cannot_read_is_refused_privately() {
         ),
         (
             "text:commands.prefix",
-            "toolong",
-            "Write the prefix as 1 to 5 characters without spaces.",
-        ),
-        (
-            "text:commands.prefix",
-            "hb.",
-            "Hypixel blocks a command such as hb.help as a link, so the prefix can't end in a dot after a letter or digit.",
+            "hb!",
+            "Use one of these signs: ! ? . - + $ % & = * _ ~ >",
         ),
         (
             "text:joining.welcome_template",
