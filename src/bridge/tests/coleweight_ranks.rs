@@ -254,7 +254,8 @@ fn a_throttle_stops_the_reads_until_it_ends() {
     };
     let wait = Duration::from_secs(90);
     core.handle(throttled(first, Some(wait)), now);
-    for second in [2, 30, 89] {
+    // Each tick sees the same throttle, which counts once.
+    for second in 1..90 {
         let ticked = core.handle(Event::Tick, now + Duration::from_secs(second));
         assert_eq!(asked(&ticked), [], "{second}");
     }
