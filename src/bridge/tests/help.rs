@@ -1,70 +1,18 @@
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
+use super::help_words::answer_in_game;
 use super::*;
 
 // The answer to !help with the default settings.
-pub(super) const HELP: [&str; 2] = [
-    "The commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !online, !nextrank, !mayor, !boop, !8ball, !coinflip, !dice, !pick, !dicestats, !dicetop, !status, !help and !link.",
-    "More commands are !unlink, !inactivity, !back, !bz and !ah.",
-];
-
-#[test]
-fn help_in_the_game_lists_the_game_commands_in_two_lines() {
-    assert_eq!(
-        help_lines(settings()),
-        HELP.map(|line| format!("gc {line}"))
-    );
-}
-
-// The lines that Steve gets for help in the game, one after the other.
-fn help_lines(settings: Settings) -> Vec<String> {
-    let typed = format!(
-        "Guild > [VIP] Steve [Member]: {}help",
-        settings.command_prefix()
-    );
-    let (mut core, now) = settled_core_with((settings, knows_steve()));
-    let actions = core.handle(line(&typed), now);
-    echoed_parts(&mut core, actions, now)
-        .into_iter()
-        .map(|action| match action {
-            Action::SendInGame(line) => line,
-            other => panic!("{other:?}"),
-        })
-        .collect()
-}
-
-// The full list is in HELP only, so a new command changes one expected answer.
-#[test]
-fn another_prefix_and_the_soopy_commands_leave_help_on_two_lines() {
-    let other = settings()
-        .with_coleweight(true)
-        .with_command_prefix("?".into());
-    for (settings, prefix, end) in [
-        (other.clone(), "?", "."),
-        (
-            other.with_soopy_commands(true),
-            "?",
-            " Soopy commands start with -, such as -nw.",
-        ),
-    ] {
-        let lines = help_lines(settings);
-        let [first, second] = &lines[..] else {
-            panic!("{lines:?}");
-        };
-        let start = format!("gc The commands are {prefix}level, {prefix}skills, ");
-        assert!(first.starts_with(&start), "{first}");
-        assert!(!first.contains("Soopy"), "{first}");
-        let start = format!("gc More commands are {prefix}");
-        assert!(second.starts_with(&start), "{second}");
-        assert!(second.ends_with(end), "{second}");
-    }
-}
+pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online or !link. For more, use !help skyblock, !help guild or !help fun.";
 
 // Each command that works in the game, with the first and the last floor of each kind.
 const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
     essence purse coleweight online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
-    help link unlink inactivity back bz ah";
+    link unlink inactivity back bz ah";
+
+const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
 
 fn prefix() -> impl Strategy<Value = String> {
     "[!?.+$%&=*_~>-]"
@@ -85,47 +33,53 @@ proptest! {
         soopy_commands: bool,
     ) {
         prop_assume!(prefix != soopy);
-        let lines = help_lines(
-            settings()
-                .with_coleweight(true)
-                .with_command_prefix(prefix.clone())
-                .with_soopy_commands(soopy_commands)
-                .with_soopy_prefix(soopy),
-        );
-        for line in &lines {
-            prop_assert!(line.len() <= 255, "{line}");
+        let settings = settings()
+            .with_coleweight(true)
+            .with_command_prefix(prefix.clone())
+            .with_soopy_commands(soopy_commands)
+            .with_soopy_prefix(soopy);
+        let answer = |word: &str| {
+            answer_in_game(settings.clone(), &format!("{prefix}help {word}"))
+        };
+        let lists = CATEGORIES.map(answer);
+        let commands = all_commands().map(|definition| definition.name);
+        let others = commands.chain(["", "config", "soopy", "nw", "xyz"]).map(answer);
+        for line in others.chain(lists.clone()) {
+            // The game gets "gc " in front of the line.
+            prop_assert!(line.len() <= 252, "{line}");
             // The game gets a line that is too long cut, with this sign at its end.
             prop_assert!(!line.ends_with('…'), "{line}");
         }
-        let text = lines.join(" ");
-        let (_, list) = text.split_once("The commands are ").unwrap();
+        let lists = lists.join(" ");
         for name in IN_THE_GAME.split_whitespace() {
-            let named = list
+            let named = lists
                 .split(' ')
                 .map(|word| word.strip_suffix([',', '.']).unwrap_or(word))
                 .filter(|word| word.strip_prefix(&prefix) == Some(name))
                 .count();
-            prop_assert_eq!(named, 1, "{}: {}", name, text);
+            prop_assert_eq!(named, 1, "{}: {}", name, lists);
         }
+        let named = lists.split(' ').filter(|word| word.starts_with(&prefix)).count();
+        prop_assert_eq!(named, IN_THE_GAME.split_whitespace().count(), "{}", lists);
     }
 }
 
 #[test]
 fn help_leaves_out_the_fun_commands_while_they_are_off() {
     let off = settings().with_coleweight(true).with_fun_commands(false);
-    let lines = help_lines(off.clone());
-    let [game] = &lines[..] else {
-        panic!("{lines:?}");
-    };
+    let lists = ["", "skyblock", "guild"]
+        .map(|word| answer_in_game(off.clone(), &format!("!help {word}")))
+        .concat();
     let fun = ["8ball", "coinflip", "dice", "pick"];
     for name in IN_THE_GAME.split_whitespace() {
         let is_fun = fun.iter().any(|fun| name.starts_with(fun));
         assert_eq!(
-            game.contains(&format!("!{name}")),
+            lists.contains(&format!("!{name}")),
             !is_fun,
-            "{name}: {game}"
+            "{name}: {lists}"
         );
     }
+    assert!(!lists.contains("!help fun"), "{lists}");
     let (mut core, now) = ready_core_with((off, knows_steve()));
     let actions = core.handle(slash("help", 7, "t1"), now);
     let [
@@ -139,6 +93,7 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
     };
     let text = card_text(card);
     assert!(text.contains("`/boop <player>`"), "{text}");
+    assert!(!text.contains("**Fun**"), "{text}");
     for name in fun {
         assert!(!text.contains(name), "{name}: {text}");
     }
@@ -160,7 +115,8 @@ fn help_on_discord_lists_every_command_by_level_privately() {
     let text = &card_text(card);
     assert!(
         text.starts_with(
-            "**For members**\n\
+            "`/help [command]` · List the commands, or explain one\n\
+             **SkyBlock**\n\
              `/level [player]` (`!lvl`) · Show a player's SkyBlock level\n\
              `/skills [player] [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
              `/catacombs [player] [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
@@ -171,19 +127,31 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `/trophyfish [player]` (`!tf`) · Show a player's trophy fish\n\
              `/essence [player]` · Show a player's essence\n\
              `/purse [player]` (`!bank`) · Show the coins in a player's purse and bank\n\
+             `/mayor` · Show SkyBlock's mayor and minister with their perks\n\
+             `/bz <item>` (`!bazaar`) · Show what an item costs on the bazaar\n\
+             `/ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n\
+             **Guild**\n\
              `/online [rank] [count]` · List the guild members who are online\n\
              `/list` · List every guild member by rank\n\
              `/nextrank [player]` · Show what a guild member needs for the next rank\n\
-             `/mayor` · Show SkyBlock's mayor and minister with their perks\n\
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
+             `/status` · Show if the bridge is connected to Hypixel and Discord\n\
+             `/guildinfo` · Show the guild's level, experience, and members\n\
+             `/quest` · Show the progress of this week's guild quest\n\
+             `/top [period]` · List the members with the most guild experience, today or in the last 7 days\n\
+             `/member <player>` · Show a guild member's rank, join date, and guild experience\n\
+             `/link [player]` · Link your Discord and Minecraft accounts\n\
+             `/unlink [player]` · Remove your link, or as an admin a player's link\n\
+             `/inactivity <duration> [reason]` · Tell the officers you're away\n\
+             `/back [player]` · End your inactivity notice, or as an officer a player's\n\
+             **Fun**\n\
              `/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
              `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
              `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice\n\
              `/pick <options>` (`!choose`) · Let the bridge pick one of your options\n\
              `/dicestats [player]` · Show the dice stats of a player\n\
              `/dicetop` · Show who won the most with the dice\n\
-             `/status` · Show if the bridge is connected to Hypixel and Discord\n\
-             `/help` · List the commands\n"
+             **For officers**\n"
         ),
         "{text}"
     );

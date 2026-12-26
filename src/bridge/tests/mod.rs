@@ -76,6 +76,8 @@ mod guild_notifications;
 mod guild_settings;
 mod head_emojis;
 mod help;
+mod help_cards;
+mod help_words;
 mod hypixel_filters;
 mod hypixel_key_checks;
 mod hypixel_maintenance;

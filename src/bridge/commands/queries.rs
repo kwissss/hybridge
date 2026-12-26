@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, Query, Run};
+use super::{Argument, Category, Definition, GUILD_MEMBER, Invocation, Kind, Level, Query, Run};
 use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
@@ -23,6 +23,11 @@ const fn query(
         aliases: &[],
         title,
         description,
+        category: match level {
+            Level::Everyone => Some(Category::Guild),
+            Level::Officer | Level::Admin => None,
+        },
+        game_help: None,
         level,
         cooldown: Duration::from_secs(10),
         arguments: &[],

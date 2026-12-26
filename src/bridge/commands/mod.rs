@@ -7,6 +7,7 @@ mod dice_stats;
 pub(super) mod fun;
 pub(super) mod guild;
 mod guild_command;
+mod help;
 pub(super) mod inactivity;
 pub(super) mod level;
 pub(super) mod link;
@@ -163,6 +164,11 @@ pub struct Definition {
     pub aliases: &'static [&'static str],
     pub title: &'static str,
     pub description: &'static str,
+    // The group in help, for each command for everyone except help itself.
+    pub category: Option<Category>,
+    // The arguments and the description that help shows in the game, for a command that works
+    // differently there than its slash command.
+    pub game_help: Option<GameHelp>,
     pub level: Level,
     pub cooldown: Duration,
     // A slash command requires all its arguments.
@@ -190,6 +196,38 @@ pub struct Definition {
     // The switch that turns the command on. While it is off, the command with the prefix is only
     // chat, its slash command says so, and help leaves it out.
     pub switch: Option<Switch>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Category {
+    SkyBlock,
+    Guild,
+    Fun,
+}
+
+impl Category {
+    // The heading, and in any case the word that help takes.
+    pub fn name(self) -> &'static str {
+        match self {
+            Category::SkyBlock => "SkyBlock",
+            Category::Guild => "Guild",
+            Category::Fun => "Fun",
+        }
+    }
+
+    fn commands(self) -> impl Iterator<Item = &'static Definition> {
+        all().filter(move |definition| definition.category == Some(self))
+    }
+
+    fn is_on(self, settings: &Settings) -> bool {
+        self.commands().any(|definition| definition.is_on(settings))
+    }
+}
+
+pub struct GameHelp {
+    // With a space in front, such as " <code>".
+    pub arguments: &'static str,
+    pub description: &'static str,
 }
 
 pub struct Switch {
@@ -247,6 +285,13 @@ pub enum Kind {
     DurationAndRest,
 }
 
+impl Kind {
+    // Whether the prefix can take the argument. The first one that it cannot take ends them.
+    fn with_prefix(self) -> bool {
+        !matches!(self, Kind::Flag | Kind::Member | Kind::GuildMember)
+    }
+}
+
 // Minecraft names have at most 16 characters.
 const PLAYER: Argument = Argument {
     name: "player",
@@ -276,7 +321,7 @@ const OPTIONAL_PLAYER: Argument = Argument {
 };
 
 // The cooldown of a command whose answer can show that the player's name was wrong, so that the
-// corrected command runs.
+// corrected command runs, and of help, whose answer names the next !help to type.
 pub(super) const CORRECTION_COOLDOWN: Duration = Duration::from_secs(3);
 
 // Each family lists its commands in its own file; help shows them in this order.

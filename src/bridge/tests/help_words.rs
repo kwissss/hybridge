@@ -1,0 +1,230 @@
+use super::*;
+
+// What Steve gets in the game for a command, as one line.
+pub(super) fn answer_in_game(settings: Settings, typed: &str) -> String {
+    let (mut core, now) = settled_core_with((settings, knows_steve()));
+    let actions = core.handle(line(&format!("Guild > [VIP] Steve [Member]: {typed}")), now);
+    let sent = echoed_parts(&mut core, actions, now);
+    let [Action::SendInGame(line)] = sent.as_slice() else {
+        panic!("{typed}: {sent:?}");
+    };
+    line.strip_prefix("gc ").expect(line).into()
+}
+
+// What a member with the prefix in the guild channel gets in the game, and nothing on Discord.
+fn answer_in_channel(typed: &str) -> String {
+    let (mut core, now) = settled_core();
+    let mut actions = core.handle(discord("Alice", typed), now);
+    for second in 1..=5 {
+        actions.extend(core.handle(Event::Tick, now + Duration::from_secs(second)));
+    }
+    assert!(
+        !actions.iter().any(|action| matches!(
+            action,
+            Action::PostCard { .. } | Action::Post { .. } | Action::Respond { .. }
+        )),
+        "{typed}: {actions:?}"
+    );
+    let sent = sends(actions);
+    let [relayed, Action::SendInGame(line)] = sent.as_slice() else {
+        panic!("{typed}: {sent:?}");
+    };
+    assert_eq!(*relayed, gc(&format!("Alice: {typed}")));
+    line.strip_prefix("gc ").expect(line).into()
+}
+
+const SKYBLOCK: &str = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !mayor, !bz and !ah.";
+const GUILD: &str =
+    "Guild commands are !online, !nextrank, !boop, !status, !link, !unlink, !inactivity and !back.";
+const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats and !dicetop.";
+const CATACOMBS: &str = "!catacombs [player] [class]. Show a player's Catacombs level, or one class level. Short names are !cata and !dungeons.";
+const LEVEL: &str = "!level [player]. Show a player's SkyBlock level. The short name is !lvl.";
+const FLOOR: &str = "!f1 to !f7, !m1 to !m7 [player]. Show a player's runs of a dungeon floor.";
+const DICE: &str = "!dice [kind]. Roll SkyBlock's Archfiend Dice. The short name is !roll.";
+const DICE_STATS: &str = "!dicestats [player]. Show the dice stats of a player.";
+const BAZAAR: &str =
+    "!bz <item>. Show what an item costs on the bazaar. The short name is !bazaar.";
+const CONFIG: &str = "/config on Discord, for officers and admins. Open the settings panel.";
+const SOOPY: &str = "Soopy commands start with -, such as -nw. /help on Discord lists them.";
+const UNKNOWN: &str = "No command or category is named that. Try !help.";
+
+#[test]
+fn help_answers_a_word_in_one_line_in_the_game_and_in_a_bridge_channel() {
+    for (typed, expected) in [
+        ("!help", super::help::HELP),
+        ("!help skyblock", SKYBLOCK),
+        ("!help guild", GUILD),
+        ("!help fun", FUN),
+        ("!help catacombs", CATACOMBS),
+        ("!help level", LEVEL),
+        ("!help xyz", UNKNOWN),
+    ] {
+        assert_eq!(answer_in_game(settings(), typed), expected, "{typed}");
+        assert_eq!(answer_in_channel(typed), expected, "{typed}");
+    }
+}
+
+#[test]
+fn help_finds_a_word_however_it_is_typed() {
+    for (typed, expected) in [
+        ("!help FUN", FUN),
+        ("!help Level", LEVEL),
+        ("!help fun...", FUN),
+        ("!help level?!", LEVEL),
+        ("!help level x7f", LEVEL),
+        ("!help fun x7f ....", FUN),
+        ("!help ....", super::help::HELP),
+        ("!help ?! fun", super::help::HELP),
+        ("!help cata", CATACOMBS),
+        ("!help f7", FLOOR),
+        ("!help floor", FLOOR),
+        ("!help dice", DICE),
+        ("!help dice stats", DICE_STATS),
+        ("!help dice Stats!!", DICE_STATS),
+        ("!help dice x7f", DICE),
+        ("!help !bz", BAZAAR),
+        ("!help -bz", BAZAAR),
+        ("!help /bz", BAZAAR),
+        ("!help !fun", FUN),
+        (
+            "!help online",
+            "!online [rank]. List the guild members who are online.",
+        ),
+        (
+            "!help inactivity",
+            "!inactivity <duration> [reason]. Tell the officers you're away.",
+        ),
+        (
+            "!help link",
+            "!link <code>. Get the code with /link on Discord.",
+        ),
+        ("!help unlink", "!unlink. Remove your link."),
+        ("!help back", "!back. End your inactivity notice."),
+        (
+            "!help help",
+            "!help [command]. List the commands, or explain one.",
+        ),
+    ] {
+        assert_eq!(answer_in_game(settings(), typed), expected, "{typed}");
+    }
+}
+
+#[test]
+fn help_in_the_game_says_which_commands_are_on_discord() {
+    for (typed, expected) in [
+        (
+            "!help list",
+            "/list on Discord. List every guild member by rank.",
+        ),
+        (
+            "!help kick",
+            "/kick on Discord, for officers. Kick a member from the guild.",
+        ),
+        (
+            "!help logout",
+            "/logout on Discord, for admins. Log the bridge account out and get a new login link.",
+        ),
+        ("!help config", CONFIG),
+        ("!help /CONFIG", CONFIG),
+    ] {
+        assert_eq!(answer_in_game(settings(), typed), expected, "{typed}");
+    }
+}
+
+#[test]
+fn help_names_the_soopy_commands_after_those_of_hybridge() {
+    let on = settings().with_soopy_commands(true);
+    for (typed, expected) in [
+        (
+            "!help",
+            "Try !level, !skills, !catacombs, !online or !link. For more, use !help skyblock, !help guild, !help fun or !help soopy.",
+        ),
+        ("!help soopy", SOOPY),
+        ("!help nw", SOOPY),
+        ("!help networth", SOOPY),
+        ("!help -NW", SOOPY),
+        ("!help guildof", SOOPY),
+        ("!help guild", GUILD),
+        ("!help cata", CATACOMBS),
+        ("!help xyz", UNKNOWN),
+    ] {
+        assert_eq!(answer_in_game(on.clone(), typed), expected, "{typed}");
+    }
+    assert_eq!(
+        answer_in_game(on.with_soopy_prefix("$".into()), "!help $nw"),
+        "Soopy commands start with $, such as $nw. /help on Discord lists them."
+    );
+}
+
+pub(super) const FUN_OFF: &str = "Fun commands are off. An admin can turn them on.";
+const PRICES_OFF: &str = "Auction prices are off. An admin can turn them on.";
+const COLEWEIGHT_OFF: &str = "Coleweight is off. An admin can turn it on.";
+const SOOPY_OFF: &str = "Soopy commands are off. An admin can turn them on.";
+
+#[test]
+fn help_in_the_game_says_what_is_off() {
+    let off = settings()
+        .with_fun_commands(false)
+        .with_auction_prices(false);
+    for (typed, expected) in [
+        (
+            "!help",
+            "Try !level, !skills, !catacombs, !online or !link. For more, use !help skyblock or !help guild.",
+        ),
+        ("!help fun", FUN_OFF),
+        ("!help dice", FUN_OFF),
+        ("!help dice stats", FUN_OFF),
+        ("!help ah", PRICES_OFF),
+        ("!help coleweight", COLEWEIGHT_OFF),
+        ("!help cw", COLEWEIGHT_OFF),
+        ("!help soopy", SOOPY_OFF),
+        ("!help nw", SOOPY_OFF),
+        (
+            "!help skyblock",
+            "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !mayor and !bz.",
+        ),
+    ] {
+        assert_eq!(answer_in_game(off.clone(), typed), expected, "{typed}");
+    }
+}
+
+#[test]
+fn a_second_help_is_answered_after_three_seconds() {
+    let (mut core, now) = settled_core_with(knows_steve());
+    let typed = |text: &str| line(&format!("Guild > [VIP] Steve [Member]: {text}"));
+    let first = core.handle(typed("!help"), now);
+    assert_eq!(echoed_parts(&mut core, first, now), [gc(super::help::HELP)]);
+    let at = |ms| now + Duration::from_millis(ms);
+    assert_eq!(sends(core.handle(typed("!help fun"), at(2_900))), []);
+    assert_eq!(sends(core.handle(typed("!help fun"), at(3_000))), [gc(FUN)]);
+}
+
+// The command list drives no seam. Each category is in the lists of help, so a command for
+// everyone without one would show on no list of the game.
+#[test]
+fn each_command_for_everyone_except_help_is_in_a_category() {
+    for definition in all_commands() {
+        let expected = definition.level == Level::Everyone && definition.name != "help";
+        assert_eq!(
+            definition.category.is_some(),
+            expected,
+            "{}",
+            definition.name
+        );
+    }
+}
+
+// Help looks for a category first, so a command of the same name could never be explained.
+#[test]
+fn no_command_has_the_name_of_a_category() {
+    for definition in all_commands() {
+        let names = (definition.aliases.iter())
+            .chain(definition.prefix_names.iter().copied().flatten())
+            .chain([&definition.name]);
+        for name in names {
+            for category in ["skyblock", "guild", "fun", "soopy"] {
+                assert!(!name.eq_ignore_ascii_case(category), "{name}");
+            }
+        }
+    }
+}

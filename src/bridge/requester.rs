@@ -23,9 +23,9 @@ enum Origin {
 }
 
 // A member command's answer in its two forms, which show the same facts: one line in the game,
-// and a card on Discord. Only help can need more than one line.
+// and a card on Discord.
 pub(super) struct CommandAnswer {
-    lines: Vec<String>,
+    line: Option<String>,
     card: Option<Card>,
     // Only the member sees the card, and the paired chat gets no line.
     private: bool,
@@ -38,24 +38,20 @@ pub(super) struct CommandAnswer {
 
 impl CommandAnswer {
     pub(super) fn new(line: String, card: Card) -> Self {
-        Self::of(vec![line], Some(card))
-    }
-
-    pub(super) fn in_lines(lines: Vec<String>, card: Card) -> Self {
-        Self::of(lines, Some(card))
+        Self::of(Some(line), Some(card))
     }
 
     pub(super) fn in_game(line: String) -> Self {
-        Self::of(vec![line], None)
+        Self::of(Some(line), None)
     }
 
     pub(super) fn on_discord(card: Card) -> Self {
-        Self::of(vec![], Some(card))
+        Self::of(None, Some(card))
     }
 
-    fn of(lines: Vec<String>, card: Option<Card>) -> Self {
+    fn of(line: Option<String>, card: Option<Card>) -> Self {
         Self {
-            lines,
+            line,
             card,
             private: false,
             unlisted: None,
@@ -147,7 +143,7 @@ impl Requester {
 impl Core {
     pub(super) fn answer(&mut self, requester: Requester, answer: CommandAnswer) -> Vec<Action> {
         let CommandAnswer {
-            lines,
+            line,
             card,
             private,
             unlisted,
@@ -156,30 +152,30 @@ impl Core {
         match requester.0 {
             Origin::Game(chat) => {
                 let posted = unlisted.as_ref().and(self.access().guild_channel());
-                let lines = match unlisted {
-                    Some(unlisted) if posted.is_none() => vec![unlisted],
-                    _ => lines,
+                let line = match unlisted {
+                    Some(unlisted) if posted.is_none() => Some(unlisted),
+                    _ => line,
                 };
                 let card = posted
                     .zip(card)
                     .map(|(channel, card)| Action::PostCard { channel, card });
-                self.answer_lines(chat, lines, outside, card)
+                self.answer_line(chat, line, outside, card)
             }
             Origin::Unanswered => vec![],
             Origin::Prefix(chat, message) => {
                 let card = unlisted.and(card).map(|card| message.reply(card));
-                self.answer_lines(chat, lines, outside, card)
+                self.answer_line(chat, line, outside, card)
             }
             Origin::Slash {
                 interaction,
                 chat,
                 responded,
             } => {
-                if let Some(chat) = chat.filter(|_| !private) {
-                    for line in lines {
-                        let line = self.answer_game_line(chat, &line, outside);
-                        self.send_queue.push_reply(chat, line, None);
-                    }
+                if let Some(chat) = chat.filter(|_| !private)
+                    && let Some(line) = line
+                {
+                    let line = self.answer_game_line(chat, &line, outside);
+                    self.send_queue.push_reply(chat, line, None);
                 }
                 let Some(card) = card else {
                     return vec![];
@@ -230,19 +226,18 @@ impl Core {
         }
     }
 
-    // The card goes with the last line, or at once when the answer has no line.
-    fn answer_lines(
+    // The card goes with the line, or at once when the answer has no line.
+    fn answer_line(
         &mut self,
         chat: Chat,
-        lines: Vec<String>,
+        line: Option<String>,
         outside: bool,
-        mut card: Option<Action>,
+        card: Option<Action>,
     ) -> Vec<Action> {
-        let count = lines.len();
-        for (index, line) in lines.into_iter().enumerate() {
-            let card = card.take_if(|_| index + 1 == count);
-            self.reply_in_game(chat, line, outside, card);
-        }
-        card.into_iter().collect()
+        let Some(line) = line else {
+            return card.into_iter().collect();
+        };
+        self.reply_in_game(chat, line, outside, card);
+        vec![]
     }
 }

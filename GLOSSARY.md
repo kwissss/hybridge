@@ -380,6 +380,10 @@ _Avoid_: Command result
 A short name of a command that works with the prefix, in the game and in a bridge channel, such as `!slayers` for `!slayer`. A slash command has only its name.
 _Avoid_: Shortcut, nickname
 
+**Command category**:
+A group of commands for everyone in help: SkyBlock, Guild, or Fun.
+_Avoid_: Command family
+
 **Moderation command**:
 A command that staff run on Discord, for which the bridge account then carries out a guild action, such as a mute, a kick, or an invite. A mute or a kick is also called a punishment.
 _Avoid_: Staff command

@@ -24,6 +24,8 @@ pub const RAW: Definition = Definition {
     aliases: &[],
     title: "Raw Command",
     description: "Send any line into the game as the bridge account",
+    category: None,
+    game_help: None,
     level: Level::Admin,
     cooldown: Duration::ZERO,
     arguments: &[Argument {

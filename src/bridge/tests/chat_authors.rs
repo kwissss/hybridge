@@ -8,7 +8,7 @@ const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Disco
 // has no link. A lookup without a name goes on to Hypixel by the author's UUID.
 fn commands() -> Vec<(&'static str, Action)> {
     vec![
-        ("!help", gc("The commands are !level, ")),
+        ("!help", gc(super::help::HELP)),
         (
             "!status",
             gc(&format!(
@@ -41,16 +41,6 @@ fn over_time(core: &mut Core, event: Event, now: Instant) -> Vec<Action> {
     actions
 }
 
-// The expected line of !help is only its start, because its list grows with each new command.
-fn answers(command: &str, actions: &[Action], expected: &Action) -> bool {
-    actions.iter().any(|action| match (action, expected) {
-        (Action::SendInGame(line), Action::SendInGame(start)) if command == "!help" => {
-            line.starts_with(start)
-        }
-        _ => action == expected,
-    })
-}
-
 fn command_line(command: &str) -> Event {
     line(&format!("Guild > [VIP] Steve [Member]: {command}"))
 }
@@ -64,15 +54,9 @@ fn every_game_command_waits_for_its_authors_uuid() {
             actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
             "{command}: {actions:?}"
         );
-        assert!(
-            !answers(command, &actions, &expected),
-            "{command}: {actions:?}"
-        );
+        assert!(!actions.contains(&expected), "{command}: {actions:?}");
         let actions = over_time(&mut core, mojang("Steve"), now);
-        assert!(
-            answers(command, &actions, &expected),
-            "{command}: {actions:?}"
-        );
+        assert!(actions.contains(&expected), "{command}: {actions:?}");
     }
 }
 
@@ -82,10 +66,7 @@ fn every_game_command_of_an_author_whom_mojang_cannot_name_answers_so() {
         let (mut core, now) = ready_core();
         core.handle(command_line(command), now);
         let actions = over_time(&mut core, no_player("steve"), now);
-        assert!(
-            !answers(command, &actions, &expected),
-            "{command}: {actions:?}"
-        );
+        assert!(!actions.contains(&expected), "{command}: {actions:?}");
         assert_eq!(
             sends(actions),
             [gc("No player is named Steve.")],

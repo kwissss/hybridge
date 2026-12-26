@@ -44,7 +44,7 @@ impl Core {
 
     // The echo of the reply never reaches Discord, so the core posts it there itself, when the
     // send queue is done with the line. A reply can repeat a member's words, so it passes the
-    // filtered words too. The card of the answer goes with its last line.
+    // filtered words too. The card of the answer goes with the line.
     pub(super) fn reply_in_game(
         &mut self,
         chat: Chat,
