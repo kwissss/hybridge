@@ -1,3 +1,4 @@
+use std::error::Error;
 use std::num::NonZeroU64;
 
 use twilight_http::response::DeserializeBodyError;
@@ -37,7 +38,7 @@ impl Poster {
             Ok(response) => read_body(response.models()).await,
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot read the slash commands");
-                return failure(err.kind()) == Failure::Refused;
+                return failure(err.kind(), err.source()) == Failure::Refused;
             }
         };
         match listed {
@@ -68,7 +69,7 @@ impl Poster {
             return true;
         };
         telemetry::warn_failed!(err, shown, "cannot set the slash commands");
-        failure(err.kind()) == Failure::Refused
+        failure(err.kind(), err.source()) == Failure::Refused
     }
 }
 

@@ -1,6 +1,8 @@
+use std::error::Error as StdError;
 use std::time::Duration;
 
 use twilight_http::error::{Error, ErrorType};
+use twilight_http::response::DeserializeBodyError;
 
 // Discord's server errors and network errors often pass within seconds, so a request that Discord did
 // not take gets three more tries before it fails.
@@ -15,7 +17,7 @@ pub(super) enum Failure {
     TimedOut,
     Unreached,
     ServerError,
-    // An error answer without JSON, such as a gateway's HTML page.
+    // An error answer without JSON, such as a gateway's HTML page, or one that breaks off.
     ErrorPage,
     Refused,
 }
@@ -30,7 +32,7 @@ where
             Ok(done) => return Ok(done),
             Err(err) => err,
         };
-        failures.push(failure(err.kind()));
+        failures.push(failure(err.kind(), err.source()));
         match wait_after(&failures) {
             Some(wait) => tokio::time::sleep(wait).await,
             None => return Err(err),
@@ -38,10 +40,17 @@ where
     }
 }
 
-pub(super) fn failure(kind: &ErrorType) -> Failure {
+pub(super) fn failure(kind: &ErrorType, source: Option<&(dyn StdError + 'static)>) -> Failure {
     match kind {
         // The bridge cancels a request only when its error answer never ends.
         ErrorType::RequestTimedOut | ErrorType::RequestCanceled => Failure::TimedOut,
+        // twilight reads an error answer inside the request, so one that breaks off has the kind of a
+        // request without an answer. Only the source tells them apart.
+        ErrorType::RequestError
+            if source.is_some_and(|source| source.is::<DeserializeBodyError>()) =>
+        {
+            Failure::ErrorPage
+        }
         ErrorType::RequestError => Failure::Unreached,
         ErrorType::Response { status, .. } if status.is_server_error() => Failure::ServerError,
         // Discord refuses with JSON, so an error answer without it comes from a server in front of
@@ -71,6 +80,8 @@ pub(super) fn wait_after(failures: &[Failure]) -> Option<Duration> {
 
 #[cfg(test)]
 mod tests {
+    use std::io;
+
     use twilight_http::error::ErrorType;
     use twilight_http::response::StatusCode;
 
@@ -130,23 +141,32 @@ mod tests {
     #[test]
     fn a_post_with_an_error_page_that_is_not_json_is_tried_twice() {
         let body = b"<html><h1>502 Bad Gateway</h1></html>".to_vec();
-        assert_eq!(tries(failure(&ErrorType::Parsing { body })), 2);
+        assert_eq!(tries(failure(&ErrorType::Parsing { body }, None)), 2);
+    }
+
+    // An error answer that breaks off has another source here. Only twilight can make that one, so the
+    // case has no test.
+    #[test]
+    fn a_request_that_got_no_answer_is_tried_four_times() {
+        let source = io::Error::from(io::ErrorKind::ConnectionRefused);
+        let unanswered = failure(&ErrorType::RequestError, Some(&source));
+        assert_eq!(tries(unanswered), 4);
     }
 
     #[test]
     fn a_403_with_json_is_a_refusal() {
-        assert!(failure(&answered(StatusCode::FORBIDDEN)) == Failure::Refused);
+        assert!(failure(&answered(StatusCode::FORBIDDEN), None) == Failure::Refused);
     }
 
     #[test]
     fn a_502_with_json_is_a_server_error() {
         let status = StatusCode::GATEWAY_UNAVAILABLE;
-        assert!(failure(&answered(status)) == Failure::ServerError);
+        assert!(failure(&answered(status), None) == Failure::ServerError);
     }
 
     #[test]
     fn a_canceled_request_is_tried_twice_and_is_no_refusal() {
-        let canceled = failure(&ErrorType::RequestCanceled);
+        let canceled = failure(&ErrorType::RequestCanceled, None);
         assert!(canceled != Failure::Refused);
         assert_eq!(tries(canceled), 2);
     }
