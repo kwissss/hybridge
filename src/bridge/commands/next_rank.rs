@@ -265,8 +265,8 @@ impl Core {
         actions
     }
 
-    // The member's weight, and the place of the next rank that the member misses. None too when the
-    // weight can belong to another profile, so the leaderboard is not read for nothing.
+    // The member's weight, and the place of the next rank that the member misses. None too when that
+    // weight isn't known, so the leaderboard is not read for nothing.
     fn place_gap(&self, asked: &PendingAnswer, now: Instant) -> Option<(OwnWeight, u32)> {
         let Some(Reading::Good(read)) = &asked.reading else {
             return None;
