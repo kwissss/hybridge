@@ -61,12 +61,12 @@ impl Poster {
 
 // Members see the order of the options and of their choices, but not that of the commands.
 pub(super) fn same_commands(ours: &[Command], listed: &[Command]) -> bool {
-    let comparable = |commands: &[Command]| {
+    let sorted = |commands: &[Command]| {
         let mut commands: Vec<_> = commands.iter().cloned().map(comparable).collect();
         commands.sort_by(|one, other| one.name.cmp(&other.name));
         commands
     };
-    comparable(ours) == comparable(listed)
+    sorted(ours) == sorted(listed)
 }
 
 // Discord adds the IDs and the version, and it leaves out some fields that have their default.

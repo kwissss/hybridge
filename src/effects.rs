@@ -162,7 +162,7 @@ impl Effects {
                     Event::CommandsFailed { server, shown },
                 );
                 let poster = self.poster.clone();
-                self.set_commands(async move {
+                self.queue_commands(async move {
                     let done = poster.set_commands(server, shown, raw).await;
                     owed.pay((!done).then_some(Event::CommandsFailed { server, shown }));
                 });
@@ -436,7 +436,7 @@ impl Effects {
         }
     }
 
-    fn set_commands(&self, job: impl Future<Output = ()> + Send + 'static) {
+    fn queue_commands(&self, job: impl Future<Output = ()> + Send + 'static) {
         let job = Traced::current(job).run(Queue::SlashCommands);
         if let Err(TrySendError::Full(_)) = self.slash_commands.try_send(Box::pin(job)) {
             telemetry::warn_failed!("the queue of slash commands is full", "a change is lost");
