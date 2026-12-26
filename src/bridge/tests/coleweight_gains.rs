@@ -450,9 +450,10 @@ fn cw_shows_what_a_guild_member_gained_in_the_last_7_days() {
             ", +2.5 in 3 days.",
             fact("Gain in 3 days", "2.5"),
         ),
+        // The card still tells a member who gained nothing from one without a history.
         (
             gained(&[(STEVE, 1, 0.0), (STEVE, 0, 0.0)]),
-            ", +0 in 1 day.",
+            ".",
             fact("Gain in 1 day", "0"),
         ),
         // Too little history, and none at all.
