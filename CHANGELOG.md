@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.8](https://github.com/kwissss/hybridge/compare/0.1.7...0.1.8) (2026-12-26)
+
+
+### Features
+
+* **coleweight:** show coleweight, and use the global place for joining and automatic ranks ([40d5fe7](https://github.com/kwissss/hybridge/commit/40d5fe77dbdcd03ad7439ef6479ecb5ede69a8b7))
+* **commands:** a command prefix is one sign ([7f20c45](https://github.com/kwissss/hybridge/commit/7f20c45d1bf4ab9394171357b624d11a10269056))
+* **commands:** put players outside the guild on the dice board ([#385](https://github.com/kwissss/hybridge/issues/385)) ([8e7e890](https://github.com/kwissss/hybridge/commit/8e7e890269fc612a77b2589c18ea32eb69fc5f85))
+* **join:** send the join request card after 3 seconds at the latest ([40d5fe7](https://github.com/kwissss/hybridge/commit/40d5fe77dbdcd03ad7439ef6479ecb5ede69a8b7))
+* **send-queue:** send a repeated Discord message again once, with an ending ([a25fa57](https://github.com/kwissss/hybridge/commit/a25fa57ded66e99c0e76997c88ac359218aabe80))
+
+
+### Bug Fixes
+
+* **boop:** answer Hypixel's cooldown and repeat refusals at once ([4fb711b](https://github.com/kwissss/hybridge/commit/4fb711b728e98b678441e6763560ab175e3e3c23))
+* **commands:** drop the API settings steps from the answers of lookups ([#392](https://github.com/kwissss/hybridge/issues/392)) ([ad49da2](https://github.com/kwissss/hybridge/commit/ad49da2a1d90adbc98fa8eb6ecbb2e7a2be4d37a))
+* **commands:** show an answer on Discord when the game shows it, after a refusal of the message ([a25fa57](https://github.com/kwissss/hybridge/commit/a25fa57ded66e99c0e76997c88ac359218aabe80))
+* **discord:** show the signs of a prefix or a player name in an answer as typed ([7f20c45](https://github.com/kwissss/hybridge/commit/7f20c45d1bf4ab9394171357b624d11a10269056))
+* **game:** send no finished guild command again after a refusal for speed ([4fb711b](https://github.com/kwissss/hybridge/commit/4fb711b728e98b678441e6763560ab175e3e3c23))
+* **send-queue:** give a repeated answer an ending that Hypixel lets through ([a25fa57](https://github.com/kwissss/hybridge/commit/a25fa57ded66e99c0e76997c88ac359218aabe80))
+
 ## [0.1.7](https://github.com/kwissss/hybridge/compare/0.1.6...0.1.7) (2026-12-25)
 
 
