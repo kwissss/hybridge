@@ -196,7 +196,7 @@ fn a_new_cost_table_keeps_the_gains_and_sets_new_starting_values() {
     world.go_to(november(16, 0, 5));
     world.weigh(&[(ALEX, 110.0)]);
     world.go_to(november(17, 0, 5));
-    world.costs = super::coleweight_gains::OTHER_COSTS;
+    world.costs = &super::coleweight_gains::OTHER_COSTS;
     world.weigh(&[(ALEX, 700.0)]);
     world.go_to(november(18, 0, 5));
     let line = world.in_game("Alex", "!comp");

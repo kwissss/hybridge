@@ -75,13 +75,15 @@ impl Settings {
 }
 
 // The whole document as text, to compare it with another one. The service sends its errors with
-// status 200 too, and those are no list of costs.
+// status 200 too, and those are no list of costs. It gives some costs as text.
 fn cost_table(body: &str) -> Option<String> {
     let table: Value = serde_json::from_str(body).ok()?;
     let rows = table.as_array().filter(|rows| !rows.is_empty())?;
-    rows.iter()
-        .all(|row| row["cost"].is_number())
-        .then(|| table.to_string())
+    let costs = |row: &Value| match &row["cost"] {
+        Value::String(cost) => cost.parse::<f64>().is_ok_and(f64::is_finite),
+        cost => cost.is_number(),
+    };
+    rows.iter().all(costs).then(|| table.to_string())
 }
 
 impl Core {
