@@ -56,6 +56,7 @@ fn an_admin_removes_a_player_who_cannot_sign_up_again() {
     // The card in the guild channel follows.
     world.wait(5);
     let (_, card, _) = world.edits.last().unwrap();
+    assert_eq!(card.sections[1], "**1 member has signed up.**");
     assert!(card.sections[2].starts_with("🥇 **Bob** · 1\n-# "));
     assert_eq!(world.lines, Vec::<String>::new());
     // Neither the game nor the button lets the player back, also after a restart.
@@ -77,8 +78,11 @@ fn an_admin_lets_a_removed_player_back() {
         world.in_game("Alex", "!comp leave"),
         "Alex isn't signed up for Winter Rush."
     );
+    let line = world.in_game("Bob", "!comp");
+    assert!(line.contains("Nobody has signed up yet."), "{line}");
     // Nobody is signed up, and the page still leads to the removed player.
     let opened = world.open(PAGE);
+    assert!(text(panel_of(&opened)).contains("· nobody signed up yet"));
     assert_eq!(rows(panel_of(&opened))[0], ["Change", "Players", "Cancel"]);
     let back = submit(&mut world, "readmitted", "Alex");
     assert_eq!(
