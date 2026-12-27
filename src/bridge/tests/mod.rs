@@ -167,6 +167,7 @@ mod offers;
 mod offers_after_relink;
 mod officer_actions;
 mod officer_replies;
+mod offline_joins;
 mod old_server_answers;
 mod online;
 mod outbox;

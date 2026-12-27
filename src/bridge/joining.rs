@@ -89,10 +89,29 @@ impl Core {
         joined: SystemTime,
         now: Instant,
     ) -> Vec<Action> {
-        let mut actions = self.offer_joined(uuid, now);
-        actions.extend(self.join_request_joined(uuid));
+        let mut actions = self.end_offer_and_request(uuid, now);
         actions.extend(self.joined_on(uuid, joined));
         actions.extend(self.auto_ranks_joined(uuid, now));
+        actions
+    }
+
+    fn end_offer_and_request(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        let mut actions = self.offer_joined(uuid, now);
+        actions.extend(self.join_request_joined(uuid));
+        actions
+    }
+
+    // The member list shows these players in the guild, also one whose join the bridge missed.
+    pub(super) fn joined_in_list(&mut self, uuids: &[PlayerUuid], now: Instant) -> Vec<Action> {
+        let held_offer = uuids.iter().any(|uuid| self.holds_offer(*uuid));
+        let mut actions = Vec::new();
+        for uuid in uuids {
+            actions.extend(self.end_offer_and_request(*uuid, now));
+        }
+        // The last read may have counted the offer against a slot that is free.
+        if held_offer {
+            self.check_slots(now);
+        }
         actions
     }
 
