@@ -9,6 +9,7 @@ mod answer_waits;
 mod any_game_line;
 mod approvals;
 mod auto_accept;
+mod auto_accept_waits;
 mod auto_link_notices;
 mod auto_link_refusals;
 mod auto_links;

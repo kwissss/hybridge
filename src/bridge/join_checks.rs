@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use super::answer_style::thousands;
 use super::coleweight::{Coleweight, Reading, meets_place, no_answer, top};
 use super::join_cards::{JoinCheck, Progress};
+use super::joining::Decision;
 use super::lookup_answers::needed;
 use super::lookups::{Profile, Question};
 use super::{Action, Core, PlayerUuid};
@@ -144,10 +145,12 @@ impl Core {
                     until,
                     ..
                 } = self.joining.checks.auto_accepts.remove(index);
-                actions.extend(match outcome {
-                    Ok(reason) => self.accept_on_own(&player, uuid, reason, now),
-                    Err(why) => self.not_taken(&player, uuid, &why, until, now),
-                });
+                let decision = match (self.join_decision(uuid), outcome) {
+                    (Decision::Minimums, Ok(reason)) => Decision::Accept(reason),
+                    (Decision::Minimums, Err(why)) => Decision::not_taken(uuid, &why),
+                    (decision, _) => decision,
+                };
+                actions.extend(self.join_decided(&player, uuid, decision, until, now));
             } else if let Some(index) = (self.joining.checks.cards.iter())
                 .position(|(pending, _)| now >= pending.until || !pending.missing())
             {
