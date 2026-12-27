@@ -6,10 +6,13 @@ use super::cards::{GREEN, RED, YELLOW};
 use super::commands;
 use super::commands::skyblock::levels_line;
 use super::commands::{ModerationCommand, guild};
+use super::directory::{Player, Unknown};
 use super::discord_text::OutsideText;
 use super::join_checks::{FoundColeweight, FoundLevel, Wanted};
+use super::joining::JoinFinding;
 use super::lookup_answers::needed;
 use super::lookups::Profile;
+use super::member_list::Membership;
 use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
@@ -83,6 +86,7 @@ impl JoinCheck {
 }
 
 // What the card shows of the player's best profile.
+#[derive(Clone)]
 pub struct Progress {
     pub level: u64,
     // The skill average, Catacombs, and the slayers.
@@ -254,23 +258,38 @@ impl Core {
         }
     }
 
-    // Mojang could not name the player, and the text says why.
-    pub(super) fn join_request_unnamed(
+    // Only the UUID is new on the card. The rest stays as it was at the request.
+    pub(super) fn join_card_found(
         &mut self,
-        player: &str,
-        check: JoinCheck,
-        text: &str,
-        now: Instant,
+        tag: PostTag,
+        requested: Instant,
+        found: Result<Player, Unknown>,
     ) -> Vec<Action> {
-        fn unknown<T>(looked_up: bool, text: &str) -> Wanted<Result<T, String>> {
-            match looked_up {
-                true => Wanted::Found(Err(text.into())),
-                false => Wanted::NotLookedUp,
+        if !self.join_cards.posted.iter().any(|card| card.tag == tag) {
+            return vec![];
+        }
+        let uuid = match found {
+            Ok(Player { uuid, .. }) => uuid,
+            // The next lookup of the name can still find the player.
+            Err(unknown) => {
+                let card = JoinFinding::Card(tag, requested);
+                self.joining.finding.push(&unknown.name, card);
+                return vec![];
+            }
+        };
+        // The cards of one name get the UUID in the order of their requests.
+        let mut actions = self.requested_again(uuid);
+        for card in &mut self.join_cards.posted {
+            if card.tag == tag {
+                card.uuid = Some(uuid);
             }
         }
-        let level = unknown(self.settings.lookups(), text);
-        let coleweight = unknown(self.settings.coleweight(), text);
-        self.post_join_card(player, check, level, coleweight, now)
+        // announce gives the name to the guild notification of a join before it gives it to the card,
+        // so a join that waited for the same name is on record here.
+        if self.joined_since(uuid, requested) || self.membership(uuid) == Membership::In {
+            actions.extend(self.end_join_requests(Shown::Joined, |_, card| card.tag == tag));
+        }
+        actions
     }
 
     pub(super) fn post_join_card(
@@ -295,7 +314,9 @@ impl Core {
         }
         let facts = Facts {
             first: self.link_and_ban(uuid, &check.ban),
-            level: Lines::of(level, self.level_waits(), |level| self.level_lines(level)),
+            level: Lines::of(level, self.level_waits(), |level| {
+                self.level_lines(player, &level)
+            }),
             coleweight: Lines::of(coleweight, COLEWEIGHT_WAITS.into(), |read| {
                 coleweight_line(&read)
             }),
@@ -333,9 +354,9 @@ impl Core {
         )
     }
 
-    fn level_lines(&self, level: FoundLevel) -> String {
+    fn level_lines(&self, player: &str, level: &FoundLevel) -> String {
         let mark = self.mark(Mark::SkyBlockLevel);
-        match level {
+        match needed(level, player) {
             Ok(Progress { level, levels }) => format!("{mark} SkyBlock level {level}.\n{levels}"),
             Err(text) => format!(
                 "{mark} Couldn't check the SkyBlock level. {}",
@@ -344,15 +365,10 @@ impl Core {
         }
     }
 
-    pub(super) fn late_join_level(
-        &mut self,
-        uuid: PlayerUuid,
-        profile: &Result<Option<Profile>, String>,
-    ) -> Vec<Action> {
+    pub(super) fn late_join_level(&mut self, uuid: PlayerUuid, level: &FoundLevel) -> Vec<Action> {
         self.late_answer(uuid, |core, card| {
             if card.facts.level.waits {
-                let level = needed(profile, &card.player).map(Progress::of);
-                card.facts.level = Lines::found(core.level_lines(level));
+                card.facts.level = Lines::found(core.level_lines(&card.player, level));
                 card.changed = true;
             }
         })

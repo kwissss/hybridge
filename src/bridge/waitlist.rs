@@ -6,7 +6,8 @@ use super::disabled::Feature;
 use super::member_list::Membership;
 use super::posts::Owner;
 use super::{
-    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
+    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, PostTag, Press,
+    Response,
 };
 use offers::{End, Held};
 use sign_ups::{LEFT_FIRST, LevelChecks};
@@ -55,10 +56,18 @@ enum Change {
     OfferEnded(Held, End),
 }
 
+// A sign-up message that Discord has not named yet.
+struct Posting {
+    tag: PostTag,
+    // The number of players that its card shows.
+    count: usize,
+}
+
 #[derive(Default)]
 pub struct Waitlist {
     queue: Vec<NonZeroU64>,
     sign_up: Option<MessageRef>,
+    posting: Option<Posting>,
     offers: Vec<Held>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<Offer>,
@@ -129,11 +138,15 @@ fn sign_up_buttons() -> Vec<Button> {
     ]
 }
 
-fn closed(message: MessageRef) -> Action {
+fn closed_card() -> Card {
     let text = "## ⏳ Waitlist\nThe waitlist is closed.".to_string();
+    Card::new(RED, None, vec![text], sign_up_buttons())
+}
+
+fn closed(message: MessageRef) -> Action {
     Action::EditMessage {
         message,
-        card: Card::new(RED, None, vec![text], sign_up_buttons()),
+        card: closed_card(),
         enabled: false,
         pings: Vec::new(),
     }
@@ -170,6 +183,7 @@ impl Core {
 
     // The sign-up channel changed: the old message closes, and the new channel gets one.
     pub(super) fn waitlist_moved(&mut self, now: Instant) -> Vec<Action> {
+        self.end_sign_up_post();
         let mut actions: Vec<Action> = self
             .waitlist
             .sign_up
@@ -185,18 +199,28 @@ impl Core {
             return actions;
         }
         if let Some(channel) = self.access().waitlist_channel() {
-            let card = sign_up_card(self.waitlist.queue.len());
-            let (_, post) = self
+            let count = self.waitlist.queue.len();
+            let card = sign_up_card(count);
+            let (tag, post) = self
                 .posts
                 .post(Owner::SignUp(channel), Post::Card { channel, card });
+            self.waitlist.posting = Some(Posting { tag, count });
             actions.push(post);
         }
         actions
     }
 
+    // A sign-up message that is still on its way closes once Discord has named it.
+    fn end_sign_up_post(&mut self) {
+        if let Some(posting) = self.waitlist.posting.take() {
+            self.posts.ended(posting.tag, closed_card());
+        }
+    }
+
     // The sign-up message leaves with the bridge's server. Only a bot that is still on that
     // server can close it.
     pub(super) fn forget_sign_up(&mut self, close: bool, now: Instant) -> Vec<Action> {
+        self.end_sign_up_post();
         let Some(message) = self.waitlist.sign_up.take() else {
             return vec![];
         };
@@ -222,11 +246,16 @@ impl Core {
         message: Option<MessageRef>,
         now: Instant,
     ) -> Vec<Action> {
+        let shown = self.waitlist.posting.take().map(|posting| posting.count);
         let current = self.settings.waitlist_channel() == Some(channel);
         match message {
             Some(message) if current => {
                 self.waitlist.sign_up = Some(message);
-                self.follow_up(vec![Change::Message], now)
+                let mut actions = self.follow_up(vec![Change::Message], now);
+                if shown != Some(self.waitlist.queue.len()) {
+                    actions.extend(self.sign_up_edit());
+                }
+                actions
             }
             // The channel changed while Discord posted it.
             Some(message) => vec![closed(message)],

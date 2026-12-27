@@ -30,7 +30,8 @@ impl Core {
                     })
                     .collect();
                 players.sort();
-                let players = players.into_iter().map(|(_, uuid)| uuid).collect();
+                let players: Vec<PlayerUuid> = players.into_iter().map(|(_, uuid)| uuid).collect();
+                actions.extend(self.joined_in_list(&players, now));
                 actions.extend(self.auto_link_queue(players, now));
                 actions.extend(self.link_members_listed(now));
                 actions.extend(self.ranks_listed(now));
@@ -52,6 +53,7 @@ impl Core {
             }
             ListAnnouncement::Named(uuid) => {
                 let mut actions = self.banned_listed(&[uuid], now);
+                actions.extend(self.joined_in_list(&[uuid], now));
                 actions.extend(self.sync_link_of(uuid));
                 actions.extend(self.auto_link_queue(vec![uuid], now));
                 actions.extend(self.link_members_named(uuid, now));

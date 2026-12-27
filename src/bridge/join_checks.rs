@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::answer_style::thousands;
 use super::coleweight::{Coleweight, Reading, meets_place, no_answer, top};
 use super::join_cards::{JoinCheck, Progress};
-use super::lookup_answers::needed;
+use super::joining::Decision;
 use super::lookups::{Profile, Question};
 use super::{Action, Core, PlayerUuid};
 
@@ -11,7 +11,8 @@ use super::{Action, Core, PlayerUuid};
 // then accepts nobody.
 const WAITS: Duration = Duration::from_secs(3);
 
-pub(super) type FoundLevel = Result<Progress, String>;
+// None when the player has no SkyBlock profile.
+pub(super) type FoundLevel = Result<Option<Progress>, String>;
 // None when the player's SkyBlock API is hidden.
 pub(super) type FoundColeweight = Result<Option<Coleweight>, String>;
 
@@ -144,10 +145,12 @@ impl Core {
                     until,
                     ..
                 } = self.joining.checks.auto_accepts.remove(index);
-                actions.extend(match outcome {
-                    Ok(reason) => self.accept_on_own(&player, uuid, reason, now),
-                    Err(why) => self.not_taken(&player, uuid, &why, until, now),
-                });
+                let decision = match (self.join_decision(uuid), outcome) {
+                    (Decision::Minimums, Ok(reason)) => Decision::Accept(reason),
+                    (Decision::Minimums, Err(why)) => Decision::not_taken(uuid, &why),
+                    (decision, _) => decision,
+                };
+                actions.extend(self.join_decided(&player, uuid, decision, until, now));
             } else if let Some(index) = (self.joining.checks.cards.iter())
                 .position(|(pending, _)| now >= pending.until || !pending.missing())
             {
@@ -207,14 +210,19 @@ impl Core {
     // None while the level is missing, and no text when no level is needed.
     fn level_outcome(&self, level: &Wanted<FoundLevel>) -> Option<Result<Option<String>, String>> {
         let min = self.settings.min_level();
+        // An admin can remove the minimum while the answer is on its way.
+        if min == 0 {
+            return Some(Ok(None));
+        }
         Some(match level {
             Wanted::NotLookedUp => Ok(None),
             Wanted::ToAsk | Wanted::Asked => return None,
             Wanted::Found(Err(_)) => Err("Hybridge couldn't check the SkyBlock level".into()),
-            Wanted::Found(Ok(Progress { level, .. })) if *level < u64::from(min) => Err(format!(
-                "their SkyBlock level is {level}, below the minimum of {min}"
-            )),
-            Wanted::Found(Ok(Progress { level, .. })) => {
+            Wanted::Found(Ok(None)) => Err("they have no SkyBlock profile".into()),
+            Wanted::Found(Ok(Some(Progress { level, .. }))) if *level < u64::from(min) => Err(
+                format!("their SkyBlock level is {level}, below the minimum of {min}"),
+            ),
+            Wanted::Found(Ok(Some(Progress { level, .. }))) => {
                 Ok(Some(format!("SkyBlock level {level} of at least {min}")))
             }
         })
@@ -224,14 +232,14 @@ impl Core {
         &self,
         coleweight: &Wanted<FoundColeweight>,
     ) -> Option<Result<Option<String>, String>> {
+        // An admin can remove the minimum while the answer is on its way.
+        let Some(max) = self.settings.max_coleweight_place() else {
+            return Some(Ok(None));
+        };
         let read = match coleweight {
             Wanted::NotLookedUp => return Some(Ok(None)),
             Wanted::ToAsk | Wanted::Asked => return None,
             Wanted::Found(read) => read,
-        };
-        // An admin can remove the minimum while the answer is on its way.
-        let Some(max) = self.settings.max_coleweight_place() else {
-            return Some(Ok(None));
         };
         Some(match read {
             Err(_) => Err("Hybridge couldn't check the coleweight".into()),
@@ -258,12 +266,15 @@ impl Core {
         profile: &Result<Option<Profile>, String>,
         now: Instant,
     ) -> Vec<Action> {
+        let found = match profile {
+            Ok(profile) => Ok(profile.as_ref().map(Progress::of)),
+            Err(text) => Err(text.clone()),
+        };
         for check in self.join_checks_of(uuid) {
-            let player = check.player.clone();
-            (check.level).found(|| needed(profile, &player).map(Progress::of));
+            check.level.found(|| found.clone());
         }
         let mut actions = self.join_checks_tick(now);
-        actions.extend(self.late_join_level(uuid, profile));
+        actions.extend(self.late_join_level(uuid, &found));
         actions
     }
 

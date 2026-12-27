@@ -10,9 +10,9 @@ use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
 use super::in_game::GameLine;
 use super::join_cards::JoinCheck;
-use super::join_checks::{JoinChecks, waits_until};
+use super::join_checks::{JoinChecks, Wanted, waits_until};
 use super::runner::{EntryCommand, Outcome};
-use super::{Action, AlertKind, Chat, Core, PlayerUuid};
+use super::{Action, AlertKind, Chat, Core, PlayerUuid, PostTag};
 
 // The placeholder in the welcome template for the name of the player who joined.
 pub const PLAYER: &str = "{player}";
@@ -47,6 +47,8 @@ pub struct Joining {
 pub(super) enum JoinFinding {
     // A join request at this time, which a banned player makes without an Accept button.
     Request(Instant),
+    // The card of a request at this time, whose player Mojang could not name.
+    Card(PostTag, Instant),
 }
 
 impl Core {
@@ -89,10 +91,29 @@ impl Core {
         joined: SystemTime,
         now: Instant,
     ) -> Vec<Action> {
-        let mut actions = self.offer_joined(uuid, now);
-        actions.extend(self.join_request_joined(uuid));
+        let mut actions = self.end_offer_and_request(uuid, now);
         actions.extend(self.joined_on(uuid, joined));
         actions.extend(self.auto_ranks_joined(uuid, now));
+        actions
+    }
+
+    fn end_offer_and_request(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+        let mut actions = self.offer_joined(uuid, now);
+        actions.extend(self.join_request_joined(uuid));
+        actions
+    }
+
+    // The member list shows these players in the guild, also one whose join the bridge missed.
+    pub(super) fn joined_in_list(&mut self, uuids: &[PlayerUuid], now: Instant) -> Vec<Action> {
+        let held_offer = uuids.iter().any(|uuid| self.holds_offer(*uuid));
+        let mut actions = Vec::new();
+        for uuid in uuids {
+            actions.extend(self.end_offer_and_request(*uuid, now));
+        }
+        // The last read may have counted the offer against a slot that is free.
+        if held_offer {
+            self.check_slots(now);
+        }
         actions
     }
 
@@ -125,23 +146,45 @@ impl Core {
                     ban,
                     note: String::new(),
                 };
-                return self.join_request_unnamed(&unknown.name, check, &text, now);
+                return self.join_request_unnamed(&unknown.name, check, &text, requested, now);
             }
         };
         // Mojang can name the player after an officer let them in.
-        let joined = self.member_facts(uuid).joined;
-        if joined.is_some_and(|joined| joined >= self.wall_time(requested)) {
+        if self.joined_since(uuid, requested) {
             return vec![];
         }
-        if let Some(ban) = self.bans.of(uuid) {
-            let check = JoinCheck {
-                uuid: Some(uuid),
-                ban: Ok(Some(ban.reason.clone())),
-                note: String::new(),
-            };
-            return self.join_request(name.plain(), check, until, now);
+        let decision = self.join_decision(uuid);
+        self.join_decided(name.plain(), uuid, decision, until, now)
+    }
+
+    // Mojang could not name the player, and the text says why. The card waits for the UUID.
+    fn join_request_unnamed(
+        &mut self,
+        player: &str,
+        check: JoinCheck,
+        text: &str,
+        requested: Instant,
+        now: Instant,
+    ) -> Vec<Action> {
+        fn unknown<T>(looked_up: bool, text: &str) -> Wanted<Result<T, String>> {
+            match looked_up {
+                true => Wanted::Found(Err(text.into())),
+                false => Wanted::NotLookedUp,
+            }
         }
-        self.join_unbanned(name.plain(), uuid, until, now)
+        let level = unknown(self.settings.lookups(), text);
+        let coleweight = unknown(self.settings.coleweight(), text);
+        let actions = self.post_join_card(player, check, level, coleweight, now);
+        if let Some(Action::Post { tag, .. }) = actions.last() {
+            let card = JoinFinding::Card(*tag, requested);
+            self.joining.finding.push(player, card);
+        }
+        actions
+    }
+
+    pub(super) fn joined_since(&self, uuid: PlayerUuid, requested: Instant) -> bool {
+        let joined = self.member_facts(uuid).joined;
+        joined.is_some_and(|joined| joined >= self.wall_time(requested))
     }
 
     fn join_checked(
@@ -237,18 +280,19 @@ impl Core {
         actions
     }
 
-    // The ban check came first, so the player is not banned.
-    fn join_unbanned(
-        &mut self,
-        player: &str,
-        uuid: PlayerUuid,
-        until: Instant,
-        now: Instant,
-    ) -> Vec<Action> {
+    // A request and the end of its lookups both ask this, because each answer can change
+    // while the lookups run.
+    pub(super) fn join_decision(&self, uuid: PlayerUuid) -> Decision {
+        if let Some(ban) = self.bans.of(uuid) {
+            return Decision::Officers(JoinCheck {
+                uuid: Some(uuid),
+                ban: Ok(Some(ban.reason.clone())),
+                note: String::new(),
+            });
+        }
         // The waitlist already let the offer holder in, so auto-accept need not be on.
         if self.holds_offer(uuid) {
-            let reason = "Holds an offer from the waitlist.".into();
-            return self.accept_on_own(player, uuid, reason, now);
+            return Decision::Accept("Holds an offer from the waitlist.".into());
         }
         let waitlist_first = !self.queued_members().is_empty() || self.offers_hold_slots();
         // Nobody skips the line by accident, so the officers see where the player stands.
@@ -256,7 +300,7 @@ impl Core {
             || !self.settings.auto_accept()
             || !self.can_run(Feature::AutoAccept)
         {
-            return self.join_request(player, JoinCheck::unbanned(uuid, ""), until, now);
+            return Decision::Officers(JoinCheck::unbanned(uuid, ""));
         }
         let settings = &self.settings;
         let why = if self.link_of_uuid(uuid).is_none() {
@@ -266,12 +310,27 @@ impl Core {
         } else if settings.max_coleweight_place().is_some() && !settings.coleweight() {
             "there's a minimum coleweight place, but coleweight is off"
         } else {
-            return self.auto_accept_checks(player, uuid, until, now);
+            return Decision::Minimums;
         };
-        self.not_taken(player, uuid, why, until, now)
+        Decision::not_taken(uuid, why)
     }
 
-    pub(super) fn accept_on_own(
+    pub(super) fn join_decided(
+        &mut self,
+        player: &str,
+        uuid: PlayerUuid,
+        decision: Decision,
+        until: Instant,
+        now: Instant,
+    ) -> Vec<Action> {
+        match decision {
+            Decision::Minimums => self.auto_accept_checks(player, uuid, until, now),
+            Decision::Accept(reason) => self.accept_on_own(player, uuid, reason, now),
+            Decision::Officers(check) => self.join_request(player, check, until, now),
+        }
+    }
+
+    fn accept_on_own(
         &mut self,
         player: &str,
         uuid: PlayerUuid,
@@ -288,17 +347,21 @@ impl Core {
         };
         self.run_or_fail(line, accept, now)
     }
+}
 
-    pub(super) fn not_taken(
-        &mut self,
-        player: &str,
-        uuid: PlayerUuid,
-        why: &str,
-        until: Instant,
-        now: Instant,
-    ) -> Vec<Action> {
+// What happens to a join request.
+pub(super) enum Decision {
+    // Auto-accept takes the player who meets the minimums.
+    Minimums,
+    // With the reason for the audit entry.
+    Accept(String),
+    Officers(JoinCheck),
+}
+
+impl Decision {
+    pub(super) fn not_taken(uuid: PlayerUuid, why: &str) -> Self {
         let note = format!("Auto-accept didn't take this player, because {why}.");
-        self.join_request(player, JoinCheck::unbanned(uuid, note), until, now)
+        Self::Officers(JoinCheck::unbanned(uuid, note))
     }
 }
 
