@@ -243,6 +243,7 @@ mod stop_alerts;
 mod suggestions;
 mod sync_reasons;
 mod sync_runs;
+mod throttled_reads;
 mod to_discord;
 mod to_game;
 mod too_fast;

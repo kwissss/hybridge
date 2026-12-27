@@ -337,6 +337,10 @@ impl FetchQueue {
         Some(fetched)
     }
 
+    pub fn already_asked(&self, fetch: &Fetch) -> bool {
+        self.asked.contains(fetch)
+    }
+
     // Soopy refused a request, and the wait that it named has not ended.
     pub fn soopy_throttled(&self, now: Instant) -> bool {
         self.soopy_paused_until.is_some_and(|until| now < until)
