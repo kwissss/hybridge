@@ -169,12 +169,12 @@ fn core_with_member_list() -> (Core, Instant) {
     (core, now)
 }
 
-fn officer(control: &str, values: &[&str], token: &str) -> Event {
+pub(super) fn officer(control: &str, values: &[&str], token: &str) -> Event {
     let control = format!("cfg:{PANEL}:{control}");
     member_press(&control, values, &[OFFICER_ROLE], false, token)
 }
 
-fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
+pub(super) fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(
         member_press("open:bans", &[], &[OFFICER_ROLE], false, "t1"),
         now,

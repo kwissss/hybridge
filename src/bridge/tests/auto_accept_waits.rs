@@ -295,3 +295,134 @@ fn the_officers_read_that_the_player_has_no_skyblock_profile() {
     let expected = known(request_post("Steve", &facts, note, true), STEVE);
     assert_eq!(cards(core.handle(nothing, now)), [expected]);
 }
+
+#[test]
+fn a_minimum_added_while_the_other_answer_is_on_its_way_counts() {
+    let level = |at: u64| fetched(profiles(STEVE), &profile(STEVE, at * 100));
+    let place = |at: u32| fetched(coleweight(STEVE), &at_place(at));
+    let start = |settings: fn(Settings) -> Settings| {
+        let (start, kept) = open_waitlist();
+        let start = settings(start.with_coleweight(true).with_auto_accept(true));
+        let (mut core, now) = settled_core_with((start, kept));
+        core.handle(line(REQUEST), now);
+        (core, now)
+    };
+    let with_place = |settings: Settings| settings.with_max_coleweight_place(Some(5_000));
+    let with_level = |settings: Settings| settings.with_min_level(200);
+    let level_added = ("text:joining.min_level", "200");
+    let place_added = ("text:joining.max_coleweight_place", "5000");
+    let cases = [
+        (
+            "control: no level added",
+            start(with_place),
+            None,
+            place(100),
+            level(100),
+            true,
+        ),
+        (
+            "too low a level",
+            start(with_place),
+            Some(level_added),
+            place(100),
+            level(100),
+            false,
+        ),
+        (
+            "the level is enough",
+            start(with_place),
+            Some(level_added),
+            place(100),
+            level(200),
+            true,
+        ),
+        (
+            "control: no place added",
+            start(with_level),
+            None,
+            level(200),
+            place(5_001),
+            true,
+        ),
+        (
+            "too low a place",
+            start(with_level),
+            Some(place_added),
+            level(200),
+            place(5_001),
+            false,
+        ),
+        (
+            "the place is enough",
+            start(with_level),
+            Some(place_added),
+            level(200),
+            place(100),
+            true,
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (label, (mut core, now), added, asked_first, asked_later, taken) in cases {
+        if let Some((control, value)) = added {
+            set(&mut core, control, &[value], now);
+        }
+        let mut actions = core.handle(asked_first, now);
+        actions.extend(core.handle(asked_later, now));
+        let sent = sends_over_time(&mut core, actions, now);
+        if accepts(&sent) != taken {
+            wrong.push(label);
+        }
+    }
+    assert_eq!(wrong, [""; 0]);
+}
+
+#[test]
+fn the_officers_decide_when_the_answer_for_an_added_minimum_is_late() {
+    let place = "⛏️ 727.59 coleweight (Banana), place 100.";
+    let level_waits = "📈 Still looking up the SkyBlock level.";
+    let place_waits = "⛏️ Still looking up the coleweight.";
+    let cases = [
+        (
+            (0, Some(5_000)),
+            ("text:joining.min_level", "200"),
+            profiles(STEVE),
+            place_100(STEVE),
+            "the SkyBlock level",
+            vec![NOT_BANNED, level_waits, place, NOBODY_WAITS],
+        ),
+        (
+            (200, None),
+            ("text:joining.max_coleweight_place", "5000"),
+            coleweight(STEVE),
+            level_200(),
+            "the coleweight",
+            vec![NOT_BANNED, LEVEL_200, NO_STATS, place_waits, NOBODY_WAITS],
+        ),
+    ];
+    for ((level, place), (control, value), asks, answer, late, facts) in cases {
+        let (settings, kept) = open_waitlist();
+        let settings = settings
+            .with_coleweight(true)
+            .with_auto_accept(true)
+            .with_min_level(level)
+            .with_max_coleweight_place(place);
+        let (mut core, now) = settled_core_with((settings, kept));
+        core.handle(line(REQUEST), now);
+        let open = member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1");
+        core.handle(open, now);
+        let at = |millis| now + Duration::from_millis(millis);
+        let added = core.handle(panel_press(control, &[value], "b7"), at(2_000));
+        assert!(added.contains(&Action::Fetch(asks)), "{late}: {added:?}");
+        assert_eq!(cards(core.handle(answer, at(2_000))), [], "{late}");
+        assert_eq!(cards(core.handle(Event::Tick, at(2_999))), [], "{late}");
+        let note =
+            format!("Auto-accept didn't take this player, because {late} didn't come in time.");
+        let facts = [vec!["🔗 Linked to <@8>."], facts].concat();
+        let expected = known(request_post("Steve", &facts, &note, true), STEVE);
+        assert_eq!(
+            cards(core.handle(Event::Tick, at(3_000))),
+            [expected],
+            "{late}"
+        );
+    }
+}

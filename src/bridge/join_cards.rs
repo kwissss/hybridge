@@ -172,14 +172,14 @@ struct Posted {
     player: String,
     uuid: Option<PlayerUuid>,
     facts: Facts,
-    // A ban at the time of the request rules the Accept button out.
+    // A ban rules the Accept button out, also once the ban ends.
     accept: bool,
     // The end of the request, and then of the Invite button.
     until: Instant,
     // The request expired, and the card has the Invite button.
     expired: bool,
-    // The card gets the Invite button once the request expires. A ban at the time of the request
-    // or a newer request from the player rules it out.
+    // The card gets the Invite button once the request expires. A ban that the card shows or a
+    // newer request from the player rules it out.
     invitable: bool,
     // The presses of the Invite button, by interaction ID, whose sent invite ends the button.
     invites: Vec<NonZeroU64>,
@@ -245,7 +245,8 @@ impl Core {
         }
     }
 
-    // Only the UUID is new on the card. The rest stays as it was at the request.
+    // The card gets the UUID, and with a ban also the ban and the current link. The rest stays as it
+    // was at the request.
     pub(super) fn join_card_found(
         &mut self,
         tag: PostTag,
@@ -273,16 +274,35 @@ impl Core {
         }
         // announce gives the name to the guild notification of a join before it gives it to the card,
         // so a join that waited for the same name is on record here.
+        // A lookup of the UUID can come first, and then the join ends the card by its UUID.
         if self.joined_since(uuid, requested) || self.membership(uuid) == Membership::In {
             actions.extend(self.end_join_requests(Shown::Joined, |_, card| card.post.has_tag(tag)));
         }
+        actions.extend(self.ban_on_join_cards(uuid));
         actions
+    }
+
+    // An expired card is left to expire_join_requests, which takes its Invite button.
+    pub(super) fn ban_on_join_cards(&mut self, uuid: PlayerUuid) -> Vec<Action> {
+        let Some(ban) = self.bans.of(uuid) else {
+            return vec![];
+        };
+        let first = self.link_and_ban(Some(uuid), &Ok(Some(ban.reason.clone())));
+        self.edit_join_cards(|_, card| {
+            let changes = card.uuid == Some(uuid) && !card.expired && card.facts.first != first;
+            if changes {
+                card.facts.first.clone_from(&first);
+                card.accept = false;
+                card.invitable = false;
+            }
+            changes
+        })
     }
 
     pub(super) fn post_join_card(
         &mut self,
         player: &str,
-        check: JoinCheck,
+        mut check: JoinCheck,
         level: Wanted<FoundLevel>,
         coleweight: Wanted<FoundColeweight>,
         now: Instant,
@@ -291,6 +311,10 @@ impl Core {
             return vec![];
         };
         let uuid = check.uuid;
+        // An officer can ban the player while the card waits for its lookups.
+        if let Some(ban) = uuid.and_then(|uuid| self.bans.of(uuid)) {
+            check.ban = Ok(Some(ban.reason.clone()));
+        }
         let accept = !matches!(check.ban, Ok(Some(_)));
         let mut rest: Vec<String> = uuid
             .and_then(|uuid| self.history(uuid))
