@@ -27,7 +27,7 @@ discord:
   existingSecret: ""
 
 # -- Settings as environment variables, such as `HYBRIDGE__DISCORD__GUILD_CHANNEL: "123"`.
-# Everything except the token can also be set with `/config` on Discord; a variable here locks its setting there.
+# Most settings can also be set with `/config` on Discord; a variable here locks its setting there.
 env: {}
 # -- Additional environment variables, including Secret key references such as `HYBRIDGE__HYPIXEL__API_KEY`.
 extraEnv: []

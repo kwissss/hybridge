@@ -1,14 +1,16 @@
 # Configuration
 
-Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Admins, and members with Manage Server, set everything else with `/config` on Discord.
+Hybridge needs only `HYBRIDGE__DISCORD__TOKEN` to start. Admins, and members with Manage Server, set most other settings with `/config` on Discord. The table marks the ones that only a variable sets.
 
 An environment variable can set each setting too. It then locks that setting in `/config`. To read a value from a file, add `_FILE` to the name of the variable, for example `HYBRIDGE__DISCORD__TOKEN_FILE`. If a variable is wrong, Hybridge logs all the errors and does not start.
 
 ## Settings
 
+Where a row lists several values, the first one is the default.
+
 | Setting                         | Variable                                   | Default                                                                                  |
 | ------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `discord.token`                 | `HYBRIDGE__DISCORD__TOKEN`                 | required                                                                                 |
+| `discord.token`                 | `HYBRIDGE__DISCORD__TOKEN`                 | required, only with the variable                                                         |
 | `discord.server`                | `HYBRIDGE__DISCORD__SERVER`                | none, the server where `/config` first opens                                             |
 | `discord.guild_channel`         | `HYBRIDGE__DISCORD__GUILD_CHANNEL`         | none                                                                                     |
 | `discord.officer_channel`       | `HYBRIDGE__DISCORD__OFFICER_CHANNEL`       | none                                                                                     |
@@ -59,7 +61,7 @@ An environment variable can set each setting too. It then locks that setting in 
 | `hypixel_news.fishing_festival` | `HYBRIDGE__HYPIXEL_NEWS__FISHING_FESTIVAL` | `false`                                                                                  |
 | `hypixel_news.spooky_festival`  | `HYBRIDGE__HYPIXEL_NEWS__SPOOKY_FESTIVAL`  | `false`                                                                                  |
 | `hypixel_news.season_of_jerry`  | `HYBRIDGE__HYPIXEL_NEWS__SEASON_OF_JERRY`  | `false`                                                                                  |
-| `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none                                                                                     |
+| `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none, only with the variable                                                             |
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, one of `! ? . - + $ % & = * _ ~ >`                                                  |
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                   |
 | `commands.fun`                  | `HYBRIDGE__COMMANDS__FUN`                  | `true`                                                                                   |
@@ -69,8 +71,8 @@ An environment variable can set each setting too. It then locks that setting in 
 | `soopy.enabled`                 | `HYBRIDGE__SOOPY__ENABLED`                 | `false`                                                                                  |
 | `soopy.prefix`                  | `HYBRIDGE__SOOPY__PREFIX`                  | `-`, one of `! ? . - + $ % & = * _ ~ >`, not the same as `commands.prefix`               |
 | `lowest_bins.url`               | `HYBRIDGE__LOWEST_BINS__URL`               | `https://lb.tricked.dev/lowestbins?type=auction&price=available`, only with the variable |
-| `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`                                                                                   |
-| `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`                                                                                   |
+| `metrics.enabled`               | `HYBRIDGE__METRICS__ENABLED`               | `true`, only with the variable                                                           |
+| `metrics.port`                  | `HYBRIDGE__METRICS__PORT`                  | `9090`, only with the variable                                                           |
 | `backups.keep`                  | `HYBRIDGE__BACKUPS__KEEP`                  | `7` daily backups, or `0` for none, only with the variable                               |
 | `debug.raw_commands`            | `HYBRIDGE__DEBUG__RAW_COMMANDS`            | `false`, only with the variable                                                          |
 | `debug.test_webhook`            | `HYBRIDGE__DEBUG__TEST_WEBHOOK`            | none, only with the variable                                                             |

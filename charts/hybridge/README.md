@@ -50,7 +50,7 @@ Kubernetes: `>=1.25.0-0`
 | affinity | object | `{}` | Scheduling affinity. |
 | controller.type | string | `"deployment"` | Workload kind, `deployment` or `statefulset`. Read the chart README before you switch an existing install. |
 | discord.existingSecret | required | `""` | Existing Secret with the key `HYBRIDGE__DISCORD__TOKEN`. |
-| env | object | `{}` | Settings as environment variables, such as `HYBRIDGE__DISCORD__GUILD_CHANNEL: "123"`. Everything except the token can also be set with `/config` on Discord; a variable here locks its setting there. |
+| env | object | `{}` | Settings as environment variables, such as `HYBRIDGE__DISCORD__GUILD_CHANNEL: "123"`. Most settings can also be set with `/config` on Discord; a variable here locks its setting there. |
 | envFrom | list | `[]` | Additional environment sources, such as Secrets with `HYBRIDGE__*` keys. |
 | extraEnv | list | `[]` | Additional environment variables, including Secret key references such as `HYBRIDGE__HYPIXEL__API_KEY`. |
 | extraVolumeMounts | list | `[]` | Additional container volume mounts. |

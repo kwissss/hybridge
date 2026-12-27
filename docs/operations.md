@@ -14,6 +14,8 @@ A new version updates the database when it starts, and no version undoes an upda
 
 Before an update, Hybridge writes a copy of the database next to it, named after the old schema version, for example `hybridge.db.v3.bak`. If Hybridge cannot write the copy, it does not start and does not change the database. To go back to the older version, [restore](#backups) that copy.
 
+Hybridge never deletes these copies, and each one holds the login of the bridge account. Delete a copy when you no longer need it.
+
 ## Backups
 
 Hybridge backs up the database once a day, at midnight UTC. If the day has no backup yet, it makes one at the start. The backups are in `/config/backups`, with the date in the name, for example `hybridge-2026-12-24.db`.
@@ -143,7 +145,7 @@ On Kubernetes, `monitoring.prometheusRule.enabled` in the Helm chart adds alerts
 
 ## OpenTelemetry
 
-Hybridge can send traces, metrics, and logs to an OpenTelemetry collector. To turn this on, set `OTEL_EXPORTER_OTLP_ENDPOINT` to the HTTP port of the collector, for example `http://otel-collector:4318`. The logs on stdout and `/metrics` stay on.
+Hybridge can send traces, metrics, and logs to an OpenTelemetry collector. To turn this on, set `OTEL_EXPORTER_OTLP_ENDPOINT` to the HTTP port of the collector, for example `http://otel-collector:4318`. This changes neither the logs on stdout nor `/metrics`.
 
 | Variable                                                              | Default                                                       |
 | --------------------------------------------------------------------- | ------------------------------------------------------------- |

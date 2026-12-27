@@ -12,7 +12,7 @@ The bridge account is the Minecraft account that Hybridge logs in with.
 1. In the game, set the language of the account to English, and keep its guild join and leave notifications on.
 2. Start Hybridge, and run `/config` on Discord. The first page shows a checklist until the setup is done.
 3. Press Log in. Only you can see the reply with the Microsoft login link, but the log has the link too.
-4. Open the link, and log in with the bridge account. The link works for 15 minutes. After that, Hybridge posts a new one in the log channel.
+4. Open the link, and log in with the bridge account. The link works for 15 minutes. After that, Hybridge posts a new one in the log channel. Without a log channel, press Log in again.
 5. Invite the account to your guild. Hybridge accepts its first invitation by itself. If the account was in a guild before, an admin must press Accept in the log channel.
 6. Give the account a guild rank, as the next section describes.
 
@@ -22,15 +22,15 @@ To keep Hypixel from muting the account, Hybridge cuts a Discord message to four
 
 Hypixel lets a rank kick, mute, promote, and demote members only up to its own rank. So give the bridge account the highest rank below Guild Master. Then turn on the permissions that you need with `/g permissions` in the game:
 
-| Permission        | Needed for                                             |
-| ----------------- | ------------------------------------------------------ |
-| Officer Chat      | the officer channel                                    |
-| Invite members    | `/invite` and the waitlist offers                      |
-| Kick Members      | `/kick`, the purge, and the kick of a banned player    |
-| Mute Members      | `/mute` and `/unmute`                                  |
-| Change ranks      | `/promote`, `/demote`, `/setrank`, and automatic ranks |
-| Modify Guild MOTD | the MOTD page                                          |
-| Audit Log         | `/log`                                                 |
+| Permission        | Needed for                                                 |
+| ----------------- | ---------------------------------------------------------- |
+| Officer Chat      | the officer channel                                        |
+| Invite members    | `/invite`, `/accept`, auto-accept, and the waitlist offers |
+| Kick Members      | `/kick`, the purge, and the kick of a banned player        |
+| Mute Members      | `/mute` and `/unmute`                                      |
+| Change ranks      | `/promote`, `/demote`, `/setrank`, and automatic ranks     |
+| Modify Guild MOTD | the MOTD page                                              |
+| Audit Log         | `/log`                                                     |
 
 Start with only Officer Chat. When the relay works, add the permissions for the features that you want. Until then, `/config` shows those features as disabled and names the missing permission.
 
@@ -48,7 +48,9 @@ Start with only Officer Chat. When the relay works, add the permissions for the 
 7. If a bridge channel is private, add the bot's role to the channel, and allow View Channel.
 8. If you want role sync, move the bot's role above the roles that it gives.
 
-The bot also runs with fewer permissions. Without Manage Webhooks, it cannot post chat lines as the player, so it posts them as cards and sends an alert. Without Attach Files, cards have no large head. Without Embed Links, a link in a chat line that is posted as the player has no preview. `/config` shows each feature that is disabled because the bot lacks a permission or a channel.
+The bot also runs with fewer permissions. Without Manage Webhooks, it cannot post chat lines as the player, so it posts them as cards and sends an alert. Without Attach Files, cards have no large head. Without Embed Links, a link in a chat line that is posted as the player has no preview.
+
+`/config` shows each feature that is disabled because the bot lacks a permission or a channel.
 
 ## Hypixel API key
 
