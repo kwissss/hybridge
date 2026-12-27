@@ -294,6 +294,27 @@ fn the_leaderboard_is_kept_for_ten_minutes() {
     assert!(asks(&mut core, 60 + 600).0);
 }
 
+// The read of another player gets the throttle while Alex's place is on its way.
+#[test]
+fn nextrank_reads_no_leaderboard_until_a_throttle_ends() {
+    let (mut core, now) = with_guild_data(elite_at(5));
+    let wait = Duration::from_secs(30);
+    core.handle(asked("Alex"), now);
+    let other = core.handle(soopy::steve_types("!cw"), now);
+    assert_eq!(asked_service(&other), [coleweight(STEVE)]);
+    core.handle(coleweight::throttled(STEVE, Some(wait)), now);
+    let without_amount = "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5)";
+    let answered = core.handle(alex(&one_profile()), now);
+    assert_eq!(asked_service(&answered), []);
+    assert_eq!(card_text(&answer_card(answered)), without_amount);
+    let during = core.handle(asked("Alex"), now + wait - Duration::from_secs(1));
+    assert_eq!(asked_service(&during), []);
+    assert_eq!(card_text(&answer_card(during)), without_amount);
+    // The cooldown of the command ends 3 seconds after the last use.
+    let after = core.handle(asked("Alex"), now + wait + Duration::from_secs(2));
+    assert_eq!(asked_service(&after), [Fetch::ColeweightLeaderboard]);
+}
+
 #[test]
 fn a_rank_without_a_place_reads_no_coleweight() {
     let rules = vec![member_start(), rule("Elite", None, Some(300), None)];

@@ -1,11 +1,11 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 use super::PlayerUuid;
 use super::commands::level::skyblock_level;
-use super::fetch_queue::{ApiResponse, Fetch, Fetched, unavailable};
+use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::guild_api::guild_of;
 use super::guild_data::GuildRead;
 
@@ -57,29 +57,6 @@ impl Question {
             Question::Profile(uuid) => Fetch::Profiles(uuid),
             Question::DiscordName(uuid) => Fetch::Player(uuid),
             Question::Guild(uuid) => Fetch::Guild(uuid),
-        }
-    }
-
-    fn of(fetch: &Fetch) -> Option<Self> {
-        match fetch {
-            Fetch::Profiles(uuid) => Some(Question::Profile(*uuid)),
-            Fetch::Player(uuid) => Some(Question::DiscordName(*uuid)),
-            Fetch::Guild(uuid) => Some(Question::Guild(*uuid)),
-            Fetch::KeyCheck
-            | Fetch::UuidOfName(_)
-            | Fetch::UuidsOfNames(_)
-            | Fetch::NameOfUuid(_)
-            | Fetch::HypixelStatus
-            | Fetch::HypixelMaintenance
-            | Fetch::SkyBlockVersion
-            | Fetch::Election
-            | Fetch::Soopy { .. }
-            | Fetch::ItemNames
-            | Fetch::Bazaar
-            | Fetch::LowestBins
-            | Fetch::Coleweight(_)
-            | Fetch::ColeweightLeaderboard
-            | Fetch::ColeweightCosts => None,
         }
     }
 
@@ -173,8 +150,8 @@ impl<T> Asking<T> {
 pub struct Lookups {
     pub key: KeyState,
     cache: HashMap<Fetch, Cached>,
-    // The fetches on their way, whose answers go to whoever asked.
-    waiting: HashSet<Fetch>,
+    // The fetches on their way, each with the question that it answers. A key check answers none.
+    waiting: HashMap<Fetch, Option<Question>>,
 }
 
 struct Cached {
@@ -197,23 +174,21 @@ impl Lookups {
         {
             return vec![Outcome::Answer(question.answer(&cached.body, cached.at))];
         }
-        self.waiting.insert(fetch.clone());
+        self.waiting.insert(fetch.clone(), Some(question));
         vec![Outcome::Fetch(fetch)]
     }
 
     // A check while one waits for its answer changes nothing.
     pub fn check_key(&mut self) -> Vec<Outcome> {
-        if !self.waiting.insert(Fetch::KeyCheck) {
+        if self.waiting.insert(Fetch::KeyCheck, None).is_some() {
             return vec![];
         }
         vec![Outcome::Fetch(Fetch::KeyCheck)]
     }
 
-    // Nobody waits for a key check, so it answers no question.
     pub fn fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Outcome> {
         let Fetched { fetch, result } = fetched;
-        let asked = self.waiting.remove(&fetch);
-        let question = Question::of(&fetch).filter(|_| asked);
+        let question = self.waiting.remove(&fetch).flatten();
         let failed: Vec<Outcome> = (question.into_iter())
             .map(|question| Outcome::Answer(question.failed(unavailable(&fetch))))
             .collect();
@@ -225,7 +200,9 @@ impl Lookups {
             200 => {
                 self.key = KeyState::Working;
                 self.cache.retain(|_, cached| now < cached.expires);
-                self.keep(&fetch, &response, now);
+                if let Some(question) = question {
+                    self.keep(question, &response.body, now);
+                }
                 (question.into_iter())
                     .map(|question| Outcome::Answer(question.answer(&response.body, now)))
                     .collect()
@@ -248,39 +225,23 @@ impl Lookups {
     }
 
     // A body that cannot answer a lookup is not cached, so the next lookup asks again.
-    fn keep(&mut self, fetch: &Fetch, response: &ApiResponse, now: Instant) {
-        let (ttl, usable) = match fetch {
-            Fetch::Profiles(uuid) => (
+    fn keep(&mut self, question: Question, body: &str, now: Instant) {
+        let (ttl, usable) = match question {
+            Question::Profile(uuid) => (
                 PROFILES_TTL,
-                !matches!(profiles_of(&response.body, *uuid), Profiles::NotAList),
+                !matches!(profiles_of(body, uuid), Profiles::NotAList),
             ),
-            Fetch::Guild(_) => (GUILD_TTL, guild_of(&response.body).is_ok()),
+            Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
             // A member may have just set their Discord name in the game.
-            // The player directory takes Mojang's answers.
-            Fetch::Player(_)
-            | Fetch::KeyCheck
-            | Fetch::UuidOfName(_)
-            | Fetch::UuidsOfNames(_)
-            | Fetch::NameOfUuid(_)
-            | Fetch::HypixelStatus
-            | Fetch::HypixelMaintenance
-            | Fetch::SkyBlockVersion
-            | Fetch::Election
-            | Fetch::Soopy { .. }
-            | Fetch::ItemNames
-            | Fetch::Bazaar
-            | Fetch::LowestBins
-            | Fetch::Coleweight(_)
-            | Fetch::ColeweightLeaderboard
-            | Fetch::ColeweightCosts => (Duration::ZERO, false),
+            Question::DiscordName(_) => (Duration::ZERO, false),
         };
         if usable {
             let cached = Cached {
                 at: now,
                 expires: now + ttl,
-                body: response.body.clone(),
+                body: body.into(),
             };
-            self.cache.insert(fetch.clone(), cached);
+            self.cache.insert(question.fetch(), cached);
         }
     }
 }
