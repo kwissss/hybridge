@@ -39,15 +39,20 @@ fn a_gain_after_a_long_gap_counts_for_the_whole_period() {
     ] {
         for away in [Away::OtherProfile, Away::Hidden] {
             let mut days = back_after(days_away, away);
-            let gained = format!("of the last {period} days is 40 by Alex");
+            let gained = format!("Top coleweight ({period}d), #1 Alex +40");
             for later in 0..period {
                 if later > 0 {
                     days.round(days_away + 1 + later, back);
                 }
                 let line = days.asks(command);
-                assert!(
-                    line.contains(&gained),
-                    "{days_away} {away:?} {later}: {line}"
+                let history = match days_away + 1 + later {
+                    known if known < period => format!(" ({known}d)"),
+                    _ => String::new(),
+                };
+                assert_eq!(
+                    line,
+                    format!("{gained}{history}"),
+                    "{days_away} {away:?} {later}"
                 );
             }
             days.round(days_away + 1 + period, back);

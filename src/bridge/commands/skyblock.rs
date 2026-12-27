@@ -297,7 +297,7 @@ fn level_list(levels: &[(&str, usize)]) -> (String, Vec<(String, String)>) {
         .iter()
         .map(|(name, level)| (name.to_string(), level.to_string()))
         .collect();
-    (and_list(&listed), fields)
+    (listed.join(", "), fields)
 }
 
 pub(super) fn profile_card(profile: &MemberProfile, mut facts: Vec<(String, String)>) -> Card {
@@ -431,7 +431,7 @@ pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
     let average = average_level(&levels);
     let (listed, mut fields) = level_list(&levels);
     let line = format!(
-        "Skill average for {} ({}) is {}, with {listed}.",
+        "{} ({}) skill average {}, {listed}",
         bold(&profile.player),
         profile.profile,
         bold(format!("{average:.1}")),
@@ -465,7 +465,7 @@ pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer 
     fields.push(("Class Average".into(), format!("{average:.1}")));
     fields.extend(class_fields);
     let line = format!(
-        "Catacombs level for {} ({}) is {}, with {found}class average {average:.1}, {listed}.",
+        "{} ({}) Catacombs {}, {found}class average {average:.1}, {listed}",
         bold(&profile.player),
         profile.profile,
         bold(catacombs),
@@ -483,10 +483,10 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
             fields.push((name.to_string(), format!("{level} ({} XP)", thousands(xp))));
         }
         let line = format!(
-            "Slayer levels for {} ({}) are {}.",
+            "{} ({}) slayers, {}",
             bold(&profile.player),
             profile.profile,
-            and_list(&listed),
+            listed.join(", "),
         );
         return Ok((line, profile_card(profile, fields)));
     };

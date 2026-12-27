@@ -263,12 +263,9 @@ fn after_the_start_only_the_last_day_moves_and_only_to_a_later_one() {
     world.weigh(&[(ALEX, 105.0)]);
     world.go_to(november(19, 12, 0));
     let line = world.in_game("Alex", "!comp");
-    assert_eq!(
-        line,
-        "The first in Winter Rush is Alex with 5. It ends in 11h 59m."
-    );
+    assert_eq!(line, "Winter Rush, #1 Alex +5, ends in 11h 59m");
     world.go_to(november(20, 0, 10));
-    let result = "Winter Rush is over. The winner is Alex with 5.";
+    let result = "Winter Rush is over, #1 Alex +5";
     // Spring Dig starts at the same midnight.
     assert_eq!(world.lines.len(), 2);
     assert!(world.lines.iter().any(|i| i == result), "{:?}", world.lines);

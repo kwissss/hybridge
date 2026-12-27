@@ -78,13 +78,12 @@ fn a_gain_is_the_rise_between_the_daily_reads() {
     days.round(1, weights(&[(ALEX, 112.5), (STEVE, 10.0), (BOB, 50.0)]));
     assert_eq!(
         days.asks("!cw week"),
-        "The top coleweight gain of the last 7 days is 12.5 by Alex in 1 day."
+        "Top coleweight (7d), #1 Alex +12.5 (1d)"
     );
     days.round(2, weights(&[(ALEX, 115.0), (STEVE, 10.0), (BOB, 53.0)]));
     assert_eq!(
         days.asks("!cw week"),
-        "The top coleweight gains of the last 7 days are 15 by Alex in 2 days and 3 by Bob in 1 \
-         day."
+        "Top coleweight (7d), #1 Alex +15 (2d), #2 Bob +3 (1d)"
     );
     let at = days.at + Duration::from_secs(10);
     assert_eq!(
@@ -106,19 +105,17 @@ fn a_member_with_the_whole_period_has_no_mark_and_the_older_days_drop_out() {
         if day == 7 {
             assert_eq!(
                 days.asks("!cw week"),
-                "The top coleweight gains of the last 7 days are 12 by Bob in 6 days and 7 by \
-                 Alex."
+                "Top coleweight (7d), #1 Bob +12 (6d), #2 Alex +7"
             );
         }
     }
     assert_eq!(
         days.asks("!cw week"),
-        "The top coleweight gains of the last 7 days are 14 by Bob and 7 by Alex."
+        "Top coleweight (7d), #1 Bob +14, #2 Alex +7"
     );
     assert_eq!(
         days.asks("!cw month"),
-        "The top coleweight gains of the last 30 days are 16 by Bob in 8 days and 9 by Alex in 9 \
-         days."
+        "Top coleweight (30d), #1 Bob +16 (8d), #2 Alex +9 (9d)"
     );
 }
 
@@ -152,7 +149,7 @@ fn a_gain_counts_the_rise_above_the_highest_weight_of_the_same_profile() {
             });
         }
         let line = days.asks("!cw week");
-        let expected = format!("is {gain} by Alex in {} days.", reads.len() - 1);
+        let expected = format!("#1 Alex +{gain} ({}d)", reads.len() - 1);
         assert!(line.ends_with(&expected), "{reads:?}: {line}");
     }
 }
@@ -165,7 +162,7 @@ fn a_deleted_profile_keeps_its_weight_on_the_board() {
         ALEX => weighs(ALEX, 3.0, "Banana"),
         uuid => weighs(uuid, 50.0, "Apple"),
     });
-    assert!(days.asks("!cw top").contains("Alex at 100"));
+    assert!(days.asks("!cw top").contains("#1 Alex 100"));
 }
 
 #[test]
@@ -223,13 +220,16 @@ fn a_cost_table_that_changed_between_two_rounds_sets_new_starting_values() {
     days.round(1, weights(&[(ALEX, 105.0), (BOB, 50.0)]));
     days.round_with(2, table(), weights(&[(ALEX, 80.0)]));
     // The earlier gains stay, and the board shows only weights of the new table.
-    assert!(days.asks("!cw week").contains("is 5 by Alex"));
     assert_eq!(
-        days.asks("!cw top"),
-        "The coleweight leaderboard starts with Alex at 80."
+        days.asks("!cw week"),
+        "Top coleweight (7d), #1 Alex +5 (2d)"
     );
+    assert_eq!(days.asks("!cw top"), "Top coleweight, #1 Alex 80");
     days.round_with(3, table(), weights(&[(ALEX, 81.0), (BOB, 90.0)]));
-    assert!(days.asks("!cw week").contains("is 6 by Alex"));
+    assert_eq!(
+        days.asks("!cw week"),
+        "Top coleweight (7d), #1 Alex +6 (3d)"
+    );
 }
 
 #[test]
@@ -239,12 +239,21 @@ fn a_round_whose_cost_table_changed_counts_nothing_and_the_next_one_starts_again
     days.round(1, weights(&[(ALEX, 105.0)]));
     let change = [costs(COSTS), costs(&OTHER_COSTS)];
     days.round_with(2, change, weights(&[(ALEX, 200.0)]));
-    assert!(days.asks("!cw week").contains("is 5 by Alex in 1 day."));
+    assert_eq!(
+        days.asks("!cw week"),
+        "Top coleweight (7d), #1 Alex +5 (1d)"
+    );
     // Even when the table is the one of the first rounds again.
     days.round(3, weights(&[(ALEX, 300.0)]));
-    assert!(days.asks("!cw week").contains("is 5 by Alex in 3 days."));
+    assert_eq!(
+        days.asks("!cw week"),
+        "Top coleweight (7d), #1 Alex +5 (3d)"
+    );
     days.round(4, weights(&[(ALEX, 301.0)]));
-    assert!(days.asks("!cw week").contains("is 6 by Alex in 4 days."));
+    assert_eq!(
+        days.asks("!cw week"),
+        "Top coleweight (7d), #1 Alex +6 (4d)"
+    );
 }
 
 #[test]
@@ -255,7 +264,10 @@ fn a_round_without_its_second_cost_table_counts_nothing_and_the_next_one_catches
         days.round_with(1, [costs(COSTS), failed], weights(&[(ALEX, 110.0)]));
         assert_eq!(days.asks("!cw week"), NO_GAINS);
         days.round(2, weights(&[(ALEX, 120.0)]));
-        assert!(days.asks("!cw week").contains("is 20 by Alex in 2 days."));
+        assert_eq!(
+            days.asks("!cw week"),
+            "Top coleweight (7d), #1 Alex +20 (2d)"
+        );
     }
 }
 
@@ -271,10 +283,7 @@ fn a_round_without_its_first_cost_table_reads_nobody_and_tries_again_in_an_hour(
         days.waiting = days.core.handle(Event::Tick, hour);
         days.at = hour;
         days.round(0, weights(&[(ALEX, 100.0)]));
-        assert_eq!(
-            days.asks("!cw top"),
-            "The coleweight leaderboard starts with Alex at 100."
-        );
+        assert_eq!(days.asks("!cw top"), "Top coleweight, #1 Alex 100");
     }
 }
 
@@ -285,7 +294,7 @@ fn a_member_who_returns_gets_new_starting_values_and_keeps_the_earlier_gains() {
     days.round(1, weights(&[(ALEX, 105.0), (BOB, 2.0)]));
     days.core
         .handle(line("[MVP+] Alex left the guild!"), days.at);
-    assert!(days.asks("!cw week").contains("is 1 by Bob in 1 day."));
+    assert_eq!(days.asks("!cw week"), "Top coleweight (7d), #1 Bob +1 (1d)");
     assert!(!days.asks("!cw top").contains("Alex"));
     // Alex is back before the next round.
     days.core
@@ -293,12 +302,15 @@ fn a_member_who_returns_gets_new_starting_values_and_keeps_the_earlier_gains() {
     days.core.handle(mojang("Alex"), days.at);
     let end = days.round(2, weights(&[(ALEX, 200.0), (BOB, 2.0)]));
     assert!(end.read.contains(&ALEX));
-    assert!(
-        days.asks("!cw week")
-            .contains("are 5 by Alex in 2 days and 1 by Bob in 2 days.")
+    assert_eq!(
+        days.asks("!cw week"),
+        "Top coleweight (7d), #1 Alex +5 (2d), #2 Bob +1 (2d)"
     );
     days.round(3, weights(&[(ALEX, 201.5), (BOB, 2.0)]));
-    assert!(days.asks("!cw week").contains("are 6.5 by Alex in 3 days"));
+    assert_eq!(
+        days.asks("!cw week"),
+        "Top coleweight (7d), #1 Alex +6.5 (3d), #2 Bob +1 (3d)"
+    );
 }
 
 // The saves of these actions reach the database, and the bridge starts again with it.
@@ -333,8 +345,14 @@ fn a_restart_keeps_the_history_and_reads_nobody_again_that_day() {
     actions.extend(days.round(1, weights(&[(ALEX, 105.0)])).actions);
     let mut days = after_a_restart(days, &folder, actions);
     assert_eq!(asked(&days.waiting), []);
-    assert!(days.asks("!cw week").contains("is 5 by Alex in 1 day."));
-    assert!(days.asks("!cw top").contains("Alex at 105 and Bob at 50."));
+    assert_eq!(
+        days.asks("!cw week"),
+        "Top coleweight (7d), #1 Alex +5 (1d)"
+    );
+    assert_eq!(
+        days.asks("!cw top"),
+        "Top coleweight, #1 Alex 105, #2 Bob 50"
+    );
     // The second round started a day after the start of the first bridge, 2 seconds after its
     // clock, and this one started some seconds later.
     let due = days.core.handle(Event::Tick, days.start + DAY);
@@ -342,10 +360,7 @@ fn a_restart_keeps_the_history_and_reads_nobody_again_that_day() {
     days.at = days.start + DAY;
     let end = days.round(0, weights(&[(ALEX, 107.0), (BOB, 53.0)]));
     let line = days.asks("!cw week");
-    assert!(
-        line.contains("are 7 by Alex in 2 days and 3 by Bob in 2 days."),
-        "{line}"
-    );
+    assert_eq!(line, "Top coleweight (7d), #1 Alex +7 (2d), #2 Bob +3 (2d)");
     let days = after_a_restart(days, &folder, end.actions);
     assert_eq!(asked(&days.waiting), []);
 }

@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 use super::list::NOT_READ;
-use super::skyblock::and_list;
 use super::{
     Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, Switch,
     failure_card,
@@ -97,15 +96,10 @@ impl Core {
         Ok(board)
     }
 
-    // A member with less history than the others says so.
-    fn short_history(&self, uuid: PlayerUuid, period: Option<u32>) -> String {
-        let gain = period.and_then(|period| self.coleweight_gains.gain(uuid, period));
-        match gain.zip(period) {
-            Some((gain, period)) if gain.days < period => {
-                format!(" in {}", plural(gain.days.into(), "day"))
-            }
-            _ => String::new(),
-        }
+    // The days behind the gain of a member with less history than the others.
+    fn short_days(&self, uuid: PlayerUuid, period: u32) -> Option<u32> {
+        let gain = self.coleweight_gains.gain(uuid, period)?;
+        (gain.days < period).then_some(gain.days)
     }
 
     fn weights_answer(&self) -> CommandAnswer {
@@ -116,13 +110,11 @@ impl Core {
         let first: Vec<String> = (board.iter().take(SHOWN_IN_GAME))
             .map(|row| {
                 let name = self.shown_name(&row.uuid);
-                format!("{} at {}", bold(name.plain()), decimals(row.weight))
+                let (place, weight) = (row.place, decimals(row.weight));
+                format!("#{place} {} {weight}", bold(name.plain()))
             })
             .collect();
-        let line = format!(
-            "The coleweight leaderboard starts with {}.",
-            and_list(&first)
-        );
+        let line = format!("Top coleweight, {}", first.join(", "));
         CommandAnswer::new(line, self.top_card(&board, None))
     }
 
@@ -134,31 +126,23 @@ impl Core {
         let first: Vec<String> = (board.iter().take(SHOWN_IN_GAME))
             .map(|row| {
                 let name = self.shown_name(&row.uuid);
-                let history = self.short_history(row.uuid, Some(period));
-                format!(
-                    "{} by {}{history}",
-                    decimals(row.weight),
-                    bold(name.plain())
-                )
+                let (place, gain) = (row.place, decimals(row.weight));
+                let history = (self.short_days(row.uuid, period))
+                    .map_or(String::new(), |days| format!(" ({days}d)"));
+                format!("#{place} {} +{gain}{history}", bold(name.plain()))
             })
             .collect();
-        let (gains, are) = if first.len() == 1 {
-            ("gain", "is")
-        } else {
-            ("gains", "are")
-        };
-        let line = format!(
-            "The top coleweight {gains} of {} {are} {}.",
-            last_days(period),
-            and_list(&first)
-        );
+        let line = format!("Top coleweight ({period}d), {}", first.join(", "));
         CommandAnswer::new(line, self.top_card(&board, Some(period)))
     }
 
     // Discord counts a list such as "1." itself, so it would hide a shared place.
     fn top_row(&self, row: &Ranked, period: Option<u32>) -> String {
         let (name, amount) = (self.shown_name(&row.uuid), decimals(row.weight));
-        let history = self.short_history(row.uuid, period);
+        let history = (period.and_then(|period| self.short_days(row.uuid, period)))
+            .map_or(String::new(), |days| {
+                format!(" in {}", plural(days.into(), "day"))
+            });
         format!("#{} **{name}** · {amount}{history}", row.place)
     }
 

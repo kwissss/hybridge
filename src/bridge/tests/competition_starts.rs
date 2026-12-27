@@ -215,10 +215,10 @@ fn a_round_at_a_start_adds_no_day_to_the_gain_of_the_last_7_days() {
     assert_eq!(world.plan("Winter Rush", "2023-11-24", "2023-11-24"), None);
     world.go_to(november(23, 12, 0));
     let line = world.in_game("Bob", "!cw week");
-    assert!(line.contains(" is 11 by Alex"), "{line}");
+    assert_eq!(line, "Top coleweight (7d), #1 Alex +11");
     world.go_to(november(24, 0, 4));
     let line = world.in_game("Bob", "!cw week");
-    assert!(line.contains(" is 1 by Alex."), "{line}");
+    assert_eq!(line, "Top coleweight (7d), #1 Alex +1");
 }
 
 // The daily reads come at 22:13, so most of the day before those of the 16th lies in the last 7
@@ -233,5 +233,5 @@ fn a_round_at_a_start_keeps_a_day_that_lies_mostly_in_the_last_7_days() {
     assert_eq!(world.plan("Winter Rush", "2023-11-23", "2023-11-23"), None);
     world.go_to(november(23, 0, 5));
     let line = world.in_game("Bob", "!cw week");
-    assert!(line.contains(" is 11 by Alex."), "{line}");
+    assert_eq!(line, "Top coleweight (7d), #1 Alex +11");
 }

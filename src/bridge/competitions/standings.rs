@@ -150,28 +150,31 @@ impl Core {
         rows.chain(more).collect::<Vec<_>>().join("\n")
     }
 
-    // The first ones as a line names them, such as "Alex with 20.25 and Bob with 5.5".
-    pub(super) fn first_in_game(&self, board: &[Ranked]) -> Vec<String> {
-        with_gain(board)
+    // The first ones as a line names them, such as "#1 Alex +20.25, #2 Bob +5.5". Empty while nobody
+    // has a gain.
+    pub(super) fn first_in_game(&self, board: &[Ranked]) -> String {
+        let first: Vec<String> = with_gain(board)
             .take(FIRST_IN_GAME)
             .map(|row| {
                 let name = self.shown_name(&row.uuid);
-                format!("{} with {}", bold(name.plain()), decimals(row.weight))
+                let (place, gain) = (row.place, decimals(row.weight));
+                format!("#{place} {} +{gain}", bold(name.plain()))
             })
-            .collect()
+            .collect();
+        first.join(", ")
     }
 
     pub(super) fn result_line(&self, competition: &Competition) -> String {
         let name = competition.name_in_game();
         let first = self.first_in_game(&self.standings(competition));
-        let result = match first.len() {
-            0 => no_gain(competition).into(),
-            1 => format!("The winner is {}.", first[0]),
-            count => format!("The first {count} are {}.", and_list(&first)),
+        let (result, stop) = if first.is_empty() {
+            (format!("{name} is over. {}", no_gain(competition)), "")
+        } else {
+            (format!("{name} is over, {first}"), ".")
         };
         match unread_note(competition) {
-            Some(note) => format!("{name} is over. {result} {note}"),
-            None => format!("{name} is over. {result}"),
+            Some(note) => format!("{result}{stop} {note}"),
+            None => result,
         }
     }
 

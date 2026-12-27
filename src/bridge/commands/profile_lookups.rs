@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::skyblock::{Answer, and_list, api_off, experience, profile_card};
+use super::skyblock::{Answer, api_off, experience, profile_card};
 use super::{
     Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER,
     Run,
@@ -132,7 +132,7 @@ pub fn bestiary_answer(profile: &MemberProfile) -> Answer {
         claimed => {
             let fact = format!("{}, counting claimed rewards", thousands(claimed));
             let line = format!(
-                "Bestiary milestone for {} ({name}) is {}, counting claimed rewards.",
+                "{} ({name}) bestiary milestone {}, counting claimed rewards",
                 bold(player),
                 bold(thousands(claimed))
             );
@@ -202,7 +202,7 @@ pub fn kuudra_answer(profile: &MemberProfile) -> Answer {
         .map(|(key, name)| (name.to_string(), thousands(experience(&runs[key]))))
         .to_vec();
     let line = format!(
-        "Kuudra runs for {} ({}) are {}.",
+        "{} ({}) Kuudra runs, {}",
         bold(&profile.player),
         profile.profile,
         listed(&counts)
@@ -214,7 +214,7 @@ fn listed(counts: &[(String, String)]) -> String {
     let items: Vec<String> = (counts.iter())
         .map(|(name, count)| format!("{name} {}", bold(count)))
         .collect();
-    and_list(&items)
+    items.join(", ")
 }
 
 const TROPHY_FISH_KINDS: usize = 18;
@@ -273,12 +273,8 @@ pub fn essence_answer(profile: &MemberProfile) -> Answer {
         .map(|(name, count)| (name, thousands(count)))
         .collect();
     // Pridge shows a line with ": " as a Discord message.
-    let line = format!(
-        "Essence for {} ({name}) is {}.",
-        bold(player),
-        listed(&counts)
-    )
-    .replace(": ", " - ");
+    let line =
+        format!("{} ({name}) essence, {}", bold(player), listed(&counts)).replace(": ", " - ");
     let facts = (counts.into_iter())
         .map(|(name, count)| (OutsideText::from(name).to_string(), count))
         .collect();
@@ -290,35 +286,30 @@ pub fn purse_answer(profile: &MemberProfile) -> Answer {
     let purse = coins(&profile.member["currencies"]["coin_purse"]);
     let personal = coins(&profile.member["profile"]["bank_account"]).filter(|&coins| coins > 0);
     let (player, name) = (&profile.player, &profile.profile);
-    let known: Vec<(u64, &str)> = [
-        (purse, "purse"),
-        (profile.bank, "bank"),
-        (personal, "personal bank"),
-    ]
-    .into_iter()
-    .filter_map(|(coins, place)| coins.map(|coins| (coins, place)))
-    .collect();
-    let Some(&(first, _)) = known.first() else {
+    let known = [purse, profile.bank, personal];
+    let Some(first) = known.iter().position(Option::is_some) else {
         return Err(format!(
             "The Hypixel API shows no coins for {player} ({name}). The Banking API may be \
              off."
         ));
     };
-    let noun = if first == 1 { " coin" } else { " coins" };
-    let places: Vec<String> = (known.iter().enumerate())
-        .map(|(i, &(coins, place))| {
-            let noun = if i == 0 { noun } else { "" };
-            format!("{}{noun} in the {place}", bold(shortened(coins)))
-        })
-        .collect();
-    let mut line = format!("{} ({name}) has {}", bold(player), and_list(&places));
-    if purse.is_none() {
-        line.push_str(", and the purse is unknown");
+    let shown = |index: usize, unknown: &str| match known[index] {
+        Some(coins) if index == first => {
+            let noun = if coins == 1 { "coin" } else { "coins" };
+            format!("{} {noun}", bold(shortened(coins)))
+        }
+        Some(coins) => bold(shortened(coins)),
+        None => unknown.into(),
+    };
+    let mut line = format!(
+        "{} ({name}) purse {}, bank {}",
+        bold(player),
+        shown(0, "unknown"),
+        shown(1, "hidden")
+    );
+    if personal.is_some() {
+        line.push_str(&format!(", personal bank {}", shown(2, "")));
     }
-    if profile.bank.is_none() {
-        line.push_str(", and the bank is hidden");
-    }
-    line.push('.');
     let mut facts = vec![
         ("Purse".into(), purse.map_or("Unknown".into(), thousands)),
         (

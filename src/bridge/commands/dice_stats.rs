@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 use super::fun::fun;
-use super::skyblock::and_list;
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{plural, shortened, thousands};
 use crate::bridge::bold::{bold, without_bold};
@@ -68,26 +67,26 @@ fn dice_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> 
     let first: Vec<String> = (board.iter().take(SHOWN_IN_GAME))
         .map(|placed| {
             let name = core.shown_name(&placed.uuid);
-            format!("{} {}", bold(name.plain()), up_or_down(placed.profit))
+            let (place, profit) = (placed.place, way_and_amount(placed.profit));
+            format!("#{place} {} {profit}", bold(name.plain()))
         })
         .collect();
     let line = format!(
-        "The dice board starts with {}. Everyone together is {}.",
-        and_list(&first),
-        up_or_down(everyone.profit)
+        "Top dice profit, {}, everyone {}",
+        first.join(", "),
+        way_and_amount(everyone.profit)
     );
     let card = core.dice_top_card(&board, &everyone);
     core.answer(invocation.requester, CommandAnswer::new(line, card))
 }
 
-fn up_or_down(profit: i64) -> String {
-    without_bold(&bold_up_or_down(profit))
+fn way_and_amount(profit: i64) -> String {
+    let way = if profit < 0 { "down" } else { "up" };
+    format!("{way} {}", shortened(profit.unsigned_abs()))
 }
 
-fn bold_up_or_down(profit: i64) -> String {
-    let way = if profit < 0 { "down" } else { "up" };
-    let amount = shortened(profit.unsigned_abs());
-    format!("{} coins", bold(format!("{way} {amount}")))
+fn up_or_down(profit: i64) -> String {
+    format!("{} coins", way_and_amount(profit))
 }
 
 fn sixes(count: u64) -> String {
@@ -105,17 +104,21 @@ fn rolls(count: u64) -> String {
     }
 }
 
-fn summary(totals: &Totals) -> String {
-    let dyes = match totals.sevens {
+fn dyes(count: u64) -> String {
+    match count {
         0 => "no dyes".into(),
         1 => "1 dye".into(),
-        dyes => format!("{} dyes", thousands(dyes)),
-    };
+        _ => format!("{} dyes", thousands(count)),
+    }
+}
+
+fn summary(totals: &Totals) -> String {
     format!(
-        "{} after {}, with {} and {dyes}",
-        bold_up_or_down(totals.profit),
+        "{} after {}, with {} and {}",
+        up_or_down(totals.profit),
         rolls(totals.rolls),
-        sixes(totals.sixes)
+        sixes(totals.sixes),
+        dyes(totals.sevens)
     )
 }
 
@@ -177,7 +180,14 @@ impl Core {
             let more = format!("{} for a place", plural(missing, "more roll"));
             (more.clone(), more)
         };
-        let line = format!("{} is {}, {in_line}.", bold(name.plain()), summary(&totals));
+        let line = format!(
+            "{} {} coins, {}, {}, {}, {in_line}",
+            bold(name.plain()),
+            bold(way_and_amount(totals.profit)),
+            rolls(totals.rolls),
+            sixes(totals.sixes),
+            dyes(totals.sevens)
+        );
         let mut facts = vec![
             ("Dice profit".to_string(), up_or_down(totals.profit)),
             ("Place on the dice board".into(), on_card),
@@ -207,7 +217,7 @@ impl Core {
                 format!("{name}, {}", up_or_down(last.profit)),
             ));
         }
-        facts.push(("Everyone together".into(), without_bold(&summary(everyone))));
+        facts.push(("Everyone together".into(), summary(everyone)));
         Card::titled(DICE_TOP.title, &lines.join("\n"), GREEN).with_facts(facts)
     }
 }

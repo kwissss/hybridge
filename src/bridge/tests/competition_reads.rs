@@ -6,7 +6,7 @@ const NOTE: &str = "Hybridge couldn't read 1 member at the end, so their last go
 
 fn result(world: &World) -> Option<&str> {
     let mut lines = world.lines.iter().map(String::as_str);
-    lines.find(|line| line.starts_with("Winter Rush is over."))
+    lines.find(|line| line.starts_with("Winter Rush is over"))
 }
 
 #[test]
@@ -23,7 +23,7 @@ fn a_member_without_a_read_at_the_start_starts_from_the_last_good_one_in_the_day
         world.weigh(&[(BOB, 104.0)]);
         world.go_to(november(17, 0, 5));
         let line = world.in_game("Bob", "!comp");
-        assert!(line.contains("is Bob with 4."), "{line}");
+        assert!(line.contains("#1 Bob +4, ends in"), "{line}");
     }
 }
 
@@ -40,7 +40,7 @@ fn a_member_without_a_read_in_the_day_before_the_start_starts_from_the_first_one
     world.weigh(&[(BOB, 106.0)]);
     world.go_to(november(18, 0, 5));
     let line = world.in_game("Bob", "!comp");
-    assert!(line.contains("is Bob with 2."), "{line}");
+    assert!(line.contains("#1 Bob +2, ends in"), "{line}");
 }
 
 // Alex gains 30 between the daily read of the 15th at 22:13 and midnight, and 1 on the 16th.
@@ -56,7 +56,7 @@ fn a_competition_planned_in_the_first_hour_of_its_first_day_counts_from_the_read
         world.go_to(november(16, 12, 0));
         world.weigh(&[(ALEX, 131.0)]);
         world.go_to(november(17, 0, 5));
-        let winner = "Winter Rush is over. The winner is Alex with 31.";
+        let winner = "Winter Rush is over, #1 Alex +31";
         assert_eq!(result(&world), Some(winner), "{minute}");
     }
 }
@@ -79,7 +79,7 @@ fn a_competition_moved_to_today_counts_like_one_planned_at_that_time() {
         world.go_to(november(16, 12, 0));
         world.weigh(&[(ALEX, 131.0)]);
         world.go_to(november(17, 0, 5));
-        let winner = "Winter Rush is over. The winner is Alex with 31.";
+        let winner = "Winter Rush is over, #1 Alex +31";
         assert_eq!(result(&world), Some(winner), "{minute}");
     }
 }
@@ -92,7 +92,7 @@ fn a_bridge_that_comes_back_in_the_first_hour_counts_from_the_read_before_the_st
     world.down_until(november(16, 0, 50));
     world.go_to(november(16, 12, 0));
     let line = world.in_game("Alex", "!comp");
-    assert!(line.contains("is Alex with 30."), "{line}");
+    assert!(line.contains("#1 Alex +30, ends in"), "{line}");
 }
 
 // Another competition ends at midnight, so every member is read then, as the day before.
@@ -108,7 +108,7 @@ fn a_read_right_after_midnight_starts_also_a_competition_planned_later_that_day(
     world.weigh(&[(ALEX, 152.0)]);
     world.go_to(november(17, 0, 5));
     let line = world.in_game("Alex", "!comp");
-    assert!(line.contains("is Alex with 2."), "{line}");
+    assert!(line.contains("#1 Alex +2, ends in"), "{line}");
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn a_failed_read_at_the_end_is_tried_again_and_the_result_waits_for_it() {
     assert_eq!(world.read, [BOB, BOB]);
     assert_eq!(
         result(&world),
-        Some("Winter Rush is over. The first 2 are Bob with 2 and Alex with 1.")
+        Some("Winter Rush is over, #1 Bob +2, #2 Alex +1")
     );
 }
 
@@ -155,7 +155,7 @@ fn after_an_hour_without_a_good_read_the_last_one_counts_and_the_result_says_so(
         world.go_to(november(19, 0, 59));
         assert_eq!(result(&world), None);
         world.go_to(november(19, 1, 0));
-        let line = "Winter Rush is over. The first 2 are Bob with 3 and Alex with 1. ";
+        let line = "Winter Rush is over, #1 Bob +3, #2 Alex +1. ";
         assert_eq!(result(&world), Some(&*format!("{line}{NOTE}")));
         let card = world.posts.last().unwrap();
         assert_eq!(
@@ -180,8 +180,8 @@ fn a_bridge_that_comes_back_late_uses_the_reads_from_before_the_end() {
     assert_eq!(
         result(&world),
         Some(
-            "Winter Rush is over. The winner is Alex with 1. Hybridge couldn't read 2 members at \
-             the end, so their last good reads count."
+            "Winter Rush is over, #1 Alex +1. Hybridge couldn't read 2 members at the end, so \
+             their last good reads count."
         )
     );
     // The daily read comes after the result.
@@ -197,7 +197,7 @@ fn a_bridge_that_comes_back_within_the_hour_reads_the_members() {
     world.go_to(november(19, 2, 0));
     assert_eq!(
         result(&world),
-        Some("Winter Rush is over. The first 2 are Bob with 51 and Alex with 50.")
+        Some("Winter Rush is over, #1 Bob +51, #2 Alex +50")
     );
 }
 
@@ -214,10 +214,7 @@ fn a_new_cost_table_after_the_end_gives_everyone_a_new_starting_value() {
     world.go_to(november(19, 0, 15));
     world.read.sort();
     assert_eq!(world.read, [STEVE, ALEX, BOB, CARL]);
-    assert_eq!(
-        result(&world),
-        Some("Winter Rush is over. The winner is Alex with 1.")
-    );
+    assert_eq!(result(&world), Some("Winter Rush is over, #1 Alex +1"));
 }
 
 #[test]
@@ -246,7 +243,7 @@ fn the_first_try_after_a_failed_round_at_midnight_is_the_read_at_the_start() {
         world.weigh(&[(ALEX, 131.0)]);
         world.go_to(november(17, 0, 30));
         let line = world.in_game("Alex", "!comp");
-        let expected = format!("is Alex with {gained}.");
+        let expected = format!("#1 Alex +{gained}, ends in");
         assert!(line.contains(&expected), "{minute}: {line}");
     }
 }
@@ -265,15 +262,12 @@ fn a_gain_before_midnight_counts_in_only_one_of_two_competitions_in_a_row() {
     world.go_to(november(16, 0, 4));
     world.weigh(&[(ALEX, 150.0)]);
     world.go_to(november(16, 0, 30));
-    let winner = "Spring Dig is over. The winner is Alex with 50.";
+    let winner = "Spring Dig is over, #1 Alex +50";
     assert!(world.lines.iter().any(|line| line == winner));
     world.in_game("Alex", "!comp join");
     let line = world.in_game("Alex", "!comp");
     assert!(line.starts_with("Nobody who signed up"), "{line}");
     world.weigh(&[(ALEX, 152.0)]);
     world.go_to(november(17, 0, 5));
-    assert_eq!(
-        result(&world),
-        Some("Winter Rush is over. The winner is Alex with 2.")
-    );
+    assert_eq!(result(&world), Some("Winter Rush is over, #1 Alex +2"));
 }

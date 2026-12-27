@@ -3,7 +3,6 @@ use std::time::{Instant, SystemTime};
 use crate::bridge::answer_style::{decimals, duration};
 use crate::bridge::bold::bold;
 use crate::bridge::cards::{GREEN, unix};
-use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::commands::{Invocation, failure_card};
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
@@ -270,14 +269,14 @@ impl Core {
         let board = self.standings(competition);
         let first = self.first_in_game(&board);
         let ends = when(competition, wall);
-        let line = match first.len() {
-            _ if board.is_empty() => {
-                let hint = self.sign_up_hint(competition, wall);
-                format!("Nobody has signed up for {name} yet. {ends} {hint}")
-            }
-            0 => format!("Nobody who signed up for {name} has gained coleweight yet. {ends}"),
-            1 => format!("The first in {name} is {}. {ends}", first[0]),
-            _ => format!("The first in {name} are {}. {ends}", and_list(&first)),
+        let line = if board.is_empty() {
+            let hint = self.sign_up_hint(competition, wall);
+            format!("Nobody has signed up for {name} yet. {ends} {hint}")
+        } else if first.is_empty() {
+            format!("Nobody who signed up for {name} has gained coleweight yet. {ends}")
+        } else {
+            let (does, left) = next_change(competition, wall);
+            format!("{name}, {first}, {does} in {left}")
         };
         let mut buttons = Vec::new();
         let rows = if board.is_empty() {
