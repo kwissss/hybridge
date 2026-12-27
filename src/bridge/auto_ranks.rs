@@ -348,7 +348,8 @@ impl Core {
             return true;
         };
         let since = wall.duration_since(last).unwrap_or_default();
-        since >= DAY + ROUND_WAIT || (since >= DAY && !self.round_starts_within(ROUND_WAIT, wall))
+        since >= DAY + ROUND_WAIT
+            || (since >= DAY && !self.daily_round_due_within(ROUND_WAIT, wall))
     }
 
     // Hypixel's API policy limits a regular check of the guild's members, so the run comes once

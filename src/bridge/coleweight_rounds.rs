@@ -130,7 +130,7 @@ impl Core {
     }
 
     // Whether the daily round is due now or within this time.
-    pub(super) fn round_starts_within(&self, time: Duration, wall: SystemTime) -> bool {
+    pub(super) fn daily_round_due_within(&self, time: Duration, wall: SystemTime) -> bool {
         let rounds = &self.coleweight_rounds;
         self.settings.leaderboards() && !rounds.running() && rounds.daily_due(wall + time)
     }
