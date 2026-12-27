@@ -452,13 +452,13 @@ fn coleweight_needs_no_api_key() {
 }
 
 #[test]
-fn the_commands_page_says_where_the_lookups_go() {
+fn the_commands_page_says_where_coleweight_comes_from() {
     let (mut core, now) = ready_core_with(coleweight_on());
     open(&mut core, now);
     let page = core.handle(panel_press("area:commands", &[], "b1"), now);
     let text = text(panel_of(&page));
     assert!(
-        text.contains("**Coleweight**\nThe command cw, join requests, and rank places. ninjune.dev gets players' UUIDs and lists them on its public leaderboard."),
+        text.contains("**Coleweight**\nThe command cw, join requests, and rank places. The numbers come from ninjune.dev."),
         "{text}"
     );
 }

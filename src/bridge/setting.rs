@@ -114,19 +114,19 @@ settings! {
         "coleweight.enabled", "coleweight", Commands, None,
         on_button(
             "Coleweight",
-            "The command cw, join requests, and rank places. ninjune.dev gets players' UUIDs and lists them on its public leaderboard.",
+            "The command cw, join requests, and rank places. The numbers come from ninjune.dev.",
         );
     ColeweightLeaderboards coleweight_leaderboards with_coleweight_leaderboards: Flag(bool) = false,
         "coleweight.leaderboards", "coleweight leaderboards", Commands, None,
         on_button(
             "Coleweight leaderboards",
-            "cw top, cw week, cw month, and competitions. ninjune.dev gets every member's UUID each day and lists them.",
+            "cw top, cw week, cw month, and competitions.",
         );
     SoopyCommands soopy_commands with_soopy_commands: Flag(bool) = false,
         "soopy.enabled", "Soopy commands", Commands, None,
         on_button(
             "Soopy commands",
-            "More SkyBlock commands, such as nw. Player names go to soopy.dev.",
+            "More SkyBlock commands, such as nw. The answers come from soopy.dev.",
         );
     SoopyPrefix soopy_prefix with_soopy_prefix: Prefix(String) -> &str = "-".into(),
         "soopy.prefix", "Soopy prefix", Commands,
@@ -193,7 +193,7 @@ settings! {
         short_form("Minimum coleweight place", "Coleweight top (100 = top 100), or off", 10),
         on_button(
             "Minimum coleweight place",
-            "only players at this coleweight place or better. ninjune.dev lists each player it checks on its public leaderboard.",
+            "only players at this coleweight place or better.",
         )
         .also_for("the waitlist");
     Welcome welcome with_welcome: Flag(bool) = false,

@@ -10,8 +10,6 @@ use super::purge::buttons;
 use super::setting_entries::audits;
 use super::*;
 
-const NOTE: &str = "-# For a coleweight place, ninjune.dev gets the UUID of each member on the ladder, and lists them on its public leaderboard.";
-
 // The page is open, and Elite has only the start's conditions in the kept rules.
 fn page(rules: Vec<RankRule>) -> (Core, Instant) {
     let (core, now, listed) = opened(with_coleweight((settings(), members(rules))));
@@ -71,13 +69,6 @@ fn an_admin_sets_a_place_from_1_to_5000() {
         // Only the preview reads places.
         assert_eq!(asked(&set), []);
     }
-}
-
-#[test]
-fn the_page_says_what_ninjune_dev_gets_beside_the_conditions() {
-    let (mut core, now) = page(start_and_elite());
-    let page = core.handle(panel_press("area:auto_ranks", &[], "b1"), now);
-    assert!(text(panel_of(&page)).contains(NOTE));
 }
 
 #[test]

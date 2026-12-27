@@ -64,9 +64,9 @@ A pet has its rarity in its name, such as `!ah legendary black cat pet`. When a 
 
 The game shortens the prices, such as `13.3M`, and the cards on Discord show them in full. Prices can be a minute old, and those of the auction house also as old as the service's own table. Neither command needs a Hypixel API key.
 
-The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), an open source service of someone else at lb.tricked.dev, and not a part of Hybridge. Hybridge always asks it for the whole table, so it learns no player and no item. To run the service yourself, set its address with `HYBRIDGE__LOWEST_BINS__URL`.
+The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), an open source service of someone else at lb.tricked.dev, and not a part of Hybridge. Hybridge always asks it for the whole table. To run the service yourself, set its address with `HYBRIDGE__LOWEST_BINS__URL`.
 
-An admin turns off `ah` with the setting `commands.auction_prices`, on the Commands page of `/config`. Nothing goes to the service then.
+An admin turns off `ah` with the setting `commands.auction_prices`, on the Commands page of `/config`.
 
 ## Coleweight
 
@@ -76,18 +76,9 @@ The weight is the one of the profile that the answer names, and the coleweight p
 
 A player whose SkyBlock API is hidden has no coleweight. To show it, the player turns on Skills and Collections in the SkyBlock Menu under Settings, API Settings.
 
-For each lookup, the player's UUID goes to ninjune.dev, and the service puts that player on its public leaderboard. Hybridge sends one:
+`nextrank` shows the coleweight place that the next rank asks for, and the coleweight that is missing for it. A member who lost the coleweight place of their rank also sees how long they keep the rank.
 
-- when somebody uses `coleweight` or `nextrank` about the player
-- when the player asks to join the guild, unless auto-accept takes them without a minimum coleweight place
-- when a member joins the waitlist while the guild has a minimum coleweight place
-- once a day for each guild member on the ladder of automatic ranks, while one of its ranks asks for a coleweight place, and also when an admin saves such ranks, or turns on demotions for a lost place, on the Automatic ranks page
-- right before automatic ranks demote the player for a lost place
-- once a day for each guild member, while the leaderboards are on, and again for up to an hour after a [competition](#competitions) for those who signed up and whose read failed
-
-`nextrank` shows the coleweight place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player. A member who lost the coleweight place of their rank also sees how long they keep the rank.
-
-`nextrank` leaves the missing coleweight out when Hybridge can't read the leaderboard, and for a player below place 5,000, unless ninjune.dev lists exactly one profile for them, because the weight and the place may then belong to different profiles.
+`nextrank` leaves the missing coleweight out when Hybridge can't read the public leaderboard of ninjune.dev, and for a player below place 5,000, unless ninjune.dev lists exactly one profile for them, because the weight and the place may then belong to different profiles.
 
 `cw top` (or `/coleweighttop`) ranks the guild by coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first five, and Discord the first ten with a "Full standings" button for the rest. Only `/coleweight` finds a player whose name is one of these words.
 
@@ -95,9 +86,9 @@ While the leaderboards are on, `coleweight` also shows what a guild member gaine
 
 For this, Hybridge reads every member once a day, and automatic ranks use the same reads. A gain is the rise above the highest weight of the same profile, so the first read counts nothing. Neither does a time outside the guild, nor the time around a change of what the service counts. The gains of each day stay for 365 days, and for 30 days after a member leaves.
 
-The leaderboards are off until an admin turns on `coleweight.leaderboards`, on the Commands page of `/config`, because ninjune.dev then gets the UUID of every member each day. Turning them off keeps the history.
+The leaderboards are off until an admin turns on `coleweight.leaderboards`, on the Commands page of `/config`. Turning them off keeps the history.
 
-An admin turns all of this off with the setting `coleweight.enabled`, on the Commands page of `/config`. Nothing goes to the service then.
+An admin turns all of this off with the setting `coleweight.enabled`, on the Commands page of `/config`.
 
 ## Competitions
 
@@ -133,7 +124,7 @@ The fun commands are on until an admin turns them off with the setting `commands
 
 They work in guild chat, in officer chat, and in the bridge channels, with the prefix `-`. A command without a player is about the player who types it. On Discord that needs a linked account, and a member without one names the player. `/help` lists them while they are on.
 
-For each command, Hybridge sends soopy.dev the Minecraft name of the player who asks, if Hybridge knows it, and the text of the command, which can name another player. A name that no player has does not go there. Only the first line of a message counts, and a line longer than 100 characters is only chat. Nothing goes there while the setting is off.
+Only the first line of a message counts, and a line longer than 100 characters is only chat.
 
 ## Raw commands
 

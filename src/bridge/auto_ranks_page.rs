@@ -53,7 +53,6 @@ const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridg
 pub(super) const NOT_DONE: &str = "The preview isn't done yet. Confirm once it shows every member.";
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
 const PLACE_OFF: &str = "Write a coleweight place from 1 to 5,000, such as 1000, or off.";
-const PLACES_NOTE: &str = "-# For a coleweight place, ninjune.dev gets the UUID of each member on the ladder, and lists them on its public leaderboard.";
 
 fn condition_field(label: &str, value: Option<u32>) -> FormField {
     FormField {
@@ -239,9 +238,6 @@ impl Core {
             .map(|rule| (rule.rank.as_str().into(), rule.rank.as_str().into()))
             .collect();
         if !options.is_empty() {
-            if self.settings.coleweight() {
-                parts.push(Block::Text(PLACES_NOTE.into()));
-            }
             parts.push(Block::Select(Select::Choice {
                 id: Control::Page(Area::AutoRanks, "edit".into()).id(panel),
                 placeholder: "Set the conditions of a rank".into(),
