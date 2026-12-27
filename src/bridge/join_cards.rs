@@ -6,10 +6,13 @@ use super::cards::{GREEN, RED, YELLOW};
 use super::commands;
 use super::commands::skyblock::levels_line;
 use super::commands::{ModerationCommand, guild};
+use super::directory::{Player, Unknown};
 use super::discord_text::OutsideText;
 use super::join_checks::{FoundColeweight, FoundLevel, Wanted};
+use super::joining::JoinFinding;
 use super::lookup_answers::needed;
 use super::lookups::Profile;
+use super::member_list::Membership;
 use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
@@ -254,23 +257,37 @@ impl Core {
         }
     }
 
-    // Mojang could not name the player, and the text says why.
-    pub(super) fn join_request_unnamed(
+    // Only the UUID is new on the card. The rest stays as it was at the request.
+    pub(super) fn join_card_found(
         &mut self,
-        player: &str,
-        check: JoinCheck,
-        text: &str,
-        now: Instant,
+        tag: PostTag,
+        requested: Instant,
+        found: Result<Player, Unknown>,
     ) -> Vec<Action> {
-        fn unknown<T>(looked_up: bool, text: &str) -> Wanted<Result<T, String>> {
-            match looked_up {
-                true => Wanted::Found(Err(text.into())),
-                false => Wanted::NotLookedUp,
+        if !self.join_cards.posted.iter().any(|card| card.tag == tag) {
+            return vec![];
+        }
+        let uuid = match found {
+            Ok(Player { uuid, .. }) => uuid,
+            // The next lookup of the name can still find the player.
+            Err(unknown) => {
+                let card = JoinFinding::Card(tag, requested);
+                self.joining.finding.push(&unknown.name, card);
+                return vec![];
+            }
+        };
+        // The cards of one name get the UUID in the order of their requests.
+        let mut actions = self.requested_again(uuid);
+        for card in &mut self.join_cards.posted {
+            if card.tag == tag {
+                card.uuid = Some(uuid);
             }
         }
-        let level = unknown(self.settings.lookups(), text);
-        let coleweight = unknown(self.settings.coleweight(), text);
-        self.post_join_card(player, check, level, coleweight, now)
+        // The guild notification of the join reads the answer before the card does.
+        if self.joined_since(uuid, requested) || self.membership(uuid) == Membership::In {
+            actions.extend(self.end_join_requests(Shown::Joined, |_, card| card.tag == tag));
+        }
+        actions
     }
 
     pub(super) fn post_join_card(

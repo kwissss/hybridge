@@ -252,6 +252,7 @@ mod too_fast;
 mod top_week;
 mod unhandled_lines;
 mod unlinks;
+mod unnamed_request_cards;
 mod version_notice;
 mod waitlist;
 mod waitlist_guild_info;

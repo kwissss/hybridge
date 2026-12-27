@@ -10,9 +10,9 @@ use super::disabled::{Feature, WHO_GRANTS_IT};
 use super::discord_text::OutsideText;
 use super::in_game::GameLine;
 use super::join_cards::JoinCheck;
-use super::join_checks::{JoinChecks, waits_until};
+use super::join_checks::{JoinChecks, Wanted, waits_until};
 use super::runner::{EntryCommand, Outcome};
-use super::{Action, AlertKind, Chat, Core, PlayerUuid};
+use super::{Action, AlertKind, Chat, Core, PlayerUuid, PostTag};
 
 // The placeholder in the welcome template for the name of the player who joined.
 pub const PLAYER: &str = "{player}";
@@ -47,6 +47,8 @@ pub struct Joining {
 pub(super) enum JoinFinding {
     // A join request at this time, which a banned player makes without an Accept button.
     Request(Instant),
+    // The card of a request at this time, whose player Mojang could not name.
+    Card(PostTag, Instant),
 }
 
 impl Core {
@@ -144,16 +146,45 @@ impl Core {
                     ban,
                     note: String::new(),
                 };
-                return self.join_request_unnamed(&unknown.name, check, &text, now);
+                return self.join_request_unnamed(&unknown.name, check, &text, requested, now);
             }
         };
         // Mojang can name the player after an officer let them in.
-        let joined = self.member_facts(uuid).joined;
-        if joined.is_some_and(|joined| joined >= self.wall_time(requested)) {
+        if self.joined_since(uuid, requested) {
             return vec![];
         }
         let decision = self.join_decision(uuid);
         self.join_decided(name.plain(), uuid, decision, until, now)
+    }
+
+    // Mojang could not name the player, and the text says why. The card waits for the UUID.
+    fn join_request_unnamed(
+        &mut self,
+        player: &str,
+        check: JoinCheck,
+        text: &str,
+        requested: Instant,
+        now: Instant,
+    ) -> Vec<Action> {
+        fn unknown<T>(looked_up: bool, text: &str) -> Wanted<Result<T, String>> {
+            match looked_up {
+                true => Wanted::Found(Err(text.into())),
+                false => Wanted::NotLookedUp,
+            }
+        }
+        let level = unknown(self.settings.lookups(), text);
+        let coleweight = unknown(self.settings.coleweight(), text);
+        let actions = self.post_join_card(player, check, level, coleweight, now);
+        if let Some(Action::Post { tag, .. }) = actions.last() {
+            let card = JoinFinding::Card(*tag, requested);
+            self.joining.finding.push(player, card);
+        }
+        actions
+    }
+
+    pub(super) fn joined_since(&self, uuid: PlayerUuid, requested: Instant) -> bool {
+        let joined = self.member_facts(uuid).joined;
+        joined.is_some_and(|joined| joined >= self.wall_time(requested))
     }
 
     fn join_checked(
