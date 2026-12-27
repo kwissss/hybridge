@@ -17,8 +17,8 @@ Hybridge is in early development. The [spec](https://github.com/kwissss/hybridge
 - Guild competitions rank who gains the most coleweight in the days that an admin picks.
 - Players look up SkyBlock levels, skills, Catacombs, and slayers from the game or from Discord.
 - `!bz` and `!ah` answer with the bazaar price or the lowest BIN of an item. The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), which is not part of Hybridge.
-- `!cw` shows a player's coleweight and its place on the leaderboard of [ninjune.dev](https://ninjune.dev), which is not part of Hybridge, and new members and automatic ranks can need a place. The players' UUIDs then go to ninjune.dev.
-- An admin can turn on more SkyBlock commands from [Soopy](https://soopy.dev), which is not part of Hybridge. The player's name and the command then go to soopy.dev.
+- `!cw` shows a player's coleweight and its place on the leaderboard of [ninjune.dev](https://ninjune.dev), which is not part of Hybridge, and new members and automatic ranks can need a place.
+- An admin can turn on more SkyBlock commands from [Soopy](https://soopy.dev), which is not part of Hybridge.
 
 ## Quick start
 
