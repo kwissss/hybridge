@@ -6,6 +6,7 @@ use super::{
 };
 use crate::bridge::Card;
 use crate::bridge::answer_style::{shortened, thousands};
+use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::Lookup;
@@ -325,9 +326,9 @@ pub(super) fn pridge_level(
 ) -> Answer {
     let line = format!(
         "{name} level for {} ({}): {} | Total XP: {} | {label}: {}",
-        profile.player,
+        bold(&profile.player),
         profile.profile,
-        thousands(level),
+        bold(thousands(level)),
         thousands(experience),
         thousands(rest)
     );
@@ -430,8 +431,10 @@ pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
     let average = average_level(&levels);
     let (listed, mut fields) = level_list(&levels);
     let line = format!(
-        "Skill average for {} ({}) is {average:.1}, with {listed}.",
-        profile.player, profile.profile,
+        "Skill average for {} ({}) is {}, with {listed}.",
+        bold(&profile.player),
+        profile.profile,
+        bold(format!("{average:.1}")),
     );
     fields.insert(0, ("Skill Average".into(), format!("{average:.1}")));
     Ok((line, profile_card(profile, fields)))
@@ -462,8 +465,10 @@ pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer 
     fields.push(("Class Average".into(), format!("{average:.1}")));
     fields.extend(class_fields);
     let line = format!(
-        "Catacombs level for {} ({}) is {catacombs}, with {found}class average {average:.1}, {listed}.",
-        profile.player, profile.profile,
+        "Catacombs level for {} ({}) is {}, with {found}class average {average:.1}, {listed}.",
+        bold(&profile.player),
+        profile.profile,
+        bold(catacombs),
     );
     Ok((line, profile_card(profile, fields)))
 }
@@ -474,12 +479,12 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
         let mut fields = Vec::new();
         for (slayer, (name, level)) in SLAYERS.iter().zip(slayer_levels(&profile.member)) {
             let xp = slayer_xp(&profile.member, slayer);
-            listed.push(format!("{name} {level} ({} XP)", shortened(xp)));
+            listed.push(format!("{name} {} ({} XP)", bold(level), shortened(xp)));
             fields.push((name.to_string(), format!("{level} ({} XP)", thousands(xp))));
         }
         let line = format!(
             "Slayer levels for {} ({}) are {}.",
-            profile.player,
+            bold(&profile.player),
             profile.profile,
             and_list(&listed),
         );
@@ -494,9 +499,9 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
     let line = format!(
         "{} slayer data for {} ({}): Total XP: {} | Tier kills: ({})",
         slayer.name,
-        profile.player,
+        bold(&profile.player),
         profile.profile,
-        thousands(xp),
+        bold(thousands(xp)),
         kills.join(" | ")
     );
     let fields = std::iter::once((format!("{} Slayer XP", slayer.name), thousands(xp)))

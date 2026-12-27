@@ -4,6 +4,7 @@ use super::list::NOT_READ;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::{decimals, duration, thousands};
 use crate::bridge::auto_ranks::{Climb, Prospects};
+use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::coleweight::{OwnWeight, Reading, meets_place, top};
 use crate::bridge::directory::{Player, Unknown, Waiting};
@@ -58,6 +59,7 @@ struct PendingAnswer {
 }
 
 struct Condition {
+    // The member's own value is bold in the line, and the card shows the text without bold.
     text: String,
     // For a line of the game that is too long with the whole text.
     short: Option<String>,
@@ -71,7 +73,7 @@ fn condition(
     written: impl Fn(String) -> String,
 ) -> Option<Condition> {
     let least = u64::from(least?);
-    let shown = value.map_or_else(|| "unknown".into(), thousands);
+    let shown = value.map_or_else(|| "unknown".into(), |value| bold(thousands(value)));
     Some(Condition {
         text: written(format!("{shown} of {}", thousands(least))),
         short: None,
@@ -91,8 +93,8 @@ fn conditions(prospects: &Prospects, detail: Option<String>) -> Option<(Rank, Ve
         format!("{count} guild experience in 7 days")
     });
     let place = rule.global_place.map(|lowest| {
-        let shown =
-            (prospects.place).map_or_else(|| "unknown".into(), |place| thousands(place.into()));
+        let shown = (prospects.place)
+            .map_or_else(|| "unknown".into(), |place| bold(thousands(place.into())));
         let place = format!("global place {shown} (needs {}", top(lowest));
         Condition {
             text: match detail {
@@ -345,7 +347,7 @@ impl Core {
                 format!("{name} has the rank {rank}, and automatic ranks give no higher one.")
             };
             return with_loss((
-                text(name.plain(), own.as_str()),
+                text(&bold(name.plain()), &bold(own.as_str())),
                 text(&name.to_string(), &own.to_string()),
             ));
         };
@@ -354,8 +356,8 @@ impl Core {
         let game_line = |short| {
             let mut line = format!(
                 "{}'s next rank is {}, with {}.",
-                name.plain(),
-                next.as_str(),
+                bold(name.plain()),
+                bold(next.as_str()),
                 game_list(&conditions, short)
             );
             if let Some(rank) = &given {
@@ -367,15 +369,16 @@ impl Core {
         };
         let mut line = game_line(false);
         let room = GameLine::room(Chat::Guild.chat_prefix());
-        if GameLine::chat_text_length(&line, self.settings.filtered_words()) > room {
+        if GameLine::chat_text_length(&without_bold(&line), self.settings.filtered_words()) > room {
             line = game_line(true);
         }
         let mut lines = vec![format!("{name}'s next rank is {next}.")];
         lines.extend(conditions.iter().map(|condition| {
+            let text = without_bold(&condition.text);
             if condition.met {
-                format!("{} {}", self.mark(Mark::Success), condition.text)
+                format!("{} {text}", self.mark(Mark::Success))
             } else {
-                condition.text.clone()
+                text
             }
         }));
         lines.extend(match given {

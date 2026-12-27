@@ -7,6 +7,7 @@ use super::{
     failure_card,
 };
 use crate::bridge::answer_style::{decimals, plural};
+use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight_gains::{MONTH, Ranked, WEEK};
 use crate::bridge::full_standings::{Board, Standings, full_button};
@@ -115,7 +116,7 @@ impl Core {
         let first: Vec<String> = (board.iter().take(SHOWN_IN_GAME))
             .map(|row| {
                 let name = self.shown_name(&row.uuid);
-                format!("{} at {}", name.plain(), decimals(row.weight))
+                format!("{} at {}", bold(name.plain()), decimals(row.weight))
             })
             .collect();
         let line = format!(
@@ -134,7 +135,11 @@ impl Core {
             .map(|row| {
                 let name = self.shown_name(&row.uuid);
                 let history = self.short_history(row.uuid, Some(period));
-                format!("{} by {}{history}", decimals(row.weight), name.plain())
+                format!(
+                    "{} by {}{history}",
+                    decimals(row.weight),
+                    bold(name.plain())
+                )
             })
             .collect();
         let (gains, are) = if first.len() == 1 {

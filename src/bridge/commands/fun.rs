@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use super::dice_stats::{DICE_STATS, DICE_TOP};
 use super::{Argument, Category, Definition, Invocation, Kind, Level, Run, Switch};
 use crate::bridge::answer_style::{shortened, thousands};
+use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::{GREEN, RED};
 use crate::bridge::dice::Dice;
 use crate::bridge::discord_text::OutsideText;
@@ -130,7 +131,13 @@ fn eight_ball(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action
         return refused(core, invocation, hint);
     }
     let answer = ANSWERS[(core.random)(ANSWERS.len() as u32) as usize];
-    answered(core, invocation, &format!(", {answer}."))
+    let line = format!(", {answer}.");
+    let rest = AfterName {
+        card: line.clone(),
+        line,
+        has_result: false,
+    };
+    self::answer(core, invocation, rest, GREEN)
 }
 
 fn coinflip(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
@@ -139,7 +146,7 @@ fn coinflip(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> 
     } else {
         "tails"
     };
-    answered(core, invocation, &format!(" flipped {side}."))
+    answered(core, invocation, &format!(" flipped {}.", bold(side)))
 }
 
 fn dice(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
@@ -174,11 +181,11 @@ fn dice(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     };
     let counted = roller.map(|uuid| core.count_roll(uuid, dice, side));
     let result = match rules.health.get(side as usize - 1) {
-        Some(health) => format!(", {health:+} health."),
+        Some(health) => format!(", {} health.", bold(format!("{health:+}"))),
         None => {
             let won = match side {
-                6 => format!("{} coins", shortened(rules.prize.unsigned_abs())),
-                _ => "an Archfiend Dye".into(),
+                6 => format!("{} coins", bold(shortened(rules.prize.unsigned_abs()))),
+                _ => format!("an {}", bold("Archfiend Dye")),
             };
             let news = match &counted {
                 Some(counted) if counted.takes_the_lead => ", and now leads the dice board".into(),
@@ -191,7 +198,7 @@ fn dice(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
             format!(" and won {won}{news}!")
         }
     };
-    let rolled = format!(" rolled a {side} on the {}{result}", rules.name);
+    let rolled = format!(" rolled a {} on the {}{result}", bold(side), rules.name);
     let mut actions: Vec<Action> = counted.map(|counted| counted.save).into_iter().collect();
     actions.extend(answered(core, invocation, &rolled));
     actions
@@ -218,7 +225,14 @@ fn pick(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
         return refused(core, invocation, hint);
     }
     let picked = options.swap_remove((core.random)(options.len() as u32) as usize);
-    let line: String = std::iter::once(sentence(&picked.words))
+    // The period and a link stay outside the bold.
+    let words = sentence(&picked.words);
+    let end = &words[picked.words.len()..];
+    let words = match picked.words.as_str() {
+        "" => String::new(),
+        picked => format!("{}{end}", bold(picked)),
+    };
+    let line: String = std::iter::once(words)
         .filter(|words| !words.is_empty())
         .chain(picked.links)
         .map(|part| format!(" {part}"))
@@ -226,6 +240,7 @@ fn pick(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let rest = AfterName {
         line: format!(", I pick{line}"),
         card: format!(", I pick {}", sentence(&picked.shown)),
+        has_result: true,
     };
     answer(core, invocation, rest, GREEN)
 }
@@ -241,7 +256,12 @@ fn sentence(text: &str) -> String {
 }
 
 fn answered(core: &mut Core, invocation: Invocation, rest: &str) -> Vec<Action> {
-    answer(core, invocation, rest.into(), GREEN)
+    let rest = AfterName {
+        line: rest.into(),
+        card: without_bold(rest),
+        has_result: true,
+    };
+    answer(core, invocation, rest, GREEN)
 }
 
 // The hint takes what comes before a command's name. Only a slash command gets the card.
@@ -249,6 +269,7 @@ fn refused(core: &mut Core, invocation: Invocation, hint: impl Fn(&str) -> Strin
     let rest = AfterName {
         line: hint(core.settings.command_prefix()),
         card: hint("/"),
+        has_result: false,
     };
     answer(core, invocation, rest, RED)
 }
@@ -257,21 +278,15 @@ fn refused(core: &mut Core, invocation: Invocation, hint: impl Fn(&str) -> Strin
 struct AfterName {
     line: String,
     card: String,
-}
-
-impl From<&str> for AfterName {
-    fn from(text: &str) -> Self {
-        Self {
-            line: text.into(),
-            card: text.into(),
-        }
-    }
+    // A hint and a phrase of the 8ball are no result, so their line has no bold.
+    has_result: bool,
 }
 
 fn answer(core: &mut Core, invocation: Invocation, rest: AfterName, color: u32) -> Vec<Action> {
     let name = asker(core, &invocation);
     let shown = OutsideText::from(format!("{name}{}", rest.card)).to_string();
     let card = Card::titled(invocation.definition.title, &shown, color);
+    let name = if rest.has_result { bold(name) } else { name };
     let answer = CommandAnswer::new(format!("{name}{}", rest.line), card).outside();
     core.answer(invocation.requester, answer)
 }

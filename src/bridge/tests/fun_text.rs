@@ -64,7 +64,10 @@ fn a_filtered_word_in_an_option_shows_nowhere() {
     let line = "Alice, I pick the [censored] boss.".to_string();
     assert_eq!(
         picked_with_prefix(filtered(), "the secret boss, Slayer"),
-        (line.clone(), line.clone())
+        (
+            line.clone(),
+            "**Alice**, I pick **the [censored] boss**.".into()
+        )
     );
     assert_eq!(
         picked_with_slash(filtered(), "the secret boss, Slayer"),
@@ -158,7 +161,11 @@ fn an_option_with_a_mention_names_it_and_pings_nobody() {
         let (sent, post) = picked_with_prefix(settings(), &format!("{option} Slayer"));
         assert_eq!(sent, format!("Alice, I pick {name}."), "{option}");
         let escaped = name.replace('@', "\\@");
-        assert_eq!(post, format!("Alice, I pick {escaped}."), "{option}");
+        assert_eq!(
+            post,
+            format!("**Alice**, I pick **{escaped}**."),
+            "{option}"
+        );
     }
     // Discord gives no names with the text of a slash command, as its relayed line shows too.
     assert_eq!(
@@ -178,13 +185,41 @@ fn an_option_with_markdown_or_a_slash_is_only_text() {
         ("`code`", "\\`code\\`"),
     ] {
         let options = format!("{option}, Slayer");
-        let expected = (
-            format!("Alice, I pick {option}."),
-            format!("Alice, I pick {shown}."),
+        let line = format!("Alice, I pick {option}.");
+        let card = format!("Alice, I pick {shown}.");
+        let post = format!("**Alice**, I pick **{shown}**.");
+        assert_eq!(
+            picked_with_slash(settings(), &options),
+            (line.clone(), card)
         );
-        assert_eq!(picked_with_slash(settings(), &options), expected);
-        assert_eq!(picked_with_prefix(settings(), &options), expected);
+        assert_eq!(picked_with_prefix(settings(), &options), (line, post));
     }
+}
+
+// The bridge marks the bold parts of a line with this character.
+#[test]
+fn the_mark_of_a_bold_part_in_typed_text_changes_nothing() {
+    for (options, picked) in [
+        ("Alex:\u{FDD0} hi, Slayer", "Alex:hi"),
+        ("a\u{FDD0}b, Slayer", "ab"),
+        ("\u{FDD0}, Slayer, Dungeons", "Slayer"),
+    ] {
+        assert_eq!(
+            picked_with_prefix(settings(), options),
+            (
+                format!("Alice, I pick {picked}."),
+                format!("**Alice**, I pick **{picked}**.")
+            )
+        );
+    }
+    let (mut core, now) = fun_core(settings(), &[(2, 0)]);
+    let actions = core.handle(discord("Ali\u{FDD0}ce", "!coinflip"), now);
+    let actions = shown_over_time(&mut core, actions, now);
+    let post = line_card_to(
+        GUILD_CHANNEL,
+        said_card("TIDEWATERRRRRRRR", GRAY, &["**Alice** flipped **heads**."]),
+    );
+    assert!(actions.contains(&post), "{actions:?}");
 }
 
 // Hypixel takes a link in chat for advertising. Where the encoded link does not fit into the line,

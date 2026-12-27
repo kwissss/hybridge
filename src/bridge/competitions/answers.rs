@@ -1,6 +1,7 @@
 use std::time::{Instant, SystemTime};
 
 use crate::bridge::answer_style::{decimals, duration};
+use crate::bridge::bold::bold;
 use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::commands::{Invocation, failure_card};
@@ -239,10 +240,11 @@ impl Core {
             return self.running_answer(competition, wall);
         }
         if let Some(next) = self.running_or_next(wall) {
+            let (does, left) = next_change(next, wall);
             let line = format!(
-                "{} {} {} {}",
-                next.name_in_game(),
-                when(next, wall).trim_start_matches("It "),
+                "{} {does} in {}. {} {}",
+                bold(next.name_in_game()),
+                bold(left),
                 signed_up(next.players().count()),
                 self.sign_up_hint(next, wall)
             );
@@ -309,9 +311,15 @@ fn result_to_come(competition: &Competition, wall: SystemTime) -> Option<Command
 }
 
 fn when(competition: &Competition, wall: SystemTime) -> String {
+    let (does, left) = next_change(competition, wall);
+    format!("It {does} in {left}.")
+}
+
+// If it starts or ends next, and how long until then.
+fn next_change(competition: &Competition, wall: SystemTime) -> (&'static str, String) {
     let left = |time: SystemTime| duration(time.duration_since(wall).unwrap_or_default());
     match competition.stage {
-        Stage::Planned => format!("It starts in {}.", left(competition.first)),
-        _ => format!("It ends in {}.", left(competition.end())),
+        Stage::Planned => ("starts", left(competition.first)),
+        _ => ("ends", left(competition.end())),
     }
 }

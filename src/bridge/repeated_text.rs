@@ -1,3 +1,4 @@
+use super::bold::without_bold;
 use super::{MentionNames, in_game, links};
 
 // What a member typed, as an answer of the bridge repeats it.
@@ -47,7 +48,7 @@ impl RepeatedText {
 // The text without what a game line loses on its way out, which could hide a filtered word, a
 // link, or a colon and a space.
 fn cleaned(text: &str) -> String {
-    let kept: String = (text.chars())
+    let kept: String = (without_bold(text).chars())
         .filter(|&c| c != '§' && (c.is_whitespace() || !c.is_control()))
         .collect();
     kept.split_whitespace().collect::<Vec<_>>().join(" ")

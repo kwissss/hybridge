@@ -6,7 +6,12 @@ use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
 use super::lost_messages::{LostReplies, Origin};
 use super::runner::Retry;
-use super::{Action, Chat, Core, LostReason, Mark, ReactionEmoji, SEND_INTERVAL, SentLine};
+use super::{Action, Chat, Core, LostReason, Mark, ReactionEmoji, SentLine};
+
+// Hypixel publishes no rate limit. Measured live for a VIP+ account: commands go through 0.25 s
+// apart and are refused at about 8 in a second, and about 10 chat lines in 2.5 s are refused as
+// spam, while 20 chat lines 0.5 s apart all went through.
+pub const SEND_INTERVAL: Duration = Duration::from_millis(500);
 
 // Hypixel can take more than SEND_INTERVAL to answer a chat line, and it drops some lines with no
 // answer at all.

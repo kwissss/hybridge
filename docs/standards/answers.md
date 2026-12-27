@@ -24,4 +24,13 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 
 ## Bold in a bridge channel
 
-The game shows `**` as typed, so no line in the game has bold. In a bridge channel, the answer of `coleweight` shows the player's name and every number in bold, except the days of the gain: `**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**), **+12.5** in 7 days.` A sign, a `#`, or a `%` is part of its number. The words are the same as in the game. When a filtered word, a rewrite for Hypixel, or the length limit changes the line in the game, the bridge channel shows that line without bold. Every other answer shows without bold.
+Bold helps a member find the result of an answer at a glance. The game shows `**` as typed, so no line in the game has bold. The words are the same in both places, and they make sense without the bold.
+
+1. Bold marks the subject, which is a player, an item, or a competition, and the result that the member asked for. A place, a gain, and a prize or loss are results too: `**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**), **+12.5** in 7 days.` A result can be a word: `**Alex** flipped **heads**.`
+2. A headline is a level, an average, or a total that a breakdown follows. The headline is bold, and its breakdown is plain: `Skill average for **Alex** (Apple) is **48.2**, with Farming 50 and Mining 60.` In a list without a headline, the main value of each entry is bold: `Slayer levels for **Alex** (Apple) are Zombie **9** (1.2M XP) and Spider **7** (150K XP).`
+3. On a board, only the names of the players are bold: `The first in Winter Rush are **Bob** with 5.5 and **Alex** with 2. It ends in 1d 23h.`
+4. Context stays plain: the profile, a label, a noun such as coins, the days of a gain, a filter such as a rank or a floor, a target, and the whole that a count is of, as in `**12** of 40 online.` A value that is unknown or missing is plain too.
+5. The whole value is bold, with its sign, `#`, `%`, `K`, `M`, or `B`, and with "up" or "down": `**-40** health`, `**5m 12s**`, `**down 1.2M** coins`.
+6. A line without a result has no bold: an error, a hint, a confirmation, or an answer that there is nothing. Nor do the answers of `status`, `help`, and Soopy, or a result that is a whole phrase, as in `8ball`.
+
+When a filtered word, a rewrite for Hypixel, or the length limit changes the finished line of an answer, the bridge channel shows that line without bold. An option of `pick` and a Discord name lose their filtered words before that, so their line keeps its bold.

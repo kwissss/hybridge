@@ -1,8 +1,8 @@
 use std::time::Instant;
 
+use super::bold::{on_discord, without_bold};
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
-use super::discord_text::OutsideText;
 use super::in_game::GameLine;
 use super::links;
 use super::{Action, Chat, Core, LinkEncoder, NO_RANK_COLOR, RelayLine, Stage};
@@ -64,19 +64,17 @@ impl Core {
     pub(super) fn reply_in_game(
         &mut self,
         chat: Chat,
-        text: String,
+        answer: &str,
         outside: bool,
-        bold: Option<String>,
         card: Option<Action>,
     ) {
+        let text = without_bold(answer);
         // The bridge channel shows the answer as the game got it, but a link stays a link there.
         let plain = GameLine::chat(chat, &text, self.settings.filtered_words());
         let plain = plain.text_after(chat.chat_prefix());
-        // The filter, a rewrite, or the cut could split a pair of `**`, so a line that one of them
+        // The filter, a rewrite, or the cut could split a bold part, so a line that one of them
         // changed shows without bold.
-        let shown = bold
-            .filter(|_| plain == text)
-            .unwrap_or_else(|| OutsideText::from(plain).to_string());
+        let shown = on_discord(if plain == text { answer } else { plain });
         let line = self.answer_game_line(chat, &text, outside);
         let post = AnswerPost {
             chat,
