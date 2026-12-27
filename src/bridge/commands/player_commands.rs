@@ -21,12 +21,13 @@ pub(in crate::bridge) struct PendingCommand {
 
 #[derive(Default)]
 pub(in crate::bridge) struct PlayerCommands {
-    // One list for all these commands, so their answers come in the order of the questions.
+    // One list for all these commands, so those that wait for one name go on in the order of the
+    // questions.
     pub(in crate::bridge) finding: Waiting<PendingCommand>,
 }
 
 impl Core {
-    // The command has made its own checks, because this defers a slash command.
+    // Only for a command that has made its own checks, because this defers a slash command.
     pub(in crate::bridge) fn run_player_command(
         &mut self,
         definition: &'static Definition,
