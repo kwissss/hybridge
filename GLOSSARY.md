@@ -473,11 +473,11 @@ A member on the purge list whom the admin leaves out of the kicks of this review
 _Avoid_: Excluded member, protected member
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day, and demotions for a lost global place. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
+The bridge's own promotions of guild members by the rank rules, once a day, and demotions for a lost place. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
-A guild rank on the ladder of automatic ranks, with the conditions to reach it: guild experience in 7 days, days in the guild, a SkyBlock level, or a global place.
+A guild rank on the ladder of automatic ranks, with the conditions to reach it: guild experience in 7 days, days in the guild, a SkyBlock level, or a coleweight place.
 _Avoid_: Rank requirement, promotion condition
 
 **Rank hold**:
@@ -485,7 +485,7 @@ The mark of a member whom somebody demoted, which keeps automatic ranks from pro
 _Avoid_: Rank lock, promotion ban, cooldown
 
 **Grace period**:
-The 7 days that a member keeps a guild rank after losing its global place, before automatic ranks demote them.
+The 7 days before automatic ranks demote a member who lost the coleweight place of their guild rank.
 _Avoid_: Probation, cooldown, inactivity grace (of the purge)
 
 **Auto-accept**:
@@ -604,12 +604,12 @@ _Avoid_: Highest level, top level
 The weight for mining that ninjune.dev gives a player.
 _Avoid_: CW, mining weight
 
-**Global place**:
-A player's place on the coleweight leaderboard of ninjune.dev, where 1 is best.
-_Avoid_: Global rank, position
+**Coleweight place**:
+A player's place on ninjune.dev's public leaderboard, not the guild's. 1 is best.
+_Avoid_: Global place, global rank, position
 
 **Round**:
-The daily read of every member's coleweight for the guild's leaderboards and competitions. Automatic ranks use its global places.
+The daily read of every member's coleweight for the guild's leaderboards and competitions. Automatic ranks use its places.
 _Avoid_: Run (a run gives ranks), scan
 
 **Coleweight leaderboard**:

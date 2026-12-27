@@ -100,7 +100,7 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
     let fact = |name: &str, value: String| (name.to_string(), value);
     let mut facts = vec![
         fact("Coleweight", decimals(read.weight)),
-        fact("Global place", place),
+        fact("Coleweight place", place),
         fact("Leaderboard", format!("top {percentile}%")),
         fact("Experience", decimals(read.experience)),
         fact("Powder", decimals(read.powder)),

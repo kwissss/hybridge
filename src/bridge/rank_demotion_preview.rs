@@ -57,7 +57,7 @@ impl Core {
                     return None;
                 };
                 let own = match place {
-                    Some(place) => format!("global place {}", thousands(place.into())),
+                    Some(place) => format!("coleweight place {}", thousands(place.into())),
                     None => "SkyBlock API hidden".into(),
                 };
                 let row = format!("{name} · {rank} · {own}, needs {}", top(needed));
@@ -81,9 +81,9 @@ impl Core {
         };
         let mut lines = vec!["### Preview".to_string()];
         lines.push(match members {
-            None => "**Nobody is below the global place of their rank.**".into(),
+            None => "**Nobody is below the coleweight place of their rank.**".into(),
             Some(members) => format!(
-                "**{members} below the global place of their rank.** They get 7 days to meet it \
+                "**{members} below the coleweight place of their rank.** They get 7 days to meet it \
                  again. Check the list, then confirm."
             ),
         });
@@ -98,7 +98,7 @@ impl Core {
                 "-# Coleweight is off on the Commands page, so nobody can lose a place.".into(),
             );
         } else if rules.iter().all(|rule| rule.global_place.is_none()) {
-            lines.push("-# No rank of the ladder asks for a global place.".into());
+            lines.push("-# No rank of the ladder asks for a coleweight place.".into());
         }
         let mut blocks = vec![Block::Text(lines.join("\n"))];
         blocks.extend(paging.buttons(panel, Area::AutoRanks));

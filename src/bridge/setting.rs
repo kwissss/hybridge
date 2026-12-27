@@ -189,11 +189,11 @@ settings! {
         )
         .also_for("the waitlist");
     MaxColeweightPlace max_coleweight_place with_max_coleweight_place: Experience(Option<u32>) = None,
-        "joining.max_coleweight_place", "minimum global place", Joining,
-        short_form("Minimum global place", "Global place in the top, or off", 10),
+        "joining.max_coleweight_place", "minimum coleweight place", Joining,
+        short_form("Minimum coleweight place", "Coleweight top (100 = top 100), or off", 10),
         on_button(
-            "Minimum global place",
-            "only players at this global place or better. ninjune.dev lists each player it checks on its public leaderboard.",
+            "Minimum coleweight place",
+            "only players at this coleweight place or better. ninjune.dev lists each player it checks on its public leaderboard.",
         )
         .also_for("the waitlist");
     Welcome welcome with_welcome: Flag(bool) = false,
@@ -248,14 +248,14 @@ settings! {
     // never on the list.
     PurgeLastSeen last_seen_days with_last_seen_days: Condition(Option<u32>) = None,
         "purge.last_seen_days", "last seen condition", Purge,
-        short_form("Last seen condition", "Most days since last seen, or off", 10),
+        short_form("Last seen condition", "Maximum days since last seen, or off", 10),
         on_button(
             "Last seen within",
             "Members stay if they were seen in this many days.",
         );
     PurgeExperience min_experience with_min_experience: Experience(Option<u32>) = None,
         "purge.min_experience", "guild experience condition", Purge,
-        short_form("Guild experience condition", "Least guild experience in 7 days, or off", 10),
+        short_form("Guild experience condition", "Minimum guild experience in 7 days, or off", 10),
         on_button(
             "Guild experience in 7 days",
             "Members stay with at least this much.",
@@ -278,7 +278,7 @@ settings! {
         );
     DemoteLostPlace demote_lost_place with_demote_lost_place: Flag(bool) = false,
         "auto_ranks.demote_lost_place", "demotions for a lost place", AutoRanks, None,
-        on_button("Demote for a lost place", "After a week below their rank's global place.");
+        on_button("Demote for a lost place", "After a week below their rank's coleweight place.");
     HypixelStatus hypixel_status with_hypixel_status: Flag(bool) = true,
         "hypixel_news.status", "Hypixel status news", News, None,
         on_button("Hypixel status", "Posts Hypixel outages, fixes, and maintenance.");

@@ -26,7 +26,7 @@ impl RankRule {
         let level = self.level.map(|level| format!("SkyBlock level {level}"));
         let place = self
             .global_place
-            .map(|lowest| format!("global place in {}", top(lowest)));
+            .map(|lowest| format!("coleweight place in {}", top(lowest)));
         [experience, days, level, place]
             .into_iter()
             .flatten()

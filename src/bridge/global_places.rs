@@ -11,7 +11,7 @@ const PAUSE: Duration = Duration::from_secs(2);
 // How long a round, a run, or a preview waits for the throttles of ninjune.dev in all.
 const WAITS: Duration = Duration::from_secs(300);
 
-// The global places of the members, which the rounds of the leaderboards and automatic ranks
+// The coleweight places of the members, which the rounds of the leaderboards and automatic ranks
 // share. Each of them gives the members to read on each tick, so no list is kept here.
 #[derive(Default)]
 pub(super) struct GlobalPlaces {

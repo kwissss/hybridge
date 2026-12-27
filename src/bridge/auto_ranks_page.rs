@@ -52,8 +52,8 @@ const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridg
 
 pub(super) const NOT_DONE: &str = "The preview isn't done yet. Confirm once it shows every member.";
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
-const PLACE_OFF: &str = "Write a place from 1 to 5,000, such as 1000, or off.";
-const PLACES_NOTE: &str = "-# For a global place, ninjune.dev gets the UUID of each member on the ladder, and lists them on its public leaderboard.";
+const PLACE_OFF: &str = "Write a coleweight place from 1 to 5,000, such as 1000, or off.";
+const PLACES_NOTE: &str = "-# For a coleweight place, ninjune.dev gets the UUID of each member on the ladder, and lists them on its public leaderboard.";
 
 fn condition_field(label: &str, value: Option<u32>) -> FormField {
     FormField {
@@ -342,12 +342,15 @@ impl Core {
                     title: format!("Conditions to reach {}", rule.rank.as_str()),
                     fields: vec![
                         condition_field(
-                            "Least guild experience in 7 days, or off",
+                            "Minimum guild experience in 7 days, or off",
                             rule.experience,
                         ),
-                        condition_field("Least days in the guild, or off", rule.days),
-                        condition_field("Least SkyBlock level, or off", rule.level),
-                        condition_field("Global place in the top, or off", rule.global_place),
+                        condition_field("Minimum days in the guild, or off", rule.days),
+                        condition_field("Minimum SkyBlock level, or off", rule.level),
+                        condition_field(
+                            "Coleweight top (100 = top 100), or off",
+                            rule.global_place,
+                        ),
                     ],
                 })
             }

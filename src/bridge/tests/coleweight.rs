@@ -181,7 +181,7 @@ fn the_card_adds_the_split_of_the_weight() {
     );
     let facts = facts_section(&[
         ("Coleweight", "727.59"),
-        ("Global place", "17,745"),
+        ("Coleweight place", "17,745"),
         ("Leaderboard", "top 13.33%"),
         ("Experience", "139.53"),
         ("Powder", "33.48"),

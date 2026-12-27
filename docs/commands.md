@@ -12,7 +12,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `f1 [player]` to `f7 [player]`, `m1 [player]` to `m7 [player]`, `/floor <floor> [player]` | shows the completions and the fastest times of a dungeon floor                                                                          |
 | `kuudra [player]`, `trophyfish [player]`, `essence [player]`                              | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `purse [player]`                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
-| `coleweight [player]`                                                                     | shows a player's coleweight, their global place, and their percentile                                                                   |
+| `coleweight [player]`                                                                     | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
 | `coleweighttop [period]`                                                                  | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
 | `competition [action]`                                                                    | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
 | `online [rank] [count]`                                                                   | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
@@ -70,22 +70,22 @@ An admin turns off `ah` with the setting `commands.auction_prices`, on the Comma
 
 ## Coleweight
 
-`coleweight` (or `cw`) answers with a player's coleweight, a weight for mining, and with their global place and percentile on the leaderboard of [ninjune.dev](https://ninjune.dev). The card on Discord also shows how much of the weight comes from mining experience, powder, collections, and the rest. The service of someone else at ninjune.dev works all of this out, and Hybridge shows it as it is.
+`coleweight` (or `cw`) answers with a player's coleweight, a weight for mining, and with their place and percentile on the public leaderboard of [ninjune.dev](https://ninjune.dev). The card on Discord also shows how much of the weight comes from mining experience, powder, collections, and the rest. The service of someone else at ninjune.dev works all of this out, and Hybridge shows it as it is.
 
-The weight is the one of the profile that the answer names, and the global place can come from another profile of the player. The answer in the game rounds a weight from 100 on to a whole number, and the card on Discord shows it in full. In the game and in a bridge channel, a percentile below 1% is left out, because the place alone says enough there. The card always shows it.
+The weight is the one of the profile that the answer names, and the coleweight place can come from another profile of the player. The answer in the game rounds a weight from 100 on to a whole number, and the card on Discord shows it in full. In the game and in a bridge channel, a percentile below 1% is left out, because the place alone says enough there. The card always shows it.
 
 A player whose SkyBlock API is hidden has no coleweight. To show it, the player turns on Skills and Collections in the SkyBlock Menu under Settings, API Settings.
 
 For each lookup, the player's UUID goes to ninjune.dev, and the service puts that player on its public leaderboard. Hybridge sends one:
 
 - when somebody uses `coleweight` or `nextrank` about the player
-- when the player asks to join the guild, unless auto-accept takes them without a minimum global place
-- when a member joins the waitlist while the guild has a minimum global place
-- once a day for each guild member on the ladder of automatic ranks, while one of its ranks asks for a global place, and also when an admin saves such ranks, or turns on demotions for a lost place, on the Automatic ranks page
+- when the player asks to join the guild, unless auto-accept takes them without a minimum coleweight place
+- when a member joins the waitlist while the guild has a minimum coleweight place
+- once a day for each guild member on the ladder of automatic ranks, while one of its ranks asks for a coleweight place, and also when an admin saves such ranks, or turns on demotions for a lost place, on the Automatic ranks page
 - right before automatic ranks demote the player for a lost place
 - once a day for each guild member, while the leaderboards are on, and again for up to an hour after a [competition](#competitions) for those who signed up and whose read failed
 
-`nextrank` shows the global place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player. A member who lost the global place of their rank also sees how long they keep the rank.
+`nextrank` shows the coleweight place that the next rank asks for, and the coleweight that is missing for it. For that, Hybridge reads the public leaderboard, and the request names no player. A member who lost the coleweight place of their rank also sees how long they keep the rank.
 
 `nextrank` leaves the missing coleweight out when Hybridge can't read the leaderboard, and for a player below place 5,000, unless ninjune.dev lists exactly one profile for them, because the weight and the place may then belong to different profiles.
 

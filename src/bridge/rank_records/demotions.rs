@@ -29,7 +29,7 @@ impl PendingDemotion {
         };
         let needed = top(self.needed);
         format!(
-            "From {} to {}, because {} asks for a global place in {needed}, and {why}.",
+            "From {} to {}, because {} asks for a coleweight place in {needed}, and {why}.",
             self.from, self.to, self.from
         )
     }

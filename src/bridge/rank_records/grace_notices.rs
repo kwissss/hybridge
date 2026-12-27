@@ -13,8 +13,8 @@ use crate::bridge::{Action, Card, Core, MessageRef, PlayerUuid, Post, PostTag, R
 const WAIT: Duration = Duration::from_secs(300);
 
 const TITLE: &str = "Automatic ranks";
-const WARNED: &str = "These members have a week to meet the global place of their rank again:";
-const DEMOTED: &str = "These members lost the global place of their rank and moved down:";
+const WARNED: &str = "These members have a week to meet the coleweight place of their rank again:";
+const DEMOTED: &str = "These members lost the coleweight place of their rank and moved down:";
 const NO_DM: &str = "Hybridge couldn't send these members a DM:";
 
 // What the officers hear of a run in one card.
@@ -37,7 +37,7 @@ fn why(rank: &Rank, needed: u32, place: Option<u32>) -> String {
         Some(place) => format!("yours is {}", thousands(place.into())),
         None => "your SkyBlock API is hidden, so nobody can see your place".into(),
     };
-    format!("{rank} asks for a global coleweight place in {needed}, and {own}.")
+    format!("{rank} asks for a coleweight place in {needed}, and {own}.")
 }
 
 impl Core {

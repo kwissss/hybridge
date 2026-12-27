@@ -158,10 +158,10 @@ fn admins_choose_ranks_and_set_conditions_which_count_only_after_the_preview_and
                 id: "cfg:900:auto_ranks:conditions:Elite".into(),
                 title: "Conditions to reach Elite".into(),
                 fields: vec![
-                    field("Least guild experience in 7 days, or off"),
-                    field("Least days in the guild, or off"),
-                    field("Least SkyBlock level, or off"),
-                    field("Global place in the top, or off"),
+                    field("Minimum guild experience in 7 days, or off"),
+                    field("Minimum days in the guild, or off"),
+                    field("Minimum SkyBlock level, or off"),
+                    field("Coleweight top (100 = top 100), or off"),
                 ],
             },
         }]

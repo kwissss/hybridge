@@ -19,7 +19,7 @@ pub(super) const LEADERBOARD_PLACES: u32 = 5_000;
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Coleweight {
     pub weight: f64,
-    // The global place, which starts at 1.
+    // The coleweight place, which starts at 1.
     pub place: u32,
     // 13.33 is the top 13.33% of the leaderboard.
     pub percentile: f64,

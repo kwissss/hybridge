@@ -293,6 +293,6 @@ fn nextrank_shows_the_own_global_place_in_bold_and_not_the_one_it_needs() {
     let mut actions = core.handle(line("Guild > [MVP+] Alex [Member]: !nextrank"), now);
     actions.extend(core.handle(fetched(coleweight(ALEX), &at_place(17_745)), now));
     let expected =
-        "**Alex**'s next rank is **Elite**, with global place **17,745** (needs the top 5).";
+        "**Alex**'s next rank is **Elite**, with coleweight place **17,745** (needs the top 5).";
     assert_shown(&mut core, actions, now, expected);
 }

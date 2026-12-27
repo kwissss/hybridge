@@ -11,10 +11,9 @@ use super::waitlist_level::{
 use super::*;
 
 const TRY_AGAIN: &str = "Hybridge couldn't check your coleweight. Try again in a minute.";
-const NO_PLACE_CHECK: &str =
-    "⚠️ **The waitlist doesn't check global places** while coleweight is off on the Commands page.";
+const NO_PLACE_CHECK: &str = "⚠️ **The waitlist doesn't check coleweight places** while coleweight is off on the Commands page.";
 
-// The open waitlist of a guild that asks for global place 5,000. Steve (8) and Alex (9) are linked.
+// The open waitlist of a guild that asks for coleweight place 5,000. Steve (8) and Alex (9) are linked.
 fn least_5000() -> (Settings, Kept) {
     let (settings, kept) = open_waitlist();
     let settings = settings
@@ -47,7 +46,7 @@ fn a_player_at_the_minimum_place_joins_the_queue() {
 
 #[test]
 fn a_player_without_the_place_cannot_join_the_queue() {
-    let missed = "You're at global place 5,001, and the guild asks for the top 5,000. Press Join again once you reach it.";
+    let missed = "You're at coleweight place 5,001, and the guild asks for the top 5,000. Press Join again once you reach it.";
     let turn_on = "Your SkyBlock API is hidden, so Hybridge can't check your coleweight. Turn on Skills and Collections in the SkyBlock Menu under Settings, API Settings, then press Join again in a minute.";
     for (label, answer, text) in [
         ("missed", steve_at(5_001), missed),

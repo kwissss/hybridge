@@ -140,7 +140,7 @@ fn the_audit_of_a_promotion_names_the_place_that_the_rule_asks_for() {
     assert_eq!(promotions(&all), ["Alex Elite"]);
     let promoted = "[MVP+] Alex was promoted from Member to Elite";
     let replied = core.handle(line(promoted), at);
-    let reason = "From Member to Elite, whose rule asks for 200 days in the guild and global place in the top 5,000.";
+    let reason = "From Member to Elite, whose rule asks for 200 days in the guild and coleweight place in the top 5,000.";
     assert!(
         replied.iter().any(|action| matches!(action,
             Action::Audit { card, .. } if format!("{card:?}").contains(reason))),
