@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.10](https://github.com/kwissss/hybridge/compare/0.1.9...0.1.10) (2026-12-27)
+
+
+### Features
+
+* **commands:** bold the result of each answer in the bridge channel ([#424](https://github.com/kwissss/hybridge/issues/424)) ([c2a0720](https://github.com/kwissss/hybridge/commit/c2a0720e4dbdebb2e9e16249d42493bd9e1fe881))
+* **commands:** shorten the answers of boards and lookups ([#428](https://github.com/kwissss/hybridge/issues/428)) ([f2baa9d](https://github.com/kwissss/hybridge/commit/f2baa9d3c3e3c24a2f2d29b6a5e37e37aa1f05c5))
+
+
+### Bug Fixes
+
+* **config:** drop the notes that player names and UUIDs go to other services ([#435](https://github.com/kwissss/hybridge/issues/435)) ([9ad4b8d](https://github.com/kwissss/hybridge/commit/9ad4b8d0b0447e813a3c378f47796a44169663b0))
+* **config:** say in the form labels that a place is one for coleweight ([#427](https://github.com/kwissss/hybridge/issues/427)) ([9046489](https://github.com/kwissss/hybridge/commit/90464895978446406b53f0049b770b4a8a0c1202))
+* **discord:** try again to open a DM channel after a short failure ([4e409d9](https://github.com/kwissss/hybridge/commit/4e409d9975ad75d8c5d049df210678c18727d21e))
+
 ## [0.1.9](https://github.com/kwissss/hybridge/compare/0.1.8...0.1.9) (2026-12-26)
 
 
