@@ -87,7 +87,8 @@ fn cost_table(body: &str) -> Option<String> {
 }
 
 impl Core {
-    // Before the tick of automatic ranks, whose run takes the places of a round that is on.
+    // Before the tick of automatic ranks, whose run takes the places of a round that is on. If both
+    // were due on one tick and the run came first, it would read a member whom the round reads again.
     pub(super) fn coleweight_round_tick(&mut self, now: Instant) -> Vec<Action> {
         if !self.settings.leaderboards() {
             self.coleweight_rounds.running = None;
