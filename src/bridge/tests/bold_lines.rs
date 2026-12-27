@@ -11,6 +11,7 @@ use super::dice_rolls::{count, dice_core, dice_kept, side};
 use super::fun::{fun_core, steve_types};
 use super::market_prices::{answered_by, prices_core, recorded};
 use super::next_ranks::{answered, member_start, start, with_guild_data};
+use super::profile_lookups::coins;
 use super::skyblock_events::ELECTION;
 use super::skyblock_lookups::{HYPIXEL_EMPTY_PROFILE, HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK};
 use super::*;
@@ -26,7 +27,15 @@ fn last_post(actions: &[Action]) -> &str {
     posts.next_back().expect("a post")
 }
 
+// The starts of the lines that Pridge redraws by their exact shape. It takes any other line with a
+// colon and a space for a Discord message.
+const PRIDGE_SHAPES: [&str; 3] = ["F3 data for ", "Trophy fish for ", "Bazaar data for "];
+
 fn assert_shown(core: &mut Core, actions: Vec<Action>, now: Instant, expected: &str) {
+    let redrawn = PRIDGE_SHAPES
+        .iter()
+        .any(|start| expected.starts_with(start));
+    assert_eq!(expected.contains(": "), redrawn, "{expected}");
     let actions = shown_over_time(core, actions, now);
     assert_eq!(last_post(&actions), expected);
     let game = expected.replace("**", "").replace('\\', "");
@@ -39,22 +48,22 @@ fn a_lookup_shows_the_player_and_the_result_in_bold() {
         (
             "skills",
             HYPIXEL_MEMBER_PROFILES,
-            "Skill average for **PolarBlunk** (Apple) is **55.7**, with Farming 60, Mining 60, Combat 60, Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50.",
+            "**PolarBlunk** (Apple) skill average **55.7**, Farming 60, Mining 60, Combat 60, Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60, Hunting 50",
         ),
         (
             "catacombs",
             HYPIXEL_MEMBER_PROFILES,
-            "Catacombs level for **PolarBlunk** (Apple) is **40**, with 8,322 secrets, class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34 and Tank 37.",
+            "**PolarBlunk** (Apple) Catacombs **40**, 8,322 secrets, class average 34.2, Healer 32, Mage 33, Berserk 35, Archer 34, Tank 37",
         ),
         (
             "slayer",
             HYPIXEL_MEMBER_PROFILES,
-            "Slayer levels for **PolarBlunk** (Apple) are Zombie **9** (1.4M XP), Spider **9** (3.5M XP), Wolf **8** (817.8K XP), Enderman **8** (678.8K XP), Blaze **6** (33.6K XP) and Vampire **5** (13K XP).",
+            "**PolarBlunk** (Apple) slayers, Zombie **9** (1.4M XP), Spider **9** (3.5M XP), Wolf **8** (817.8K XP), Enderman **8** (678.8K XP), Blaze **6** (33.6K XP), Vampire **5** (13K XP)",
         ),
         (
             "bestiary",
             HYPIXEL_MEMBER_PROFILES,
-            "Bestiary milestone for **PolarBlunk** (Apple) is **371**, counting claimed rewards.",
+            "**PolarBlunk** (Apple) bestiary milestone **371**, counting claimed rewards",
         ),
         (
             "f3",
@@ -64,7 +73,7 @@ fn a_lookup_shows_the_player_and_the_result_in_bold() {
         (
             "kuudra",
             HYPIXEL_MEMBER_PROFILES,
-            "Kuudra runs for **PolarBlunk** (Apple) are Basic **34**, Hot **133**, Burning **2**, Fiery **50** and Infernal **420**.",
+            "**PolarBlunk** (Apple) Kuudra runs, Basic **34**, Hot **133**, Burning **2**, Fiery **50**, Infernal **420**",
         ),
         (
             "trophyfish",
@@ -74,12 +83,12 @@ fn a_lookup_shows_the_player_and_the_result_in_bold() {
         (
             "essence",
             HYPIXEL_MEMBER_PROFILES,
-            "Essence for **PolarBlunk** (Apple) is Undead **106,525**, Crimson **75,214**, Wither **31,749**, Safari **20,391**, Ice **9,891**, Diamond **8,396**, Gold **6,036**, Spider **110** and Dragon **10**.",
+            "**PolarBlunk** (Apple) essence, Undead **106,525**, Crimson **75,214**, Wither **31,749**, Safari **20,391**, Ice **9,891**, Diamond **8,396**, Gold **6,036**, Spider **110**, Dragon **10**",
         ),
         (
             "purse",
             HYPIXEL_MEMBER_PROFILES,
-            "**PolarBlunk** (Apple) has **3.9B** coins in the purse, **1B** in the bank and **1.1B** in the personal bank.",
+            "**PolarBlunk** (Apple) purse **3.9B** coins, bank **1B**, personal bank **1.1B**",
         ),
         (
             "m7",
@@ -188,15 +197,15 @@ fn the_dice_stats_show_the_profit_and_the_place_in_bold_and_the_board_its_names(
     for (command, expected) in [
         (
             "!dice stats Alex",
-            "**Alex** is **down 26.7M** coins after 40 rolls, with no sixes and no dyes, place **2** of 2.",
+            "**Alex** **down 26.7M** coins, 40 rolls, no sixes, no dyes, place **2** of 2",
         ),
         (
             "!dice stats Bob",
-            "**Bob** is **down 4.7M** coins after 7 rolls, with no sixes and no dyes, 3 more rolls for a place.",
+            "**Bob** **down 4.7M** coins, 7 rolls, no sixes, no dyes, 3 more rolls for a place",
         ),
         (
             "!dice top",
-            "The dice board starts with **Steve** down 13.3M coins and **Alex** down 26.7M coins. Everyone together is down 44.7M coins.",
+            "Top dice profit, #1 **Steve** down 13.3M, #2 **Alex** down 26.7M, everyone down 44.7M",
         ),
     ] {
         let (mut core, now) = dice_core(&members, dice_kept(&members, rows()), &[]);
@@ -213,12 +222,10 @@ fn a_coleweight_board_shows_only_the_names_in_bold() {
     for (command, expected) in [
         (
             "!cw top",
-            "The coleweight leaderboard starts with **Alex** at 101.5 and **Bob** at 50.",
+            "Top coleweight, #1 **Alex** 101.5, #2 **Bob** 50",
         ),
-        (
-            "!cw week",
-            "The top coleweight gain of the last 7 days is 1.5 by **Alex** in 1 day.",
-        ),
+        ("!cw week", "Top coleweight (7d), #1 **Alex** +1.5 (1d)"),
+        ("!cw month", "Top coleweight (30d), #1 **Alex** +1.5 (1d)"),
     ] {
         days.at += Duration::from_secs(10);
         let actions = days.core.handle(steve_types(command), days.at);
@@ -233,6 +240,7 @@ fn competition_line(world: &mut World) -> String {
     world.wait(5);
     let post = last_post(&world.others).to_string();
     assert_eq!(world.lines, [post.replace("**", "")]);
+    assert!(!post.contains(": "), "{post}");
     post
 }
 
@@ -252,11 +260,11 @@ fn a_competition_shows_its_start_or_the_names_of_the_first_in_bold() {
     world.go_to(november(17, 0, 10));
     assert_eq!(
         competition_line(&mut world),
-        "The first in Winter Rush are **Bob** with 5.5 and **Alex** with 2. It ends in 1d 23h."
+        "Winter Rush, #1 **Bob** +5.5, #2 **Alex** +2, ends in 1d 23h"
     );
     world.lines.clear();
     world.go_to(november(19, 0, 10));
-    let result = "Winter Rush is over. The first 2 are Bob with 5.5 and Alex with 2.";
+    let result = "Winter Rush is over, #1 Bob +5.5, #2 Alex +2";
     assert!(
         world.lines.iter().any(|line| line == result),
         "{:?}",
@@ -264,7 +272,60 @@ fn a_competition_shows_its_start_or_the_names_of_the_first_in_bold() {
     );
     assert_eq!(
         competition_line(&mut world),
-        "Winter Rush is over. The first 2 are **Bob** with 5.5 and **Alex** with 2."
+        "Winter Rush is over, #1 **Bob** +5.5, #2 **Alex** +2"
+    );
+}
+
+#[test]
+fn an_unknown_purse_and_a_hidden_bank_are_plain() {
+    for (purse, bank, expected) in [
+        (
+            None,
+            Some(850_000_000.0),
+            "**PolarBlunk** (Apple) purse unknown, bank **850M** coins",
+        ),
+        (
+            Some(12_400_000.0),
+            None,
+            "**PolarBlunk** (Apple) purse **12.4M** coins, bank hidden",
+        ),
+    ] {
+        let (mut core, now) = ready_core_with(knows_steve());
+        let mut actions = core.handle(steve_types("!purse PolarBlunk"), now);
+        let name = Fetch::UuidOfName("polarblunk".into());
+        actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
+        let profiles = coins(purse, bank, None);
+        let fetch = Fetch::Profiles(POLARBLUNK);
+        actions.extend(core.handle(fetched(fetch, &profiles), now));
+        assert_shown(&mut core, actions, now, expected);
+    }
+}
+
+#[test]
+fn the_result_of_a_competition_shows_one_member_and_the_note_about_unread_ones() {
+    let mut world = signed_up("bold-result-with-note", &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 101.0)]);
+    world.go_to(november(18, 12, 0));
+    world.forget();
+    world.down_until(november(19, 1, 1));
+    world.go_to(november(19, 2, 0));
+    assert_eq!(
+        competition_line(&mut world),
+        "Winter Rush is over, #1 **Alex** +1. Hybridge couldn't read 2 members at the end, so \
+         their last good reads count."
+    );
+}
+
+#[test]
+fn members_with_the_same_gain_share_a_place_in_the_line_of_a_competition() {
+    let mut world = signed_up("shared-place-competition", &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 10));
+    world.weigh(&[(ALEX, 102.0), (BOB, 102.0)]);
+    world.go_to(november(17, 0, 10));
+    assert_eq!(
+        competition_line(&mut world),
+        "Winter Rush, #1 **Alex** +2, #1 **Bob** +2, ends in 1d 23h"
     );
 }
 

@@ -66,6 +66,14 @@ impl GameLine {
         chat_text(text, filtered_words).len()
     }
 
+    // Whether guild chat shows the whole text, also when Hypixel refuses it as a repeat and it goes
+    // again with an ending.
+    pub fn fits_twice(text: &str, filtered_words: &[String]) -> bool {
+        let text = chat_text(text, filtered_words);
+        let ending = 1 + repeat_signs(text.chars().count());
+        text.len() + ending <= Self::room(Chat::Guild.chat_prefix())
+    }
+
     // The text after the start that the line was made with, as the game gets it.
     pub fn text_after(&self, start: &str) -> &str {
         &self.0[start.len() + 1..]
@@ -110,6 +118,13 @@ impl TooLong {
     pub fn cut(self) -> GameLine {
         GameLine(cut_line(self.0))
     }
+}
+
+// The signs in the ending of a refused line with this many characters. Hypixel refuses a line that
+// is similar to one of the last lines, and a longer line needs a longer ending. In a live test, an
+// ending of 0.18 of the line's length passed at each length, and half of that did not.
+pub fn repeat_signs(length: usize) -> usize {
+    (length * 18).div_ceil(100) + 1
 }
 
 fn chat_text(text: &str, filtered_words: &[String]) -> String {

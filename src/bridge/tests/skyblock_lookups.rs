@@ -56,8 +56,8 @@ fn skills_show_the_skill_average_and_each_skill_level() {
     let answer = game_answer("!skills PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Skill average for PolarBlunk (Apple) is 55.7, with Farming 60, Mining 60, Combat 60, \
-         Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50."
+        "PolarBlunk (Apple) skill average 55.7, Farming 60, Mining 60, Combat 60, Foraging 57, \
+         Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60, Hunting 50"
     );
     assert!(!answer.contains(": "), "{answer}");
 }
@@ -67,8 +67,8 @@ fn catacombs_show_the_secrets_the_class_average_and_each_class_level() {
     let answer = game_answer("!catacombs PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Catacombs level for PolarBlunk (Apple) is 40, with 8,322 secrets, class average 34.2, \
-         Healer 32, Mage 33, Berserk 35, Archer 34 and Tank 37."
+        "PolarBlunk (Apple) Catacombs 40, 8,322 secrets, class average 34.2, Healer 32, Mage 33, \
+         Berserk 35, Archer 34, Tank 37"
     );
     assert!(!answer.contains(": "), "{answer}");
 }
@@ -134,8 +134,8 @@ fn slayer_answers_show_each_level_or_one_slayer_in_pridge_shape() {
     let answer = game_answer("!slayer PolarBlunk", HYPIXEL_MEMBER_PROFILES);
     assert_eq!(
         answer,
-        "Slayer levels for PolarBlunk (Apple) are Zombie 9 (1.4M XP), Spider 9 (3.5M XP), \
-         Wolf 8 (817.8K XP), Enderman 8 (678.8K XP), Blaze 6 (33.6K XP) and Vampire 5 (13K XP)."
+        "PolarBlunk (Apple) slayers, Zombie 9 (1.4M XP), Spider 9 (3.5M XP), Wolf 8 (817.8K XP), \
+         Enderman 8 (678.8K XP), Blaze 6 (33.6K XP), Vampire 5 (13K XP)"
     );
     assert!(!answer.contains(": "), "{answer}");
     let cases = [
@@ -183,8 +183,8 @@ fn skills_above_50_need_the_players_cap_unlocks() {
     });
     assert_eq!(
         game_answer("!skills PolarBlunk", &without),
-        "Skill average for PolarBlunk (Apple) is 53.7, with Farming 50, Mining 60, Combat 60, \
-         Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 50 and Hunting 50."
+        "PolarBlunk (Apple) skill average 53.7, Farming 50, Mining 60, Combat 60, Foraging 57, \
+         Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 50, Hunting 50"
     );
     let fewer = apple_with(|member| {
         member["jacobs_contest"]["perks"]["farming_level_cap"] = 5.into();
@@ -230,18 +230,18 @@ fn an_unknown_skill_class_or_slayer_gets_the_whole_answer() {
     let cases = [
         (
             "!skills PolarBlunk farmingg",
-            "Skill average for PolarBlunk (Apple) is 55.7, with Farming 60, Mining 60, Combat 60, \
-             Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50.",
+            "PolarBlunk (Apple) skill average 55.7, Farming 60, Mining 60, Combat 60, Foraging 57, \
+             Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60, Hunting 50",
         ),
         (
             "!catacombs PolarBlunk wizard",
-            "Catacombs level for PolarBlunk (Apple) is 40, with 8,322 secrets, class average 34.2, \
-             Healer 32, Mage 33, Berserk 35, Archer 34 and Tank 37.",
+            "PolarBlunk (Apple) Catacombs 40, 8,322 secrets, class average 34.2, Healer 32, Mage \
+             33, Berserk 35, Archer 34, Tank 37",
         ),
         (
             "!slayer PolarBlunk revenant",
-            "Slayer levels for PolarBlunk (Apple) are Zombie 9 (1.4M XP), Spider 9 (3.5M XP), \
-             Wolf 8 (817.8K XP), Enderman 8 (678.8K XP), Blaze 6 (33.6K XP) and Vampire 5 (13K XP).",
+            "PolarBlunk (Apple) slayers, Zombie 9 (1.4M XP), Spider 9 (3.5M XP), Wolf 8 (817.8K \
+             XP), Enderman 8 (678.8K XP), Blaze 6 (33.6K XP), Vampire 5 (13K XP)",
         ),
     ];
     for (command, expected) in cases {
@@ -329,26 +329,11 @@ fn slash_skills_in_the_guild_channel_shows_both_arguments_in_the_game() {
 fn short_names_run_their_lookups_in_the_game() {
     let cases = [
         ("!lvl PolarBlunk", "SkyBlock level for PolarBlunk (Apple)"),
-        (
-            "!skill PolarBlunk",
-            "Skill average for PolarBlunk (Apple) is 55.7",
-        ),
-        (
-            "!SA PolarBlunk",
-            "Skill average for PolarBlunk (Apple) is 55.7",
-        ),
-        (
-            "!cata PolarBlunk",
-            "Catacombs level for PolarBlunk (Apple) is 40",
-        ),
-        (
-            "!dungeons PolarBlunk",
-            "Catacombs level for PolarBlunk (Apple) is 40",
-        ),
-        (
-            "!slayers PolarBlunk",
-            "Slayer levels for PolarBlunk (Apple) are",
-        ),
+        ("!skill PolarBlunk", "PolarBlunk (Apple) skill average 55.7"),
+        ("!SA PolarBlunk", "PolarBlunk (Apple) skill average 55.7"),
+        ("!cata PolarBlunk", "PolarBlunk (Apple) Catacombs 40"),
+        ("!dungeons PolarBlunk", "PolarBlunk (Apple) Catacombs 40"),
+        ("!slayers PolarBlunk", "PolarBlunk (Apple) slayers,"),
     ];
     for (command, start) in cases {
         let answer = game_answer(command, HYPIXEL_MEMBER_PROFILES);

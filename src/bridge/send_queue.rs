@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::game_answers::AfterLine;
-use super::in_game::GameLine;
+use super::in_game::{GameLine, repeat_signs};
 use super::late_answers::{LateAnswers, UnansweredLine};
 use super::lost_messages::{LostReplies, Origin};
 use super::runner::Retry;
@@ -447,12 +447,8 @@ impl SendQueue {
     // is cut for it.
     fn with_ending(&mut self, line: &Line) -> Option<GameLine> {
         let sign = REPEAT_SIGNS[self.repeat_marks % REPEAT_SIGNS.len()];
-        // Hypixel refuses a line that is similar to one of the last lines, and a longer line
-        // needs a longer ending. In a live test, an ending of 0.18 of the line's length passed
-        // at each length, and half of that did not.
         let length = line.text.text_after(line.kind).chars().count();
-        let count = (length * 18).div_ceil(100) + 1;
-        let ending = format!(" {}", sign.repeat(count));
+        let ending = format!(" {}", sign.repeat(repeat_signs(length)));
         let with_ending = match line.origin {
             Some(_) => line.text.with_ending_in_part(&ending)?,
             None => line.text.with_mark(&ending),

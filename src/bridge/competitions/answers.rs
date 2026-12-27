@@ -1,18 +1,18 @@
 use std::time::{Instant, SystemTime};
 
 use crate::bridge::answer_style::{decimals, duration};
-use crate::bridge::bold::bold;
+use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::{GREEN, unix};
-use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::commands::{Invocation, failure_card};
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::full_standings::{Board, Standings, full_button};
+use crate::bridge::in_game::GameLine;
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Press, Requester};
 
 use super::cards::{GONE, day, heading, signed_up};
-use super::standings::SHOWN;
+use super::standings::{SHOWN, SHOWN_IN_GAME};
 use super::{Competition, Stage};
 
 const TITLE: &str = "Competition";
@@ -268,16 +268,24 @@ impl Core {
         }
         let end = competition.end();
         let board = self.standings(competition);
-        let first = self.first_in_game(&board);
+        let first = self.first_in_game(&board, 1);
         let ends = when(competition, wall);
-        let line = match first.len() {
-            _ if board.is_empty() => {
-                let hint = self.sign_up_hint(competition, wall);
-                format!("Nobody has signed up for {name} yet. {ends} {hint}")
-            }
-            0 => format!("Nobody who signed up for {name} has gained coleweight yet. {ends}"),
-            1 => format!("The first in {name} is {}. {ends}", first[0]),
-            _ => format!("The first in {name} are {}. {ends}", and_list(&first)),
+        let line = if board.is_empty() {
+            let hint = self.sign_up_hint(competition, wall);
+            format!("Nobody has signed up for {name} yet. {ends} {hint}")
+        } else if first.is_empty() {
+            format!("Nobody who signed up for {name} has gained coleweight yet. {ends}")
+        } else {
+            // The end of the line says how long the competition goes on, so with a long name fewer
+            // players show.
+            let (does, left) = next_change(competition, wall);
+            let line = |first: &str| format!("{name}, {first}, {does} in {left}");
+            let words = self.settings.filtered_words();
+            (2..=SHOWN_IN_GAME)
+                .rev()
+                .map(|count| line(&self.first_in_game(&board, count)))
+                .find(|line| GameLine::fits_twice(&without_bold(line), words))
+                .unwrap_or_else(|| line(&first))
         };
         let mut buttons = Vec::new();
         let rows = if board.is_empty() {

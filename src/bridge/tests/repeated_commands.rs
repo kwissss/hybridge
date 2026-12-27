@@ -6,8 +6,9 @@ use super::*;
 
 #[test]
 fn what_makes_a_repeated_command_new_is_no_argument() {
-    let expected = "Skill average for PolarBlunk (Apple) is 55.7, with Farming 60, Mining 60, Combat 60, \
-         Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60 and Hunting 50.";
+    let expected = "PolarBlunk (Apple) skill average 55.7, Farming 60, Mining 60, Combat 60, \
+                    Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60, \
+                    Hunting 50";
     for command in [
         "!skills PolarBlunk .........",
         "!skills PolarBlunk ! ...",

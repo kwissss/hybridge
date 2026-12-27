@@ -24,6 +24,7 @@ mod banned_messages;
 mod bans;
 mod best_levels;
 mod blank_marks;
+mod board_lines;
 mod bold_answers;
 mod bold_lines;
 mod boop;

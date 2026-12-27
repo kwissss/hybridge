@@ -35,8 +35,7 @@ fn start(links: Vec<Link>) -> (Core, Instant) {
     dice_core(&MEMBERS, kept, &[])
 }
 
-const STEVE_LINE: &str =
-    "Steve is up 6.7M coins after 212 rolls, with 9 sixes and 1 dye, place 2 of 3.";
+const STEVE_LINE: &str = "Steve up 6.7M coins, 212 rolls, 9 sixes, 1 dye, place 2 of 3";
 
 #[test]
 fn dice_stats_answers_in_the_game_and_with_the_prefix_on_discord() {
@@ -53,23 +52,23 @@ fn dice_stats_answers_in_the_game_and_with_the_prefix_on_discord() {
         (
             "with signs",
             steve_types("!dice stats! alex ..."),
-            "Alex is down 26.7M coins after 40 rolls, with no sixes and no dyes, place 3 of 3.",
+            "Alex down 26.7M coins, 40 rolls, no sixes, no dyes, place 3 of 3",
         ),
         (
             "three rolls too few",
             steve_types("!dice stats Bob"),
-            "Bob is down 4.7M coins after 7 rolls, with no sixes and no dyes, 3 more rolls for a place.",
+            "Bob down 4.7M coins, 7 rolls, no sixes, no dyes, 3 more rolls for a place",
         ),
         (
             "outside the guild",
             steve_types("!dice stats Dave"),
-            "Dave is up 8.3M coins after 100 rolls, with 5 sixes and no dyes, place 1 of 3.",
+            "Dave up 8.3M coins, 100 rolls, 5 sixes, no dyes, place 1 of 3",
         ),
         ("own on Discord", on_discord("!dice stats"), STEVE_LINE),
         (
             "another player on Discord",
             on_discord("!dice stats Dave"),
-            "Dave is up 8.3M coins after 100 rolls, with 5 sixes and no dyes, place 1 of 3.",
+            "Dave up 8.3M coins, 100 rolls, 5 sixes, no dyes, place 1 of 3",
         ),
     ] {
         let (mut core, now) = start(vec![link(9, "Steve")]);
@@ -169,46 +168,14 @@ fn a_slash_command_in_the_guild_channel_shows_the_line_in_the_game() {
 fn each_kind_of_result_has_its_profit_on_both_dice() {
     use Dice::{High, Normal};
     for (dice, rolled, line) in [
-        (
-            Normal,
-            1,
-            "down 666.7K coins after 1 roll, with no sixes and no dyes",
-        ),
-        (
-            Normal,
-            5,
-            "down 666.7K coins after 1 roll, with no sixes and no dyes",
-        ),
-        (
-            Normal,
-            6,
-            "up 14.3M coins after 1 roll, with 1 six and no dyes",
-        ),
-        (
-            Normal,
-            7,
-            "down 666.7K coins after 1 roll, with no sixes and 1 dye",
-        ),
-        (
-            High,
-            1,
-            "down 6.7M coins after 1 roll, with no sixes and no dyes",
-        ),
-        (
-            High,
-            5,
-            "down 6.7M coins after 1 roll, with no sixes and no dyes",
-        ),
-        (
-            High,
-            6,
-            "up 93.3M coins after 1 roll, with 1 six and no dyes",
-        ),
-        (
-            High,
-            7,
-            "down 6.7M coins after 1 roll, with no sixes and 1 dye",
-        ),
+        (Normal, 1, "down 666.7K coins, 1 roll, no sixes, no dyes"),
+        (Normal, 5, "down 666.7K coins, 1 roll, no sixes, no dyes"),
+        (Normal, 6, "up 14.3M coins, 1 roll, 1 six, no dyes"),
+        (Normal, 7, "down 666.7K coins, 1 roll, no sixes, 1 dye"),
+        (High, 1, "down 6.7M coins, 1 roll, no sixes, no dyes"),
+        (High, 5, "down 6.7M coins, 1 roll, no sixes, no dyes"),
+        (High, 6, "up 93.3M coins, 1 roll, 1 six, no dyes"),
+        (High, 7, "down 6.7M coins, 1 roll, no sixes, 1 dye"),
     ] {
         let kept = dice_kept(&MEMBERS, vec![]);
         let (mut core, now) = dice_core(&MEMBERS, kept, &side(dice, rolled));
@@ -217,7 +184,7 @@ fn each_kind_of_result_has_its_profit_on_both_dice() {
         let later = now + Duration::from_secs(6);
         assert_eq!(
             answers(&mut core, steve_types("!dice stats"), later),
-            format!("Steve is {line}, 9 more rolls for a place."),
+            format!("Steve {line}, 9 more rolls for a place"),
             "{dice:?} {rolled}"
         );
     }

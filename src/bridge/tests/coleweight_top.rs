@@ -40,7 +40,7 @@ fn cw_top_names_the_first_members_by_weight_in_the_game() {
     let (mut core, now) = first_round(&WEIGHTS);
     assert_eq!(
         in_game(&mut core, "!cw top", now),
-        "The coleweight leaderboard starts with Alex at 1,500.5, Bob at 727.59 and Steve at 727.59."
+        "Top coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
     );
 }
 
@@ -126,13 +126,16 @@ fn help_names_the_switch_that_is_off() {
 
 // A guild of 13 whose members have 1 to 13 coleweight, from player_01 to player_13.
 pub(super) fn guild_of_13(also: impl FnOnce(&[PlayerUuid], &mut Kept)) -> (Core, Instant) {
+    guild_of_13_named(|index| format!("player_{index:02}"), also)
+}
+
+// The same guild with these names for the members 1 to 13.
+pub(super) fn guild_of_13_named(
+    name: impl Fn(u32) -> String,
+    also: impl FnOnce(&[PlayerUuid], &mut Kept),
+) -> (Core, Instant) {
     let players: Vec<(PlayerUuid, String)> = (1..=13)
-        .map(|index| {
-            (
-                player_uuid(&format!("{index:032x}")),
-                format!("player_{index:02}"),
-            )
-        })
+        .map(|index| (player_uuid(&format!("{index:032x}")), name(index)))
         .collect();
     let rows: Vec<(PlayerUuid, &str, u64)> = (players.iter())
         .map(|(uuid, name)| (*uuid, name.as_str(), super::purge::LONG_AGO))
@@ -324,9 +327,13 @@ fn before_the_member_list_is_read_the_boards_say_so() {
     };
     let not_read = "The bridge has not read the member list yet. Try again in a minute.";
     for (command, period, known) in [
-        ("!cw top", "", "Alex at 105"),
-        ("!cw week", "week", "is 5 by Alex"),
-        ("!cw month", "month", "is 5 by Alex"),
+        ("!cw top", "", "Top coleweight, #1 Alex 105"),
+        ("!cw week", "week", "Top coleweight (7d), #1 Alex +5 (1d)"),
+        (
+            "!cw month",
+            "month",
+            "Top coleweight (30d), #1 Alex +5 (1d)",
+        ),
     ] {
         let (mut core, now) = ready_core_with((leaderboards_on(), kept()));
         assert_eq!(in_game(&mut core, command, now), not_read, "{command}");
@@ -337,6 +344,6 @@ fn before_the_member_list_is_read_the_boards_say_so() {
         );
         let (mut core, now, _) = logged_in((leaderboards_on(), kept()));
         let line = in_game(&mut core, command, now);
-        assert!(line.contains(known), "{line}");
+        assert_eq!(line, known);
     }
 }

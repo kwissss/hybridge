@@ -37,7 +37,7 @@ fn dice_top_ranks_the_players_with_ten_rolls_by_profit() {
     let (game, card) = top(&MEMBERS, rows);
     assert_eq!(
         game,
-        "The dice board starts with Dave up 286.7M coins, Alex up 128.3M coins and _Eve_ down 6.7M coins. Everyone together is up 364M coins."
+        "Top dice profit, #1 Dave up 286.7M, #2 Alex up 128.3M, #3 _Eve_ down 6.7M, #3 Steve down 6.7M, #5 Carl down 166.7M, everyone up 364M"
     );
     assert_eq!(
         card.sections,
@@ -151,6 +151,6 @@ fn a_roll_changes_the_board() {
             steve_types("!dice top"),
             now + Duration::from_secs(6)
         ),
-        "The dice board starts with Steve down 12.7M coins. Everyone together is down 12.7M coins."
+        "Top dice profit, #1 Steve down 12.7M, everyone down 12.7M"
     );
 }

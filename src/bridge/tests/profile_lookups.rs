@@ -20,7 +20,7 @@ fn assert_lookup(command: &str, profiles: &str, line: &str, facts: &[(&str, &str
 
 #[test]
 fn bestiary_shows_the_last_claimed_milestone() {
-    let line = "Bestiary milestone for PolarBlunk (Apple) is 371, counting claimed rewards.";
+    let line = "PolarBlunk (Apple) bestiary milestone 371, counting claimed rewards";
     assert_lookup(
         "bestiary",
         HYPIXEL_MEMBER_PROFILES,
@@ -49,8 +49,8 @@ fn bestiary_says_that_a_player_claimed_no_milestone() {
 
 #[test]
 fn kuudra_shows_the_runs_of_each_tier() {
-    let line = "Kuudra runs for PolarBlunk (Apple) are Basic 34, Hot 133, Burning 2, Fiery 50 \
-                and Infernal 420.";
+    let line = "PolarBlunk (Apple) Kuudra runs, Basic 34, Hot 133, Burning 2, Fiery 50, Infernal \
+                420";
     assert_lookup(
         "kuudra",
         HYPIXEL_MEMBER_PROFILES,
@@ -72,7 +72,7 @@ fn kuudra_shows_zeros_for_a_player_who_never_fought_it() {
     assert_lookup(
         "kuudra",
         HYPIXEL_EMPTY_PROFILE,
-        "Kuudra runs for PolarBlunk (Cucumber) are Basic 0, Hot 0, Burning 0, Fiery 0 and Infernal 0.",
+        "PolarBlunk (Cucumber) Kuudra runs, Basic 0, Hot 0, Burning 0, Fiery 0, Infernal 0",
         &[
             ("Basic", "0"),
             ("Hot", "0"),
@@ -115,8 +115,8 @@ fn trophy_fish_take_the_shape_of_the_pridge_rule() {
 
 #[test]
 fn essence_shows_each_type_from_most_to_least() {
-    let line = "Essence for PolarBlunk (Apple) is Undead 106,525, Crimson 75,214, Wither 31,749, \
-                Safari 20,391, Ice 9,891, Diamond 8,396, Gold 6,036, Spider 110 and Dragon 10.";
+    let line = "PolarBlunk (Apple) essence, Undead 106,525, Crimson 75,214, Wither 31,749, Safari \
+                20,391, Ice 9,891, Diamond 8,396, Gold 6,036, Spider 110, Dragon 10";
     assert_lookup(
         "essence",
         HYPIXEL_MEMBER_PROFILES,
@@ -150,7 +150,7 @@ fn essence_takes_new_types_and_leaves_out_types_with_none() {
             "ICE": {},
             "GOLD": {"current": 7},
         })),
-        "Essence for PolarBlunk (Apple) is Deep sea 1,200 and Gold 7."
+        "PolarBlunk (Apple) essence, Deep sea 1,200, Gold 7"
     );
     assert_eq!(
         essence(serde_json::json!({"WITHER": {"current": 0}})),
@@ -170,7 +170,7 @@ fn the_name_of_an_essence_changes_neither_the_card_nor_the_shape_of_the_line() {
     assert_lookup(
         "essence",
         &profiles,
-        "Essence for PolarBlunk (Apple) is *deep* - sea 1,200 and Gold 7.",
+        "PolarBlunk (Apple) essence, *deep* - sea 1,200, Gold 7",
         &[
             (r"\*deep\*: sea", "1,200"),
             ("Gold", "7"),
@@ -204,7 +204,7 @@ fn hidden_essence_gets_a_reply_that_says_so() {
 
 // PolarBlunk's Apple profile, which the changes give this purse, this bank, and this personal
 // bank. None leaves a field out.
-fn coins(purse: Option<f64>, bank: Option<f64>, personal: Option<f64>) -> String {
+pub(super) fn coins(purse: Option<f64>, bank: Option<f64>, personal: Option<f64>) -> String {
     let profiles = apple_with(|member| {
         let member = member.as_object_mut().unwrap();
         member.insert("currencies".into(), purse_of(purse));
@@ -227,8 +227,7 @@ fn purse_of(purse: Option<f64>) -> serde_json::Value {
 
 #[test]
 fn purse_shows_the_purse_the_bank_and_the_personal_bank() {
-    let line = "PolarBlunk (Apple) has 3.9B coins in the purse, 1B in the bank and 1.1B in the \
-                personal bank.";
+    let line = "PolarBlunk (Apple) purse 3.9B coins, bank 1B, personal bank 1.1B";
     assert_lookup(
         "purse",
         HYPIXEL_MEMBER_PROFILES,
@@ -253,32 +252,31 @@ fn purse_tells_an_empty_bank_from_a_hidden_one() {
         (
             "a solo profile",
             coins(purse, bank, None),
-            "PolarBlunk (Apple) has 12.4M coins in the purse and 850M in the bank.",
+            "PolarBlunk (Apple) purse 12.4M coins, bank 850M",
             vec![("Purse", "12,400,000"), ("Bank", "850,000,000")],
         ),
         (
             "a personal bank with less than a coin",
             coins(purse, bank, Some(0.625)),
-            "PolarBlunk (Apple) has 12.4M coins in the purse and 850M in the bank.",
+            "PolarBlunk (Apple) purse 12.4M coins, bank 850M",
             vec![("Purse", "12,400,000"), ("Bank", "850,000,000")],
         ),
         (
             "an empty bank",
             coins(Some(1.0), Some(0.0), Some(0.0)),
-            "PolarBlunk (Apple) has 1 coin in the purse and 0 in the bank.",
+            "PolarBlunk (Apple) purse 1 coin, bank 0",
             vec![("Purse", "1"), ("Bank", "0")],
         ),
         (
             "a hidden bank",
             coins(purse, None, None),
-            "PolarBlunk (Apple) has 12.4M coins in the purse, and the bank is hidden.",
+            "PolarBlunk (Apple) purse 12.4M coins, bank hidden",
             vec![("Purse", "12,400,000"), ("Bank", "Hidden")],
         ),
         (
             "a hidden bank and a personal bank",
             coins(purse, None, Some(50_000_000.0)),
-            "PolarBlunk (Apple) has 12.4M coins in the purse and 50M in the personal bank, and \
-             the bank is hidden.",
+            "PolarBlunk (Apple) purse 12.4M coins, bank hidden, personal bank 50M",
             vec![
                 ("Purse", "12,400,000"),
                 ("Bank", "Hidden"),
@@ -288,7 +286,7 @@ fn purse_tells_an_empty_bank_from_a_hidden_one() {
         (
             "no purse",
             coins(None, bank, None),
-            "PolarBlunk (Apple) has 850M coins in the bank, and the purse is unknown.",
+            "PolarBlunk (Apple) purse unknown, bank 850M coins",
             vec![("Purse", "Unknown"), ("Bank", "850,000,000")],
         ),
     ];
@@ -332,13 +330,12 @@ fn each_line_fits_in_the_game_with_the_longest_name_and_high_numbers() {
     let cases = [
         (
             "!bestiary",
-            "Bestiary milestone for WWWWWWWWWWWWWWWW (Pomegranate) is 1,234, counting claimed \
-             rewards.",
+            "WWWWWWWWWWWWWWWW (Pomegranate) bestiary milestone 1,234, counting claimed rewards",
         ),
         (
             "!kuudra",
-            "Kuudra runs for WWWWWWWWWWWWWWWW (Pomegranate) are Basic 1,234,567, Hot 1,234,567, \
-             Burning 1,234,567, Fiery 1,234,567 and Infernal 1,234,567.",
+            "WWWWWWWWWWWWWWWW (Pomegranate) Kuudra runs, Basic 1,234,567, Hot 1,234,567, Burning \
+             1,234,567, Fiery 1,234,567, Infernal 1,234,567",
         ),
         (
             "!trophyfish",
@@ -347,14 +344,13 @@ fn each_line_fits_in_the_game_with_the_longest_name_and_high_numbers() {
         ),
         (
             "!essence",
-            "Essence for WWWWWWWWWWWWWWWW (Pomegranate) is Wither 9,999,999, Diamond 9,999,999, \
-             Undead 9,999,999, Dragon 9,999,999, Spider 9,999,999, Gold 9,999,999, Ice 9,999,999, \
-             Crimson 9,999,999 and Safari 9,999,999.",
+            "WWWWWWWWWWWWWWWW (Pomegranate) essence, Wither 9,999,999, Diamond 9,999,999, Undead \
+             9,999,999, Dragon 9,999,999, Spider 9,999,999, Gold 9,999,999, Ice 9,999,999, Crimson \
+             9,999,999, Safari 9,999,999",
         ),
         (
             "!purse",
-            "WWWWWWWWWWWWWWWW (Pomegranate) has 3.9B coins in the purse, 1B in the bank and 1.1B \
-             in the personal bank.",
+            "WWWWWWWWWWWWWWWW (Pomegranate) purse 3.9B coins, bank 1B, personal bank 1.1B",
         ),
     ];
     for (command, expected) in cases {

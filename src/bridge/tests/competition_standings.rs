@@ -35,17 +35,13 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
     world.go_to(november(17, 0, 10));
     // Carl is not signed up.
     let line = world.in_game("Bob", "!comp");
-    assert_eq!(
-        line,
-        "The first in Winter Rush are Bob with 5.5 and Alex with 2. It ends in 1d 23h."
-    );
+    assert_eq!(line, "Winter Rush, #1 Bob +5.5, #2 Alex +2, ends in 1d 23h");
     // A late sign-up has the gain from the start.
     world.in_game("Carl", "!comp join");
     let line = world.in_game("Bob", "!comp");
     assert_eq!(
         line,
-        "The first in Winter Rush are Carl with 1,200, Bob with 5.5 and Alex with 2. It ends in \
-         1d 23h."
+        "Winter Rush, #1 Carl +1,200, #2 Bob +5.5, #3 Alex +2, ends in 1d 23h"
     );
     let shown = world.on_discord("");
     assert_eq!(
@@ -69,7 +65,7 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
     );
     assert_eq!(
         world.lines,
-        ["Winter Rush is over. The first 3 are Carl with 1,200, Alex with 20.25 and Bob with 5.5."]
+        ["Winter Rush is over, #1 Carl +1,200, #2 Alex +20.25, #3 Bob +5.5"]
     );
     let [(_, closed, false)] = &world.edits[..] else {
         panic!("{:?}", world.edits);
@@ -84,7 +80,7 @@ fn a_competition_goes_from_the_sign_ups_to_the_result() {
     world.forget();
     assert_eq!(
         world.in_game("Bob", "!comp"),
-        "Winter Rush is over. The first 3 are Carl with 1,200, Alex with 20.25 and Bob with 5.5."
+        "Winter Rush is over, #1 Carl +1,200, #2 Alex +20.25, #3 Bob +5.5"
     );
     assert_eq!(world.posts, []);
 }
@@ -111,7 +107,7 @@ fn a_restart_between_the_start_and_the_end_changes_no_result() {
         world
             .lines
             .iter()
-            .any(|i| i == "Winter Rush is over. The first 2 are Alex with 11 and Bob with 1.")
+            .any(|i| i == "Winter Rush is over, #1 Alex +11, #2 Bob +1")
     );
 }
 
@@ -130,14 +126,14 @@ fn a_start_today_counts_from_the_last_midnight() {
     assert_eq!(joined, "Alex signed up for Winter Rush. It ends in 1d.");
     assert_eq!(
         world.in_game("Alex", "!comp"),
-        "The first in Winter Rush is Alex with 30. It ends in 1d."
+        "Winter Rush, #1 Alex +30, ends in 1d"
     );
     world.go_to(november(18, 0, 5));
     assert!(
         world
             .lines
             .iter()
-            .any(|i| i == "Winter Rush is over. The winner is Alex with 31."),
+            .any(|i| i == "Winter Rush is over, #1 Alex +31"),
         "{:?}",
         world.lines
     );
@@ -151,14 +147,14 @@ fn a_member_who_leaves_is_off_the_standings_and_returns_with_the_gains_and_the_s
     world.go_to(november(17, 0, 5));
     world.handle(line("[MVP+] Alex left the guild!"));
     world.members.retain(|name| *name != "Alex");
-    let without = "The first in Winter Rush is Bob with 1. It ends in 1d 23h.";
+    let without = "Winter Rush, #1 Bob +1, ends in 1d 23h";
     assert_eq!(world.in_game("Bob", "!comp"), without);
     world.weigh(&[(ALEX, 500.0)]);
     world.go_to(november(17, 12, 0));
     world.handle(line("[MVP+] Alex joined the guild!"));
     world.members.push("Alex");
     world.wait(5);
-    let back = "The first in Winter Rush are Alex with 10 and Bob with 1. It ends in 1d 11h.";
+    let back = "Winter Rush, #1 Alex +10, #2 Bob +1, ends in 1d 11h";
     assert_eq!(world.in_game("Bob", "!comp"), back);
     // What Alex gained outside the guild does not count.
     world.go_to(november(18, 0, 5));
@@ -166,7 +162,7 @@ fn a_member_who_leaves_is_off_the_standings_and_returns_with_the_gains_and_the_s
     world.handle(line("[MVP+] Bob left the guild!"));
     world.members.retain(|name| *name != "Bob");
     world.go_to(november(19, 0, 5));
-    let result = "Winter Rush is over. The winner is Alex with 13.";
+    let result = "Winter Rush is over, #1 Alex +13";
     assert!(world.lines.iter().any(|i| i == result));
 }
 
@@ -184,10 +180,7 @@ fn the_gains_of_a_member_who_left_stay_until_the_result() {
     world.members.push("Alex");
     world.wait(5);
     let line = world.in_game("Alex", "!comp");
-    assert_eq!(
-        line,
-        "The first in Winter Rush is Alex with 10. It ends in 16d 23h."
-    );
+    assert_eq!(line, "Winter Rush, #1 Alex +10, ends in 16d 23h");
 }
 
 #[test]
@@ -200,10 +193,10 @@ fn a_new_cost_table_keeps_the_gains_and_sets_new_starting_values() {
     world.weigh(&[(ALEX, 700.0)]);
     world.go_to(november(18, 0, 5));
     let line = world.in_game("Alex", "!comp");
-    assert!(line.contains("is Alex with 10."), "{line}");
+    assert!(line.contains("#1 Alex +10, ends in"), "{line}");
     world.weigh(&[(ALEX, 702.5)]);
     world.go_to(november(19, 0, 5));
-    let result = "Winter Rush is over. The winner is Alex with 12.5.";
+    let result = "Winter Rush is over, #1 Alex +12.5";
     assert!(world.lines.iter().any(|i| i == result));
 }
 
