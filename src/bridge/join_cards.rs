@@ -83,6 +83,7 @@ impl JoinCheck {
 }
 
 // What the card shows of the player's best profile.
+#[derive(Clone)]
 pub struct Progress {
     pub level: u64,
     // The skill average, Catacombs, and the slayers.
@@ -295,7 +296,9 @@ impl Core {
         }
         let facts = Facts {
             first: self.link_and_ban(uuid, &check.ban),
-            level: Lines::of(level, self.level_waits(), |level| self.level_lines(level)),
+            level: Lines::of(level, self.level_waits(), |level| {
+                self.level_lines(player, &level)
+            }),
             coleweight: Lines::of(coleweight, COLEWEIGHT_WAITS.into(), |read| {
                 coleweight_line(&read)
             }),
@@ -333,9 +336,9 @@ impl Core {
         )
     }
 
-    fn level_lines(&self, level: FoundLevel) -> String {
+    fn level_lines(&self, player: &str, level: &FoundLevel) -> String {
         let mark = self.mark(Mark::SkyBlockLevel);
-        match level {
+        match needed(level, player) {
             Ok(Progress { level, levels }) => format!("{mark} SkyBlock level {level}.\n{levels}"),
             Err(text) => format!(
                 "{mark} Couldn't check the SkyBlock level. {}",
@@ -344,15 +347,10 @@ impl Core {
         }
     }
 
-    pub(super) fn late_join_level(
-        &mut self,
-        uuid: PlayerUuid,
-        profile: &Result<Option<Profile>, String>,
-    ) -> Vec<Action> {
+    pub(super) fn late_join_level(&mut self, uuid: PlayerUuid, level: &FoundLevel) -> Vec<Action> {
         self.late_answer(uuid, |core, card| {
             if card.facts.level.waits {
-                let level = needed(profile, &card.player).map(Progress::of);
-                card.facts.level = Lines::found(core.level_lines(level));
+                card.facts.level = Lines::found(core.level_lines(&card.player, level));
                 card.changed = true;
             }
         })
