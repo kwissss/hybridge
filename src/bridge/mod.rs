@@ -227,6 +227,7 @@ use commands::mayor::Mayors;
 use commands::moderation::Moderation;
 use commands::next_rank::NextRanks;
 use commands::online::Asked;
+use commands::player_commands::PlayerCommands;
 use commands::raw::RawLines;
 pub use commands::{Argument, Definition, Kind, slash as slash_commands};
 use competitions::Competitions;
@@ -351,6 +352,7 @@ pub struct Core {
     recommended_pressed: Vec<Recommended>,
     fetches: FetchQueue,
     lookups: Lookups,
+    player_commands: PlayerCommands,
     lookup_commands: LookupCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
@@ -513,6 +515,7 @@ impl Core {
             recommended_pressed,
             fetches: FetchQueue::default(),
             lookups: Lookups::default(),
+            player_commands: PlayerCommands::default(),
             lookup_commands: LookupCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),

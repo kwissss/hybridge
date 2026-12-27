@@ -1,0 +1,89 @@
+use std::time::Instant;
+
+use super::Definition;
+use crate::bridge::directory::{Player, Unknown, Waiting};
+use crate::bridge::lookup_answers::{AskedPlayer, Lookup};
+use crate::bridge::{Action, Core, Requester};
+
+// What a command about a player does once the player is known.
+pub(in crate::bridge) enum PlayerCommand {
+    Lookup(Lookup),
+    Coleweight,
+    NextRank,
+    DiceStats,
+}
+
+pub(in crate::bridge) struct PendingCommand {
+    definition: &'static Definition,
+    requester: Requester,
+    command: PlayerCommand,
+}
+
+#[derive(Default)]
+pub(in crate::bridge) struct PlayerCommands {
+    // One list for all these commands, so those that wait for one name go on in the order of the
+    // questions.
+    pub(in crate::bridge) finding: Waiting<PendingCommand>,
+}
+
+impl Core {
+    // Only for a command that has made its own checks, because this defers a slash command.
+    pub(in crate::bridge) fn run_player_command(
+        &mut self,
+        definition: &'static Definition,
+        requester: Requester,
+        asked: AskedPlayer,
+        command: PlayerCommand,
+        now: Instant,
+    ) -> Vec<Action> {
+        let (wait, requester) = requester.waits(false);
+        let mut actions: Vec<Action> = wait.into_iter().collect();
+        actions.extend(match asked {
+            AskedPlayer::Known(player) => self.player_known(requester, command, player, now),
+            AskedPlayer::Named(name) => {
+                let pending = PendingCommand {
+                    definition,
+                    requester,
+                    command,
+                };
+                self.player_commands.finding.push(&name, pending);
+                self.find_uuid(&name, now)
+            }
+        });
+        actions
+    }
+
+    pub(in crate::bridge) fn command_player_found(
+        &mut self,
+        pending: PendingCommand,
+        found: Result<Player, Unknown>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let PendingCommand {
+            definition,
+            requester,
+            command,
+        } = pending;
+        match found {
+            Ok(player) => self.player_known(requester, command, player, now),
+            Err(unknown) => {
+                self.lookup_failure(definition, requester, unknown.text().plain().into())
+            }
+        }
+    }
+
+    fn player_known(
+        &mut self,
+        requester: Requester,
+        command: PlayerCommand,
+        player: Player,
+        now: Instant,
+    ) -> Vec<Action> {
+        match command {
+            PlayerCommand::Lookup(lookup) => self.look_up(requester, lookup, player, now),
+            PlayerCommand::Coleweight => self.coleweight_of(requester, player, now),
+            PlayerCommand::NextRank => self.next_rank_of(requester, player, now),
+            PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
+        }
+    }
+}

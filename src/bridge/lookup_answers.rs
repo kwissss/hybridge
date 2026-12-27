@@ -3,6 +3,7 @@ use std::time::Instant;
 use serde_json::Value;
 
 use super::commands::level::{LEVEL, level_answer};
+use super::commands::player_commands::PlayerCommand;
 use super::commands::profile_lookups::{
     BESTIARY, ESSENCE, FLOOR, KUUDRA, PURSE, TROPHY_FISH, bestiary_answer, essence_answer,
     floor_answer, kuudra_answer, purse_answer, trophy_fish_answer,
@@ -12,7 +13,7 @@ use super::commands::skyblock::{
     slayer_answer,
 };
 use super::commands::{self, Definition, Invocation, Kind};
-use super::directory::{Player, Unknown, Waiting};
+use super::directory::Player;
 use super::discord_text::OutsideText;
 use super::lookups::{Asking, Profile, Question};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
@@ -31,8 +32,6 @@ pub struct MemberProfile {
 
 #[derive(Default)]
 pub(super) struct LookupCommands {
-    // A typed name goes through the player directory first.
-    pub finding: Waiting<(Requester, Lookup)>,
     // With the name as Mojang writes it.
     asking: Asking<(Requester, Lookup, String)>,
 }
@@ -157,36 +156,17 @@ impl Core {
             let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
             return self.lookup_failure(lookup.definition(), requester, text.into());
         }
-        let (wait, requester) = requester.waits(false);
-        let mut actions: Vec<Action> = wait.into_iter().collect();
-        actions.extend(match player {
-            AskedPlayer::Known(own) => self.look_up(requester, lookup, own, now),
-            AskedPlayer::Named(player) => {
-                self.lookup_commands
-                    .finding
-                    .push(&player, (requester, lookup));
-                self.find_uuid(&player, now)
-            }
-        });
-        actions
+        let definition = lookup.definition();
+        self.run_player_command(
+            definition,
+            requester,
+            player,
+            PlayerCommand::Lookup(lookup),
+            now,
+        )
     }
 
-    pub(super) fn lookup_found(
-        &mut self,
-        (requester, lookup): (Requester, Lookup),
-        found: Result<Player, Unknown>,
-        now: Instant,
-    ) -> Vec<Action> {
-        match found {
-            Ok(player) => self.look_up(requester, lookup, player, now),
-            Err(unknown) => {
-                let text = unknown.text().plain().into();
-                self.lookup_answer(requester, lookup, Err(text))
-            }
-        }
-    }
-
-    fn look_up(
+    pub(super) fn look_up(
         &mut self,
         requester: Requester,
         lookup: Lookup,

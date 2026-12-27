@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use super::coleweight_top::COLEWEIGHT_TOP;
+use super::player_commands::PlayerCommand;
 use super::{
     CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run, Switch,
 };
@@ -9,9 +10,8 @@ use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight::{Coleweight, Reading, no_answer};
 use crate::bridge::coleweight_gains::{Gain, WEEK};
-use crate::bridge::directory::{Player, Unknown, Waiting};
+use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
-use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::lookups::Asking;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Key, PlayerUuid, Requester, Settings};
 
@@ -47,8 +47,6 @@ pub(super) const COMMANDS: &[Definition] = &[COLEWEIGHT, COLEWEIGHT_TOP];
 
 #[derive(Default)]
 pub(in crate::bridge) struct ColeweightCommands {
-    // A typed name goes through the player directory first.
-    pub(in crate::bridge) finding: Waiting<Requester>,
     asking: Asking<(Requester, Player)>,
 }
 
@@ -59,16 +57,13 @@ fn coleweight(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
         Ok(asked) => asked,
         Err(text) => return core.lookup_failure(&COLEWEIGHT, requester, text),
     };
-    let (wait, requester) = requester.waits(false);
-    let mut actions: Vec<Action> = wait.into_iter().collect();
-    actions.extend(match asked {
-        AskedPlayer::Known(player) => core.coleweight_of(requester, player, now),
-        AskedPlayer::Named(name) => {
-            core.coleweight_commands.finding.push(&name, requester);
-            core.find_uuid(&name, now)
-        }
-    });
-    actions
+    core.run_player_command(
+        &COLEWEIGHT,
+        requester,
+        asked,
+        PlayerCommand::Coleweight,
+        now,
+    )
 }
 
 fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>) -> CommandAnswer {
@@ -118,21 +113,12 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
 }
 
 impl Core {
-    pub(in crate::bridge) fn coleweight_found(
+    pub(super) fn coleweight_of(
         &mut self,
         requester: Requester,
-        found: Result<Player, Unknown>,
+        player: Player,
         now: Instant,
     ) -> Vec<Action> {
-        match found {
-            Ok(player) => self.coleweight_of(requester, player, now),
-            Err(unknown) => {
-                self.lookup_failure(&COLEWEIGHT, requester, unknown.text().plain().into())
-            }
-        }
-    }
-
-    fn coleweight_of(&mut self, requester: Requester, player: Player, now: Instant) -> Vec<Action> {
         let uuid = player.uuid;
         self.coleweight_commands
             .asking

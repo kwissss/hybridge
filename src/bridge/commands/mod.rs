@@ -19,6 +19,7 @@ pub(super) mod member;
 pub(super) mod moderation;
 pub(super) mod next_rank;
 pub(super) mod online;
+pub(super) mod player_commands;
 pub(super) mod prices;
 pub(super) mod profile_lookups;
 pub(super) mod queries;

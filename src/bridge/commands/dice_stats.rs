@@ -1,12 +1,13 @@
 use std::time::Instant;
 
 use super::fun::fun;
+use super::player_commands::PlayerCommand;
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{plural, shortened, thousands};
 use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::GREEN;
 use crate::bridge::dice::{Dice, DiceCount, Placed, ROLLS_FOR_A_PLACE, Totals};
-use crate::bridge::directory::{Player, Unknown};
+use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
@@ -38,16 +39,12 @@ const SHOWN_IN_GAME: usize = 5;
 fn dice_stats(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let argument = invocation.argument();
     let requester = invocation.requester;
-    let name = match core.asked_player(&DICE_STATS, argument, invocation.caller) {
+    let asked = match core.asked_player(&DICE_STATS, argument, invocation.caller) {
         Ok(AskedPlayer::Known(player)) => return core.dice_stats_of(requester, &player),
-        Ok(AskedPlayer::Named(name)) => name,
+        Ok(asked) => asked,
         Err(_) => return core.lookup_failure(&DICE_STATS, requester, NO_LINK.into()),
     };
-    let (wait, requester) = requester.waits(false);
-    core.dice_stats.finding.push(&name, requester);
-    let mut actions: Vec<Action> = wait.into_iter().collect();
-    actions.extend(core.find_uuid(&name, now));
-    actions
+    core.run_player_command(&DICE_STATS, requester, asked, PlayerCommand::DiceStats, now)
 }
 
 fn dice_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
@@ -143,20 +140,7 @@ fn dice_fact(dice: Dice, counts: &[DiceCount]) -> (String, String) {
 }
 
 impl Core {
-    pub(in crate::bridge) fn dice_stats_found(
-        &mut self,
-        requester: Requester,
-        found: Result<Player, Unknown>,
-    ) -> Vec<Action> {
-        match found {
-            Ok(player) => self.dice_stats_of(requester, &player),
-            Err(unknown) => {
-                self.lookup_failure(&DICE_STATS, requester, unknown.text().plain().into())
-            }
-        }
-    }
-
-    fn dice_stats_of(
+    pub(super) fn dice_stats_of(
         &mut self,
         requester: Requester,
         Player { uuid, name }: &Player,

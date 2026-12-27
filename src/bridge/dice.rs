@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
-use super::directory::Waiting;
-use super::{Action, Core, Part, PlayerUuid, Requester, RowChanges};
+use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
 // One roll can be a large profit or a loss, so a place on the board needs more of them.
 pub(super) const ROLLS_FOR_A_PLACE: u32 = 10;
@@ -147,8 +146,6 @@ pub(super) struct Placed {
 pub(super) struct DiceStats {
     // One count for each of the dice that the player rolled.
     counts: HashMap<PlayerUuid, Vec<DiceCount>>,
-    // A typed name goes through the player directory first.
-    pub finding: Waiting<Requester>,
 }
 
 impl DiceStats {
