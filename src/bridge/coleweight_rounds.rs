@@ -44,6 +44,10 @@ impl ColeweightRounds {
         }
     }
 
+    fn daily_due(&self, wall: SystemTime) -> bool {
+        (self.last_start).is_none_or(|at| wall.duration_since(at).unwrap_or_default() >= DAY)
+    }
+
     fn can_try(&self, wall: SystemTime) -> bool {
         (self.tried).is_none_or(|at| wall.duration_since(at).unwrap_or_default() >= TRY_AGAIN)
     }
@@ -87,7 +91,8 @@ fn cost_table(body: &str) -> Option<String> {
 }
 
 impl Core {
-    // Before the tick of automatic ranks, whose run takes the places of a round that is on.
+    // Before the tick of automatic ranks, whose run takes the places of a round that is on. If both
+    // were due on one tick and the run came first, it would read a member whom the round reads again.
     pub(super) fn coleweight_round_tick(&mut self, now: Instant) -> Vec<Action> {
         if !self.settings.leaderboards() {
             self.coleweight_rounds.running = None;
@@ -124,6 +129,12 @@ impl Core {
         self.fetch(Fetch::ColeweightCosts, now)
     }
 
+    // Whether the daily round is due now or within this time.
+    pub(super) fn daily_round_due_within(&self, time: Duration, wall: SystemTime) -> bool {
+        let rounds = &self.coleweight_rounds;
+        self.settings.leaderboards() && !rounds.running() && rounds.daily_due(wall + time)
+    }
+
     pub(super) fn members_to_read(&self) -> impl Iterator<Item = PlayerUuid> {
         (self.listed_members().into_iter())
             .filter_map(|member| member.uuid)
@@ -132,9 +143,7 @@ impl Core {
 
     fn start_round(&mut self, now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
-        let daily = (self.coleweight_rounds.last_start)
-            .is_none_or(|at| wall.duration_since(at).unwrap_or_default() >= DAY);
-        let everyone = daily || self.competition_round_due(wall);
+        let everyone = self.coleweight_rounds.daily_due(wall) || self.competition_round_due(wall);
         let only = (!everyone).then(|| self.unread_after_end(wall));
         if only.as_ref().is_some_and(HashSet::is_empty)
             || !self.bridge_account.in_guild()

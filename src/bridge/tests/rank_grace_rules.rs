@@ -182,8 +182,8 @@ fn coleweight_that_turns_off_during_a_run_demotes_nobody() {
     assert_eq!(promotions(&sent), Vec::<&str>::new());
 }
 
-// With the leaderboards on, the round starts 2 seconds after the run here, so the run of the next
-// day still takes its places.
+// The round starts 2 seconds after the first run here, and the new rules start a second run half a
+// day later, which still takes its places.
 #[test]
 fn one_read_that_two_runs_take_counts_as_one_good_run() {
     let (settings, kept) = demoting(member_elite_officer());
@@ -203,21 +203,26 @@ fn one_read_that_two_runs_take_counts_as_one_good_run() {
     };
     let settings = settings.with_coleweight_leaderboards(true);
     let mut guild = Guild::with((settings, kept), "Officer", "Elite");
-    let mut seen = Vec::new();
-    for day in 0..3 {
-        let (start, started) = match day {
-            0 => (guild.now, guild.started()),
-            day => {
-                let start = guild.first + DAY * day;
-                (start, guild.core.handle(Event::Tick, start))
-            }
-        };
-        let list = list_with("Officer", "Elite");
-        let (later, mut ran) = read_list(&mut guild.core, started, start, list);
-        let costs = vec![Action::Fetch(Fetch::ColeweightCosts)];
-        ran.extend(round(&mut guild.core, costs, later, |uuid| answer(uuid, &[])).actions);
-        seen.push(graces(&ran));
-    }
+    let costs = || vec![Action::Fetch(Fetch::ColeweightCosts)];
+    let place = |uuid| answer(uuid, &[]);
+    let started = guild.started();
+    let list = list_with("Officer", "Elite");
+    let (later, mut first) = read_list(&mut guild.core, started, guild.now, list);
+    first.extend(round(&mut guild.core, costs(), later, place).actions);
     let once = carls_grace(WEEK_LATER, Some(4));
-    assert_eq!(seen, [written(once), none(), ended(CARL)]);
+    assert_eq!(graces(&first), written(once));
+
+    let confirmed = elite_asks_for(&mut guild, &["off", "1", "off", "5000"]);
+    let second = guild.run_on(guild.first, confirmed, &[]);
+    let run = Action::Save(Part::LastRankRun(Some(wall(43_202))));
+    assert!(second.contains(&run), "{second:?}");
+    assert_eq!(asked(&second), []);
+    assert_eq!(graces(&second), none());
+
+    let next_round = guild.first + HALF_A_DAY + Duration::from_secs(2);
+    let started = guild.core.handle(Event::Tick, next_round);
+    round(&mut guild.core, started, next_round, place);
+    let third = guild.run(1, &[]);
+    assert_eq!(asked(&third), []);
+    assert_eq!(graces(&third), ended(CARL));
 }

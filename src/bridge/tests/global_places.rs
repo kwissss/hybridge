@@ -29,6 +29,17 @@ fn one_read(actions: &[Action]) -> PlayerUuid {
     }
 }
 
+// The last round started a day before this second of the wall clock.
+fn round_due_at(second: u64, kept: Kept) -> Kept {
+    Kept {
+        coleweight: ColeweightHistory {
+            last_round: Some(wall(second) - DAY),
+            ..ColeweightHistory::default()
+        },
+        ..kept
+    }
+}
+
 fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
     let open = member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1");
     core.handle(open, now)
@@ -211,4 +222,97 @@ fn a_round_that_ends_because_the_leaderboards_or_coleweight_turn_off_saves_no_pl
         let nothing: Vec<&Vec<CheckedPlace>> = vec![];
         assert_eq!(saved_places(&all), nothing, "{switch}");
     }
+}
+
+#[test]
+fn a_round_and_a_run_that_are_due_on_the_same_tick_read_each_member_once() {
+    let (settings, kept) = both_on();
+    let kept = Kept {
+        // Both are due at second 30 of the wall clock, and the login ends at second 4.
+        last_rank_run: Some(wall(30) - DAY),
+        ..round_due_at(30, kept)
+    };
+    let (mut core, now, _) = logged_in((settings, kept));
+    // The page reads the guild data, so the run does not wait for it.
+    let opened = open_page(&mut core, now);
+    read(&mut core, opened, now);
+    let due = now + Duration::from_secs(26);
+    let started = core.handle(Event::Tick, due);
+    assert!(started.contains(&Action::Save(Part::LastRankRun(Some(wall(30))))));
+    let end = round(&mut core, started, due, placed_alex);
+    assert_eq!(end.read, coleweight_rounds::MEMBERS);
+    // The cost table, four members, and the cost table again.
+    assert_eq!(asked(&end.actions).len(), 6);
+    assert_eq!(promotions(&end.actions), ["Alex Elite"]);
+}
+
+#[test]
+fn a_round_that_is_due_during_the_read_of_a_preview_starts_after_that_answer() {
+    let kept = round_due_at(30, members(member_elite_officer()));
+    let (mut core, now, _) = logged_in((leaderboards_on(), kept));
+    open_page(&mut core, now);
+    let first = one_read(&preview(&mut core, now));
+    let due = now + Duration::from_secs(26);
+    assert_eq!(asked(&core.handle(Event::Tick, due)), []);
+    let at = due + Duration::from_secs(5);
+    let started = core.handle(placed_alex(first), at);
+    assert_eq!(asked(&started), [Fetch::ColeweightCosts]);
+    // The answer from before the cost table does not count for the round.
+    assert_eq!(
+        round(&mut core, started, at, placed_alex).read,
+        coleweight_rounds::MEMBERS
+    );
+}
+
+// The run waited 200 seconds for its throttle, and the round waits 5 minutes for its own.
+#[test]
+fn a_round_that_starts_during_a_run_reads_failed_members_again_and_has_the_whole_wait() {
+    let (settings, kept) = both_on();
+    let (mut core, now, started) = logged_in((settings, round_due_at(100, kept)));
+    let (later, listed) = read(&mut core, started, now);
+    let failed = one_read(&listed);
+    core.handle(answered(coleweight(failed), 502, ""), later);
+    let later = later + Duration::from_secs(2);
+    let second = one_read(&core.handle(Event::Tick, later));
+    let wait = Duration::from_secs(200);
+    core.handle(throttled(second, Some(wait)), later);
+    let start = later + wait;
+    let started = core.handle(Event::Tick, start);
+    assert_eq!(asked(&started), [Fetch::ColeweightCosts]);
+
+    let third = one_read(&core.handle(costs(COSTS), start));
+    let wait = Duration::from_secs(300);
+    core.handle(throttled(third, Some(wait)), start);
+    let (mut at, mut read, mut last) = (start + wait, vec![third], vec![]);
+    for _ in 0..3 {
+        let uuid = one_read(&core.handle(Event::Tick, at));
+        read.push(uuid);
+        last = core.handle(placed_alex(uuid), at);
+        at += Duration::from_secs(2);
+    }
+    read.sort();
+    assert_eq!(read, coleweight_rounds::MEMBERS);
+    assert_eq!(asked(&last), [Fetch::ColeweightCosts]);
+}
+
+#[test]
+fn nextrank_with_an_unchanged_place_does_not_keep_the_next_run_from_reading_the_member() {
+    let (mut core, now, started) =
+        logged_in(with_coleweight(auto_rank_runs::on(member_elite_officer())));
+    let start = now - Duration::from_secs(2);
+    let same = |uuid| fetched(coleweight(uuid), &coleweight::at_place(17_745));
+    let (later, listed) = read(&mut core, started, now);
+    let (_, first, _) = answer_reads(&mut core, listed, later, same);
+    assert_eq!(first.len(), 4);
+
+    let noon = start + Duration::from_secs(12 * 3_600);
+    let shown = core.handle(next_ranks::asked("Alex"), noon);
+    assert_eq!(asked(&shown), [coleweight(ALEX)]);
+    core.handle(same(ALEX), noon);
+
+    let started = core.handle(Event::Tick, start + DAY);
+    let (later, listed) = read(&mut core, started, start + DAY);
+    let (_, mut again, _) = answer_reads(&mut core, listed, later, same);
+    again.sort();
+    assert_eq!(again, coleweight_rounds::MEMBERS);
 }

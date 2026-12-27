@@ -16,6 +16,10 @@ pub(super) const DAY: Duration = Duration::from_secs(86_400);
 const GUILD_FRESH: Duration = Duration::from_secs(3600);
 // A run that missed data runs again after this long, instead of a day.
 const RUN_AGAIN: Duration = Duration::from_secs(3600);
+// How long a run that is due waits for a round of the leaderboards. Each start sets the time of
+// the next one, so a run that starts just before its round does so again on each later day, and
+// can take the places of the day before.
+const ROUND_WAIT: Duration = Duration::from_secs(600);
 
 const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
 const READING_LIST: &str = "Still reading the member list.";
@@ -338,6 +342,16 @@ impl Core {
         Some(promotion.to)
     }
 
+    // Without a last run, such as after new rules, the run waits for nothing.
+    fn run_due(&self, wall: SystemTime) -> bool {
+        let Some(last) = self.auto_ranks.last_run else {
+            return true;
+        };
+        let since = wall.duration_since(last).unwrap_or_default();
+        since >= DAY + ROUND_WAIT
+            || (since >= DAY && !self.daily_round_due_within(ROUND_WAIT, wall))
+    }
+
     // Hypixel's API policy limits a regular check of the guild's members, so the run comes once
     // a day, and levels refresh only while a rule asks for them.
     pub(super) fn auto_ranks_tick(&mut self, now: Instant) -> Vec<Action> {
@@ -357,12 +371,7 @@ impl Core {
         let rules = self.auto_ranks.rules.clone();
         if !self.auto_ranks.running {
             let wall = self.wall_time(now);
-            let due = self.ranks_can_run()
-                && self
-                    .auto_ranks
-                    .last_run
-                    .is_none_or(|at| wall.duration_since(at).unwrap_or_default() >= DAY);
-            if !due {
+            if !self.ranks_can_run() || !self.run_due(wall) {
                 return actions;
             }
             self.auto_ranks.running = true;

@@ -13,7 +13,7 @@ use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
 // Everyone in the list of auto_ranks.rs but the bridge account, in the order of the UUIDs.
-const MEMBERS: [PlayerUuid; 4] = [STEVE, ALEX, BOB, CARL];
+pub(super) const MEMBERS: [PlayerUuid; 4] = [STEVE, ALEX, BOB, CARL];
 
 // Recorded on 2026-12-26 from ninjune.dev's /api/cwinfo, which gives some costs as text.
 pub(super) const COSTS: &str = include_str!("fixtures/coleweight_costs.json");
@@ -287,6 +287,23 @@ fn a_short_throttle_holds_the_round_until_it_ends() {
     assert_eq!(reads.len(), 4);
     assert!(!reads.contains(&coleweight(uuid)));
     assert_eq!(reads[3], Fetch::ColeweightCosts);
+}
+
+#[test]
+fn a_round_that_is_due_during_a_throttle_starts_once_it_ends() {
+    let (mut core, now, started) = logged_in((leaderboards_on(), members(vec![])));
+    round(&mut core, started, now, placed_alex);
+    let due = now + DAY;
+    let typed = due - Duration::from_secs(60);
+    let shown = core.handle(steve_types("!cw"), typed);
+    assert_eq!(asked(&shown), [coleweight(STEVE)]);
+    core.handle(throttled(STEVE, Some(Duration::from_secs(90))), typed);
+    for second in 0..30 {
+        let held = core.handle(Event::Tick, due + Duration::from_secs(second));
+        assert_eq!(asked(&held), [], "second {second}");
+    }
+    let next = core.handle(Event::Tick, due + Duration::from_secs(30));
+    assert_eq!(asked(&next), [Fetch::ColeweightCosts]);
 }
 
 // Answers each read as it comes, for a minute, and gives what the round asked for.
