@@ -233,6 +233,7 @@ mod setting_entries;
 mod setting_forms;
 mod settings;
 mod setup;
+mod sign_up_posts;
 mod silent_connection;
 mod skyblock_events;
 mod skyblock_lookups;
