@@ -47,17 +47,8 @@ impl Core {
                 LinkFinding::Profile(link) => self.profile_link_found(link, found, now),
             });
         }
-        for (entry, found) in self.lookup_commands.finding.collect(announcement) {
-            actions.extend(self.lookup_found(entry, found, now));
-        }
-        for (requester, found) in self.next_ranks.finding.collect(announcement) {
-            actions.extend(self.next_rank_found(requester, found, now));
-        }
-        for (requester, found) in self.coleweight_commands.finding.collect(announcement) {
-            actions.extend(self.coleweight_found(requester, found, now));
-        }
-        for (requester, found) in self.dice_stats.finding.collect(announcement) {
-            actions.extend(self.dice_stats_found(requester, found));
+        for (pending, found) in self.player_commands.finding.collect(announcement) {
+            actions.extend(self.command_player_found(pending, found, now));
         }
         for ((fetch, _), found) in self.soopy.finding.collect(announcement) {
             actions.extend(self.soopy_player_found(fetch, found, now));

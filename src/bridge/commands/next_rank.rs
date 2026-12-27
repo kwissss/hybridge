@@ -1,15 +1,15 @@
 use std::time::Instant;
 
 use super::list::NOT_READ;
+use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::{decimals, duration, thousands};
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::coleweight::{OwnWeight, Reading, meets_place, top};
-use crate::bridge::directory::{Player, Unknown, Waiting};
+use crate::bridge::directory::Player;
 use crate::bridge::in_game::GameLine;
-use crate::bridge::lookup_answers::AskedPlayer;
 use crate::bridge::lookups::{Profile, Question};
 use crate::bridge::member_list::Membership;
 use crate::bridge::shown_name::ShownName;
@@ -42,8 +42,6 @@ const OFF: &str = "Officers give the ranks in this guild.";
 
 #[derive(Default)]
 pub(in crate::bridge) struct NextRanks {
-    // A typed name goes through the player directory first.
-    pub(in crate::bridge) finding: Waiting<Requester>,
     // The answers that still wait for a read.
     asking: Vec<PendingAnswer>,
 }
@@ -134,34 +132,16 @@ fn next_rank(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
         Ok(asked) => asked,
         Err(text) => return core.lookup_failure(&NEXT_RANK, requester, text),
     };
-    let (wait, requester) = requester.waits(false);
-    let mut actions: Vec<Action> = wait.into_iter().collect();
-    actions.extend(match asked {
-        AskedPlayer::Known(player) => core.next_rank_of(requester, player, now),
-        AskedPlayer::Named(name) => {
-            core.next_ranks.finding.push(&name, requester);
-            core.find_uuid(&name, now)
-        }
-    });
-    actions
+    core.run_player_command(&NEXT_RANK, requester, asked, PlayerCommand::NextRank, now)
 }
 
 impl Core {
-    pub(in crate::bridge) fn next_rank_found(
+    pub(super) fn next_rank_of(
         &mut self,
         requester: Requester,
-        found: Result<Player, Unknown>,
+        player: Player,
         now: Instant,
     ) -> Vec<Action> {
-        match found {
-            Ok(player) => self.next_rank_of(requester, player, now),
-            Err(unknown) => {
-                self.lookup_failure(&NEXT_RANK, requester, unknown.text().plain().into())
-            }
-        }
-    }
-
-    fn next_rank_of(&mut self, requester: Requester, player: Player, now: Instant) -> Vec<Action> {
         let uuid = player.uuid;
         let (level, place) = match self.climb(&self.auto_ranks.rules, uuid, now) {
             Some(Climb::Rises(prospects)) if self.membership(uuid) == Membership::In => (
