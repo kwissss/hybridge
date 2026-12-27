@@ -140,10 +140,12 @@ impl Core {
             let reading = reading.clone();
             return self.coleweight_answered(uuid, &reading, now);
         }
-        if self.fetches.coleweight_throttled(now).is_some() {
+        let fetch = Fetch::Coleweight(uuid);
+        // A failure here would also reach everyone who waits for the answer on its way.
+        if self.fetches.coleweight_throttled(now).is_some() && !self.fetches.already_asked(&fetch) {
             return self.coleweight_answered(uuid, &Reading::Failed, now);
         }
-        self.fetch(Fetch::Coleweight(uuid), now)
+        self.fetch(fetch, now)
     }
 
     // The read of the leaderboard that must come first. None when it is there, and while it can't
