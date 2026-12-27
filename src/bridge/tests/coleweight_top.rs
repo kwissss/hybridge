@@ -126,21 +126,16 @@ fn help_names_the_switch_that_is_off() {
 
 // A guild of 13 whose members have 1 to 13 coleweight, from player_01 to player_13.
 pub(super) fn guild_of_13(also: impl FnOnce(&[PlayerUuid], &mut Kept)) -> (Core, Instant) {
-    guild_of_13_named("player", also)
+    guild_of_13_named(|index| format!("player_{index:02}"), also)
 }
 
-// The same guild with another start of the names.
+// The same guild with these names for the members 1 to 13.
 pub(super) fn guild_of_13_named(
-    start: &str,
+    name: impl Fn(u32) -> String,
     also: impl FnOnce(&[PlayerUuid], &mut Kept),
 ) -> (Core, Instant) {
     let players: Vec<(PlayerUuid, String)> = (1..=13)
-        .map(|index| {
-            (
-                player_uuid(&format!("{index:032x}")),
-                format!("{start}_{index:02}"),
-            )
-        })
+        .map(|index| (player_uuid(&format!("{index:032x}")), name(index)))
         .collect();
     let rows: Vec<(PlayerUuid, &str, u64)> = (players.iter())
         .map(|(uuid, name)| (*uuid, name.as_str(), super::purge::LONG_AGO))

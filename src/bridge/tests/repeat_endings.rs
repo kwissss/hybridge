@@ -6,7 +6,12 @@ use super::*;
 // The lines that Steve's !pick brings into the game when Hypixel calls its answer a repeat and
 // shows the second try.
 fn tries(core: &mut Core, options: &str, now: Instant) -> Vec<String> {
-    let mut events = vec![(0, steve_types(&format!("!pick {options}")))];
+    tries_of(core, steve_types(&format!("!pick {options}")), now)
+}
+
+// The same for the command of this event.
+pub(super) fn tries_of(core: &mut Core, command: Event, now: Instant) -> Vec<String> {
+    let mut events = vec![(0, command)];
     events.extend((1..=4).map(|second| (second, Event::Tick)));
     let mut tries = Vec::new();
     while !events.is_empty() {

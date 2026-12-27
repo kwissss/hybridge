@@ -2,12 +2,17 @@
 // too long would lose its end.
 use super::coleweight_top::guild_of_13_named;
 use super::dice_rolls::{answers, count, dice_core, dice_kept};
+use super::repeat_endings::tries_of;
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
 // wall(0) is 2023-11-14 at 22:13:20 UTC.
 const SINCE_MIDNIGHT: Duration = Duration::from_secs(22 * 3_600 + 13 * 60 + 20);
 const NAME: &str = "The Great Winter Coleweight Rush of 2023";
+
+fn longest_name(index: u32) -> String {
+    format!("WWWWWWWWWWWWW_{index:02}")
+}
 
 // The line in the game after a command from the bridge channel.
 fn in_game(core: &mut Core, command: &str, now: Instant) -> String {
@@ -56,7 +61,7 @@ fn competition(members: &[PlayerUuid], first: SystemTime, days: u32) -> Competit
 
 #[test]
 fn the_coleweight_boards_name_five_members_with_the_longest_names() {
-    let (mut core, now) = guild_of_13_named("WWWWWWWWWWWWW", |members, kept| {
+    let (mut core, now) = guild_of_13_named(longest_name, |members, kept| {
         for (row, times) in kept.coleweight.profiles.iter_mut().zip(1..) {
             row.weight = high(times);
         }
@@ -82,22 +87,9 @@ fn the_coleweight_boards_name_five_members_with_the_longest_names() {
 }
 
 #[test]
-fn a_running_competition_names_five_members_and_its_result_three() {
+fn the_result_of_a_competition_names_three_members() {
     let midnight = wall(0) - SINCE_MIDNIGHT;
-    let (mut core, now) = guild_of_13_named("WWWWWWWWWWWWW", |members, kept| {
-        kept.coleweight.gains = gains(members, midnight);
-        kept.competitions = vec![competition(members, midnight, 30)];
-    });
-    assert_eq!(
-        in_game(&mut core, "!comp", now),
-        "The Great Winter Coleweight Rush of 2023, \
-         #1 WWWWWWWWWWWWW_13 +130,003.25, \
-         #2 WWWWWWWWWWWWW_12 +120,003, \
-         #3 WWWWWWWWWWWWW_11 +110,002.75, \
-         #4 WWWWWWWWWWWWW_10 +100,002.5, \
-         #5 WWWWWWWWWWWWW_09 +90,002.25, ends in 29d 1h"
-    );
-    let (mut core, now) = guild_of_13_named("WWWWWWWWWWWWW", |members, kept| {
+    let (mut core, now) = guild_of_13_named(longest_name, |members, kept| {
         kept.competitions = vec![Competition {
             stage: Stage::Ended,
             standings: members.iter().copied().zip((1..).map(high)).collect(),
@@ -131,5 +123,51 @@ fn the_dice_board_names_five_players_with_the_longest_names() {
          #3 WWWWWWWWWWWWW_03 down 101.3B, \
          #4 WWWWWWWWWWWWW_04 down 102B, \
          #5 WWWWWWWWWWWWW_05 down 102.7B, everyone down 610B"
+    );
+}
+
+// A guild with a running competition of this name, whose 13 members have high gains.
+fn running(name: &str) -> (Core, Instant) {
+    let midnight = wall(0) - SINCE_MIDNIGHT;
+    guild_of_13_named(longest_name, |members, kept| {
+        kept.coleweight.gains = gains(members, midnight);
+        kept.competitions = vec![Competition {
+            name: name.into(),
+            ..competition(members, midnight, 30)
+        }];
+    })
+}
+
+// Hypixel refuses the first try as a repeat, and the second one has an ending.
+#[test]
+fn a_running_competition_shows_its_end_with_any_name_also_on_the_second_try() {
+    let (wide, widest) = ("冬".repeat(40), "🎄".repeat(40));
+    for (name, players) in [
+        ("Winter Rush", 5),
+        (NAME, 4),
+        (wide.as_str(), 2),
+        (widest.as_str(), 1),
+    ] {
+        let (mut core, now) = running(name);
+        let tries = tries_of(&mut core, line("Guild > WWWWWWWWWWWWW_13: !comp"), now);
+        assert_eq!(tries.len(), 2, "{tries:?}");
+        for line in tries {
+            assert!(line.contains(", ends in 29d 1h"), "{line}");
+            assert_eq!(line.matches('#').count(), players, "{line}");
+        }
+    }
+}
+
+// Hypixel takes four groups of digits for an IP address, so such a line would get commas.
+#[test]
+fn a_name_of_digits_stays_apart_from_its_coleweight() {
+    let name = |index: u32| (12_345 + index).to_string();
+    let (mut core, now) = guild_of_13_named(name, |_, kept| {
+        kept.coleweight.profiles.truncate(2);
+        kept.coleweight.profiles[0].weight = 727.59;
+    });
+    assert_eq!(
+        in_game(&mut core, "!cw top", now),
+        "Top coleweight, #1 12346 at 727.59, #2 12347 at 2"
     );
 }
