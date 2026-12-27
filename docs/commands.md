@@ -27,7 +27,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `dicestats [player]`, `dicetop`                                                           | shows a player's dice stats, or who won the most coins with the dice                                                                    |
 | `status`                                                                                  | shows the connections, the uptime, and the version                                                                                      |
 | `help [command]`                                                                          | lists the commands, or explains one command or one category, such as `!help bz` or `!help fun`                                          |
-| `/config [area]`                                                                          | opens the settings panel                                                                                                                |
+| `/config [area]`                                                                          | opens the settings panel, for officers, admins, and members with Manage Server                                                          |
 | `/reconnect`, `/logout`                                                                   | starts a new Minecraft session, or logs the bridge account out, for admins                                                              |
 | `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank`                 | runs the guild command, for officers                                                                                                    |
 | `/accept <player>`                                                                        | accepts a join request, for officers                                                                                                    |
@@ -35,7 +35,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `/join <guild>`, `/leave`                                                                 | joins or leaves a guild, for admins                                                                                                     |
 | `/guildinfo`, `/quest`, `/top [period]`, `/member <player>`                               | shows guild information                                                                                                                 |
 | `/history`, `/log`, `/slow`                                                               | shows the guild history or the audit log, or turns slow chat on or off, for officers                                                    |
-| `/link [player]`, `/unlink`                                                               | links or unlinks your Minecraft account                                                                                                 |
+| `/link [player]`, `/unlink`                                                               | links or unlinks your Minecraft account; an admin can unlink another player                                                             |
 | `inactivity <duration> [reason]`, `back [player]`                                         | starts or ends an inactivity notice                                                                                                     |
 | `bz <item>`, `ah <item>`                                                                  | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
 | `/forcelink <member> <player>`                                                            | links a member without proof, for admins                                                                                                |
@@ -136,4 +136,4 @@ Officers and admins are the members with the roles in the settings `discord.offi
 
 On the Limits page of `/config`, an admin can make a kick, a ban, or a demotion wait until another officer or an admin approves it. Then one officer account alone cannot kick, ban, or demote anyone.
 
-`/ban` on a guild member asks the officer whether to kick them. If nobody answers within a minute, the officer channel gets a card with a Kick button, which stays until the player leaves the guild or the ban ends.
+`/ban` on a guild member asks the officer whether to kick them. If nobody answers within a minute, the officer channel, or else the log channel, gets a card with a Kick button, which stays until the player leaves the guild or the ban ends.
