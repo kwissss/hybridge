@@ -4,7 +4,7 @@ use super::join_requests::{CARD, JOINED, NOT_BANNED, NOT_LINKED, REQUEST, edits,
 use super::moderation::officer_slash;
 use super::*;
 
-fn mojang(status: u16) -> Event {
+pub(super) fn mojang(status: u16) -> Event {
     let body = if status == 200 {
         super::auto_links::MOJANG_STEVE
     } else {
@@ -47,13 +47,13 @@ fn a_request_card_from_while_mojang_was_down_ends_when_its_player_joins() {
 
 // Mojang was down at Steve's request, so his card has no UUID. The member list shows a guild
 // without him.
-fn unnamed_card() -> (Core, Instant) {
+pub(super) fn unnamed_card() -> (Core, Instant) {
     let (mut core, now) = settled_core_with(settings().with_lookups(false));
     unnamed_request(&mut core, CARD, now);
     (core, now)
 }
 
-fn unnamed_request(core: &mut Core, message: MessageRef, now: Instant) {
+pub(super) fn unnamed_request(core: &mut Core, message: MessageRef, now: Instant) {
     core.handle(line(REQUEST), now);
     let post = core.handle(mojang(500), now);
     core.handle(posted(&post, Some(message)), now);

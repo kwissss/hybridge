@@ -22,6 +22,7 @@ mod backups;
 mod ban_cards;
 mod banned_joins;
 mod banned_messages;
+mod banned_request_cards;
 mod bans;
 mod best_levels;
 mod blank_marks;

@@ -7,7 +7,7 @@ use super::join_requests::{
 use super::moderation::{audit_at, button_interaction, officer_slash, press, result};
 use super::*;
 
-const EXPIRY: Duration = Duration::from_secs(300);
+pub(super) const EXPIRY: Duration = Duration::from_secs(300);
 const DAY: Duration = Duration::from_secs(24 * 3600);
 
 // The card of a second request.
@@ -26,7 +26,7 @@ fn invite_button() -> Button {
     }
 }
 
-fn expired_card(facts: &str, buttons: Vec<Button>) -> Card {
+pub(super) fn expired_card(facts: &str, buttons: Vec<Button>) -> Card {
     Card {
         footnote: None,
         spaced: false,
@@ -260,7 +260,7 @@ fn the_card_of_a_banned_player_gets_no_button() {
             banned_at_the_request(),
             "🚫 Banned: griefing",
         ),
-        ("since the request", banned_since(), NOT_BANNED),
+        ("since the request", banned_since(), "🚫 Banned: griefing"),
     ];
     for (label, (mut core, now), ban) in cases {
         assert_eq!(
