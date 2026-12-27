@@ -273,6 +273,7 @@ impl Core {
         }
         // announce gives the name to the guild notification of a join before it gives it to the card,
         // so a join that waited for the same name is on record here.
+        // After a lookup of the UUID it is not yet, and then the join ends the card by its UUID.
         if self.joined_since(uuid, requested) || self.membership(uuid) == Membership::In {
             actions.extend(self.end_join_requests(Shown::Joined, |_, card| card.post.has_tag(tag)));
         }
