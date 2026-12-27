@@ -188,7 +188,8 @@ impl Core {
         if !self.soopy.asked.iter().any(|(asked, ..)| *asked == fetch) {
             return vec![];
         }
-        if self.fetches.soopy_throttled(now) {
+        // A failure here would also reach everyone who waits for the answer on its way.
+        if self.fetches.soopy_throttled(now) && !self.fetches.already_asked(&fetch) {
             return self.answer_soopy(&fetch, &unavailable(&fetch));
         }
         self.fetch(fetch, now)
