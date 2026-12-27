@@ -9,7 +9,7 @@ pub(super) enum EditablePost {
     OnItsWay {
         tag: PostTag,
         // The newest card that came too early.
-        early: Option<Card>,
+        early: Option<Box<Card>>,
     },
     Named {
         // None for a post from the store.
@@ -37,14 +37,14 @@ impl EditablePost {
             tag: Some(*tag),
             message,
         };
-        early.map(|card| edit(message, card, true))
+        early.map(|card| edit(message, *card, true))
     }
 
     // Gives nothing until Discord names the message.
     pub(super) fn edit(&mut self, card: Card) -> Option<Action> {
         match self {
             Self::OnItsWay { early, .. } => {
-                *early = Some(card);
+                *early = Some(Box::new(card));
                 None
             }
             Self::Named { message, .. } => Some(edit(*message, card, true)),
