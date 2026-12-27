@@ -1,15 +1,19 @@
+use std::fmt;
 use std::future::{IntoFuture, pending};
 use std::sync::Arc;
 use std::time::Duration;
 
+use serde::de::DeserializeOwned;
 use tokio::select;
 use tokio::sync::Notify;
+use tokio::time::error::Elapsed;
 use tokio::time::{Instant, sleep_until, timeout};
 use tracing::{Instrument, debug};
 use twilight_http::api_error::ApiError;
-use twilight_http::error::{Error, ErrorType};
+use twilight_http::error::{Error as TwilightError, ErrorType};
 use twilight_http::request::{Request, TryIntoRequest};
-use twilight_http::response::{DeserializeBodyError, ResponseFuture};
+use twilight_http::response::marker::ListBody;
+use twilight_http::response::{DeserializeBodyError, DeserializeBodyErrorType, ResponseFuture};
 use twilight_http::{Client, Response};
 
 use crate::telemetry::{HttpRequest, Outcome};
@@ -22,16 +26,92 @@ const BODY_LIMIT: Duration = Duration::from_secs(10);
 // over has the headers of its answer.
 const TRY_LIMIT: Duration = Duration::from_secs(12);
 
-pub fn status(err: &Error) -> Option<u16> {
-    match err.kind() {
+#[derive(Debug)]
+pub enum Error {
+    // Discord did not take the request, or nothing tells whether it did.
+    Request(TwilightError),
+    // Discord took the request, but its answer cannot be read.
+    Answer(Unreadable),
+    // No request failed, such as when the bridge's server is not known.
+    Text(&'static str),
+}
+
+#[derive(Debug)]
+pub enum Unreadable {
+    Body(DeserializeBodyError),
+    // The body did not end in time.
+    Unfinished(Elapsed),
+}
+
+impl Error {
+    pub fn status(&self) -> Option<u16> {
+        match self {
+            Self::Request(err) => status(err.kind()),
+            _ => None,
+        }
+    }
+
+    pub fn code(&self) -> Option<u64> {
+        match self {
+            Self::Request(err) => code(err.kind()),
+            _ => None,
+        }
+    }
+
+    // Whether the whole answer came and is not the expected JSON.
+    pub fn is_unexpected_json(&self) -> bool {
+        match self {
+            Self::Answer(Unreadable::Body(err)) => is_unexpected_json(err.kind()),
+            _ => false,
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Request(err) => err.fmt(f),
+            Self::Answer(Unreadable::Body(err)) => err.fmt(f),
+            Self::Answer(Unreadable::Unfinished(err)) => err.fmt(f),
+            Self::Text(text) => f.write_str(text),
+        }
+    }
+}
+
+impl From<TwilightError> for Error {
+    fn from(err: TwilightError) -> Self {
+        Self::Request(err)
+    }
+}
+
+impl From<DeserializeBodyError> for Error {
+    fn from(err: DeserializeBodyError) -> Self {
+        Self::Answer(Unreadable::Body(err))
+    }
+}
+
+impl From<Elapsed> for Error {
+    fn from(err: Elapsed) -> Self {
+        Self::Answer(Unreadable::Unfinished(err))
+    }
+}
+
+impl From<&'static str> for Error {
+    fn from(text: &'static str) -> Self {
+        Self::Text(text)
+    }
+}
+
+pub(super) fn status(kind: &ErrorType) -> Option<u16> {
+    match kind {
         ErrorType::Response { status, .. } => Some(status.get()),
         _ => None,
     }
 }
 
 // Discord's own code of the error, which tells apart errors with the same status.
-pub fn code(err: &Error) -> Option<u64> {
-    match err.kind() {
+pub(super) fn code(kind: &ErrorType) -> Option<u64> {
+    match kind {
         ErrorType::Response {
             error: ApiError::General(error),
             ..
@@ -40,10 +120,14 @@ pub fn code(err: &Error) -> Option<u64> {
     }
 }
 
-// A builder's own IntoFuture does the same two steps, without the record.
-pub async fn send<T: Unpin, R>(client: &Client, request: R) -> Result<Response<T>, Error>
+pub(super) fn is_unexpected_json(kind: &DeserializeBodyErrorType) -> bool {
+    matches!(kind, DeserializeBodyErrorType::Deserializing)
+}
+
+// Sends a request whose answer the bridge does not use, also when Discord sends one.
+pub async fn send<T: Unpin, R>(client: &Client, request: R) -> Result<(), Error>
 where
-    R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, Error>>,
+    R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
 {
     send_counted(client, request, None).await
 }
@@ -54,9 +138,53 @@ pub async fn send_counted<T: Unpin, R>(
     client: &Client,
     request: R,
     components: Option<usize>,
-) -> Result<Response<T>, Error>
+) -> Result<(), Error>
 where
-    R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, Error>>,
+    R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
+{
+    responded(client, request, components).await?;
+    Ok(())
+}
+
+pub async fn read_answer<T, R>(client: &Client, request: R) -> Result<T, Error>
+where
+    T: DeserializeOwned + Unpin,
+    R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
+{
+    read_answer_counted(client, request, None).await
+}
+
+pub async fn read_answer_counted<T, R>(
+    client: &Client,
+    request: R,
+    components: Option<usize>,
+) -> Result<T, Error>
+where
+    T: DeserializeOwned + Unpin,
+    R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
+{
+    let response = responded(client, request, components).await?;
+    read_body(response.model()).await
+}
+
+// An answer that is a list has a type of its own in twilight.
+pub async fn read_list<T, R>(client: &Client, request: R) -> Result<Vec<T>, Error>
+where
+    T: DeserializeOwned + Unpin,
+    R: TryIntoRequest + IntoFuture<Output = Result<Response<ListBody<T>>, TwilightError>>,
+{
+    let response = responded(client, request, None).await?;
+    read_body(response.models()).await
+}
+
+// A builder's own IntoFuture does the same two steps, without the record.
+async fn responded<T: Unpin, R>(
+    client: &Client,
+    request: R,
+    components: Option<usize>,
+) -> Result<Response<T>, TwilightError>
+where
+    R: TryIntoRequest + IntoFuture<Output = Result<Response<T>, TwilightError>>,
 {
     let request = match request.try_into_request() {
         Ok(request) => request,
@@ -101,9 +229,9 @@ where
     result
 }
 
-pub async fn read_body<T>(
+async fn read_body<T>(
     body: impl Future<Output = Result<T, DeserializeBodyError>>,
-) -> Result<T, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<T, Error> {
     Ok(timeout(BODY_LIMIT, body).await??)
 }
 
@@ -129,7 +257,10 @@ impl<T> Try<T> {
 
 // twilight reads an error answer inside the request and without a limit. A wait in the rate limiter
 // has no limit here either, because Discord can ask for a long one.
-async fn limited<T: Unpin>(client: &Client, request: &Request) -> Result<Response<T>, Error> {
+async fn limited<T: Unpin>(
+    client: &Client,
+    request: &Request,
+) -> Result<Response<T>, TwilightError> {
     let mut current = Try::new(client, request, true);
     let mut limit = None;
     loop {
@@ -182,4 +313,61 @@ fn template(path: &str) -> String {
         previous = part;
     }
     template
+}
+
+#[cfg(test)]
+mod tests {
+    use twilight_http::error::ErrorType;
+    use twilight_http::response::{DeserializeBodyErrorType, StatusCode};
+
+    use super::{code, is_unexpected_json, status};
+
+    #[test]
+    fn a_refused_request_gives_its_status_and_discords_code() {
+        // The codes of an unknown member, an unknown message, and a channel full of webhooks.
+        for (answered, body, expected) in [
+            (
+                StatusCode::NOT_FOUND,
+                r#"{"code":10007,"message":"Unknown Member"}"#,
+                (404, 10007),
+            ),
+            (
+                StatusCode::NOT_FOUND,
+                r#"{"code":10008,"message":"Unknown Message"}"#,
+                (404, 10008),
+            ),
+            (
+                StatusCode::BAD_REQUEST,
+                r#"{"code":30007,"message":"Maximum number of webhooks reached (15)"}"#,
+                (400, 30007),
+            ),
+        ] {
+            let refused = ErrorType::Response {
+                body: body.into(),
+                error: serde_json::from_str(body).expect("the body is an error of Discord"),
+                status: answered,
+            };
+            let (expected_status, expected_code) = expected;
+            assert_eq!(status(&refused), Some(expected_status), "{body}");
+            assert_eq!(code(&refused), Some(expected_code), "{body}");
+        }
+    }
+
+    #[test]
+    fn a_request_that_timed_out_has_no_status_and_no_code() {
+        assert_eq!(status(&ErrorType::RequestTimedOut), None);
+        assert_eq!(code(&ErrorType::RequestTimedOut), None);
+    }
+
+    #[test]
+    fn only_a_whole_answer_that_cannot_be_decoded_is_unexpected_json() {
+        let not_utf8 = DeserializeBodyErrorType::BodyNotUtf8 { bytes: vec![0xff] };
+        for (kind, expected) in [
+            (DeserializeBodyErrorType::Deserializing, true),
+            (DeserializeBodyErrorType::Chunking, false),
+            (not_utf8, false),
+        ] {
+            assert_eq!(is_unexpected_json(&kind), expected, "{kind:?}");
+        }
+    }
 }

@@ -1,8 +1,10 @@
 use std::error::Error as StdError;
 use std::time::Duration;
 
-use twilight_http::error::{Error, ErrorType};
+use twilight_http::error::ErrorType;
 use twilight_http::response::DeserializeBodyError;
+
+use super::http::Error;
 
 // Discord's server errors and network errors often pass within seconds, so a request that Discord did
 // not take gets three more tries before it fails.
@@ -32,11 +34,27 @@ where
             Ok(done) => return Ok(done),
             Err(err) => err,
         };
-        failures.push(failure(err.kind(), err.source()));
+        let Some(failure) = request_failure(&err) else {
+            return Err(err);
+        };
+        failures.push(failure);
         match wait_after(&failures) {
             Some(wait) => tokio::time::sleep(wait).await,
             None => return Err(err),
         }
+    }
+}
+
+// Discord refused the request, so another one would fail the same way.
+pub(super) fn refused(err: &Error) -> bool {
+    request_failure(err) == Some(Failure::Refused)
+}
+
+// None for an answer that cannot be read, because Discord took that request.
+pub(super) fn request_failure(err: &Error) -> Option<Failure> {
+    match err {
+        Error::Request(err) => Some(failure(err.kind(), err.source())),
+        Error::Answer(_) | Error::Text(_) => None,
     }
 }
 
@@ -81,11 +99,14 @@ pub(super) fn wait_after(failures: &[Failure]) -> Option<Duration> {
 #[cfg(test)]
 mod tests {
     use std::io;
+    use std::time::Duration;
 
     use twilight_http::error::ErrorType;
     use twilight_http::response::StatusCode;
 
+    use super::request_failure;
     use super::{Failure, failure, wait_after};
+    use crate::discord::http::Error;
 
     // An error answer with Discord's JSON body.
     fn answered(status: StatusCode) -> ErrorType {
@@ -169,5 +190,13 @@ mod tests {
         let canceled = failure(&ErrorType::RequestCanceled, None);
         assert!(canceled != Failure::Refused);
         assert_eq!(tries(canceled), 2);
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_never_ends_is_not_tried_again_and_is_no_refusal() {
+        let endless = std::future::pending::<()>();
+        let answer = tokio::time::timeout(Duration::ZERO, endless).await;
+        let err = Error::from(answer.expect_err("it never ends"));
+        assert!(request_failure(&err).is_none());
     }
 }

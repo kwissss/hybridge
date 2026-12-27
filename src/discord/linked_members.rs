@@ -5,8 +5,9 @@ use twilight_http::Client;
 use twilight_model::id::Id;
 use twilight_model::oauth::ApplicationFlags;
 
+use super::http::Error;
 use super::members::{application_flags, has_members_intent, list_members};
-use super::role_sync::{CallError, calls, role_answer};
+use super::role_sync::{calls, role_answer};
 use crate::bridge::{MemberSync, NicknameResult, SyncOutcome};
 use crate::telemetry;
 
@@ -26,7 +27,7 @@ pub struct LinkedMember {
 // What is kept when the application's flags rule out the list, which Discord would refuse without
 // the Server Members intent. An install without the intent is a supported setup, so it logs
 // nothing.
-pub fn before_read(flags: Result<ApplicationFlags, CallError>) -> Option<LinkedMembers> {
+pub fn before_read(flags: Result<ApplicationFlags, Error>) -> Option<LinkedMembers> {
     match flags {
         Ok(flags) if has_members_intent(flags) => None,
         Ok(_) => Some(LinkedMembers::default()),
@@ -63,7 +64,7 @@ impl LinkedMembers {
 
     pub fn from_list(
         server: NonZeroU64,
-        list: Result<Vec<(NonZeroU64, LinkedMember)>, CallError>,
+        list: Result<Vec<(NonZeroU64, LinkedMember)>, Error>,
     ) -> Self {
         match list {
             Ok(found) => Self {

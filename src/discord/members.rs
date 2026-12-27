@@ -1,15 +1,15 @@
 use std::num::NonZeroU64;
 use std::sync::Arc;
 
-use twilight_http::{Client, Response};
+use twilight_http::Client;
 use twilight_model::guild::Member;
 use twilight_model::id::Id;
 use twilight_model::id::marker::GuildMarker;
 use twilight_model::oauth::{Application, ApplicationFlags};
 
 use super::avatar;
-use super::http::{read_body, send};
-use super::role_sync::{CallError, known_server};
+use super::http::{Error, read_answer, read_list};
+use super::role_sync::known_server;
 use crate::bridge::{MemberSearch, ServerMember, ServerMemberRead};
 use crate::telemetry;
 
@@ -34,14 +34,13 @@ impl MemberFinder {
     pub async fn find(&self, server: Option<NonZeroU64>, username: &str) -> MemberSearch {
         let members = async {
             let server = known_server(server)?;
-            let found = send(
+            read_list(
                 &self.client,
                 self.client
                     .search_guild_members(server, username)
                     .limit(SEARCH_LIMIT),
             )
-            .await?;
-            read_body(found.models()).await
+            .await
         }
         .await;
         let members = match members {
@@ -69,7 +68,7 @@ impl MemberFinder {
         }
     }
 
-    async fn list(&self, server: Option<NonZeroU64>) -> Result<Vec<ServerMember>, CallError> {
+    async fn list(&self, server: Option<NonZeroU64>) -> Result<Vec<ServerMember>, Error> {
         list_members(&self.client, known_server(server)?, |member| {
             (!member.user.bot).then(|| server_member(member))
         })
@@ -83,7 +82,7 @@ pub(super) async fn list_members<T>(
     client: &Client,
     server: Id<GuildMarker>,
     keep: impl Fn(Member) -> Option<T>,
-) -> Result<Vec<T>, CallError> {
+) -> Result<Vec<T>, Error> {
     let mut found = Vec::new();
     let mut after = None;
     loop {
@@ -91,7 +90,7 @@ pub(super) async fn list_members<T>(
         if let Some(after) = after {
             request = request.after(after);
         }
-        let page = read_body(send(client, request).await?.models()).await?;
+        let page = read_list(client, request).await?;
         let full = page.len() == usize::from(PAGE);
         after = page.last().map(|member| member.user.id);
         found.extend(page.into_iter().filter_map(&keep));
@@ -101,15 +100,13 @@ pub(super) async fn list_members<T>(
     }
 }
 
-pub(super) async fn application_flags(client: &Client) -> Result<ApplicationFlags, CallError> {
-    flags_of(send(client, client.current_user_application()).await?).await
+// One try, because the next call reads the flags again.
+pub(super) async fn application_flags(client: &Client) -> Result<ApplicationFlags, Error> {
+    flags_of(read_answer(client, client.current_user_application()).await?)
 }
 
-pub(super) async fn flags_of(
-    application: Response<Application>,
-) -> Result<ApplicationFlags, CallError> {
-    let flags = read_body(application.model()).await?.flags;
-    flags.ok_or_else(|| "Discord sent no flags".into())
+pub(super) fn flags_of(application: Application) -> Result<ApplicationFlags, Error> {
+    (application.flags).ok_or_else(|| "Discord sent no flags".into())
 }
 
 pub(super) fn has_members_intent(flags: ApplicationFlags) -> bool {
@@ -130,7 +127,7 @@ fn server_member(member: Member) -> ServerMember {
 
 // The answer when the application's flags rule out the member list, which Discord would refuse
 // without the intent.
-pub(super) fn before_list(flags: Result<ApplicationFlags, CallError>) -> Option<ServerMemberRead> {
+pub(super) fn before_list(flags: Result<ApplicationFlags, Error>) -> Option<ServerMemberRead> {
     match flags {
         Ok(flags) if has_members_intent(flags) => None,
         Ok(_) => {
@@ -145,7 +142,7 @@ pub(super) fn before_list(flags: Result<ApplicationFlags, CallError>) -> Option<
 }
 
 // Only a bot with the intent gets here, so a refused list says nothing about the intent.
-pub(super) fn from_list(list: Result<Vec<ServerMember>, CallError>) -> ServerMemberRead {
+pub(super) fn from_list(list: Result<Vec<ServerMember>, Error>) -> ServerMemberRead {
     match list {
         Ok(found) => ServerMemberRead::Members(found),
         Err(err) => {

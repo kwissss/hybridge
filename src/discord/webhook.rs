@@ -6,14 +6,13 @@ use std::sync::atomic::Ordering::Relaxed;
 
 use tokio::sync::Mutex;
 use twilight_http::Client;
-use twilight_http::error::Error;
 use twilight_http::request::AuditLogReason;
 use twilight_model::channel::message::MessageFlags;
 use twilight_model::channel::message::component::Component;
 use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
-use super::http::{code, read_body, send, status};
+use super::http::{Error, read_answer, read_list};
 use super::post::allowed_mentions;
 use super::retries::retried;
 use crate::bridge::AsPlayer;
@@ -41,8 +40,6 @@ pub enum Body<'a> {
 }
 
 type Webhook = (Id<WebhookMarker>, String);
-
-type Failure = Box<dyn std::error::Error + Send + Sync>;
 
 // The webhook that the bot owns in each bridge channel, which posts lines as the player.
 pub struct Webhooks {
@@ -90,8 +87,8 @@ impl Webhooks {
                         .flags(MessageFlags::IS_COMPONENTS_V2)
                         .components(components),
                 };
-                match send(&self.client, request.wait()).await {
-                    Err(err) if status(&err) == Some(404) && !deleted.swap(true, Relaxed) => {
+                match read_answer(&self.client, request.wait()).await {
+                    Err(err) if err.status() == Some(404) && !deleted.swap(true, Relaxed) => {
                         self.known.lock().await.remove(&channel);
                     }
                     result => return result.map(Ok),
@@ -100,14 +97,12 @@ impl Webhooks {
         })
         .await;
         match posted {
-            Ok(Ok(posted)) => match read_body(posted.model()).await {
-                Ok(message) => Sent::Posted(message.id.into_nonzero()),
-                Err(err) => {
-                    telemetry::warn_failed!(err, "cannot read a post");
-                    Sent::Failed
-                }
-            },
+            Ok(Ok(message)) => Sent::Posted(message.id.into_nonzero()),
             Ok(Err(sent)) => sent,
+            Err(err @ Error::Answer(_)) => {
+                telemetry::warn_failed!(err, "cannot read a post");
+                Sent::Failed
+            }
             Err(err) => {
                 telemetry::warn_failed!(err, "cannot post to Discord as the player");
                 Sent::Failed
@@ -133,10 +128,9 @@ impl Webhooks {
             .find_or_create(application, channel)
             .await
             .map_err(|err| {
-                let refused = err.downcast_ref::<Error>();
-                if refused.and_then(status) == Some(403) {
+                if err.status() == Some(403) {
                     Sent::Refused
-                } else if refused.and_then(code) == Some(WEBHOOKS_FULL) {
+                } else if err.code() == Some(WEBHOOKS_FULL) {
                     Sent::Full
                 } else {
                     telemetry::warn_failed!(err, "cannot find the webhook of a channel");
@@ -151,10 +145,10 @@ impl Webhooks {
         &self,
         application: Id<ApplicationMarker>,
         channel: NonZeroU64,
-    ) -> Result<Webhook, Failure> {
+    ) -> Result<Webhook, Error> {
         let channel = Id::from(channel);
-        let listed = send(&self.client, self.client.channel_webhooks(channel)).await?;
-        let owned = (read_body(listed.models()).await?.into_iter())
+        let listed = read_list(&self.client, self.client.channel_webhooks(channel)).await?;
+        let owned = (listed.into_iter())
             .filter(|webhook| {
                 webhook.application_id == Some(application)
                     && Some(webhook.id.into_nonzero()) != self.test_webhook
@@ -164,8 +158,7 @@ impl Webhooks {
             return Ok(webhook);
         }
         let create = self.client.create_webhook(channel, NAME).reason(REASON);
-        let created = send(&self.client, create).await?;
-        let created = read_body(created.model()).await?;
+        let created = read_answer(&self.client, create).await?;
         let token = created.token.ok_or("the new webhook has no token")?;
         Ok((created.id, token))
     }

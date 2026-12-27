@@ -1,7 +1,7 @@
 pub mod application;
 mod card;
 mod gateway_close;
-mod http;
+pub mod http;
 mod intents;
 mod linked_members;
 pub mod members;

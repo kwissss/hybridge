@@ -15,8 +15,9 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
 use super::application::Application;
-use super::http::{read_body, send, send_counted, status};
+use super::http::{Error, read_answer_counted, send_counted};
 use super::panel_components::{components, form_data, panel_data, text};
+use super::post::open_dm;
 use crate::bridge::{
     BotAccess, ChannelPermission, Event, Interaction, MessageRef, Panel, PanelResponse,
     component_count,
@@ -259,30 +260,25 @@ impl PanelPoster {
         let mut components = components(panel);
         components.extend(below.map(text));
         let sent = async {
-            let channel = send(
-                &self.client,
-                self.client.create_private_channel(Id::from(member)),
-            )
-            .await?;
-            let channel = read_body(channel.model()).await?;
+            let channel = open_dm(&self.client, member).await?;
+            // One try, because Discord may have taken a notice whose answer was lost, and another
+            // try would show it twice. A notice that reached no one goes out again with the
+            // member's next message, unless the bridge stops first.
             send_counted(
                 &self.client,
                 self.client
-                    .create_message(channel.id)
+                    .create_message(channel)
                     .flags(MessageFlags::IS_COMPONENTS_V2 | MessageFlags::SUPPRESS_NOTIFICATIONS)
                     .components(&components)
                     .allowed_mentions(Some(&AllowedMentions::default())),
                 Some(counted),
             )
-            .await?;
-            Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
+            .await
         }
         .await;
         match sent {
             Ok(()) => Dm::Sent,
-            Err(err)
-                if err.downcast_ref::<twilight_http::Error>().and_then(status) == Some(403) =>
-            {
+            Err(err) if err.status() == Some(403) => {
                 telemetry::log_error!(
                     info,
                     err,
@@ -304,7 +300,7 @@ impl PanelPoster {
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
         panel: &Panel,
-    ) -> Result<MessageRef, Box<dyn std::error::Error + Send + Sync>> {
+    ) -> Result<MessageRef, Error> {
         let components = components(panel);
         let mentions = AllowedMentions {
             users: vec![Id::from(member)],
@@ -320,8 +316,8 @@ impl PanelPoster {
         if let Some(message) = message {
             request = request.reply(Id::from(message));
         }
-        let result = send_counted(&self.client, request, Some(component_count(panel))).await;
-        let sent = read_body(result?.model()).await?;
+        // One try, for the reason in `direct_message`.
+        let sent = read_answer_counted(&self.client, request, Some(component_count(panel))).await?;
         Ok(MessageRef {
             channel,
             message: sent.id.into_nonzero(),
