@@ -1,6 +1,6 @@
 # OpenTelemetry with a Prometheus endpoint
 
-Hybridge records its metrics once, with the OpenTelemetry API. One meter provider gives them to two readers: a Prometheus exporter behind `/metrics`, which is always on, and an OTLP exporter that pushes them to a collector. Traces and logs go over OTLP too, through `tracing-opentelemetry` and `opentelemetry-appender-tracing`. The JSON logs on stdout stay.
+Hybridge records its metrics once, with the OpenTelemetry API. One meter provider gives them to two readers: a Prometheus exporter behind `/metrics`, which does not depend on OTLP, and an OTLP exporter that pushes them to a collector. Traces and logs go over OTLP too, through `tracing-opentelemetry` and `opentelemetry-appender-tracing`. The JSON logs on stdout stay.
 
 OTLP is off until `OTEL_EXPORTER_OTLP_ENDPOINT` or the endpoint of one signal is set. Hybridge reads the standard `OTEL_*` variables, because collectors, the OpenTelemetry Operator, and hosted backends set those names. Hybridge checks only the variables that it reads itself: the endpoints, the protocols, the service name, and the exporter of each signal. A wrong value there stops Hybridge at start, as any other wrong configuration does. The SDK and the exporter read the other variables, and they log a warning for a value that they skip. If the collector is down at run time, the SDK logs each failed export and the bridge keeps running.
 
