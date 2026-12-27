@@ -4,6 +4,7 @@ This file is an index. The rules live in `docs/standards/`, and checks enforce m
 
 - When you write or review Rust code, read `docs/standards/code.md`. It covers the core and the adapters, players, Discord text, commands, panel pages, names, comments, and file size.
 - When a change adds or changes an action, a request to Discord, Hypixel, or Mojang, or a queue, read `docs/standards/requests.md`.
+- When a change touches the role sync, the join roles, the nicknames, or what the bot may change (`BotReach`), read `docs/standards/role-sync.md`.
 - When a change touches `src/store.rs` or `src/store/`, read `docs/standards/database.md`.
 - When you write or review a test, read `docs/standards/tests.md`.
 - When you write or review an answer that goes into the game, read `docs/standards/answers.md`.

@@ -8,7 +8,9 @@ use super::{Action, CheckedPlace, ColeweightChange, Core, Part, PlayerUuid};
 // Between an answer of ninjune.dev and the next read that nobody waits for. A small service gets
 // a guild's reads one at a time.
 const PAUSE: Duration = Duration::from_secs(2);
-// How long a round, a run, or a preview waits for the throttles of ninjune.dev in all.
+// How long a round, a run, or a preview waits for the throttles of ninjune.dev in all. A throttle
+// that lasts longer than what is left fails the members still to read at once, so a run goes on
+// and one alert counts them all.
 const WAITS: Duration = Duration::from_secs(300);
 
 // The coleweight places of the members, which the rounds of the leaderboards and automatic ranks
