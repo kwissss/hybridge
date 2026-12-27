@@ -150,7 +150,7 @@ impl Core {
             }
         };
         // Mojang can name the player after an officer let them in.
-        if self.joined_since(uuid, requested) {
+        if self.joined_since(uuid, requested) || self.listed_since(uuid, requested) {
             return vec![];
         }
         let decision = self.join_decision(uuid);

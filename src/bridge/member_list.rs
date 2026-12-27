@@ -450,6 +450,12 @@ impl Core {
         }
     }
 
+    // An older list can still show a player whose leave the bridge missed.
+    pub(super) fn listed_since(&self, uuid: PlayerUuid, since: Instant) -> bool {
+        let list = &self.member_list;
+        list.read_at.is_some_and(|at| at > since) && list.membership(uuid) == Membership::In
+    }
+
     // The guild rank of a listed member, if known.
     pub(super) fn listed_rank(&self, uuid: PlayerUuid) -> Option<&Rank> {
         self.member_list.members.get(&uuid)?.as_ref()
