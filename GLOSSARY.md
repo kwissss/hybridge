@@ -46,9 +46,6 @@ _Avoid_: Bot (ambiguous between the Minecraft and Discord sides)
 The Minecraft account that the bridge logs in with to read and write guild chat and officer chat, in running text also "bot" where the Minecraft side is clear. Its standing is where Hypixel last showed it: in a guild and able to speak, muted, or outside a guild. The online line is the "Bridge is online." that it writes in guild chat after each login.
 _Avoid_: Alt
 
-**Keepalive**:
-The packet that Hypixel sends each second to the bridge account's Minecraft client, which shows that the connection still works.
-
 **Bridge channel**:
 A Discord channel that is paired with exactly one in-game chat: the guild channel or the officer channel.
 _Avoid_: Relay channel, mirror channel
@@ -134,7 +131,7 @@ The first page of the `/config` panel, which shows the guild, the bridge's statu
 _Avoid_: Home page, dashboard
 
 **Setup checklist**:
-The required steps of a first run at the top of the overview, each with a setup mark: the bridge account logged in, the bridge account in a guild, and a guild channel where the bot can view and post.
+The required steps of a first run at the top of the overview, each marked as done, to do, or next: the bridge account logged in, the bridge account in a guild, and a guild channel where the bot can view and post.
 _Avoid_: Wizard, onboarding, setup guide
 
 **Recommended list**:
@@ -145,17 +142,9 @@ _Avoid_: Optional steps
 The code from Microsoft that logs in the bridge account, with its link.
 _Avoid_: Device code, OTC
 
-**Setup mark**:
-The mark before each step of the setup checklist and each item of the Recommended list: done, to do, or next, which only the first required step that is not done gets.
-_Avoid_: Icon, checkbox
-
 **Disabled feature**:
 A feature that the bridge does not run because it lacks a permission or a channel on Discord, or a guild permission of the bridge account's rank in the game. Admins can set it up, and it starts once the bridge has what it needs.
 _Avoid_: Warning, broken feature, missing permission alert
-
-**Rank picker**:
-The guild's ranks on a page, for an admin to choose from: the protected ranks, the rank roles, a rank ceiling, or the ranks of the rank rules.
-_Avoid_: Rank selector, rank menu
 
 **MOTD**:
 The guild's message of the day: up to 9 lines that Hypixel shows to guild members when they log in.
@@ -183,9 +172,6 @@ What Hypixel last showed in the game about the bridge account's guild: its name,
 **Last seen**:
 The last time that a guild member was in the game, as the bridge saw it: in a login or logout, or with an online dot in the member list.
 _Avoid_: Last online, last active, activity
-
-**Downtime**:
-A time when the bridge was not running, so it saw no login or logout.
 
 **Unexpected stop**:
 An end of the bridge that the bridge did not see, such as a crash, so it posted no stopping alert. In the code, the downtime after it has `clean_stop` false.
@@ -227,10 +213,6 @@ _Avoid_: Absence, leave, away status
 The 3 days after an inactivity notice ran out, or the member ended it with `back`, in which the purge spares the member. A grace period is about a guild rank.
 _Avoid_: Cooldown
 
-**Anniversary**:
-The day, in UTC, each full year after a guild member joined the guild.
-_Avoid_: Birthday, milestone, jubilee
-
 **Departure**:
 A leave or a kick of a guild member, as the bridge saw it in the guild notification, with the time, and for a kick who kicked and the reason.
 _Avoid_: Exit, leave record, kick log
@@ -240,7 +222,7 @@ A card in the guild channel and a line in guild chat about Hypixel itself: an up
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
-A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The festivals come from the SkyBlock calendar, and the mayor, the minister, and their perks from Hypixel's election data. Of the Fishing Festivals, only the regular one of Marina's perk counts, not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
+A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The festivals come from the SkyBlock calendar, and the mayor, the minister, and their perks from Hypixel's election data.
 _Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
 
 **Change history**:
@@ -380,10 +362,6 @@ _Avoid_: Command result
 A short name of a command that works with the prefix, in the game and in a bridge channel, such as `!slayers` for `!slayer`. A slash command has only its name.
 _Avoid_: Shortcut, nickname
 
-**Command category**:
-A group of commands for everyone in help: SkyBlock, Guild, or Fun.
-_Avoid_: Command family
-
 **Moderation command**:
 A command that staff run on Discord and the bridge account carries out as a guild action, such as a mute, a kick, or an invite. A mute or a kick is also called a punishment.
 _Avoid_: Staff command
@@ -391,10 +369,6 @@ _Avoid_: Staff command
 **Admin command**:
 A command that only admins can run, such as /reconnect, /logout, /join, and /leave. /forcelink is the one that a command permission can give to a role.
 _Avoid_: Operator command
-
-**Suggestion**:
-A guild member's name or a guild rank that Discord offers under an option of a slash command while the member types. The option still takes any text.
-_Avoid_: Completion, hint
 
 **Audit entry**:
 A record in Discord of one moderation command or one change on the panel: who did it, what it did, and how Hypixel replied.
@@ -524,10 +498,6 @@ _Avoid_: Bulk link, mass link
 A server member whom Link members offers for an unlinked guild member, because the player's Hypixel profile names them or their names match. A player with several candidates, or a candidate of several players, is a conflict.
 _Avoid_: Match, guess
 
-**Name change**:
-A new Minecraft name of a guild member, which the bridge notices by UUID when Mojang gives the player directory a new name.
-_Avoid_: Rename, name update
-
 **Verification**:
 The Discord roles and nickname that follow a link: the verified role, the guild member roles, the join roles, the rank roles, and the Minecraft name.
 _Avoid_: Verify, for the link itself
@@ -544,10 +514,6 @@ _Avoid_: Bulk sync, sync run
 A Discord role that the bridge must still take from a member, kept until Discord confirms that it is gone or a link gives it again. In the code, `WaitingRemovals` holds them.
 _Avoid_: Pending removal
 
-**Nickname preview**:
-What the Nicknames page shows when an admin turns nickname sync on, before the setting changes: each member that the bridge would rename.
-_Avoid_: Rename preview
-
 **Join role**:
 A Discord role that the bridge gives a linked member once: when the member joins the guild, links while in the guild, or rejoins the Discord server while in the guild. A guild member role, by contrast, is given back when removed.
 _Avoid_: Welcome role, starter role, one-time role
@@ -560,10 +526,6 @@ _Avoid_: Poke, ping
 A command that answers with data from the Hypixel API, such as a player's SkyBlock profile.
 _Avoid_: Stats command, API command
 
-**Fun command**:
-A command for a game of chance, such as `/coinflip` or `/dice`, with its dice stats. It changes nothing in the guild or on Discord.
-_Avoid_: Game command
-
 **Dice profit**:
 The pretend coins that a player's rolls would win or lose in SkyBlock: the prizes minus the costs of the rolls, which can be below zero. An Archfiend Dye counts as a trophy of its own, not as coins.
 _Avoid_: Balance, score, winnings
@@ -571,10 +533,6 @@ _Avoid_: Balance, score, winnings
 **Dice board**:
 The players with at least 10 dice rolls, also those outside the guild, in the order of their dice profit. Equal profits share a place.
 _Avoid_: Leaderboard, ranking
-
-**Dry streak**:
-The number of rolls in a row without a 6 or a 7, on one of the dice.
-_Avoid_: Losing streak, bad luck
 
 **Soopy command**:
 A SkyBlock command that soopy.dev, a service of someone else, answers. In the code, `Fetch::Soopy` carries it.

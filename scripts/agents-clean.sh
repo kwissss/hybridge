@@ -3,7 +3,7 @@
 # Removes the worktree and the build cache of each finished branch, and the branch. It names its
 # branches, because the worktree of an agent that has only started also looks merged. Removes the
 # worktree and the cache of the integration branch too, but not the branch, once it is merged into
-# origin/main or pushed.
+# origin/main or pushed. For branches with a PR of their own, the integration branch is main.
 set -euo pipefail
 
 if [[ $# -lt 1 ]]; then
@@ -36,6 +36,14 @@ cache_of() {
 	echo "$checkout/target/worktrees/${1//\//+}"
 }
 
+# The hash brings back commits that main never had, such as work and its revert.
+delete_branch() {
+	local tip
+	tip=$(git rev-parse --short "refs/heads/$1")
+	git branch --quiet -D "$1"
+	echo "removed $1, which was at $tip"
+}
+
 # Removes the worktree and the cache of a branch, or says why it keeps them and fails.
 remove_worktree() {
 	local branch=$1 worktree start
@@ -54,8 +62,10 @@ remove_worktree() {
 		git worktree remove "$worktree" || exit
 		# The branch that the worktree started on, which the agent left for its own.
 		start=worktree-$(basename "$worktree")
-		if git merge-base --is-ancestor "refs/heads/$start" "$integration" 2>/dev/null; then
-			git branch --quiet -D "$start"
+		if [[ $start != "$branch" && $start != "$integration" ]] &&
+			{ git merge-base --is-ancestor "refs/heads/$start" "$integration" ||
+				git merge-base --is-ancestor "refs/heads/$start" origin/main; } 2>/dev/null; then
+			delete_branch "$start"
 		fi
 	fi
 	rm -rf "$(cache_of "$branch")"
@@ -63,9 +73,13 @@ remove_worktree() {
 
 # A squash merge leaves the branch outside the history of main, so this asks whether a merge would
 # still change main.
+in_main() {
+	[[ $(git merge-tree --write-tree origin/main "$1" 2>/dev/null) == "$(git rev-parse 'origin/main^{tree}')" ]]
+}
+
 merged_or_pushed() {
 	git merge-base --is-ancestor "$integration" "refs/remotes/origin/$integration" 2>/dev/null ||
-		[[ $(git merge-tree --write-tree origin/main "$integration" 2>/dev/null) == "$(git rev-parse 'origin/main^{tree}')" ]]
+		in_main "$integration"
 }
 
 for branch in "$@"; do
@@ -77,16 +91,15 @@ for branch in "$@"; do
 		keep "$branch" "the integration branch"
 		continue
 	fi
-	if ! git merge-base --is-ancestor "$branch" "$integration"; then
-		keep "$branch" "not merged into $integration"
+	if ! git merge-base --is-ancestor "$branch" "$integration" && ! in_main "$branch"; then
+		keep "$branch" "not in $integration, and a merge would still change origin/main or conflict with it"
 		continue
 	fi
 	remove_worktree "$branch" || continue
-	git branch --quiet -D "$branch"
-	echo "removed $branch"
+	delete_branch "$branch"
 done
 
-if [[ -n $(worktree_of "$integration") || -d $(cache_of "$integration") ]]; then
+if [[ $integration != main && (-n $(worktree_of "$integration") || -d $(cache_of "$integration")) ]]; then
 	if ! merged_or_pushed; then
 		keep "$integration" "not merged into origin/main and not pushed"
 	elif remove_worktree "$integration"; then

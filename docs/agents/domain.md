@@ -11,7 +11,7 @@ How the engineering skills should consume this repo's domain documentation when 
 
 When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
 
-If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
+If the concept you need isn't in the glossary, use the word that the code and the docs use. Only a term that a reader could misread or mix up needs an entry, as `docs/standards/code.md` says under Names. If such a term is missing, note it for `/domain-modeling`.
 
 ## Flag ADR conflicts
 

@@ -18,7 +18,7 @@ Before you start an implementer or review subagent, or merge an implementer's br
 
 ## Coding standards
 
-Before you write or review code, read `CODING_STANDARDS.md`. When the maintainer corrects a repeated mistake, add its rule there. Before a push, run `mise run ci:code`. If the change touches the `Dockerfile`, `.dockerignore`, `build.rs`, the toolchain, or the dependencies, run `mise run ci` instead, which also builds and starts the image. CI builds the image for every PR.
+Before you write or review code, read `CODING_STANDARDS.md` and the files that it names for your change. Read each file with a command of its own, because the output of a command that prints several of them is cut off. When the maintainer corrects a repeated mistake, add its rule there. Before a push, run `mise run ci:code`. If the change touches the `Dockerfile`, `.dockerignore`, `build.rs`, the toolchain, or the dependencies, run `mise run ci` instead, which also builds and starts the image. CI builds the image for every PR.
 
 ## Live tests
 
