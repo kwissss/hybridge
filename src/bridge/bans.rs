@@ -232,6 +232,7 @@ impl Core {
         self.bans.list.push(ban);
         actions.extend([Action::Save(Part::Bans(self.bans.list.clone())), audit]);
         actions.extend(self.ban_left_waitlist(uuid, now));
+        actions.extend(self.ban_on_join_cards(uuid));
         actions
     }
 
