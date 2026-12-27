@@ -353,3 +353,24 @@ fn prefix_commands_in_the_bridge_channels_answer_while_the_switch_for_the_game_i
         ]
     );
 }
+
+#[test]
+fn commands_that_wait_for_the_same_player_answer_in_the_order_of_the_questions() {
+    let dice = ("!dice stats Zork", "Zork has no dice rolls yet.");
+    let next_rank = ("!nextrank Zork", "Zork isn't in the guild.");
+    for [(first, its_answer), (second, other_answer)] in [[dice, next_rank], [next_rank, dice]] {
+        let start = next_ranks::start(vec![next_ranks::member_start()]);
+        let (mut core, now) = next_ranks::with_guild_data(start);
+        for (player, command) in [("Steve", first), ("Alex", second)] {
+            let typed = format!("Guild > [VIP] {player} [Member]: {command}");
+            let sent = sends(core.handle(line(&typed), now));
+            assert_eq!(sent, [], "{command}");
+        }
+        let actions = core.handle(auto_links::mojang("Zork"), now);
+        assert_eq!(
+            sends_over_time(&mut core, actions, now),
+            [gc(its_answer), gc(other_answer)],
+            "{first}, then {second}"
+        );
+    }
+}
