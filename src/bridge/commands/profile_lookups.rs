@@ -8,6 +8,7 @@ use super::{
     Run,
 };
 use crate::bridge::answer_style::{duration, shortened, thousands};
+use crate::bridge::bold::bold;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::setting_fields::capitalized;
@@ -131,8 +132,9 @@ pub fn bestiary_answer(profile: &MemberProfile) -> Answer {
         claimed => {
             let fact = format!("{}, counting claimed rewards", thousands(claimed));
             let line = format!(
-                "Bestiary milestone for {player} ({name}) is {}, counting claimed rewards.",
-                thousands(claimed)
+                "Bestiary milestone for {} ({name}) is {}, counting claimed rewards.",
+                bold(player),
+                bold(thousands(claimed))
             );
             (line, fact)
         }
@@ -163,11 +165,19 @@ pub fn floor_answer(profile: &MemberProfile, floor: &str) -> Answer {
                 "none".into()
             }
         });
+    let time = |time: &String| match time.as_str() {
+        "none" => time.clone(),
+        time => bold(time),
+    };
     // Pridge redraws a line in the exact shape of its floor rule as a block.
     let line = format!(
-        "{floor} data for {player} ({name}): Completions: {} | Fastest time: {fastest} | \
-         Fastest time (S): {s} | Fastest time (S+): {s_plus}",
-        thousands(completions)
+        "{floor} data for {} ({name}): Completions: {} | Fastest time: {} | \
+         Fastest time (S): {} | Fastest time (S+): {}",
+        bold(player),
+        bold(thousands(completions)),
+        time(&fastest),
+        time(&s),
+        time(&s_plus)
     );
     facts.extend([
         ("Fastest Time".into(), fastest),
@@ -193,7 +203,7 @@ pub fn kuudra_answer(profile: &MemberProfile) -> Answer {
         .to_vec();
     let line = format!(
         "Kuudra runs for {} ({}) are {}.",
-        profile.player,
+        bold(&profile.player),
         profile.profile,
         listed(&counts)
     );
@@ -202,7 +212,7 @@ pub fn kuudra_answer(profile: &MemberProfile) -> Answer {
 
 fn listed(counts: &[(String, String)]) -> String {
     let items: Vec<String> = (counts.iter())
-        .map(|(name, count)| format!("{name} {count}"))
+        .map(|(name, count)| format!("{name} {}", bold(count)))
         .collect();
     and_list(&items)
 }
@@ -225,8 +235,10 @@ pub fn trophy_fish_answer(profile: &MemberProfile) -> Answer {
     // Pridge redraws a line in the exact shape of its trophy fish rule as a block, and that rule
     // takes no comma in the total.
     let mut line = format!(
-        "Trophy fish for {} ({}): Total: {total}",
-        profile.player, profile.profile
+        "Trophy fish for {} ({}): Total: {}",
+        bold(&profile.player),
+        profile.profile,
+        bold(total)
     );
     let mut facts = vec![("Total".into(), thousands(total))];
     for (tier, counts) in tiers {
@@ -261,8 +273,12 @@ pub fn essence_answer(profile: &MemberProfile) -> Answer {
         .map(|(name, count)| (name, thousands(count)))
         .collect();
     // Pridge shows a line with ": " as a Discord message.
-    let line =
-        format!("Essence for {player} ({name}) is {}.", listed(&counts)).replace(": ", " - ");
+    let line = format!(
+        "Essence for {} ({name}) is {}.",
+        bold(player),
+        listed(&counts)
+    )
+    .replace(": ", " - ");
     let facts = (counts.into_iter())
         .map(|(name, count)| (OutsideText::from(name).to_string(), count))
         .collect();
@@ -292,10 +308,10 @@ pub fn purse_answer(profile: &MemberProfile) -> Answer {
     let places: Vec<String> = (known.iter().enumerate())
         .map(|(i, &(coins, place))| {
             let noun = if i == 0 { noun } else { "" };
-            format!("{}{noun} in the {place}", shortened(coins))
+            format!("{}{noun} in the {place}", bold(shortened(coins)))
         })
         .collect();
-    let mut line = format!("{player} ({name}) has {}", and_list(&places));
+    let mut line = format!("{} ({name}) has {}", bold(player), and_list(&places));
     if purse.is_none() {
         line.push_str(", and the purse is unknown");
     }

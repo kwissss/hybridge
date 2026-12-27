@@ -53,7 +53,7 @@ fn the_answer_to_a_command_from_the_game_shows_on_discord_with_its_echo() {
         (
             echo("Steve, I pick Slayer."),
             600,
-            vec![answer_post("Steve, I pick Slayer.")],
+            vec![answer_post("**Steve**, I pick **Slayer**.")],
         ),
         (Event::Tick, 10_000, vec![]),
     ];
@@ -89,7 +89,7 @@ fn the_refusal_of_the_message_shows_before_the_answer_to_its_command() {
         (
             echo("Alice, I pick Slayer."),
             1100,
-            vec![answer_post("Alice, I pick Slayer.")],
+            vec![answer_post("**Alice**, I pick **Slayer**.")],
         ),
         (Event::Tick, 10_000, vec![]),
     ];
@@ -178,7 +178,9 @@ fn each_end_of_the_game_line_posts_the_answer_once() {
         steps.extend([(20_000, Event::Tick), (40_000, Event::Tick)]);
         for (ms, event) in steps {
             let actions = core.handle(event, now + Duration::from_millis(ms));
-            let posts = actions.iter().filter(|&post| *post == answer_post(answer));
+            let posts = actions
+                .iter()
+                .filter(|&post| *post == answer_post("**Steve**, I pick **Slayer**."));
             posted.extend(posts.map(|_| (row, ms)));
         }
         expected.push((row, at));
@@ -187,6 +189,7 @@ fn each_end_of_the_game_line_posts_the_answer_once() {
 }
 
 const ONLINE_COUNT: &str = "2 of 2 online. List sent to Discord.";
+const ONLINE_POST: &str = "**2** of 2 online. List sent to Discord.";
 
 fn online_card() -> Card {
     answer(
@@ -215,7 +218,7 @@ fn the_list_card_of_online_from_the_game_comes_with_the_echo_of_the_count() {
     assert_eq!(
         seen(core.handle(echo(ONLINE_COUNT), at(600))),
         [
-            answer_post(ONLINE_COUNT),
+            answer_post(ONLINE_POST),
             Action::PostCard {
                 channel: GUILD_CHANNEL,
                 card: online_card()
@@ -246,7 +249,7 @@ fn the_list_card_of_online_with_the_prefix_comes_with_the_echo_of_the_count() {
             echo(ONLINE_COUNT),
             1100,
             vec![
-                answer_post(ONLINE_COUNT),
+                answer_post(ONLINE_POST),
                 super::invites::in_channel(online_card()),
             ],
         ),

@@ -4,6 +4,7 @@ use super::fun::fun;
 use super::skyblock::and_list;
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{plural, shortened, thousands};
+use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::GREEN;
 use crate::bridge::dice::{Dice, DiceCount, Placed, ROLLS_FOR_A_PLACE, Totals};
 use crate::bridge::directory::{Player, Unknown};
@@ -67,7 +68,7 @@ fn dice_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> 
     let first: Vec<String> = (board.iter().take(SHOWN_IN_GAME))
         .map(|placed| {
             let name = core.shown_name(&placed.uuid);
-            format!("{} {}", name.plain(), up_or_down(placed.profit))
+            format!("{} {}", bold(name.plain()), up_or_down(placed.profit))
         })
         .collect();
     let line = format!(
@@ -80,8 +81,13 @@ fn dice_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> 
 }
 
 fn up_or_down(profit: i64) -> String {
+    without_bold(&bold_up_or_down(profit))
+}
+
+fn bold_up_or_down(profit: i64) -> String {
     let way = if profit < 0 { "down" } else { "up" };
-    format!("{way} {} coins", shortened(profit.unsigned_abs()))
+    let amount = shortened(profit.unsigned_abs());
+    format!("{} coins", bold(format!("{way} {amount}")))
 }
 
 fn sixes(count: u64) -> String {
@@ -107,7 +113,7 @@ fn summary(totals: &Totals) -> String {
     };
     format!(
         "{} after {}, with {} and {dyes}",
-        up_or_down(totals.profit),
+        bold_up_or_down(totals.profit),
         rolls(totals.rolls),
         sixes(totals.sixes)
     )
@@ -165,13 +171,13 @@ impl Core {
         let placed = board.iter().find(|placed| placed.uuid == *uuid);
         // The place as the line says it, and as the card does under its own label.
         let (in_line, on_card) = if let Some(placed) = placed {
-            let place = format!("{} of {}", placed.place, board.len());
-            (format!("place {place}"), place)
+            let place = format!("{} of {}", bold(placed.place), board.len());
+            (format!("place {place}"), without_bold(&place))
         } else {
             let more = format!("{} for a place", plural(missing, "more roll"));
             (more.clone(), more)
         };
-        let line = format!("{} is {}, {in_line}.", name.plain(), summary(&totals));
+        let line = format!("{} is {}, {in_line}.", bold(name.plain()), summary(&totals));
         let mut facts = vec![
             ("Dice profit".to_string(), up_or_down(totals.profit)),
             ("Place on the dice board".into(), on_card),
@@ -201,7 +207,7 @@ impl Core {
                 format!("{name}, {}", up_or_down(last.profit)),
             ));
         }
-        facts.push(("Everyone together".into(), summary(everyone)));
+        facts.push(("Everyone together".into(), without_bold(&summary(everyone))));
         Card::titled(DICE_TOP.title, &lines.join("\n"), GREEN).with_facts(facts)
     }
 }

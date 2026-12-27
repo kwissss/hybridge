@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::skyblock::and_list;
 use super::{Category, Definition, Invocation, Level, Run};
+use crate::bridge::bold::bold;
 use crate::bridge::cached::{Cached, State};
 use crate::bridge::cards::GREEN;
 use crate::bridge::fetch_queue::{Fetch, unavailable};
@@ -96,12 +97,12 @@ fn game_line(election: &Election) -> String {
 }
 
 fn with_perks(politician: &Politician) -> String {
-    let name = politician.name.plain();
+    let name = bold(politician.name.plain());
     let perks: Vec<String> = (politician.perks.iter())
         .map(|perk| perk.name.plain().into())
         .collect();
     if perks.is_empty() {
-        return name.into();
+        return name;
     }
     format!("{name} with {}", and_list(&perks))
 }

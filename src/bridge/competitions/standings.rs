@@ -3,6 +3,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::bridge::answer_style::{decimals, plural};
 use crate::bridge::auto_ranks::DAY;
+use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight_gains::Ranked;
 use crate::bridge::coleweight_rounds::TRY_AGAIN;
@@ -155,7 +156,7 @@ impl Core {
             .take(FIRST_IN_GAME)
             .map(|row| {
                 let name = self.shown_name(&row.uuid);
-                format!("{} with {}", name.plain(), decimals(row.weight))
+                format!("{} with {}", bold(name.plain()), decimals(row.weight))
             })
             .collect()
     }

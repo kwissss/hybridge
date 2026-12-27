@@ -119,8 +119,7 @@ fn game_level_replies_in_one_line_and_on_discord() {
     )
     .unwrap();
     assert!(pridge_level.is_match(reply));
-    let shown =
-        r"SkyBlock level for PolarBlunk (Apple): 539 \| Total XP: 53,923 \| XP for level 540: 77";
+    let shown = r"SkyBlock level for **PolarBlunk** (Apple): **539** \| Total XP: 53,923 \| XP for level 540: 77";
     assert_eq!(
         posted,
         [

@@ -18,6 +18,7 @@ mod ban_cards;
 mod bans;
 mod bans_page;
 mod blank_marks;
+mod bold;
 mod bot_reach;
 mod bridge_account;
 mod cached;
@@ -180,7 +181,7 @@ mod within_access;
 mod writes;
 
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 pub use accounts::Link;
 use accounts::Links;
@@ -310,6 +311,7 @@ use role_records::RoleRecords;
 pub use role_records::WaitingRemovals;
 use roles::RoleSync;
 use runner::Runner;
+pub use send_queue::SEND_INTERVAL;
 use send_queue::SendQueue;
 pub use setting::{KEYS, Key, SettingValue, Settings};
 pub use setting_controls::same_prefixes;
@@ -323,11 +325,6 @@ use unhandled::Unhandled;
 use version_notice::VersionNotice;
 use waitlist::Waitlist;
 pub use waitlist::{Offer, WaitlistState};
-
-// Hypixel publishes no rate limit. Measured live for a VIP+ account: commands go through 0.25 s
-// apart and are refused at about 8 in a second, and about 10 chat lines in 2.5 s are refused as
-// spam, while 20 chat lines 0.5 s apart all went through.
-pub const SEND_INTERVAL: Duration = Duration::from_millis(500);
 
 pub struct Core {
     settings: Settings,

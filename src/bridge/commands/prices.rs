@@ -5,6 +5,7 @@ use super::{
     failure_card,
 };
 use crate::bridge::answer_style::{shortened, thousands};
+use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::market_prices::{Found, Market, Price};
@@ -143,11 +144,14 @@ fn priced(name: &str, price: &Price) -> CommandAnswer {
     let fact = |label: &str, value: String| format!("**{label}** · {value}");
     let (line, title, facts) = match price {
         Price::Bazaar { buy, sell } => {
-            let short = |price: &Option<f64>| price.map_or_else(|| "none".into(), short);
+            let short = |price: &Option<f64>| {
+                price.map_or_else(|| "none".into(), |price| bold(short(price)))
+            };
             let full = |price: &Option<f64>| price.map_or_else(|| "none".into(), full);
             (
                 format!(
-                    "Bazaar data for {name}: insta-buy: {}, insta-sell: {}",
+                    "Bazaar data for {}: insta-buy: {}, insta-sell: {}",
+                    bold(name),
                     short(buy),
                     short(sell)
                 ),
@@ -156,7 +160,7 @@ fn priced(name: &str, price: &Price) -> CommandAnswer {
             )
         }
         Price::LowestBin(price) => (
-            format!("Lowest BIN for {name} is {}", short(*price)),
+            format!("Lowest BIN for {} is {}", bold(name), bold(short(*price))),
             AUCTIONS.title,
             vec![
                 fact(AUCTIONS.title, full(*price)),

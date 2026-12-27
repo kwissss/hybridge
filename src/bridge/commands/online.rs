@@ -3,6 +3,7 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::{Argument, Category, Definition, Invocation, Kind, Level, Run};
+use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::GREEN;
 use crate::bridge::chat_line::{self, ChatLine, ListLine};
 use crate::bridge::components::grouped;
@@ -154,10 +155,10 @@ fn count(
 ) -> String {
     let online: usize = groups.iter().map(|(_, members)| members.len()).sum();
     match rank {
-        Some(rank) => format!("{online} with the rank {rank} online."),
+        Some(rank) => format!("{} with the rank {rank} online.", bold(online)),
         None => format!(
             "{} of {} online.",
-            counted(list.online),
+            bold(counted(list.online)),
             counted(list.total)
         ),
     }
@@ -204,7 +205,8 @@ pub fn online_card(
         return Card::titled(&title, &nobody(rank), GREEN);
     }
     if options.count {
-        return Card::titled(&title, &count(list, options.rank.as_ref(), &groups), GREEN);
+        let text = without_bold(&count(list, options.rank.as_ref(), &groups));
+        return Card::titled(&title, &text, GREEN);
     }
     let shown: Vec<(String, Vec<String>)> = groups
         .into_iter()

@@ -5,6 +5,7 @@ use super::{
     CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run, Switch,
 };
 use crate::bridge::answer_style::{decimals, plural, thousands};
+use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight::{Coleweight, Reading, no_answer};
 use crate::bridge::coleweight_gains::{Gain, WEEK};
@@ -80,24 +81,22 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
         read.weight.round()
     };
     let weight = decimals(short_weight);
-    // The game shows `**` as typed, so only the line for the bridge channel has it.
-    let line = |name: &str, profile: &str, mark: &str| {
-        let gained = gain.as_ref().and_then(|gain| {
-            let amount = decimals(gain.amount);
-            let days = plural(gain.days.into(), "day");
-            (amount != "0").then(|| format!(", {mark}+{amount}{mark} in {days}"))
-        });
-        // Near the top, the place alone says how good it is.
-        let top = (read.percentile >= 1.0).then(|| format!(", top {mark}{percentile}%{mark}"));
-        format!(
-            "{mark}{name}{mark} ({profile}) has {mark}{weight}{mark} coleweight \
-             ({mark}#{place}{mark}{}){}.",
-            top.unwrap_or_default(),
-            gained.unwrap_or_default()
-        )
-    };
-    let plain = line(name.plain(), profile.plain(), "");
-    let bold = line(&name.to_string(), &profile.to_string(), "**");
+    let gained = gain.as_ref().and_then(|gain| {
+        let amount = decimals(gain.amount);
+        let days = plural(gain.days.into(), "day");
+        (amount != "0").then(|| format!(", {} in {days}", bold(format!("+{amount}"))))
+    });
+    // Near the top, the place alone says how good it is.
+    let top = (read.percentile >= 1.0).then(|| format!(", top {}", bold(format!("{percentile}%"))));
+    let line = format!(
+        "{} ({}) has {} coleweight ({}{}){}.",
+        bold(name.plain()),
+        profile.plain(),
+        bold(weight),
+        bold(format!("#{place}")),
+        top.unwrap_or_default(),
+        gained.unwrap_or_default()
+    );
     let fact = |name: &str, value: String| (name.to_string(), value);
     let mut facts = vec![
         fact("Coleweight", decimals(read.weight)),
@@ -115,7 +114,7 @@ fn answer(Player { uuid, name }: &Player, read: &Coleweight, gain: Option<Gain>)
     }));
     let title = vec![format!("**{name}**")];
     let card = Card::in_depth(GREEN, Some(*uuid), title, Vec::new()).with_facts(facts);
-    CommandAnswer::new(plain, card).with_bold(bold)
+    CommandAnswer::new(line, card)
 }
 
 impl Core {

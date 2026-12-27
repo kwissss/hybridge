@@ -2,6 +2,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use emojis::SkinTone;
 
+use super::bold::without_bold;
 use super::chat_line::Chat;
 use super::chat_posts::{carded_player, webhook_player};
 use super::{DiscordMessage, LinkEncoder, MentionNames, calendar, links};
@@ -413,7 +414,8 @@ fn in_game_name(display_name: &str, username: &str) -> String {
 }
 
 fn without_separators(name: &str) -> String {
-    name.chars()
+    without_bold(name)
+        .chars()
         .filter(|c| !matches!(c, ':' | '»' | '>' | '[' | ']'))
         .collect()
 }
