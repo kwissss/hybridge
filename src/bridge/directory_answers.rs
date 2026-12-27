@@ -13,14 +13,12 @@ impl Core {
             name: player.name.plain().to_ascii_lowercase(),
             answer: Ok(player.clone()),
         };
-        for (finding, found) in self.joining.finding.collect(&announcement) {
-            match finding {
-                JoinFinding::Card(tag, requested) => {
-                    actions.extend(self.join_card_found(tag, requested, found));
-                }
-                // The join of its player can wait for the same lookup of the name, and must be on
-                // record before the request goes on.
-                JoinFinding::Request(_) => self.joining.finding.push(&announcement.name, finding),
+        // A request still waits for the lookup of its name. The join of its player can wait for the
+        // same lookup, and must be on record before the request goes on.
+        let card = |finding: &JoinFinding| matches!(finding, JoinFinding::Card(..));
+        for (finding, found) in self.joining.finding.collect_if(&announcement, card) {
+            if let JoinFinding::Card(tag, requested) = finding {
+                actions.extend(self.join_card_found(tag, requested, found));
             }
         }
         actions

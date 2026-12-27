@@ -232,3 +232,16 @@ fn a_request_of_a_renamed_player_who_joined_since_posts_no_card() {
         assert_eq!(named.contains("wants to join the guild"), card, "{label}");
     }
 }
+
+#[test]
+fn a_request_keeps_the_players_name_when_only_the_lookup_of_the_uuid_answers() {
+    let (mut core, now) = settled_core_with(settings().with_lookups(false));
+    core.handle(line(REQUEST), now);
+    let uuid_named = fetched(Fetch::NameOfUuid(STEVE), super::auto_links::MOJANG_STEVE);
+    core.handle(uuid_named, now);
+    let card = format!("{:?}", core.handle(mojang(500), now));
+    assert!(
+        card.contains("**Steve** wants to join the guild.") && card.contains("join-accept:Steve"),
+        "{card}"
+    );
+}
