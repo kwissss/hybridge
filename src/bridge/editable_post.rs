@@ -12,7 +12,8 @@ pub(super) enum EditablePost {
         early: Option<Card>,
     },
     Named {
-        tag: PostTag,
+        // None for a post from the store.
+        tag: Option<PostTag>,
         message: MessageRef,
     },
 }
@@ -22,13 +23,20 @@ impl EditablePost {
         Self::OnItsWay { tag, early: None }
     }
 
+    pub(super) fn from_store(message: MessageRef) -> Self {
+        Self::Named { tag: None, message }
+    }
+
     // Gives the edit to the card that came too early.
     pub(super) fn named(&mut self, message: MessageRef) -> Option<Action> {
         let Self::OnItsWay { tag, early } = self else {
             return None;
         };
         let early = early.take();
-        *self = Self::Named { tag: *tag, message };
+        *self = Self::Named {
+            tag: Some(*tag),
+            message,
+        };
         early.map(|card| edit(message, card, true))
     }
 
@@ -62,8 +70,10 @@ impl EditablePost {
     }
 
     pub(super) fn has_tag(&self, tag: PostTag) -> bool {
-        let (Self::OnItsWay { tag: own, .. } | Self::Named { tag: own, .. }) = self;
-        *own == tag
+        match self {
+            Self::OnItsWay { tag: own, .. } => *own == tag,
+            Self::Named { tag: own, .. } => *own == Some(tag),
+        }
     }
 
     pub(super) fn is_one_of(&self, messages: &[NonZeroU64]) -> bool {

@@ -137,6 +137,17 @@ fn a_ban_card_that_ends_before_discord_names_its_message_ends_then() {
     );
 }
 
+#[test]
+fn a_ban_card_that_discord_refused_comes_again_after_the_next_unanswered_kick() {
+    let (mut core, now) = steve_banned(ranked_kept());
+    let now = now + Duration::from_secs(60);
+    let actions = core.handle(Event::Tick, now);
+    assert_eq!(core.handle(posted(&actions, None), now), []);
+    core.handle(officer_slash("kick", &["Steve", "griefing"], "t2"), now);
+    let expired = core.handle(Event::Tick, now + Duration::from_secs(60));
+    assert_eq!(posts(expired), [ban_card()]);
+}
+
 fn pressed_kick(token: &str) -> Event {
     press(&format!("ban-kick:{STEVE}"), token)
 }
