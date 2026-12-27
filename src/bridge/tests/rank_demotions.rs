@@ -118,7 +118,7 @@ fn the_line_of_an_automatic_demotion_settles_it_without_a_rank_hold() {
         "**Member demoted**\n\
           [MVP] Carl was demoted from Elite to Member\n\
           **Player:** Carl\n\
-          **Reason:** From Elite to Member, because Elite asks for a global place in the top 5,000, and theirs is 5,431."
+          **Reason:** From Elite to Member, because Elite asks for a coleweight place in the top 5,000, and theirs is 5,431."
     );
     assert_eq!(carl_climbs_back(guild), ["Carl Elite"]);
 }
@@ -215,7 +215,7 @@ fn a_demotion_that_hypixel_made_during_a_restart_settles_with_the_member_list() 
         "**Member demoted**\n\
           Carl was demoted from Elite to Member.\n\
           **Player:** Carl\n\
-          **Reason:** From Elite to Member, because Elite asks for a global place in the top 5,000, and theirs is 5,431."
+          **Reason:** From Elite to Member, because Elite asks for a coleweight place in the top 5,000, and theirs is 5,431."
     );
     assert_eq!(carl_climbs_back(guild), ["Carl Elite"]);
 }

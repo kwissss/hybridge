@@ -51,7 +51,7 @@ impl Store {
                 },
             )?,
             places: self.rows(
-                "the global places",
+                "the coleweight places",
                 "SELECT uuid, at, place FROM coleweight_places ORDER BY uuid",
                 [],
                 |row| {

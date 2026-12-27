@@ -22,7 +22,7 @@ pub(in crate::bridge) struct LevelChecks {
     // The presses on Join that wait for the player's level. A press is None once its member
     // pressed Leave. It still takes the answer, because a failed one pauses the checks.
     pub(in crate::bridge) asking: Asking<Option<SignUp>>,
-    // The presses that wait for the player's global place, after the level.
+    // The presses that wait for the player's coleweight place, after the level.
     asking_place: Asking<SignUp>,
     failed_at: Option<Instant>,
 }
@@ -163,7 +163,7 @@ impl Core {
             Reading::Good(Coleweight { place, .. }) => {
                 (!meets_place(Some(*place), max)).then(|| {
                     format!(
-                        "You're at global place {}, and the guild asks for {}. {ONCE_REACHED}",
+                        "You're at coleweight place {}, and the guild asks for {}. {ONCE_REACHED}",
                         thousands(u64::from(*place)),
                         top(max)
                     )

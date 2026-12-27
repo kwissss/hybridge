@@ -236,16 +236,16 @@ impl Core {
         Some(match read {
             Err(_) => Err("Hybridge couldn't check the coleweight".into()),
             Ok(None) => {
-                Err("their SkyBlock API is hidden, so their global place isn't known".into())
+                Err("their SkyBlock API is hidden, so their coleweight place isn't known".into())
             }
             Ok(Some(Coleweight { place, .. })) => {
                 let at = thousands(u64::from(*place));
                 let top = top(max);
                 if meets_place(Some(*place), max) {
-                    Ok(Some(format!("global place {at} in {top}")))
+                    Ok(Some(format!("coleweight place {at} in {top}")))
                 } else {
                     Err(format!(
-                        "they're at global place {at}, and the guild asks for {top}"
+                        "they're at coleweight place {at}, and the guild asks for {top}"
                     ))
                 }
             }

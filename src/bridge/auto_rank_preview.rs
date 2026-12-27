@@ -93,7 +93,7 @@ pub(super) fn place_lines(judgement: &Judgement) -> Vec<String> {
     let mut lines = Vec::new();
     if !judgement.places_missing.is_empty() {
         lines.push(format!(
-            "-# Global places read for {} of {}. The list fills in as they come.",
+            "-# Coleweight places read for {} of {}. The list fills in as they come.",
             judgement.places_wanted - judgement.places_missing.len(),
             judgement.places_wanted
         ));

@@ -39,7 +39,7 @@ const COLEWEIGHT_WAITS: &str = "⛏️ Still looking up the coleweight.";
 fn coleweight_line(read: &FoundColeweight) -> String {
     match read {
         Ok(Some(read)) => format!(
-            "⛏️ {} coleweight ({}), global place {}.",
+            "⛏️ {} coleweight ({}), place {}.",
             decimals(read.weight),
             OutsideText::from(&read.profile),
             thousands(u64::from(read.place))

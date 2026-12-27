@@ -51,13 +51,13 @@ fn nextrank_shows_a_running_grace_period_with_the_time_left() {
     let (line, card) = both(&officer, 561_608, false);
     assert_eq!(
         line,
-        "Carl's next rank is Officer, with 231 of 300 days in the guild. Without a global place in the top 5,000, they lose Elite in 6d 12h."
+        "Carl's next rank is Officer, with 231 of 300 days in the guild. Without a coleweight place in the top 5,000, they lose Elite in 6d 12h."
     );
     assert_eq!(
         card,
         "Carl's next rank is Officer.\n\
          231 of 300 days in the guild\n\
-         Without a global place in the top 5,000, they lose Elite <t:1700561608:R>."
+         Without a coleweight place in the top 5,000, they lose Elite <t:1700561608:R>."
     );
 }
 
@@ -65,7 +65,8 @@ fn nextrank_shows_a_running_grace_period_with_the_time_left() {
 fn after_the_period_nextrank_names_the_next_run() {
     let officer = rule("Officer", None, Some(300), None);
     let (line, card) = both(&officer, 1, false);
-    let loss = "Without a global place in the top 5,000, they lose Elite with the next daily run.";
+    let loss =
+        "Without a coleweight place in the top 5,000, they lose Elite with the next daily run.";
     assert!(line.ends_with(loss), "{line}");
     assert!(card.ends_with(loss), "{card}");
 }
@@ -78,12 +79,12 @@ fn a_member_without_a_higher_rank_sees_the_grace_period_too() {
     let none = "Carl has the rank Elite, and automatic ranks give no higher one.";
     assert_eq!(
         line,
-        format!("{none} Without a global place in the top 5,000, they lose Elite in 6d 12h.")
+        format!("{none} Without a coleweight place in the top 5,000, they lose Elite in 6d 12h.")
     );
     assert_eq!(
         card,
         format!(
-            "{none}\nWithout a global place in the top 5,000, they lose Elite <t:1700561608:R>."
+            "{none}\nWithout a coleweight place in the top 5,000, they lose Elite <t:1700561608:R>."
         )
     );
 }

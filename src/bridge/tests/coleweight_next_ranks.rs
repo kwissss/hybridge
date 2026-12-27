@@ -81,11 +81,11 @@ fn nextrank_shows_the_place_and_the_coleweight_that_is_missing_for_it() {
     let (line, card) = both(|| elite_at(5), answers);
     assert_eq!(
         line,
-        "Alex's next rank is Elite, with global place 17,745 (needs the top 5 and 24,613.24 more coleweight)."
+        "Alex's next rank is Elite, with coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)."
     );
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\nglobal place 17,745 (needs the top 5 and 24,613.24 more coleweight)"
+        "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)"
     );
 }
 
@@ -99,7 +99,7 @@ fn a_member_in_the_top_5000_misses_the_difference_between_the_two_places() {
             body["coleweight"] = weight.into();
         });
         let (line, card) = both(|| elite_at(2), || vec![alex(&body), leaderboard()]);
-        let place = "global place 4 (needs the top 2 and 1,761.92 more coleweight)";
+        let place = "coleweight place 4 (needs the top 2 and 1,761.92 more coleweight)";
         assert_eq!(line, format!("Alex's next rank is Elite, with {place}."));
         assert_eq!(card, format!("Alex's next rank is Elite.\n{place}"));
     }
@@ -118,7 +118,7 @@ fn a_member_in_the_top_5000_with_one_profile_misses_what_their_own_weight_leaves
     assert_eq!(
         card,
         "Alex's next rank is Elite.\n\
-         global place 4 (needs the top 2 and 1,012.95 more coleweight)"
+         coleweight place 4 (needs the top 2 and 1,012.95 more coleweight)"
     );
 }
 
@@ -131,7 +131,7 @@ fn the_last_place_of_the_leaderboard_still_has_a_weight_to_compare() {
     assert_eq!(
         card,
         "Alex's next rank is Elite.\n\
-         global place 5,000 (needs the top 5 and 4,995 more coleweight)"
+         coleweight place 5,000 (needs the top 5 and 4,995 more coleweight)"
     );
 }
 
@@ -168,7 +168,7 @@ fn below_the_leaderboard_only_the_answer_for_one_profile_gives_an_amount() {
         }
         assert_eq!(
             card_text(&answer_card(actions)),
-            format!("Alex's next rank is Elite.\nglobal place 5,001 (needs the top 5{amount})"),
+            format!("Alex's next rank is Elite.\ncoleweight place 5,001 (needs the top 5{amount})"),
             "{body}"
         );
     }
@@ -184,7 +184,7 @@ fn a_member_who_meets_the_place_needs_no_leaderboard() {
     assert_eq!(
         card_text(&answer_card(answered)),
         "Alex's next rank is Elite.\n\
-         ✅ global place 5,000 (needs the top 5,000)\n\
+         ✅ coleweight place 5,000 (needs the top 5,000)\n\
          They get Elite with the next daily run."
     );
 }
@@ -197,12 +197,12 @@ fn what_is_not_known_is_left_out_and_the_place_still_shows() {
             answered(Fetch::ColeweightLeaderboard, 502, ""),
         ]
     };
-    let unknown = "global place unknown (needs the top 5";
+    let unknown = "coleweight place unknown (needs the top 5";
     for (label, answers, text) in [
         (
             "no leaderboard",
             board_failed(),
-            "global place 17,745 (needs the top 5)".to_string(),
+            "coleweight place 17,745 (needs the top 5)".to_string(),
         ),
         (
             "a failed read",
@@ -236,7 +236,7 @@ fn no_missing_coleweight_shows_when_the_leaderboard_already_has_less() {
     let (_, card) = both(|| elite_at(5), answers);
     assert_eq!(
         card,
-        "Alex's next rank is Elite.\nglobal place 17,745 (needs the top 5)"
+        "Alex's next rank is Elite.\ncoleweight place 17,745 (needs the top 5)"
     );
 }
 
@@ -252,7 +252,7 @@ fn the_level_and_the_place_are_read_at_the_same_time() {
     let level = || fetched(profiles(ALEX), &profile(ALEX, 18_850));
     let expected = "Alex's next rank is Elite.\n\
          SkyBlock level 188 of 200\n\
-         global place 17,745 (needs the top 5 and 24,613.24 more coleweight)";
+         coleweight place 17,745 (needs the top 5 and 24,613.24 more coleweight)";
     for level_first in [true, false] {
         let (mut core, now) = with_guild_data(with_coleweight(start(rules.clone())));
         let first = core.handle(asked("Alex"), now);
@@ -308,7 +308,7 @@ fn while_coleweight_is_off_nextrank_reads_nothing_and_says_why() {
     assert_eq!(asked_service(&actions), []);
     assert_eq!(
         card_text(&answer_card(actions)),
-        "Alex's next rank is Elite.\nglobal place unknown (needs the top 5,000, coleweight is off)"
+        "Alex's next rank is Elite.\ncoleweight place unknown (needs the top 5,000, coleweight is off)"
     );
 }
 
@@ -322,7 +322,7 @@ fn nextrank_reads_no_leaderboard_once_coleweight_is_off() {
     assert_eq!(asked_service(&actions), []);
     assert_eq!(
         card_text(&answer_card(actions)),
-        "Alex's next rank is Elite.\nglobal place unknown (needs the top 5, coleweight is off)"
+        "Alex's next rank is Elite.\ncoleweight place unknown (needs the top 5, coleweight is off)"
     );
 }
 
@@ -371,6 +371,6 @@ fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
     actions.extend(core.handle(alex(&one_profile()), now));
     actions.extend(core.handle(leaderboard(), now));
     let sent = sends_over_time(&mut core, actions, now);
-    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days and global place 17,745 (needs the top 5). They get Officer with the next daily run.";
+    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level 188 of 500, 231 of 1,000 days in the guild, 60,000 of 250,000 guild experience in 7 days and coleweight place 17,745 (needs the top 5). They get Officer with the next daily run.";
     assert!(sent.contains(&Action::SendInGame(whole.into())), "{sent:?}");
 }

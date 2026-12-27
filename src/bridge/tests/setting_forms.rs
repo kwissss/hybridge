@@ -106,7 +106,7 @@ fn each_setting_with_text_opens_its_own_form() {
             "purge.last_seen_days",
             form(
                 "Last seen condition",
-                "Most days since last seen, or off",
+                "Maximum days since last seen, or off",
                 "30",
                 false,
                 10,
@@ -116,7 +116,7 @@ fn each_setting_with_text_opens_its_own_form() {
             "purge.min_experience",
             form(
                 "Guild experience condition",
-                "Least guild experience in 7 days, or off",
+                "Minimum guild experience in 7 days, or off",
                 "off",
                 false,
                 10,

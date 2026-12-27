@@ -73,7 +73,7 @@ fn with_a_key_admins_set_each_condition_in_a_form() {
                 id: "cfg:900:text:purge.min_experience".into(),
                 title: "Guild experience condition".into(),
                 fields: vec![FormField {
-                    label: "Least guild experience in 7 days, or off".into(),
+                    label: "Minimum guild experience in 7 days, or off".into(),
                     value: "off".into(),
                     long: false,
                     max_length: 10,

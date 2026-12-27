@@ -78,7 +78,7 @@ pub(super) struct Judgement {
     // Each member whose SkyBlock level a rule asks for.
     pub(super) wanted: Vec<PlayerUuid>,
     pub(super) known: usize,
-    // The members whose global place the rules read: everybody on the ladder while a rule asks
+    // The members whose coleweight place the rules read: everybody on the ladder while a rule asks
     // for a place.
     pub(super) places_wanted: usize,
     pub(super) places_missing: Vec<PlayerUuid>,

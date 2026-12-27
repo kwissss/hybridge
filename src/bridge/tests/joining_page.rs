@@ -33,7 +33,7 @@ fn an_admin_turns_auto_accept_on_from_the_joining_page() {
         [
             ("Auto-accept", "Off"),
             ("↳ Minimum level", "None"),
-            ("↳ Minimum global place", "Off"),
+            ("↳ Minimum coleweight place", "Off"),
             ("Welcome", "Off")
         ]
     );
