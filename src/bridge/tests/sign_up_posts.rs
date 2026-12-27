@@ -32,6 +32,23 @@ fn a_join_before_discord_named_the_sign_up_message_shows_once_the_id_comes() {
     assert!(named.contains(&edit), "no edit in {named:#?}");
 }
 
+#[test]
+fn two_joins_before_the_id_show_both_players() {
+    let (mut core, now) = ready_core_with(open_waitlist());
+    core.handle(sign_up_access(true), now);
+    let deleted = core.handle(Event::MessagesDeleted(vec![id(SIGN_UP_MESSAGE)]), now);
+    core.handle(press("waitlist:join", 8), now);
+    core.handle(press("waitlist:join", 9), now);
+    let named = core.handle(posted(&deleted, Some(at(61))), now);
+    let edit = Action::EditMessage {
+        message: at(61),
+        card: sign_up(super::waitlist::TWO, "2 players are waiting."),
+        enabled: true,
+        pings: Vec::new(),
+    };
+    assert_eq!(named, [saved(&[8, 9], Some(at(61))), edit]);
+}
+
 // The channel leaves and comes back before Discord names the first post.
 fn only_one_stays_open(first: &[Action], last: &[Action], core: &mut Core, now: Instant) {
     let mut named = core.handle(posted(first, Some(at(61))), now);
@@ -130,6 +147,28 @@ fn a_move_before_the_id_closes_the_sign_up_message() {
         moved.contains(&Action::Save(Part::BridgeServer(None))),
         "{moved:?}"
     );
+    let named = core.handle(posted(&first, Some(at(61))), now);
+    assert!(
+        matches!(
+            named.as_slice(),
+            [Action::EditMessage { message, enabled: false, .. }] if *message == at(61)
+        ),
+        "{named:?}"
+    );
+}
+
+#[test]
+fn a_waitlist_that_closes_before_the_id_closes_the_sign_up_message() {
+    let (mut core, now) = ready_core();
+    core.handle(sign_up_access(true), now);
+    let open = member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1");
+    core.handle(open, now);
+    let mut set = |channel: &[&str], button| {
+        let picked = panel_press("set:joining.waitlist_channel", channel, button);
+        core.handle(picked, now)
+    };
+    let first = set(&["50"], "b1");
+    set(&[], "b2");
     let named = core.handle(posted(&first, Some(at(61))), now);
     assert!(
         matches!(

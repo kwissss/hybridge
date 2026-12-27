@@ -46,6 +46,7 @@ mod disabled;
 mod discord_access;
 mod discord_text;
 mod durations;
+mod editable_post;
 mod emoji_slots;
 mod event_routes;
 mod event_steps;

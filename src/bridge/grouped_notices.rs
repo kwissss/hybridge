@@ -3,6 +3,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::action_contents::Place;
 use super::cards::{small_lines, unix};
+use super::editable_post::EditablePost;
 use super::head_emojis::{HEAD_GAP, Ready};
 use super::login_notices::login_text;
 use super::marks::Mark;
@@ -61,12 +62,8 @@ impl GroupLine {
 
 struct Group {
     channel: NonZeroU64,
-    tag: PostTag,
+    post: EditablePost,
     started: Instant,
-    // None until Discord names the post's message.
-    message: Option<NonZeroU64>,
-    // The lines changed before Discord named the message, so it gets an edit then.
-    changed: bool,
     // The post passed the outbox, so a post that passes later comes after it.
     sent: bool,
     // The newest message that came to the channel before Discord named the group's.
@@ -76,26 +73,14 @@ struct Group {
     lines: Vec<GroupLine>,
 }
 
-impl Group {
-    fn card(&self) -> Card {
-        let lines: Vec<String> = self.lines.iter().map(GroupLine::shown).collect();
-        small_lines(&lines)
-    }
+fn group_card(lines: &[GroupLine]) -> Card {
+    let lines: Vec<String> = lines.iter().map(GroupLine::shown).collect();
+    small_lines(&lines)
+}
 
+impl Group {
     fn edit(&mut self) -> Option<Action> {
-        let Some(message) = self.message else {
-            self.changed = true;
-            return None;
-        };
-        Some(Action::EditMessage {
-            message: MessageRef {
-                channel: self.channel,
-                message,
-            },
-            card: self.card(),
-            enabled: true,
-            pings: Vec::new(),
-        })
+        self.post.edit(group_card(&self.lines))
     }
 
     fn editable(&self, now: Instant) -> bool {
@@ -136,24 +121,19 @@ impl Core {
             }
         }
         self.end_groups();
-        let mut group = Group {
+        let lines = vec![line];
+        let card = group_card(&lines);
+        let post = Post::Card { channel, card };
+        let (tag, post) = self.posts.post(Owner::GroupedNotices, post);
+        self.grouped_notices.groups.push(Group {
             channel,
-            tag: PostTag::default(),
+            post: EditablePost::new(tag),
             started: now,
-            message: None,
-            changed: false,
             sent: false,
             newest: None,
             ended: false,
-            lines: vec![line],
-        };
-        let post = Post::Card {
-            channel,
-            card: group.card(),
-        };
-        let (tag, post) = self.posts.post(Owner::GroupedNotices, post);
-        group.tag = tag;
-        self.grouped_notices.groups.push(group);
+            lines,
+        });
         actions.push(post);
         actions
     }
@@ -237,7 +217,7 @@ impl Core {
         message: Option<MessageRef>,
     ) -> Vec<Action> {
         let groups = &mut self.grouped_notices.groups;
-        let Some(at) = groups.iter().position(|group| group.tag == tag) else {
+        let Some(at) = groups.iter().position(|group| group.post.has_tag(tag)) else {
             return vec![];
         };
         let Some(message) = message else {
@@ -245,13 +225,9 @@ impl Core {
             return vec![];
         };
         let group = &mut groups[at];
-        group.message = Some(message.message);
         // Discord gives a later message a higher ID.
         group.ended |= group.newest.is_some_and(|newest| newest > message.message);
-        if !std::mem::take(&mut group.changed) {
-            return vec![];
-        }
-        group.edit().into_iter().collect()
+        group.post.named(message).into_iter().collect()
     }
 
     // A message in any channel, also the bridge's own, which can come before or after Discord
@@ -261,8 +237,8 @@ impl Core {
             if group.channel != came.channel {
                 continue;
             }
-            match group.message {
-                Some(message) => group.ended |= came.message > message,
+            match group.post.message() {
+                Some(own) => group.ended |= came.message > own.message,
                 None => group.newest = group.newest.max(Some(came.message)),
             }
         }
@@ -274,7 +250,7 @@ impl Core {
         let groups = &mut self.grouped_notices.groups;
         for action in leaving {
             if let Action::Post { tag, .. } = action
-                && let Some(group) = groups.iter_mut().find(|group| group.tag == *tag)
+                && let Some(group) = groups.iter_mut().find(|group| group.post.has_tag(*tag))
             {
                 group.sent = true;
                 continue;
@@ -307,11 +283,8 @@ impl Core {
     }
 
     pub(super) fn grouped_notices_deleted(&mut self, messages: &[NonZeroU64]) {
-        self.grouped_notices.groups.retain(|group| {
-            group
-                .message
-                .is_none_or(|message| !messages.contains(&message))
-        });
+        let groups = &mut self.grouped_notices.groups;
+        groups.retain(|group| !group.post.is_one_of(messages));
     }
 
     fn group_head(&mut self, who: Who, now: Instant, out: &mut Vec<Action>) -> Option<String> {
@@ -336,7 +309,7 @@ impl Core {
                 Who::Unknown => false,
             };
             group.editable(now)
-                && (!group.ended || group.message.is_none() || group.lines.iter().any(waits))
+                && (!group.ended || group.post.message().is_none() || group.lines.iter().any(waits))
         });
     }
 }
