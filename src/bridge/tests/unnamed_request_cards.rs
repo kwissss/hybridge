@@ -150,3 +150,17 @@ fn a_card_that_discord_names_late_shows_the_player_who_got_a_name_since_it_expir
         [offers_invite(CARD)]
     );
 }
+
+#[test]
+fn a_card_that_discord_refused_leaves_the_invite_button_to_the_older_card() {
+    let (mut core, now) = unnamed_card();
+    let minute = Duration::from_secs(60);
+    core.handle(line(REQUEST), now + minute);
+    let refused = core.handle(mojang(500), now + minute);
+    core.handle(posted(&refused, None), now + minute);
+    names_steve(&mut core, now + minute);
+    assert_eq!(
+        edits(core.handle(Event::Tick, now + 5 * minute)),
+        [offers_invite(CARD)]
+    );
+}

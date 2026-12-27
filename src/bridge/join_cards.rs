@@ -382,7 +382,6 @@ impl Core {
         self.edit_join_cards(|core, card| card.uuid == Some(uuid) && add(core, card))
     }
 
-    // Edits each card that `change` says it changed.
     fn edit_join_cards(&mut self, change: impl Fn(&Self, &mut Posted) -> bool) -> Vec<Action> {
         let mut posted = std::mem::take(&mut self.join_cards.posted);
         let mut actions = Vec::new();

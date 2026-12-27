@@ -27,7 +27,7 @@ impl EditablePost {
         Self::Named { tag: None, message }
     }
 
-    // Gives the edit to the card that came too early.
+    // Gives the edit that shows the early card, if one waits.
     pub(super) fn named(&mut self, message: MessageRef) -> Option<Action> {
         let Self::OnItsWay { tag, early } = self else {
             return None;
