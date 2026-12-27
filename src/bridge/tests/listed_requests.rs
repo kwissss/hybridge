@@ -1,15 +1,11 @@
 use super::auto_accept::accepts;
+use super::bans::steve;
 use super::join_requests::REQUEST;
 use super::link_members::guild_list;
 use super::members_page::officer_opens;
 use super::offers::feed;
 use super::waitlist::open_waitlist;
 use super::*;
-
-fn mojang_names_steve() -> Event {
-    let fetch = Fetch::UuidOfName("steve".into());
-    fetched_with_limit(fetch, 200, super::auto_links::MOJANG_STEVE, None)
-}
 
 // The directory's name for Steve is too old, so his request waits for Mojang. Gives whether the
 // officers get a card, and whether auto-accept takes him.
@@ -41,16 +37,15 @@ fn after_the_answer(auto_accept: bool, list: Option<bool>) -> (bool, bool) {
     if list == Some(true) {
         read(&mut core, answered);
     }
-    let actions = core.handle(mojang_names_steve(), answered);
-    if list.is_some() {
-        assert_eq!(
-            format!("{:?}", core.membership(STEVE)),
-            "In",
-            "control: the list shows Steve"
-        );
-    }
+    let actions = core.handle(steve(), answered);
     let card = format!("{actions:?}").contains("wants to join the guild");
     let sent = sends_over_time(&mut core, actions, answered);
+    let page = format!("{:?}", officer_opens(&mut core, answered));
+    assert_eq!(
+        page.contains("Steve"),
+        list.is_some(),
+        "control: the Members page: {page}"
+    );
     (card, accepts(&sent))
 }
 

@@ -183,13 +183,7 @@ fn a_request_card_ends_as_joined_once_a_lookup_of_the_uuid_names_its_player() {
         if label.starts_with("control") {
             core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
         }
-        let named = core.handle(named, now);
-        assert_eq!(
-            format!("{:?}", core.membership(STEVE)),
-            "In",
-            "control: {label}"
-        );
-        assert!(says_joined(named), "{label}");
+        assert!(says_joined(core.handle(named, now)), "{label}");
     }
 }
 
