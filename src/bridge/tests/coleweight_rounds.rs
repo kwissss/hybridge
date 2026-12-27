@@ -13,7 +13,7 @@ use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
 // Everyone in the list of auto_ranks.rs but the bridge account, in the order of the UUIDs.
-const MEMBERS: [PlayerUuid; 4] = [STEVE, ALEX, BOB, CARL];
+pub(super) const MEMBERS: [PlayerUuid; 4] = [STEVE, ALEX, BOB, CARL];
 
 // Recorded on 2026-12-26 from ninjune.dev's /api/cwinfo, which gives some costs as text.
 pub(super) const COSTS: &str = include_str!("fixtures/coleweight_costs.json");
