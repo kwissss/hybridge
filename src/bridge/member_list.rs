@@ -450,10 +450,13 @@ impl Core {
         }
     }
 
-    // An older list can still show a player whose leave the bridge missed.
+    // By a full list or a join from after that time. An older one can still show a player whose
+    // leave the bridge missed.
     pub(super) fn listed_since(&self, uuid: PlayerUuid, since: Instant) -> bool {
         let list = &self.member_list;
-        list.read_at.is_some_and(|at| at > since) && list.membership(uuid) == Membership::In
+        let newer =
+            list.read_at.is_some_and(|at| at > since) || list.new_members.joined_since(uuid, since);
+        newer && list.membership(uuid) == Membership::In
     }
 
     // The guild rank of a listed member, if known.
