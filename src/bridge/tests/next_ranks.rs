@@ -451,3 +451,13 @@ fn the_longest_answer_fits_into_one_game_line() {
     let sent = sends_over_time(&mut core, actions, now);
     assert!(sent.contains(&Action::SendInGame(whole.into())), "{sent:?}");
 }
+
+#[test]
+fn nextrank_while_automatic_ranks_are_off_asks_a_member_without_a_link_for_no_name() {
+    let (mut core, now) = ready_core();
+    let text = "Officers give the ranks in this guild.";
+    assert_eq!(
+        core.handle(asked(""), now),
+        [reply("t1", answer("Next rank", text, GREEN), false)]
+    );
+}

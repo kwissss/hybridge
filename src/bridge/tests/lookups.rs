@@ -436,3 +436,17 @@ fn a_lookup_without_a_name_or_a_link_says_to_name_a_player_or_link() {
         [gc("Alice: !level"), gc(text)]
     );
 }
+
+// A key would not help a member who still has to name a player.
+#[test]
+fn a_lookup_without_a_name_a_link_or_an_api_key_says_to_name_a_player() {
+    let start = (settings().with_lookups(false), linked_to_polarblunk());
+    let (mut core, now) = settled_core_with(start);
+    let mut event = slash("level", 8, "t1");
+    if let Event::SlashCommand(slash) = &mut event {
+        slash.arguments = vec![String::new()];
+    }
+    let text =
+        "Name a player, for example /level PolarBlunk, or link your Minecraft account with /link.";
+    assert_eq!(core.handle(event, now), [reply("t1", failed(text), false)]);
+}

@@ -231,3 +231,19 @@ fn dice_stats_and_dice_top_are_off_with_the_fun_commands() {
         );
     }
 }
+
+#[test]
+fn dicestats_without_a_name_answers_a_linked_member_at_once() {
+    let (mut core, now) = start(vec![link(7, "Steve")]);
+    let actions = core.handle(slash_with(OTHER_CHANNEL, "dicestats", &[""]), now);
+    let [
+        Action::Respond {
+            response: Response::Card(card),
+            ..
+        },
+    ] = actions.as_slice()
+    else {
+        panic!("{actions:?}");
+    };
+    assert_eq!(card.sections[0], "**Steve**");
+}
