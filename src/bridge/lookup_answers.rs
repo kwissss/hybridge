@@ -44,10 +44,10 @@ pub(super) enum AskedPlayer {
 }
 
 // Only automatic ranks count a player without a profile, as SkyBlock level 0.
-pub(super) fn needed<'a>(
-    profile: &'a Result<Option<Profile>, String>,
+pub(super) fn needed<'a, T>(
+    profile: &'a Result<Option<T>, String>,
     player: &str,
-) -> Result<&'a Profile, String> {
+) -> Result<&'a T, String> {
     match profile {
         Ok(Some(profile)) => Ok(profile),
         Ok(None) => Err(format!("{player} has no SkyBlock profile.")),

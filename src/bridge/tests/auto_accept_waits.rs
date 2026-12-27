@@ -1,7 +1,10 @@
 use super::auto_accept::accepts;
 use super::auto_ranks::profile;
+use super::coleweight::hidden;
 use super::coleweight::{asked, at_place, coleweight, turn_coleweight_off};
+use super::join_requests::JOINED;
 use super::join_requests::{NO_STATS, NOT_BANNED, REQUEST, request_post};
+use super::lookups::answered;
 use super::lookups::profiles;
 use super::moderation::officer_slash;
 use super::offers::{INVITED, feed, info};
@@ -206,4 +209,89 @@ fn an_offer_while_the_coleweight_is_on_its_way_lets_the_player_in() {
         let sent = sends_over_time(&mut core, answer, later);
         assert_eq!(accepts(&sent), offered, "{label}");
     }
+}
+
+// The audit entry of an auto-accept that no minimum counted for.
+const NO_MINIMUM: &str = "Linked to <@8>, and not banned.";
+
+#[test]
+fn a_minimum_level_removed_while_the_level_is_on_its_way_does_not_count() {
+    let level = |at: u64| fetched(profiles(STEVE), &profile(STEVE, at * 100));
+    let outcome = |removed: bool, answer: Option<Event>| {
+        let (mut core, now) = level_waits();
+        let mut actions = Vec::new();
+        if removed {
+            let open = member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1");
+            core.handle(open, now);
+            actions.extend(core.handle(panel_press("text:joining.min_level", &["0"], "b7"), now));
+        }
+        actions.extend(match answer {
+            Some(answer) => core.handle(answer, now),
+            None => core.handle(Event::Tick, now + Duration::from_secs(3)),
+        });
+        let sent = sends_over_time(&mut core, actions, now + Duration::from_secs(3));
+        if !accepts(&sent) {
+            return "the officers decide".to_string();
+        }
+        let joined = core.handle(line(JOINED), now + Duration::from_secs(20));
+        let text = format!("{joined:?}");
+        let reason = &text[text.find("Linked to").expect("the audit entry")..];
+        reason
+            .split(['"', '\\'])
+            .next()
+            .unwrap_or_default()
+            .to_string()
+    };
+    let failed = || answered(profiles(STEVE), 500, "");
+    // Control: with the minimum, each of these goes to the officers.
+    for answer in [Some(level(100)), Some(failed()), None] {
+        assert_eq!(outcome(false, answer), "the officers decide");
+    }
+    let removed = [Some(level(100)), Some(failed()), None].map(|answer| outcome(true, answer));
+    assert_eq!(removed, [NO_MINIMUM; 3]);
+}
+
+#[test]
+fn a_minimum_place_removed_while_the_coleweight_is_on_its_way_does_not_count() {
+    // Control: with the minimum, each of these goes to the officers.
+    for removed in [false, true] {
+        for (label, answer) in [
+            ("too low", fetched(coleweight(STEVE), &at_place(5_001))),
+            ("hidden", fetched(coleweight(STEVE), &hidden())),
+            ("failed", answered(coleweight(STEVE), 502, "")),
+            ("no answer", Event::Tick),
+        ] {
+            let (mut core, now) = place_waits();
+            let mut actions = Vec::new();
+            if removed {
+                let open = member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1");
+                core.handle(open, now);
+                let none = panel_press("text:joining.max_coleweight_place", &["off"], "b7");
+                actions.extend(core.handle(none, now));
+            }
+            let at_once = accepts(&actions);
+            let late = now + Duration::from_secs(3);
+            actions.extend(core.handle(answer, late));
+            let sent = sends_over_time(&mut core, actions, late);
+            assert_eq!([accepts(&sent), at_once], [removed; 2], "{label}");
+            let joined = core.handle(line(JOINED), now + Duration::from_secs(20));
+            let audited = format!("{joined:?}").contains(NO_MINIMUM);
+            assert_eq!(audited, removed, "{label}");
+        }
+    }
+}
+
+#[test]
+fn the_officers_read_that_the_player_has_no_skyblock_profile() {
+    let (mut core, now) = level_waits();
+    let nothing = fetched(profiles(STEVE), r#"{"success":true,"profiles":null}"#);
+    let note = "Auto-accept didn't take this player, because they have no SkyBlock profile.";
+    let facts = [
+        "🔗 Linked to <@8>.",
+        NOT_BANNED,
+        "📈 Couldn't check the SkyBlock level. Steve has no SkyBlock profile.",
+        NOBODY_WAITS,
+    ];
+    let expected = known(request_post("Steve", &facts, note, true), STEVE);
+    assert_eq!(cards(core.handle(nothing, now)), [expected]);
 }
