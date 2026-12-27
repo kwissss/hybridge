@@ -8,6 +8,7 @@ use super::commands::skyblock::levels_line;
 use super::commands::{ModerationCommand, guild};
 use super::directory::{Player, Unknown};
 use super::discord_text::OutsideText;
+use super::editable_post::EditablePost;
 use super::join_checks::{FoundColeweight, FoundLevel, Wanted};
 use super::joining::JoinFinding;
 use super::lookup_answers::needed;
@@ -173,8 +174,6 @@ struct Posted {
     facts: Facts,
     // A ban at the time of the request rules the Accept button out.
     accept: bool,
-    // The card changed before Discord named its message.
-    changed: bool,
     // The end of the request, and then of the Invite button.
     until: Instant,
     // The request expired, and the card has the Invite button.
@@ -184,9 +183,7 @@ struct Posted {
     invitable: bool,
     // The presses of the Invite button, by interaction ID, whose sent invite ends the button.
     invites: Vec<NonZeroU64>,
-    tag: PostTag,
-    // Discord names the message after the post.
-    message: Option<MessageRef>,
+    post: EditablePost,
 }
 
 #[derive(Default)]
@@ -226,16 +223,6 @@ impl Core {
         Card::in_depth(color, posted.uuid, sections, buttons)
     }
 
-    // None while Discord has not named the message.
-    fn edit_join_card(&self, posted: &Posted, shown: Shown) -> Option<Action> {
-        Some(Action::EditMessage {
-            message: posted.message?,
-            card: self.join_card(posted, shown),
-            enabled: matches!(shown, Shown::Open | Shown::Invitable),
-            pings: Vec::new(),
-        })
-    }
-
     // Officers see join requests where they talk, or else where alerts go.
     fn join_card_channel(&self, player: &str) -> Option<NonZeroU64> {
         let channel = self.access().officer_or_log_channel();
@@ -265,7 +252,7 @@ impl Core {
         requested: Instant,
         found: Result<Player, Unknown>,
     ) -> Vec<Action> {
-        if !self.join_cards.posted.iter().any(|card| card.tag == tag) {
+        if !(self.join_cards.posted.iter()).any(|card| card.post.has_tag(tag)) {
             return vec![];
         }
         let uuid = match found {
@@ -280,14 +267,14 @@ impl Core {
         // The cards of one name get the UUID in the order of their requests.
         let mut actions = self.requested_again(uuid);
         for card in &mut self.join_cards.posted {
-            if card.tag == tag {
+            if card.post.has_tag(tag) {
                 card.uuid = Some(uuid);
             }
         }
         // announce gives the name to the guild notification of a join before it gives it to the card,
         // so a join that waited for the same name is on record here.
         if self.joined_since(uuid, requested) || self.membership(uuid) == Membership::In {
-            actions.extend(self.end_join_requests(Shown::Joined, |_, card| card.tag == tag));
+            actions.extend(self.end_join_requests(Shown::Joined, |_, card| card.post.has_tag(tag)));
         }
         actions
     }
@@ -329,19 +316,17 @@ impl Core {
             uuid,
             facts,
             accept,
-            changed: false,
             until: now + REQUEST_TIME,
             expired: false,
             invitable: accept,
             invites: Vec::new(),
-            tag: PostTag::default(),
-            message: None,
+            post: EditablePost::new(PostTag::default()),
         };
         let card = self.join_card(&posted, Shown::Open);
         let (tag, post) = self
             .posts
             .post(Owner::JoinCard, Post::Card { channel, card });
-        posted.tag = tag;
+        posted.post = EditablePost::new(tag);
         self.join_cards.posted.push(posted);
         actions.push(post);
         actions
@@ -367,10 +352,11 @@ impl Core {
 
     pub(super) fn late_join_level(&mut self, uuid: PlayerUuid, level: &FoundLevel) -> Vec<Action> {
         self.late_answer(uuid, |core, card| {
-            if card.facts.level.waits {
+            let waits = card.facts.level.waits;
+            if waits {
                 card.facts.level = Lines::found(core.level_lines(&card.player, level));
-                card.changed = true;
             }
+            waits
         })
     }
 
@@ -380,38 +366,36 @@ impl Core {
         read: &FoundColeweight,
     ) -> Vec<Action> {
         self.late_answer(uuid, |_, card| {
-            if card.facts.coleweight.waits {
+            let waits = card.facts.coleweight.waits;
+            if waits {
                 card.facts.coleweight = Lines::found(coleweight_line(read));
-                card.changed = true;
             }
+            waits
         })
     }
 
-    fn late_answer(&mut self, uuid: PlayerUuid, add: impl Fn(&Self, &mut Posted)) -> Vec<Action> {
-        self.edit_changed_join_cards(|core, card| {
-            if card.uuid == Some(uuid) {
-                add(core, card);
-            }
-        })
+    fn late_answer(
+        &mut self,
+        uuid: PlayerUuid,
+        add: impl Fn(&Self, &mut Posted) -> bool,
+    ) -> Vec<Action> {
+        self.edit_join_cards(|core, card| card.uuid == Some(uuid) && add(core, card))
     }
 
-    // Edits each card that changed, now or before Discord named its message.
-    fn edit_changed_join_cards(&mut self, change: impl Fn(&Self, &mut Posted)) -> Vec<Action> {
+    // Edits each card that `change` says it changed.
+    fn edit_join_cards(&mut self, change: impl Fn(&Self, &mut Posted) -> bool) -> Vec<Action> {
         let mut posted = std::mem::take(&mut self.join_cards.posted);
         let mut actions = Vec::new();
         for card in &mut posted {
-            change(self, card);
+            if !change(self, card) {
+                continue;
+            }
             let shown = if card.expired {
                 Shown::Invitable
             } else {
                 Shown::Open
             };
-            if card.changed
-                && let Some(edit) = self.edit_join_card(card, shown)
-            {
-                card.changed = false;
-                actions.push(edit);
-            }
+            actions.extend(card.post.edit(self.join_card(card, shown)));
         }
         self.join_cards.posted = posted;
         actions
@@ -464,20 +448,19 @@ impl Core {
         tag: PostTag,
         message: Option<MessageRef>,
     ) -> Vec<Action> {
-        let posted = &mut self.join_cards.posted;
-        if message.is_none() {
-            posted.retain(|card| card.tag != tag);
-        } else if let Some(card) = posted.iter_mut().find(|card| card.tag == tag) {
-            card.message = message;
-        }
-        self.edit_changed_join_cards(|_, _| {})
+        let Some(message) = message else {
+            let posted = &mut self.join_cards.posted;
+            posted.retain(|card| !card.post.has_tag(tag));
+            return vec![];
+        };
+        // The edit draws the card again, because Mojang can name the player after the card that
+        // came too early.
+        self.edit_join_cards(|_, card| card.post.has_tag(tag) && card.post.named(message).is_some())
     }
 
     pub(super) fn join_cards_deleted(&mut self, messages: &[NonZeroU64]) {
-        self.join_cards.posted.retain(|card| {
-            card.message
-                .is_none_or(|message| !messages.contains(&message.message))
-        });
+        let posted = &mut self.join_cards.posted;
+        posted.retain(|card| !card.post.is_one_of(messages));
     }
 
     pub(super) fn join_request_joined(&mut self, uuid: PlayerUuid) -> Vec<Action> {
@@ -501,12 +484,13 @@ impl Core {
                 false => now >= card.until && (banned || !card.invitable),
             }
         });
-        actions.extend(self.edit_changed_join_cards(|_, card| {
-            if !card.expired && now >= card.until {
+        actions.extend(self.edit_join_cards(|_, card| {
+            let expires = !card.expired && now >= card.until;
+            if expires {
                 card.expired = true;
-                card.changed = true;
                 card.until += INVITE_BUTTON_TIME;
             }
+            expires
         }));
         actions
     }
@@ -518,7 +502,8 @@ impl Core {
         player: String,
         now: Instant,
     ) -> Vec<Action> {
-        let on = |card: &&mut Posted| card.message.is_some() && card.message == press.message;
+        let on =
+            |card: &&mut Posted| press.message.is_some() && card.post.message() == press.message;
         if let Some(card) = self.join_cards.posted.iter_mut().find(on) {
             card.invites.push(press.interaction.id);
         }
@@ -555,10 +540,8 @@ impl Core {
         self.join_cards.posted = open;
         let mut actions = Vec::new();
         for card in ended {
-            match self.edit_join_card(&card, shown) {
-                Some(edit) => actions.push(edit),
-                None => self.posts.ended(card.tag, self.join_card(&card, shown)),
-            }
+            let last = self.join_card(&card, shown);
+            actions.extend(card.post.end(last, &mut self.posts));
         }
         actions
     }

@@ -23,7 +23,8 @@ pub enum Post {
 // The feature that gets the message ID of its post, by its own key.
 pub(super) enum Owner {
     JoinCard,
-    SignUp(NonZeroU64),
+    // By its channel, with the number of players that its card shows.
+    SignUp(NonZeroU64, usize),
     // By the ID of the interaction that asked.
     Approval(NonZeroU64),
     BanCard(PlayerUuid),
@@ -101,8 +102,8 @@ impl Core {
             }],
             (Waiting::Ended(_), None) => vec![],
             (Waiting::Owner(Owner::JoinCard), message) => self.join_card_posted(tag, message),
-            (Waiting::Owner(Owner::SignUp(channel)), message) => {
-                self.sign_up_posted(channel, message, now)
+            (Waiting::Owner(Owner::SignUp(channel, shown)), message) => {
+                self.sign_up_posted(channel, shown, message, now)
             }
             (Waiting::Owner(Owner::Approval(request)), message) => {
                 self.approval_posted(request, message)

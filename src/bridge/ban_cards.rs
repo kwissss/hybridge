@@ -5,14 +5,13 @@ use super::bans::Ban;
 use super::cards::{GREEN, YELLOW};
 use super::commands::{ModerationCommand, failure_card, guild};
 use super::discord_text::OutsideText;
+use super::editable_post::EditablePost;
 use super::limits::DailyLimit;
 use super::member_list::Membership;
 use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
-use super::{
-    Action, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, PostTag, Press, Response,
-};
+use super::{Action, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response};
 
 const KICK: &str = "ban-kick:";
 const TITLE: &str = "Banned player";
@@ -31,13 +30,7 @@ pub struct BanCard {
 
 struct Posted {
     uuid: PlayerUuid,
-    at: PostedAt,
-}
-
-enum PostedAt {
-    // Until Discord names the message of the post.
-    Tag(PostTag),
-    Message(MessageRef),
+    post: EditablePost,
 }
 
 #[derive(Default)]
@@ -61,19 +54,19 @@ impl BanCards {
                 .into_iter()
                 .map(|BanCard { uuid, post }| Posted {
                     uuid,
-                    at: PostedAt::Message(post),
+                    post: EditablePost::from_store(post),
                 })
                 .collect(),
         }
     }
 
     fn save(&self) -> Action {
-        let cards = self.posted.iter().filter_map(|card| match card.at {
-            PostedAt::Tag(_) => None,
-            PostedAt::Message(post) => Some(BanCard {
+        let cards = self.posted.iter().filter_map(|card| {
+            let post = card.post.message()?;
+            Some(BanCard {
                 uuid: card.uuid,
                 post,
-            }),
+            })
         });
         Action::Save(Part::BanCards(cards.collect()))
     }
@@ -105,17 +98,9 @@ impl Core {
         let over = |card: &mut Posted| bans.left_to_officer(card.uuid).is_none();
         let ended: Vec<Posted> = (self.ban_cards.posted).extract_if(.., over).collect();
         let mut actions = Vec::new();
-        for Posted { uuid, at } in ended {
+        for Posted { uuid, post } in ended {
             let card = self.ended_ban_card(uuid);
-            match at {
-                PostedAt::Message(message) => actions.push(Action::EditMessage {
-                    message,
-                    card,
-                    enabled: false,
-                    pings: Vec::new(),
-                }),
-                PostedAt::Tag(tag) => self.posts.ended(tag, card),
-            }
+            actions.extend(post.end(card, &mut self.posts));
         }
         if !actions.is_empty() {
             actions.push(self.ban_cards.save());
@@ -165,17 +150,13 @@ impl Core {
             posted.retain(|card| card.uuid != uuid);
             return vec![];
         };
-        if let Some(card) = posted.iter_mut().find(|card| card.uuid == uuid) {
-            card.at = PostedAt::Message(message);
-        }
-        vec![self.ban_cards.save()]
+        let card = posted.iter_mut().find(|card| card.uuid == uuid);
+        let edit = card.and_then(|card| card.post.named(message));
+        edit.into_iter().chain([self.ban_cards.save()]).collect()
     }
 
     pub(super) fn ban_cards_deleted(&mut self, messages: &[NonZeroU64]) -> Vec<Action> {
-        let deleted = |card: &mut Posted| match card.at {
-            PostedAt::Tag(_) => false,
-            PostedAt::Message(post) => messages.contains(&post.message),
-        };
+        let deleted = |card: &mut Posted| card.post.is_one_of(messages);
         let deleted = self.ban_cards.posted.extract_if(.., deleted).count();
         if deleted == 0 {
             return vec![];
@@ -200,7 +181,7 @@ impl Core {
             let (tag, post) = self.posts.post(Owner::BanCard(uuid), post);
             self.ban_cards.posted.push(Posted {
                 uuid,
-                at: PostedAt::Tag(tag),
+                post: EditablePost::new(tag),
             });
             actions.push(post);
         }

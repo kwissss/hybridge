@@ -6,9 +6,9 @@ use crate::bridge::cards::{GREEN, RED, YELLOW, alert, unix};
 use crate::bridge::chat_line::{self, Notification};
 use crate::bridge::commands::Definition;
 use crate::bridge::commands::guild::INVITE;
-use crate::bridge::deleted_messages::forget_deleted;
 use crate::bridge::disabled::Feature;
 use crate::bridge::discord_text::OutsideText;
+use crate::bridge::editable_post::EditablePost;
 use crate::bridge::guild_info::GuildInfoRead;
 use crate::bridge::member_list::{ListWanted, Membership};
 use crate::bridge::posts::Owner;
@@ -39,9 +39,8 @@ pub(super) struct Held {
     pub(super) member: NonZeroU64,
     uuid: PlayerUuid,
     until: Instant,
-    dm: Option<MessageRef>,
-    // Until Discord names the DM or refuses it.
-    dm_tag: Option<PostTag>,
+    // None without a DM, such as after Discord refused it.
+    dm: Option<EditablePost>,
     // The lines of its invites, which can still wait in the send queue.
     invites: Vec<LineId>,
 }
@@ -52,7 +51,7 @@ impl Held {
             member: self.member,
             uuid: self.uuid,
             left: self.until.saturating_duration_since(now),
-            dm: self.dm,
+            dm: self.dm.as_ref().and_then(EditablePost::message),
         }
     }
 }
@@ -146,8 +145,7 @@ impl Core {
                 member: offer.member,
                 uuid: offer.uuid,
                 until: now + offer.left,
-                dm: offer.dm,
-                dm_tag: None,
+                dm: offer.dm.map(EditablePost::from_store),
                 invites: Vec::new(),
             });
         }
@@ -257,7 +255,6 @@ impl Core {
             uuid,
             until: now + OFFER_TIME,
             dm: None,
-            dm_tag: None,
             invites: Vec::new(),
         };
         let ends = self.offer_end(&held);
@@ -275,7 +272,7 @@ impl Core {
         let audit = format!("Offered <@{member}> ({player}) a slot until {ends}.");
         let card = Card::new(GREEN, Some(uuid), sections, offer_buttons());
         let (tag, dm) = self.posts.post(Owner::Offer, Post::Dm { member, card });
-        held.dm_tag = Some(tag);
+        held.dm = Some(EditablePost::new(tag));
         self.waitlist.offers.push(held);
         // After the offer, because a failed invite names its slot.
         let mut actions = self.invite_on_own(player.plain(), member);
@@ -330,16 +327,19 @@ impl Core {
         message: Option<MessageRef>,
         now: Instant,
     ) -> Vec<Action> {
+        let is_post = |dm: &EditablePost| dm.has_tag(tag);
         let mut offers = self.waitlist.offers.iter();
-        let Some(index) = offers.position(|offer| offer.dm_tag == Some(tag)) else {
+        let Some(index) = offers.position(|offer| offer.dm.as_ref().is_some_and(is_post)) else {
             return vec![];
         };
-        let offer = &mut self.waitlist.offers[index];
-        offer.dm_tag = None;
-        if message.is_some() {
-            offer.dm = message;
-            return self.follow_up(vec![Change::Message], now);
+        let dm = &mut self.waitlist.offers[index].dm;
+        if let Some(message) = message {
+            let edit = dm.as_mut().and_then(|dm| dm.named(message));
+            let mut actions = self.follow_up(vec![Change::Message], now);
+            actions.extend(edit);
+            return actions;
         }
+        *dm = None;
         let offer = &self.waitlist.offers[index];
         let text = format!(
             "Hybridge couldn't DM <@{}> about their waitlist offer. Tell them {} has a slot until {}.",
@@ -355,8 +355,9 @@ impl Core {
         messages: &[NonZeroU64],
         now: Instant,
     ) -> Vec<Action> {
-        let dms = self.waitlist.offers.iter_mut().map(|offer| &mut offer.dm);
-        if !forget_deleted(dms, messages) {
+        let offers = self.waitlist.offers.iter_mut();
+        let deleted = offers.filter_map(|offer| offer.dm.take_if(|dm| dm.is_one_of(messages)));
+        if deleted.count() == 0 {
             return vec![];
         }
         self.follow_up(vec![Change::Message], now)
@@ -452,19 +453,9 @@ impl Core {
 
     pub(super) fn offer_ended(&mut self, offer: Held, end: End) -> Vec<Action> {
         let mut actions = Vec::new();
-        if let Some((text, color)) = end.dm_text() {
+        if let (Some(dm), Some((text, color))) = (offer.dm, end.dm_text()) {
             let card = offer_card(offer.uuid, text, color, offer_buttons());
-            if let Some(message) = offer.dm {
-                actions.push(Action::EditMessage {
-                    message,
-                    card,
-                    enabled: false,
-                    pings: Vec::new(),
-                });
-            } else if let Some(tag) = offer.dm_tag {
-                // The DM changes once Discord has named it.
-                self.posts.ended(tag, card);
-            }
+            actions.extend(dm.end(card, &mut self.posts));
         }
         // After the offer, nothing knows these lines, so a later ban could not stop them.
         for invite in &offer.invites {

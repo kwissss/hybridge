@@ -136,3 +136,17 @@ fn only_the_newest_card_of_a_player_who_got_a_name_later_offers_an_invite() {
         [offers_invite(second)]
     );
 }
+
+#[test]
+fn a_card_that_discord_names_late_shows_the_player_who_got_a_name_since_it_expired() {
+    let (mut core, now) = settled_core_with(settings().with_lookups(false));
+    core.handle(line(REQUEST), now);
+    let post = core.handle(mojang(500), now);
+    let expiry = now + Duration::from_secs(300);
+    core.handle(Event::Tick, expiry);
+    assert_eq!(edits(names_steve(&mut core, expiry)), []);
+    assert_eq!(
+        core.handle(posted(&post, Some(CARD)), expiry),
+        [offers_invite(CARD)]
+    );
+}
