@@ -1,14 +1,13 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
-use super::auto_rank_places::{PlaceRead, RankPlaces};
 use super::cards::{YELLOW, alert};
 use super::disabled::{Feature, notice};
+use super::global_places::PlaceRead;
 use super::guild_data::GuildDataState;
 use super::guild_ranks::{Place, Rank};
 use super::hypixel_answers::Asked;
 use super::rank_rule::{RankRule, has_conditions};
-use super::send_queue::LineId;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid, SkyBlockLevel};
 
@@ -116,17 +115,15 @@ pub(super) struct AutoRanks {
     // Each member's SkyBlock level by UUID.
     pub(super) levels: HashMap<PlayerUuid, SkyBlockLevel>,
     pub(super) fetching: HashSet<PlayerUuid>,
-    pub(super) places: RankPlaces,
-    // The members whom somebody demoted since their last promotion.
-    pub(super) holds: HashSet<PlayerUuid>,
-    // The line and the rank of each promotion of the last run, which can still wait in the send
-    // queue.
-    pub(super) promoting: HashMap<PlayerUuid, (LineId, Rank)>,
+    // The members whose place the run that is on reads again before it demotes them.
+    pub(super) read_again: HashSet<PlayerUuid>,
     // Asked since the page opened or the run started, so a failed fetch waits for the next one.
     pub(super) tried: HashSet<PlayerUuid>,
     running: bool,
     // The last run missed data, and its alert went out.
     missed: bool,
+    // The last run had a failed read of a place, and its alert went out.
+    pub(super) places_alerted: bool,
 }
 
 impl AutoRanks {
@@ -134,13 +131,11 @@ impl AutoRanks {
         rules: Vec<RankRule>,
         last_run: Option<SystemTime>,
         levels: Vec<SkyBlockLevel>,
-        holds: Vec<PlayerUuid>,
     ) -> Self {
         AutoRanks {
             rules,
             last_run,
             levels: (levels.into_iter()).map(|row| (row.uuid, row)).collect(),
-            holds: holds.into_iter().collect(),
             ..AutoRanks::default()
         }
     }
@@ -217,7 +212,7 @@ impl Core {
         if !chosen || facts.bridge_account {
             return Some(Climb::Unchanged);
         }
-        if self.auto_ranks.holds.contains(&uuid) {
+        if self.rank_records.held(uuid) {
             return Some(Climb::Held);
         }
         let reach = self.rank_reach();
@@ -281,7 +276,7 @@ impl Core {
             let mut place_failed = false;
             if reads_places {
                 judgement.places_wanted += 1;
-                match (self.auto_ranks.places).read(uuid, self.wall_time(now)) {
+                match self.global_places.read(uuid, self.wall_time(now)) {
                     PlaceRead::Known(_) => {}
                     PlaceRead::Missing => judgement.places_missing.push(uuid),
                     PlaceRead::Failed => {
@@ -373,7 +368,7 @@ impl Core {
             self.auto_ranks.running = true;
             self.auto_ranks.last_run = Some(wall);
             self.auto_ranks.tried.clear();
-            self.auto_ranks.places.again.clear();
+            self.auto_ranks.read_again.clear();
             self.places_run_started(wall);
             actions.push(Action::Save(Part::LastRankRun(Some(wall))));
             let fresh = (self.guild_data.last())

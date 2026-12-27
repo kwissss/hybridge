@@ -94,7 +94,7 @@ fn alerts(actions: &[Action]) -> Vec<&Action> {
         .collect()
 }
 
-fn unchecked(count: &str) -> Action {
+pub(super) fn unchecked(count: &str) -> Action {
     let text = format!(
         "Automatic ranks couldn't check the coleweight of {count} at their rank. The next daily run tries again."
     );

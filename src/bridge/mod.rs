@@ -53,6 +53,7 @@ mod full_standings;
 mod game_answers;
 mod game_permissions;
 mod game_text;
+mod global_places;
 mod grouped_notices;
 mod guild_api;
 mod guild_data;
@@ -91,6 +92,7 @@ mod login_notices;
 mod lookup_answers;
 mod lookups;
 mod lost_messages;
+mod lost_ranks;
 mod market_prices;
 mod marks;
 mod member_answers;
@@ -126,12 +128,10 @@ mod profile_links;
 mod purge;
 mod purge_page;
 mod rank_demotion_preview;
-mod rank_grace_notices;
-mod rank_graces;
-mod rank_holds;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
+mod rank_records;
 mod rank_rule;
 mod refused_commands;
 mod rejections;
@@ -251,6 +251,7 @@ pub use fetch_queue::Source;
 pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
 use full_standings::FullStandings;
 use game_permissions::GameRefusals;
+use global_places::GlobalPlaces;
 use grouped_notices::GroupedNotices;
 pub use guild_data::ExperienceDay;
 use guild_data::GuildData;
@@ -297,9 +298,9 @@ pub use permissions::RolePermissions;
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
-use rank_graces::RankGraces;
-pub use rank_graces::{GivenRank, GracePeriod, PendingDemotion};
 use rank_limits::RankWaits;
+use rank_records::RankRecords;
+pub use rank_records::{GivenRank, GracePeriod, PendingDemotion};
 pub use rank_rule::RankRule;
 use rejections::Rejection;
 use requester::{Caller, CommandAnswer, CooldownOwner, Requester};
@@ -359,6 +360,7 @@ pub struct Core {
     market_prices: MarketPrices,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
+    global_places: GlobalPlaces,
     coleweight_rounds: ColeweightRounds,
     coleweight_gains: ColeweightGains,
     competitions: Competitions,
@@ -384,7 +386,7 @@ pub struct Core {
     guild_data: GuildData,
     purge: purge::Purge,
     auto_ranks: AutoRanks,
-    rank_graces: RankGraces,
+    rank_records: RankRecords,
     bans: Bans,
     ban_cards: BanCards,
     joining: Joining,
@@ -520,12 +522,13 @@ impl Core {
             market_prices: MarketPrices::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),
+            global_places: GlobalPlaces::new(&coleweight.places),
             coleweight_rounds: ColeweightRounds::new(coleweight.last_round),
             guild_data: GuildData::new(last_guild_data_read),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels, rank_holds)
-                .with_places(&coleweight.places),
-            rank_graces: RankGraces::new(
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
+            rank_records: RankRecords::new(
+                rank_holds,
                 ranks_adopted,
                 given_ranks,
                 grace_periods,

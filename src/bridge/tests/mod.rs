@@ -84,6 +84,7 @@ mod fun;
 mod fun_text;
 mod game_commands;
 mod game_lines;
+mod global_places;
 mod grouped_notices;
 mod guild_data;
 mod guild_experience;

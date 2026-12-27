@@ -1,8 +1,15 @@
-use super::chat_line::Notification;
-use super::member_list::Membership;
-use super::shown_name::ShownName;
-use super::sync_runs::first_named;
-use super::{Action, Core, Part, PlayerUuid, RowChanges};
+use super::RankRecords;
+use crate::bridge::chat_line::Notification;
+use crate::bridge::member_list::Membership;
+use crate::bridge::shown_name::ShownName;
+use crate::bridge::sync_runs::first_named;
+use crate::bridge::{Action, Core, Part, PlayerUuid, RowChanges};
+
+impl RankRecords {
+    pub(in crate::bridge) fn held(&self, uuid: PlayerUuid) -> bool {
+        self.holds.contains(&uuid)
+    }
+}
 
 impl Core {
     // The line of a demotion is the same for /demote, /setrank, and a demotion in the game. An
@@ -26,7 +33,7 @@ impl Core {
     }
 
     fn hold(&mut self, uuid: PlayerUuid) -> Vec<Action> {
-        if !self.auto_ranks.holds.insert(uuid) {
+        if !self.rank_records.holds.insert(uuid) {
             return vec![];
         }
         vec![Action::Save(Part::RankHolds(RowChanges {
@@ -37,7 +44,7 @@ impl Core {
 
     // A hold stays while its member's membership is not known yet.
     pub(super) fn holds_outside(&mut self) -> Vec<Action> {
-        let gone = (self.auto_ranks.holds.iter().copied())
+        let gone = (self.rank_records.holds.iter().copied())
             .filter(|uuid| self.membership(*uuid) == Membership::Outside)
             .collect();
         self.holds_ended(gone)
@@ -46,14 +53,14 @@ impl Core {
     fn holds_ended(&mut self, uuids: Vec<PlayerUuid>) -> Vec<Action> {
         let ended = uuids
             .into_iter()
-            .filter(|uuid| self.auto_ranks.holds.remove(uuid))
+            .filter(|uuid| self.rank_records.holds.remove(uuid))
             .collect();
         RowChanges::removed(ended, Part::RankHolds)
     }
 
     // The preview lists each held member of the ladder, so this text can name only the first.
-    pub(super) fn holds_text(&self) -> Option<String> {
-        let mut held: Vec<ShownName> = (self.auto_ranks.holds.iter())
+    pub(in crate::bridge) fn holds_text(&self) -> Option<String> {
+        let mut held: Vec<ShownName> = (self.rank_records.holds.iter())
             .map(|uuid| self.shown_name(uuid))
             .collect();
         held.sort_by_key(|name| name.sort_key());

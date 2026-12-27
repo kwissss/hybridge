@@ -102,7 +102,7 @@ impl Core {
         let missing: Vec<PlayerUuid> = (self.members_to_read())
             .filter(|uuid| round.only.as_ref().is_none_or(|only| only.contains(uuid)))
             .filter(|uuid| !round.reads.contains_key(uuid))
-            .filter(|uuid| !self.auto_ranks.places.failed(*uuid))
+            .filter(|uuid| !self.global_places.failed(*uuid))
             .collect();
         if !missing.is_empty() {
             return self.read_place(&missing, now);
@@ -112,9 +112,9 @@ impl Core {
             return vec![];
         }
         if let Some(ends) = self.fetches.coleweight_throttled(now) {
-            if self.auto_ranks.places.waits_too_long(ends, now) {
+            if self.global_places.waits_too_long(ends, now) {
                 self.coleweight_rounds.running = None;
-                return vec![self.auto_ranks.places.save()];
+                return vec![self.global_places.save()];
             }
             return vec![];
         }
@@ -140,12 +140,12 @@ impl Core {
             || !self.bridge_account.in_guild()
             || !self.member_list_known()
             || self.member_list_finding()
-            || self.auto_ranks.places.reading()
+            || self.global_places.reading()
             || self.fetches.coleweight_throttled(now).is_some()
         {
             return vec![];
         }
-        self.places_run_started(wall);
+        self.global_places.reads_started(wall);
         self.coleweight_rounds.tried = Some(wall);
         if everyone {
             self.coleweight_rounds.last_start = Some(wall);
@@ -208,7 +208,7 @@ impl Core {
             rounds.running = Some(round);
             return vec![];
         };
-        let mut actions = vec![self.auto_ranks.places.save()];
+        let mut actions = vec![self.global_places.save()];
         let Some(after) = costs else {
             return actions;
         };

@@ -276,6 +276,16 @@ fn a_rank_that_a_run_gave_is_not_exempt() {
     assert_eq!(given(&promoted), [gives(BOB, "Elite")]);
 }
 
+#[test]
+fn a_promotion_by_hand_after_a_refused_one_is_exempt() {
+    let mut guild = Guild::new(member_elite_officer());
+    let ran = guild.run(0, &[(BOB, Place(4_000))]);
+    assert_eq!(promotions(&ran), ["Bob Elite"]);
+    guild.line(REFUSED);
+    let promoted = guild.line("[VIP] Bob was promoted from Member to Elite");
+    assert_eq!(given(&promoted), [(vec![], vec![BOB])]);
+}
+
 // The officer's line came before the bridge's went out, so the bridge takes its own back.
 #[test]
 fn a_change_by_hand_takes_back_a_demotion_that_still_waits() {
