@@ -284,7 +284,8 @@ impl Core {
                 card.uuid = Some(uuid);
             }
         }
-        // The guild notification of the join reads the answer before the card does.
+        // announce gives the name to the guild notification of a join before it gives it to the card,
+        // so a join that waited for the same name is on record here.
         if self.joined_since(uuid, requested) || self.membership(uuid) == Membership::In {
             actions.extend(self.end_join_requests(Shown::Joined, |_, card| card.tag == tag));
         }
