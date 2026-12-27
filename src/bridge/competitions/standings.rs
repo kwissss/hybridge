@@ -19,7 +19,8 @@ use super::{Competition, HOUR, Stage};
 // A round that starts later after midnight counts as a gain from the read before it. The first try
 // after a failed round at midnight comes earlier than this, and the second one does not.
 const START_READ: Duration = TRY_AGAIN.saturating_mul(2);
-const FIRST_IN_GAME: usize = 3;
+pub(super) const SHOWN_IN_GAME: usize = 5;
+// A result has only the podium in its line too, because the note about unread members needs room.
 const PODIUM: usize = 3;
 // The rows on a card that everyone sees. The full standings open on a private one.
 pub(super) const SHOWN: usize = 10;
@@ -152,9 +153,9 @@ impl Core {
 
     // The first ones as a line names them, such as "#1 Alex +20.25, #2 Bob +5.5". Empty while nobody
     // has a gain.
-    pub(super) fn first_in_game(&self, board: &[Ranked]) -> String {
+    pub(super) fn first_in_game(&self, board: &[Ranked], count: usize) -> String {
         let first: Vec<String> = with_gain(board)
-            .take(FIRST_IN_GAME)
+            .take(count)
             .map(|row| {
                 let name = self.shown_name(&row.uuid);
                 let (place, gain) = (row.place, decimals(row.weight));
@@ -166,7 +167,7 @@ impl Core {
 
     pub(super) fn result_line(&self, competition: &Competition) -> String {
         let name = competition.name_in_game();
-        let first = self.first_in_game(&self.standings(competition));
+        let first = self.first_in_game(&self.standings(competition), PODIUM);
         let (result, stop) = if first.is_empty() {
             (format!("{name} is over. {}", no_gain(competition)), "")
         } else {
@@ -196,7 +197,7 @@ impl Core {
             return Card::new(GREEN, None, sections, Vec::new());
         }
         let winners = match first.len() {
-            1..=FIRST_IN_GAME => {
+            1..=PODIUM => {
                 let names = first.iter().map(|uuid| self.shown_name(uuid).to_string());
                 format!("**{}**", and_list(&names.collect::<Vec<_>>()))
             }

@@ -40,7 +40,7 @@ fn cw_top_names_the_first_members_by_weight_in_the_game() {
     let (mut core, now) = first_round(&WEIGHTS);
     assert_eq!(
         in_game(&mut core, "!cw top", now),
-        "Top coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59"
+        "Top coleweight, #1 Alex 1,500.5, #2 Bob 727.59, #2 Steve 727.59, #4 Carl 3"
     );
 }
 
@@ -126,11 +126,19 @@ fn help_names_the_switch_that_is_off() {
 
 // A guild of 13 whose members have 1 to 13 coleweight, from player_01 to player_13.
 pub(super) fn guild_of_13(also: impl FnOnce(&[PlayerUuid], &mut Kept)) -> (Core, Instant) {
+    guild_of_13_named("player", also)
+}
+
+// The same guild with another start of the names.
+pub(super) fn guild_of_13_named(
+    start: &str,
+    also: impl FnOnce(&[PlayerUuid], &mut Kept),
+) -> (Core, Instant) {
     let players: Vec<(PlayerUuid, String)> = (1..=13)
         .map(|index| {
             (
                 player_uuid(&format!("{index:032x}")),
-                format!("player_{index:02}"),
+                format!("{start}_{index:02}"),
             )
         })
         .collect();

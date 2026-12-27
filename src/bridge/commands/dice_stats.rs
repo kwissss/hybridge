@@ -33,7 +33,7 @@ pub(super) const COMMANDS: &[Definition] = &[DICE_STATS, DICE_TOP];
 
 const NO_LINK: &str = "Link your Minecraft account with /link first. Then your rolls count.";
 const SHOWN: usize = 10;
-const SHOWN_IN_GAME: usize = 3;
+const SHOWN_IN_GAME: usize = 5;
 
 fn dice_stats(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let argument = invocation.argument();

@@ -260,7 +260,7 @@ fn a_long_throttle_ends_the_round_and_the_next_one_comes_a_day_later() {
     round(&mut core, next, now + DAY, placed_alex);
     assert_eq!(
         in_game(&mut core, "!cw top", now + DAY + hour),
-        "Top coleweight, #1 Alex 727.59, #1 Bob 727.59, #1 Carl 727.59"
+        "Top coleweight, #1 Alex 727.59, #1 Bob 727.59, #1 Carl 727.59, #1 Steve 727.59"
     );
 }
 

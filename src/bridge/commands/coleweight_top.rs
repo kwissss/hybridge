@@ -43,7 +43,7 @@ pub const COLEWEIGHT_TOP: Definition = Definition {
 };
 
 const SHOWN: usize = 10;
-const SHOWN_IN_GAME: usize = 3;
+const SHOWN_IN_GAME: usize = 5;
 
 fn coleweight_top(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     if !core.member_list_known() {

@@ -89,7 +89,7 @@ For each lookup, the player's UUID goes to ninjune.dev, and the service puts tha
 
 `nextrank` leaves the missing coleweight out when Hybridge can't read the leaderboard, and for a player below place 5,000, unless ninjune.dev lists exactly one profile for them, because the weight and the place may then belong to different profiles.
 
-`cw top` (or `/coleweighttop`) ranks the guild by coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first three, and Discord the first ten with a "Full standings" button for the rest. Only `/coleweight` finds a player whose name is one of these words.
+`cw top` (or `/coleweighttop`) ranks the guild by coleweight, and `cw week` and `cw month` rank it by what each member gained in the last 7 or 30 days. The game shows the first five, and Discord the first ten with a "Full standings" button for the rest. Only `/coleweight` finds a player whose name is one of these words.
 
 While the leaderboards are on, `coleweight` also shows what a guild member gained in 7 days, and the purge list shows the 30 days. A member with less history shows the days behind the gain, such as `12.5 in 3 days`, or `+12.5 (3d)` in the line of `cw week`. A gain of 0 shows only on the card of `coleweight`, and its line in the game and in a bridge channel leaves it out. The gain counts every profile that the daily reads saw, so it can be higher than the weight that `coleweight` shows for one profile.
 
@@ -107,7 +107,9 @@ An admin plans a competition on the Competitions page of `/config`, with a name,
 
 The buttons on a card act on the competition of that card. `join` acts on the running competition, or on the next one when the running one takes no more sign-ups. When you signed up for two, `leave` acts on the earlier one, but first on one that you can still join again.
 
-`competition` shows the standings, and between competitions the next one or the last result. The card shows the first 10, and its "Full standings" button opens the whole list for you alone, at your own place. While a competition runs, its card in the guild channel shows the first 3. The standings follow the daily read of the members, so they don't move during the day.
+`competition` shows the standings, and between competitions the next one or the last result. The line in the game shows the first 5, or the first 3 of a result. The card shows the first 10, and its "Full standings" button opens the whole list for you alone, at your own place.
+
+While a competition runs, its card in the guild channel shows the first 3. The standings follow the daily read of the members, so they don't move during the day.
 
 The result comes within an hour after the last day. When Hybridge can't read a member then, their last good read counts, and the result says so.
 

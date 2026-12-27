@@ -37,7 +37,7 @@ fn dice_top_ranks_the_players_with_ten_rolls_by_profit() {
     let (game, card) = top(&MEMBERS, rows);
     assert_eq!(
         game,
-        "Top dice profit, #1 Dave up 286.7M, #2 Alex up 128.3M, #3 _Eve_ down 6.7M, everyone up 364M"
+        "Top dice profit, #1 Dave up 286.7M, #2 Alex up 128.3M, #3 _Eve_ down 6.7M, #3 Steve down 6.7M, #5 Carl down 166.7M, everyone up 364M"
     );
     assert_eq!(
         card.sections,

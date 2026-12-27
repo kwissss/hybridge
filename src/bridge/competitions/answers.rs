@@ -11,7 +11,7 @@ use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Press, Requester};
 
 use super::cards::{GONE, day, heading, signed_up};
-use super::standings::SHOWN;
+use super::standings::{SHOWN, SHOWN_IN_GAME};
 use super::{Competition, Stage};
 
 const TITLE: &str = "Competition";
@@ -267,7 +267,7 @@ impl Core {
         }
         let end = competition.end();
         let board = self.standings(competition);
-        let first = self.first_in_game(&board);
+        let first = self.first_in_game(&board, SHOWN_IN_GAME);
         let ends = when(competition, wall);
         let line = if board.is_empty() {
             let hint = self.sign_up_hint(competition, wall);
