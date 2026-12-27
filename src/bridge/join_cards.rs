@@ -245,7 +245,8 @@ impl Core {
         }
     }
 
-    // Only the UUID and a ban are new on the card. The rest stays as it was at the request.
+    // The card gets the UUID, and with a ban also the ban and the current link. The rest stays as it
+    // was at the request.
     pub(super) fn join_card_found(
         &mut self,
         tag: PostTag,
@@ -273,7 +274,7 @@ impl Core {
         }
         // announce gives the name to the guild notification of a join before it gives it to the card,
         // so a join that waited for the same name is on record here.
-        // After a lookup of the UUID it is not yet, and then the join ends the card by its UUID.
+        // A lookup of the UUID can come first, and then the join ends the card by its UUID.
         if self.joined_since(uuid, requested) || self.membership(uuid) == Membership::In {
             actions.extend(self.end_join_requests(Shown::Joined, |_, card| card.post.has_tag(tag)));
         }
@@ -281,7 +282,7 @@ impl Core {
         actions
     }
 
-    // An open card shows the ban of its player. An expired card only loses its Invite button.
+    // An expired card is left to expire_join_requests, which takes its Invite button.
     pub(super) fn ban_on_join_cards(&mut self, uuid: PlayerUuid) -> Vec<Action> {
         let Some(ban) = self.bans.of(uuid) else {
             return vec![];

@@ -113,8 +113,18 @@ impl<T> Waiting<T> {
     }
 
     pub fn collect(&mut self, announcement: &Announcement) -> Vec<(T, Result<Player, Unknown>)> {
+        self.collect_if(announcement, |_| true)
+    }
+
+    pub fn collect_if(
+        &mut self,
+        announcement: &Announcement,
+        wanted: impl Fn(&T) -> bool,
+    ) -> Vec<(T, Result<Player, Unknown>)> {
         self.0
-            .extract_if(.., |(name, _)| announcement.names(name))
+            .extract_if(.., |(name, entry)| {
+                announcement.names(name) && wanted(entry)
+            })
             .map(|(name, entry)| (entry, announcement.answer_for(name)))
             .collect()
     }

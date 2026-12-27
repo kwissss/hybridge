@@ -136,7 +136,7 @@ impl Core {
 
     // An admin can set a minimum while an auto-accept waits. While its lookup can't run,
     // `join_decision` leaves the request to the officers.
-    fn need_for_minimums(&mut self) {
+    fn mark_new_minimums(&mut self) {
         let settings = &self.settings;
         let level = settings.min_level() > 0 && settings.lookups();
         let place = settings.max_coleweight_place().is_some() && settings.coleweight();
@@ -149,7 +149,7 @@ impl Core {
     // An answer that still counts comes while its question is asked, so the list is read again
     // after each step.
     pub(super) fn join_checks_tick(&mut self, now: Instant) -> Vec<Action> {
-        self.need_for_minimums();
+        self.mark_new_minimums();
         let mut actions = Vec::new();
         loop {
             let checks = &mut self.joining.checks;

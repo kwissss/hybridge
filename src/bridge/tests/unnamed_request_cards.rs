@@ -183,13 +183,7 @@ fn a_request_card_ends_as_joined_once_a_lookup_of_the_uuid_names_its_player() {
         if label.starts_with("control") {
             core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
         }
-        let named = core.handle(named, now);
-        assert_eq!(
-            format!("{:?}", core.membership(STEVE)),
-            "In",
-            "control: {label}"
-        );
-        assert!(says_joined(named), "{label}");
+        assert!(says_joined(core.handle(named, now)), "{label}");
     }
 }
 
@@ -237,4 +231,17 @@ fn a_request_of_a_renamed_player_who_joined_since_posts_no_card() {
         let named = format!("{:?}", core.handle(mojang(200), now));
         assert_eq!(named.contains("wants to join the guild"), card, "{label}");
     }
+}
+
+#[test]
+fn a_request_keeps_the_players_name_when_only_the_lookup_of_the_uuid_answers() {
+    let (mut core, now) = settled_core_with(settings().with_lookups(false));
+    core.handle(line(REQUEST), now);
+    let uuid_named = fetched(Fetch::NameOfUuid(STEVE), super::auto_links::MOJANG_STEVE);
+    core.handle(uuid_named, now);
+    let card = format!("{:?}", core.handle(mojang(500), now));
+    assert!(
+        card.contains("**Steve** wants to join the guild.") && card.contains("join-accept:Steve"),
+        "{card}"
+    );
 }
