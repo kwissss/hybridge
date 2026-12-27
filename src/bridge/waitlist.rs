@@ -3,11 +3,11 @@ use std::time::Instant;
 
 use super::cards::{GREEN, RED, YELLOW, alert};
 use super::disabled::Feature;
+use super::editable_post::EditablePost;
 use super::member_list::Membership;
 use super::posts::Owner;
 use super::{
-    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, PostTag, Press,
-    Response,
+    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
 };
 use offers::{End, Held};
 use sign_ups::{LEFT_FIRST, LevelChecks};
@@ -56,18 +56,10 @@ enum Change {
     OfferEnded(Held, End),
 }
 
-// A sign-up message that Discord has not named yet.
-struct Posting {
-    tag: PostTag,
-    // The number of players that its card shows.
-    count: usize,
-}
-
 #[derive(Default)]
 pub struct Waitlist {
     queue: Vec<NonZeroU64>,
-    sign_up: Option<MessageRef>,
-    posting: Option<Posting>,
+    sign_up: Option<EditablePost>,
     offers: Vec<Held>,
     // As the store held them at start, with the time left, until the first event gives a time.
     pending: Vec<Offer>,
@@ -85,10 +77,14 @@ impl Waitlist {
     pub fn new(state: WaitlistState) -> Self {
         Self {
             queue: state.queue,
-            sign_up: state.sign_up,
+            sign_up: state.sign_up.map(EditablePost::from_store),
             pending: state.offers,
             ..Self::default()
         }
+    }
+
+    fn sign_up_message(&self) -> Option<MessageRef> {
+        self.sign_up.as_ref()?.message()
     }
 
     fn queue_index(&self, member: NonZeroU64) -> Option<usize> {
@@ -143,22 +139,15 @@ fn closed_card() -> Card {
     Card::new(RED, None, vec![text], sign_up_buttons())
 }
 
-fn closed(message: MessageRef) -> Action {
-    Action::EditMessage {
-        message,
-        card: closed_card(),
-        enabled: false,
-        pings: Vec::new(),
-    }
-}
-
 impl Core {
     pub(super) fn waitlist_open(&self) -> bool {
         self.can_run(Feature::Waitlist)
     }
 
     pub(super) fn waitlist_sign_up(&self) -> Option<NonZeroU64> {
-        self.waitlist.sign_up.map(|message| message.channel)
+        self.waitlist
+            .sign_up_message()
+            .map(|message| message.channel)
     }
 
     // The Discord members in the queue, first in line first.
@@ -175,22 +164,15 @@ impl Core {
     // A sign-up message that went missing, such as after a failed post, comes back at start.
     pub(super) fn start_waitlist(&mut self, now: Instant) -> Vec<Action> {
         self.start_offers(now);
-        match (self.settings.waitlist_channel(), self.waitlist.sign_up) {
-            (Some(channel), Some(message)) if message.channel == channel => vec![],
+        match (self.settings.waitlist_channel(), self.waitlist_sign_up()) {
+            (Some(channel), Some(posted)) if posted == channel => vec![],
             _ => self.waitlist_moved(now),
         }
     }
 
     // The sign-up channel changed: the old message closes, and the new channel gets one.
     pub(super) fn waitlist_moved(&mut self, now: Instant) -> Vec<Action> {
-        self.end_sign_up_post();
-        let mut actions: Vec<Action> = self
-            .waitlist
-            .sign_up
-            .take()
-            .map(closed)
-            .into_iter()
-            .collect();
+        let mut actions: Vec<Action> = self.close_sign_up().into_iter().collect();
         if !actions.is_empty() {
             actions.extend(self.follow_up(vec![Change::Message], now));
         }
@@ -201,40 +183,36 @@ impl Core {
         if let Some(channel) = self.access().waitlist_channel() {
             let count = self.waitlist.queue.len();
             let card = sign_up_card(count);
-            let (tag, post) = self
-                .posts
-                .post(Owner::SignUp(channel), Post::Card { channel, card });
-            self.waitlist.posting = Some(Posting { tag, count });
+            let post = Post::Card { channel, card };
+            let (tag, post) = self.posts.post(Owner::SignUp(channel, count), post);
+            self.waitlist.sign_up = Some(EditablePost::new(tag));
             actions.push(post);
         }
         actions
     }
 
-    // A sign-up message that is still on its way closes once Discord has named it.
-    fn end_sign_up_post(&mut self) {
-        if let Some(posting) = self.waitlist.posting.take() {
-            self.posts.ended(posting.tag, closed_card());
-        }
+    // Gives nothing for a message that is still on its way, which closes once Discord names it.
+    fn close_sign_up(&mut self) -> Option<Action> {
+        let sign_up = self.waitlist.sign_up.take()?;
+        sign_up.end(closed_card(), &mut self.posts)
     }
 
     // The sign-up message leaves with the bridge's server. Only a bot that is still on that
     // server can close it.
     pub(super) fn forget_sign_up(&mut self, close: bool, now: Instant) -> Vec<Action> {
-        self.end_sign_up_post();
-        let Some(message) = self.waitlist.sign_up.take() else {
+        let Some(closed) = self.close_sign_up() else {
             return vec![];
         };
-        let mut actions: Vec<Action> = close.then(|| closed(message)).into_iter().collect();
+        let mut actions: Vec<Action> = close.then_some(closed).into_iter().collect();
         actions.extend(self.follow_up(vec![Change::Message], now));
         actions
     }
 
     pub(super) fn sign_up_deleted(&mut self, messages: &[NonZeroU64], now: Instant) -> Vec<Action> {
-        let sign_up = self.waitlist.sign_up;
-        if !sign_up.is_some_and(|sign_up| messages.contains(&sign_up.message)) {
+        let sign_up = &mut self.waitlist.sign_up;
+        if sign_up.take_if(|post| post.is_one_of(messages)).is_none() {
             return vec![];
         }
-        self.waitlist.sign_up = None;
         let mut actions = self.follow_up(vec![Change::Message], now);
         actions.extend(self.waitlist_moved(now));
         actions
@@ -243,30 +221,33 @@ impl Core {
     pub(super) fn sign_up_posted(
         &mut self,
         channel: NonZeroU64,
+        shown: usize,
         message: Option<MessageRef>,
         now: Instant,
     ) -> Vec<Action> {
-        let shown = self.waitlist.posting.take().map(|posting| posting.count);
         let current = self.settings.waitlist_channel() == Some(channel);
-        match message {
-            Some(message) if current => {
-                self.waitlist.sign_up = Some(message);
-                let mut actions = self.follow_up(vec![Change::Message], now);
-                if shown != Some(self.waitlist.queue.len()) {
-                    actions.extend(self.sign_up_edit());
-                }
-                actions
+        let Some(message) = message else {
+            self.waitlist.sign_up = None;
+            if !current {
+                return vec![];
             }
-            // The channel changed while Discord posted it.
-            Some(message) => vec![closed(message)],
-            None if current => {
-                let text = format!(
-                    "Hybridge could not post the waitlist sign-up message in <#{channel}>. Check that the bot can view and post in that channel."
-                );
-                vec![Action::alert(AlertKind::SignUpNotPosted, alert(text, RED))]
-            }
-            None => vec![],
+            let text = format!(
+                "Hybridge could not post the waitlist sign-up message in <#{channel}>. Check that the bot can view and post in that channel."
+            );
+            return vec![Action::alert(AlertKind::SignUpNotPosted, alert(text, RED))];
+        };
+        let sign_up = self.waitlist.sign_up.as_mut();
+        let edit = sign_up.and_then(|post| post.named(message));
+        // The channel changed while Discord posted it.
+        if !current {
+            return self.close_sign_up().into_iter().collect();
         }
+        let mut actions = self.follow_up(vec![Change::Message], now);
+        // After a join and a leave, the posted card still shows the right number.
+        if shown != self.waitlist.queue.len() {
+            actions.extend(edit);
+        }
+        actions
     }
 
     pub(super) fn waitlist_pressed(
@@ -398,14 +379,9 @@ impl Core {
         actions
     }
 
-    fn sign_up_edit(&self) -> Option<Action> {
-        let message = self.waitlist.sign_up?;
-        Some(Action::EditMessage {
-            message,
-            card: sign_up_card(self.waitlist.queue.len()),
-            enabled: true,
-            pings: Vec::new(),
-        })
+    fn sign_up_edit(&mut self) -> Option<Action> {
+        let card = sign_up_card(self.waitlist.queue.len());
+        self.waitlist.sign_up.as_mut()?.edit(card)
     }
 
     pub(super) fn sign_up_reached(&self) -> bool {
@@ -416,7 +392,7 @@ impl Core {
     fn save_waitlist(&self, now: Instant) -> Action {
         Action::Save(Part::Waitlist(WaitlistState {
             queue: self.waitlist.queue.clone(),
-            sign_up: self.waitlist.sign_up,
+            sign_up: self.waitlist.sign_up_message(),
             offers: self
                 .waitlist
                 .offers
