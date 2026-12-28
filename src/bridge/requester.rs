@@ -10,6 +10,16 @@ pub(super) enum Caller {
     Discord(NonZeroU64),
 }
 
+impl Caller {
+    // As Discord text, for an audit entry.
+    pub(super) fn audit_name(&self) -> String {
+        match self {
+            Caller::Game(player) => player.name.to_string(),
+            Caller::Discord(member) => format!("<@{member}>"),
+        }
+    }
+}
+
 // Whose cooldown a command starts. A player's is kept by UUID, so a name change keeps it.
 #[derive(PartialEq, Eq, Hash)]
 pub(super) enum CooldownOwner {

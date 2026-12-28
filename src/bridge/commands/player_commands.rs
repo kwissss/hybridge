@@ -9,7 +9,8 @@ use crate::bridge::{Action, Core, Requester};
 pub(in crate::bridge) enum PlayerCommand {
     Lookup(Lookup),
     Coleweight,
-    NextRank,
+    // With whoever asked, as the audit entry of a promotion names them.
+    NextRank(String),
     DiceStats,
     Seen,
     Networth,
@@ -84,7 +85,7 @@ impl Core {
         match command {
             PlayerCommand::Lookup(lookup) => self.look_up(requester, lookup, player, now),
             PlayerCommand::Coleweight => self.coleweight_of(requester, player, now),
-            PlayerCommand::NextRank => self.next_rank_of(requester, player, now),
+            PlayerCommand::NextRank(by) => self.next_rank_of(requester, player, by, now),
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
             PlayerCommand::Seen => self.seen_of(requester, player, now),
             PlayerCommand::Networth => self.networth_of(requester, player, now),

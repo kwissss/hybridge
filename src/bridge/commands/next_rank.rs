@@ -4,11 +4,14 @@ use super::list::NOT_READ;
 use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::{decimals, duration, thousands};
+use crate::bridge::auto_rank_checks::ReadValues;
+use crate::bridge::auto_rank_levels::level_of;
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::coleweight::{OwnWeight, Reading, meets_place, top};
 use crate::bridge::directory::Player;
+use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::lookups::{Profile, Question};
 use crate::bridge::member_list::Membership;
@@ -19,7 +22,7 @@ pub const NEXT_RANK: Definition = Definition {
     name: "nextrank",
     aliases: &[],
     title: "Next rank",
-    description: "Show what a guild member needs for the next rank",
+    description: "Show what a guild member needs for the next rank, and promote them when they have it",
     category: Some(Category::Guild),
     game_help: None,
     level: Level::Everyone,
@@ -49,9 +52,12 @@ pub(in crate::bridge) struct NextRanks {
 struct PendingAnswer {
     requester: Requester,
     player: Player,
+    by: String,
     level_waits: bool,
+    guild_waits: bool,
     place_waits: bool,
     leaderboard_waits: bool,
+    read: ReadValues,
     // The coleweight, once the service answered.
     reading: Option<Reading>,
 }
@@ -128,11 +134,18 @@ fn next_rank(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
     }
     let argument = invocation.argument();
     let requester = invocation.requester;
+    let by = invocation.caller.audit_name();
     let asked = match core.asked_player(&NEXT_RANK, argument, invocation.caller) {
         Ok(asked) => asked,
         Err(text) => return core.lookup_failure(&NEXT_RANK, requester, text),
     };
-    core.run_player_command(&NEXT_RANK, requester, asked, PlayerCommand::NextRank, now)
+    core.run_player_command(
+        &NEXT_RANK,
+        requester,
+        asked,
+        PlayerCommand::NextRank(by),
+        now,
+    )
 }
 
 impl Core {
@@ -140,27 +153,36 @@ impl Core {
         &mut self,
         requester: Requester,
         player: Player,
+        by: String,
         now: Instant,
     ) -> Vec<Action> {
         let uuid = player.uuid;
-        let (level, place) = match self.climb(&self.auto_ranks.rules, uuid, now) {
+        let (level, guild, place) = match self.climb(&self.auto_ranks.rules, uuid, now) {
             Some(Climb::Rises(prospects)) if self.membership(uuid) == Membership::In => (
                 prospects.want_level() && self.settings.lookups(),
+                (prospects.want_experience() || prospects.want_join_date())
+                    && self.may_ask_guild_data(now),
                 prospects.want_place() && self.settings.coleweight(),
             ),
-            _ => (false, false),
+            _ => (false, false, false),
         };
         self.next_ranks.asking.push(PendingAnswer {
             requester,
             player,
+            by,
             level_waits: level,
+            guild_waits: guild,
             place_waits: place,
             leaderboard_waits: false,
+            read: ReadValues::default(),
             reading: None,
         });
         let mut actions = Vec::new();
         if level {
             actions.extend(self.ask_hypixel(Question::Profile(uuid), now));
+        }
+        if guild {
+            actions.extend(self.ask_guild_data(Asked::BySomebody, now));
         }
         if place {
             actions.extend(self.ask_coleweight(uuid, now));
@@ -177,8 +199,9 @@ impl Core {
     ) -> Vec<Action> {
         let mut waited = false;
         for asked in &mut self.next_ranks.asking {
-            if asked.player.uuid == uuid {
-                waited |= std::mem::take(&mut asked.level_waits);
+            if asked.player.uuid == uuid && std::mem::take(&mut asked.level_waits) {
+                waited = true;
+                asked.read.level = level_of(profile);
             }
         }
         let mut actions = Vec::new();
@@ -188,6 +211,17 @@ impl Core {
         }
         actions.extend(self.next_ranks_ready(now));
         actions
+    }
+
+    // The read of the guild data ended.
+    pub(in crate::bridge) fn next_rank_guild(&mut self, good: bool, now: Instant) -> Vec<Action> {
+        for asked in &mut self.next_ranks.asking {
+            if std::mem::take(&mut asked.guild_waits) && good {
+                asked.read.experience =
+                    (self.guild_data.member(asked.player.uuid)).map(|member| member.experience);
+            }
+        }
+        self.next_ranks_ready(now)
     }
 
     pub(in crate::bridge) fn next_rank_place(
@@ -200,6 +234,7 @@ impl Core {
         for asked in &mut self.next_ranks.asking {
             if asked.player.uuid == uuid && std::mem::take(&mut asked.place_waits) {
                 waited = true;
+                asked.read.place = reading.place();
                 asked.reading = Some(reading.clone());
             }
         }
@@ -220,9 +255,12 @@ impl Core {
     // who misses the place needs it.
     fn next_ranks_ready(&mut self, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
-        while let Some(at) = (self.next_ranks.asking.iter())
-            .position(|asked| !asked.level_waits && !asked.place_waits && !asked.leaderboard_waits)
-        {
+        while let Some(at) = (self.next_ranks.asking.iter()).position(|asked| {
+            !asked.level_waits
+                && !asked.guild_waits
+                && !asked.place_waits
+                && !asked.leaderboard_waits
+        }) {
             let asked = self.next_ranks.asking.remove(at);
             let gap = self.place_gap(&asked, now);
             if gap.is_some()
@@ -242,7 +280,7 @@ impl Core {
                     .and_then(|(own, place)| self.missing_coleweight(own, place, now))
                     .map(|missing| format!(" and {} more coleweight", decimals(missing))),
             };
-            actions.extend(self.next_rank_answer(asked.requester, &asked.player, detail, now));
+            actions.extend(self.next_rank_answer(asked, detail, now));
         }
         actions
     }
@@ -266,19 +304,25 @@ impl Core {
 
     fn next_rank_answer(
         &mut self,
-        requester: Requester,
-        Player { uuid, name }: &Player,
+        asked: PendingAnswer,
         place_detail: Option<String>,
         now: Instant,
     ) -> Vec<Action> {
+        let PendingAnswer {
+            requester,
+            player: Player { uuid, name },
+            by,
+            read,
+            ..
+        } = asked;
         if !self.settings.auto_ranks() {
             return self.next_rank_text(requester, OFF);
         }
         let plain = name.plain();
-        let failure = match self.membership(*uuid) {
+        let failure = match self.membership(uuid) {
             Membership::Unknown => Some(NOT_READ.to_string()),
             Membership::Outside => Some(format!("{plain} isn't in the guild.")),
-            Membership::In if self.listed_rank(*uuid).is_none() => Some(format!(
+            Membership::In if self.listed_rank(uuid).is_none() => Some(format!(
                 "{plain}'s guild rank is not known yet. Try again in a minute."
             )),
             Membership::In => None,
@@ -286,10 +330,12 @@ impl Core {
         if let Some(text) = failure {
             return self.lookup_failure(&NEXT_RANK, requester, text);
         }
-        let (line, text) = self.next_rank_forms(*uuid, name, place_detail, now);
+        let (given, mut actions) = self.promote_checked(uuid, &read, by, now);
+        let (line, text) = self.next_rank_forms(uuid, &name, &read, given, place_detail, now);
         let text = format!("**{}**\n{text}", NEXT_RANK.title);
-        let card = Card::in_depth(GREEN, Some(*uuid), vec![text], Vec::new());
-        self.answer(requester, CommandAnswer::new(line, card))
+        let card = Card::in_depth(GREEN, Some(uuid), vec![text], Vec::new());
+        actions.extend(self.answer(requester, CommandAnswer::new(line, card)));
+        actions
     }
 
     // The line for the game and the text for Discord, which escapes the names.
@@ -297,6 +343,8 @@ impl Core {
         &self,
         uuid: PlayerUuid,
         name: &ShownName,
+        read: &ReadValues,
+        given: Option<Rank>,
         place_detail: Option<String>,
         now: Instant,
     ) -> (String, String) {
@@ -306,7 +354,7 @@ impl Core {
             Some((game, discord)) => (format!("{line} {game}"), format!("{card}\n{discord}")),
             None => (line, card),
         };
-        let mut prospects = match self.climb(&self.auto_ranks.rules, uuid, now) {
+        let prospects = match self.checked_climb(uuid, read, now) {
             None | Some(Climb::Unchanged) => {
                 return both(&|name| format!("Automatic ranks don't change {name}'s rank."));
             }
@@ -317,10 +365,6 @@ impl Core {
             }
             Some(Climb::Rises(prospects)) => prospects,
         };
-        // A run refuses guild data that is this old.
-        if self.guild_data.state().waiting_for_run(now).is_some() {
-            prospects.experience = None;
-        }
         let Some((next, conditions)) = conditions(&prospects, place_detail) else {
             let own = self.listed_rank(uuid).cloned().unwrap_or_default();
             let text = |name: &str, rank: &str| {
@@ -331,8 +375,7 @@ impl Core {
                 text(&name.to_string(), &own.to_string()),
             ));
         };
-        let gets = |rank: &str| format!("They get {rank} with the next daily run.");
-        let given = self.rank_of_run(uuid, now);
+        let gets = |rank: &str| format!("They get {rank} now.");
         let game_line = |short| {
             let mut line = format!(
                 "{}'s next rank is {}, with {}.",

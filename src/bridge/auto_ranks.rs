@@ -30,6 +30,8 @@ pub(super) struct Promotion {
     pub(super) from: Rank,
     pub(super) to: Rank,
     pub(super) rule: RankRule,
+    // Whoever asked for the check that gives it, as Discord text. None for the daily run.
+    pub(super) by: Option<String>,
 }
 
 // What rules can do for a member of the guild.
@@ -61,13 +63,24 @@ impl<'a> Prospects<'a> {
             .any(|(_, rule)| rule.global_place.is_some())
     }
 
+    pub(super) fn want_experience(&self) -> bool {
+        self.higher
+            .iter()
+            .any(|(_, rule)| rule.experience.is_some())
+    }
+
+    // A days rule could move the member, but they have no join date.
+    pub(super) fn want_join_date(&self) -> bool {
+        self.days.is_none() && self.higher.iter().any(|(_, rule)| rule.days.is_some())
+    }
+
     pub(super) fn next(&self) -> Option<&'a RankRule> {
         let next = self.higher.iter().min_by_key(|&&(to, _)| to);
         next.map(|&(_, rule)| rule)
     }
 
-    // The highest rank whose conditions the member meets, which a run gives.
-    fn best(&self) -> Option<(Place, &'a RankRule)> {
+    // The highest rank whose conditions the member meets.
+    pub(super) fn best(&self) -> Option<(Place, &'a RankRule)> {
         (self.higher.iter().copied())
             .filter(|(_, rule)| rule.meets(self.experience, self.days, self.level, self.place))
             .max_by_key(|&(to, _)| to)
@@ -297,11 +310,7 @@ impl Core {
                 judgement.wanted.push(uuid);
                 judgement.known += usize::from(prospects.level.is_some());
             }
-            if prospects.days.is_none()
-                && (prospects.higher.iter()).any(|(_, rule)| rule.days.is_some())
-            {
-                judgement.no_join_date += 1;
-            }
+            judgement.no_join_date += usize::from(prospects.want_join_date());
             if !place_failed && let Some((to, rule)) = prospects.best() {
                 judgement.promotions.push(Promotion {
                     uuid,
@@ -309,6 +318,7 @@ impl Core {
                     from: ranks.rank(from).clone(),
                     to: ranks.rank(to).clone(),
                     rule: rule.clone(),
+                    by: None,
                 });
             }
         }
@@ -319,27 +329,11 @@ impl Core {
         judgement
     }
 
-    fn ranks_can_run(&self) -> bool {
+    pub(super) fn ranks_can_run(&self) -> bool {
         self.auto_ranks.rules.len() > 1
             && self.can_run(Feature::AutoRanks)
             && self.connections.ready()
             && self.bridge_account.may_run_ranks()
-    }
-
-    // The rank that a run would give the member now.
-    pub(super) fn rank_of_run(&self, uuid: PlayerUuid, now: Instant) -> Option<Rank> {
-        let rules = &self.auto_ranks.rules;
-        if !self.ranks_can_run() || self.needs_condition(rules).is_some() {
-            return None;
-        }
-        let judgement = self.judge(rules, now);
-        if judgement.blocked() {
-            return None;
-        }
-        let mut promotions = judgement.promotions.into_iter();
-        let promotion = promotions.find(|promotion| promotion.uuid == uuid)?;
-        self.rank_line(&promotion.name, &promotion.to).ok()?;
-        Some(promotion.to)
     }
 
     // Without a last run, such as after new rules, the run waits for nothing.
@@ -449,6 +443,8 @@ impl Core {
         }
         self.auto_ranks.missed = false;
         actions.extend(self.places_checked(judgement.places_failed));
+        (judgement.promotions)
+            .retain(|promotion| self.promotion_on_its_way(promotion.uuid).is_none());
         let promoted = (judgement.promotions.iter())
             .map(|promotion| promotion.uuid)
             .collect();

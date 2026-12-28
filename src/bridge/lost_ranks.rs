@@ -107,6 +107,7 @@ impl Core {
                 let uuid = grace.uuid;
                 !self.auto_ranks.read_again.contains(&uuid)
                     && !promotions.iter().any(|promotion| promotion.uuid == uuid)
+                    && self.promotion_on_its_way(uuid).is_none()
                     && matches!(self.place_check(rules, uuid, now),
                         Some(PlaceCheck::Lost { needed, .. }) if self.loses_rank(grace, needed, at))
             })
@@ -114,7 +115,7 @@ impl Core {
             .collect()
     }
 
-    // What a run does with the places of the members whom it did not promote.
+    // What a run does with the places of the members whom nothing promotes.
     pub(super) fn check_lost_places(
         &mut self,
         rules: &[RankRule],
@@ -127,7 +128,9 @@ impl Core {
         }
         let mut members: Vec<(PlayerUuid, Rank)> = (self.listed_members().into_iter())
             .filter_map(|member| Some((member.uuid?, member.rank?.clone())))
-            .filter(|(uuid, _)| !promoted.contains(uuid))
+            .filter(|(uuid, _)| {
+                !promoted.contains(uuid) && self.promotion_on_its_way(*uuid).is_none()
+            })
             .collect();
         members.sort_by_key(|&(uuid, _)| self.shown_name(&uuid).sort_key());
         let mut changes = RunChanges::default();

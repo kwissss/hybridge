@@ -61,7 +61,7 @@ fn nextrank_and_the_next_daily_run_agree_on_the_same_member() {
     for (name, start, experience, rank) in cases {
         let (mut core, now) = with_guild_data(start);
         let card = answer_card(answered(&mut core, asked("Alex"), experience, now));
-        let promise = rank.map(|rank| format!("They get {rank} with the next daily run."));
+        let promise = rank.map(|rank| format!("They get {rank} now."));
         let text = card_text(&card);
         let said = text.lines().find(|line| line.starts_with("They get "));
         assert_eq!(said, promise.as_deref(), "{name}");
@@ -71,9 +71,10 @@ fn nextrank_and_the_next_daily_run_agree_on_the_same_member() {
     }
 }
 
-// Alex meets the condition of a rank, but something else keeps a run from promoting anyone.
+// Alex meets the condition of a rank. What is missing for another rank or about another member
+// stops nothing.
 #[test]
-fn nextrank_promises_no_rank_while_a_run_would_not_give_it() {
+fn nextrank_promises_a_rank_only_when_the_bridge_can_give_it() {
     let days = |rank| rule(rank, None, Some(200), None);
     let elite = || vec![member_start(), days("Elite")];
     let open = |rules| with_guild_data(start(rules));
@@ -132,7 +133,7 @@ fn nextrank_promises_no_rank_while_a_run_would_not_give_it() {
         (
             "old guild data",
             old_guild_data,
-            open_text.replace("231", "232"),
+            format!("{}\nThey get Elite now.", open_text.replace("231", "232")),
         ),
         (
             "no permission",
@@ -149,7 +150,11 @@ fn nextrank_promises_no_rank_while_a_run_would_not_give_it() {
             open_text.replace("Elite", "Co-Leader"),
         ),
         ("offline", offline, open_text.into()),
-        ("an unknown member", unknown_member, open_text.into()),
+        (
+            "an unknown member",
+            unknown_member,
+            format!("{open_text}\nThey get Elite now."),
+        ),
     ];
     for (name, (mut core, now), text) in cases {
         let card = answer_card(core.handle(asked("Alex"), now));
@@ -160,7 +165,10 @@ fn nextrank_promises_no_rank_while_a_run_would_not_give_it() {
         }
         let actions = core.handle(line("Guild > [MVP+] Alex [Member]: !nextrank"), now);
         let sent = sends_over_time(&mut core, actions, now);
-        let ends = " of 200 days in the guild.";
+        let ends = match text.ends_with("They get Elite now.") {
+            true => " of 200 days in the guild. They get Elite now.",
+            false => " of 200 days in the guild.",
+        };
         let answered = (sent.iter())
             .any(|action| matches!(action, Action::SendInGame(line) if line.ends_with(ends)));
         assert!(answered, "{name}: {sent:?}");

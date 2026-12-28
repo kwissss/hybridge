@@ -177,6 +177,7 @@ pub(crate) mod named_players;
 mod networth;
 mod new_member_ranks;
 mod next_mayor;
+mod next_rank_promotions;
 mod next_rank_runs;
 mod next_ranks;
 mod nickname_previews;
