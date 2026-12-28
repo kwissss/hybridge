@@ -65,7 +65,7 @@ fn kept_answers_that_get_too_large_together_go_from_the_oldest() {
 fn large_answers_about_players_do_not_push_out_the_guild_data() {
     let (mut core, now) = settled_core_with(Kept {
         player_names: directory_knows(&["PolarBlunk", "Steve", "Alex"]),
-        ..guild_data_read()
+        ..Kept::default()
     });
     let at = |seconds| now + Duration::from_secs(seconds);
     let week = |core: &mut Core, now| {
