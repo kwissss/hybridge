@@ -11,7 +11,7 @@ pub(super) struct Election {
     pub(super) mayor: Politician,
     // A special mayor, such as Jerry, has no minister with a perk.
     pub(super) minister: Option<Politician>,
-    // Hypixel leaves it out while no voting is open.
+    // None also for a vote without candidates. Hypixel leaves it out while no voting is open.
     pub(super) open: Option<OpenElection>,
 }
 
@@ -46,7 +46,8 @@ impl Election {
                     .collect(),
             }),
             None => None,
-        };
+        }
+        .filter(|open| !open.candidates.is_empty());
         Some(Self {
             year: mayor["election"]["year"].as_u64()?,
             mayor: politician(mayor)?,

@@ -67,7 +67,7 @@ pub fn family_answer(profile: &MemberProfile, families: &[Family]) -> CommandAns
     };
     let mut name = score.family.name.clone();
     if families.len() > 1 {
-        name.push_str(&format!(" ({})", score.family.place));
+        name.push_str(&format!(" ({})", score.family.area));
     }
     let mut line = format!(
         "{name} data for {} ({}) k/d (kdr): {}",

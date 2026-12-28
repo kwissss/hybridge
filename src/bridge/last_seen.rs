@@ -183,8 +183,12 @@ impl Core {
     }
 
     // Chat comes often, so it sets no time and the logout or the next member list does.
+    // A line can wait for its author's UUID until after their logout, and then it says nothing.
     pub(super) fn seen_in_chat(&mut self, uuid: PlayerUuid, at: SystemTime) {
-        self.last_seen.came_online(uuid, at);
+        let rows = &self.last_seen.rows;
+        if rows.get(&uuid).is_none_or(|row| row.at <= at) {
+            self.last_seen.came_online(uuid, at);
+        }
     }
 
     // The members with an online dot in a full member list. The bridge account's echoes come

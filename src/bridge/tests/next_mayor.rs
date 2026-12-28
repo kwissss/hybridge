@@ -169,6 +169,17 @@ fn a_candidate_that_does_not_fit_stays_out_and_its_votes_still_count() {
     );
 }
 
+#[test]
+fn a_vote_without_candidates_opens_soon() {
+    let mut json: serde_json::Value = serde_json::from_str(OPEN_ELECTION).unwrap();
+    json["current"]["candidates"] = serde_json::json!([]);
+    let line = line_at(YEAR_534_OPENS, &json.to_string());
+    assert!(
+        line.starts_with("Voting for the next mayor opens soon."),
+        "{line}"
+    );
+}
+
 // Hypixel's answer can be old, so it can disagree with the calendar for some minutes.
 #[test]
 fn the_answer_of_hypixel_decides_if_voting_is_open() {

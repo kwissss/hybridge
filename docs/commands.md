@@ -54,7 +54,7 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
 
-`!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be a minute old.
+`!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. For an account that was last used in the first years of Hypixel, it gives the last login, because Hypixel stored no logouts then. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be a minute old.
 
 ## Pings from the game
 

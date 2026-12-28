@@ -80,6 +80,8 @@ pub(super) enum Session {
 #[derive(Clone)]
 pub(super) enum LastLogout {
     At(SystemTime),
+    // The last login of a player who has no logout, because Hypixel stored none in its first years.
+    OnlyLogin(SystemTime),
     // The player hides their online status.
     Hidden,
     NeverPlayed,
@@ -111,9 +113,15 @@ impl LastLogout {
         if player.is_null() {
             return Some(LastLogout::NeverPlayed);
         }
-        Some(match player["lastLogout"].as_u64() {
-            Some(at) => LastLogout::At(UNIX_EPOCH + Duration::from_millis(at)),
-            None => LastLogout::Hidden,
+        let time = |field: &str| {
+            let at = player[field].as_u64()?;
+            Some(UNIX_EPOCH + Duration::from_millis(at))
+        };
+        // A player who hides their online status has neither.
+        Some(match (time("lastLogout"), time("lastLogin")) {
+            (Some(at), _) => LastLogout::At(at),
+            (None, Some(at)) => LastLogout::OnlyLogin(at),
+            (None, None) => LastLogout::Hidden,
         })
     }
 }

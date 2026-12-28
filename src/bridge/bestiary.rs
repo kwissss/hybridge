@@ -12,7 +12,7 @@ pub type FamilyRow = (String, Vec<String>, Vec<String>, Vec<u64>);
 pub struct Family {
     pub name: String,
     // Its subcategory, or its category without one. It tells two families with one name apart.
-    pub place: String,
+    pub area: String,
     pub mobs: Vec<String>,
     pub tiers: Vec<u64>,
 }
@@ -38,22 +38,23 @@ impl List for Bestiary {
         let rows: Vec<FamilyRow> = serde_json::from_str(body).ok()?;
         let mut families: Vec<(Words, Vec<Family>)> = Vec::new();
         let mut areas: Vec<(Words, Area)> = Vec::new();
-        for (name, places, mobs, tiers) in rows {
-            let mut places: Vec<String> = (places.iter())
-                .filter_map(|place| item_names::clean(place))
+        for (name, area_names, mobs, tiers) in rows {
+            let mut area_names: Vec<String> = (area_names.iter())
+                .filter_map(|area| item_names::clean(area))
                 .collect();
             // The Fishing category has a subcategory with its own name.
-            places.dedup();
-            let Some((name, place)) = item_names::clean(&name).zip(places.last().cloned()) else {
+            area_names.dedup();
+            let Some((name, area)) = item_names::clean(&name).zip(area_names.last().cloned())
+            else {
                 continue;
             };
             let family = Family {
                 name,
-                place,
+                area,
                 mobs,
                 tiers,
             };
-            for name in places {
+            for name in area_names {
                 match areas.iter_mut().find(|(_, area)| area.name == name) {
                     Some((_, area)) => area.families.push(family.clone()),
                     None => {

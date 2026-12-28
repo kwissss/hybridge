@@ -156,15 +156,19 @@ impl Core {
             OnlineStatus::Online(None) => {
                 CommandAnswer::in_game(format!("{player} is {}.", bold("online")))
             }
-            OnlineStatus::Offline(LastLogout::At(at)) => {
+            OnlineStatus::Offline(logout @ (LastLogout::At(at) | LastLogout::OnlyLogin(at))) => {
+                let did = match logout {
+                    LastLogout::OnlyLogin(_) => "last logged in",
+                    _ => "was last logged out",
+                };
                 let ago = (self.wall_time(now).duration_since(*at)).unwrap_or_default();
                 let line = format!(
-                    "{player} was last logged out {} ago on {}",
+                    "{player} {did} {} ago on {}",
                     bold(duration(ago)),
                     date_and_time(*at)
                 );
                 let at = unix(*at);
-                let post = format!("**{name}** was last logged out <t:{at}:R>, <t:{at}:f>");
+                let post = format!("**{name}** {did} <t:{at}:R>, <t:{at}:f>");
                 CommandAnswer::in_game(line).posted_as(post)
             }
             OnlineStatus::Offline(LastLogout::Hidden) => CommandAnswer::in_game(format!(

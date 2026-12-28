@@ -104,6 +104,14 @@ fn each_answer_shows_in_the_game_and_in_the_bridge_channel() {
             "**Steve** was last logged out <t:1699919353:R>, <t:1699919353:f>",
         ),
         (
+            // Hypixel stored no logouts in its first years.
+            "a login without a logout",
+            OFFLINE.into(),
+            r#"{"success":true,"player":{"lastLogin":1699919353123}}"#,
+            "Steve last logged in 22h 24m ago on 2023-11-13 23:49 UTC",
+            "**Steve** last logged in <t:1699919353:R>, <t:1699919353:f>",
+        ),
+        (
             "hidden",
             OFFLINE.into(),
             HIDDEN,
@@ -286,6 +294,20 @@ fn a_name_from_before_a_reconnect_that_mojang_answers_after_it_shows_nobody_onli
             "{label}"
         );
     }
+}
+
+#[test]
+fn a_chat_line_from_before_a_logout_whose_author_mojang_names_after_it_shows_nobody_online() {
+    let (mut core, now) = settled_core();
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(line("Guild > [VIP] Steve [Member]: bye"), now);
+    core.handle(line("Guild > Steve left."), at(1));
+    let named = fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE);
+    core.handle(named, at(2));
+    assert_eq!(
+        post_about_steve(&mut core, LOGGED_OUT, at(3)),
+        "**Steve** was last logged out <t:1699919353:R>, <t:1699919353:f>"
+    );
 }
 
 // A login that the bridge sees is newer than the kept answer.
