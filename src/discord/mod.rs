@@ -224,7 +224,7 @@ pub async fn run_gateway(
                 continue;
             }
         };
-        forward(&events, event, &instruments);
+        forward(&events, &priority, event, &instruments);
     }
     error!("{}", gateway_close::fatal_close(last_close.as_ref()));
     let _ = priority.send(Event::Disconnected(Side::Discord));
@@ -267,8 +267,18 @@ fn access_changed(event: &GatewayEvent, bot: Id<UserMarker>) -> Option<Id<GuildM
 }
 
 // twilight's shard sends its heartbeats only while it is polled, so the shard loop never
-// waits for room. A member can send a lost message or interaction again.
-fn forward(events: &mpsc::Sender<Event>, event: Event, instruments: &Instruments) {
+// waits for room. A member can send a lost message or interaction again, but Discord sends a
+// delete only once, and without it the bridge keeps a post that is gone.
+fn forward(
+    events: &mpsc::Sender<Event>,
+    priority: &Linked<Event>,
+    event: Event,
+    instruments: &Instruments,
+) {
+    if matches!(event, Event::MessagesDeleted(_)) {
+        let _ = priority.send(event);
+        return;
+    }
     if let Err(TrySendError::Full(event)) = events.try_send(event) {
         instruments.dropped(Queue::CoreEvents);
         let event = crate::instruments::event_name(&event);
