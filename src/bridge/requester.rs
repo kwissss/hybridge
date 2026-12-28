@@ -44,6 +44,8 @@ enum Origin {
 pub(super) struct CommandAnswer {
     // Its bold parts come from `bold`, and only the bridge channel shows them.
     line: Option<String>,
+    // Discord text, escaped already, which the bridge channel shows in place of the line.
+    post: Option<String>,
     card: Option<Card>,
     // Only the member sees the card, and the paired chat gets no line.
     private: bool,
@@ -70,10 +72,20 @@ impl CommandAnswer {
     fn of(line: Option<String>, card: Option<Card>) -> Self {
         Self {
             line,
+            post: None,
             card,
             private: false,
             unlisted: None,
             outside: false,
+        }
+    }
+
+    // The bridge channel shows this text, unless the filter or the game changes the answer.
+    // docs/standards/answers.md says what the text may add to the line.
+    pub(super) fn posted_as(self, post: String) -> Self {
+        Self {
+            post: Some(post),
+            ..self
         }
     }
 
@@ -162,6 +174,7 @@ impl Core {
     pub(super) fn answer(&mut self, requester: Requester, answer: CommandAnswer) -> Vec<Action> {
         let CommandAnswer {
             line,
+            post,
             card,
             private,
             unlisted,
@@ -170,19 +183,19 @@ impl Core {
         match requester.0 {
             Origin::Game(chat) => {
                 let posted = unlisted.as_ref().and(self.access().guild_channel());
-                let line = match unlisted {
-                    Some(unlisted) if posted.is_none() => Some(unlisted),
-                    _ => line,
+                let (line, post) = match unlisted {
+                    Some(unlisted) if posted.is_none() => (Some(unlisted), None),
+                    _ => (line, post),
                 };
                 let card = posted
                     .zip(card)
                     .map(|(channel, card)| Action::PostCard { channel, card });
-                self.answer_line(chat, line, outside, card)
+                self.answer_line(chat, line, post, outside, card)
             }
             Origin::Unanswered => vec![],
             Origin::Prefix(chat, message) => {
                 let card = unlisted.and(card).map(|card| message.reply(card));
-                self.answer_line(chat, line, outside, card)
+                self.answer_line(chat, line, post, outside, card)
             }
             Origin::Slash {
                 interaction,
@@ -249,13 +262,14 @@ impl Core {
         &mut self,
         chat: Chat,
         line: Option<String>,
+        post: Option<String>,
         outside: bool,
         card: Option<Action>,
     ) -> Vec<Action> {
         let Some(line) = line else {
             return card.into_iter().collect();
         };
-        self.reply_in_game(chat, &line, outside, card);
+        self.reply_in_game(chat, &line, post, outside, card);
         vec![]
     }
 }

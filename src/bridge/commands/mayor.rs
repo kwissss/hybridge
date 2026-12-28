@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::skyblock::and_list;
 use super::{Category, Definition, Invocation, Level, Run};
-use crate::bridge::bold::bold;
+use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::cached::{Cached, State};
 use crate::bridge::fetch_queue::{Fetch, unavailable};
 use crate::bridge::skyblock_election::{Election, Politician};
@@ -70,7 +70,7 @@ impl Core {
         let election = &self.mayors.election;
         match election.value() {
             Some(answer) if election.state(FRESH, now) == State::Ready => {
-                let answer = CommandAnswer::in_game(game_line(answer));
+                let answer = CommandAnswer::in_game(game_line(answer)).posted_as(post(answer));
                 self.answer(requester, answer)
             }
             _ => self.lookup_failure(&MAYOR, requester, unavailable(&Fetch::Election)),
@@ -85,6 +85,14 @@ fn game_line(election: &Election) -> String {
     }
     // Pridge shows a line with ": " as a Discord message.
     line.replace(": ", " - ") + "."
+}
+
+fn post(election: &Election) -> String {
+    let mut text = format!("Mayor {}", with_perks(&election.mayor));
+    if let Some(minister) = &election.minister {
+        text += &format!("\nMinister {}", with_perks(minister));
+    }
+    on_discord(&text)
 }
 
 fn with_perks(politician: &Politician) -> String {

@@ -236,7 +236,7 @@ The Discord messages and other lines that wait, in order, to go into the game fr
 _Avoid_: Outbox (that finishes the actions of an event), buffer
 
 **Answer post**:
-What a bridge channel shows of one line of a command's answer.
+What a bridge channel shows for one line of a command's answer: the line itself, or the same answer with live times, line breaks, and a line of small text.
 _Avoid_: Echo (that is Hypixel's line)
 
 **Raw line**:

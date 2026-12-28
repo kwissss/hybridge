@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::bold::{on_discord, without_bold};
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, NameColors};
-use super::in_game::GameLine;
+use super::in_game::{GameLine, censor};
 use super::links;
 use super::{Action, Chat, Core, LinkEncoder, NO_RANK_COLOR, RelayLine, Stage};
 
@@ -66,6 +66,7 @@ impl Core {
         &mut self,
         chat: Chat,
         answer: &str,
+        post: Option<String>,
         outside: bool,
         card: Option<Action>,
     ) {
@@ -75,7 +76,12 @@ impl Core {
         let plain = plain.text_after(chat.chat_prefix());
         // The filter, a rewrite, or the cut could split a bold part, so a line that one of them
         // changed shows without bold.
-        let shown = on_discord(if plain == text { answer } else { plain });
+        let shown = match post {
+            _ if plain != text => on_discord(plain),
+            // The text can hold words that the line lacks.
+            Some(post) if !censor(&post, self.settings.filtered_words()).1 => post,
+            _ => on_discord(answer),
+        };
         let line = self.answer_game_line(chat, &text, outside);
         let post = AnswerPost {
             chat,

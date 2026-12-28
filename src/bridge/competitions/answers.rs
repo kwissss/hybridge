@@ -1,7 +1,7 @@
 use std::time::{Instant, SystemTime};
 
 use crate::bridge::answer_style::{decimals, duration};
-use crate::bridge::bold::{bold, without_bold};
+use crate::bridge::bold::{bold, on_discord, without_bold};
 use crate::bridge::cards::{GREEN, unix};
 use crate::bridge::commands::{Invocation, failure_card};
 use crate::bridge::directory::Player;
@@ -169,13 +169,17 @@ impl Core {
                 return (told(Err(closed)), None);
             }
             (SignUp::Join, false) => {
-                format!("{player} signed up for {name}. {}", when(competition, wall))
+                let signed = format!("{player} signed up for {name}. It");
+                let (line, live) = next_change(competition, wall).told(&signed, ".");
+                told(Ok(line)).posted_as(live)
             }
-            (SignUp::Leave, true) if !competition.takes_sign_ups(wall) => format!(
+            (SignUp::Leave, true) if !competition.takes_sign_ups(wall) => told(Ok(format!(
                 "{player} is no longer signed up for {name}, and can't sign up again, because \
                  sign-ups are closed."
-            ),
-            (SignUp::Leave, true) => format!("{player} is no longer signed up for {name}."),
+            ))),
+            (SignUp::Leave, true) => {
+                told(Ok(format!("{player} is no longer signed up for {name}.")))
+            }
             (SignUp::Join, true) => {
                 let answer = format!("{player} is already signed up for {name}.");
                 return (told(Ok(answer)), None);
@@ -191,7 +195,7 @@ impl Core {
                 SignUp::Leave => competition.sign_ups.remove(&uuid),
             };
         });
-        (told(Ok(answer)), saved)
+        (answer, saved)
     }
 
     // The full standings, or the answer without them.
@@ -240,15 +244,16 @@ impl Core {
             return self.running_answer(competition, wall);
         }
         if let Some(next) = self.running_or_next(wall) {
-            let (does, left) = next_change(next, wall);
-            let line = format!(
-                "{} {does} in {}. {} {}",
-                bold(next.name_in_game()),
-                bold(left),
-                signed_up(next.players().count()),
-                self.sign_up_hint(next, wall)
-            );
-            return CommandAnswer::new(line, self.open_card(next, wall));
+            let change = next_change(next, wall);
+            let change = NextChange {
+                left: bold(change.left),
+                ..change
+            };
+            let signed_up = signed_up(next.players().count());
+            let hint = self.sign_up_hint(next, wall);
+            let (line, post) =
+                change.told(&bold(next.name_in_game()), &format!(". {signed_up} {hint}"));
+            return CommandAnswer::new(line, self.open_card(next, wall)).posted_as(post);
         }
         let last = (all.iter())
             .filter(|competition| competition.stage == Stage::Ended)
@@ -269,23 +274,24 @@ impl Core {
         let end = competition.end();
         let board = self.standings(competition);
         let first = self.first_in_game(&board, 1);
-        let ends = when(competition, wall);
-        let line = if board.is_empty() {
+        let change = next_change(competition, wall);
+        let (line, post) = if board.is_empty() {
             let hint = self.sign_up_hint(competition, wall);
-            format!("Nobody has signed up for {name} yet. {ends} {hint}")
+            let nobody = format!("Nobody has signed up for {name} yet. It");
+            change.told(&nobody, &format!(". {hint}"))
         } else if first.is_empty() {
-            format!("Nobody who signed up for {name} has gained coleweight yet. {ends}")
+            let nobody = format!("Nobody who signed up for {name} has gained coleweight yet. It");
+            change.told(&nobody, ".")
         } else {
             // The end of the line says how long the competition goes on, so with a long name fewer
             // players show.
-            let (does, left) = next_change(competition, wall);
-            let line = |first: &str| format!("{name}, {first}, {does} in {left}");
+            let told = |first: &str| change.told(&format!("{name}, {first},"), "");
             let words = self.settings.filtered_words();
             (2..=SHOWN_IN_GAME)
                 .rev()
-                .map(|count| line(&self.first_in_game(&board, count)))
-                .find(|line| GameLine::fits_twice(&without_bold(line), words))
-                .unwrap_or_else(|| line(&first))
+                .map(|count| told(&self.first_in_game(&board, count)))
+                .find(|(line, _)| GameLine::fits_twice(&without_bold(line), words))
+                .unwrap_or_else(|| told(&first))
         };
         let mut buttons = Vec::new();
         let rows = if board.is_empty() {
@@ -303,7 +309,7 @@ impl Core {
             rows,
         ];
         sections.extend(self.daily_read());
-        CommandAnswer::new(line, Card::new(GREEN, None, sections, buttons))
+        CommandAnswer::new(line, Card::new(GREEN, None, sections, buttons)).posted_as(post)
     }
 }
 
@@ -318,16 +324,32 @@ fn result_to_come(competition: &Competition, wall: SystemTime) -> Option<Command
     })
 }
 
-fn when(competition: &Competition, wall: SystemTime) -> String {
-    let (does, left) = next_change(competition, wall);
-    format!("It {does} in {left}.")
+// If a competition starts or ends next, how long until then, and the live time of it.
+struct NextChange {
+    does: &'static str,
+    left: String,
+    live: String,
 }
 
-// If it starts or ends next, and how long until then.
-fn next_change(competition: &Competition, wall: SystemTime) -> (&'static str, String) {
-    let left = |time: SystemTime| duration(time.duration_since(wall).unwrap_or_default());
-    match competition.stage {
-        Stage::Planned => ("starts", left(competition.first)),
-        _ => ("ends", left(competition.end())),
+impl NextChange {
+    // The line of an answer for the game, and its text for the bridge channel.
+    fn told(&self, before: &str, after: &str) -> (String, String) {
+        let Self { does, left, live } = self;
+        (
+            format!("{before} {does} in {left}{after}"),
+            format!("{} {does} {live}{}", on_discord(before), on_discord(after)),
+        )
+    }
+}
+
+fn next_change(competition: &Competition, wall: SystemTime) -> NextChange {
+    let (does, at) = match competition.stage {
+        Stage::Planned => ("starts", competition.first),
+        _ => ("ends", competition.end()),
+    };
+    NextChange {
+        does,
+        left: duration(at.duration_since(wall).unwrap_or_default()),
+        live: format!("<t:{}:R>", unix(at)),
     }
 }
