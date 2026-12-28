@@ -6,7 +6,7 @@ const UPLOADED: u64 = 5001;
 
 // The card look, the app's emojis listed with Alex's head only, and the blank mark up. The
 // player directory knows Steve and Alex.
-fn blank_core() -> (Core, Instant) {
+pub(super) fn blank_core() -> (Core, Instant) {
     blank_core_with(settings())
 }
 
@@ -25,7 +25,7 @@ fn blank_core_with(settings: Settings) -> (Core, Instant) {
     (core, now)
 }
 
-fn says(player: &str, text: &str) -> Event {
+pub(super) fn says(player: &str, text: &str) -> Event {
     line(&format!("Guild > {player}: {text}"))
 }
 

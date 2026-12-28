@@ -40,6 +40,8 @@ pub(super) struct World {
     pub mojang_works: bool,
     // Whether Discord takes the posts of cards.
     pub posts_work: bool,
+    // Whether the bridge can read Discord's answer to a post, which names the message.
+    pub posts_named: bool,
     // Whether the game shows a line of the bridge back.
     pub chat_works: bool,
     // What the bridge did since the test last looked.
@@ -84,6 +86,7 @@ impl World {
             members: members.to_vec(),
             mojang_works: true,
             posts_work: true,
+            posts_named: true,
             chat_works: true,
             posts: vec![],
             edits: vec![],
@@ -221,6 +224,13 @@ impl World {
                     .collect();
                 let body = format!("[{}]", players.join(","));
                 events.push_back(fetched(Fetch::UuidsOfNames(names), &body));
+            }
+            Action::Post {
+                tag,
+                post: Post::Card { card, .. },
+            } if !self.posts_named => {
+                self.posts.push(card);
+                events.push_back(Event::PostedWithoutId(tag));
             }
             Action::Post {
                 tag,

@@ -56,7 +56,7 @@ fn replied() -> (Core, Instant) {
     let refused = Event::DirectMessageFailed {
         link: link(9, "PolarBlunk"),
         refused: true,
-        reply: Some(NOTICE_REPLY),
+        reply: PostOutcome::Message(NOTICE_REPLY),
     };
     assert_eq!(core.handle(refused, now), []);
     (core, now)

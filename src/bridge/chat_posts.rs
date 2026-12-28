@@ -10,7 +10,9 @@ use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::head_emojis::HEAD_GAP;
 use super::posts::Owner;
-use super::{Action, AlertKind, Card, Chat, ChatLook, Core, MessageRef, PlayerUuid, Post, Relayed};
+use super::{
+    Action, AlertKind, Card, Chat, ChatLook, Core, PlayerUuid, Post, PostOutcome, Relayed,
+};
 
 // Hypixel shows players without a rank in gray.
 pub const NO_RANK_COLOR: u32 = 0xAAAAAA;
@@ -277,11 +279,14 @@ impl Core {
     }
 
     // The lookup of the author can answer before or after Discord names the message.
-    pub(super) fn chat_posted(&mut self, line: LinePost, message: Option<MessageRef>) {
-        let Some(message) = message else {
+    pub(super) fn chat_posted(&mut self, line: LinePost, outcome: PostOutcome) {
+        if outcome == PostOutcome::Failed {
+            return;
+        }
+        self.forget_webhook_refusal(line.channel);
+        let Some(message) = outcome.message() else {
             return;
         };
-        self.forget_webhook_refusal(message.channel);
         let players = &mut self.chat_posts.players;
         if players.len() == REMEMBERED_POSTS {
             players.pop_front();

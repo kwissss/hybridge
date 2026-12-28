@@ -6,7 +6,7 @@ use tracing::Instrument;
 
 use super::Effects;
 use super::queue::{Ahead, Owed};
-use crate::bridge::{Card, Event, MessageRef, Post, PostTag, Relayed, RelayedLines, Side};
+use crate::bridge::{Card, Event, Post, PostOutcome, PostTag, Relayed, RelayedLines, Side};
 use crate::discord::post::{Poster, Sent};
 use crate::heads::Head;
 use crate::instruments::{Instruments, Queue};
@@ -87,26 +87,28 @@ impl Effects {
             });
             async move {
                 let head = head.await;
-                let message = match post {
-                    Post::Chat(chat) => match poster.post_lines(&chat, head).await {
-                        Sent::Posted(message) => {
+                let outcome = match post {
+                    Post::Chat(chat) => {
+                        let sent = poster.post_lines(&chat, head).await;
+                        if sent.posted() {
                             count_relayed(&instruments, chat.relayed);
-                            Some(MessageRef {
-                                channel: chat.channel,
-                                message,
-                            })
                         }
-                        Sent::Refused => return owed.pay(Some(Event::WebhookRefused(tag))),
-                        Sent::Full => return owed.pay(Some(Event::WebhooksFull(tag))),
-                        Sent::Failed => None,
-                    },
-                    Post::Card { channel, card } => poster
-                        .post_card(channel, &card, head)
-                        .await
-                        .map(|message| MessageRef { channel, message }),
+                        match sent {
+                            Sent::Outcome(outcome) => outcome,
+                            Sent::Refused => return owed.pay(Some(Event::WebhookRefused(tag))),
+                            Sent::Full => return owed.pay(Some(Event::WebhooksFull(tag))),
+                        }
+                    }
+                    Post::Card { channel, card } => poster.post_card(channel, &card, head).await,
                     Post::Dm { member, card } => poster.direct_message(member, &card, head).await,
                 };
-                owed.pay(Some(Event::Posted { tag, message }));
+                owed.pay(Some(match outcome {
+                    PostOutcome::WithoutId => Event::PostedWithoutId(tag),
+                    outcome => Event::Posted {
+                        tag,
+                        message: outcome.message(),
+                    },
+                }));
             }
         })
         .await;

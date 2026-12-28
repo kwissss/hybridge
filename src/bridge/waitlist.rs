@@ -7,7 +7,8 @@ use super::editable_post::EditablePost;
 use super::member_list::Membership;
 use super::posts::Owner;
 use super::{
-    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, Press, Response,
+    Action, AlertKind, Button, Card, Core, MessageRef, Part, PlayerUuid, Post, PostOutcome, Press,
+    Response,
 };
 use offers::{End, Held};
 use sign_ups::{LEFT_FIRST, LevelChecks};
@@ -222,14 +223,21 @@ impl Core {
         &mut self,
         channel: NonZeroU64,
         shown: usize,
-        message: Option<MessageRef>,
+        outcome: PostOutcome,
         now: Instant,
     ) -> Vec<Action> {
         let current = self.settings.waitlist_channel() == Some(channel);
-        let Some(message) = message else {
+        let Some(message) = outcome.message() else {
             self.waitlist.sign_up = None;
             if !current {
                 return vec![];
+            }
+            if outcome == PostOutcome::WithoutId {
+                let text = format!(
+                    "The waitlist sign-up message in <#{channel}> is up, but Hybridge can't update it. You can delete it, because a new one comes at the next restart."
+                );
+                let card = alert(text, YELLOW);
+                return vec![Action::alert(AlertKind::SignUpWithoutId, card)];
             }
             let text = format!(
                 "Hybridge could not post the waitlist sign-up message in <#{channel}>. Check that the bot can view and post in that channel."
