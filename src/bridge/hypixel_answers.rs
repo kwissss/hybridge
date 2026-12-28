@@ -47,7 +47,7 @@ impl Core {
                 Outcome::Alert(text) => {
                     actions.push(Action::alert(AlertKind::ApiKeyRefused, alert(text, RED)));
                 }
-                Outcome::Answer(answer) => actions.extend(self.hypixel_answered(answer, now)),
+                Outcome::Answer(answer) => actions.extend(self.hypixel_answered(*answer, now)),
             }
         }
         actions
@@ -58,6 +58,7 @@ impl Core {
         match answer {
             Answer::Profile(uuid, profile) => {
                 let mut actions = self.lookup_answered(uuid, &profile);
+                actions.extend(self.networth_profile(uuid, &profile, now));
                 actions.extend(self.join_level_found(uuid, &profile, now));
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
                     actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, now));
@@ -75,6 +76,7 @@ impl Core {
             }
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
+            Answer::Museum(uuid, museum) => self.museum_read(uuid, museum, now),
             Answer::Guild(read) => {
                 let mut actions = self.guild_data_read(read, now);
                 actions.extend(self.answer_top_week());

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::cached::{Cached, State};
 use super::commands::Invocation;
-use super::fetch_queue::unavailable;
+use super::fetches::unavailable;
 use super::item_search::Words;
 use super::lookup_answers::{Lookup, NO_API_KEY};
 use super::{Action, CommandAnswer, Core, Fetch};

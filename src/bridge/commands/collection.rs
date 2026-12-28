@@ -67,7 +67,7 @@ pub fn collection_answer(
     let Collection { item, name, tiers } = collection;
     let own = &profile.member["collection"];
     if !own.is_object() {
-        return Err(api_off("Collections", profile));
+        return Err(api_off("Collections", &profile.player, &profile.profile));
     }
     let own = experience(&own[item]);
     let others = &profile.others;

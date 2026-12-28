@@ -252,7 +252,7 @@ pub fn essence_answer(profile: &MemberProfile) -> Answer {
     let essence = &profile.member["currencies"]["essence"];
     // The Inventory API covers the essence too, so a profile without both has it turned off.
     if essence.is_null() && profile.member["inventory"]["inv_contents"].is_null() {
-        return Err(api_off("Inventory", profile));
+        return Err(api_off("Inventory", &profile.player, &profile.profile));
     }
     let mut types: Vec<(String, u64)> = (essence.as_object().into_iter().flatten())
         .map(|(key, kind)| {
@@ -273,10 +273,16 @@ pub fn essence_answer(profile: &MemberProfile) -> Answer {
     Ok(format!("{} ({name}) essence, {}", bold(player), listed(&counts)).replace(": ", " - "))
 }
 
-pub fn purse_answer(profile: &MemberProfile) -> Answer {
+// The purse, and the personal bank unless it is empty.
+pub(super) fn own_coins(member: &Value) -> (Option<u64>, Option<u64>) {
     let coins = |value: &Value| value.is_number().then(|| experience(value));
-    let purse = coins(&profile.member["currencies"]["coin_purse"]);
-    let personal = coins(&profile.member["profile"]["bank_account"]).filter(|&coins| coins > 0);
+    let purse = coins(&member["currencies"]["coin_purse"]);
+    let personal = coins(&member["profile"]["bank_account"]).filter(|&coins| coins > 0);
+    (purse, personal)
+}
+
+pub fn purse_answer(profile: &MemberProfile) -> Answer {
+    let (purse, personal) = own_coins(&profile.member);
     let (player, name) = (&profile.player, &profile.profile);
     let known = [purse, profile.bank, personal];
     let Some(first) = known.iter().position(Option::is_some) else {

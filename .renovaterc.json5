@@ -16,6 +16,14 @@
       datasourceTemplate: "github-releases",
       extractVersionTemplate: "^v(?<version>.+)$",
     },
+    {
+      customType: "regex",
+      description: "The networth library in assets/, whose files `mise run networth:update` writes.",
+      managerFilePatterns: ["/^scripts/networth-library\\.py$/"],
+      matchStrings: ['VERSION = "(?<currentValue>[^"]+)"'],
+      depNameTemplate: "skyhelper-networth",
+      datasourceTemplate: "npm",
+    },
   ],
   packageRules: [
     {
@@ -28,6 +36,11 @@
       matchUpdateTypes: ["patch", "digest"],
       automerge: true,
       minimumReleaseAge: "3 days",
+    },
+    {
+      description: "Renovate raises only the version: the PR fails until `mise run networth:update` has run on its branch, and a person reads the change of the files.",
+      matchPackageNames: ["skyhelper-networth"],
+      automerge: false,
     },
     {
       description: "One PR for all mise tools: separate PRs change neighboring lines of mise.toml, so each merge conflicts with the rest.",
@@ -52,9 +65,9 @@
       schedule: ["* 0-5 * * 1"],
     },
     {
-      description: "azalea moves in the same PR as the nightly toolchain.",
+      description: "azalea and its NBT reader move in the same PR as the nightly toolchain.",
       matchManagers: ["cargo"],
-      matchDepNames: ["azalea"],
+      matchDepNames: ["azalea", "simdnbt"],
       groupName: "azalea and the nightly toolchain",
       groupSlug: "azalea-toolchain",
       schedule: ["* 0-5 * * 1"],

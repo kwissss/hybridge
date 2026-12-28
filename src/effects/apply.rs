@@ -44,6 +44,7 @@ pub(super) mod tests {
     use crate::heads::Heads;
     use crate::instruments::{Instruments, Queue};
     use crate::minecraft::ToMinecraft;
+    use crate::networth::Networth;
     use crate::spans::{Traces, event_fields};
     use crate::telemetry::test_spans::{exporting, finished, in_a_queued_action, statuses};
     use crate::telemetry::{Traced, linked};
@@ -67,6 +68,7 @@ pub(super) mod tests {
         let (edits, queued_edits) = mpsc::channel(1);
         let (slash_commands, queued_commands) = mpsc::channel(1);
         let (priority, answers) = linked();
+        let networth = Networth::start();
         let effects = Effects {
             to_minecraft,
             poster: Arc::new(Poster::new(
@@ -79,7 +81,8 @@ pub(super) mod tests {
             edits,
             slash_commands,
             pending_edits: Arc::default(),
-            api: Api::new(None),
+            api: Api::new(None, networth.clone()),
+            networth,
             priority,
             readiness: Arc::default(),
             panel_poster: Arc::new(PanelPoster::new(client.clone(), application)),

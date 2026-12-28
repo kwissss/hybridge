@@ -66,6 +66,7 @@ Where a row lists several values, the first one is the default.
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                   |
 | `commands.fun`                  | `HYBRIDGE__COMMANDS__FUN`                  | `true`                                                                                   |
 | `commands.auction_prices`       | `HYBRIDGE__COMMANDS__AUCTION_PRICES`       | `true`                                                                                   |
+| `commands.networth`             | `HYBRIDGE__COMMANDS__NETWORTH`             | `true`                                                                                   |
 | `coleweight.enabled`            | `HYBRIDGE__COLEWEIGHT__ENABLED`            | `true`                                                                                   |
 | `coleweight.leaderboards`       | `HYBRIDGE__COLEWEIGHT__LEADERBOARDS`       | `false`                                                                                  |
 | `soopy.enabled`                 | `HYBRIDGE__SOOPY__ENABLED`                 | `false`                                                                                  |
@@ -103,6 +104,8 @@ With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight
 While `coleweight.enabled` is `false`, auto-accept with a minimum coleweight place leaves every request to the officers, and the waitlist takes sign-ups unchecked. Nobody moves up to a rank that asks for a coleweight place, and nobody loses one. The Joining page and the Automatic ranks page say so.
 
 With `commands.auction_prices`, players can use [`ah`](commands.md#prices), whose prices come from the service at `lowest_bins.url`. An address of your own has to answer like [lowestbins](https://github.com/Tricked-dev/lowestbins): a JSON object with the price of each item ID.
+
+With `commands.networth`, players can use [`!networth`](commands.md#networth), whose prices come from a file on GitHub.
 
 The setting `hypixel_news.fishing_festival` announces only the regular festival of Marina's perk, and not one that Jerry's Perkpocalypse or Foxy's Extra Event brings.
 

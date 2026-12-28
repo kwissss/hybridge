@@ -4,7 +4,7 @@ use std::time::{Duration, Instant, SystemTime};
 use serde_json::Value;
 
 use super::discord_text::OutsideText;
-use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::fetches::{Fetch, Fetched, unavailable};
 use super::member_list::Membership;
 use super::shown_name::ShownName;
 use super::{Action, Core, NamedPlayer, Part, PlayerUuid, RowChanges};

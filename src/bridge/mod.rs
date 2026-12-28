@@ -54,6 +54,7 @@ mod event_routes;
 mod event_steps;
 mod events;
 mod fetch_queue;
+mod fetches;
 mod full_standings;
 mod game_answers;
 mod game_permissions;
@@ -117,6 +118,7 @@ mod mute_sync;
 mod name_changes;
 mod name_pings;
 mod named_players;
+mod networth;
 mod new_members;
 mod nicknames_page;
 mod officer_action_gates;
@@ -133,6 +135,7 @@ mod permissions_page;
 mod player_log;
 mod player_uuid;
 mod posts;
+mod profile_id;
 mod profile_links;
 mod purge;
 mod purge_page;
@@ -176,6 +179,7 @@ mod soopy;
 mod staff_summary;
 mod stops;
 mod suggestions;
+mod sync_outcomes;
 mod sync_reasons;
 mod sync_runs;
 mod to_discord;
@@ -257,13 +261,12 @@ pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser,
     Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, NamedMember,
-    NicknameRead, NicknameResult, PanelResponse, Press, PressKind, Relayed, Reply, Response,
-    RoleResult, Side, SlashCommand, SyncOutcome,
+    NicknameRead, PanelResponse, Press, PressKind, Relayed, Reply, Response, Side, SlashCommand,
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]
-pub use fetch_queue::Source;
-pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
+pub use fetches::Source;
+pub use fetches::{ApiResponse, Fetch, Fetched, RateLimit};
 use full_standings::FullStandings;
 use game_permissions::GameRefusals;
 use global_places::GlobalPlaces;
@@ -306,6 +309,8 @@ use motd::Motd;
 pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
 pub use named_players::NamedPlayer;
+use networth::Networths;
+pub use networth::{NetworthFailure, NetworthQuestion, NetworthTable};
 use panel::Panels;
 pub use panel::{CONFIG, Change};
 pub use panel_pages::config_areas;
@@ -316,6 +321,7 @@ pub use player_log::PlayerLog;
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
+pub use profile_id::ProfileId;
 use rank_limits::RankWaits;
 use rank_records::RankRecords;
 pub use rank_records::{GivenRank, GracePeriod, PendingDemotion};
@@ -337,6 +343,7 @@ use shared_searches::SharedSearches;
 use shown_guild::ShownGuild;
 use soopy::Soopy;
 pub use stops::StopReason;
+pub use sync_outcomes::{NicknameResult, RoleResult, SyncOutcome};
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
 use version_notice::VersionNotice;
@@ -376,6 +383,7 @@ pub struct Core {
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
     market_prices: MarketPrices,
+    networths: Networths,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
     global_places: GlobalPlaces,
@@ -542,6 +550,7 @@ impl Core {
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),
             market_prices: MarketPrices::default(),
+            networths: Networths::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),
             global_places: GlobalPlaces::new(&coleweight.places),

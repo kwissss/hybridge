@@ -5,7 +5,8 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, Url};
 use tracing::Instrument;
 
-use crate::bridge::{ApiResponse, Fetch, Fetched, RateLimit};
+use crate::bridge::{ApiResponse, Fetch, Fetched, NetworthTable, RateLimit};
+use crate::networth::Networth;
 use crate::telemetry::{self, HttpRequest, Outcome};
 
 pub mod price_tables;
@@ -33,10 +34,11 @@ pub struct Api {
     hypixel: Client,
     key: String,
     lowest_bins: Url,
+    networth: Networth,
 }
 
 impl Api {
-    pub fn new(key: Option<String>) -> Self {
+    pub fn new(key: Option<String>, networth: Networth) -> Self {
         Self {
             client: Client::builder()
                 .timeout(TIMEOUT)
@@ -49,6 +51,7 @@ impl Api {
                 .expect("the HTTP client has a valid configuration"),
             key: key.unwrap_or_default(),
             lowest_bins: Url::parse(LOWEST_BINS).expect("the default address is a URL"),
+            networth,
         }
     }
 
@@ -120,12 +123,39 @@ impl Api {
             err.to_string()
         });
         let result = match result {
-            Ok(response) if response.status == 200 && price_tables::rows_of(&fetch).is_some() => {
-                price_table(&fetch, response).await
-            }
+            Ok(response) if response.status == 200 => match networth_table(&fetch) {
+                Some(table) => self.networth_table(table, &fetch, response).await,
+                None if price_tables::rows_of(&fetch).is_some() => {
+                    price_table(&fetch, response).await
+                }
+                None => Ok(response),
+            },
             result => result,
         };
         Fetched { fetch, result }
+    }
+
+    // The engine keeps the table, so the core learns only that the read worked.
+    async fn networth_table(
+        &self,
+        table: NetworthTable,
+        fetch: &Fetch,
+        mut response: ApiResponse,
+    ) -> Result<ApiResponse, String> {
+        let body = std::mem::take(&mut response.body);
+        self.networth.load(table, body).await.map_err(|err| {
+            telemetry::warn_failed!(err, ?fetch, "an answer has no table");
+            err.to_string()
+        })?;
+        Ok(response)
+    }
+}
+
+fn networth_table(fetch: &Fetch) -> Option<NetworthTable> {
+    match fetch {
+        Fetch::NetworthPrices => Some(NetworthTable::Prices),
+        Fetch::NetworthItems => Some(NetworthTable::Items),
+        _ => None,
     }
 }
 

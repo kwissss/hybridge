@@ -5,7 +5,7 @@ use super::skyblock::and_list;
 use super::{Category, Definition, Invocation, Level, Run};
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::cached::{Cached, State};
-use crate::bridge::fetch_queue::{Fetch, unavailable};
+use crate::bridge::fetches::{Fetch, unavailable};
 use crate::bridge::skyblock_election::{Election, Politician};
 use crate::bridge::{Action, CommandAnswer, Core, Requester};
 

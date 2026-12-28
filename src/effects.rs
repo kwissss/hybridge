@@ -8,8 +8,8 @@ use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, AlertLevel, Event, Fetched, HeadUpload, MemberSearch, PanelResponse,
-    PostOutcome, Response, ServerMemberRead, Side, StopReason,
+    Action, AlertKind, AlertLevel, Event, Fetched, HeadUpload, MemberSearch, NetworthFailure,
+    PanelResponse, PostOutcome, Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
@@ -17,6 +17,7 @@ use crate::discord::post::Poster;
 use crate::discord::role_sync::{QueuedJob, RoleJob};
 use crate::instruments::{Instruments, Queue, chat_name};
 use crate::minecraft::ToMinecraft;
+use crate::networth::Networth;
 use crate::store::StoreJob;
 use crate::telemetry::{self, LOGIN_CODE, Linked, Traced, start_action_span};
 
@@ -41,6 +42,7 @@ pub struct Effects {
     // The jobs in the queue of edits that wait or run.
     pub pending_edits: Arc<AtomicUsize>,
     pub api: Api,
+    pub networth: Networth,
     pub priority: Linked<Event>,
     pub readiness: Arc<AtomicBool>,
     pub panel_poster: Arc<PanelPoster>,
@@ -192,6 +194,13 @@ impl Effects {
                     }),
                     async move { Event::Fetched(api.fetch(fetch).await) },
                 );
+            }
+            Action::CalculateNetworth { player, question } => {
+                let networth = self.networth.clone();
+                let calculated = move |total| Event::NetworthCalculated { player, total };
+                self.reply(calculated(Err(NetworthFailure::Other)), async move {
+                    calculated(networth.total(*question).await)
+                });
             }
             Action::AddReaction {
                 channel,

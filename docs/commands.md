@@ -16,6 +16,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!f1 [player]` to `!f7 [player]`, `!m1 [player]` to `!m7 [player]`                     | shows the completions and the fastest times of a dungeon floor                                                                          |
 | `!kuudra [player]`, `!trophyfish [player]`, `!essence [player]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `!purse [player]`                                                                      | shows the coins in the purse, the bank, and the personal bank                                                                           |
+| `!networth [player]`                                                                   | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
 | `!collection <player> <item>`                                                          | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
 | `coleweight [player]`                                                                  | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
 | `coleweighttop [period]`                                                               | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
@@ -99,6 +100,20 @@ The answer shortens the prices, such as `13.3M`. Prices can be a minute old, and
 The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), an open source service of someone else at lb.tricked.dev, and not a part of Hybridge. Hybridge always asks it for the whole table. To run the service yourself, set its address with `HYBRIDGE__LOWEST_BINS__URL`.
 
 An admin turns off `ah` with the setting `commands.auction_prices`, on the Commands page of `/config`.
+
+## Networth
+
+`!networth [player]` (or `!nw`) answers with what everything on the player's selected profile is worth, for example `PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B`. The total counts the items, the pets, the sacks, the essence, the museum, the purse, the bank, and the personal bank. Soulbound items and cosmetics count too. An item without a price counts as 0.
+
+A player can hide parts of the profile in the game, and the line says what is missing:
+
+- `bank hidden` and `museum hidden` mean that the total leaves them out. A museum that the player never used also shows as hidden.
+- `museum not available` means that Hypixel didn't answer, so the total leaves the museum out.
+- Without the Inventory API, there is no total.
+
+The calculation is that of [skyhelper-networth](https://github.com/Altpapier/SkyHelper-Networth), and its prices come from [SkyHelper](https://github.com/SkyHelperBot/Prices). Neither is a part of Hybridge. Hybridge reads the prices at most every 5 minutes, and Hypixel's list of items once a day. A profile and its museum can be an hour old.
+
+An admin turns the command off with the setting `commands.networth`, on the Commands page of `/config`.
 
 ## Coleweight
 

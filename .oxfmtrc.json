@@ -4,6 +4,7 @@
     ".claude/**",
     ".release-please-manifest.json",
     "CHANGELOG.md",
+    "assets/skyhelper-networth/**",
     ".private/**",
     "charts/hybridge/templates/**",
     "charts/hybridge/README.md",

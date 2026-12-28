@@ -4,13 +4,13 @@ use std::time::{Duration, Instant};
 
 use super::cached::{Cached, State};
 use super::commands::prices::price_answer;
-use super::fetch_queue::unavailable;
+use super::fetches::unavailable;
 use super::item_names;
 use super::item_search::{Match, Words, best};
 use super::{Action, Core, Fetch, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(60);
-const NAMES_COUNT: Duration = Duration::from_secs(86_400);
+pub(super) const NAMES_COUNT: Duration = Duration::from_secs(86_400);
 // Far above every price in the game, so that the sums of an answer cannot overflow.
 const HIGHEST_PRICE: f64 = 1e15;
 

@@ -371,8 +371,31 @@ fn hybridges_own_command_wins_while_both_prefixes_are_the_same() {
         own.iter()
             .any(|action| matches!(action, Action::Fetch(Fetch::Profiles(_))))
     );
-    let soopys = core.handle(steve_types("-nw"), now);
-    assert_eq!(asked(&soopys), ["Steve: nw"]);
+    let soopys = core.handle(steve_types("-guildof"), now);
+    assert_eq!(asked(&soopys), ["Steve: guildof"]);
+}
+
+// Soopy has a command of the same name, which a switch of Hybridge does not turn off.
+#[test]
+fn soopy_answers_the_networth_when_hybridges_own_command_does_not() {
+    let cases = [
+        ("-", true, None),
+        ("-", false, Some("Steve: nw Alex")),
+        ("!", true, Some("Steve: nw Alex")),
+        ("!", false, Some("Steve: nw Alex")),
+    ];
+    for (prefix, networth, to_soopy) in cases {
+        let settings = (soopy_on().with_command_prefix(prefix.into())).with_networth(networth);
+        let (mut core, now) = settled_core_with((settings, linked_steve()));
+        let actions = core.handle(steve_types("-nw Alex"), now);
+        assert_eq!(
+            asked(&actions),
+            Vec::from_iter(to_soopy),
+            "{prefix} {networth}"
+        );
+        let own = actions.contains(&Action::Fetch(Fetch::Profiles(ALEX)));
+        assert_eq!(own, to_soopy.is_none(), "{prefix} {networth}");
+    }
 }
 
 #[test]

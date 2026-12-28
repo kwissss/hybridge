@@ -197,6 +197,7 @@ impl Core {
                 actions.extend(self.fill_grouped_heads(uuid, now));
                 actions
             }
+            Event::NetworthCalculated { player, total } => self.networth_calculated(player, total),
             Event::MarkUploaded { mark, emoji } => self.mark_uploaded(mark, emoji),
         }
     }

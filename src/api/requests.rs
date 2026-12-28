@@ -67,6 +67,11 @@ pub(super) fn request(fetch: &Fetch, lowest_bins: &Url) -> OutsideRequest {
             "/v2/status",
             Carries::ApiKey,
         ),
+        Fetch::Museum(profile) => get(
+            address(HYPIXEL, &format!("/v2/skyblock/museum?profile={profile}")),
+            "/v2/skyblock/museum",
+            Carries::ApiKey,
+        ),
         // The smallest Hypixel endpoint that needs a key.
         Fetch::KeyCheck => fixed(HYPIXEL, "/v2/punishmentstats", Carries::ApiKey),
         Fetch::Guild(uuid) => get(
@@ -90,7 +95,14 @@ pub(super) fn request(fetch: &Fetch, lowest_bins: &Url) -> OutsideRequest {
                 .expect("the URL is valid");
             get(url, template, Carries::UserAgent)
         }
-        Fetch::ItemNames => fixed(HYPIXEL, "/v2/resources/skyblock/items", Carries::Neither),
+        Fetch::ItemNames | Fetch::NetworthItems => {
+            fixed(HYPIXEL, "/v2/resources/skyblock/items", Carries::Neither)
+        }
+        Fetch::NetworthPrices => fixed(
+            GITHUB,
+            "/SkyHelperBot/Prices/main/pricesV2.json",
+            Carries::UserAgent,
+        ),
         Fetch::Bazaar => fixed(HYPIXEL, "/v2/skyblock/bazaar", Carries::Neither),
         Fetch::LowestBins => get(lowest_bins.clone(), lowest_bins.path(), Carries::UserAgent),
         Fetch::BestiaryFamilies => fixed(
@@ -141,7 +153,7 @@ mod tests {
     use reqwest::Url;
 
     use super::{Carries, Method, request};
-    use crate::bridge::{Fetch, PlayerUuid};
+    use crate::bridge::{Fetch, PlayerUuid, ProfileId};
 
     const STEVE: PlayerUuid = PlayerUuid::parse("8667ba71b85a4004af54457a9734eed7").unwrap();
 
@@ -169,6 +181,9 @@ mod tests {
             Fetch::OnlineStatus(_) => 18,
             Fetch::BestiaryFamilies => 19,
             Fetch::Collections => 20,
+            Fetch::Museum(_) => 21,
+            Fetch::NetworthPrices => 22,
+            Fetch::NetworthItems => 23,
         }
     }
 
@@ -324,6 +339,27 @@ mod tests {
                 Method::Get,
                 "https://api.hypixel.net/v2/resources/skyblock/collections",
                 "/v2/resources/skyblock/collections",
+                Carries::Neither,
+            ),
+            (
+                Fetch::Museum(ProfileId::parse("22222222-2222-2222-2222-222222222222").unwrap()),
+                Method::Get,
+                "https://api.hypixel.net/v2/skyblock/museum?profile=22222222222222222222222222222222",
+                "/v2/skyblock/museum",
+                Carries::ApiKey,
+            ),
+            (
+                Fetch::NetworthPrices,
+                Method::Get,
+                "https://raw.githubusercontent.com/SkyHelperBot/Prices/main/pricesV2.json",
+                "/SkyHelperBot/Prices/main/pricesV2.json",
+                Carries::UserAgent,
+            ),
+            (
+                Fetch::NetworthItems,
+                Method::Get,
+                "https://api.hypixel.net/v2/resources/skyblock/items",
+                "/v2/resources/skyblock/items",
                 Carries::Neither,
             ),
         ];

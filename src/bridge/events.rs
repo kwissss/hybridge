@@ -5,8 +5,9 @@ use std::time::Duration;
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
-    Link, LostMessage, Mark, MemberSync, MessageRef, Panel, Part, PlayerLog, PlayerUuid, Post,
-    PostOutcome, PostTag, ReactionEmoji, StopReason,
+    Link, LostMessage, Mark, MemberSync, MessageRef, NetworthFailure, NetworthQuestion, Panel,
+    Part, PlayerLog, PlayerUuid, Post, PostOutcome, PostTag, ReactionEmoji, StopReason,
+    SyncOutcome,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -130,6 +131,11 @@ pub enum Event {
         uuid: PlayerUuid,
         upload: HeadUpload,
     },
+    // The total of the player's networth in coins, which answers Action::CalculateNetworth.
+    NetworthCalculated {
+        player: PlayerUuid,
+        total: Result<f64, NetworthFailure>,
+    },
     // The new emoji of a mark, or None when the upload failed.
     MarkUploaded {
         mark: Mark,
@@ -159,58 +165,6 @@ pub struct NamedMember {
     // The name that the server shows: the nickname, else the display name, else the username.
     pub name: String,
     pub roles: Vec<NonZeroU64>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum SyncOutcome {
-    NotOnServer,
-    // Each role of the action's `add` and `remove`, with what Discord did.
-    Answered {
-        given: Vec<(NonZeroU64, RoleResult)>,
-        taken: Vec<(NonZeroU64, RoleResult)>,
-        nickname: NicknameResult,
-    },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum RoleResult {
-    // Discord changed the role, or the member was already as the sync wants.
-    Done,
-    // Discord answered with a 403.
-    Refused,
-    Failed,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum NicknameResult {
-    // Also for a sync without a nickname.
-    Done,
-    // Discord refused the nickname, as it does for the server owner and for a member whose
-    // highest role is above the bot's.
-    Refused,
-    // The member has a role in `roles_keeping_name`, so the sync left the nickname as it is.
-    Kept,
-    Failed,
-}
-
-impl SyncOutcome {
-    // The answer to a sync that ended before Discord answered any of its changes.
-    pub fn failed(add: &[NonZeroU64], remove: &[NonZeroU64], renames: bool) -> SyncOutcome {
-        let failed = |roles: &[NonZeroU64]| {
-            (roles.iter())
-                .map(|&role| (role, RoleResult::Failed))
-                .collect()
-        };
-        SyncOutcome::Answered {
-            given: failed(add),
-            taken: failed(remove),
-            nickname: if renames {
-                NicknameResult::Failed
-            } else {
-                NicknameResult::Done
-            },
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -582,6 +536,10 @@ pub enum Action {
     // Log the bridge account out and start a new Microsoft login.
     Logout,
     Fetch(Fetch),
+    CalculateNetworth {
+        player: PlayerUuid,
+        question: Box<NetworthQuestion>,
+    },
 }
 
 // The messages from one chat in a post. They count for the metric of relayed messages once

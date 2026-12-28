@@ -1,0 +1,220 @@
+{
+  "success": true,
+  "profiles": [
+    {
+      "profile_id": "22222222-2222-2222-2222-222222222222",
+      "cute_name": "Apple",
+      "selected": true,
+      "banking": {
+        "balance": 956000000.0
+      },
+      "members": {
+        "11111111111111111111111111111111": {
+          "player_id": "11111111-1111-1111-1111-111111111111",
+          "leveling": {
+            "experience": 50000
+          },
+          "profile": {
+            "bank_account": 50000000.0
+          },
+          "player_data": {},
+          "currencies": {
+            "coin_purse": 3900000000.5,
+            "essence": {
+              "WITHER": {
+                "current": 10119
+              },
+              "SPIDER": {
+                "current": 26
+              },
+              "UNDEAD": {
+                "current": 75461
+              }
+            }
+          },
+          "pets_data": {
+            "pets": [
+              {
+                "type": "GRIFFIN",
+                "exp": 82385554.09978801,
+                "active": false,
+                "tier": "MYTHIC",
+                "heldItem": "FOUR_EYED_FISH",
+                "candyUsed": 0,
+                "petSoulbound": false,
+                "skin": "GRIFFIN_BALD_EAGLE",
+                "extra": {}
+              },
+              {
+                "type": "JADE_DRAGON",
+                "exp": 159303709.6077677,
+                "active": false,
+                "tier": "LEGENDARY",
+                "heldItem": "PET_ITEM_FORAGING_SKILL_BOOST_EPIC",
+                "candyUsed": 0,
+                "petSoulbound": false,
+                "skin": null
+              },
+              {
+                "type": "BLACK_CAT",
+                "exp": 49532116.16841251,
+                "active": false,
+                "tier": "MYTHIC",
+                "heldItem": "CRETAN_URN",
+                "candyUsed": 0,
+                "petSoulbound": false,
+                "skin": null,
+                "extra": {}
+              },
+              {
+                "type": "CHICKEN",
+                "exp": 25545987.22675221,
+                "active": false,
+                "tier": "LEGENDARY",
+                "heldItem": "PET_ITEM_FARMING_SKILL_BOOST_UNCOMMON",
+                "candyUsed": 0,
+                "petSoulbound": false,
+                "skin": "CHICKEN_ROAST",
+                "extra": {}
+              },
+              {
+                "type": "BEE",
+                "exp": 25436359.500735395,
+                "active": false,
+                "tier": "LEGENDARY",
+                "heldItem": null,
+                "candyUsed": 0,
+                "petSoulbound": false,
+                "skin": null,
+                "extra": {}
+              }
+            ]
+          },
+          "inventory": {
+            "inv_contents": {
+              "type": 0,
+              "data": "H4sIAAAAAAAC/61W3Y7aRhQeFgxeb7KbbpNWUXphVaoq9UdqVLXKLQEnULEYAQlKb0aDPeARY48zM2aXvkJfoeotUh+DR8mT9IxtCGQ37a5aCQnPzPmbc77vnHEQOkYV5iCErCN0xMLKSQVZLZElunKE6m0SkzlFyEFVTeYOOvOutCRNrSWbZpqqKjqTRDK9wlk6lySkCgxVbGTHImQzRiWqR1QKFlTRAyI1FjN8SSQOjH0jWUX3S0XM6ZJyE4aD7tEkiEiiY5pocHE+JQk1qmAhkiIVofHSqCKbxSnhLJkbNVgGEAkLCC9OHRULHlK5O7dUzDQtDutqlUYigUWtavyBHFacrCBihOpVdKwCsqTJfLdekjhlkqm4WJ/MmKSYqJQG5iJH4I5epeAMQjcuqmB1zuAOeME4z62YgMGkiEWmCiP3Q0nmIsERZGPryIGEx5DS3/INiPqEC6HhDjihl4WVEw0KEDAXMiwNZVyzmGiKL5mihd6xiohME6pKZ/Ugmxbh56mKzH3yBDggy6mOIJN6VeoOhv7Ia70ae2YNCDklU2aOsQqk4Nw2N0QPJ91xxxviUafr9dp41Br6vR560L0Y9PxR1+9vd85HnWbbn+BJczgo9wAOkdA4FZposYPDmYNqcxorwE/Lv3jeHOMfUGPgDV94rTHEkCVcBAsaQqGEViaGI+SMmoNBpzv0QHSnZKN7208M9pC9FbIP5LemkW2Aj+zOG9iAuCvoNBQJZDPEcaZoFlcA/42QqRQAYqNan8QUfbVZh50c2m5nZQovEnez/vndH3/t/45RrSckLWL9crN+tlnzb0DuWUt8L1J3JDI+hcuHbnmEfgSz8LFZL8hmLd1idfFm3Om23Par/kvP77ujiT9su+8Fc+OGup/9d+pC7VPBiVwKZrBl7VPZ5pnSEtBro4epuATGHKICnTcvngMeBv7EoCIv9DUyO3Q2Y4GhyarAns1JykIiS+g1ZkLqLKEFM09VTHmOfi2yICoibAQCeJ/zDvRPoQVQkWjBxZwpXeI7BaqCXsmF8x0/ZlxcKgBdydFD0tYMqEO2JAkg89K0hEAQXfQPaGqPQwlcxqlpZNuuBcnJOEVP5mIKjQgLCJdq8DPlGcVBRKmiO1DXf2m2Pfx0hzun3AG8Nt5mBf32MGlfdPvd/st/40B1a2VPofQEqC0q8hEP5en7iIA4Wxs5cayxP2j+CpKf7F0duqJJ7BMSTyFDgBamIgiokCgOC0KdtLuvm33cHnZ7PYDMnolZRjnWJFmgzyH9M+ihfIWDbO/gVhx8vFlPeyUm3bap29fwb9zcmXffgqkD3pkVxN/te25+Afe9ANoR7tFdCAc3gC5LZUzlnAKMzw3MQwwyCQwmpYpuXNvB5aC1veg1Jz1vNEI3zNaP0fHRzsA+I4vanDdHAyg49l9g6OH4td9tX6Pq/nitHo5Xy8wTTmFElovdOK1eH6fWB+MURI4XCcB4SoLFTcOzdtN8PZjAplHQKwqQKQP4cNiaLTChNAZ4sEVpdX/+WtcGqXWLQWrdZZCiW6H4i836p3KSNPP7umLmAlDc19CD7wzkB2ANPrwBDIx8UOzAav0f0+HGsb2PSSsiSq9u/9xrFHh0xt4QWk9z7A//EYd5bwc/QdmVq+jTXckUJANTorcAsFTC0m3lxdLUmYQFmG56eZ2xZMYSeCHitxlb5ruOwYi4EmlkiEXLncMHGWhaOf2Kx5k146aouZcDpNQJi8s73A4X35kXhkmmO4amwUBcyBueGJt18O7P3++Mk6e3eGg89yeHzwz0Nwcx/AwvDAAA"
+            },
+            "inv_armor": {
+              "type": 0,
+              "data": "H4sIAAAAAAAC/3WSzW7TQBDHx3E+nKUfF+5YHBFIrcShV+MYkiopVYmQ4LLaejfukv1wd9eEPgRvwBm/hx+FJ2E3Tegl3GbmP/rNzF+DAMYQcQQAUQ96nEY/IxjkulHO58MJkaRiECOIHakQnBY/nCGZc4bfNo7ZGE4NMdw94KauDKHMBhCCfsWkRTC8zCYFPk9gdN8Q4dtgdF3cvC/yJezFs0PiGE4aJXS5ZhRboZ1NPHYAo+XH6+wrPttz9wgYZYt3xc1TcI7+lQ7P3vf9R93NOaRCAonUlK84MzD45k+mCfTtmis4/jDP8lk2x5PZ5+wqCW7C0TbG02K+KJYIjpgq74hykikXzGuE45I4hjfcUi2DeTE8M8zW3BDHtfKVOIZhZfTG3QUTYkC10Y6VO9UXjonfEpPViquw6paR8JLhUgvq0x7E8Jzy70ThWm8oM17wcFWF1ghOqFZ+BYplY1kjo2AA5bYW5MFfdkUkgxddSy/DqemUCclcqlfpJADTrn3759fvMfTn2rBkO+xl1150rXjltYtcv9F1+kk34ta/FE13Erz2QB907Zp0rUkfs8WX5XSWp49epU8dngp/Ad+eZImoAgAA"
+            },
+            "equipment_contents": {
+              "type": 0,
+              "data": "H4sIAAAAAAAC/y2OwWrDMBBER06ayD40l3yA6LGQY6DX2PGhIYRAcg9rtDECyQq2BG1/yP/hL6tCe5odhnk7BZBDmAKAyJAZLS4CL5WPXUh+sSdHLQMFZoHaAqv6K/S0C6E3TQw8SEjntbkb7rFsLP2YrpVPDPLDbl/fyvp4FXjVvqPA+ubiwNGJhFtqMzwsfUvMT+QY62ncln99dSDNqmQbcsyPvmeZxmV4m8aPabTvKmnlN/6hLj7aJi3V6j/CKlHSUZ8/K/V8nYr4Ba93xgriAAAA"
+            },
+            "ender_chest_contents": {
+              "type": 0,
+              "data": "H4sIAAAAAAAC/51Vy27jNhSlY8dxlDSZ9AEUfQCCl8W0yBToAwN0odhK4ka2XMlpmhYFQUu0RZgSNSSVxCj6CV1123X9H/6UfkkvLTvOzLjtpCuJ5OXlOYf3HloI7aIKsxBC9S20xeLKiwraboki05UtVG+TlIwpQhaqajK20KF7pyVxtJZsWGiqquhQEsn0FBf5WJKYKkhUqaInidA4F5pogSOTDKYPLVQb01Q1UONbJ+y7AT5GjVPPufLcMNxFB0XGRTShMVZcaIhCaOtBpBU6/f55J3DxcePhYJ0CQeJUxGzEqET1ERlyGgMSIjUWI3xL5D2SSgO9m4tbKjEZMm7Qq0gKztFRcHlyjfv+FRwZtgLf8xpGE/TEGfjdsO91BvjCGTg9x0L7NIsSkumUZhpkaLA0J5xlY0hfrQIZrllKNMUKDk5hsgYxESjFIsKN2FVUjzglNyAu2oaBmuaJyMoB5I4BnOJkClQWwbsqgthsvBhDiEXvcioZgKBl8r0RkxQTldPIUNyCLTckzZlkKi1T7NA7GsGlLc8YM0CPJ4zz1RkNOECkolBlxFtwyTkHBvCdrE7hQmhgiTN6W27a00lh0HIh4xXUhMg8o0qteBbDEsS20SAxqBZMLYjlVCfEXIGJRRV0EIsMZItxWihapBWovJ2YqRykaKBaj6QUfTCfxaeL27UdLVJYY9q+IJpkZBfVPCFpWTvN+ezr+Yx/YsO3JT4VuR2Kgg+hBmJ7uYQ+h1zwM59NyHwm7XLUvR6cd1p26DnXbmCHV37Qttdxi9ymUX7b0CjVf2oUAK8mLEONM7eLT73LH8rCetv/3g3McFl0fnBSRe+nQAUDa5ZpCl2lxbp0rTeS6KP57Av/hsoRL+7svql025dDQ+KvP/58tEjvQTb4cfsgStvte/61c+K56F6I3x/jGCXvA7fXOnd6A7eNT3z/4rV2smIaQ6foslBqaAPHo/ls5JaboBJOhJg8IFZB+7AMoFt+t+v3/u+d7eRUd7KRQN/80tTTnDafN9u+B87Taz5tQgc2nx9/dvy0qcFxYMlzz9xe2wmuYTEiWTy9VDSGkF9LztW+O9jAA9T96ifvhtvPfgbFv2wLnicse4nLOzAPXO7z2ybTitKPj1EfLBhMCtLWcvBFtAd2QeMpNnMbCuuhoe5pSUmUUAn+8K/uB02+PZKELV1ud2FUmiladvwhL6KJMWSdgLVQ00474BEAO6O63FLjhaTl79pHR5yopDShekSUXpnWNuCQK4fLGdiknJY5gRwzz0kCpbGcec296iQb3/ufFQkpi3xZdMZkXxQMwA5ZaZpo87tmgajmjJWo+xCjIGZx8MZ2XT6D+853l07XCTo9Fz/7z6fwYfTxy3sbryyun0QLHhaWTahcgTvKzYMAT3YG6i9WNt77okcDv439Uzw4d3HoOm9kPB9DpQ7WhWIHIrbFyIa7tkP6eHv+8NXCP+2E0HxnNkAz/vM33Tabdb4IAAA="
+            },
+            "personal_vault_contents": {
+              "type": 0,
+              "data": "H4sIAAAAAAAC/x2QTW6DQAxGP0JCyShVsqi65gpddpm0aVWpSiLoHk3BwFQwgwbTnxPlHjlZTTaW/Nl+erIClgiMAhDMMDNl8BBg8eRGy9JHz7rTNQEKIetaYb3/Za+3zN58jkxDiE3jOO8da3Z5MZ0JScWIO1eaypBHNNWC4gmOVXZK3w6v+e54/MgUVmSLRlvuyLKwbkvquckHoZdyCYQh1hVpbsjnlW5bY2tJ70IoT1/jN1nNIodFiKj27ocbaSKZ9t4xFWycnYJJ/6Y0Q9/qvxjzg+4I95fz48tVLMl6L9xk5xwPS8zfnRdZeQc2snM5t+k23SdXYUnxD0TPvZ4xAQAA"
+            },
+            "bag_contents": {
+              "talisman_bag": {
+                "type": 0,
+                "data": "H4sIAAAAAAAC/71TbWwTZRx/+rZ2RxkZDNIwsp0zHZsOqLHgYIbkdj22K33jenV0yG639loO+rJdb5Z+0DJxNQGmOBcIOGDNgJK5SIwwjdowug9mEpdOt4nGGDISmQnTSNSZSadPg3GUzC+a+O35v/x+z//5Pb8/AkA+kPAIAEAuBVLeLemSAAUebA+IEinIM7B+1ssBGQJkIutFwArioCiwmCgKfEu7yIVkYIXACrwYYdpbvQLr5kKQSKICq0TWx4f8bIDhAgLv2ufnAiJAIBfvYjx8wI0AuZfzh1Qgj3LUOhkdUNoIageB0wjIM2IGgtGpgLKtHZKIkb9rQAVURswOoxyAEjPXZlNLI/LhkTRY6Ycg8FarDTPlZBA7ZrPVkxTxSJ/FuTsnk4+TNEVaiNwJaMjX+E8TqLFdDsyMPYKCV2Jmgq532h8eDbbDPwDLbNYG+CSKMJE4gPxuPtTqYyMqILewfg5oUgnuh45LaCrhpjgf70KDHtQWDHNCPpCbggKnyn4C2ATLqYQvlTjAphIC+iAyO+l6EkcxHCfsdivlRBebIAj8jxZ48NLCeqKOMEOZGYyiyR0YTsvAsjAfCPABL9PCuyvfOdi3hALFiwrUc9BJwUAExQSR97Au8b+K8C80UII1AS7MRDhWYFzsAY5pYb2MmxUhnWS29Gh2FMj7R/Jm0jhi0+Td2vTu/j2XkuDkax9OLoSrNh/efWQGJbRnh+Jy/5N+4x5FdLjUJv9Fuu55pKDJEC68LyHS41hS2f9Bzcf3PMhjW58diVz7seano78Z3suUdaeJ92807nrzui/pCOn3xsodDkdV4TV19cD0yb7xtrVP3K5e/tFNYfC7Q8cmBoe+ukr38ycmjvw+MHQr01Qnjbi+rdKccj791qkt36yO3Xgh5He0J6dH3x7Q9meaKoNXccXcbdtUZov+11Bxl/aTF6dHJ4tPfMnxK1uZu3PP3fEcu0uX39k+v36mTG1u69up03/WcbpCv/16x8aRtEo50LyvR7YhldYoG1+OtxVMYHHy85LZ4bRc+XVn/PzYlQKcPMPLYt3bvihHzG+krihwUhEtjnUjCwVq7er7ezVGY6ZErb3wUmnnxZF1MxK1dvnYq7qenvnHs5WnYKhdj+rXlHd+XxTrTol5OImPbkXOoBcWpLHuxhkt0nV8zNRQoYfNmxHzcSoqw8lVCxvU2tnxGo1xf3xO10OfLWmu4FNRQ3zwnNua5fZqjGt7meaKStNlXU/RxWeKTpdNjoeLPt22MTpsoyLzr8R7751//VC6mm+dOqz7+bIu08T0YlO+kVLw1/4WWogGxklgFINjOwmmFqtbwsNFqQRr4cKoE7oGxaFr0FrWm2NeuOfQtT6HBbea4Y4sGjZrpz8B5rf2dLoFAAA="
+              },
+              "sacks_bag": {
+                "type": 0,
+                "data": "H4sIAAAAAAAC/x3MTQqCQACG4W/SSmdRBB3AU7QfdHCRuNAIWsmUgwz5hzNGHaJzeA9P1hjv8oWHAj6IogBWS6okX4J12I2tIStsItGISsKhcIyoKPb8bQbBjBnUfTRSO/C0eDyLXmtLON4i4JCwLOYFv/L0khc5C8+g2JZK97X4eHBT0Ujs5unEX7I1Osit4MNNukF6ViE42jdPdcJjnkYsuwV/A8APzeSfIK8AAAA="
+              }
+            },
+            "backpack_contents": {
+              "12": {
+                "type": 0,
+                "data": "H4sIAAAAAAAC/y1PTUvDQBB92/QjDVrBuxA8Ch4FryVWkEoV4sFb2CaTdmk2G5JZaH9R/kd+mRMpc5iP92bmvQhYQpkIwGQMU6gHhVnifM1qgvmbtvpAQISA9SHC3ebMrV4zt2bvmboQoXWFKQ21mJUVEYfjEdymP1+7bfb9kWzXv5sIN1TnR12zpZq7ABGVpcmNDC/yeR5gkTvb6JylCwXuTHXK2Pn8KAM18s8NtSNftCCAwqpwtWYqMus78laJwkVhuqbSlxDTnbaE1dC/vI+S4pRdfVpi+ulaCv+tPg7969BXT7HkxD27Jk6dr/Ziu4ivEO5lX4qNmIivRmQXf67H4VQzAQAA"
+              },
+              "16": {
+                "type": 0,
+                "data": "H4sIAAAAAAAC/7WOUa4BMRiFT2cMoxFiBzZxF8BoQtDxwLPUnV63YabS/oJ1WIR9WJlOPPPm9Zx853wcaIMZDiCOEJmC3RiSzJ4qYhGaY1WqnQY4YlI7jp64kFNDIme2J9I+rRF0hcwmQ7kS480oz2ccHV39/quKSl2Rj9H5M87TxgdqH8aQ1IOtwvjjQV1TNKQqNfqPuxIvTBeDkbX7Nhpz63QaCIZuqB/3w1pm+WKRy5Dha77J0Z61Cw+tN6I/H0R5qIOoWE6zWvIJ4BtEc2EBAAA="
+              }
+            },
+            "sacks_counts": {
+              "ENCHANTED_DIAMOND": 9597,
+              "COBBLESTONE": 38896,
+              "ENCHANTED_COAL": 2382,
+              "WHEAT": 145,
+              "GLOWSTONE_DUST": 17433,
+              "ROUGH_RUBY_GEM": 21
+            }
+          },
+          "loadout": {
+            "armor": {
+              "4": {
+                "HELMET": {
+                  "type": 0,
+                  "data": "H4sIAAAAAAAC/y2QQU7CUBCGpxSwNCKsXLloXLgwujVum1qVBCGpRuOqebQDPG3fkNcpyCG8gBfgHpzMaWA1M99k/v/P+AA9cLQPAE4LWjp3fh3oRFQblrn7oEq1QHB9cFktfBjEP2xVyGz1rGasXBguidMVsWJKs+ZMlAZtGGRUFJgx5kK1qYTCzd/oygOvpFzPNVrwLBraGMy9xhiGUTL9mKTTxzR8D5NRFPtwiiZbKsMlGhavfl2wLhVjOlPmWxQ7LvgWv+o1GqEH0F1Y2vBShq5sV5ZYYmgyB9CX+KbaFmtltGpYBxw4y6m5z9OyrrAuHfDhJNfVqlBbD9oTVSJc7Hd3yTFuEImDCWgehGtldYY9aI/JoidyLbjc7+73u+I6kBrRLa2CV6qLmbwmD44rOBc1acbxUzx5CJPP4Dkev8RvzZP+ASmzPwuRAQAA"
+                },
+                "BOOTS": {
+                  "type": 0,
+                  "data": "H4sIAAAAAAAC/01RQW7bMBAcWY4tC0HSS3tWeywQILkUvcqKUrhwpML2oTkRjETLbCWuQZFt8iL/wy/rKmmanrgczs7uDGNghkDHAIIRRroOLgKcZOSN4/vkWnayUUCM0Mkmxnn+4KxMnbP63jvVh3izIyf25KQjUQ1trBTHGDeq6yNEWXk7TzfiEtNv+eomzzYznHnTUvVT1aJvyTEJGP1HfKmuIpy+lILVMPmarlnkFb58gsdlcff9ddLVv0lgsKNab7WymEpTaWVcNHjEu0Vxk6+KdCmy1eJ2XRZiXpabdYxTZaqdNK5jKpuLe99IK6zvd7xlGOJ8q6TbKSu2sm21aQazTLPqh/+ljHQcFU5CTBpLv93QM+HXvSWnKqfJDAACnNU0cGvR+V75LuB4p7Xu9618jDAuZKfw/nj4lD6vnCzMVlkj2ySzuuvJJHPi3GYYL8mq5/g+HA+fj4f2Y8JnRhe0T9bk23v+jzr5+4S3LMnFMv+SF9fp6i558szt+AO6PJdmBQIAAA=="
+                }
+              },
+              "9": {
+                "HELMET": {
+                  "type": 0,
+                  "data": "H4sIAAAAAAAC/11S3W7aMBQ+IWkJWdut0tTraJeTJlFpmnrrgYFqhLLALnZlGWKCVcdOE4eNh+gb9HpIewwepU+ygwJrheyLc/yd7zt/DgBa4MgAAJwGNGTiPDpw0jGVtuifdnnGUwFuAK7laQBv6W9bcGJtIWeVFaUL75bGstxYbg2b72ioFATgpSIrfTgj33+QiMS3I8quoTmmcY92pj74nbvoK5myNng9xFpwUWll5vciYaUyFpkA3hH7tdd+pXCwrjHdwWSYHvwJGY8HtzF9AdrHwH9yXYh/lOVQMWBkZhK5kKKA5kKUVq6ED155LzVc9WOKEpMBib+xiPQjwoZ3cdeF8ypPC54IpsRKKGzJ9XcjhsuXIDagw4hOAzgTer7k2mZCWxzr+0pZmXEr2MzMZlIz9AQqnLhwmhbml13WTpAXxoq5lUbXD28KUeay4PsXF6vAjelyrVZcS76POucPFWd8sZBa2vVu+XguEqMxY8KyqhRV5kAAzUSWueJrbHXEsYD2dvOlV3cfRjzNeDg0RRIOhMqEDRF8fvpbX3Q+Pz/9aYGHEWK3zwZ82G5uthv1EbGbjvlk8nBiKjXDX5OEewiuUASNIe3TUZfEP8N6QMiHfzaOeIGsAgAA"
+                }
+              }
+            },
+            "equipment": {
+              "8": {
+                "EQUIPMENT_SLOT_4": {
+                  "type": 0,
+                  "data": "H4sIAAAAAAAC/z1Py0rDQBQ9k7SaBrRCwXVwKbgU3LYxYCG10ki3YeJc40CSCfOg+kX5j3yZE3ys7rnncs8jBhZgMgbAAgRSsIJhnirXWb+fPfKW1wTECC2vYyyzT6v52lotK2fJxLiolDKWdGklaRNibk5E/SQXYvmuNK9lV5cnaYRqf9irf9YD6zqaaESTOVbHbJsXT4f9flduDus0y7NXhkuhOm5JlK0z5Frm45wLafqGf0WYPfOWcD0O90eSjfnQSrXJRvM3asguMMuVpshbBLgZh4dxaG4TP1N1p/qkUK6pfFeR/J6w8joeZC/bNPkL4J/xDTnT6KUoAQAA"
+                }
+              }
+            }
+          },
+          "garden_player_data": {
+            "farming_toolkit": {
+              "IS_UNLOCKED": true,
+              "IN_USE": {
+                "WHEAT": {
+                  "0": false
+                },
+                "CACTUS": {
+                  "0": false
+                },
+                "MELON": {
+                  "0": true
+                }
+              },
+              "WHEAT": [
+                {
+                  "type": 0,
+                  "data": "H4sIAAAAAAAC/21R22oCMRAdG22z22IfWij9C22/QNotCoJFBR9DTGbd0FwkF0v/vgkI64Pk5XDmzJyZkxqAwKPnXsU/lo4HzyUGABhQoMZJ1Sr0UO1dslG1SdfwgFZ03EaDNgYCdcf9CUNU9pC7bgk8JR2V4RGZ8O7IWjzlAQAjAveilE78rK1zs0SpRCaczcQwS2Lye8d+O+QxM3cEKo9HjVaFrixFYNQiD6VG8nttuTd5GmudZzIZozAwUXYtjjUMD2hCBeNktRM/KFnQLgZavKD6btaLz9WWTXo47eFbD9/pBQb6tZztls1mQy/F19jpVXbSs0DhRkl42c6b1brZLj5mSzZfNWw3b2bZisCzzulpvtfIXI5RlCvK59QDGEtnc8iSmRQwmQH8AzhYGLTJAQAA"
+                }
+              ],
+              "CACTUS": [
+                {
+                  "type": 0,
+                  "data": "H4sIAAAAAAAC/22Q3UoDMRCFp6ZKdi17oze+RdUnKLWFYlFxK16GNJl0g/mRTVLw7Z2A0F54d/hyJmfmtAAcuI/aGosjNPtYQramuBZmGNQgQ/YYcmLQojFWWYI/AHDJoEseXbbhIHIsaiA4IdcgxyOmiglcMbgp5PEyo1Bj/BYGjxQDMGVwrerTUf55OQ1r1FYRiIEAYzDLZdxHoaTKJdVUYHBn5Ohrqomj0MV7i0mounY1tDA9oE8NdCW4qL5Qi+RiTrx+CM3b6n3z9LoT85O8P8kHfqaBr7eLz+2q7/m5+T86P1Fq88Jq6JaL5e6jF88vm/VKPDK4dXS4k3uHIlIDqu5WL2on0OkYqB8tfElY/AR+AbHqx02UAQAA"
+                }
+              ],
+              "MELON": [
+                {
+                  "type": 0,
+                  "data": "H4sIAAAAAAAC/22Q3UoDMRCFp8aWbNReeeNbVH0CsSsUViut4GXIJpM2mB/Iz4Jvb1aF7UXvDt+cM5wZBkCBuqCMNhih6UPx2ehiGVyjl0fhs0OfEwGGWhtpKvwGgDmBRSpe1QzAok6PIg6YsvGHP3Ali81mEP+EVYtCZWQFwVdAqiWX2Afu0P6SORC40yK6muA6RK6KcwYTl2On0cDg8oAuNbAs3gb5hYonG3Ki4z5o3tvdZr394KtJ3k/ygZ5ooC/d02fX7vf01HyOriZaX3VhFNy8tt32ja83z+2OPxK4tTigFb1FHgaMcqyWxptnsFTBi1x7upKwuBn8ABf1NgBwAQAA"
+                }
+              ]
+            }
+          },
+          "foraging": {
+            "hunting_toolkit": {
+              "IS_UNLOCKED": true,
+              "HUNTING_SCYTHE": [
+                {
+                  "type": 0,
+                  "data": "H4sIAAAAAAAC/w3LsQ6CMBAG4B9R0xRDfCUHBwaYMGFrLu0Rmtg7Atf312//PNDiuamFXY1MQ9QqBsA7uKIpr5kPXE3z1+GSE7rpvYR5mF/TZ/R4sMSNxAqLnS3udEQS/vcbGvRJhYxTKPXkWhr8AGLkdC5tAAAA"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}
