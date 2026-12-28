@@ -245,3 +245,112 @@ fn a_request_keeps_the_players_name_when_only_the_lookup_of_the_uuid_answers() {
         "{card}"
     );
 }
+
+// Steve left while the bridge was away, so the member list still shows him.
+#[test]
+fn an_older_member_list_does_not_end_the_card_of_a_player_who_got_a_name_later() {
+    for listed in [false, true] {
+        let (settings, mut kept) = super::waitlist::open_waitlist();
+        kept.player_names.clear();
+        let (mut core, now) = settled_core_with((settings.with_lookups(false), kept));
+        let at = now + Duration::from_secs(65);
+        if listed {
+            super::members_page::officer_opens(&mut core, at);
+            super::offers::feed(&mut core, super::link_members::guild_list(&["Steve"]), at);
+        }
+        let requested = at + Duration::from_secs(5);
+        unnamed_request(&mut core, CARD, requested);
+        let named = edits(names_steve(&mut core, requested));
+        let page = super::members_page::officer_opens(&mut core, requested);
+        assert_eq!(
+            format!("{page:?}").contains("Steve"),
+            listed,
+            "control: the Members page"
+        );
+        assert_eq!(named, [], "listed: {listed}");
+    }
+}
+
+enum Step {
+    Asks,
+    Line(&'static str),
+    List(&'static [&'static str]),
+}
+
+// Mojang is down during the steps, which are a minute apart, and then names Steve. Gives whether
+// his card then says that he joined.
+fn ends_as_joined(steps: &[Step], by_uuid: bool) -> bool {
+    let (mut core, mut now) = settled_core_with(settings().with_lookups(false));
+    for step in steps {
+        now += Duration::from_secs(65);
+        match step {
+            Step::Asks => unnamed_request(&mut core, CARD, now),
+            Step::Line(text) => {
+                core.handle(line(text), now);
+                core.handle(mojang(500), now);
+            }
+            Step::List(players) => {
+                super::members_page::officer_opens(&mut core, now);
+                super::offers::feed(&mut core, super::link_members::guild_list(players), now);
+            }
+        }
+    }
+    let named = match by_uuid {
+        true => {
+            let fetch = Fetch::NameOfUuid(STEVE);
+            core.handle(fetched(fetch, super::auto_links::MOJANG_STEVE), now)
+        }
+        false => names_steve(&mut core, now),
+    };
+    format!("{:?}", edits(named)).contains("**Steve** joined the guild.")
+}
+
+#[test]
+fn only_a_join_or_a_list_from_after_the_request_ends_the_card_of_a_player_named_later() {
+    use Step::{Asks, Line, List};
+    let joins = || Line(JOINED);
+    let steps = [
+        ("joins", vec![Asks, joins()], true),
+        ("joined before, and left unseen", vec![joins(), Asks], false),
+        (
+            "listed after a join before, and left unseen",
+            vec![joins(), List(&["Steve"]), Asks],
+            false,
+        ),
+        ("joins again", vec![joins(), Asks, joins()], true),
+        (
+            "joins and leaves",
+            vec![Asks, joins(), Line("[VIP] Steve left the guild!")],
+            false,
+        ),
+        (
+            "joins and gets a rank",
+            vec![
+                Asks,
+                joins(),
+                Line("[VIP] Steve was promoted from Member to Officer"),
+            ],
+            true,
+        ),
+        (
+            "joins, and a list shows him",
+            vec![Asks, joins(), List(&["Steve"])],
+            true,
+        ),
+        (
+            "joins, and a list shows that he left",
+            vec![Asks, joins(), List(&["Alex"])],
+            false,
+        ),
+        ("a list shows him", vec![Asks, List(&["Steve"])], true),
+    ];
+    for by_uuid in [false, true] {
+        let ends = (steps.iter()).map(|(label, steps, _)| (*label, ends_as_joined(steps, by_uuid)));
+        let expected = steps.iter().map(|(label, _, ends)| (*label, *ends));
+        assert_eq!(
+            ends.collect::<Vec<_>>(),
+            expected.collect::<Vec<_>>(),
+            "by UUID: {by_uuid}"
+        );
+    }
+}

@@ -21,12 +21,14 @@ impl Joined {
     }
 }
 
-// The players who joined the guild and whose guild rank is not known yet. Only a join adds one,
-// so a list without a rank starts no loop of reads.
 #[derive(Default)]
 pub(super) struct NewMembers {
-    // With the time of the read for the player, which is None once a read went out after the
-    // join. One from before can miss the player.
+    // The joins that the bridge saw since the last full list. A player who left stays in here.
+    joined_at: HashMap<Joined, Instant>,
+    // The players who joined the guild and whose guild rank is not known yet. Only a join adds
+    // one, so a list without a rank starts no loop of reads. Each has the time of the read for
+    // the player, which is None once a read went out after the join. One from before can miss the
+    // player.
     unranked: HashMap<Joined, Option<Instant>>,
 }
 
@@ -34,6 +36,7 @@ impl NewMembers {
     // The key is the name of the game's line in lowercase.
     pub(super) fn joined(&mut self, key: &str, uuid: Option<PlayerUuid>, at: Instant) {
         self.settled(key, uuid);
+        self.joined_at.insert(Joined::new(key, uuid), at);
         (self.unranked).insert(Joined::new(key, uuid), Some(at + RANK_WAIT));
     }
 
@@ -47,6 +50,13 @@ impl NewMembers {
         if let Some(read_at) = self.unranked.remove(&Joined::new(key, None)) {
             self.unranked.insert(Joined::Player(uuid), read_at);
         }
+        if let Some(at) = self.joined_at.remove(&Joined::new(key, None)) {
+            self.joined_at.insert(Joined::Player(uuid), at);
+        }
+    }
+
+    pub(super) fn saw_join_since(&self, uuid: PlayerUuid, since: Instant) -> bool {
+        (self.joined_at.get(&Joined::Player(uuid))).is_some_and(|at| *at >= since)
     }
 
     pub(super) fn read_due(&self, now: Instant) -> bool {
@@ -65,6 +75,7 @@ impl NewMembers {
     }
 
     pub(super) fn listed(&mut self, ranked: impl Fn(&Joined) -> bool) {
+        self.joined_at.clear();
         (self.unranked).retain(|member, at| at.is_some() && !ranked(member));
     }
 }
