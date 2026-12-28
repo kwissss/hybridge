@@ -51,11 +51,6 @@ impl Core {
 
     // The author of a chat line, or the player whom the line is about.
     pub(super) fn player_of_line(&self, line: &ClassifiedLine) -> Option<NamedPlayer> {
-        // A line of the MOTD as Hypixel lists it, such as "| 1. Steve has muted everyone". Staff
-        // choose its words, and they can read as a notification.
-        if line.text.trim_start().starts_with('|') {
-            return None;
-        }
         let name = match line.chat.as_ref()? {
             ChatLine::Message { name, .. }
             | ChatLine::JoinRequest { player: name }

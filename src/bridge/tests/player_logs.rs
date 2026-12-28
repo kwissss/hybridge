@@ -108,14 +108,6 @@ fn a_line_about_a_member_who_stays_logs_no_player() {
     }
 }
 
-// Staff choose the words of the MOTD, which `/g motd list` shows like this.
-#[test]
-fn a_line_whose_first_word_is_no_name_logs_no_player() {
-    let (mut core, now) = ready_core();
-    let actions = core.handle(line("| 1. Steve left the guild!"), now);
-    assert_eq!(logs(actions), []);
-}
-
 #[test]
 fn a_new_link_logs_the_player_and_the_discord_user() {
     let (mut core, now) = core_with_links(Vec::new());

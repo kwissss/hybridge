@@ -68,6 +68,9 @@ fn a_line_about_no_player_names_none() {
         // Staff choose the words of the MOTD, which `/g motd list` shows like this.
         "| 1. Steve left the guild!",
         "| 1. Alex has muted everyone in 2026",
+        // So does Hypixel's answer to a saved line.
+        "Set line #1 to 'Alex has muted banana for fun'!",
+        "Set line #2 to 'Say hi to Bob who joined the guild!'!",
         "",
     ] {
         let (mut core, now) = ready_core_with(knows_steve());
