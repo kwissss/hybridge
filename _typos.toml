@@ -6,5 +6,11 @@ stuf = "stuf"
 pheonix = "pheonix"
 
 [files]
-# A captured answer stays as the server sent it.
-extend-exclude = [".private", "*.svg", "Cargo.lock", "src/bridge/tests/fixtures/"]
+# A captured answer stays as the server sent it, and the library as its author wrote it.
+extend-exclude = [
+  ".private",
+  "*.svg",
+  "Cargo.lock",
+  "src/bridge/tests/fixtures/",
+  "assets/skyhelper-networth/",
+]

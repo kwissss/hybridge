@@ -44,4 +44,7 @@ steps {
   ["adapter-results"] = new Step {
     check = "scripts/adapter-results.py"
   }
+  ["networth-library"] = new Step {
+    check = "scripts/networth-library.py"
+  }
 }

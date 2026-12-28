@@ -1,0 +1,60 @@
+{
+  "success": true,
+  "members": {
+    "11111111111111111111111111111111": {
+      "value": 900000000,
+      "appraisal": true,
+      "special": [
+        {
+          "donated_time": 1700000000000,
+          "items": {
+            "type": 0,
+            "data": "H4sIAAAAAAAC/y2NTwqCQBjF35jVOBFdoIXrTtBWpoEiicD28ZmDDWmGjlAn8h6erC9o9f7wfjwFRBBOARABAleIXGCqm/7pOc92VFNpAYWJp1JhZd6+pcT71uW9t538IZCXvbnq5Gh4Ny9c96roIxGeqLZYjMPtcrexpoeNEKZNayWfBViPw3Ycqk3MmjV9lfNnEf9LLBljk52NPiQpA/gC8/XRLaoAAAA="
+          },
+          "id": "THE_CAKE"
+        },
+        {
+          "donated_time": 1700000000000,
+          "items": {
+            "type": 0,
+            "data": "H4sIAAAAAAAC/xWNXQqCQBhF76iVDlS0A7cyjIqCSGAvPclXDjrgT+gIuYjW4T5cWfp4z+FwOeCBaQ6AWbB0yX4MB9lPndn2MaCWKgWbwzZUcVzDrxlIGDPo12TU6O4JLlJkwbN4xGERJXkMjlOpx09Dswsno1bhti5vSV05+6ZWfqTH2oOT9oNy92OcN70uTX4PZSLSDeEPFyfROpgAAAA="
+          },
+          "id": "CANDY_THE_FISH"
+        }
+      ],
+      "items": {
+        "SKYMART_TURBO_VACUUM": {
+          "donated_time": 1700000000000,
+          "featured_slot": "items:1",
+          "borrowing": true,
+          "items": {
+            "type": 0,
+            "data": "H4sIAAAAAAAC/yWOS47CMBiDHZ6lC9gMS6RepRRWkFaCthKr6i8JKIIQlCbScJO5AffgZKSapWX7s2NgBqZiAGyAgRLsj2GcGf9wQU82pOkqgRhDR9cYi+2vs5Q6Z1XrnewiRNoIdVHSYtxKEq+oh+DnuDvx9FA2ZXVYF02dZlXFGebCPMhJ0WjfSa9Z4E6F6p53Cr1RTlpi9XnTugclx9uLk3VJ6W1rkprO3usZRntjZdTfxTJEP+97lWcF50We/K8EC19ocgN41gAAAA=="
+          }
+        },
+        "GEMSTONE_GAUNTLET": {
+          "donated_time": 1700000000000,
+          "featured_slot": "rarities:9",
+          "items": {
+            "type": 0,
+            "data": "H4sIAAAAAAAC/zWQPWrDQBCFnyzZlpfgkC6QRqQMpA1pjS2UwlEgdopUZi2N5AXtrpB2wT5EzuF7+GQZ5aeaefPz8WYEMEOgBIBghJEqg68A46X1xrGerKSWNSEUCJ2sBa7To+vkwrlO7b2jXiCqSfeIEWtbqkpRh8mBpKMyHmi4ydLXzfYtT3fZ4iPfrtOtwBWZ4iCN02RcH0JQValCcfHELsYhppXtnDfEKgox7zU1Tpl656wvDoNRHimsbmXhWIkQcdupnkfod1/QsaVuAA6FEAHmpTWDp532PXkdQGBaqr5t5ClGlEtNuLucn15+jCcZX+SsoSST/IaG3AzR2nYUM22E+8v5+XJuHhKOS/to22RjfbPnj5XJXwu3DONknWZpvlq8fyb/xzMB3y9ZGs9zAQAA"
+          }
+        },
+        "POOCH_SWORD": {
+          "donated_time": 1700000000000,
+          "items": {
+            "type": 0,
+            "data": "H4sIAAAAAAAC/z1RO2/bMBA+WX5IctEWBToEXYSOBboWXQPbaIcgDuIh6CTQ1NkiTOoIPlL7F/l/+Jf1aLmZyI+8+x53FUAJmaoAIBvBSLXZlwwmC4p9YDxdCiP2CFBBHsS+gg+rY3DiPgSntjGgz+FjR6GxFESgRqY2ZqoKKAy1aqfQQeWjt0oqir5IAjB/Wq8Xv5vNy/p5WcE77GUn+mCwD0xXKGOFVv2eafIcPm1Fjw3tGuFC58hS6/ljmsNYR3kYroV0Kigp9ACn/mQ76hmMc5hpojCwMZp4owIOZaWX4hX7PTsEmOTJR4uu8Vqc/j/Nd8phI7xFmVKNcqjwaNEptowDY/kqjFVOeTO0zPCIMl41EudecbLmoLS+ciazrEmGZ3GrYAkfGs/zPNwo56GLyYom1w5Fpe+Esz36W/apjNs3xYKnxxaugVOtxtDxAMMpYcjgfUu9CNg2JnqMJuNVzlrlLecsYPwoDMLd5fxj87ak+olIdvXmL+uXMH4gh0VKD18v55+Xs/5W87mg72TrDUW95Z239e0LPjMVXx5Wv1aPy/vnP/V1y9wO/wC7gHJCaQIAAA=="
+          }
+        },
+        "BAT_WAND": {
+          "donated_time": 1700000000000,
+          "items": {
+            "type": 0,
+            "data": "H4sIAAAAAAAC/01Sy47aMBS9EGBC5rlo91EXXVSqWqlSNVsKaUGigBJGqCvLJHeChR1HtjOPXxl1j9TP4FPmS3pD6HQkL3xf5+HrAKAPLREAQKsNbZHB+xZ0h7oqHMW9EVc8R2gH4DmeB3AZPTjDB84Zsa4cWg8uDTfCPbKqzA3P0NZAHlxttGOldtxpltZglA4C6OSobB8uqkLqdIsZs1I769czECSDxWI8iSP22X8dQOf7ZBaBD77SmbgVaKC3QaNF6sH5kZVJvENJMF0f3pT6Hg3jayFrXTY1Wkp4+wK4mK+imCXDeD6d+gfHV8lyEMfRiH0bLNlqMBsFcIZFuuGFU1g4MukLVXIpipwoPA86skq3dO1RJSX3IuWyCU+k1q7p63jQtUo4bCo9+1hudNEAEHxGGq3kj2SHZHvQtym/wyI/xDQb4EOJRpAObBKnt8Ig47bEtH7NNo3ccVUKI6xqIM5yQZLZVkj5D/WMhqxjlva1PeL4xKKVrmzTceo2VS1GapM1mfNKOqG4Q3YvLDa5XlqtX3h8ehoiPpgJSIZEt+H1Yx+dLOJ5Eg1vllEd02YvMl0QXMZUZbFStGo4yYQtyb0PnRlXCJ/2u+z56SkcHxYbJrUtFyYpls5guN99ff795/XpQ2eqDdY/pw3v9rvr/U5+oL7rof6oyzDRlVzTt8vCYwm+EAFd9rst3+9M2EQ/fy3Hk2E4upn9iOazMFnN41H4v5HA4S9OXTI6IAMAAA=="
+          }
+        }
+      }
+    }
+  }
+}

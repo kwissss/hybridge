@@ -1,0 +1,1752 @@
+{
+  "success": true,
+  "lastUpdated": 1700000000000,
+  "items": [
+    {
+      "material": "IRON_SWORD",
+      "item_model": "hypixel_skyblock:item/jacob/cactus_knife_3",
+      "name": "Cactus Knife Mk. III",
+      "category": "FARMING_TOOL",
+      "tier": "EPIC",
+      "can_auction": false,
+      "requirements": [
+        {
+          "type": "SKILL",
+          "skill": "FARMING",
+          "level": 20
+        },
+        {
+          "type": "GARDEN_LEVEL",
+          "level": 7
+        }
+      ],
+      "gemstone_slots": [
+        {
+          "slot_type": "PERIDOT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_PERIDOT_GEM",
+              "amount": 20
+            },
+            {
+              "type": "COINS",
+              "coins": 50000
+            }
+          ],
+          "requirements": [
+            {
+              "type": "ITEM_DATA",
+              "data_key": "levelable_lvl",
+              "value": "5",
+              "operator": "GREATER_THAN_OR_EQUALS"
+            }
+          ]
+        },
+        {
+          "slot_type": "PERIDOT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_PERIDOT_GEM",
+              "amount": 40
+            },
+            {
+              "type": "COINS",
+              "coins": 100000
+            }
+          ],
+          "requirements": [
+            {
+              "type": "ITEM_DATA",
+              "data_key": "levelable_lvl",
+              "value": "15",
+              "operator": "GREATER_THAN_OR_EQUALS"
+            }
+          ]
+        },
+        {
+          "slot_type": "PERIDOT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_PERIDOT_GEM",
+              "amount": 1
+            },
+            {
+              "type": "COINS",
+              "coins": 250000
+            }
+          ],
+          "requirements": [
+            {
+              "type": "ITEM_DATA",
+              "data_key": "levelable_lvl",
+              "value": "25",
+              "operator": "GREATER_THAN_OR_EQUALS"
+            }
+          ]
+        },
+        {
+          "slot_type": "PERIDOT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_PERIDOT_GEM",
+              "amount": 2
+            },
+            {
+              "type": "COINS",
+              "coins": 1000000
+            }
+          ],
+          "requirements": [
+            {
+              "type": "ITEM_DATA",
+              "data_key": "levelable_lvl",
+              "value": "50",
+              "operator": "GREATER_THAN_OR_EQUALS"
+            }
+          ]
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 8,
+        "category": "FARMING",
+        "parent": {},
+        "mapped_item_ids": [],
+        "game_stage": "EXPERT"
+      },
+      "id": "CACTUS_KNIFE_3"
+    },
+    {
+      "material": "IRON_HOE",
+      "item_model": "hypixel_skyblock:item/jacob/hoes/theoretical_hoe_wheat_3",
+      "name": "Euclid's Wheat Sickle Mk. III",
+      "category": "FARMING_TOOL",
+      "tier": "EPIC",
+      "can_auction": false,
+      "requirements": [
+        {
+          "type": "SKILL",
+          "skill": "FARMING",
+          "level": 20
+        },
+        {
+          "type": "GARDEN_LEVEL",
+          "level": 1
+        }
+      ],
+      "gemstone_slots": [
+        {
+          "slot_type": "PERIDOT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_PERIDOT_GEM",
+              "amount": 20
+            },
+            {
+              "type": "COINS",
+              "coins": 50000
+            }
+          ],
+          "requirements": [
+            {
+              "type": "ITEM_DATA",
+              "data_key": "levelable_lvl",
+              "value": "5",
+              "operator": "GREATER_THAN_OR_EQUALS"
+            }
+          ]
+        },
+        {
+          "slot_type": "PERIDOT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_PERIDOT_GEM",
+              "amount": 40
+            },
+            {
+              "type": "COINS",
+              "coins": 100000
+            }
+          ],
+          "requirements": [
+            {
+              "type": "ITEM_DATA",
+              "data_key": "levelable_lvl",
+              "value": "15",
+              "operator": "GREATER_THAN_OR_EQUALS"
+            }
+          ]
+        },
+        {
+          "slot_type": "PERIDOT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_PERIDOT_GEM",
+              "amount": 1
+            },
+            {
+              "type": "COINS",
+              "coins": 250000
+            }
+          ],
+          "requirements": [
+            {
+              "type": "ITEM_DATA",
+              "data_key": "levelable_lvl",
+              "value": "25",
+              "operator": "GREATER_THAN_OR_EQUALS"
+            }
+          ]
+        },
+        {
+          "slot_type": "PERIDOT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_PERIDOT_GEM",
+              "amount": 2
+            },
+            {
+              "type": "COINS",
+              "coins": 1000000
+            }
+          ],
+          "requirements": [
+            {
+              "type": "ITEM_DATA",
+              "data_key": "levelable_lvl",
+              "value": "50",
+              "operator": "GREATER_THAN_OR_EQUALS"
+            }
+          ]
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 8,
+        "category": "FARMING",
+        "parent": {},
+        "mapped_item_ids": [],
+        "game_stage": "EXPERT"
+      },
+      "id": "THEORETICAL_HOE_WHEAT_3"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "Events Sack",
+      "category": "SACK",
+      "tier": "EPIC",
+      "unstackable": true,
+      "id": "LARGE_EVENTS_SACK"
+    },
+    {
+      "material": "FISHING_ROD",
+      "item_model": "hypixel_skyblock:item/fishing/rod/rod_of_the_sea",
+      "name": "Rod of the Sea",
+      "category": "FISHING_ROD",
+      "tier": "LEGENDARY",
+      "stats": {
+        "damage": 150,
+        "strength": 150,
+        "fishing_speed": 80,
+        "sea_creature_chance": 15,
+        "treasure_chance": 2
+      },
+      "npc_sell_price": 111000,
+      "requirements": [
+        {
+          "type": "SKILL",
+          "skill": "FISHING",
+          "level": 24
+        }
+      ],
+      "gemstone_slots": [
+        {
+          "slot_type": "AQUAMARINE",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_AQUAMARINE_GEM",
+              "amount": 1
+            },
+            {
+              "type": "COINS",
+              "coins": 50000
+            }
+          ]
+        },
+        {
+          "slot_type": "AQUAMARINE",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_AQUAMARINE_GEM",
+              "amount": 4
+            },
+            {
+              "type": "COINS",
+              "coins": 100000
+            }
+          ]
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 8,
+        "category": "FISHING",
+        "parent": {},
+        "mapped_item_ids": [],
+        "game_stage": "EXPERT"
+      },
+      "id": "ROD_OF_THE_SEA"
+    },
+    {
+      "material": "PAPER",
+      "item_model": "hypixel_skyblock:item/collections/gemstone/ruby/rough_ruby_gem",
+      "name": "Rough Ruby Gemstone",
+      "npc_sell_price": 3,
+      "id": "ROUGH_RUBY_GEM"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "Crown of Avarice",
+      "glowing": true,
+      "category": "HELMET",
+      "tier": "LEGENDARY",
+      "stats": {
+        "DEFENSE": 100,
+        "HEALTH": 200
+      },
+      "npc_sell_price": 1000000,
+      "museum_data": {
+        "donation_xp": 10,
+        "category": "COMBAT",
+        "parent": {},
+        "mapped_item_ids": [],
+        "game_stage": "PROFESSIONAL"
+      },
+      "id": "CROWN_OF_AVARICE"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "Hegemony Artifact",
+      "obtainment": "Purchased at the %%dark_purple%%Dark Auction%%gray%%.",
+      "category": "ACCESSORY",
+      "tier": "LEGENDARY",
+      "unstackable": true,
+      "id": "HEGEMONY_ARTIFACT"
+    },
+    {
+      "material": "CHAINMAIL_BOOTS",
+      "name": "Spring Boots",
+      "category": "BOOTS",
+      "tier": "RARE",
+      "enchantments": {
+        "feather_falling": 20
+      },
+      "unstackable": true,
+      "museum": true,
+      "id": "SPRING_BOOTS"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "New Year Cake Bag",
+      "obtainment": "Purchased from the {npc:baker} during the {event:new_year_celebration}.",
+      "category": "ACCESSORY",
+      "tier": "UNCOMMON",
+      "id": "NEW_YEAR_CAKE_BAG"
+    },
+    {
+      "material": "COAL",
+      "name": "Enchanted Coal",
+      "glowing": true,
+      "tier": "UNCOMMON",
+      "npc_sell_price": 160,
+      "category_display": "ORE",
+      "experience": {
+        "fishing": {
+          "FISH_ITEM": 100
+        },
+        "mining": {
+          "MINION_STORAGE": 48
+        }
+      },
+      "id": "ENCHANTED_COAL"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "Magma Lord Helmet",
+      "category": "HELMET",
+      "tier": "LEGENDARY",
+      "stats": {
+        "health": 225,
+        "defense": 175,
+        "sea_creature_chance": 4.5,
+        "strength": 10,
+        "critical_damage": 35
+      },
+      "requirements": [
+        {
+          "type": "SKILL",
+          "skill": "FISHING",
+          "level": 45
+        }
+      ],
+      "npc_sell_price": 250000,
+      "salvageable_from_recipe": true,
+      "upgrade_costs": [
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 1
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 80
+          }
+        ],
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 2
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 160
+          }
+        ],
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 3
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 240
+          }
+        ],
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 4
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 320
+          }
+        ],
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 5
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 400
+          }
+        ],
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 7
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 600
+          }
+        ],
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 10
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 800
+          }
+        ],
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 12
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 3
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 1000
+          }
+        ],
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 15
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 4
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 1200
+          }
+        ],
+        [
+          {
+            "type": "ITEM",
+            "item_id": "MAGMA_LORD_FRAGMENT",
+            "amount": 20
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 5
+          },
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 1600
+          }
+        ]
+      ],
+      "gemstone_slots": [
+        {
+          "slot_type": "COMBAT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_JASPER_GEM",
+              "amount": 1
+            },
+            {
+              "type": "COINS",
+              "coins": 50000
+            }
+          ]
+        },
+        {
+          "slot_type": "COMBAT",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_JASPER_GEM",
+              "amount": 4
+            },
+            {
+              "type": "COINS",
+              "coins": 100000
+            }
+          ]
+        },
+        {
+          "slot_type": "AQUAMARINE",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_AQUAMARINE_GEM",
+              "amount": 1
+            },
+            {
+              "type": "COINS",
+              "coins": 50000
+            }
+          ]
+        },
+        {
+          "slot_type": "AQUAMARINE",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "FINE_AQUAMARINE_GEM",
+              "amount": 1
+            },
+            {
+              "type": "COINS",
+              "coins": 50000
+            }
+          ]
+        }
+      ],
+      "museum_data": {
+        "category": "FISHING",
+        "parent": {},
+        "armor_set_donation_xp": {
+          "MAGMA_LORD": 20
+        },
+        "game_stage": "MASTER"
+      },
+      "id": "MAGMA_LORD_HELMET"
+    },
+    {
+      "material": "PAPER",
+      "item_model": "hypixel_skyblock:item/uncategorized/jade_belt",
+      "name": "Jade Belt",
+      "category": "BELT",
+      "tier": "EPIC",
+      "stats": {
+        "mining_speed": 30,
+        "mining_fortune": 10
+      },
+      "requirements": [
+        {
+          "type": "HEART_OF_THE_MOUNTAIN",
+          "tier": 5
+        }
+      ],
+      "museum_data": {
+        "category": "MINING",
+        "armor_set_donation_xp": {
+          "GEMSTONE": 5
+        },
+        "parent": {},
+        "game_stage": "SKILLED"
+      },
+      "id": "JADE_BELT"
+    },
+    {
+      "material": "DIAMOND_PICKAXE",
+      "item_model": "hypixel_skyblock:item/uncategorized/divans_drill",
+      "name": "Divan's Drill",
+      "glowing": true,
+      "category": "DRILL",
+      "tier": "MYTHIC",
+      "stats": {
+        "BREAKING_POWER": 10,
+        "DAMAGE": 75,
+        "MINING_FORTUNE": 150,
+        "MINING_SPEED": 1800
+      },
+      "requirements": [
+        {
+          "type": "HEART_OF_THE_MOUNTAIN",
+          "tier": 7
+        }
+      ],
+      "museum": true,
+      "gemstone_slots": [
+        {
+          "slot_type": "AMBER"
+        },
+        {
+          "slot_type": "AMBER"
+        },
+        {
+          "slot_type": "JADE",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 50000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FINE_JADE_GEM",
+              "amount": 20
+            }
+          ]
+        },
+        {
+          "slot_type": "JADE",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 100000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FINE_JADE_GEM",
+              "amount": 40
+            }
+          ]
+        },
+        {
+          "slot_type": "MINING",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 250000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_JADE_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_AMBER_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_TOPAZ_GEM",
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 25,
+        "category": "MINING",
+        "game_stage": "MASTER"
+      },
+      "id": "DIVAN_DRILL"
+    },
+    {
+      "material": "COBBLESTONE",
+      "name": "Cobblestone",
+      "npc_sell_price": 1,
+      "category_display": "BLOCK",
+      "experience": {
+        "mining": {
+          "BREAK_BLOCK": 1,
+          "MINION_STORAGE": 0.1
+        }
+      },
+      "id": "COBBLESTONE"
+    },
+    {
+      "material": "ENCHANTED_BOOK",
+      "name": "Enchanted Book",
+      "has_uuid": true,
+      "can_auction": false,
+      "id": "ENCHANTED_BOOK"
+    },
+    {
+      "material": "CAKE",
+      "name": "The Cake",
+      "glowing": true,
+      "tier": "SPECIAL",
+      "museum": true,
+      "soulbound": "SOLO",
+      "can_place": false,
+      "id": "THE_CAKE"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "Candy the Fish",
+      "glowing": true,
+      "tier": "SPECIAL",
+      "museum": true,
+      "id": "CANDY_THE_FISH"
+    },
+    {
+      "material": "IRON_SWORD",
+      "item_model": "hypixel_skyblock:item/uncategorized/hyperion",
+      "name": "Hyperion",
+      "category": "SWORD",
+      "tier": "LEGENDARY",
+      "stats": {
+        "DAMAGE": 260,
+        "STRENGTH": 150,
+        "FEROCITY": 30,
+        "INTELLIGENCE": 350
+      },
+      "upgrade_costs": [
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 150
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 300
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 500
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 900
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 1500
+          }
+        ]
+      ],
+      "requirements": [
+        {
+          "type": "DUNGEON_TIER",
+          "dungeon_type": "CATACOMBS",
+          "tier": 7
+        }
+      ],
+      "dungeon_item": true,
+      "gemstone_slots": [
+        {
+          "slot_type": "SAPPHIRE",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 250000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_SAPPHIRE_GEM",
+              "amount": 4
+            }
+          ]
+        },
+        {
+          "slot_type": "COMBAT",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 250000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_JASPER_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_SAPPHIRE_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_RUBY_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_AMETHYST_GEM",
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 5,
+        "category": "DUNGEONEERING",
+        "parent": {},
+        "mapped_item_ids": [],
+        "game_stage": "MASTER"
+      },
+      "id": "HYPERION"
+    },
+    {
+      "material": "WHEAT",
+      "name": "Wheat",
+      "npc_sell_price": 2.5,
+      "experience": {
+        "farming": {
+          "BREAK_BLOCK": 4,
+          "MINION_STORAGE": 0.2
+        }
+      },
+      "id": "WHEAT"
+    },
+    {
+      "material": "DIAMOND",
+      "name": "Enchanted Diamond",
+      "glowing": true,
+      "tier": "UNCOMMON",
+      "npc_sell_price": 1280,
+      "category_display": "ORE",
+      "experience": {
+        "mining": {
+          "MINION_STORAGE": 64
+        }
+      },
+      "id": "ENCHANTED_DIAMOND"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "Gemstone Gauntlet",
+      "category": "GAUNTLET",
+      "tier": "LEGENDARY",
+      "stats": {
+        "BREAKING_POWER": 8,
+        "DAMAGE": 300,
+        "MINING_SPEED": 800,
+        "STRENGTH": 50
+      },
+      "requirements": [
+        {
+          "type": "HEART_OF_THE_MOUNTAIN",
+          "tier": 6
+        }
+      ],
+      "gemstone_slots": [
+        {
+          "slot_type": "JADE"
+        },
+        {
+          "slot_type": "AMBER"
+        },
+        {
+          "slot_type": "TOPAZ"
+        },
+        {
+          "slot_type": "SAPPHIRE"
+        },
+        {
+          "slot_type": "AMETHYST"
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 8,
+        "category": "MINING",
+        "parent": {},
+        "mapped_item_ids": [],
+        "game_stage": "EXPERT"
+      },
+      "id": "GEMSTONE_GAUNTLET"
+    },
+    {
+      "material": "GOLD_PICKAXE",
+      "item_model": "hypixel_skyblock:item/uncategorized/stonk",
+      "enchantments": {
+        "efficiency": 6
+      },
+      "name": "Stonk",
+      "category": "PICKAXE",
+      "tier": "EPIC",
+      "stats": {
+        "BREAKING_POWER": 1,
+        "MINING_SPEED": 380
+      },
+      "npc_sell_price": 9999,
+      "museum_data": {
+        "donation_xp": 3,
+        "category": "MINING",
+        "parent": {},
+        "mapped_item_ids": [],
+        "game_stage": "INTERMEDIATE"
+      },
+      "id": "STONK_PICKAXE"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "Helmet of Divan",
+      "category": "HELMET",
+      "tier": "LEGENDARY",
+      "stats": {
+        "DEFENSE": 130,
+        "HEALTH": 100,
+        "MINING_FORTUNE": 30,
+        "MINING_SPEED": 80,
+        "HEAT_RESISTANCE": 10
+      },
+      "requirements": [
+        {
+          "type": "HEART_OF_THE_MOUNTAIN",
+          "tier": 6
+        }
+      ],
+      "gemstone_slots": [
+        {
+          "slot_type": "AMBER",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "GEMSTONE_CHAMBER",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "slot_type": "JADE",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "GEMSTONE_CHAMBER",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "slot_type": "AMBER",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "GEMSTONE_CHAMBER",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "slot_type": "JADE",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "GEMSTONE_CHAMBER",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "slot_type": "TOPAZ",
+          "costs": [
+            {
+              "type": "ITEM",
+              "item_id": "GEMSTONE_CHAMBER",
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "museum_data": {
+        "category": "MINING",
+        "parent": {},
+        "armor_set_donation_xp": {
+          "DIVAN": 20
+        },
+        "game_stage": "PROFESSIONAL"
+      },
+      "id": "DIVAN_HELMET"
+    },
+    {
+      "material": "GLOWSTONE_DUST",
+      "name": "Glowstone Dust",
+      "npc_sell_price": 2,
+      "category_display": "BLOCK",
+      "experience": {
+        "alchemy": {
+          "INGREDIENT_BREW": 5
+        },
+        "fishing": {
+          "FISH_ITEM": 25
+        },
+        "mining": {
+          "MINION_STORAGE": 0.2
+        }
+      },
+      "id": "GLOWSTONE_DUST"
+    },
+    {
+      "material": "DIAMOND_SPADE",
+      "item_model": "hypixel_skyblock:item/slayer/enderman/aspect_of_the_void",
+      "name": "Aspect of the Void",
+      "category": "SWORD",
+      "tier": "EPIC",
+      "stats": {
+        "DAMAGE": 120,
+        "STRENGTH": 100
+      },
+      "npc_sell_price": 56000,
+      "gemstone_slots": [
+        {
+          "slot_type": "SAPPHIRE"
+        }
+      ],
+      "can_have_power_scroll": true,
+      "museum_data": {
+        "donation_xp": 6,
+        "category": "COMBAT",
+        "parent": {},
+        "mapped_item_ids": [],
+        "game_stage": "EXPERT"
+      },
+      "id": "ASPECT_OF_THE_VOID"
+    },
+    {
+      "material": "BOW",
+      "item_model": "hypixel_skyblock:item/slayer/enderman/weapons/terminator",
+      "name": "Terminator",
+      "glowing": true,
+      "category": "BOW",
+      "tier": "LEGENDARY",
+      "stats": {
+        "DAMAGE": 310,
+        "STRENGTH": 50,
+        "ATTACK_SPEED": 40,
+        "CRITICAL_DAMAGE": 250
+      },
+      "dungeon_item_conversion_cost": {
+        "essence_type": "DRAGON",
+        "amount": 300
+      },
+      "upgrade_costs": [
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "DRAGON",
+            "amount": 100
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "DRAGON",
+            "amount": 200
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "DRAGON",
+            "amount": 300
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "DRAGON",
+            "amount": 500
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "DRAGON",
+            "amount": 750
+          }
+        ]
+      ],
+      "requirements": [
+        {
+          "type": "SLAYER",
+          "slayer_boss_type": "enderman",
+          "level": 7
+        }
+      ],
+      "catacombs_requirements": [
+        {
+          "type": "DUNGEON_SKILL",
+          "dungeon_type": "CATACOMBS",
+          "level": 27
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 18,
+        "category": "COMBAT",
+        "parent": {},
+        "mapped_item_ids": ["STARRED_TERMINATOR"],
+        "game_stage": "MASTER"
+      },
+      "id": "TERMINATOR"
+    },
+    {
+      "material": "BLAZE_ROD",
+      "item_model": "hypixel_skyblock:item/slayer/enderman/weapons/katanas/atomsplit_katana",
+      "name": "Atomsplit Katana",
+      "glowing": true,
+      "category": "SWORD",
+      "slayer_weapon": true,
+      "sword_type": "KATANA",
+      "tier": "LEGENDARY",
+      "stats": {
+        "DAMAGE": 305,
+        "STRENGTH": 100,
+        "CRITICAL_DAMAGE": 50,
+        "INTELLIGENCE": 300
+      },
+      "requirements": [
+        {
+          "type": "SLAYER",
+          "slayer_boss_type": "enderman",
+          "level": 6
+        }
+      ],
+      "gemstone_slots": [
+        {
+          "slot_type": "JASPER",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 50000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FINE_JASPER_GEM",
+              "amount": 20
+            }
+          ]
+        },
+        {
+          "slot_type": "SAPPHIRE",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 100000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FINE_SAPPHIRE_GEM",
+              "amount": 40
+            }
+          ]
+        },
+        {
+          "slot_type": "SAPPHIRE",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 250000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_SAPPHIRE_GEM",
+              "amount": 2
+            }
+          ]
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 10,
+        "category": "COMBAT",
+        "parent": {},
+        "mapped_item_ids": ["STARRED_ATOMSPLIT_KATANA"],
+        "game_stage": "PROFESSIONAL"
+      },
+      "id": "ATOMSPLIT_KATANA"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "Overflux Power Orb",
+      "tier": "EPIC",
+      "category": "DEPLOYABLE",
+      "unstackable": true,
+      "requirements": [
+        {
+          "type": "SLAYER",
+          "slayer_boss_type": "wolf",
+          "level": 6
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 10,
+        "category": "COMBAT",
+        "parent": {
+          "OVERFLUX_POWER_ORB": "PLASMAFLUX_POWER_ORB"
+        },
+        "mapped_item_ids": [],
+        "game_stage": "EXPERT"
+      },
+      "id": "OVERFLUX_POWER_ORB"
+    },
+    {
+      "material": "GOLD_SWORD",
+      "name": "Pooch Sword",
+      "item_model": "hypixel_skyblock:item/slayer/wolf/weapons/pooch_sword",
+      "category": "SWORD",
+      "slayer_weapon": true,
+      "tier": "LEGENDARY",
+      "stats": {
+        "WALK_SPEED": 10,
+        "DAMAGE": 180,
+        "STRENGTH": 80,
+        "ATTACK_SPEED": 5,
+        "WEAPON_ABILITY_DAMAGE": 300000
+      },
+      "ability_damage_scaling": 0,
+      "requirements": [
+        {
+          "type": "SLAYER",
+          "slayer_boss_type": "wolf",
+          "level": 6
+        }
+      ],
+      "gemstone_slots": [
+        {
+          "slot_type": "JASPER",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 50000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FINE_JASPER_GEM",
+              "amount": 20
+            }
+          ]
+        }
+      ],
+      "museum_data": {
+        "donation_xp": 5,
+        "category": "COMBAT",
+        "parent": {},
+        "mapped_item_ids": ["STARRED_POOCH_SWORD"],
+        "game_stage": "SKILLED"
+      },
+      "id": "POOCH_SWORD"
+    },
+    {
+      "material": "SKULL_ITEM",
+      "durability": 3,
+      "name": "Relic of Power",
+      "obtainment": "Upgrade found in {zone:forge} at %%dark_purple%%Heart of the Mountain Tier 10%%gray%%.",
+      "category": "ACCESSORY",
+      "tier": "EPIC",
+      "gemstone_slots": [
+        {
+          "slot_type": "JADE"
+        },
+        {
+          "slot_type": "AMBER"
+        },
+        {
+          "slot_type": "TOPAZ"
+        },
+        {
+          "slot_type": "SAPPHIRE"
+        },
+        {
+          "slot_type": "AMETHYST"
+        },
+        {
+          "slot_type": "JASPER"
+        },
+        {
+          "slot_type": "RUBY"
+        },
+        {
+          "slot_type": "OPAL"
+        },
+        {
+          "slot_type": "ONYX"
+        },
+        {
+          "slot_type": "PERIDOT"
+        },
+        {
+          "slot_type": "CITRINE"
+        },
+        {
+          "slot_type": "AQUAMARINE"
+        }
+      ],
+      "requirements": [
+        {
+          "type": "HEART_OF_THE_MOUNTAIN",
+          "tier": 10
+        }
+      ],
+      "unstackable": true,
+      "can_auction": false,
+      "can_trade": false,
+      "id": "POWER_RELIC"
+    },
+    {
+      "material": "PAPER",
+      "item_model": "hypixel_skyblock:item/island_relevant/foraging_3/equipment/veilshroom_bracelet",
+      "name": "Veilshroom Bracelet",
+      "category": "BRACELET",
+      "tier": "EPIC",
+      "stats": {
+        "foraging_fortune": 25,
+        "sweep": 5
+      },
+      "can_have_booster": true,
+      "requirements": [
+        {
+          "type": "SKILL",
+          "skill": "FORAGING",
+          "level": 30
+        }
+      ],
+      "museum_data": {
+        "category": "FORAGING",
+        "donation_xp": 8,
+        "parent": {},
+        "game_stage": "EXPERT"
+      },
+      "id": "VEILSHROOM_BRACELET"
+    },
+    {
+      "name": "Prime Huntaxe - Nex Titanum",
+      "item_model": "hypixel_skyblock:item/island_relevant/foraging_2/hunting_weapons/prime_huntaxe",
+      "material": "GOLD_AXE",
+      "description": "%%dark_gray%%%%italic%%Titanum ruina, mundi mutatio.",
+      "tier": "LEGENDARY",
+      "category": "AXE",
+      "stats": {
+        "damage": 25
+      },
+      "museum_data": {
+        "category": "HUNTING",
+        "donation_xp": 15,
+        "parent": {},
+        "mapped_item_ids": [],
+        "game_stage": "PROFESSIONAL"
+      },
+      "id": "NEX_TITANUM"
+    },
+    {
+      "material": "PAPER",
+      "item_model": "hypixel_skyblock:item/island_relevant/dungeons/spirit_sceptre_fragged",
+      "name": "Spirit Sceptre",
+      "category": "SWORD",
+      "tier": "LEGENDARY",
+      "stats": {
+        "DAMAGE": 190,
+        "WEAPON_ABILITY_DAMAGE": 2250,
+        "INTELLIGENCE": 330
+      },
+      "ability_damage_scaling": 0.2,
+      "upgrade_costs": [
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 20
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 50
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 100
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 200
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "WITHER",
+            "amount": 300
+          }
+        ]
+      ],
+      "gear_score": 40,
+      "requirements": [
+        {
+          "type": "DUNGEON_TIER",
+          "dungeon_type": "CATACOMBS",
+          "tier": 4
+        }
+      ],
+      "dungeon_item": true,
+      "gemstone_slots": [
+        {
+          "slot_type": "SAPPHIRE",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 50000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FINE_SAPPHIRE_GEM",
+              "amount": 20
+            }
+          ]
+        }
+      ],
+      "id": "STARRED_BAT_WAND"
+    },
+    {
+      "material": "LEATHER_BOOTS",
+      "color": "230,83,0",
+      "name": "Infernal Crimson Boots",
+      "category": "BOOTS",
+      "tier": "LEGENDARY",
+      "stats": {
+        "DEFENSE": 101,
+        "HEALTH": 328,
+        "STRENGTH": 76,
+        "CRITICAL_DAMAGE": 50,
+        "INTELLIGENCE": 13
+      },
+      "requirements": [
+        {
+          "type": "SKILL",
+          "skill": "COMBAT",
+          "level": 42
+        },
+        {
+          "type": "KUUDRA_COMPLETION",
+          "kuudra_tier": "INFERNAL"
+        }
+      ],
+      "gemstone_slots": [
+        {
+          "slot_type": "COMBAT",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 250000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_JASPER_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_SAPPHIRE_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_RUBY_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_AMETHYST_GEM",
+              "amount": 1
+            }
+          ]
+        },
+        {
+          "slot_type": "COMBAT",
+          "costs": [
+            {
+              "type": "COINS",
+              "coins": 250000
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_JASPER_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_SAPPHIRE_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_RUBY_GEM",
+              "amount": 1
+            },
+            {
+              "type": "ITEM",
+              "item_id": "FLAWLESS_AMETHYST_GEM",
+              "amount": 1
+            }
+          ]
+        }
+      ],
+      "upgrade_costs": [
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 30000
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 35000
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 41000
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 48000
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 56000
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 65500
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 76000
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 89000
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 3
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 105000
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 4
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 120000
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 5
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 140000
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 6
+          },
+          {
+            "type": "ITEM",
+            "item_id": "KUUDRA_TEETH",
+            "amount": 20
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 165000
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 7
+          },
+          {
+            "type": "ITEM",
+            "item_id": "KUUDRA_TEETH",
+            "amount": 40
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 192000
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 8
+          },
+          {
+            "type": "ITEM",
+            "item_id": "KUUDRA_TEETH",
+            "amount": 60
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 225000
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 9
+          },
+          {
+            "type": "ITEM",
+            "item_id": "KUUDRA_TEETH",
+            "amount": 80
+          }
+        ],
+        [
+          {
+            "type": "ESSENCE",
+            "essence_type": "CRIMSON",
+            "amount": 265000
+          },
+          {
+            "type": "ITEM",
+            "item_id": "HEAVY_PEARL",
+            "amount": 10
+          },
+          {
+            "type": "ITEM",
+            "item_id": "KUUDRA_TEETH",
+            "amount": 100
+          }
+        ]
+      ],
+      "id": "INFERNAL_CRIMSON_BOOTS"
+    }
+  ]
+}
