@@ -249,7 +249,12 @@ impl SendQueue {
             sent,
             given_up: now,
         });
-        self.lose_line(line, LostReason::NoAnswer, error, now)
+        // A lost message and a reaction line have log lines of their own.
+        let own = line.origin.is_none() && line.reaction.is_none();
+        let unanswered = own.then_some(Action::LineUnanswered { kind: line.kind });
+        let mut actions: Vec<Action> = unanswered.into_iter().collect();
+        actions.extend(self.lose_line(line, LostReason::NoAnswer, error, now));
+        actions
     }
 
     // Hypixel answers no line of a lost connection.

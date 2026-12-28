@@ -15,7 +15,7 @@ use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
 use crate::discord::post::Poster;
 use crate::discord::role_sync::{QueuedJob, RoleJob};
-use crate::instruments::{Instruments, Queue, chat_name};
+use crate::instruments::{Instruments, Queue};
 use crate::minecraft::ToMinecraft;
 use crate::networth::Networth;
 use crate::store::StoreJob;
@@ -23,6 +23,7 @@ use crate::telemetry::{self, LOGIN_CODE, Linked, Traced, start_action_span};
 
 mod apply;
 mod edits;
+mod game_lines;
 mod player_log;
 mod posts;
 mod queue;
@@ -395,22 +396,9 @@ impl Effects {
             }
             Action::SetAccountState(state) => self.instruments.account_state(state),
             Action::RelayedToGame(chat) => self.instruments.relayed(Side::Minecraft, chat, 1),
-            Action::MessageLost(lost) => {
-                info!(
-                    reason = lost.reason.name(),
-                    chat = chat_name(lost.chat),
-                    message_id = %lost.message.message,
-                    "gave up on a Discord message for the game"
-                );
-                self.instruments.lost(lost.chat, lost.reason);
-            }
-            Action::AnsweredLate { message, after } => {
-                info!(
-                    message_id = %message.message,
-                    after_ms = after.as_millis() as u64,
-                    "the game showed a Discord message late"
-                );
-            }
+            Action::MessageLost(lost) => game_lines::message_lost(&self.instruments, &lost),
+            Action::AnsweredLate { message, after } => game_lines::answered_late(message, after),
+            Action::LineUnanswered { kind } => game_lines::unanswered(kind),
             Action::ReactionSeen(seen) => reactions::seen(&self.instruments, &seen),
             Action::ReactionLineDone(done) => reactions::line_done(&self.instruments, &done),
             Action::LogUnhandled { line, count } => {
