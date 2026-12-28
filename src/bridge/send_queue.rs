@@ -2,12 +2,13 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use super::game_answers::AfterLine;
-use super::in_game::{GameLine, repeat_signs};
+use super::in_game::GameLine;
 use super::late_answers::{LateAnswers, UnansweredLine};
 use super::lost_messages::{LostReplies, Origin};
 pub(super) use super::queued_line::LineId;
 use super::queued_line::{Line, Sort};
 use super::reactions::ReactionLine;
+use super::repeat_endings::RepeatEndings;
 use super::runner::Retry;
 use super::{Action, Chat, Core, LostReason, Mark, ReactionEmoji, SentLine};
 
@@ -22,10 +23,6 @@ const ANSWER_WAIT: Duration = Duration::from_secs(3);
 
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
 const ONLINE_LINE: &str = "gc Bridge is online.";
-
-// Hypixel takes an ending of one sign for said after one line, and it compares a line with
-// about the last three.
-const REPEAT_SIGNS: [&str; 3] = [".", ",", "'"];
 
 // The last send, unless the runner took its line. An echo or a rejection belongs to it. After a
 // chat line, the next line waits for one of them, so that the answer cannot land on the next line.
@@ -59,8 +56,7 @@ pub(super) struct SendQueue {
     in_flight: Option<InFlight>,
     late_answers: LateAnswers,
     lost_replies: LostReplies,
-    // Each repeated line gets the next sign, so the next one is no repeat either.
-    repeat_marks: usize,
+    repeat_endings: RepeatEndings,
     // The time of the event that the core handles, which names that event.
     event: Option<Instant>,
     next_id: u64,
@@ -385,7 +381,7 @@ impl SendQueue {
         };
         if repeat
             && line.goes_again
-            && let Some(with_ending) = self.with_ending(&line)
+            && let Some(with_ending) = self.repeat_endings.with_ending(&line)
         {
             let repeat = Line {
                 origin: line.origin,
@@ -409,20 +405,6 @@ impl SendQueue {
         Rejected {
             actions: self.lose_line(line, reason, error, now),
         }
-    }
-
-    // None for a part of a message that has no room for the ending, because no text of a member
-    // is cut for it.
-    fn with_ending(&mut self, line: &Line) -> Option<GameLine> {
-        let sign = REPEAT_SIGNS[self.repeat_marks % REPEAT_SIGNS.len()];
-        let length = line.text.text_after(line.kind).chars().count();
-        let ending = format!(" {}", sign.repeat(repeat_signs(length)));
-        let with_ending = match line.origin {
-            Some(_) => line.text.with_ending_in_part(&ending)?,
-            None => line.text.with_mark(&ending),
-        };
-        self.repeat_marks += 1;
-        Some(with_ending)
     }
 
     // The rest of a failed message never goes. A reaction line that is lost gets no error mark.
