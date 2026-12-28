@@ -22,4 +22,4 @@ Before you start a subagent that reviews or changes the code, try a change in a 
 
 ## Live tests
 
-Before you run a `live:*` task, check something against real Hypixel or Discord, take a sample from the Hypixel API, or ask the maintainer to check something live, read `docs/agents/live-tests.md`.
+Before you run a `live:*` task, check something against real Hypixel or Discord, look for what the Hypixel API answers, or ask the maintainer to check something live, read `docs/agents/live-tests.md`.
