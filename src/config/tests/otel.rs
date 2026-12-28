@@ -112,17 +112,15 @@ fn rows_show_the_otel_variables_that_are_set_without_headers() {
     );
     assert_eq!(row("otel.bsp_schedule_delay"), None);
     let without_otel = run(&[TOKEN, CHANNEL], &[]).unwrap().rows();
-    let added: Vec<&str> = (rows.iter())
-        .map(|(key, ..)| key.as_str())
-        .filter(|key| without_otel.iter().all(|row| row.0 != *key))
-        .collect();
-    assert_eq!(
-        added,
-        [
-            "otel.exporter_otlp_headers",
-            "otel.exporter_otlp_traces_timeout"
-        ]
-    );
+    let mut expected: Vec<&str> = without_otel.iter().map(|row| row.0.as_str()).collect();
+    expected.extend([
+        "otel.exporter_otlp_headers",
+        "otel.exporter_otlp_traces_timeout",
+    ]);
+    expected.sort();
+    let mut keys: Vec<&str> = rows.iter().map(|row| row.0.as_str()).collect();
+    keys.sort();
+    assert_eq!(keys, expected);
     assert!(!format!("{rows:?}").contains("s3cret"));
 }
 
