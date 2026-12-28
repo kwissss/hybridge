@@ -32,6 +32,7 @@ fn members_unlink_themselves_and_admins_anyone() {
             removed("Steve"),
             Action::Save(Part::Links(vec![link(8, "Alex")])),
             refused("Steve", 7),
+            Action::LogPlayer(player_logs::unlinked(7, player_logs::named(STEVE, "Steve"))),
         ]
     );
     let (mut core, now) = connected_core_with(settings());
@@ -60,6 +61,7 @@ fn members_unlink_themselves_and_admins_anyone() {
             },
             Action::Save(Part::Links(vec![link(7, "Steve")])),
             refused("Alex", 8),
+            Action::LogPlayer(player_logs::unlinked(8, player_logs::named(ALEX, "Alex"))),
         ]
     );
 }

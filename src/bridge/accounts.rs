@@ -9,7 +9,7 @@ use super::link_codes::LinkCode;
 use super::lookups::Asking;
 use super::profile_links::ProfileLink;
 use super::shown_name::ShownName;
-use super::{Action, Button, Card, CommandAnswer, Core, Part, PlayerUuid, Requester};
+use super::{Action, Button, Card, CommandAnswer, Core, Part, PlayerLog, PlayerUuid, Requester};
 
 // A Discord member paired with a Minecraft account.
 #[derive(Debug, Clone, PartialEq)]
@@ -260,6 +260,7 @@ impl Core {
 
     // Gives back the links that the new one replaces, too.
     pub(super) fn make_link(&mut self, link: Link) -> (Vec<Action>, Vec<Link>) {
+        let unchanged = self.links.all().contains(&link);
         let replaced = self.links.set(link.clone());
         let mut ended = Vec::new();
         for old in &replaced {
@@ -271,6 +272,13 @@ impl Core {
         }
         let mut actions = self.with_links_saved(ended);
         actions.extend(self.sync_link(&link));
+        actions.extend(replaced.iter().map(|old| self.link_removed(old)));
+        if !unchanged {
+            actions.push(Action::LogPlayer(PlayerLog::Linked {
+                discord: link.discord,
+                player: self.named_player(link.uuid),
+            }));
+        }
         (actions, replaced)
     }
 
@@ -278,7 +286,16 @@ impl Core {
         self.links.links.retain(|other| other != link);
         let mut ended = vec![self.refuse_auto_link(link)];
         ended.extend(self.unsync(link));
-        self.with_links_saved(ended)
+        let mut actions = self.with_links_saved(ended);
+        actions.push(self.link_removed(link));
+        actions
+    }
+
+    fn link_removed(&self, link: &Link) -> Action {
+        Action::LogPlayer(PlayerLog::Unlinked {
+            discord: link.discord,
+            player: self.named_player(link.uuid),
+        })
     }
 
     // The leaving roles are saved first, then the given join roles, then the links. After a crash

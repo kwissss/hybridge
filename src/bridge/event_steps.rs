@@ -30,6 +30,8 @@ impl Core {
         actions.extend(self.fetch_tick(now));
         // A refusal from a day ago goes before the event, such as a panel, can show it.
         actions.extend(self.game_refusals_tick(now));
+        // Before the event can change the link or the name.
+        self.trace.player = self.linked_player(&event);
         actions.extend(self.apply(event, now));
         actions.extend(self.place_commands());
         if first {

@@ -1,6 +1,6 @@
 use super::cards::small_lines;
 use super::discord_text::OutsideText;
-use super::{Action, Chat, Core, PlayerUuid};
+use super::{Action, Chat, Core, PlayerLog, PlayerUuid};
 
 impl Core {
     // The other members see a name that they do not know, so the whole guild hears whose it is.
@@ -18,6 +18,11 @@ impl Core {
             actions.extend(self.post_card(channel, small_lines(&[line])));
         }
         self.answer_in_game(Some(Chat::Guild), format!("{text}."));
+        actions.push(Action::LogPlayer(PlayerLog::Renamed {
+            uuid,
+            old: old.into(),
+            new: new.into(),
+        }));
         actions
     }
 }
