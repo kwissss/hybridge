@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Prints a live answer of the Hypixel API, read-only, with the API key of .env.
 # Usage: scripts/hypixel-api.sh <player|status|profiles|guild> <player name or UUID> [jq filter]
-#        scripts/hypixel-api.sh <path, such as resources/skyblock/election> [jq filter]
+#        scripts/hypixel-api.sh resources/<path, such as skyblock/election> [jq filter]
 # A filter can use $uuid, for example '.profiles[].members[$uuid].leveling'.
 set -euo pipefail
+# A trace of the commands would show the key.
+set +x
 
 usage() {
 	sed -n '/^# Usage:/,/^# A filter/s/^# //p' "$0" >&2
@@ -26,7 +28,7 @@ player | status | profiles | guild)
 	fi
 	uuid=${2//-/}
 	if [[ ! $uuid =~ ^[0-9a-f]{32}$ ]]; then
-		uuid=$(curl --fail-with-body --silent --show-error \
+		uuid=$(curl --disable --fail-with-body --silent --show-error \
 			"https://api.minecraftservices.com/minecraft/profile/lookup/name/$2" | jq --raw-output .id)
 	fi
 	case $1 in
@@ -44,7 +46,8 @@ resources/*)
 *) usage ;;
 esac
 
-# The header comes from a file descriptor, so the key never shows in the process list.
-curl --fail-with-body --silent --show-error \
+# The header comes from a file descriptor, so the key never shows in the process list. Without
+# --disable, a "verbose" in ~/.curlrc would print it.
+curl --disable --fail-with-body --silent --show-error \
 	--header @<([[ -z $key ]] || printf 'API-Key: %s\n' "$key") "$api/$path" |
 	jq --arg uuid "$uuid" "$filter"

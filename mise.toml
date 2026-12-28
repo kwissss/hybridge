@@ -75,7 +75,7 @@ description = "Fail when GLOSSARY.md is larger than 32 KB or an entry has more t
 run = "scripts/glossary.sh"
 
 [tasks.docs-paragraphs]
-description = "Fail when a paragraph of README.md or of a page of docs/ has more than four sentences"
+description = "Fail when a paragraph of README.md or of a page in docs/*.md has more than four sentences"
 run = "scripts/docs-paragraphs.sh"
 
 [tasks.test-edits]
@@ -147,7 +147,7 @@ description = "Build the image and install the chart as a Deployment and as a St
 run = ["docker build -t hybridge:test .", "scripts/kind-test.sh"]
 
 [tasks."api:hypixel"]
-description = "Print a live answer of the Hypixel API, read-only, with the API key of .env, for example player PolarBlunk '.player.achievements' (required: player, status, profiles, or guild with a player name or UUID, or a path such as resources/skyblock/election; optional: jq filter, which can use $uuid)"
+description = "Print a live answer of the Hypixel API, read-only, with the API key of .env, for example player PolarBlunk '.player.achievements' (required: player, status, profiles, or guild with a player name or UUID, or a path below resources/, such as resources/skyblock/election; optional: jq filter, which can use $uuid)"
 run = "scripts/hypixel-api.sh"
 
 [tasks."live:start"]

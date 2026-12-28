@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: scripts/docs-paragraphs.sh [file]...
-# Fails when a paragraph or a list item of the README or of a page of docs/ has more than four
+# Fails when a paragraph or a list item of the README or of a user docs page has more than four
 # sentences, as docs/standards/words.md says.
 set -euo pipefail
 
@@ -18,7 +18,7 @@ long=$(awk -v max=4 '
 	}
 	FNR == 1 { check(); file = FILENAME; code = 0 }
 	/^ *```/ { check(); code = !code; next }
-	code || /^ *$/ || /^ *[|#]/ { check(); next }
+	code || /^[ >]*$/ || /^ *[|#]/ { check(); next }
 	/^ *([-*]|[0-9]+\.) / { check(); sub(/^ *([-*]|[0-9]+\.) +/, "") }
 	{ if (text == "") line = FNR; text = text (text == "" ? "" : " ") $0 }
 	END { check() }

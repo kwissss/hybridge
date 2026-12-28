@@ -162,9 +162,9 @@ impl World {
                 }
                 Action::Save(Part::Departures(rows)) => {
                     self.rows.departures = rows.clone();
-                    // A page shows the departures of one player, so the order of two players
-                    // does not matter.
-                    self.rows.departures.sort_by_key(|row| (row.uuid, row.at));
+                    // A page shows the departures of one player in their order, so only the order
+                    // of two players does not matter.
+                    self.rows.departures.sort_by_key(|row| row.uuid);
                 }
                 Action::Save(Part::JoinDates(rows)) => {
                     self.rows.joined = rows.iter().map(|row| (row.uuid, row.joined)).collect();
@@ -255,8 +255,10 @@ fn end(online: [bool; 2], steps: &[(u64, Step)], known: Vec<PlayerName>) -> (Vec
     }
     // Each member list moves the time of the members online, and a late name can delay a list.
     for ((_, uuid), place) in PLAYERS.iter().zip(world.guild.0) {
-        if place == Place::Online {
-            world.rows.last_seen.remove(uuid);
+        if let Some(at) = world.rows.last_seen.get_mut(uuid)
+            && place == Place::Online
+        {
+            *at = std::time::UNIX_EPOCH;
         }
     }
     (shown, world.rows)
