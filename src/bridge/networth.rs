@@ -35,7 +35,7 @@ pub struct NetworthQuestion {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum NetworthFailure {
-    // An item is no NBT data, or unpacks to too much.
+    // An item is no NBT data.
     Undecodable,
     Other,
 }

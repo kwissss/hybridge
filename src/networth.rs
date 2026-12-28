@@ -17,6 +17,10 @@ mod tests;
 
 use engine::{Failure, LIMITS, Limits};
 
+// A question holds the whole profile of a player, so only a few wait.
+const QUEUE: usize = 8;
+const FULL: &str = "the queue of the networth engine is full";
+
 // The engine may use a stack of 1 MB, and the default of a thread is smaller with musl.
 const STACK: usize = 4 << 20;
 
@@ -32,7 +36,7 @@ enum Job {
 // The engine has a thread of its own, which also keeps the prices and the items.
 #[derive(Clone)]
 pub struct Networth {
-    jobs: mpsc::Sender<Job>,
+    jobs: mpsc::SyncSender<Job>,
 }
 
 impl Networth {
@@ -40,8 +44,8 @@ impl Networth {
         Self::with_limits(LIMITS)
     }
 
-    fn with_limits(limits: Limits) -> Self {
-        let (jobs, waiting) = mpsc::channel();
+    pub(super) fn with_limits(limits: Limits) -> Self {
+        let (jobs, waiting) = mpsc::sync_channel(QUEUE);
         thread::Builder::new()
             .name("networth".into())
             .stack_size(STACK)
@@ -50,10 +54,11 @@ impl Networth {
         Self { jobs }
     }
 
-    // An answer that is no table fails, and the old table stays.
+    // An answer that is no table fails, as does one that finds the queue full, and the old table
+    // stays.
     pub async fn load(&self, table: NetworthTable, body: String) -> Result<(), &'static str> {
         let (answer, loaded) = oneshot::channel();
-        let _ = self.jobs.send(Job::Load(table, body, answer));
+        (self.jobs.try_send(Job::Load(table, body, answer))).map_err(|_| FULL)?;
         loaded
             .await
             .unwrap_or(Err("the read of the table panicked"))
@@ -61,13 +66,14 @@ impl Networth {
 
     pub async fn total(&self, question: NetworthQuestion) -> Result<f64, NetworthFailure> {
         let (answer, total) = oneshot::channel();
-        let _ = self.jobs.send(Job::Total(Box::new(question), answer));
-        let total = total.await.unwrap_or_else(|_| {
-            Err(Failure {
-                kind: NetworthFailure::Other,
-                reason: "the lookup panicked".into(),
-            })
-        });
+        let failure = |reason: &str| Failure {
+            kind: NetworthFailure::Other,
+            reason: reason.into(),
+        };
+        let total = match self.jobs.try_send(Job::Total(Box::new(question), answer)) {
+            Ok(()) => (total.await).unwrap_or_else(|_| Err(failure("the lookup panicked"))),
+            Err(_) => Err(failure(FULL)),
+        };
         total.map_err(|failure| {
             warn_failed!(failure, "cannot calculate a networth");
             failure.kind
@@ -103,7 +109,7 @@ fn prices_of(body: &str) -> Option<String> {
 // The texture of each item makes up most of the answer, and no price depends on it.
 fn items_of(body: &str) -> Option<String> {
     let mut table: Value = serde_json::from_str(body).ok()?;
-    let items = table["items"].as_array_mut()?;
+    let items = table.get_mut("items")?.as_array_mut()?;
     for item in items.iter_mut() {
         item.as_object_mut()?.remove("skin");
     }
