@@ -14,7 +14,7 @@ const YEAR_534_ENDS: u64 = 1_798_758_900;
 const FAILED: &str = "The Hypixel API is not available. Try again later.";
 
 // The core at this time.
-fn core_at(settings: Settings, time: u64) -> (Core, Instant) {
+pub(super) fn core_at(settings: Settings, time: u64) -> (Core, Instant) {
     // settled_core_with settles 3 seconds after the wall clock of the settings.
     let wall_start = unix_time(time) - Duration::from_secs(3);
     let mut kept = knows_steve();
