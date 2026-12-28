@@ -96,239 +96,59 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
         panic!("{actions:?}");
     };
     let text = card_text(card);
-    assert!(text.contains("`/boop <player>`"), "{text}");
+    assert!(text.contains("`/boop`"), "{text}");
     assert!(!text.contains("**Fun**"), "{text}");
     for name in fun {
         assert!(!text.contains(name), "{name}: {text}");
     }
 }
 
-#[test]
-fn help_on_discord_lists_every_command_by_level_privately() {
-    let (mut core, now) = ready_core();
-    let actions = core.handle(slash("help", 7, "t1"), now);
-    let [
-        Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        },
-    ] = actions.as_slice()
-    else {
-        panic!("{actions:?}");
-    };
-    let text = &card_text(card);
-    assert!(
-        text.starts_with(
-            "`/help [command]` · List the commands, or explain one\n\
-             -# Commands with `!` work in the bridge channels.\n\
-             **SkyBlock**\n\
-             `!level [player]` (`!lvl`) · Show a player's SkyBlock level\n\
-             `!skills [player] [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
-             `!catacombs [player] [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
-             `!slayer [player] [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
-             `!bestiary [player] [family]` (`!be`) · Show a player's bestiary milestone, or one family or area\n\
-             `!f1 to !f7, !m1 to !m7 [player]` · Show a player's runs of a dungeon floor\n\
-             `!kuudra [player]` · Show a player's Kuudra runs\n\
-             `!trophyfish [player]` (`!tf`) · Show a player's trophy fish\n\
-             `!essence [player]` · Show a player's essence\n\
-             `!purse [player]` (`!bank`) · Show the coins in a player's purse and bank\n\
-             `!collection <player> <item>` (`!coll`) · Show how much of an item a player collected\n\
-             `!mayor` · Show SkyBlock's mayor and minister with their perks\n\
-             `!nextmayor` · Show who may be SkyBlock's next mayor\n\
-             `!events` · Show the next SkyBlock events\n\
-             `!bz <item>` (`!bazaar`) · Show what an item costs on the bazaar\n\
-             `!ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n\
-             **Guild**\n\
-             `/online [rank] [count]` · List the guild members who are online\n\
-             `!seen <player>` · Show if a player is online or when they were\n\
-             `/list` · List every guild member by rank\n\
-             `/nextrank [player]` · Show what a guild member needs for the next rank\n\
-             `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
-             `/status` · Show if the bridge is connected to Hypixel and Discord\n\
-             `/guildinfo` · Show the guild's level, experience, and members\n\
-             `/quest` · Show the progress of this week's guild quest\n\
-             `/top [period]` · List the members with the most guild experience, today or in the last 7 days\n\
-             `/member <player>` · Show a guild member's rank, join date, and guild experience\n\
-             `/link [player]` · Link your Discord and Minecraft accounts\n\
-             `/unlink [player]` · Remove your link, or as an admin a player's link\n\
-             `/inactivity <duration> [reason]` · Tell the officers you're away\n\
-             `/back [player]` · End your inactivity notice, or as an officer a player's\n\
-             **Fun**\n\
-             `/8ball <question>` (`!8b`) · Ask the magic 8ball a question\n\
-             `/coinflip` (`!cf`, `!coin`) · Flip a coin\n\
-             `/dice [kind]` (`!roll`) · Roll SkyBlock's Archfiend Dice\n\
-             `/pick <options>` (`!choose`) · Let the bridge pick one of your options\n\
-             `/dicestats [player]` · Show the dice stats of a player\n\
-             `/dicetop` · Show who won the most with the dice\n\
-             **For officers**\n"
-        ),
-        "{text}"
-    );
-    let officers = text.find("**For officers**").expect(text);
-    let admins = text.find("**For admins**").expect(text);
-    assert!(officers < admins, "{text}");
-    assert!(
-        text[officers..admins].contains(
-            "`/invite <player> [rank]` or `!invite <player> [rank]` · Invite a player to the guild"
-        ),
-        "{text}"
-    );
-    assert!(
-        text[admins..].contains("`/logout` · Log the bridge account out and get a new login link"),
-        "{text}"
-    ); // Discord allows 4000 characters of text in a card.
-    assert!(card.sections.concat().chars().count() <= 4000, "{text}");
+// The private card of /help.
+fn help_card(settings: Settings) -> String {
+    card_text(&super::help_cards::card_for(settings, ""))
 }
 
-// Help lists every command with its aliases, one command per line, so a name or an alias on
-// two lines would run only one of the two commands.
 #[test]
-fn no_two_commands_share_a_name_or_an_alias() {
-    let (mut core, now) = ready_core();
-    let actions = core.handle(slash("help", 7, "t1"), now);
-    let [
-        Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        },
-    ] = actions.as_slice()
-    else {
-        panic!("{actions:?}");
-    };
-    let mut seen = std::collections::HashMap::new();
-    let text = card_text(card);
-    // The note under /help itself names only the prefix.
-    let rows = text.lines().filter(|line| !line.starts_with("-# "));
-    for (line, text) in rows.enumerate() {
-        let names: std::collections::HashSet<String> = text
-            .split('`')
-            .skip(1)
-            .step_by(2)
-            .filter_map(|written| written.split(' ').next())
-            .map(|name| name.trim_start_matches(['/', '!']).to_lowercase())
-            .collect();
-        for name in names {
-            if let Some(first) = seen.insert(name.clone(), line) {
-                panic!("{name} is on line {first} and line {line} of help");
-            }
-        }
-    }
-    // A change to the layout of help must not leave names unread.
-    let mut names: Vec<&str> = seen.keys().map(String::as_str).collect();
-    names.sort_unstable();
+fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
     assert_eq!(
-        names,
-        [
-            "8b",
-            "8ball",
-            "accept",
-            "ah",
-            "back",
-            "ban",
-            "bank",
-            "bazaar",
-            "be",
-            "bestiary",
-            "boop",
-            "bp",
-            "bz",
-            "cata",
-            "catacombs",
-            "cf",
-            "choose",
-            "coin",
-            "coinflip",
-            "coll",
-            "collection",
-            "demote",
-            "dice",
-            "dicestats",
-            "dicetop",
-            "dungeons",
-            "essence",
-            "events",
-            "f1",
-            "forcelink",
-            "guildinfo",
-            "help",
-            "history",
-            "inactivity",
-            "invite",
-            "join",
-            "kick",
-            "kuudra",
-            "lbin",
-            "leave",
-            "level",
-            "link",
-            "list",
-            "log",
-            "logout",
-            "lvl",
-            "mayor",
-            "member",
-            "mute",
-            "nextmayor",
-            "nextrank",
-            "online",
-            "pick",
-            "promote",
-            "purse",
-            "quest",
-            "reconnect",
-            "roll",
-            "sa",
-            "seen",
-            "setrank",
-            "skill",
-            "skills",
-            "slayer",
-            "slayers",
-            "slow",
-            "status",
-            "tf",
-            "top",
-            "trophyfish",
-            "unban",
-            "unlink",
-            "unmute",
-        ]
+        help_card(settings()),
+        "`/help level` explains one command, and `/help guild` all commands of a category.\n\
+         -# Commands with `!` work in the bridge channels, and `!help level` does too.\n\
+         **SkyBlock**\n\
+         `!level`, `!skills`, `!catacombs`, `!slayer`, `!bestiary`, `!f1 to !f7, !m1 to !m7`, \
+         `!kuudra`, `!trophyfish`, `!essence`, `!purse`, `!collection`, `!mayor`, `!nextmayor`, \
+         `!events`, `!bz`, `!ah`\n\
+         **Guild**\n\
+         `/online`, `!seen`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
+         `/top`, `/member`, `/link`, `/unlink`, `/inactivity`, `/back`\n\
+         **Fun**\n\
+         `/8ball`, `/coinflip`, `/dice`, `/pick`, `/dicestats`, `/dicetop`\n\
+         **For officers**\n\
+         `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank`, `/accept`, \
+         `/slow`, `/history`, `/log`, `/ban`, `/unban`\n\
+         **For admins**\n\
+         `/reconnect`, `/logout`, `/leave`, `/join`, `/forcelink`"
     );
 }
 
-// Soopy's commands give up their short names, and the last ones their place, so that every command
-// of the bridge keeps its arguments.
 #[test]
-fn the_help_card_keeps_the_arguments_with_every_switch_on() {
+fn the_help_card_names_every_command_with_every_switch_on() {
     let all_on = settings()
         .with_coleweight(true)
         .with_coleweight_leaderboards(true)
         .with_soopy_commands(true);
-    let (mut core, now) = ready_core_with(all_on);
-    let actions = core.handle(slash("help", 7, "t1"), now);
-    let [
-        Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        },
-    ] = actions.as_slice()
-    else {
-        panic!("{actions:?}");
-    };
-    // Discord allows 4000 characters of text in a card.
-    let length = card.sections.concat().chars().count();
-    assert!(length <= 4000, "{length}");
-    let text = card_text(card);
-    for shown in [
-        "`/kick <player> <reason>` · ",
-        "`!ah <item>` (",
-        "`/dicestats [player]` · ",
-        "`!f1 to !f7, !m1 to !m7 [player]` · ",
-        "`/coleweighttop [period]` · ",
-        "`/competition [action]` (",
-        "\nnw",
-        " more, which `/help soopy` lists.",
-    ] {
-        assert!(text.contains(shown), "{shown}: {text}");
+    let text = help_card(all_on);
+    for definition in all_commands().filter(|definition| definition.name != "help") {
+        let name = match definition.name {
+            "floor" => "f1 to !f7, !m1 to !m7",
+            name => name,
+        };
+        let named = [format!("`/{name}`"), format!("`!{name}`")];
+        assert!(
+            named.iter().any(|name| text.contains(name)),
+            "{name}: {text}"
+        );
     }
+    // Discord allows 4000 characters of text in a card.
+    assert!(text.chars().count() <= 4000, "{text}");
 }

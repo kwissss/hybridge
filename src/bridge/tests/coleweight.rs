@@ -434,8 +434,7 @@ fn help_lists_coleweight_only_while_it_is_on() {
             panic!("{actions:?}");
         };
         let text = card_text(card);
-        let row = "`/coleweight [player]` (`!cw`) · Show a player's coleweight\n";
-        assert_eq!(text.contains(row), listed, "{text}");
+        assert_eq!(text.contains("`/coleweight`"), listed, "{text}");
         assert_eq!(text.contains("oleweight"), listed, "{text}");
         let help = core.handle(steve_types("!help skyblock"), now);
         let sent = sends_over_time(&mut core, help, now);
