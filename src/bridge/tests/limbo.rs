@@ -55,6 +55,34 @@ fn a_refused_limbo_goes_again_after_a_growing_pause() {
     assert_eq!(account.limbos(2002, 2040), [2011, 2031]);
 }
 
+#[test]
+fn an_account_that_hypixel_moves_out_after_each_arrival_waits_a_growing_pause() {
+    let mut account = Account::logged_in();
+    let mut limbos = Vec::new();
+    for second in 5..=1300 {
+        if account.handle(second, Event::InLimbo(false)) {
+            limbos.push(second);
+        }
+        assert!(!account.handle(second, Event::InLimbo(true)));
+    }
+    assert_eq!(limbos, [5, 15, 35, 75, 155, 315, 615, 915, 1215]);
+}
+
+#[test]
+fn five_minutes_in_limbo_end_the_growing_pause() {
+    for (out, limbos) in [(399, vec![439, 519]), (400, vec![410, 430, 470])] {
+        let mut account = Account::logged_in();
+        assert!(account.handle(70, Event::InLimbo(false)));
+        assert_eq!(account.limbos(71, 99), [80]);
+        assert!(!account.handle(100, Event::InLimbo(true)));
+        // Hypixel moves the account from one Limbo to another.
+        assert!(!account.handle(200, Event::InLimbo(true)));
+        assert!(account.limbos(201, out - 1).is_empty());
+        assert!(account.handle(out, Event::InLimbo(false)), "{out}");
+        assert_eq!(account.limbos(out + 1, out + 130), limbos, "{out}");
+    }
+}
+
 // The line after another one waits half a second.
 #[test]
 fn a_waiting_limbo_does_not_go_out_once_the_account_is_in_limbo() {
