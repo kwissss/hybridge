@@ -29,6 +29,10 @@ fn a_reaction_to_each_look_of_a_line_shows_in_the_chat_of_the_line() {
     let emojis = [
         (ReactedEmoji::Unicode("🔥".into()), LINE),
         (
+            ReactedEmoji::Unicode("🫩".into()),
+            "Loaf [to] Steve: reacted :face_with_bags_under_eyes:",
+        ),
+        (
             ReactedEmoji::Custom("PepeLaugh".into()),
             "Loaf [to] Steve: reacted :PepeLaugh:",
         ),
@@ -90,6 +94,16 @@ fn the_names_and_the_emoji_pass_the_filter_and_only_the_emoji_keeps_its_separato
     assert_eq!(
         bridge.sends(100, 5000),
         [gc("a censored  x [to] Steve: reacted :[censored]:")]
+    );
+    let filtered = settings().with_filtered_words(vec!["bags".into()]);
+    let mut bridge = Bridge::new((filtered, steve_known()));
+    bridge.steve_says(0, Chat::Guild, POST);
+    bridge.reacts(0, reaction(7, "🫩", POST));
+    assert_eq!(
+        bridge.sends(100, 5000),
+        [gc(
+            "Loaf [to] Steve: reacted :face_with_[censored]_under_eyes:"
+        )]
     );
 }
 

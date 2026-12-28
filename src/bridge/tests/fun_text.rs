@@ -73,6 +73,11 @@ fn a_filtered_word_in_an_option_shows_nowhere() {
         picked_with_slash(filtered(), "the secret boss, Slayer"),
         (line.clone(), line)
     );
+    let filtered = settings().with_filtered_words(vec!["bags".into()]);
+    assert_eq!(
+        picked_with_prefix(filtered, "🫩, 🫩").0,
+        "Alice, I pick :face_with_[censored]_under_eyes:."
+    );
 }
 
 // Pridge reads a line with a colon and a space as a Discord message.

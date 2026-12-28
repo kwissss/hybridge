@@ -513,7 +513,7 @@ pub(super) fn emoji_names(text: &str) -> String {
             let candidate = &rest[..end];
             if let Some(name) = emojis::get(candidate)
                 .filter(|_| emoji_form(candidate))
-                .and_then(shortcode)
+                .map(emoji_name)
             {
                 result.push_str(&format!(":{name}:"));
                 rest = &rest[end..];
@@ -539,10 +539,14 @@ fn emoji_form(candidate: &str) -> bool {
         || (candidate.chars().count() == 1 && DROPPED_BY_HYPIXEL.contains(candidate))
 }
 
-// Emoji with a skin tone have no shortcode of their own.
-fn shortcode(emoji: &'static emojis::Emoji) -> Option<&'static str> {
-    emoji
-        .with_skin_tone(SkinTone::Default)
-        .unwrap_or(emoji)
-        .shortcode()
+// Emoji with a skin tone have no shortcode of their own, and the newest emoji have none at all.
+fn emoji_name(emoji: &'static emojis::Emoji) -> String {
+    let emoji = emoji.with_skin_tone(SkinTone::Default).unwrap_or(emoji);
+    emoji.shortcode().map_or_else(
+        || {
+            let name = emoji.name().to_lowercase();
+            name.replace([':', ','], "").replace(' ', "_")
+        },
+        String::from,
+    )
 }
