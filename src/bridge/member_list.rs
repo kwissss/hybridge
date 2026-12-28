@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use super::chat_line::Notification;
-use super::directory::{Announcement, Missing, Player, Waiting};
+use super::directory::{Missing, Player, Waiting};
 use super::discord_text::OutsideText;
 use super::guild_ranks::{GuildRanks, Place, Rank};
 use super::guild_reads::{Answer, GuildRead};
@@ -11,6 +11,8 @@ use super::new_members::{Joined, NewMembers};
 use super::rejections::{self, Rejection};
 use super::shown_name::ShownName;
 use super::{Action, Core, PlayerUuid};
+
+mod pending;
 
 // A full look at the member list catches changes that guild notifications missed.
 const REFRESH: Duration = Duration::from_secs(6 * 3600);
@@ -358,40 +360,6 @@ impl Core {
         self.list_announced(ListAnnouncement::Changed(player.uuid), now)
     }
 
-    // A pending name moves to its UUID, whichever feature asked the player directory.
-    pub(super) fn member_list_found(
-        &mut self,
-        announcement: &Announcement,
-        now: Instant,
-    ) -> Vec<Action> {
-        let answered = !self.member_list.finding.collect(announcement).is_empty();
-        let mut actions = Vec::new();
-        match &announcement.answer {
-            Ok(player) => actions.extend(self.member_list_named(player, now)),
-            Err(Missing::Unavailable) if answered => {
-                self.member_list.failed.insert(announcement.name.clone());
-            }
-            Err(_) => {}
-        }
-        if answered && self.member_list.finding.is_empty() {
-            actions.extend(self.list_announced(ListAnnouncement::Settled, now));
-        }
-        actions
-    }
-
-    // The player directory now gives a pending name its UUID.
-    pub(super) fn member_list_named(&mut self, player: &Player, now: Instant) -> Vec<Action> {
-        let key = player.name.plain().to_ascii_lowercase();
-        self.member_list.failed.remove(&key);
-        self.member_list.new_members.named(&key, player.uuid);
-        let Some((_, rank)) = self.member_list.pending.remove(&key) else {
-            return vec![];
-        };
-        let uuid = player.uuid;
-        self.member_list.members.insert(uuid, rank);
-        self.list_announced(ListAnnouncement::Named(uuid), now)
-    }
-
     // Until the first full list, no member counts as listed or not.
     pub(super) fn member_list_known(&self) -> bool {
         self.member_list.known
@@ -416,15 +384,6 @@ impl Core {
 
     pub(super) fn member_list_reading(&self) -> bool {
         self.member_list.reading
-    }
-
-    // Lookups of pending names that have not answered yet.
-    pub(super) fn member_list_finding(&self) -> bool {
-        !self.member_list.finding.is_empty()
-    }
-
-    pub(super) fn member_list_pending(&self, name: &str) -> bool {
-        (self.member_list.pending).contains_key(&name.to_ascii_lowercase())
     }
 
     pub(super) fn guild_ranks(&self) -> &GuildRanks {

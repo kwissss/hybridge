@@ -30,6 +30,7 @@ impl Core {
                 if self.motd.login_line(&line) || watchdog_broadcast(&line) {
                     return vec![];
                 }
+                self.trace.player = self.player_of_line(&line);
                 if let Some(ChatLine::Rejected(rejection)) = line.chat
                     && rejection.for_speed()
                 {

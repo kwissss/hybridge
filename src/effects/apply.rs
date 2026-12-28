@@ -15,7 +15,7 @@ impl Effects {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::num::NonZeroU64;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -29,9 +29,11 @@ mod tests {
     use twilight_http::Client;
 
     use crate::api::Api;
+    use crate::bridge::tests::STEVE;
+    use crate::bridge::tests::named_players::{command_of, linked_core};
     use crate::bridge::{
-        Action, Card, ChatPost, Event, MemberSync, ROLE_QUEUE, ReactionEmoji, RelayedLines,
-        SentLine, TraceNote,
+        Action, Card, ChatPost, ChatText, Event, MemberSync, ROLE_QUEUE, ReactionEmoji,
+        RelayedLines, SentLine, TraceNote,
     };
     use crate::discord::application::Application;
     use crate::discord::members::MemberFinder;
@@ -43,12 +45,12 @@ mod tests {
     use crate::instruments::{Instruments, Queue};
     use crate::minecraft::ToMinecraft;
     use crate::networth::Networth;
-    use crate::spans::Traces;
+    use crate::spans::{Traces, event_fields};
     use crate::telemetry::test_spans::{exporting, finished, in_a_queued_action, statuses};
     use crate::telemetry::{Traced, linked};
 
     // The other ends of the queues, which each hold one job.
-    struct Queues {
+    pub(in crate::effects) struct Queues {
         to_minecraft: mpsc::Receiver<ToMinecraft>,
         posts: mpsc::Receiver<PostJob>,
         _edits: mpsc::Receiver<PostJob>,
@@ -57,7 +59,7 @@ mod tests {
     }
 
     // No test here runs a job that sends a request.
-    fn effects() -> (Effects, Queues) {
+    pub(in crate::effects) fn effects() -> (Effects, Queues) {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let client = Arc::new(Client::new("token".into()));
         let application = Arc::new(Application::new(client.clone()));
@@ -395,5 +397,75 @@ mod tests {
         assert_eq!(send.name, "send_in_game");
         assert_eq!(end.links.len(), 1);
         assert_eq!(end.links[0].span_context, send.span_context);
+    }
+
+    // The attributes of the event's span and those of its actions' spans. The actions do not run,
+    // because some send a request.
+    fn exported(name: &'static str, event: Event) -> (Vec<(String, String)>, String) {
+        let (exporter, _guard) = exporting();
+        let (mut core, now) = linked_core();
+        let fields = event_fields(&event);
+        let (actions, note) = core.handle_traced(event, now);
+        let mut traces = Traces::default();
+        let span = traces
+            .event(name, fields, &actions, SpanContext::NONE, &note, now)
+            .expect("the event has actions");
+        span.in_scope(|| {
+            for action in &actions {
+                drop(traces.action(action, &note, now).map(|span| span.start()));
+            }
+        });
+        drop(span);
+        let mut spans = finished(&exporter);
+        let event = spans.pop().expect("the event's span ends last");
+        let mut attributes: Vec<_> = (event.attributes.iter())
+            .filter(|attribute| attribute.key.as_str().starts_with("hybridge."))
+            .map(|attribute| (attribute.key.to_string(), attribute.value.to_string()))
+            .collect();
+        attributes.sort();
+        (attributes, format!("{event:?} {spans:?}"))
+    }
+
+    fn attributes(expected: &[(&str, &str)]) -> Vec<(String, String)> {
+        (expected.iter())
+            .map(|&(key, value)| (key.into(), value.into()))
+            .collect()
+    }
+
+    #[test]
+    fn the_span_of_a_chat_line_names_its_author_and_nothing_that_they_typed() {
+        for text in ["hello banana", "!level banana"] {
+            let line = Event::ChatLine(ChatText {
+                text: format!("Guild > [VIP] Steve [Member]: {text}"),
+                colors: Vec::new(),
+            });
+            let (exported, spans) = exported("chat_line", line);
+            let expected = [
+                ("hybridge.minecraft.line.kind", "guild_chat"),
+                ("hybridge.player.name", "Steve"),
+                ("hybridge.player.uuid", STEVE.as_str()),
+            ];
+            assert_eq!(exported[1..], attributes(&expected), "{text}");
+            assert_eq!(exported[0].0, "hybridge.actions");
+            assert!(!spans.contains("banana"), "{text}: {spans}");
+        }
+    }
+
+    #[test]
+    fn the_span_of_a_slash_command_names_its_linked_member_and_no_argument() {
+        for (command, arguments) in [("nextrank", &["banana"][..]), ("kick", &["Alex", "banana"])] {
+            let (exported, spans) = exported("slash_command", command_of(7, command, arguments));
+            let expected = [
+                ("hybridge.discord.channel.id", "44"),
+                ("hybridge.discord.interaction.control", command),
+                ("hybridge.discord.interaction.id", "500"),
+                ("hybridge.discord.interaction.kind", "ApplicationCommand"),
+                ("hybridge.player.name", "Steve"),
+                ("hybridge.player.uuid", STEVE.as_str()),
+            ];
+            assert_eq!(exported[1..], attributes(&expected), "{command}");
+            assert_eq!(exported[0].0, "hybridge.actions");
+            assert!(!spans.contains("banana"), "{command}: {spans}");
+        }
     }
 }

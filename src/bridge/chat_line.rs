@@ -268,6 +268,16 @@ pub fn motd_lines(output: &[&str]) -> Result<Vec<String>, String> {
     }
 }
 
+// Hypixel answers a saved line with its text, as in "Set line #1 to 'Hello from Discord'!".
+const MOTD_LINE_SET: &str = "Set line #";
+
+// Staff choose the words of the MOTD, so a line that repeats them can read as any other line, such
+// as "| 1. Steve left the guild!".
+fn repeats_motd(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with("| ") || line.starts_with(MOTD_LINE_SET)
+}
+
 // Hypixel's confirmations of a change of the MOTD.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MotdReply {
@@ -280,7 +290,7 @@ pub fn motd_replies(line: &ClassifiedLine) -> impl Iterator<Item = (&str, Option
     line.parts().map(|part| {
         let reply = if part == "Cleared Guild MOTD" {
             Some(MotdReply::Cleared)
-        } else if part.starts_with("Set line #") {
+        } else if part.starts_with(MOTD_LINE_SET) {
             Some(MotdReply::LineSet)
         } else {
             None
@@ -442,7 +452,7 @@ fn other_chat(line: &str) -> bool {
 }
 
 pub fn parse(line: &str) -> Option<ChatLine> {
-    if other_chat(line) {
+    if other_chat(line) || repeats_motd(line) {
         return None;
     }
     if let Some(rejection) = rejection(line) {

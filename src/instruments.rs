@@ -250,6 +250,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::AnsweredLate { .. } => "answered_late",
         Action::LogUnhandled { .. } => "log_unhandled",
         Action::LogCutList(_) => "log_cut_list",
+        Action::LogPlayer(_) => "log_player",
         Action::Respond { .. } => "respond",
         Action::EditResponse { .. } => "edit_response",
         Action::PanelRespond { .. } => "panel_respond",

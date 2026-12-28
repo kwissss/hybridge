@@ -5,11 +5,7 @@ use super::*;
 
 #[test]
 fn before_a_guild_channel_is_set_another_server_changes_nothing() {
-    let mut core = core_from(
-        settings()
-            .with_guild_channel(None)
-            .with_notification_channel(None),
-    );
+    let mut core = core_from(settings().with_guild_channel(None));
     let now = Instant::now();
     let officer_closed = BotAccess {
         channels: [(OFFICER_CHANNEL, false)].into(),
@@ -184,11 +180,10 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
 const SIGN_UP_CHANNEL: NonZeroU64 = NonZeroU64::new(46).unwrap();
 
 // The stored settings that hold a channel or a role, which belong to one server.
-const SERVER_SETTINGS: [&str; 12] = [
+const SERVER_SETTINGS: [&str; 11] = [
     "discord.guild_channel",
     "discord.officer_channel",
     "discord.log_channel",
-    "guild_notifications.channel",
     "discord.officer_roles",
     "discord.admin_roles",
     "discord.verified_role",

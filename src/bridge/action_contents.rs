@@ -64,6 +64,7 @@ impl Action {
             | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
+            | Action::LogPlayer(_)
             | Action::PanelRespond { .. }
             | Action::EditPanel { .. }
             | Action::SaveSetting(_)
@@ -119,6 +120,7 @@ impl Action {
             | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
+            | Action::LogPlayer(_)
             | Action::Respond { .. }
             | Action::EditResponse { .. }
             | Action::PanelRespond { .. }

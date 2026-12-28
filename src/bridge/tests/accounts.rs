@@ -353,13 +353,16 @@ fn an_admin_force_links_and_replaces_both_old_links() {
     );
     let answered = core.handle(mojang("Steve"), now);
     assert_eq!(
-        answered[1..4],
+        answered[1..7],
         [
             Action::EditResponse {
                 interaction: interaction("t9"),
                 card: answer("Force link", text, GREEN)
             },
             Action::Save(Part::Links(vec![link(7, "Steve")])),
+            Action::LogPlayer(player_logs::unlinked(7, player_logs::named(ALEX, "Alex"))),
+            Action::LogPlayer(player_logs::unlinked(8, player_logs::named(STEVE, "Steve"))),
+            Action::LogPlayer(player_logs::linked(7, player_logs::named(STEVE, "Steve"))),
             entry(
                 "Force link",
                 text,

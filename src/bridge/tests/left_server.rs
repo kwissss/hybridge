@@ -47,6 +47,7 @@ fn requests(actions: &[Action]) -> Vec<&Action> {
                     | Action::Save(_)
                     | Action::Fetch(_)
                     | Action::SendInGame(_)
+                    | Action::LogPlayer(_)
                     | Action::Respond { .. }
                     | Action::PanelRespond { .. }
                     | Action::Alert { channel: None, .. }

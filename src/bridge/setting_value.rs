@@ -10,8 +10,6 @@ use super::{Rank, durations, joining};
 #[derive(Debug, Clone, PartialEq)]
 pub enum SettingValue {
     Channel(Option<NonZeroU64>),
-    // Without a channel of its own, the guild channel.
-    ChannelOrGuild(Option<NonZeroU64>),
     Role(Option<NonZeroU64>),
     Roles(Vec<NonZeroU64>),
     Ranks(Vec<(Rank, NonZeroU64)>),
@@ -38,7 +36,6 @@ pub enum SettingValue {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SettingKind {
     Channel,
-    ChannelOrGuild,
     Role,
     Roles,
     Ranks,
@@ -98,9 +95,6 @@ impl SettingKind {
         let text = text.trim();
         let value = match self {
             SettingKind::Channel => id(text).map(|id| SettingValue::Channel(Some(id))),
-            SettingKind::ChannelOrGuild => {
-                id(text).map(|id| SettingValue::ChannelOrGuild(Some(id)))
-            }
             SettingKind::Role => id(text).map(|id| SettingValue::Role(Some(id))),
             SettingKind::Roles => text
                 .split(',')
@@ -161,7 +155,7 @@ impl SettingKind {
     // What a variable of this kind must hold, for the error at start.
     pub fn expected(self) -> &'static str {
         match self {
-            SettingKind::Channel | SettingKind::ChannelOrGuild => "a Discord channel ID",
+            SettingKind::Channel => "a Discord channel ID",
             SettingKind::Role => "a Discord role ID",
             SettingKind::Roles => "a list of Discord role IDs",
             SettingKind::Ranks => "rank names with role IDs, such as Officer=123,Member=456",
@@ -185,9 +179,9 @@ impl SettingValue {
     pub(super) fn encode(&self) -> String {
         let join = |parts: Vec<String>| parts.join(",");
         match self {
-            SettingValue::Channel(id)
-            | SettingValue::ChannelOrGuild(id)
-            | SettingValue::Role(id) => id.map(|id| id.to_string()).unwrap_or_default(),
+            SettingValue::Channel(id) | SettingValue::Role(id) => {
+                id.map(|id| id.to_string()).unwrap_or_default()
+            }
             SettingValue::Roles(ids) => join(ids.iter().map(ToString::to_string).collect()),
             SettingValue::Ranks(ranks) => join(
                 ranks
@@ -262,11 +256,8 @@ impl SettingValue {
             }
         };
         match self {
-            SettingValue::ChannelOrGuild(None) => "the guild channel".into(),
             SettingValue::Channel(None) | SettingValue::Role(None) => "none".into(),
-            SettingValue::Channel(Some(id)) | SettingValue::ChannelOrGuild(Some(id)) => {
-                format!("<#{id}>")
-            }
+            SettingValue::Channel(Some(id)) => format!("<#{id}>"),
             SettingValue::Role(Some(id)) => format!("<@&{id}>"),
             SettingValue::Roles(ids) => list(ids.iter().map(|id| format!("<@&{id}>")).collect()),
             SettingValue::Ranks(ranks) => list(

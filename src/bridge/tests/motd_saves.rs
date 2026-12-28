@@ -164,3 +164,58 @@ fn a_refusal_partway_lists_the_lines_that_did_not_save() {
         )
     );
 }
+
+// Staff choose the words of the MOTD, and Hypixel repeats them in its list of the MOTD and in its
+// answer to a saved line.
+const READ_AS_NEWS: [&str; 4] = [
+    "Say hi to Bob who joined the guild!",
+    "Steve left the guild!",
+    "Alex has muted banana for fun",
+    "Bob has invited you to join their guild, Foxes",
+];
+
+#[test]
+fn a_motd_line_that_reads_as_a_notification_is_listed_and_saved() {
+    for text in READ_AS_NEWS {
+        let (mut core, now) = settled_core();
+        let old = [text, "Be nice"];
+        let mut actions = submit(&mut core, &old, &format!("Be nice\n{text}"), now);
+        actions.extend(feed(&mut core, &motd_list(&old), after(now, 1)));
+        let replies = [
+            "Cleared Guild MOTD",
+            "Set line #1 to 'Be nice'!",
+            &format!("Set line #2 to '{text}'!"),
+        ];
+        let (_, saved) = answer_steps(&mut core, &replies, after(now, 1));
+        actions.extend(saved);
+        let page = page_text(edited(&actions));
+        assert!(page.contains("✅ Saved the MOTD."), "{text}: {page}");
+        let before = ("Before".into(), format!("```\n1. {text}\n2. Be nice\n```"));
+        assert!(audit_fields(&actions).1.contains(&before), "{actions:?}");
+        assert!(
+            !(actions.iter()).any(|action| matches!(action, Action::PostCard { .. })),
+            "{actions:?}"
+        );
+    }
+}
+
+#[test]
+fn a_line_that_repeats_the_motd_is_no_notification() {
+    // Whether the trace names a player, the log does, and the bridge acts on the line.
+    let told = |note: &TraceNote, actions: &[Action]| {
+        let logged = (actions.iter()).any(|action| matches!(action, Action::LogPlayer(_)));
+        let acted = (actions.iter())
+            .any(|action| !matches!(action, Action::LogUnhandled { .. } | Action::LogPlayer(_)));
+        (note.player.is_some(), logged, acted)
+    };
+    let mut cases = vec![("Steve left the guild!".to_string(), (true, true, true))];
+    for text in READ_AS_NEWS {
+        cases.push((format!("| 1. {text}"), (false, false, false)));
+        cases.push((format!("Set line #1 to '{text}'!"), (false, false, false)));
+    }
+    for (text, news) in cases {
+        let (mut core, now) = settled_core_with(knows_steve());
+        let (actions, note) = core.handle_traced(line(&text), now);
+        assert_eq!(told(&note, &actions), news, "{text}: {actions:?}");
+    }
+}

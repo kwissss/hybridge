@@ -282,7 +282,6 @@ fn the_stored_words_stay_as_released() {
             "discord.guild_channel",
             "discord.officer_channel",
             "discord.log_channel",
-            "guild_notifications.channel",
             "discord.officer_roles",
             "discord.admin_roles",
             "discord.verified_role",

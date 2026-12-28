@@ -349,7 +349,7 @@ A chat line from the game that the bridge does not understand and that no waitin
 _Avoid_: Unknown message, unparsed line
 
 **Trace note**:
-What the bridge notes about one event for the event's trace, beside the event's actions. It holds fixed names and times, never a line's text or a player's name.
+What the bridge notes about one event for the event's trace, beside the event's actions. It holds fixed names, times, and the UUID and the name of the player whom the event is about, never the text of a line or an argument of a command.
 _Avoid_: Trace action, span action
 
 ## Commands

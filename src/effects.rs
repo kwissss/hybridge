@@ -23,6 +23,7 @@ use crate::telemetry::{self, LOGIN_CODE, Linked, Traced, start_action_span};
 
 mod apply;
 mod edits;
+mod player_log;
 mod posts;
 mod queue;
 
@@ -415,6 +416,7 @@ impl Effects {
             Action::LogCutList(lines) => {
                 warn!(lines = lines.join("\n"), "member list cut short");
             }
+            Action::LogPlayer(log) => player_log::write(&log),
             Action::Respond {
                 interaction,
                 response: Response::UpdateCard(card),

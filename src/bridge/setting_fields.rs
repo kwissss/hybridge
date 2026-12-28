@@ -232,13 +232,11 @@ impl Core {
             })
         };
         blocks.push(match value {
-            SettingValue::Channel(selected) | SettingValue::ChannelOrGuild(selected) => {
-                Block::Select(Select::Channel {
-                    id,
-                    placeholder,
-                    selected,
-                })
-            }
+            SettingValue::Channel(selected) => Block::Select(Select::Channel {
+                id,
+                placeholder,
+                selected,
+            }),
             SettingValue::Role(selected) => roles(selected.into_iter().collect(), 1),
             SettingValue::Roles(selected) => roles(selected, MENU_OPTIONS),
             SettingValue::Pick(choice, choices) => Block::Select(Select::Choice {

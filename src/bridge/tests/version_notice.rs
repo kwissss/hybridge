@@ -197,10 +197,7 @@ fn without_a_guild_channel_the_line_in_the_game_saves_the_version() {
         announced_version: Some("0.1.3".into()),
         ..Kept::default()
     };
-    let settings = settings()
-        .with_version("0.1.4")
-        .with_guild_channel(None)
-        .with_notification_channel(None);
+    let settings = settings().with_version("0.1.4").with_guild_channel(None);
     let mut core = core_from((settings, kept));
     let events = vec![
         (0, Event::Connected(Side::Discord)),
