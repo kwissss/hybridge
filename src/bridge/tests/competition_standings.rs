@@ -337,3 +337,46 @@ fn the_card_after_a_restart_does_not_show_a_player_who_left_the_guild() {
         );
     }
 }
+
+// Alex left while the bridge was offline, and the list has a name that Mojang gives no player.
+fn ended_with_an_old_name_listed(name: &str) -> World {
+    let mut world = signed_up(name, &["Alex", "Bob"]);
+    world.go_to(november(16, 0, 5));
+    world.weigh(&[(ALEX, 110.0), (BOB, 101.0)]);
+    world.go_to(november(18, 12, 0));
+    world.members = vec!["Steve", "Bob", "Oldcarl"];
+    world.mojang_works = false;
+    world.forget();
+    world.down_until(november(19, 1, 1));
+    world.wait(3);
+    world.handle(no_player("oldcarl"));
+    world.wait(600);
+    world
+}
+
+fn guild_answer(world: &mut World, answer: Event) {
+    world.handle(answer);
+    world.wait(3);
+}
+
+#[test]
+fn a_result_waits_for_the_guild_data_while_the_list_has_an_old_name() {
+    let mut world = ended_with_an_old_name_listed("standings-old-name");
+    assert_eq!(world.lines, Vec::<String>::new());
+    let members = [super::members_page::BRIDGE_ACCOUNT, STEVE, BOB, CARL];
+    guild_answer(&mut world, super::old_name_bridge::guild_of(&members));
+    assert_eq!(world.lines, ["Winter Rush is over, #1 Bob +1"]);
+}
+
+// Without the guild data, nothing shows that Alex left.
+#[test]
+fn a_result_does_not_wait_after_a_failed_read_of_the_guild_data() {
+    let mut world = ended_with_an_old_name_listed("standings-old-name-failed");
+    assert_eq!(world.lines, Vec::<String>::new());
+    guild_answer(&mut world, super::old_name_bridge::refused_key());
+    let [line] = &world.lines[..] else {
+        panic!("{:?}", world.lines);
+    };
+    let result = "Winter Rush is over, #1 Alex +10, #2 Bob +1.";
+    assert!(line.starts_with(result), "{line}");
+}

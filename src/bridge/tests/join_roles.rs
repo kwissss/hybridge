@@ -365,7 +365,7 @@ fn a_linked_member_outside_the_list_loses_their_roles_once_no_name_is_pending() 
 }
 
 // A failed lookup of Bob holds Steve's roles until a lookup answers. No player has the name
-// Bob, so Bob is a member who renamed, and Steve is outside the guild.
+// Bob, so Bob is a member who renamed, and the guild data shows that Steve is outside the guild.
 #[test]
 fn a_name_that_no_player_has_holds_no_roles() {
     let (mut core, now) = core_with_bob_listed();
@@ -378,7 +378,9 @@ fn a_name_that_no_player_has_holds_no_roles() {
         "{actions:?}"
     );
     let (mut core, now) = core_with_bob_listed();
-    let actions = core.handle(no_player("bob"), now);
+    core.handle(no_player("bob"), now);
+    let guild = super::old_name_bridge::guild_of(&[super::members_page::BRIDGE_ACCOUNT, BOB]);
+    let actions = core.handle(guild, now);
     assert!(
         actions.contains(&sync(
             &[VERIFIED],

@@ -57,7 +57,7 @@ impl Core {
     // The members who signed up and are in the guild, as far as the bridge knows.
     fn competitors(&self, competition: &Competition) -> impl Iterator<Item = PlayerUuid> {
         (competition.players().copied())
-            .filter(|uuid| self.membership(*uuid) != Membership::Outside)
+            .filter(|uuid| self.sure_membership(*uuid) != Membership::Outside)
     }
 
     pub(super) fn standings(&self, competition: &Competition) -> Vec<Ranked> {
@@ -87,11 +87,13 @@ impl Core {
     }
 
     // The result comes with the last read, or an hour after the end without it. It waits for the
-    // member list, because only members of the guild are in it.
+    // member list, and for the guild data while the list has old names, because only members of the
+    // guild are in it.
     pub(super) fn end_competitions(&mut self, wall: SystemTime) -> Vec<Action> {
         if !self.bridge_account.in_guild()
             || !self.member_list_known()
             || self.member_list_finding()
+            || self.old_names_asked()
             || self.coleweight_rounds.running()
         {
             return vec![];

@@ -96,6 +96,10 @@ impl LastSeen {
         self.written.insert(uuid);
     }
 
+    pub(super) fn check_again(&mut self) {
+        self.check = true;
+    }
+
     fn came_online(&mut self, uuid: PlayerUuid, at: SystemTime) {
         let seen = self.online.entry(uuid).or_insert(at);
         *seen = at.max(*seen);
@@ -285,7 +289,7 @@ impl Core {
         }
         self.last_seen.check = false;
         let gone: Vec<PlayerUuid> = (self.last_seen.uuids())
-            .filter(|uuid| self.membership(*uuid) == Membership::Outside)
+            .filter(|uuid| self.sure_membership(*uuid) == Membership::Outside)
             .collect();
         for uuid in gone {
             self.last_seen.remove(uuid);

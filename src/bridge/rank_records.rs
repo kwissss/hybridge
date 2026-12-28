@@ -128,7 +128,7 @@ impl Core {
         actions.extend(self.demotions_listed(now));
         let changed = |uuid: &PlayerUuid, rank: &Rank| match self.listed_rank(*uuid) {
             Some(listed) => listed != rank,
-            None => self.membership(*uuid) == Membership::Outside,
+            None => self.sure_membership(*uuid) == Membership::Outside,
         };
         let records = &self.rank_records;
         let mut taken = sorted(&records.given);

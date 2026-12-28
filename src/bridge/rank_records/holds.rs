@@ -45,7 +45,7 @@ impl Core {
     // A hold stays while its member's membership is not known yet.
     pub(super) fn holds_outside(&mut self) -> Vec<Action> {
         let gone = (self.rank_records.holds.iter().copied())
-            .filter(|uuid| self.membership(*uuid) == Membership::Outside)
+            .filter(|uuid| self.sure_membership(*uuid) == Membership::Outside)
             .collect();
         self.holds_ended(gone)
     }

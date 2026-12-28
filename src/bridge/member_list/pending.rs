@@ -21,6 +21,7 @@ impl Core {
             Err(_) => {}
         }
         if answered && self.member_list.finding.is_empty() {
+            actions.extend(self.ask_about_old_names(now));
             actions.extend(self.list_announced(ListAnnouncement::Settled, now));
         }
         actions

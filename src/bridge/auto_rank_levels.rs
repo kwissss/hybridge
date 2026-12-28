@@ -117,7 +117,7 @@ impl Core {
     // A level stays while its member's membership is not known yet.
     pub(super) fn levels_outside(&mut self) -> Vec<Action> {
         let gone: Vec<PlayerUuid> = (self.auto_ranks.levels.keys().copied())
-            .filter(|uuid| self.membership(*uuid) == Membership::Outside)
+            .filter(|uuid| self.sure_membership(*uuid) == Membership::Outside)
             .collect();
         self.levels_removed(gone)
     }

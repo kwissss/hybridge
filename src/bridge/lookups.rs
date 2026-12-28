@@ -19,7 +19,7 @@ const KEPT_BYTES: usize = 16 << 20;
 
 // Hypixel's API policy allows guild activity tracking with no more than one request
 // for the same player an hour.
-const GUILD_TTL: Duration = Duration::from_secs(3600);
+pub(super) const GUILD_TTL: Duration = Duration::from_secs(3600);
 
 // What a feature asks the Hypixel API about a player.
 #[derive(Debug, Clone, Copy, PartialEq)]
