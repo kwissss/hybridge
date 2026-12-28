@@ -143,7 +143,10 @@ fn a_heading_keeps_its_marks_before_the_head() {
     let expected = format!("### {}👋 [VIP] Steve joined the guild!", head(STEVE, 77));
     assert_eq!(
         actions,
-        [card_to(GUILD_CHANNEL, notification_text(&expected))]
+        [
+            card_to(GUILD_CHANNEL, notification_text(&expected)),
+            Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
+        ]
     );
 }
 

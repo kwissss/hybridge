@@ -92,6 +92,7 @@ fn a_kick_runs_only_after_the_officer_confirms() {
                     RED
                 )
             ),
+            Action::LogPlayer(PlayerLog::Kicked(player_logs::steve())),
         ]
     );
 }

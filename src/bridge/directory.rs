@@ -7,7 +7,7 @@ use super::discord_text::OutsideText;
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::member_list::Membership;
 use super::shown_name::ShownName;
-use super::{Action, Core, Part, PlayerUuid, RowChanges};
+use super::{Action, Core, NamedPlayer, Part, PlayerUuid, RowChanges};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -321,6 +321,14 @@ impl Core {
             Some(response) if response.status == 404 => Err(Missing::NoPlayer),
             _ => Err(Missing::Unavailable),
         };
+        // The asked name can be any word that a member typed, so only Mojang's answer names the
+        // player. The other lookups name the UUID that they asked for.
+        if let (Fetch::UuidOfName(_), Ok((uuid, name))) = (&fetch, &answer) {
+            self.trace.player = Some(NamedPlayer {
+                uuid: Some(*uuid),
+                name: Some(name.clone()),
+            });
+        }
         self.directory_answer(fetch, answer, now)
     }
 

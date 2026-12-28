@@ -50,6 +50,7 @@ fn a_banned_player_who_joins_anyway_is_kicked_with_an_alert() {
                 "Steve joined the guild but is banned, so Hybridge kicks them. Reason: griefing",
                 RED
             ),
+            Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
             Action::SendInGame("g kick Steve griefing".into()),
         ]
     );
@@ -102,6 +103,7 @@ fn after_a_kick_refused_for_its_permission_a_banned_player_who_joins_only_alerts
                 RED
             ),
             steve_joined(),
+            Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
         ]
     );
     let opened = core.handle(
@@ -217,6 +219,7 @@ fn the_kick_of_a_banned_player_who_joins_is_cut_to_one_line_when_the_filter_grow
                 ),
                 RED
             ),
+            Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
             cut_kick(),
         ]
     );

@@ -8,7 +8,7 @@ use super::grouped_notices::{GroupLine, Who};
 use super::held_posts::HeadWait;
 use super::invites::SentInvite;
 use super::login_notices::login_text;
-use super::{Action, Card, Core, GREEN, LoginNotices, RED, notification};
+use super::{Action, Card, Core, GREEN, LoginNotices, NamedPlayer, PlayerLog, RED, notification};
 
 // The guild notifications that wait for the UUID of their player, one lookup for each line.
 #[derive(Default)]
@@ -110,6 +110,11 @@ impl Core {
         let player = found.as_ref().ok().cloned();
         let player = player.as_ref();
         let kind = line.kind;
+        let log = match player {
+            Some(player) => Some(player.into()),
+            None => NamedPlayer::unknown(&line.player),
+        }
+        .and_then(|player| PlayerLog::of_notification(kind, player));
         let invite = match player {
             Some(player) if kind == Notification::JoinedGuild => {
                 self.take_invite_and_give_rank(player, now)
@@ -160,6 +165,7 @@ impl Core {
                 actions.extend(self.post_notification(kind, card, grouped, now));
             }
         }
+        actions.extend(log.map(Action::LogPlayer));
         actions
     }
 
