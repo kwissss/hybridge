@@ -42,6 +42,15 @@ pub(super) enum Answer {
     LastLogout(PlayerUuid, Result<LastLogout, String>),
 }
 
+// What a lookup of a player needs of another member of their co-op.
+#[derive(Clone)]
+pub struct OtherMember {
+    // Null where Hypixel gives none, such as for a member who left.
+    pub collection: Value,
+    // The list of the collection tiers that this member unlocked.
+    pub unlocked_tiers: Value,
+}
+
 // A player's data on their selected SkyBlock profile, and their best level.
 pub(super) struct Profile {
     // The profile's name, such as Apple.
@@ -50,9 +59,7 @@ pub(super) struct Profile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
-    // The `collection` object of each other member of the co-op, or null where Hypixel gives
-    // none, such as for a member who left.
-    pub others_collections: Vec<Value>,
+    pub others: Vec<OtherMember>,
     // The highest SkyBlock level among the player's active profiles, for each check of a level.
     // The selected profile can be a new or a Bingo one.
     pub best_level: u64,
@@ -318,9 +325,12 @@ fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
         bank: profile["banking"]["balance"]
             .as_f64()
             .map(|balance| balance as u64),
-        others_collections: (profile["members"].as_object().into_iter().flatten())
+        others: (profile["members"].as_object().into_iter().flatten())
             .filter(|(member, _)| *member != uuid.as_str())
-            .map(|(_, member)| member["collection"].clone())
+            .map(|(_, member)| OtherMember {
+                collection: member["collection"].clone(),
+                unlocked_tiers: member["player_data"]["unlocked_coll_tiers"].clone(),
+            })
             .collect(),
         best_level,
         best_member: member_of(best),

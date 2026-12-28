@@ -18,7 +18,7 @@ use super::commands::skyblock::{
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::lookups::{Asking, Profile, Question};
+use super::lookups::{Asking, OtherMember, Profile, Question};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel API key. Ask an admin to set one.";
@@ -32,9 +32,7 @@ pub struct MemberProfile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
-    // The `collection` object of each other member of the co-op, or null where Hypixel gives
-    // none, such as for a member who left.
-    pub others_collections: Vec<Value>,
+    pub others: Vec<OtherMember>,
 }
 
 #[derive(Default)]
@@ -216,7 +214,7 @@ impl Core {
                 profile: found.name.clone(),
                 member: found.member.clone(),
                 bank: found.bank,
-                others_collections: found.others_collections.clone(),
+                others: found.others.clone(),
             });
             actions.extend(self.lookup_answer(requester, lookup, profile));
         }

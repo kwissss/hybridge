@@ -8,7 +8,6 @@ use super::{Argument, Definition, Invocation, Kind, PLAYER};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::collections::{Collection, Collections};
-use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::MemberProfile;
 use crate::bridge::{Action, CommandAnswer, Core};
 
@@ -45,8 +44,22 @@ fn collection(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<
     core.answer(invocation.requester, CommandAnswer::in_game(hint))
 }
 
+// Hypixel lists each tier that a member unlocked as the ID of the item and the tier, such as
+// `MITHRIL_ORE_9`, and `MITHRIL_ORE_-1` for none. A tier can be above the last one.
+fn unlocked_tier(unlocked: &Value, item: &str) -> Option<usize> {
+    (unlocked.as_array()?.iter())
+        .filter_map(|tier| {
+            tier.as_str()?
+                .strip_prefix(item)?
+                .strip_prefix('_')?
+                .parse()
+                .ok()
+        })
+        .max()
+}
+
 // Pridge redraws a line in the exact shape of its rule for a next tier as a block. A co-op shares
-// its collections, so the amount is that of all its members.
+// its tiers but not the amount, so the line has the player's own.
 pub fn collection_answer(
     profile: &MemberProfile,
     collection: &Collection,
@@ -57,15 +70,19 @@ pub fn collection_answer(
         return Err(api_off("Collections", profile));
     }
     let own = experience(&own[item]);
-    let others = &profile.others_collections;
-    let amount = own
+    let others = &profile.others;
+    let total = own
         + others
             .iter()
-            .map(|other| experience(&other[item]))
+            .map(|other| experience(&other.collection[item]))
             .sum::<u64>();
-    let tier = level_of(amount, tiers);
-    let amount = bold(thousands(amount));
+    // The total misses the members without collections, and the unlocked tiers can lag behind it.
+    let tier = std::iter::once(&profile.member["player_data"]["unlocked_coll_tiers"])
+        .chain(others.iter().map(|other| &other.unlocked_tiers))
+        .filter_map(|unlocked| unlocked_tier(unlocked, item))
+        .fold(level_of(total, tiers), usize::max);
     let player = format!("{} ({})", bold(&profile.player), profile.profile);
+    let amount = bold(thousands(own));
     let line = match tiers.get(tier) {
         Some(next) => format!(
             "{name} data for {player}: {}/{} ({amount}/{})",
@@ -76,12 +93,8 @@ pub fn collection_answer(
         None => format!("{player} has {amount} {name}."),
     };
     let mut post = on_discord(&line);
-    if !others.is_empty() {
-        let player = OutsideText::from(&profile.player);
-        post.push_str(&format!("\n-# {player} collected {} of it", thousands(own)));
-        if !others.iter().all(Value::is_object) {
-            post.push_str(", and the total may be higher");
-        }
+    if !others.is_empty() && others.iter().all(|other| other.collection.is_object()) {
+        post.push_str(&format!("\n-# {} with the co-op", thousands(total)));
     }
     Ok(CommandAnswer::in_game(line).posted_as(post))
 }

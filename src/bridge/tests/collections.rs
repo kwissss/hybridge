@@ -168,7 +168,7 @@ fn co_op(others: &[(PlayerUuid, Value)]) -> String {
 }
 
 #[test]
-fn a_co_op_shows_the_amount_of_all_its_members_and_the_players_own() {
+fn a_co_op_has_a_shared_tier_and_shows_the_players_own_amount_and_the_total() {
     let alex = json!({ "collection": { "LOTUS": 100_000, "MITHRIL_ORE": 70, "SAND:1": 100_000 } });
     // A member who left the co-op.
     let left = json!({
@@ -179,21 +179,21 @@ fn a_co_op_shows_the_amount_of_all_its_members_and_the_players_own() {
     for (item, game, discord) in [
         (
             "lotus",
-            "Lotus data for PolarBlunk (Apple): 10/11 (239,447/250,000)",
-            "Lotus data for **PolarBlunk** (Apple): **10**/11 (**239,447**/250,000)\n\
-             -# PolarBlunk collected 120,000 of it",
+            "Lotus data for PolarBlunk (Apple): 10/11 (120,000/250,000)",
+            "Lotus data for **PolarBlunk** (Apple): **10**/11 (**120,000**/250,000)\n\
+             -# 239,447 with the co-op",
         ),
         (
             "mithril",
-            "Mithril data for PolarBlunk (Apple): 1/9 (70/250)",
-            "Mithril data for **PolarBlunk** (Apple): **1**/9 (**70**/250)\n\
-             -# PolarBlunk collected 0 of it",
+            "Mithril data for PolarBlunk (Apple): 1/9 (0/250)",
+            "Mithril data for **PolarBlunk** (Apple): **1**/9 (**0**/250)\n\
+             -# 70 with the co-op",
         ),
         (
             "red sand",
-            "PolarBlunk (Apple) has 100,000 Red Sand.",
-            "**PolarBlunk** (Apple) has **100,000** Red Sand.\n\
-             -# PolarBlunk collected 0 of it",
+            "PolarBlunk (Apple) has 0 Red Sand.",
+            "**PolarBlunk** (Apple) has **0** Red Sand.\n\
+             -# 100,000 with the co-op",
         ),
     ] {
         let (line, post) = shown(&format!("!coll PolarBlunk {item}"), &profiles);
@@ -201,21 +201,34 @@ fn a_co_op_shows_the_amount_of_all_its_members_and_the_players_own() {
     }
 }
 
+// Hypixel's numbers of these tiers can be above the last one, and -1 stands for none.
 #[test]
-fn a_co_op_with_a_member_without_collections_also_says_that_the_total_may_be_higher() {
-    let alex = json!({ "collection": { "LOTUS": 100_000 } });
-    let without = json!({ "leveling": { "experience": 5 } });
-    let (line, post) = shown(
-        "!coll PolarBlunk lotus",
-        &co_op(&[(ALEX, alex), (BOB, without)]),
-    );
-    assert_eq!(
-        line,
-        "Lotus data for PolarBlunk (Apple): 10/11 (220,000/250,000)"
-    );
-    assert_eq!(
-        post,
-        "Lotus data for **PolarBlunk** (Apple): **10**/11 (**220,000**/250,000)\n\
-         -# PolarBlunk collected 120,000 of it, and the total may be higher"
-    );
+fn a_co_op_with_a_member_without_collections_takes_the_unlocked_tier_and_shows_no_total() {
+    let alex = json!({ "collection": { "LOTUS": 100_000, "MITHRIL_ORE": 70 } });
+    let without = json!({
+        "player_data": { "unlocked_coll_tiers": [
+            "MITHRIL_ORE_-1", "MITHRIL_ORE_1", "MITHRIL_ORE_2", "SAND:1_12", "LOTUS_3",
+        ] },
+    });
+    let profiles = co_op(&[(ALEX, alex), (BOB, without)]);
+    for (item, game, discord) in [
+        (
+            "lotus",
+            "Lotus data for PolarBlunk (Apple): 10/11 (120,000/250,000)",
+            "Lotus data for **PolarBlunk** (Apple): **10**/11 (**120,000**/250,000)",
+        ),
+        (
+            "mithril",
+            "Mithril data for PolarBlunk (Apple): 2/9 (0/2,500)",
+            "Mithril data for **PolarBlunk** (Apple): **2**/9 (**0**/2,500)",
+        ),
+        (
+            "red sand",
+            "PolarBlunk (Apple) has 0 Red Sand.",
+            "**PolarBlunk** (Apple) has **0** Red Sand.",
+        ),
+    ] {
+        let (line, post) = shown(&format!("!coll PolarBlunk {item}"), &profiles);
+        assert_eq!([line.as_str(), post.as_str()], [game, discord]);
+    }
 }

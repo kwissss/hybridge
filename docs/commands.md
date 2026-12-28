@@ -76,9 +76,9 @@ The names come from the list of mobs of [NotEnoughUpdates](https://github.com/No
 
 ## Collections
 
-`!collection <player> <item>` (or `!coll`) answers with the tier of a collection, the amount, and the amount that the next tier needs: `!coll PolarBlunk mithril`. At the last tier, it shows only the amount. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `redsand` finds Red Sand.
+`!collection <player> <item>` (or `!coll`) answers with the tier of a collection, the amount that the player collected, and the amount that the next tier needs: `!coll PolarBlunk mithril`. At the last tier, it shows only the amount. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `redsand` finds Red Sand.
 
-A co-op shares its collections, so the tier and the amount are those of all its members. A bridge channel also shows how much of it the player collected. Hypixel gives no collections for some co-op members, such as one who left, and the bridge channel then adds that the total may be higher.
+A co-op shares its tiers, so what every member collected counts toward the next one. The amount is only the player's own, and a bridge channel also shows the total of the co-op. For some co-op members, such as one who left, Hypixel gives no collections. The total is not known then, so the bridge channel leaves it out.
 
 The names and the tiers come from Hypixel. Hybridge reads them at most once a day, so a new collection can be missing for a day.
 

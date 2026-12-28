@@ -595,7 +595,7 @@ The mean level of the ten skills that SkyBlock counts. The cosmetic skills, Rune
 _Avoid_: SA, average skill level
 
 **Collection**:
-How much of one item, such as Mithril, the members of a profile collected, with a tier for each amount that Hypixel sets. A co-op shares its collections, so the amount is the sum over its members.
+How much of one item, such as Mithril, a player collected on a profile. Hypixel sets an amount for each tier, and the members of a co-op reach the tiers together, with the sum of their amounts.
 _Avoid_: Resource, sack
 
 **Bestiary milestone**:
