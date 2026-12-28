@@ -55,7 +55,7 @@ impl NewMembers {
         }
     }
 
-    pub(super) fn joined_since(&self, uuid: PlayerUuid, since: Instant) -> bool {
+    pub(super) fn saw_join_since(&self, uuid: PlayerUuid, since: Instant) -> bool {
         (self.joined_at.get(&Joined::Player(uuid))).is_some_and(|at| *at >= since)
     }
 
