@@ -3,52 +3,66 @@ use std::time::{Duration, Instant};
 use super::Core;
 use super::send_queue::LineId;
 
-// Hypixel can refuse `limbo` or lose it, and each try doubles the wait for the next one.
+// Hypixel can refuse `limbo`, lose it, or move the account out again right after it. Each
+// `limbo` goes ahead of guild chat, so each one doubles the wait for the next one.
 const FIRST_PAUSE: Duration = Duration::from_secs(10);
+// Also how long the account stays in Limbo before the pauses start over.
 const MAX_PAUSE: Duration = Duration::from_secs(300);
 
 #[derive(Default)]
 pub(super) struct Limbo {
-    // Set from the moment when the bridge account was seen elsewhere until it is in Limbo.
-    away: Option<Away>,
+    // Set from the first move out of Limbo.
+    tries: Option<Tries>,
     // The last `limbo`, which can still wait in the send queue.
     line: Option<LineId>,
 }
 
-struct Away {
-    next_try: Instant,
+struct Tries {
+    next: Instant,
+    // The wait after the next try.
     pause: Duration,
+    // When the account came back to Limbo, while it is there.
+    arrived: Option<Instant>,
 }
 
 impl Limbo {
     pub(super) fn disconnected(&mut self) {
-        self.away = None;
+        self.tries = None;
     }
 }
 
 impl Core {
+    // The tick at the end of each event sends a `limbo` that is due.
     pub(super) fn in_limbo(&mut self, in_limbo: bool, now: Instant) {
         if in_limbo {
-            self.limbo.away = None;
+            if let Some(tries) = &mut self.limbo.tries {
+                tries.arrived.get_or_insert(now);
+            }
             self.drop_waiting_limbo();
-        } else if self.limbo.away.is_none() {
-            self.send_to_limbo();
-            self.limbo.away = Some(Away {
-                next_try: now + FIRST_PAUSE,
-                pause: FIRST_PAUSE,
-            });
+            return;
+        }
+        let tries = self.limbo.tries.get_or_insert(Tries {
+            next: now,
+            pause: FIRST_PAUSE,
+            arrived: None,
+        });
+        if let Some(arrived) = tries.arrived.take()
+            && now.duration_since(arrived) >= MAX_PAUSE
+        {
+            tries.next = now;
+            tries.pause = FIRST_PAUSE;
         }
     }
 
     pub(super) fn limbo_tick(&mut self, now: Instant) {
-        let Some(away) = &mut self.limbo.away else {
+        let Some(tries) = &mut self.limbo.tries else {
             return;
         };
-        if now < away.next_try {
+        if tries.arrived.is_some() || now < tries.next {
             return;
         }
-        away.pause = (away.pause * 2).min(MAX_PAUSE);
-        away.next_try = now + away.pause;
+        tries.next = now + tries.pause;
+        tries.pause = (tries.pause * 2).min(MAX_PAUSE);
         self.send_to_limbo();
     }
 
