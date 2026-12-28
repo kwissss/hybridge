@@ -100,6 +100,7 @@ pub async fn run_gateway(
         };
         // The member stays out of the cache, which needs only the bot's own member.
         if let Ok(GatewayEvent::MemberAdd(joined)) = &item {
+            // A lost join would leave the member without their join roles.
             let _ = priority.send(Event::JoinedServer {
                 server: joined.guild_id.into_nonzero(),
                 member: joined.user.id.into_nonzero(),
@@ -117,6 +118,7 @@ pub async fn run_gateway(
                 && let Some(access) = panel::server_access(guild, &cache, bot)
             {
                 let server = guild.into_nonzero();
+                // The same queue as the bot's removal, so an old access never comes after it.
                 let _ = priority.send(Event::BotAccess { server, access });
             }
         }
