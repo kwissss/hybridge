@@ -91,12 +91,12 @@ fn answers(actions: Vec<Action>) -> Vec<(&'static str, NonZeroU64)> {
 fn a_reply_without_read_message_history_goes_as_a_post() {
     let cases = [(true, "reply"), (false, "post")];
     for (history, expected) in cases {
-        let (mut core, now) = super::auto_links::core_with_auto_link();
+        let (mut core, now) = super::link_notices::core_with_link_notice();
         core.handle(
             in_guild_channel(&[(ChannelPermission::ReadMessageHistory, history)]),
             now,
         );
-        // A muted member's message gets the mute reply and the notice of the auto-link.
+        // A muted member's message gets the mute reply and the notice of the link.
         core.handle(line("[MVP++] Boss has muted [MVP+] PolarBlunk for 1h"), now);
         let actions = core.handle(discord("Alice", "hi"), now);
         assert_eq!(

@@ -101,13 +101,12 @@ impl Suggestion {
     }
 }
 
-// The Discord names on the guild members' Hypixel profiles, which auto-link and /link read
-// too.
+// The Discord names on the guild members' Hypixel profiles, which /link reads too.
 #[derive(Default)]
 pub struct ProfileNames {
     // By UUID, with the time of the read.
     read: HashMap<PlayerUuid, (Instant, Option<String>)>,
-    // One read at a time, as auto-link does, so the page never floods the API or holds up
+    // One read at a time, so the page never floods the API or holds up
     // lookups.
     queue: VecDeque<PlayerUuid>,
     current: Option<PlayerUuid>,
@@ -303,7 +302,7 @@ impl Core {
             return vec![];
         }
         let mut actions = self.read_profile_names(players, now);
-        // Auto-link or /link can have read the profile before.
+        // /link can have read the profile before.
         actions.extend(self.next_member_search(now));
         actions
     }
@@ -316,7 +315,7 @@ impl Core {
         }
     }
 
-    // Each answer counts, also one that auto-link or /link asked for.
+    // Each answer counts, also one that /link asked for.
     pub(super) fn profile_name_read(
         &mut self,
         uuid: PlayerUuid,

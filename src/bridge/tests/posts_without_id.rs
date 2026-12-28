@@ -1,13 +1,13 @@
 // Discord took the post, but its answer cannot be read, so the bridge does not know the message.
 use super::approvals::{SECOND_OFFICER, press_by, with_approval};
-use super::auto_link_notices::notice_dm_and_message;
-use super::auto_links::{core_with_auto_link, id, link, press};
+use super::auto_links::{id, link, press};
 use super::ban_cards::steve_banned;
 use super::blank_marks::{blank_core, says};
 use super::competition_world::{World, november};
 use super::grouped_notices::{alex_joins, alex_leaves, grouped_core};
 use super::head_emojis::uploaded;
 use super::join_requests::{JOINED, REQUEST, without_key};
+use super::link_notices::{core_with_link_notice, notice_dm_and_message};
 use super::moderation::officer_slash;
 use super::offers::{audit, core_with_offer_dm};
 use super::rank_grace_notices::{BOTH, CARLS, STEVES, dms, linked, notices};
@@ -114,7 +114,7 @@ fn a_member_whose_demotion_dm_has_no_id_does_not_count_as_one_without_a_dm() {
 
 #[test]
 fn a_link_notice_whose_reply_has_no_id_does_not_go_out_again() {
-    let (mut core, now) = core_with_auto_link();
+    let (mut core, now) = core_with_link_notice();
     let first = core.handle(discord("Alice", "hi"), now);
     assert!(notice_dm_and_message(&first).is_some(), "{first:?}");
     let replied = Event::DirectMessageFailed {

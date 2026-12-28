@@ -411,3 +411,24 @@ fn force_linking_the_same_player_in_other_case_replaces_nothing() {
         "{actions:?}"
     );
 }
+
+// The kept server names itself, so the sync after a link needs no guild channel.
+#[test]
+fn a_new_link_syncs_on_the_bridge_server_without_a_guild_channel() {
+    let settings = settings()
+        .with_guild_channel(None)
+        .with_verified_role(NonZeroU64::new(31));
+    let kept = Kept {
+        bridge_server: Some(SERVER),
+        ..knows_steve()
+    };
+    let (mut core, now) = connected_core_with((settings, kept));
+    let linked = core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now);
+    let synced: Vec<_> = (linked.iter())
+        .filter_map(|action| match action {
+            Action::SyncRoles(MemberSync { server, member, .. }) => Some((*server, member.get())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(synced, [(Some(SERVER), 7)]);
+}

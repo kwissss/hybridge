@@ -494,10 +494,6 @@ _Avoid_: Invite (the guild invite is only one part of an offer), reservation
 The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile, or which an admin sets with /forcelink.
 _Avoid_: Connection
 
-**Auto-link**:
-A link that the bridge makes without the member, because the player is in the guild and their Hypixel profile names the member's Discord username.
-_Avoid_: Auto-verify
-
 **Link members**:
 The page under Members where admins, and roles with /forcelink, link unlinked guild members to their Discord accounts.
 _Avoid_: Bulk link, mass link

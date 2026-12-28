@@ -71,7 +71,6 @@ impl Core {
             Answer::DiscordName(uuid, named) => {
                 let mut actions = self.profile_link_answered(uuid, &named);
                 actions.extend(self.profile_name_read(uuid, &named, now));
-                actions.extend(self.auto_link_answered(uuid, named, now));
                 actions
             }
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),

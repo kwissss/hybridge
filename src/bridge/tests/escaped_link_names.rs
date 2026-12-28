@@ -1,9 +1,7 @@
 // The answers about links name the player in Discord markdown, so the name shows escaped there.
 // The same answer in the game keeps the name as it is.
 use super::accounts::{forcelink, link_slash, unlink_slash};
-use super::auto_links::{
-    HYPIXEL_PLAYER, auto_settings, directory_knows, found, link, mojang, named, uuid_for,
-};
+use super::auto_links::{HYPIXEL_PLAYER, directory_knows, link, mojang};
 use super::discord_inputs::discord;
 use super::moderation::officer_slash;
 use super::*;
@@ -173,38 +171,6 @@ fn a_link_by_the_hypixel_profile_escapes_the_name() {
     assert_eq!(
         first_card(&core.handle(no_player("_nobody_"), now)),
         "**Link**\nNo player is named \\_Nobody\\_."
-    );
-}
-
-#[test]
-fn the_audit_entry_of_an_auto_link_escapes_the_name() {
-    let (settings, _) = auto_settings();
-    let kept = Kept {
-        player_names: directory_knows(&["_Polar_"]),
-        ..Kept::default()
-    };
-    let (mut core, now) = connected_core_with((settings, kept));
-    core.handle(Event::Tick, now);
-    let members = [
-        "-----------------------------------------------------",
-        "Guild Name: Quiet Harbor Lanterns",
-        "",
-        "                             -- Guild Master --",
-        "[MVP+] _Polar_ ●  ",
-        "Total Members: 1",
-        "Online Members: 1",
-        "-----------------------------------------------------",
-    ];
-    for text in members {
-        core.handle(line(text), now);
-    }
-    let polar = uuid_for("_Polar_");
-    core.handle(fetched(Fetch::Player(polar), &named(Some("kwis."))), now);
-    let actions = core.handle(found("kwis.", Some(9)), now);
-    let text = "<@9> is linked to \\_Polar\\_, because \\_Polar\\_'s Hypixel profile names their Discord account.";
-    assert!(
-        actions.contains(&audited(titled("Auto-link", text, GREEN, &[]))),
-        "{actions:?}"
     );
 }
 

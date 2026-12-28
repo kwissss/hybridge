@@ -5,7 +5,7 @@ use super::{
     Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Competition,
     CompetitionChange, Departure, DiceCount, Downtime, ExperienceDay, GivenRank, GracePeriod,
     HeadArt, InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
-    PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended, Refusal,
+    PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended,
     RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
 
@@ -77,10 +77,9 @@ macro_rules! kept_state {
 
 kept_state! {
     Links links: Vec<Link>,
-    // Auto-links that their members have not heard about.
+    // Links that version 0.1.10 and older made without asking, and that their members have not
+    // heard about.
     LinkNotices link_notices: Vec<Link>,
-    // Removed links that auto-link does not make again.
-    LinkRefusals link_refusals: Vec<Refusal>,
     // Game mutes of guild members by UUID, with the time left.
     Mutes mutes: Vec<(PlayerUuid, Duration)>,
     // The table has a row for each guild member, so a save holds only the changed rows.

@@ -199,7 +199,7 @@ fn a_link_from_the_page_sends_the_member_nothing() {
         )),
         "{actions:?}"
     );
-    // The member speaks in a bridge channel, which is when an auto-link's notice goes out.
+    // The member speaks in a bridge channel, which is when a link notice goes out.
     let spoke = core.handle(
         Event::DiscordMessage(Box::new(DiscordMessage {
             user: id(101),
