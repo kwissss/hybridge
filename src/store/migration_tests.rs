@@ -33,7 +33,7 @@ fn token_of(connection: &Connection) -> String {
         .unwrap()
 }
 
-const TOKEN: &str = "INSERT INTO microsoft_token (id, token) VALUES (1, 'kept')";
+pub(super) const TOKEN: &str = "INSERT INTO microsoft_token (id, token) VALUES (1, 'kept')";
 
 #[test]
 fn a_database_of_the_starting_schema_keeps_its_values_and_has_no_announced_version() {

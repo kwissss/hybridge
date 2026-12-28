@@ -19,7 +19,6 @@ fn guild(officer: RankRule, until: u64) -> (Core, Instant) {
             }],
             grace_periods: vec![carls_grace(until, None)],
             last_rank_run: Some(wall(0)),
-            last_guild_data_read: None,
             ..kept
         },
     ))

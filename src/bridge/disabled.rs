@@ -139,7 +139,6 @@ impl Core {
         let guild = settings.guild_channel();
         let officer = settings.officer_channel();
         let waitlist = settings.waitlist_channel();
-        let synced = settings.managed_roles().next().is_some() || !settings.join_roles().is_empty();
         let roles = Need::Discord("Manage Roles", |access| access.manage_roles());
         let nicknames = Need::Discord("Manage Nicknames", |access| access.manage_nicknames());
         let bridge: Vec<NonZeroU64> = [guild, officer].into_iter().flatten().collect();
@@ -172,7 +171,13 @@ impl Core {
             Row {
                 keys: Key::role_sync,
                 starts: &[Start::Resync],
-                ..row(RoleSync, Area::Roles, synced, roles, "Role sync is")
+                ..row(
+                    RoleSync,
+                    Area::Roles,
+                    settings.syncs_roles(),
+                    roles,
+                    "Role sync is",
+                )
             },
             Row {
                 starts: &[Start::ForgetWebhookRefusals],

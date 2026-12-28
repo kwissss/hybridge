@@ -4,6 +4,7 @@
 use std::time::Instant;
 
 use super::{ListAnnouncement, MemberList, Membership};
+use crate::bridge::disabled::Feature;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::lookups::GUILD_TTL;
@@ -16,8 +17,12 @@ impl MemberList {
 }
 
 impl Core {
-    // Without the pause after a failed read, each list would send the request again.
+    // Hypixel's API policy allows a read of the guild that nobody asked for only to sync the Discord
+    // roles. Without the pause after a failed read, each list would send the request again.
     pub(super) fn ask_about_old_names(&mut self, now: Instant) -> Vec<Action> {
+        if !self.settings.syncs_roles() || !self.can_run(Feature::RoleSync) {
+            return vec![];
+        }
         if !self.member_list.has_old_names() || self.guild_data.failed_within(GUILD_TTL, now) {
             return vec![];
         }

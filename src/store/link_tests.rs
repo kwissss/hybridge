@@ -1,6 +1,5 @@
 use std::io::{Read, pipe};
 
-use super::migration_tests::database_at;
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
@@ -91,54 +90,6 @@ fn link_notices_survive_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).link_notices, [link(8)]);
-}
-
-// SQLite leaves deleted rows readable in the file unless it overwrites them.
-#[test]
-fn a_database_of_version_14_loses_the_refused_links_and_the_setting_also_from_the_file() {
-    let folder = Folder::new("migrate-link-refusals");
-    let connection = database_at(&folder, 14);
-    connection
-        .execute_batch(&format!(
-            "INSERT INTO settings (key, value) VALUES
-             ('commands.prefix', '?'), ('discord.auto_link', 'false'), ('soopy.prefix', '.');
-             INSERT INTO links (discord, uuid) VALUES (7, '{STEVE}');
-             INSERT INTO link_notices (discord, uuid) VALUES (7, '{STEVE}');
-             INSERT INTO link_refusals (uuid, discord, named, place)
-             VALUES ('{ALEX}', 8, 'harbor.moth', 0), ('{STEVE}', 9, 'quill.moth', 1);"
-        ))
-        .unwrap();
-    drop(connection);
-    let in_file = || {
-        let bytes = std::fs::read(folder.database()).unwrap();
-        [
-            "discord.auto_link",
-            ALEX.as_str(),
-            "harbor.moth",
-            "quill.moth",
-        ]
-        .map(|text| {
-            bytes
-                .windows(text.len())
-                .any(|part| part == text.as_bytes())
-        })
-    };
-    assert_eq!(in_file(), [true; 4]);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(in_file(), [false; 4]);
-    let mut settings = store.settings().unwrap();
-    settings.sort();
-    assert_eq!(
-        settings,
-        [("commands.prefix", "?"), ("soopy.prefix", ".")]
-            .map(|(key, value)| (key.to_string(), value.to_string()))
-    );
-    let steve = Link {
-        discord: member(7),
-        uuid: STEVE,
-    };
-    assert_eq!(kept(&store).links, std::slice::from_ref(&steve));
-    assert_eq!(kept(&store).link_notices, [steve]);
 }
 
 #[test]

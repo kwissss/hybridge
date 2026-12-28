@@ -98,7 +98,7 @@ pub(super) fn kept(names: &[Named], last_seen: &[PlayerUuid]) -> Kept {
             .into(),
         // The gains of a player outside the guild stay for 30 days.
         coleweight: gained(&both.map(|uuid| (uuid, 31, 5.0))),
-        ..guild_data_read()
+        ..Kept::default()
     }
 }
 
@@ -113,8 +113,14 @@ pub(super) struct Bridge {
 impl Bridge {
     pub(super) fn new(start: (Settings, Kept)) -> Self {
         let (settings, kept) = start;
-        let (mut core, now) = ready_core_with((synced_roles(settings), kept));
-        core.handle(bot_has_role_sync_permissions(), now);
+        let start = (synced_roles(settings), kept);
+        Self::with_access(start, bot_has_role_sync_permissions())
+    }
+
+    // With the roles that these settings sync, and this access of the bot.
+    pub(super) fn with_access(start: (Settings, Kept), access: Event) -> Self {
+        let (mut core, now) = ready_core_with(start);
+        core.handle(access, now);
         Self {
             core,
             now: now + Duration::from_secs(120),

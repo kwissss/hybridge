@@ -24,7 +24,6 @@ mod departures;
 mod dice_stats;
 mod downtimes;
 mod emoji_art;
-mod guild_experience;
 mod inactivity;
 mod join_dates;
 mod last_seen;
@@ -283,7 +282,12 @@ const MIGRATIONS: &[&str] = &["
     UPDATE dice_stats SET win_streak = rolls > 0 AND dry = 0,
         longest_win_streak = sixes > 0 OR sevens > 0;
 ", "
-    -- Without it, SQLite leaves the deleted rows readable in the file.
+    -- Without this, SQLite leaves the deleted rows readable in the file.
+    PRAGMA secure_delete = ON;
+    DROP TABLE guild_experience;
+    DROP TABLE guild_data_read;
+", "
+    -- Without this, SQLite leaves the deleted rows readable in the file.
     PRAGMA secure_delete = ON;
     DELETE FROM settings WHERE key = 'discord.auto_link';
     DROP TABLE link_refusals;
@@ -366,7 +370,6 @@ impl Store {
             given_ranks: self.given_ranks()?,
             grace_periods: self.grace_periods()?,
             pending_demotions: self.pending_demotions()?,
-            last_guild_data_read: self.last_guild_data_read()?,
             invites: self.invites(now)?,
             skyblock_version: self.skyblock_version()?,
             announced_version: self.announced_version()?,
@@ -412,8 +415,6 @@ impl Store {
             Part::GivenRanks(changes) => self.save_given_ranks(changes),
             Part::GracePeriods(changes) => self.save_grace_periods(changes),
             Part::PendingDemotions(changes) => self.save_pending_demotions(changes),
-            Part::GuildExperience(changes) => self.save_guild_experience(changes, now),
-            Part::LastGuildDataRead(at) => self.save_last_guild_data_read(*at),
             Part::Invites(invites) => self.save_invites(invites, now),
             Part::SkyBlockVersion(version) => self.save_skyblock_version(version.as_deref()),
             Part::AnnouncedVersion(version) => self.save_announced_version(version.as_deref()),
@@ -508,6 +509,8 @@ mod coleweight_tests;
 mod competition_tests;
 #[cfg(test)]
 mod database_tests;
+#[cfg(test)]
+mod deleting_migration_tests;
 #[cfg(test)]
 mod dice_stats_tests;
 #[cfg(test)]
