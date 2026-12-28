@@ -34,7 +34,6 @@ Where a row lists several values, the first one is the default.
 | `relay.link_encoder`            | `HYBRIDGE__RELAY__LINK_ENCODER`            | `pridge` or `none`                                                                       |
 | `relay.filtered_words`          | `HYBRIDGE__RELAY__FILTERED_WORDS`          | none, as `word,two words`                                                                |
 | `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `grouped`, `on`, or `off`                                                                |
-| `guild_notifications.channel`   | `HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL`   | the guild channel                                                                        |
 | `joining.auto_accept`           | `HYBRIDGE__JOINING__AUTO_ACCEPT`           | `false`                                                                                  |
 | `joining.min_level`             | `HYBRIDGE__JOINING__MIN_LEVEL`             | `0`                                                                                      |
 | `joining.max_coleweight_place`  | `HYBRIDGE__JOINING__MAX_COLEWEIGHT_PLACE`  | `off`, or the lowest coleweight place that may join, such as `17000`                     |

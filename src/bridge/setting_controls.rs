@@ -47,9 +47,6 @@ impl Core {
             (Control::Set(_), SettingValue::Channel(_)) => {
                 SettingValue::Channel(ids.first().copied())
             }
-            (Control::Set(_), SettingValue::ChannelOrGuild(_)) => {
-                SettingValue::ChannelOrGuild(ids.first().copied())
-            }
             (Control::Set(_), SettingValue::Role(_)) => SettingValue::Role(ids.first().copied()),
             (Control::Set(_), SettingValue::Roles(_)) => SettingValue::Roles(ids),
             (Control::Set(_), SettingValue::Pick(..)) => key.parse(first)?,

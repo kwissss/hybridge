@@ -44,13 +44,6 @@ settings! {
     LogChannel log_channel with_log_channel: Channel(Option<NonZeroU64>) = None,
         "discord.log_channel", "log channel", Channels, None,
         field("Log", "Alerts and audit entries show here.", "Log channel");
-    NotificationChannel notification_channel with_notification_channel: ChannelOrGuild(Option<NonZeroU64>) = None,
-        "guild_notifications.channel", "guild notifications channel", Channels, None,
-        field(
-            "Guild notifications",
-            "Joins, leaves, and rank changes show here.",
-            "Same as guild channel",
-        );
     OfficerRoles officer_roles with_officer_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.officer_roles", "officer roles", Access, None,
         field("Officer roles", "Can moderate and see officer chat.", "Officer roles");

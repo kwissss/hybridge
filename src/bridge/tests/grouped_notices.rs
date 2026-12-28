@@ -212,18 +212,6 @@ fn any_other_message_in_the_channel_ends_the_group() {
 }
 
 #[test]
-fn a_notification_channel_of_its_own_keeps_its_group_through_guild_chat() {
-    let own = settings().with_notification_channel(Some(OTHER_CHANNEL));
-    let (mut core, now) = core_with_group_in(OTHER_CHANNEL, own.clone());
-    core.handle(line("Guild > Steve: hi"), now);
-    core.handle(discord_with_id(2002, "hi"), now);
-    assert!(!starts_a_new_post(&mut core, now));
-    let (mut core, now) = core_with_group_in(OTHER_CHANNEL, own);
-    core.handle(Event::OtherMessage(message_in(OTHER_CHANNEL, 2002)), now);
-    assert!(starts_a_new_post(&mut core, now));
-}
-
-#[test]
 fn a_message_that_comes_before_discord_names_the_group_ends_it_when_it_is_newer() {
     for (other, ends) in [(2002, true), (2000, false)] {
         let (mut core, now) = grouped_core();

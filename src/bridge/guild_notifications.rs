@@ -1,4 +1,3 @@
-use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::chat_line::{Notification, Tone};
@@ -73,7 +72,7 @@ impl Core {
         };
         let Some(player) = player else {
             let card = self.notification_card(&line, None, None);
-            let Some(channel) = self.notification_channel() else {
+            let Some(channel) = self.access().guild_channel() else {
                 return vec![];
             };
             return self.post_card(channel, card);
@@ -171,7 +170,7 @@ impl Core {
         grouped: GroupLine,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(channel) = self.notification_channel() else {
+        let Some(channel) = self.access().guild_channel() else {
             return vec![];
         };
         if !kind.is_login_notice() {
@@ -182,13 +181,6 @@ impl Core {
             LoginNotices::On => self.post_card(channel, card),
             LoginNotices::Grouped => self.grouped_notice(channel, grouped, now),
         }
-    }
-
-    fn notification_channel(&self) -> Option<NonZeroU64> {
-        self.settings
-            .notification_channel()
-            .or(self.settings.guild_channel())
-            .filter(|&channel| self.access().can_post(channel))
     }
 
     fn notification_card(

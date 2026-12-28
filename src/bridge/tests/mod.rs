@@ -395,7 +395,6 @@ fn settings() -> Settings {
     Settings::default()
         .with_guild_channel(Some(GUILD_CHANNEL))
         .with_officer_channel(Some(OFFICER_CHANNEL))
-        .with_notification_channel(Some(GUILD_CHANNEL))
         .with_log_channel(Some(LOG_CHANNEL))
         .with_officer_roles(vec![NonZeroU64::new(OFFICER_ROLE).unwrap()])
         .with_admin_roles(vec![NonZeroU64::new(ADMIN_ROLE).unwrap()])
