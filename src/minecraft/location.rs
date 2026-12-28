@@ -27,10 +27,10 @@ pub(super) struct NewLocation(Arc<Mutex<Option<bool>>>);
 
 impl NewLocation {
     pub(super) fn take(&self) -> Option<bool> {
-        self.in_limbo().take()
+        self.lock().take()
     }
 
-    fn in_limbo(&self) -> MutexGuard<'_, Option<bool>> {
+    fn lock(&self) -> MutexGuard<'_, Option<bool>> {
         self.0
             .lock()
             .expect("nothing panics while it holds the lock")
@@ -67,7 +67,7 @@ fn read_locations(mut packets: MessageReader<ReceiveGamePacketEvent>, states: Qu
         };
         info!(server, "Hypixel named the server of the bridge account");
         if let Ok(state) = states.get(event.entity) {
-            *state.location.in_limbo() = Some(server == LIMBO);
+            *state.location.lock() = Some(server == LIMBO);
         }
     }
 }
