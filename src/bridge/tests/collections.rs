@@ -196,12 +196,12 @@ fn a_co_op_shows_the_amount_of_all_its_members_and_the_players_own() {
 }
 
 #[test]
-fn a_co_op_with_a_hidden_member_says_that_the_amount_may_be_too_low() {
+fn a_co_op_with_a_member_without_collections_says_that_the_amount_may_be_too_low() {
     let alex = json!({ "collection": { "LOTUS": 100_000 } });
-    let hidden = json!({ "leveling": { "experience": 5 } });
+    let without = json!({ "leveling": { "experience": 5 } });
     let (line, post) = shown(
         "!coll PolarBlunk lotus",
-        &co_op(&[(ALEX, alex), (BOB, hidden)]),
+        &co_op(&[(ALEX, alex), (BOB, without)]),
     );
     assert_eq!(
         line,
@@ -210,6 +210,6 @@ fn a_co_op_with_a_hidden_member_says_that_the_amount_may_be_too_low() {
     assert_eq!(
         post,
         "Lotus data for **PolarBlunk** (Apple): **10**/11 (**220,000**/250,000)\n\
-         -# A co-op member hides their collections, so the amount may be too low"
+         -# Hypixel gives no collections for at least one co-op member, so the amount may be too low"
     );
 }

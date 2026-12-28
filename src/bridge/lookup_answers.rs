@@ -32,7 +32,8 @@ pub struct MemberProfile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
-    // The `collection` object of each other member of the co-op, or null while the member hides it.
+    // The `collection` object of each other member of the co-op, or null where Hypixel gives
+    // none, such as for a member who left.
     pub others_collections: Vec<Value>,
 }
 
