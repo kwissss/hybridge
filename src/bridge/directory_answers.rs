@@ -8,7 +8,20 @@ use super::{Action, Core};
 impl Core {
     // A UUID now has a name.
     pub(super) fn name_announced(&mut self, player: &Player, now: Instant) -> Vec<Action> {
-        self.member_list_named(player, now)
+        let mut actions = self.member_list_named(player, now);
+        let announcement = Announcement {
+            name: player.name.plain().to_ascii_lowercase(),
+            answer: Ok(player.clone()),
+        };
+        // A request still waits for the lookup of its name. The join of its player can wait for the
+        // same lookup, and must be on record before the request goes on.
+        let card = |finding: &JoinFinding| matches!(finding, JoinFinding::Card(..));
+        for (finding, found) in self.joining.finding.collect_if(&announcement, card) {
+            if let JoinFinding::Card(tag, requested) = finding {
+                actions.extend(self.join_card_found(tag, requested, found));
+            }
+        }
+        actions
     }
 
     // Each feature takes the entries that waited for the name from its own state.

@@ -33,6 +33,12 @@ impl<T> Wanted<T> {
         }
     }
 
+    fn need_if(&mut self, needed: bool) {
+        if needed && matches!(self, Wanted::NotLookedUp) {
+            *self = Wanted::ToAsk;
+        }
+    }
+
     fn missing(&self) -> bool {
         matches!(self, Wanted::ToAsk | Wanted::Asked)
     }
@@ -103,8 +109,8 @@ impl Core {
             player: player.into(),
             uuid,
             until,
-            level: Wanted::needed(self.settings.min_level() > 0),
-            coleweight: Wanted::needed(self.settings.max_coleweight_place().is_some()),
+            level: Wanted::NotLookedUp,
+            coleweight: Wanted::NotLookedUp,
         });
         self.join_checks_tick(now)
     }
@@ -128,9 +134,22 @@ impl Core {
         self.join_checks_tick(now)
     }
 
+    // An admin can set a minimum while an auto-accept waits. While its lookup can't run,
+    // `join_decision` leaves the request to the officers.
+    fn mark_new_minimums(&mut self) {
+        let settings = &self.settings;
+        let level = settings.min_level() > 0 && settings.lookups();
+        let place = settings.max_coleweight_place().is_some() && settings.coleweight();
+        for check in &mut self.joining.checks.auto_accepts {
+            check.level.need_if(level);
+            check.coleweight.need_if(place);
+        }
+    }
+
     // An answer that still counts comes while its question is asked, so the list is read again
     // after each step.
     pub(super) fn join_checks_tick(&mut self, now: Instant) -> Vec<Action> {
+        self.mark_new_minimums();
         let mut actions = Vec::new();
         loop {
             let checks = &mut self.joining.checks;

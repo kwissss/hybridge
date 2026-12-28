@@ -4,7 +4,7 @@ use super::join_requests::{CARD, JOINED, NOT_BANNED, NOT_LINKED, REQUEST, edits,
 use super::moderation::officer_slash;
 use super::*;
 
-fn mojang(status: u16) -> Event {
+pub(super) fn mojang(status: u16) -> Event {
     let body = if status == 200 {
         super::auto_links::MOJANG_STEVE
     } else {
@@ -47,13 +47,13 @@ fn a_request_card_from_while_mojang_was_down_ends_when_its_player_joins() {
 
 // Mojang was down at Steve's request, so his card has no UUID. The member list shows a guild
 // without him.
-fn unnamed_card() -> (Core, Instant) {
+pub(super) fn unnamed_card() -> (Core, Instant) {
     let (mut core, now) = settled_core_with(settings().with_lookups(false));
     unnamed_request(&mut core, CARD, now);
     (core, now)
 }
 
-fn unnamed_request(core: &mut Core, message: MessageRef, now: Instant) {
+pub(super) fn unnamed_request(core: &mut Core, message: MessageRef, now: Instant) {
     core.handle(line(REQUEST), now);
     let post = core.handle(mojang(500), now);
     core.handle(posted(&post, Some(message)), now);
@@ -162,5 +162,86 @@ fn a_card_that_discord_refused_leaves_the_invite_button_to_the_older_card() {
     assert_eq!(
         edits(core.handle(Event::Tick, now + 5 * minute)),
         [offers_invite(CARD)]
+    );
+}
+
+// Mojang does not name Steve at the join either, and then names him for his UUID, as the guild
+// data asks.
+#[test]
+fn a_request_card_ends_as_joined_once_a_lookup_of_the_uuid_names_its_player() {
+    let says_joined = |actions: Vec<Action>| {
+        format!("{:?}", edits(actions)).contains("**Steve** joined the guild.")
+    };
+    let uuid_named = || {
+        let fetch = Fetch::NameOfUuid(STEVE);
+        fetched_with_limit(fetch, 200, super::auto_links::MOJANG_STEVE, None)
+    };
+    for (label, named) in [("control: by name", mojang(200)), ("by UUID", uuid_named())] {
+        let (mut core, now) = unnamed_card();
+        core.handle(line(JOINED), now);
+        core.handle(mojang(500), now);
+        if label.starts_with("control") {
+            core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
+        }
+        assert!(says_joined(core.handle(named, now)), "{label}");
+    }
+}
+
+// The join waits for the same lookup of the name as the request, so the lookup of the UUID does
+// not let the request go on.
+#[test]
+fn a_request_goes_on_only_with_the_lookup_of_its_name() {
+    let steps = |auto_accept: bool, joins: bool| {
+        let kept = Kept {
+            links: vec![super::auto_links::link(8, "Steve")],
+            ..Kept::default()
+        };
+        let settings = settings().with_lookups(false).with_auto_accept(auto_accept);
+        let (mut core, now) = settled_core_with((settings, kept));
+        core.handle(line(REQUEST), now);
+        if joins {
+            core.handle(line(JOINED), now);
+        }
+        let uuid_named = fetched(Fetch::NameOfUuid(STEVE), super::auto_links::MOJANG_STEVE);
+        [uuid_named, mojang(200)].map(|answer| {
+            let actions = core.handle(answer, now);
+            let cards = (actions.iter())
+                .filter(|action| format!("{action:?}").contains("wants to join the guild"))
+                .count();
+            (cards, super::auto_accept::accepts(&actions))
+        })
+    };
+    let nothing = (0, false);
+    assert_eq!(steps(false, false), [nothing, (1, false)]);
+    assert_eq!(steps(true, false), [nothing, (0, true)]);
+    assert_eq!(steps(false, true), [nothing, nothing], "joined");
+    assert_eq!(steps(true, true), [nothing, nothing], "joined, auto-accept");
+}
+
+// The bridge knows Steve by his old name, so one answer names him and goes to the join too.
+#[test]
+fn a_request_of_a_renamed_player_who_joined_since_posts_no_card() {
+    for (label, joins, card) in [("control: no join", false, true), ("joined", true, false)] {
+        let kept = seen_members(&[(STEVE, "OldSteve", 1_690_000_000)]);
+        let (mut core, now) = settled_core_with((settings().with_lookups(false), kept));
+        core.handle(line(REQUEST), now);
+        if joins {
+            core.handle(line(JOINED), now);
+        }
+        let named = format!("{:?}", core.handle(mojang(200), now));
+        assert_eq!(named.contains("wants to join the guild"), card, "{label}");
+    }
+}
+
+#[test]
+fn a_request_keeps_the_players_name_when_only_the_lookup_of_the_uuid_answers() {
+    let (mut core, now) = settled_core_with(settings().with_lookups(false));
+    core.handle(line(REQUEST), now);
+    let uuid_named = fetched(Fetch::NameOfUuid(STEVE), super::auto_links::MOJANG_STEVE);
+    core.handle(uuid_named, now);
+    let card = format!("{:?}", core.handle(mojang(500), now));
+    assert!(
+        card.contains("**Steve** wants to join the guild.") && card.contains("join-accept:Steve"),
+        "{card}"
     );
 }
