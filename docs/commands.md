@@ -26,6 +26,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks                                                                  |
 | `!mayor`                                                                               | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                           | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
+| `!events`                                                                              | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
 | `boop <player>`                                                                        | boops a player on Hypixel                                                                                                               |
 | `8ball <question>`                                                                     | answers a question like a magic 8ball                                                                                                   |
 | `coinflip`                                                                             | flips a coin                                                                                                                            |
@@ -47,7 +48,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!bz <item>`, `!ah <item>`                                                             | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
 | `/forcelink <member> <player>`                                                         | links a member without proof, for admins                                                                                                |
 
-For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election.
+For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
 
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
