@@ -9,15 +9,31 @@ use super::{Action, Core, MemberSync};
 // role worker, hold up no chat line.
 pub const ROLE_QUEUE: usize = 256;
 
-// The role jobs that wait in the core for room in the role sync queue, oldest first, and the
-// jobs that the queue holds or runs. A member has at most one waiting sync, and at
-// most one read of each kind waits, so the jobs that wait stay bounded by the links.
+// The role jobs that wait in the core, oldest first, and the jobs that the role sync queue holds
+// or runs. A job waits for room in the queue, for the end of an earlier read of the linked members
+// if it is such a read itself, or behind a job that waits. A member has at most one waiting sync,
+// and at most one read of each kind waits, so the jobs that wait stay bounded by the links.
 #[derive(Default)]
 pub(super) struct RoleQueue {
     waiting: VecDeque<Action>,
-    // The role worker runs them in this order. None for a read, and for a sync that Discord
-    // answered.
-    sent: VecDeque<Option<MemberSync>>,
+    // The role worker runs them in this order.
+    sent: VecDeque<SentJob>,
+}
+
+enum SentJob {
+    ReadLinkedMembers,
+    Unanswered(MemberSync),
+    // A read of the nicknames, or a sync that Discord answered.
+    Other,
+}
+
+impl SentJob {
+    fn unanswered(&self) -> Option<&MemberSync> {
+        match self {
+            SentJob::Unanswered(sync) => Some(sync),
+            _ => None,
+        }
+    }
 }
 
 impl RoleQueue {
@@ -25,11 +41,16 @@ impl RoleQueue {
         self.sent.pop_front();
     }
 
+    // The jobs on their way to the role worker still end with their answers.
+    pub(super) fn forget_waiting(&mut self) {
+        self.waiting.clear();
+    }
+
     pub(super) fn answered(&mut self, member: NonZeroU64) {
         let sent = (self.sent.iter_mut())
-            .find(|sync| sync.as_ref().is_some_and(|sync| sync.member == member));
-        if let Some(sync) = sent {
-            *sync = None;
+            .find(|job| (job.unanswered()).is_some_and(|sync| sync.member == member));
+        if let Some(job) = sent {
+            *job = SentJob::Other;
         }
     }
 
@@ -49,19 +70,28 @@ impl RoleQueue {
             Action::SyncRoles(sync) => Some(sync),
             _ => None,
         });
-        (self.sent.iter().flatten().chain(waiting))
+        (self.sent.iter().filter_map(SentJob::unanswered))
+            .chain(waiting)
             .filter(move |sync| sync.member == member)
             .filter_map(move |sync| sync.pending(role))
     }
 
-    // A role job keeps its place among the actions while the queue has room and no job waits
-    // before it. The other role jobs wait.
+    // Several full syncs in a row would each read the server's members. While one read has not
+    // ended, the next one waits here, where a later full sync joins it.
+    fn has_room(&self, job: &Action) -> bool {
+        let held = matches!(job, Action::ReadLinkedMembers { .. })
+            && (self.sent.iter()).any(|sent| matches!(sent, SentJob::ReadLinkedMembers));
+        self.sent.len() < ROLE_QUEUE && !held
+    }
+
+    // A role job keeps its place among the actions while the queue has room for it and no job
+    // waits before it. The other role jobs wait.
     fn admit(&mut self, actions: Vec<Action>) -> Vec<Action> {
         let mut out = Vec::with_capacity(actions.len());
         for action in actions {
             if !is_role_job(&action) {
                 out.push(action);
-            } else if self.waiting.is_empty() && self.sent.len() < ROLE_QUEUE {
+            } else if self.waiting.is_empty() && self.has_room(&action) {
                 self.job_sent(&action);
                 out.push(action);
             } else {
@@ -71,18 +101,18 @@ impl RoleQueue {
         out
     }
 
-    // The oldest waiting job while the queue has room. The job takes its place in the queue only
-    // with `job_sent`, because the check of the bot's reach can leave nothing of it.
+    // The oldest waiting job while the queue has room for it. The job takes its place in the queue
+    // only with `job_sent`, because the check of the bot's reach can leave nothing of it.
     fn next_waiting(&mut self) -> Option<Action> {
-        (self.sent.len() < ROLE_QUEUE)
-            .then(|| self.waiting.pop_front())
-            .flatten()
+        let room = (self.waiting.front()).is_some_and(|job| self.has_room(job));
+        room.then(|| self.waiting.pop_front()).flatten()
     }
 
     fn job_sent(&mut self, job: &Action) {
         self.sent.push_back(match job {
-            Action::SyncRoles(sync) => Some(sync.clone()),
-            _ => None,
+            Action::SyncRoles(sync) => SentJob::Unanswered(sync.clone()),
+            Action::ReadLinkedMembers { .. } => SentJob::ReadLinkedMembers,
+            _ => SentJob::Other,
         });
     }
 

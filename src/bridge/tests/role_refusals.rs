@@ -284,6 +284,7 @@ fn a_removal_that_failed_and_then_was_refused_goes_again_after_the_bots_role_mov
     let (mut core, now) = connected_core_with(synced_settings());
     core.handle(bot_role_at(20, &POSITIONS), now);
     let listed = role_jobs(read_members(&mut core, now));
+    core.handle(Event::RoleJobDone, now);
     core.handle(confirmed(&listed[0]), now);
     let unlinked = role_jobs(core.handle(unlink_slash(7, "", &[]), now));
     let failed = role_answer(&unlinked[0], |_| RoleResult::Failed);

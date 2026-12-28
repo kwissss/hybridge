@@ -72,6 +72,7 @@ fn assert_rank_not_known(actions: &[Action]) {
 fn a_linked_new_member_gets_the_role_of_their_rank_after_one_read() {
     let (mut core, now) = core_with_bot_access(synced_settings());
     let now = read_list(&mut core, ranked_guild(), now);
+    core.handle(Event::RoleJobDone, now);
     let joined = core.handle(line(JOINED), now);
     assert!(
         joined.contains(&sync(

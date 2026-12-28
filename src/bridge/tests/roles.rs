@@ -375,6 +375,7 @@ fn a_member_list_with_a_member_line_missing_keeps_the_old_one_and_tries_again() 
 #[test]
 fn a_whole_member_list_replaces_the_old_one() {
     let (mut core, now) = core_with_member_list();
+    core.handle(Event::RoleJobDone, now);
     let answered = second_read_sent(&mut core, now);
     let demoted = MEMBERS.map(|text| match text {
         "                             -- Officer --" => "                             -- Member --",
