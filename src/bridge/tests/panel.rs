@@ -174,7 +174,7 @@ fn manage_server_or_an_admin_role_opens_the_panel() {
         &core.handle(panel_press("area:chat_topic", &[], "b1"), now),
     ));
     assert!(
-        chat.contains("Guild <#42> · Officer <#43> · Log <#45> · Notifications <#42>"),
+        chat.contains("Guild <#42> · Officer <#43> · Log <#45>\n"),
         "{chat}"
     );
 }

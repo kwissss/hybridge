@@ -328,16 +328,6 @@ fn the_bridge_section_shows_the_account_and_the_api_key() {
 }
 
 #[test]
-fn without_a_notification_channel_the_chat_topic_names_the_guild_channel() {
-    let (mut core, now) = ready_core_with(settings().with_notification_channel(None));
-    open(&mut core, now);
-    let chat = super::panel::text(panel_of(
-        &core.handle(panel_press("area:chat_topic", &[], "b1"), now),
-    ));
-    assert!(chat.contains(" · Notifications <#42>"), "{chat}");
-}
-
-#[test]
 fn one_filtered_word_shows_as_one_word_under_chat() {
     let (mut core, now) = ranked_core_with(settings().with_filtered_words(vec!["secret".into()]));
     open(&mut core, now);

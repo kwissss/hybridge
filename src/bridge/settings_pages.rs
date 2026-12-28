@@ -9,14 +9,10 @@ pub(super) static CHANNELS: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "Channels\nGuild {} · Officer {} · Log {} · Notifications {}",
+                "Channels\nGuild {} · Officer {} · Log {}",
                 core.shown(Key::GuildChannel),
                 core.shown(Key::OfficerChannel),
                 core.shown(Key::LogChannel),
-                match core.settings.notification_channel() {
-                    Some(_) => core.shown(Key::NotificationChannel),
-                    None => core.shown(Key::GuildChannel),
-                },
             )
         },
         button: EDIT,

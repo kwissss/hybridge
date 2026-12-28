@@ -20,7 +20,6 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.guild_channel", "42"),
         ("discord.officer_channel", "43"),
         ("discord.log_channel", "45"),
-        ("guild_notifications.channel", "46"),
         ("discord.officer_roles", "21,22"),
         ("discord.admin_roles", "23"),
         ("discord.verified_role", "31"),
@@ -95,14 +94,6 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
     // log shows from each, then the default.
     let cases = [
         ("discord.log_channel", "77", "78", "77", "78", "none"),
-        (
-            "guild_notifications.channel",
-            "88",
-            "89",
-            "88",
-            "89",
-            "none",
-        ),
         ("discord.verified_role", "31", "32", "31", "32", "none"),
         ("discord.admin_roles", "7, 8", "9", "7, 8", "9", "none"),
         (
@@ -504,7 +495,7 @@ fn the_address_of_the_lowest_bins_comes_from_its_variable() {
     }
 }
 
-// A database or a deployment can still hold the embed look and its setting of the head.
+// A database or a deployment can still hold the embed look.
 #[test]
 fn the_values_of_the_removed_embed_look_do_not_stop_the_start() {
     let look = "HYBRIDGE__RELAY__CHAT_LOOK";
@@ -519,15 +510,17 @@ fn the_values_of_the_removed_embed_look_do_not_stop_the_start() {
         shown(&config, Key::ChatLook),
         ("card".into(), env_source(look))
     );
-    let head = "HYBRIDGE__RELAY__EMBED_HEAD";
-    let file = format!("{head}_FILE");
-    for var in [head, file.as_str()] {
-        let config = with_stored(&[TOKEN, (var, "old")], &[("relay.embed_head", "old")]);
-        assert_eq!(config.unreadable, [], "{var}");
-        let rows = config.rows();
-        assert!(
-            rows.iter().all(|(name, _, _)| name != "relay.embed_head"),
-            "{var}: {rows:?}"
+}
+
+#[test]
+fn the_variable_of_a_removed_setting_stops_the_start_and_is_named() {
+    let removed = "HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL";
+    for var in [removed.to_owned(), format!("{removed}_FILE")] {
+        assert_eq!(
+            run(&[TOKEN, (&var, "77")], &[("77", "77")]).unwrap_err(),
+            [ConfigError::Unknown {
+                source: env_source(&var)
+            }]
         );
     }
 }

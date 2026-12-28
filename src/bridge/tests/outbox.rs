@@ -20,7 +20,7 @@ fn core_with_held_notice(channel: NonZeroU64) -> (Core, Instant) {
     let (mut core, now) = ready_core_with((
         settings()
             .with_login_notices(LoginNotices::On)
-            .with_notification_channel(Some(channel)),
+            .with_guild_channel(Some(channel)),
         seen_members(&[(STEVE, "Steve", 1_600_000_000)]),
     ));
     core.handle(listed(&[]), now);

@@ -363,7 +363,6 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_limits() {
     let (settings, mut kept) = configured();
     let settings = settings
         .with_chat_look(ChatLook::AsPlayer)
-        .with_notification_channel(Some(OTHER_CHANNEL))
         .with_waitlist_channel(None);
     kept.links = vec![super::auto_links::link(8, "Steve")];
     let (mut core, now) = settled_core_with((settings, kept));
@@ -374,7 +373,7 @@ fn a_bridge_with_disabled_features_draws_every_page_within_discords_limits() {
     sends_over_time(&mut core, asked, now);
     let now = now + Duration::from_secs(5);
     core.handle(line(super::auto_accept::NO_INVITES), now);
-    let closed = [GUILD_CHANNEL, OFFICER_CHANNEL, OTHER_CHANNEL, LOG_CHANNEL];
+    let closed = [GUILD_CHANNEL, OFFICER_CHANNEL, LOG_CHANNEL];
     core.handle(
         bot_access(BotAccess {
             icon: Some("https://cdn.discordapp.com/icons/40/a.png".into()),
