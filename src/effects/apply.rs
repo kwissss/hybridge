@@ -15,7 +15,7 @@ impl Effects {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::num::NonZeroU64;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
@@ -49,7 +49,7 @@ mod tests {
     use crate::telemetry::{Traced, linked};
 
     // The other ends of the queues, which each hold one job.
-    struct Queues {
+    pub(in crate::effects) struct Queues {
         to_minecraft: mpsc::Receiver<ToMinecraft>,
         posts: mpsc::Receiver<PostJob>,
         _edits: mpsc::Receiver<PostJob>,
@@ -58,7 +58,7 @@ mod tests {
     }
 
     // No test here runs a job that sends a request.
-    fn effects() -> (Effects, Queues) {
+    pub(in crate::effects) fn effects() -> (Effects, Queues) {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let client = Arc::new(Client::new("token".into()));
         let application = Arc::new(Application::new(client.clone()));
@@ -395,6 +395,7 @@ mod tests {
         assert_eq!(end.links.len(), 1);
         assert_eq!(end.links[0].span_context, send.span_context);
     }
+
     // The attributes of the event's span and those of its actions' spans. The actions do not run,
     // because some send a request.
     fn exported(name: &'static str, event: Event) -> (Vec<(String, String)>, String) {

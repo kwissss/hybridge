@@ -3,7 +3,7 @@ use tracing::info;
 use crate::bridge::{NamedPlayer, PlayerLog};
 
 // tracing leaves a field with the value None out of the line.
-pub fn write(log: &PlayerLog) {
+pub(super) fn write(log: &PlayerLog) {
     match log {
         PlayerLog::JoinedGuild(player) => {
             let (player_uuid, player_name) = parts(player);
@@ -51,18 +51,22 @@ mod tests {
 
     use serde_json::{Value, json};
 
-    use super::write;
     use crate::bridge::tests::STEVE;
-    use crate::bridge::{NamedPlayer, PlayerLog};
+    use crate::bridge::{Action, NamedPlayer, PlayerLog};
+    use crate::effects::Effects;
+    use crate::effects::apply::tests::effects;
 
     // The level, the text, and the other fields of the one line that this logs.
-    fn logged(log: &PlayerLog) -> (String, String, Value) {
+    async fn logged(effects: &Effects, log: PlayerLog) -> (String, String, Value) {
         let (mut read, stdout) = pipe().expect("a pipe opens");
         let subscriber = tracing_subscriber::fmt()
             .json()
             .with_writer(Arc::new(stdout))
             .finish();
-        tracing::subscriber::with_default(subscriber, || write(log));
+        let guard = tracing::subscriber::set_default(subscriber);
+        effects.apply(Action::LogPlayer(log), None).await;
+        // Its end closes the pipe, so the read ends.
+        drop(guard);
         let mut line = String::new();
         read.read_to_string(&mut line).expect("the line is text");
         let mut line: Value = serde_json::from_str(&line).expect("one line of JSON");
@@ -74,8 +78,9 @@ mod tests {
         (level, message, fields)
     }
 
-    #[test]
-    fn the_line_has_the_uuid_and_the_name_as_fields() {
+    #[tokio::test]
+    async fn the_line_has_the_uuid_and_the_name_as_fields() {
+        let (effects, _queues) = effects();
         let uuid = STEVE;
         let discord = NonZeroU64::new(7).unwrap();
         let steve = || NamedPlayer {
@@ -131,7 +136,10 @@ mod tests {
             (unlinked, "a link was removed", link),
             (renamed, "a guild member has a new name", names),
         ] {
-            assert_eq!(logged(&log), ("INFO".into(), text.into(), fields));
+            assert_eq!(
+                logged(&effects, log).await,
+                ("INFO".into(), text.into(), fields)
+            );
         }
     }
 }
