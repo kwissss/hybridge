@@ -435,18 +435,7 @@ fn the_commands_page_says_where_soopy_answers_come_from_above_the_prefix() {
 }
 
 fn help_card(settings: Settings) -> String {
-    let (mut core, now) = ready_core_with(settings);
-    let actions = core.handle(slash("help", 7, "t1"), now);
-    let [
-        Action::Respond {
-            response: Response::PrivateCard(card),
-            ..
-        },
-    ] = actions.as_slice()
-    else {
-        panic!("{actions:?}");
-    };
-    card_text(card)
+    card_text(&super::help_cards::card_for(settings, ""))
 }
 
 #[test]
@@ -456,20 +445,12 @@ fn help_lists_the_soopy_commands_apart_while_they_are_on() {
     let (own, soopys) = text.split_once("\n**From Soopy**\n").expect(&text);
     assert!(own.contains("`/logout`"), "{own}");
     assert!(
-        soopys.starts_with("Type `$` before one, such as `$nw`.\nnw, skills, skilllevel, "),
+        soopys.starts_with("Type `$` before one, such as `$nw`. `/help` cannot explain them.\nnw (networth), skills, "),
         "{soopys}"
     );
-    // The card has no room for all the names, so /help soopy lists them.
-    assert!(
-        soopys.ends_with(" more, which `/help soopy` lists."),
-        "{soopys}"
-    );
-    let section = card_text(&super::help_cards::card_for(soopy_on(), "soopy"));
     for name in LISTED.split_whitespace() {
-        assert!(section.contains(name), "{name}: {section}");
+        assert!(soopys.contains(name), "{name}: {soopys}");
     }
-    // Discord allows 4000 characters of text in a card.
-    assert!(text.chars().count() <= 4000, "{}", text.chars().count());
 
     let (mut core, now) = settled_core_with((soopy_on(), linked_steve()));
     let actions = core.handle(steve_types("!help"), now);

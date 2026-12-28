@@ -144,7 +144,7 @@ fn help_on_discord_shows_the_soopy_commands_for_one_of_them() {
         let text = card.sections.concat();
         assert!(
             text.starts_with(
-                "**From Soopy**\nType `-` before one, such as `-nw`.\nnw (networth), skills, "
+                "**From Soopy**\nType `-` before one, such as `-nw`. `/help` cannot explain them.\nnw (networth), skills, "
             ),
             "{word}: {text}"
         );

@@ -30,5 +30,7 @@ The push, the PR, the issues, and the `live:*` tasks stay with the session that 
 
 ## For a reviewer
 
+These rules are for a review of code. The review of an issue follows `.claude/agents/issue-reviewer.md`.
+
 - Report a bug only if you can name the input or the order of events that triggers it and what a member, the staff, or the operator then sees, and only if that is serious: a crash, lost data, a leaked secret, or a wrong result. The rules of `CODING_STANDARDS.md` are a separate matter, and each breach of one counts.
 - Before a review suggestion changes or removes a branch of the code, show the input that the branch guards, in a test or in a trace of the code. The suggestion can be wrong about a case that it does not mention.

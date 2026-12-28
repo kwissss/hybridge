@@ -11,7 +11,6 @@ use super::{
 };
 use crate::bridge::cards::GREEN;
 use crate::bridge::commands::run::without_signs;
-use crate::bridge::components::TEXT;
 use crate::bridge::{Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, soopy};
 
 // The commands that !help names. None has a switch, so none of them is ever off.
@@ -155,10 +154,7 @@ impl Core {
                 "Config",
                 &format!("`/{CONFIG} [area]` · For officers and admins\nOpen the settings panel"),
             ),
-            Topic::Soopy => card(
-                FROM_SOOPY,
-                &soopy::help_section(settings.soopy_prefix(), usize::MAX),
-            ),
+            Topic::Soopy => card(FROM_SOOPY, &soopy::help_section(settings.soopy_prefix())),
             Topic::Unknown => failure_card(HELP.title, &format!("{UNKNOWN} Try /{}.", HELP.name)),
         }
     }
@@ -294,31 +290,40 @@ fn rows(definitions: impl Iterator<Item = &'static Definition>, settings: &Setti
         .collect()
 }
 
+// The names only, because a card has no room for the descriptions of all commands.
 fn everything(settings: &Settings) -> Card {
-    let of_level = |level| all().filter(move |definition| definition.level == level);
-    // Only help itself is for everyone and in no category.
-    let help = of_level(Level::Everyone).filter(|definition| definition.category.is_none());
-    let mut text = rows(help, settings);
-    text.push_str(&prefix_note(settings.command_prefix()));
+    let prefix = settings.command_prefix();
+    let names = |definitions: &mut dyn Iterator<Item = &'static Definition>| {
+        let names: Vec<String> = definitions
+            .filter(|definition| definition.is_on(settings))
+            .map(|definition| match has_slash(definition) {
+                true => format!("`/{}`", definition.name),
+                false => format!("`{}`", game_name(definition, prefix)),
+            })
+            .collect();
+        names.join(", ")
+    };
+    let help = HELP.name;
+    let level = LEVEL.name;
+    let guild = Category::Guild.name().to_lowercase();
+    let mut text = format!(
+        "`/{help} {level}` explains one command, and `/{help} {guild}` all commands of a \
+         category.\n-# Commands with `{prefix}` work in the bridge channels, and \
+         `{prefix}{help} {level}` does too.\n"
+    );
     for category in CATEGORIES {
         if category.is_on(settings) {
-            let rows = rows(category.commands(), settings);
-            text.push_str(&format!("**{}**\n{rows}", category.name()));
+            let names = names(&mut category.commands());
+            text.push_str(&format!("**{}**\n{names}\n", category.name()));
         }
     }
     for level in [Level::Officer, Level::Admin] {
-        let rows = rows(of_level(level), settings);
-        text.push_str(&format!("**For {}**\n{rows}", level.members()));
+        let names = names(&mut all().filter(|definition| definition.level == level));
+        text.push_str(&format!("**For {}**\n{names}\n", level.members()));
     }
-    let card = |text: &str| Card::titled(HELP.title, text.trim_end(), GREEN);
     if settings.soopy_commands() {
-        text.push_str(&format!("**{FROM_SOOPY}**\n"));
-        let length: usize = (card(&text).sections.iter())
-            .map(|section| section.chars().count())
-            .sum();
-        // The card has the end of the heading's line only once a text follows it.
-        let room = TEXT.saturating_sub(length + 1);
-        text.push_str(&soopy::help_section(settings.soopy_prefix(), room));
+        let names = soopy::help_section(settings.soopy_prefix());
+        text.push_str(&format!("**{FROM_SOOPY}**\n{names}"));
     }
-    card(&text)
+    Card::titled(HELP.title, text.trim_end(), GREEN)
 }
