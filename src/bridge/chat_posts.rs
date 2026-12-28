@@ -274,7 +274,7 @@ impl Core {
             Vec::new()
         };
         let look = self.look(channel, &line.author, now);
-        let from_game = chat.map(|chat| (chat, self.reactions.line_came(chat)));
+        let from_game = chat.map(|chat| (chat, self.reactions.count_line(chat)));
         let post = LinePost {
             pings,
             ..LinePost::new(channel, look, line, from_game, now)

@@ -144,7 +144,7 @@ impl Reactions {
 
     // A player's line that the bridge relays, or a member's message that it queues for the game.
     // Returns the number of the line in its chat.
-    pub(super) fn line_came(&mut self, chat: Chat) -> u64 {
+    pub(super) fn count_line(&mut self, chat: Chat) -> u64 {
         let lines = match chat {
             Chat::Guild => &mut self.guild_lines,
             Chat::Officer => &mut self.officer_lines,
@@ -213,10 +213,16 @@ impl Core {
         self.reactions.waits.clear();
     }
 
-    pub(super) fn end_reaction_waits(&mut self, now: Instant) {
+    // Nothing goes out and nothing is recorded while the switch is off, also not a line whose wait
+    // ended before.
+    pub(super) fn drop_reactions_while_off(&mut self) {
         if !self.settings.reactions() {
             self.drop_reaction_waits();
+            self.send_queue.drop_reaction_lines();
         }
+    }
+
+    pub(super) fn end_reaction_waits(&mut self, now: Instant) {
         let ended = |wait: &mut Wait| now.duration_since(wait.since) >= WAIT;
         let ended: Vec<Wait> = self.reactions.waits.extract_if(.., ended).collect();
         for wait in ended {

@@ -208,6 +208,133 @@ fn a_stop_ends_each_reaction_line_in_the_queue_and_on_its_way() {
     assert_eq!(outcomes(&bridge.handle(WAIT + 10, echo(LINE))), []);
 }
 
+// Each case has the steps before and after the press on a switch, and the reaction lines that go
+// out after the press while `relay.reactions` stays on.
+#[test]
+fn a_line_that_the_queue_still_has_ends_without_a_trace_when_the_switch_goes_off() {
+    type Steps = fn() -> Vec<(u64, Event)>;
+    let cases: [(&str, Steps, Steps, &[&str]); 8] = [
+        (
+            "no connection",
+            || {
+                vec![
+                    (0, Event::Disconnected(Side::Minecraft)),
+                    (WAIT, Event::Tick),
+                ]
+            },
+            || vec![(WAIT + 300, Event::Connected(Side::Minecraft))],
+            &[LINE],
+        ),
+        (
+            "another chat line on its way",
+            || vec![(WAIT - 100, discord("Alice", "one")), (WAIT, Event::Tick)],
+            || vec![(WAIT + 300, echo("Alice: one"))],
+            &[LINE],
+        ),
+        (
+            "a second try after a repeat",
+            || vec![(WAIT, Event::Tick), (WAIT + 10, line(REPEAT))],
+            Vec::new,
+            &[AGAIN],
+        ),
+        (
+            "a second try after a refusal for speed",
+            || vec![(WAIT, Event::Tick), (WAIT + 10, line(SPAM))],
+            Vec::new,
+            &[LINE],
+        ),
+        (
+            "on its way, and then a repeat",
+            || vec![(WAIT, Event::Tick)],
+            || vec![(WAIT + 300, line(REPEAT))],
+            &[AGAIN],
+        ),
+        (
+            "on its way, and then refused for speed",
+            || vec![(WAIT, Event::Tick)],
+            || vec![(WAIT + 300, line(SPAM))],
+            &[LINE],
+        ),
+        (
+            "on its way, and then shown",
+            || vec![(WAIT, Event::Tick)],
+            || vec![(WAIT + 300, echo(LINE))],
+            &[],
+        ),
+        (
+            "on its way without an answer",
+            || vec![(WAIT, Event::Tick)],
+            Vec::new,
+            &[],
+        ),
+    ];
+    for (case, before, after, lines) in cases {
+        for toggles in [
+            &["commands.fun"][..],
+            &["relay.reactions"],
+            &["relay.reactions", "relay.reactions"],
+        ] {
+            let case = format!("{case}, {toggles:?}");
+            let mut bridge = Bridge::with_line();
+            bridge.fire(0, 7);
+            for (ms, event) in before() {
+                bridge.handle(ms, event);
+            }
+            let mut all = Vec::new();
+            for (ms, toggle) in (WAIT + 100..).step_by(100).zip(toggles) {
+                all.extend(bridge.admin(ms, &format!("toggle:{toggle}"), &[]));
+            }
+            for (ms, event) in after() {
+                let actions = bridge.handle(ms, event);
+                all.extend(bridge.shown_back(ms, actions));
+            }
+            for ms in (WAIT + 400..=20_000).step_by(100) {
+                let actions = bridge.handle(ms, Event::Tick);
+                all.extend(bridge.shown_back(ms, actions));
+            }
+            let on = toggles == ["commands.fun"];
+            assert_eq!(outcomes(&all).len(), usize::from(on), "{case}");
+            let reacted = sends(all).into_iter().filter(
+                |action| matches!(action, Action::SendInGame(text) if text.contains(": reacted ")),
+            );
+            let expected: Vec<Action> = lines.iter().filter(|_| on).map(|text| gc(text)).collect();
+            assert_eq!(reacted.collect::<Vec<_>>(), expected, "{case}");
+        }
+    }
+}
+
+// The wait has ended, and no tick came before the press.
+#[test]
+fn the_press_that_turns_the_switch_off_sends_no_reaction_line() {
+    for (switch, expected) in [
+        ("commands.fun", vec![gc(LINE)]),
+        ("relay.reactions", vec![]),
+    ] {
+        let mut bridge = Bridge::with_line();
+        bridge.fire(0, 7);
+        let at = bridge.at(1000);
+        super::panel::open(&mut bridge.core, at);
+        let press = super::panel::panel_press(&format!("toggle:{switch}"), &[], "b1");
+        assert_eq!(sends(bridge.handle(WAIT, press)), expected, "{switch}");
+    }
+}
+
+fn recorded(
+    result: ReactionResult,
+    message_age: u64,
+    newer_lines: u64,
+    since_first: Option<u64>,
+) -> SeenReaction {
+    SeenReaction {
+        message: super::auto_links::id(POST),
+        chat: Chat::Guild,
+        result,
+        message_age: Duration::from_millis(message_age),
+        newer_lines,
+        since_first: since_first.map(Duration::from_millis),
+    }
+}
+
 #[test]
 fn each_reaction_to_a_line_is_recorded_with_its_timings() {
     let mut bridge = Bridge::new(steve_known());
@@ -215,14 +342,6 @@ fn each_reaction_to_a_line_is_recorded_with_its_timings() {
     let said = bridge.handle(0, line("Guild > Steve: hi"));
     bridge.handle(200, line("Guild > Steve: more"));
     bridge.named(500, &said, Chat::Guild, POST);
-    let expected = |result, message_age, newer_lines, since_first| SeenReaction {
-        message: super::auto_links::id(POST),
-        chat: Chat::Guild,
-        result,
-        message_age: Duration::from_millis(message_age),
-        newer_lines,
-        since_first: Some(Duration::from_millis(since_first)),
-    };
     let steps = [
         (1000, 1, ReactionResult::Started, 1),
         (1500, 2, ReactionResult::Joined, 1),
@@ -237,11 +356,52 @@ fn each_reaction_to_a_line_is_recorded_with_its_timings() {
     for (ms, member, result, newer) in steps {
         assert_eq!(
             seen(&bridge.fire(ms, member)),
-            [expected(result, ms, newer, ms - 1000)],
+            [recorded(result, ms, newer, Some(ms - 1000))],
             "{ms}"
         );
         let after = bridge.handle(ms + 50, Event::Tick);
         bridge.shown_back(ms + 50, after);
+    }
+}
+
+// Member 8 is linked to Bob, who is banned, and member 9 to Alex, who is muted.
+#[test]
+fn a_reaction_of_a_banned_or_muted_member_is_recorded_with_its_timings() {
+    let mut bridge = Bridge::new(Kept {
+        player_names: super::auto_links::directory_knows(&["Steve", "Alex", "Bob"]),
+        links: vec![
+            super::auto_links::link(8, "Bob"),
+            super::auto_links::link(9, "Alex"),
+        ],
+        bans: vec![Ban {
+            uuid: super::auto_links::uuid_for("Bob"),
+            ..super::bans::ban("griefing", None)
+        }],
+        mutes: vec![(ALEX, Duration::from_secs(100_000))],
+        ..Kept::default()
+    });
+    bridge.steve_says(0, Chat::Guild, POST);
+    let steps = [
+        (1000, 8, ReactionResult::Banned, 0, None),
+        (1100, 9, ReactionResult::Muted, 0, None),
+        (2000, 7, ReactionResult::Started, 0, Some(0)),
+        (2100, 8, ReactionResult::Banned, 0, Some(100)),
+        (2200, 9, ReactionResult::Muted, 0, Some(200)),
+        // Steve's next line came at 2500 ms, and the first line is old at 10 minutes.
+        (3000, 8, ReactionResult::Banned, 1, Some(1000)),
+        (3100, 9, ReactionResult::Muted, 1, Some(1100)),
+        (600_000, 8, ReactionResult::Banned, 1, Some(598_000)),
+        (600_100, 9, ReactionResult::Muted, 1, Some(598_100)),
+    ];
+    for (ms, member, result, newer, since_first) in steps {
+        if ms == 3000 {
+            bridge.handle(2500, line("Guild > Steve: more"));
+        }
+        assert_eq!(
+            seen(&bridge.fire(ms, member)),
+            [recorded(result, ms, newer, since_first)],
+            "{ms}"
+        );
     }
 }
 
