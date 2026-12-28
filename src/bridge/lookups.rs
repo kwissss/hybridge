@@ -304,7 +304,7 @@ fn cause(body: &str) -> String {
 // The museum of each member of a profile, by the member's UUID.
 fn museums_of(body: &str) -> Option<Map<String, Value>> {
     let mut json: Value = serde_json::from_str(body).ok()?;
-    let museums = json["members"].take();
+    let museums = json.get_mut("members")?.take();
     (json["success"] == Value::Bool(true))
         .then_some(museums)
         .and_then(|museums| match museums {
