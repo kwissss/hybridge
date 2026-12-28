@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use super::next_mayor::{NEXT_MAYOR, next_mayor_answer};
 use super::skyblock::and_list;
 use super::{Category, Definition, Invocation, Level, Run};
 use crate::bridge::bold::{bold, on_discord};
@@ -37,23 +38,37 @@ const FRESH: Duration = Duration::from_secs(300);
 #[derive(Default)]
 pub(in crate::bridge) struct Mayors {
     // The members who wait for the election read in flight, which answers them all.
-    asked: Vec<Requester>,
+    asked: Vec<(Question, Requester)>,
     election: Cached<Election>,
 }
 
+#[derive(Clone, Copy)]
+enum Question {
+    Mayor,
+    NextMayor,
+}
+
 fn mayor(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    asks(core, Question::Mayor, invocation, now)
+}
+
+pub(super) fn next_mayor(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
+    asks(core, Question::NextMayor, invocation, now)
+}
+
+fn asks(core: &mut Core, question: Question, invocation: Invocation, now: Instant) -> Vec<Action> {
     if core.mayors.election.state(FRESH, now) != State::Missing {
-        return core.mayor_answer(invocation.requester, now);
+        return core.election_answer(question, invocation.requester, now);
     }
     let (wait, requester) = invocation.requester.waits(false);
-    core.mayors.asked.push(requester);
+    core.mayors.asked.push((question, requester));
     let mut actions: Vec<Action> = wait.into_iter().collect();
     actions.extend(core.fetch(Fetch::Election, now));
     actions
 }
 
 impl Core {
-    // An election read ended, for this command or for the news. None after a failed read.
+    // An election read ended, for a command or for the news. None after a failed read.
     pub(in crate::bridge) fn mayor_read(
         &mut self,
         election: Option<Election>,
@@ -62,19 +77,36 @@ impl Core {
         self.mayors.election.store(election, now);
         std::mem::take(&mut self.mayors.asked)
             .into_iter()
-            .flat_map(|requester| self.mayor_answer(requester, now))
+            .flat_map(|(question, requester)| self.election_answer(question, requester, now))
             .collect()
     }
 
-    fn mayor_answer(&mut self, requester: Requester, now: Instant) -> Vec<Action> {
-        let election = &self.mayors.election;
-        match election.value() {
-            Some(answer) if election.state(FRESH, now) == State::Ready => {
-                let answer = CommandAnswer::in_game(game_line(answer)).posted_as(post(answer));
-                self.answer(requester, answer)
+    fn election_answer(
+        &mut self,
+        question: Question,
+        requester: Requester,
+        now: Instant,
+    ) -> Vec<Action> {
+        let read = &self.mayors.election;
+        let election = (read.value()).filter(|_| read.state(FRESH, now) == State::Ready);
+        let Some(election) = election else {
+            let definition = match question {
+                Question::Mayor => &MAYOR,
+                Question::NextMayor => &NEXT_MAYOR,
+            };
+            return self.lookup_failure(definition, requester, unavailable(&Fetch::Election));
+        };
+        let answer = match question {
+            Question::Mayor => {
+                CommandAnswer::in_game(game_line(election)).posted_as(post(election))
             }
-            _ => self.lookup_failure(&MAYOR, requester, unavailable(&Fetch::Election)),
-        }
+            Question::NextMayor => next_mayor_answer(
+                election,
+                self.wall_time(now),
+                self.settings.filtered_words(),
+            ),
+        };
+        self.answer(requester, answer)
     }
 }
 

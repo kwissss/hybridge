@@ -24,7 +24,7 @@ pub(super) fn told(actions: Vec<Action>) -> (String, String) {
 }
 
 // The same command from a player in the game and from a member with the prefix.
-fn from_both(command: &str) -> [Event; 2] {
+pub(super) fn from_both(command: &str) -> [Event; 2] {
     [
         line(&format!("Guild > [VIP] Steve [Member]: {command}")),
         discord("Alice", command),
