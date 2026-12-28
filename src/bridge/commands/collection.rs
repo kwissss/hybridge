@@ -45,7 +45,7 @@ fn collection(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<
 }
 
 // Hypixel lists each tier that a member unlocked as the ID of the item and the tier, such as
-// `MITHRIL_ORE_9`, and `MITHRIL_ORE_-1` for none. A tier can be above the last one.
+// `MITHRIL_ORE_9`. The tier can be above the last one, and an entry with -1 is no tier.
 fn unlocked_tier(unlocked: &Value, item: &str) -> Option<usize> {
     (unlocked.as_array()?.iter())
         .filter_map(|tier| {
@@ -78,7 +78,7 @@ pub fn collection_answer(
             .sum::<u64>();
     // The total misses the members without collections, and the unlocked tiers can lag behind it.
     let tier = std::iter::once(&profile.member["player_data"]["unlocked_coll_tiers"])
-        .chain(others.iter().map(|other| &other.unlocked_tiers))
+        .chain(others.iter().map(|other| &other.unlocked_collection_tiers))
         .filter_map(|unlocked| unlocked_tier(unlocked, item))
         .fold(level_of(total, tiers), usize::max);
     let player = format!("{} ({})", bold(&profile.player), profile.profile);

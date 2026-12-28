@@ -201,7 +201,7 @@ fn a_co_op_has_a_shared_tier_and_shows_the_players_own_amount_and_the_total() {
     }
 }
 
-// Hypixel's numbers of these tiers can be above the last one, and -1 stands for none.
+// Hypixel's numbers of these tiers can be above the last one, and an entry with -1 is no tier.
 #[test]
 fn a_co_op_with_a_member_without_collections_takes_the_unlocked_tier_and_shows_no_total() {
     let alex = json!({ "collection": { "LOTUS": 100_000, "MITHRIL_ORE": 70 } });
@@ -210,7 +210,11 @@ fn a_co_op_with_a_member_without_collections_takes_the_unlocked_tier_and_shows_n
             "MITHRIL_ORE_-1", "MITHRIL_ORE_1", "MITHRIL_ORE_2", "SAND:1_12", "LOTUS_3",
         ] },
     });
-    let profiles = co_op(&[(ALEX, alex), (BOB, without)]);
+    let mut profiles: Value =
+        serde_json::from_str(&co_op(&[(ALEX, alex), (BOB, without)])).unwrap();
+    profiles["profiles"][1]["members"][POLARBLUNK.as_str()]["player_data"]["unlocked_coll_tiers"] =
+        json!(["SAND_2"]);
+    let profiles = profiles.to_string();
     for (item, game, discord) in [
         (
             "lotus",
@@ -221,6 +225,11 @@ fn a_co_op_with_a_member_without_collections_takes_the_unlocked_tier_and_shows_n
             "mithril",
             "Mithril data for PolarBlunk (Apple): 2/9 (0/2,500)",
             "Mithril data for **PolarBlunk** (Apple): **2**/9 (**0**/2,500)",
+        ),
+        (
+            "sand",
+            "Sand data for PolarBlunk (Apple): 2/9 (0/250)",
+            "Sand data for **PolarBlunk** (Apple): **2**/9 (**0**/250)",
         ),
         (
             "red sand",

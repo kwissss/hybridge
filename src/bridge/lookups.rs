@@ -47,8 +47,7 @@ pub(super) enum Answer {
 pub struct OtherMember {
     // Null where Hypixel gives none, such as for a member who left.
     pub collection: Value,
-    // The list of the collection tiers that this member unlocked.
-    pub unlocked_tiers: Value,
+    pub unlocked_collection_tiers: Value,
 }
 
 // A player's data on their selected SkyBlock profile, and their best level.
@@ -329,7 +328,7 @@ fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
             .filter(|(member, _)| *member != uuid.as_str())
             .map(|(_, member)| OtherMember {
                 collection: member["collection"].clone(),
-                unlocked_tiers: member["player_data"]["unlocked_coll_tiers"].clone(),
+                unlocked_collection_tiers: member["player_data"]["unlocked_coll_tiers"].clone(),
             })
             .collect(),
         best_level,
