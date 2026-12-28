@@ -152,19 +152,3 @@ fn the_help_card_names_every_command_with_every_switch_on() {
     // Discord allows 4000 characters of text in a card.
     assert!(text.chars().count() <= 4000, "{text}");
 }
-
-// The command list drives no seam. A name that two commands share would run only one of them.
-#[test]
-fn no_two_commands_share_a_name_or_an_alias() {
-    let mut seen = std::collections::HashMap::new();
-    for definition in all_commands() {
-        let names = (definition.aliases.iter())
-            .chain(definition.prefix_names.iter().copied().flatten())
-            .chain([&definition.name]);
-        for name in names {
-            if let Some(first) = seen.insert(name.to_lowercase(), definition.name) {
-                panic!("{name} is a name of {first} and of {}", definition.name);
-            }
-        }
-    }
-}

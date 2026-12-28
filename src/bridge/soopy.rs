@@ -259,8 +259,7 @@ fn soopy_text(fetched: &Fetched) -> Option<String> {
     (!words.is_empty()).then(|| words.join(" "))
 }
 
-// The section of the help card, without its heading. The names stand without the prefix, so that
-// the card stays below Discord's limit.
+// The section of the help card, without its heading.
 pub(super) fn help_section(prefix: &str) -> String {
     let names: Vec<String> = (COMMANDS.iter())
         .map(|(name, .., aliases)| match aliases {
@@ -269,7 +268,7 @@ pub(super) fn help_section(prefix: &str) -> String {
         })
         .collect();
     format!(
-        "Type `{prefix}` before one, such as `{prefix}nw`.\n{}",
+        "Type `{prefix}` before one, such as `{prefix}nw`. `/help` cannot explain them.\n{}",
         names.join(", ")
     )
 }

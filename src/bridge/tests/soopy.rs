@@ -445,7 +445,7 @@ fn help_lists_the_soopy_commands_apart_while_they_are_on() {
     let (own, soopys) = text.split_once("\n**From Soopy**\n").expect(&text);
     assert!(own.contains("`/logout`"), "{own}");
     assert!(
-        soopys.starts_with("Type `$` before one, such as `$nw`.\nnw (networth), skills, "),
+        soopys.starts_with("Type `$` before one, such as `$nw`. `/help` cannot explain them.\nnw (networth), skills, "),
         "{soopys}"
     );
     for name in LISTED.split_whitespace() {
