@@ -183,10 +183,12 @@ impl Core {
     }
 
     // Chat comes often, so it sets no time and the logout or the next member list does.
-    // A line can wait for its author's UUID until after their logout, and then it says nothing.
+    // A line can wait for its author's UUID until after their logout or their leave, and then it
+    // says nothing.
     pub(super) fn seen_in_chat(&mut self, uuid: PlayerUuid, at: SystemTime) {
-        let rows = &self.last_seen.rows;
-        if rows.get(&uuid).is_none_or(|row| row.at <= at) {
+        let row = self.last_seen.rows.get(&uuid).map(|row| row.at);
+        let left = self.departures.last(uuid);
+        if row.max(left).is_none_or(|gone| gone <= at) {
             self.last_seen.came_online(uuid, at);
         }
     }

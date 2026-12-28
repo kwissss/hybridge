@@ -157,18 +157,19 @@ impl Core {
                 CommandAnswer::in_game(format!("{player} is {}.", bold("online")))
             }
             OnlineStatus::Offline(logout @ (LastLogout::At(at) | LastLogout::OnlyLogin(at))) => {
-                let did = match logout {
-                    LastLogout::OnlyLogin(_) => "last logged in",
-                    _ => "was last logged out",
+                // Pridge has a rule for the logout, without a period.
+                let (did, end) = match logout {
+                    LastLogout::OnlyLogin(_) => ("last logged in", "."),
+                    _ => ("was last logged out", ""),
                 };
                 let ago = (self.wall_time(now).duration_since(*at)).unwrap_or_default();
                 let line = format!(
-                    "{player} {did} {} ago on {}",
+                    "{player} {did} {} ago on {}{end}",
                     bold(duration(ago)),
                     date_and_time(*at)
                 );
                 let at = unix(*at);
-                let post = format!("**{name}** {did} <t:{at}:R>, <t:{at}:f>");
+                let post = format!("**{name}** {did} <t:{at}:R>, <t:{at}:f>{end}");
                 CommandAnswer::in_game(line).posted_as(post)
             }
             OnlineStatus::Offline(LastLogout::Hidden) => CommandAnswer::in_game(format!(
