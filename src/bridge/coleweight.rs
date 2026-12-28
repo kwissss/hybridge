@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::answer_style::thousands;
 use super::cached::{Cached, State};
-use super::fetch_queue::{Fetch, unavailable};
+use super::fetches::{Fetch, unavailable};
 use super::{Action, Core, PlayerUuid};
 
 // Any member can cause a read, so every answer, also a failed one, counts for this long.

@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::PlayerUuid;
 use super::commands::level::skyblock_level;
-use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::fetches::{Fetch, Fetched, unavailable};
 use super::guild_api::guild_of;
 use super::guild_data::GuildRead;
 use super::online_status::{LastLogout, Session};

@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::calendar::timestamp;
 use super::cards::{GREEN, RED, YELLOW, alert, unix};
 use super::discord_text::OutsideText;
-use super::fetch_queue::Fetch;
+use super::fetches::Fetch;
 use super::skyblock_election::Election;
 use super::skyblock_events::SkyBlockEvents;
 use super::{Action, Card, Chat, Core, Part};

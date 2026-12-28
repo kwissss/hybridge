@@ -3,7 +3,7 @@ use std::time::Instant;
 use super::answer_style::and_list;
 use super::cards::{GREEN, alert, unix};
 use super::discord_text::OutsideText;
-use super::fetch_queue::Fetch;
+use super::fetches::Fetch;
 use super::skyblock_calendar::{Festival, SkyBlockDay};
 use super::skyblock_election::{Election, OpenElection, Perk};
 use super::{Action, Chat, Core};

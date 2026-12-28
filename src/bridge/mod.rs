@@ -54,6 +54,7 @@ mod event_routes;
 mod event_steps;
 mod events;
 mod fetch_queue;
+mod fetches;
 mod full_standings;
 mod game_answers;
 mod game_permissions;
@@ -260,8 +261,8 @@ pub use events::{
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]
-pub use fetch_queue::Source;
-pub use fetch_queue::{ApiResponse, Fetch, Fetched, RateLimit};
+pub use fetches::Source;
+pub use fetches::{ApiResponse, Fetch, Fetched, RateLimit};
 use full_standings::FullStandings;
 use game_permissions::GameRefusals;
 use global_places::GlobalPlaces;

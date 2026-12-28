@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::commands::CORRECTION_COOLDOWN;
 use super::commands::run::{cooldown_owner, without_padding, without_signs};
 use super::directory::{Missing, Player, Unknown, Waiting};
-use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::fetches::{Fetch, Fetched, unavailable};
 use super::{Action, Caller, CommandAnswer, CooldownOwner, Core, Requester};
 
 // An item, a mob, or a guild can have a name of several words.

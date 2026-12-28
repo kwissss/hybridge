@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::auto_ranks::DAY;
 use super::coleweight::Reading;
 use super::coleweight_gains::{GoodRead, Reads};
-use super::fetch_queue::Fetch;
+use super::fetches::Fetch;
 use super::{Action, ColeweightChange, Core, Part, PlayerUuid, Settings};
 
 // A round that got no first cost table comes again after this long, instead of a day.

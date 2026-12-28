@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::cached::{Cached, State};
 use super::commands::prices::price_answer;
-use super::fetch_queue::unavailable;
+use super::fetches::unavailable;
 use super::item_names;
 use super::item_search::{Match, Words, best};
 use super::{Action, Core, Fetch, Requester};
