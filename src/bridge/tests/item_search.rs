@@ -2,7 +2,7 @@
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
-use super::interaction_answers::slash_with;
+use super::lookups::prefix_from;
 use super::market_prices::{answered_by, game_answer, prices_core, recorded, table};
 use super::soopy::steve_types;
 use super::*;
@@ -292,7 +292,7 @@ proptest! {
             for (event, most) in [
                 (steve_types(&format!("!{name} {item}")), 1),
                 // The relayed command takes up to four lines before the answer.
-                (slash_with(GUILD_CHANNEL, name, &[&item]), 5),
+                (prefix_from(7, &format!("!{name} {item}")), 5),
             ] {
                 let relayed = most > 1;
                 let (mut core, now) = prices_core(settings());

@@ -3,7 +3,7 @@ use super::auto_links::MOJANG_POLARBLUNK;
 use super::auto_rank_runs::{logged_in, on, read};
 use super::auto_ranks::{profile, rule};
 use super::join_requests::{NO_STATS, NOT_BANNED, polarblunk_request, request_post};
-use super::lookups::level_slash;
+use super::lookups::{answers, prefix_from};
 use super::*;
 
 // Written by hand in the shape of Hypixel's profiles endpoint: the player last played a new
@@ -76,9 +76,9 @@ fn a_deleted_profile_with_a_higher_level_does_not_count() {
 }
 
 #[test]
-fn slash_level_still_answers_with_the_selected_profile() {
-    let (mut core, now) = ready_core();
-    core.handle(level_slash("polarblunk", "t1"), now);
+fn level_still_answers_with_the_selected_profile() {
+    let (mut core, now) = settled_core();
+    core.handle(prefix_from(7, "!level polarblunk"), now);
     let mojang = fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK);
     core.handle(mojang, now);
     let hypixel = fetched(
@@ -86,16 +86,12 @@ fn slash_level_still_answers_with_the_selected_profile() {
         &new_profile_selected(POLARBLUNK),
     );
     let actions = core.handle(hypixel, now);
-    let [Action::EditResponse { card, .. }] = actions.as_slice() else {
-        panic!("{actions:?}");
-    };
-    let facts = [
-        ("SkyBlock Level", "12"),
-        ("Total XP", "1,250"),
-        ("XP for level 13", "50"),
-        ("Profile", "Lime"),
-    ];
-    assert_eq!(card.sections[1], facts_section(&facts));
+    assert_eq!(
+        answers(&mut core, actions, now),
+        [gc(
+            "SkyBlock level for PolarBlunk (Lime): 12 | Total XP: 1,250 | XP for level 13: 50"
+        )]
+    );
 }
 
 #[test]

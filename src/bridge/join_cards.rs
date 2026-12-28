@@ -13,7 +13,6 @@ use super::join_checks::{FoundColeweight, FoundLevel, Wanted};
 use super::joining::JoinFinding;
 use super::lookup_answers::needed;
 use super::lookups::Profile;
-use super::member_list::Membership;
 use super::officer_actions::{Asker, OfficerAction};
 use super::officer_replies::Reply;
 use super::posts::Owner;
@@ -275,7 +274,7 @@ impl Core {
         // announce gives the name to the guild notification of a join before it gives it to the card,
         // so a join that waited for the same name is on record here.
         // A lookup of the UUID can come first, and then the join ends the card by its UUID.
-        if self.joined_since(uuid, requested) || self.membership(uuid) == Membership::In {
+        if self.joined_since(uuid, requested) || self.listed_since(uuid, requested) {
             actions.extend(self.end_join_requests(Shown::Joined, |_, card| card.post.has_tag(tag)));
         }
         actions.extend(self.ban_on_join_cards(uuid));

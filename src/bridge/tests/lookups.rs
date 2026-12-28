@@ -1,3 +1,5 @@
+use super::coleweight::{GOOD, coleweight, coleweight_on};
+use super::members_page::fetches;
 use super::*;
 
 // Recorded from the Mojang and Hypixel APIs on 2026-11-29. The Hypixel profiles keep
@@ -8,20 +10,25 @@ pub(super) const HYPIXEL_POLARBLUNK: &str = include_str!("fixtures/hypixel_polar
 pub(super) const HYPIXEL_NO_PROFILES: &str = include_str!("fixtures/hypixel_no_profiles.json");
 const HYPIXEL_INVALID_KEY: &str = include_str!("fixtures/hypixel_invalid_key.json");
 
-// Each token gets its own user, so the cooldown refuses no lookup.
-pub(super) fn level_slash(player: &str, token: &str) -> Event {
-    let user = token.bytes().map(u64::from).sum();
-    Event::SlashCommand(SlashCommand {
-        interaction: interaction(token),
-        name: "level".into(),
-        arguments: vec![player.into()],
-        channel: OTHER_CHANNEL,
+// PolarBlunk's selected profile, Apple, has 53923 experience.
+pub(super) const POLARBLUNK_LEVEL: &str =
+    "SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77";
+
+// A message in the guild channel. Each user has a cooldown of their own.
+pub(super) fn prefix_from(user: u64, content: &str) -> Event {
+    Event::DiscordMessage(Box::new(DiscordMessage {
         user: NonZeroU64::new(user).unwrap(),
-        author: super::user("Alice"),
-        roles: Vec::new(),
-        manager: false,
-        server: Some(SERVER),
-    })
+        ..message(content)
+    }))
+}
+
+// The lines in the game, without the messages of Alice. Hypixel shows each line back at once.
+pub(super) fn answers(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
+    (sends(shown_over_time(core, actions, now)).into_iter())
+        .filter(
+            |action| !matches!(action, Action::SendInGame(line) if line.starts_with("gc Alice: ")),
+        )
+        .collect()
 }
 
 pub(super) fn uuid(name: &str) -> Fetch {
@@ -34,13 +41,6 @@ pub(super) fn profiles(uuid: PlayerUuid) -> Fetch {
 
 pub(super) fn answered(fetch: Fetch, status: u16, body: &str) -> Event {
     fetched_with_limit(fetch, status, body, None)
-}
-
-pub(super) fn fetches(actions: Vec<Action>) -> Vec<Action> {
-    actions
-        .into_iter()
-        .filter(|action| matches!(action, Action::Fetch(_)))
-        .collect()
 }
 
 pub(super) fn deferred(token: &str) -> Action {
@@ -57,44 +57,20 @@ pub(super) fn edited(token: &str, card: Card) -> Action {
     }
 }
 
-pub(super) fn failed(text: &str) -> Card {
-    answer("SkyBlock Level", text, RED)
-}
-
-// PolarBlunk's selected profile, Apple, has 53923 experience. The card shows the facts of
-// the game line.
-pub(super) fn polarblunk_level() -> Card {
-    let facts = facts_section(&[
-        ("SkyBlock Level", "539"),
-        ("Total XP", "53,923"),
-        ("XP for level 540", "77"),
-        ("Profile", "Apple"),
-    ]);
-    Card {
-        footnote: None,
-        spaced: false,
-        color: Some(GREEN),
-        head: Some(CardHead::Thumbnail(POLARBLUNK)),
-        waits: None,
-        sections: vec!["**PolarBlunk**".into(), facts],
-        buttons: Vec::new(),
-    }
-}
-
 #[test]
-fn slash_level_resolves_the_name_then_reads_the_selected_profile() {
-    let (mut core, now) = ready_core();
+fn level_resolves_the_name_then_reads_the_selected_profile() {
+    let (mut core, now) = settled_core();
+    let mut actions = core.handle(prefix_from(7, "!level polarblunk"), now);
+    assert_eq!(fetches(&actions), [&uuid("polarblunk")]);
+    actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
     assert_eq!(
-        core.handle(level_slash("polarblunk", "t1"), now),
-        [deferred("t1"), Action::Fetch(uuid("polarblunk"))]
+        fetches(&actions),
+        [&uuid("polarblunk"), &profiles(POLARBLUNK)]
     );
+    actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
     assert_eq!(
-        fetches(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now)),
-        [Action::Fetch(profiles(POLARBLUNK))]
-    );
-    assert_eq!(
-        core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now),
-        [edited("t1", polarblunk_level())]
+        sends_over_time(&mut core, actions, now),
+        [gc("Alice: !level polarblunk"), gc(POLARBLUNK_LEVEL)]
     );
 }
 
@@ -150,13 +126,12 @@ fn lookups_without_an_api_key_reply_not_configured() {
     core.handle(Event::Connected(Side::Discord), now);
     let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
     assert_eq!(
-        core.handle(level_slash("PolarBlunk", "t1"), now),
-        [reply("t1", failed(text), false)]
-    );
-    assert_eq!(
         sends(core.handle(line("Guild > [VIP] Steve [Member]: !level"), now)),
         [gc(text)]
     );
+    let (mut core, now) = settled_core_with(settings().with_lookups(false));
+    let actions = core.handle(prefix_from(7, "!level PolarBlunk"), now);
+    assert_eq!(answers(&mut core, actions, now), [gc(text)]);
 }
 
 #[test]
@@ -202,14 +177,12 @@ fn lookup_failures_get_a_clear_reply() {
         ),
     ];
     for (name, events, text) in cases {
-        let (mut core, now) = ready_core();
-        core.handle(level_slash("polarblunk", "t1"), now);
-        let actions: Vec<Action> = events
-            .into_iter()
-            .flat_map(|event| without_saves(core.handle(event, now)))
-            .filter(|action| !matches!(action, Action::Fetch(_)))
-            .collect();
-        assert_eq!(actions, [edited("t1", failed(text))], "{name}");
+        let (mut core, now) = settled_core();
+        let mut actions = core.handle(prefix_from(7, "!level polarblunk"), now);
+        for event in events {
+            actions.extend(core.handle(event, now));
+        }
+        assert_eq!(answers(&mut core, actions, now), [gc(text)], "{name}");
     }
 }
 
@@ -221,81 +194,69 @@ fn a_member_who_left_a_co_op_reads_the_remaining_profile() {
             {"leveling":{"experience":900},"profile":{"deletion_notice":{"timestamp":1}}}}},
         {"cute_name":"Coconut","selected":false,"members":{"02dc5178f7ec425484011a57a7442a2f":
             {"leveling":{"experience":28567},"profile":{}}}}]}"#;
-    let (mut core, now) = ready_core();
-    core.handle(level_slash("polarblunk", "t1"), now);
-    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
-    let actions = core.handle(answered(profiles(POLARBLUNK), 200, body), now);
-    let [Action::EditResponse { card, .. }] = actions.as_slice() else {
-        panic!("expected exactly one EditResponse action");
-    };
+    let (mut core, now) = settled_core();
+    let mut actions = core.handle(prefix_from(7, "!level polarblunk"), now);
+    actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
+    actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, body), now));
     assert_eq!(
-        facts_of(card),
-        [
-            ("SkyBlock Level".to_string(), "285".to_string()),
-            ("Total XP".into(), "28,567".into()),
-            ("XP for level 286".into(), "33".into()),
-            ("Profile".into(), "Coconut".into()),
-        ]
+        answers(&mut core, actions, now),
+        [gc(
+            "SkyBlock level for PolarBlunk (Coconut): 285 | Total XP: 28,567 | XP for level 286: 33"
+        )]
     );
 }
 
 #[test]
 fn an_invalid_api_key_alerts_admins() {
-    let (mut core, now) = ready_core();
-    core.handle(level_slash("polarblunk", "t1"), now);
-    core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
+    let (mut core, now) = settled_core();
+    let mut actions = core.handle(prefix_from(7, "!level polarblunk"), now);
+    actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
+    let refused = core.handle(
+        answered(profiles(POLARBLUNK), 403, HYPIXEL_INVALID_KEY),
+        now,
+    );
     assert_eq!(
-        core.handle(
-            answered(profiles(POLARBLUNK), 403, HYPIXEL_INVALID_KEY),
-            now
-        ),
-        [
-            alert(
-                AlertKind::ApiKeyRefused,
-                "The Hypixel API refuses the API key, so lookups fail. Hypixel says: Invalid API key",
-                RED
-            ),
-            edited(
-                "t1",
-                failed("The Hypixel API is not available. Try again later.")
-            ),
-        ]
+        refused,
+        [alert(
+            AlertKind::ApiKeyRefused,
+            "The Hypixel API refuses the API key, so lookups fail. Hypixel says: Invalid API key",
+            RED
+        )]
+    );
+    assert_eq!(
+        answers(&mut core, actions, now),
+        [gc("The Hypixel API is not available. Try again later.")]
     );
 }
 
 #[test]
 fn invalid_names_get_no_fetch() {
-    let (mut core, now) = ready_core();
+    let (mut core, now) = settled_core();
+    let actions = core.handle(prefix_from(7, "!level bad/name"), now);
+    assert_eq!(fetches(&actions), [] as [&Fetch; 0]);
     assert_eq!(
-        core.handle(level_slash("bad/name", "t1"), now),
-        [
-            deferred("t1"),
-            edited("t1", failed("That is not a valid player name.")),
-        ]
+        answers(&mut core, actions, now),
+        [gc("That is not a valid player name.")]
     );
 }
 
+// In a bridge channel, a slash command also shows in the game.
 #[test]
-fn slash_level_in_a_bridge_channel_also_answers_in_game() {
-    let (mut core, now) = ready_core();
-    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "level", Some("PolarBlunk")), now);
-    actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
-    actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
+fn a_slash_lookup_in_a_bridge_channel_also_answers_in_game() {
+    let (mut core, now) = settled_core_with((coleweight_on(), knows_steve()));
+    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "coleweight", Some("Steve")), now);
+    actions.extend(core.handle(answered(coleweight(STEVE), 200, GOOD), now));
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [
-            gc("Alice: /level PolarBlunk"),
-            gc(
-                "SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77"
-            ),
+            gc("Alice: /coleweight Steve"),
+            gc("Steve (Banana) has 728 coleweight (#17,745, top 13.33%)."),
         ]
     );
 
     let later = now + Duration::from_secs(20);
-    let mut actions = core.handle(
-        slash_in(GUILD_CHANNEL, "level", Some("NoSuchPlayer123")),
-        later,
-    );
+    let event = slash_in(GUILD_CHANNEL, "coleweight", Some("NoSuchPlayer123"));
+    let mut actions = core.handle(event, later);
     actions.extend(core.handle(
         answered(uuid("nosuchplayer123"), 404, MOJANG_UNKNOWN),
         later,
@@ -303,7 +264,7 @@ fn slash_level_in_a_bridge_channel_also_answers_in_game() {
     assert_eq!(
         sends_over_time(&mut core, actions, later),
         [
-            gc("Alice: /level NoSuchPlayer123"),
+            gc("Alice: /coleweight NoSuchPlayer123"),
             gc("No player is named NoSuchPlayer123."),
         ]
     );
@@ -330,7 +291,7 @@ fn game_level_writes_large_numbers_with_thousands_separators() {
 #[test]
 fn lookup_replies_censor_filtered_words() {
     let (mut core, now) = connected_core_with((
-        settings().with_filtered_words(vec!["badword".into()]),
+        coleweight_on().with_filtered_words(vec!["badword".into()]),
         knows_steve(),
     ));
     core.handle(Event::Connected(Side::Discord), now);
@@ -342,51 +303,26 @@ fn lookup_replies_censor_filtered_words() {
     );
 
     let later = now + Duration::from_secs(20);
-    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "level", Some("Badword")), later);
+    let mut actions = core.handle(
+        slash_in(GUILD_CHANNEL, "coleweight", Some("Badword")),
+        later,
+    );
     actions.extend(core.handle(answered(uuid("badword"), 404, MOJANG_UNKNOWN), later));
     assert_eq!(
         sends_over_time(&mut core, actions, later),
         [
-            gc("Alice: /level [censored]"),
+            gc("Alice: /coleweight [censored]"),
             gc("No player is named [censored]."),
         ]
     );
 }
 
-// Links member 7, who sends slash_in, to PolarBlunk.
+// Links member 7 to PolarBlunk.
 fn linked_to_polarblunk() -> Kept {
     Kept {
         links: vec![auto_links::link(7, "PolarBlunk")],
         player_names: auto_links::directory_knows(&["PolarBlunk", "Steve"]),
         ..Kept::default()
-    }
-}
-
-fn prefix_from(user: u64, content: &str) -> Event {
-    Event::DiscordMessage(Box::new(DiscordMessage {
-        user: NonZeroU64::new(user).unwrap(),
-        ..message(content)
-    }))
-}
-
-#[test]
-fn a_slash_lookup_without_a_name_looks_up_the_linked_player() {
-    let (mut core, now) = ready_core_with(linked_to_polarblunk());
-    assert_eq!(
-        core.handle(slash_in(OTHER_CHANNEL, "level", Some("")), now),
-        [deferred("t1"), Action::Fetch(profiles(POLARBLUNK))]
-    );
-    assert_eq!(
-        core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now),
-        [edited("t1", polarblunk_level())]
-    );
-    for command in ["skills", "catacombs", "slayer"] {
-        let (mut core, now) = ready_core_with(linked_to_polarblunk());
-        assert_eq!(
-            core.handle(slash_in(OTHER_CHANNEL, command, Some("")), now),
-            [deferred("t1"), Action::Fetch(profiles(POLARBLUNK))],
-            "{command}"
-        );
     }
 }
 
@@ -397,39 +333,32 @@ fn a_prefix_lookup_without_a_name_looks_up_the_linked_player() {
     actions.extend(core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now));
     assert_eq!(
         sends_over_time(&mut core, actions, now),
-        [
-            gc("Alice: !level"),
-            gc(
-                "SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77"
-            ),
-        ]
+        [gc("Alice: !level"), gc(POLARBLUNK_LEVEL),]
     );
-}
-
-#[test]
-fn a_named_player_wins_over_the_linked_one() {
-    for event in [
-        slash_in(GUILD_CHANNEL, "level", Some("Steve")),
-        prefix_from(7, "!level Steve"),
-    ] {
+    for command in ["skills", "catacombs", "slayer"] {
         let (mut core, now) = settled_core_with(linked_to_polarblunk());
         assert_eq!(
-            fetches(core.handle(event, now)),
-            [Action::Fetch(profiles(STEVE))]
+            fetches(&core.handle(prefix_from(7, &format!("!{command}")), now)),
+            [&profiles(POLARBLUNK)],
+            "{command}"
         );
     }
 }
 
 #[test]
+fn a_named_player_wins_over_the_linked_one() {
+    let (mut core, now) = settled_core_with(linked_to_polarblunk());
+    assert_eq!(
+        fetches(&core.handle(prefix_from(7, "!level Steve"), now)),
+        [&profiles(STEVE)]
+    );
+}
+
+#[test]
 fn a_lookup_without_a_name_or_a_link_says_to_name_a_player_or_link() {
     let text =
-        "Name a player, for example /level PolarBlunk, or link your Minecraft account with /link.";
+        "Name a player, for example !level PolarBlunk, or link your Minecraft account with /link.";
     let (mut core, now) = settled_core_with(linked_to_polarblunk());
-    let mut event = slash("level", 8, "t1");
-    if let Event::SlashCommand(slash) = &mut event {
-        slash.arguments = vec![String::new()];
-    }
-    assert_eq!(core.handle(event, now), [reply("t1", failed(text), false)]);
     let actions = core.handle(prefix_from(9, "!level"), now);
     assert_eq!(
         sends_over_time(&mut core, actions, now),
@@ -442,11 +371,8 @@ fn a_lookup_without_a_name_or_a_link_says_to_name_a_player_or_link() {
 fn a_lookup_without_a_name_a_link_or_an_api_key_says_to_name_a_player() {
     let start = (settings().with_lookups(false), linked_to_polarblunk());
     let (mut core, now) = settled_core_with(start);
-    let mut event = slash("level", 8, "t1");
-    if let Event::SlashCommand(slash) = &mut event {
-        slash.arguments = vec![String::new()];
-    }
     let text =
-        "Name a player, for example /level PolarBlunk, or link your Minecraft account with /link.";
-    assert_eq!(core.handle(event, now), [reply("t1", failed(text), false)]);
+        "Name a player, for example !level PolarBlunk, or link your Minecraft account with /link.";
+    let actions = core.handle(prefix_from(8, "!level"), now);
+    assert_eq!(answers(&mut core, actions, now), [gc(text)]);
 }

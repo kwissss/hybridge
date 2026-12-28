@@ -355,11 +355,11 @@ An action that a member invokes by name, in guild chat or on the Discord server,
 _Avoid_: Bot command
 
 **Command answer**:
-What a command shows whoever ran it, in two forms: one line in the game, and a card on Discord. Both show the same facts, except that the card of help shows more. In the code, the `Requester` sends it.
+What a command shows whoever ran it: one line in the game, and for a slash command a card on Discord. Both show the same facts, except that the card of help shows more. In the code, the `Requester` sends it.
 _Avoid_: Command result
 
 **Alias**:
-A short name of a command that works with the prefix, in the game and in a bridge channel, such as `!slayers` for `!slayer`. A slash command has only its name.
+A short name of a command that works with the prefix, in the game and in a bridge channel, such as `!slayers` for `!slayer`. A slash command, which not every command has, has only its name.
 _Avoid_: Shortcut, nickname
 
 **Moderation command**:

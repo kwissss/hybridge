@@ -12,7 +12,7 @@ use super::commands::skyblock::{
     Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
     slayer_answer,
 };
-use super::commands::{self, Definition, Invocation, Kind};
+use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
 use super::lookups::{Asking, Profile, Question};
@@ -22,7 +22,6 @@ use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 pub struct MemberProfile {
     // As Mojang writes the name.
     pub player: String,
-    pub uuid: PlayerUuid,
     pub profile: String,
     // The member's object in Hypixel's profile, which each lookup reads its fields from.
     pub member: Value,
@@ -125,16 +124,10 @@ impl Core {
                         name: self.link_name(link),
                     })
                 })
-                // The slash form works in every channel, and the prefix only in the bridge channels.
                 .ok_or_else(|| {
-                    // The menu of /floor stands before the player.
-                    let before = match definition.arguments.first().map(|first| first.kind) {
-                        Some(Kind::Choice(values)) => format!(" {}", values[0]),
-                        _ => String::new(),
-                    };
                     format!(
-                        "Name a player, for example /{}{before} PolarBlunk, or link your Minecraft account with /link.",
-                        definition.name
+                        "Name a player, for example {} PolarBlunk, or link your Minecraft account with /link.",
+                        commands::example(definition, self.settings.command_prefix())
                     )
                 }),
         }
@@ -199,7 +192,6 @@ impl Core {
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
             let profile = needed(profile, &player).map(|found| MemberProfile {
                 player,
-                uuid,
                 profile: found.name.clone(),
                 member: found.member.clone(),
                 bank: found.bank,
@@ -216,7 +208,7 @@ impl Core {
         profile: Result<MemberProfile, String>,
     ) -> Vec<Action> {
         match profile.and_then(|profile| lookup.answer(&profile)) {
-            Ok((text, card)) => self.answer(requester, CommandAnswer::new(text, card)),
+            Ok(line) => self.answer(requester, CommandAnswer::in_game(line)),
             Err(text) => self.lookup_failure(lookup.definition(), requester, text),
         }
     }

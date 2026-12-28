@@ -8,6 +8,25 @@ pub struct MessageRef {
     pub message: NonZeroU64,
 }
 
+// What came of a post whose message ID the core needs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PostOutcome {
+    Message(MessageRef),
+    // Discord took the post, but its answer cannot be read. The message is up, and nothing tells its
+    // ID.
+    WithoutId,
+    Failed,
+}
+
+impl PostOutcome {
+    pub fn message(self) -> Option<MessageRef> {
+        match self {
+            Self::Message(message) => Some(message),
+            Self::WithoutId | Self::Failed => None,
+        }
+    }
+}
+
 impl MessageRef {
     pub(super) fn reply(self, card: Card) -> Action {
         Action::Reply {

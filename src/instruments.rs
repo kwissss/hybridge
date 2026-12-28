@@ -203,6 +203,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::Nicknames { .. } => "nicknames",
         Event::ServerMembers { .. } => "server_members",
         Event::Posted { .. } => "posted",
+        Event::PostedWithoutId(_) => "posted_without_id",
         Event::CommandsFailed { .. } => "commands_failed",
         Event::WebhookRefused(_) => "webhook_refused",
         Event::WebhooksFull(_) => "webhooks_full",

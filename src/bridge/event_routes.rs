@@ -9,7 +9,8 @@ use super::panel::CONFIG;
 use super::stops;
 use super::unhandled::watchdog_broadcast;
 use super::{
-    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, Rejection, Response, commands,
+    Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, PostOutcome, Rejection,
+    Response, commands,
 };
 
 impl Core {
@@ -170,7 +171,11 @@ impl Core {
                 vec![]
             }
             Event::ServerMembers { read, .. } => self.server_members_read(read, now),
-            Event::Posted { tag, message } => self.posted(tag, message, now),
+            Event::Posted { tag, message } => {
+                let outcome = message.map_or(PostOutcome::Failed, PostOutcome::Message);
+                self.posted(tag, outcome, now)
+            }
+            Event::PostedWithoutId(tag) => self.posted(tag, PostOutcome::WithoutId, now),
             Event::CommandsFailed { server, shown } => {
                 self.commands_failed(server, shown);
                 vec![]

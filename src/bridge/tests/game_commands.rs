@@ -207,7 +207,7 @@ fn prefix_level_from_discord_needs_a_player_name() {
         [
             gc("Alice: !level"),
             gc(
-                "Name a player, for example /level PolarBlunk, or link your Minecraft account with /link."
+                "Name a player, for example !level PolarBlunk, or link your Minecraft account with /link."
             ),
         ]
     );
@@ -218,7 +218,7 @@ fn prefix_level_from_discord_needs_a_player_name() {
 fn short_names_from_a_bridge_channel_run_their_commands() {
     let hint = |command: &str| {
         format!(
-            "Name a player, for example /{command} PolarBlunk, or link your Minecraft account with /link."
+            "Name a player, for example !{command} PolarBlunk, or link your Minecraft account with /link."
         )
     };
     let cases = [

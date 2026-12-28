@@ -1,7 +1,7 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::{Action, Core, Part};
+use super::{Action, Core, Part, PostOutcome};
 
 // The bridge's server after the bot was removed from it. The bridge keeps the server and its
 // settings until the bot is back there, or until the first /config on another server.
@@ -92,7 +92,7 @@ impl Core {
             if !action.needs_server() {
                 out.push(action);
             } else if let Action::Post { tag, .. } = action {
-                out.extend(self.posted(tag, None, now));
+                out.extend(self.posted(tag, PostOutcome::Failed, now));
             }
         }
         out

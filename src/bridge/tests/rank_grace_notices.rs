@@ -5,17 +5,17 @@ use super::rank_graces::Read::*;
 use super::rank_graces::{Guild, Read, carl_at, demoting};
 use super::*;
 
-const STEVES: u64 = 3;
-const CARLS: u64 = 4;
+pub(super) const STEVES: u64 = 3;
+pub(super) const CARLS: u64 = 4;
 
-fn linked(links: &[(u64, &str)]) -> Guild {
+pub(super) fn linked(links: &[(u64, &str)]) -> Guild {
     let (settings, kept) = demoting(member_elite_officer());
     let links = links.iter().map(|&(id, name)| link(id, name)).collect();
     Guild::with((settings, Kept { links, ..kept }), "Officer", "Elite")
 }
 
 // The DMs, with the tag, the member, and the text of each.
-fn dms(actions: &[Action]) -> Vec<(PostTag, u64, &str)> {
+pub(super) fn dms(actions: &[Action]) -> Vec<(PostTag, u64, &str)> {
     (actions.iter())
         .filter_map(|action| match action {
             Action::Post {
@@ -33,7 +33,7 @@ fn texts(actions: &[Action]) -> Vec<(u64, &str)> {
 }
 
 // The cards for the officers.
-fn notices(actions: &[Action]) -> Vec<&str> {
+pub(super) fn notices(actions: &[Action]) -> Vec<&str> {
     (actions.iter())
         .filter_map(|action| match action {
             Action::PostCard { channel, card } if *channel == OFFICER_CHANNEL => {
@@ -56,7 +56,7 @@ fn answer_dms(guild: &mut Guild, actions: &[Action], message: Option<MessageRef>
     all
 }
 
-const BOTH: [(PlayerUuid, Read); 2] = [(CARL, Place(5_431)), (STEVE, Hidden)];
+pub(super) const BOTH: [(PlayerUuid, Read); 2] = [(CARL, Place(5_431)), (STEVE, Hidden)];
 
 #[test]
 fn each_warned_member_gets_a_dm_and_the_officers_get_one_notice() {

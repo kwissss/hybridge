@@ -4,6 +4,8 @@ use super::join_requests::{
     HYPIXEL_POLARBLUNK, JOINED, NO_STATS, NOT_BANNED, NOT_LINKED, REQUEST, polarblunk_request,
     request_post,
 };
+use super::lookups::POLARBLUNK_LEVEL;
+use super::members_page::fetches;
 use super::members_page::{feed, list_of, listed};
 use super::moderation::OFFICER;
 use super::*;
@@ -439,29 +441,26 @@ fn auto_accept_tries_again_when_a_member_list_read_shows_a_new_rank() {
 
 #[test]
 fn a_lookup_and_auto_accept_of_one_player_share_one_fetch() {
-    let (mut core, now) = connected_core_with(auto_accept(500));
+    let (settings, kept) = auto_accept(500);
+    let kept = Kept {
+        player_names: auto_links::directory_knows(&["Steve"]),
+        ..kept
+    };
+    let (mut core, now) = connected_core_with((settings, kept));
     core.handle(polarblunk_request(), now);
     core.handle(
         fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
         now,
     );
-    let Event::SlashCommand(mut lookup) = slash("level", 7, "t1") else {
-        unreachable!()
-    };
-    lookup.arguments = vec!["PolarBlunk".into()];
-    assert_eq!(
-        core.handle(Event::SlashCommand(lookup), now),
-        [Action::Respond {
-            interaction: interaction("t1"),
-            response: Response::Deferred { ephemeral: false },
-        }]
-    );
+    let asked = core.handle(line("Guild > [VIP] Steve [Member]: !level PolarBlunk"), now);
+    assert_eq!(fetches(&asked), [] as [&Fetch; 0]);
     let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
     let actions = core.handle(profiles, now);
-    assert!(actions.contains(&Action::SendInGame("g accept PolarBlunk".into())));
-    assert!(
-        actions
-            .iter()
-            .any(|action| matches!(action, Action::EditResponse { interaction, .. } if interaction.token == "t1"))
-    );
+    let sent = sends_over_time(&mut core, actions, now);
+    for line in [
+        Action::SendInGame("g accept PolarBlunk".into()),
+        gc(POLARBLUNK_LEVEL),
+    ] {
+        assert!(sent.contains(&line), "{sent:?}");
+    }
 }

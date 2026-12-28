@@ -90,30 +90,6 @@ fn a_word_that_is_no_rank_does_not_filter_the_online_list() {
 // A slash command has a field for each argument, so nothing follows them.
 #[test]
 fn a_slash_command_says_that_its_word_is_unknown() {
-    for (name, word, expected) in [
-        (
-            "skills",
-            "farmingg",
-            "That is not a skill. Name one of Farming, Mining, Combat, Foraging, Fishing, \
-             Enchanting, Alchemy, Carpentry, Taming and Hunting.",
-        ),
-        (
-            "catacombs",
-            "wizard",
-            "That is not a class. Name one of Healer, Mage, Berserk, Archer and Tank.",
-        ),
-        (
-            "slayer",
-            "revenant",
-            "That is not a slayer. Name one of Zombie, Spider, Wolf, Enderman, Blaze and Vampire.",
-        ),
-    ] {
-        let (mut core, now) = ready_core();
-        let event = slash_with(GUILD_CHANNEL, name, &["PolarBlunk", word]);
-        let actions = core.handle(event, now);
-        let sent = sends_over_time(&mut core, actions, now);
-        assert!(sent.contains(&gc(expected)), "{name}: {sent:?}");
-    }
     let (mut core, now) = starting_cores::ranked_core_with(settings());
     core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), now);
     let actions = core.handle(slash_with(GUILD_CHANNEL, "online", &["Oficer", ""]), now);

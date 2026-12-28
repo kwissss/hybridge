@@ -18,7 +18,7 @@ pub const LEVEL: Definition = Definition {
     level: Level::Everyone,
     cooldown: CORRECTION_COOLDOWN,
     arguments: &[OPTIONAL_PLAYER],
-    run: Run::Answer(level),
+    run: Run::Chat(level),
     limit: None,
     approval: None,
     link_hint: false,

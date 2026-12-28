@@ -15,11 +15,11 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{GuildMarker, UserMarker};
 
 use super::application::Application;
-use super::http::{Error, read_answer_counted, send_counted};
+use super::http::{read_answer_counted, send_counted};
 use super::panel_components::{components, form_data, panel_data, text};
-use super::post::open_dm;
+use super::post::{open_dm, outcome};
 use crate::bridge::{
-    BotAccess, ChannelPermission, Event, Interaction, MessageRef, Panel, PanelResponse,
+    BotAccess, ChannelPermission, Event, Interaction, Panel, PanelResponse, PostOutcome,
     component_count,
 };
 use crate::telemetry;
@@ -300,7 +300,7 @@ impl PanelPoster {
         channel: NonZeroU64,
         message: Option<NonZeroU64>,
         panel: &Panel,
-    ) -> Result<MessageRef, Error> {
+    ) -> PostOutcome {
         let components = components(panel);
         let mentions = AllowedMentions {
             users: vec![Id::from(member)],
@@ -317,11 +317,9 @@ impl PanelPoster {
             request = request.reply(Id::from(message));
         }
         // One try, for the reason in `direct_message`.
-        let sent = read_answer_counted(&self.client, request, Some(component_count(panel))).await?;
-        Ok(MessageRef {
-            channel,
-            message: sent.id.into_nonzero(),
-        })
+        let sent = read_answer_counted(&self.client, request, Some(component_count(panel))).await;
+        let sent = sent.map(|message| message.id);
+        outcome(channel, sent, "cannot reply with a link notice")
     }
 
     pub async fn edit(&self, interaction: &Interaction, panel: &Panel) {

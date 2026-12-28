@@ -79,9 +79,7 @@ impl Core {
                     && definition.link_hint
                 {
                     actions.push(origin.reply(self.link_hint(message.user)));
-                } else if let Some((definition, arguments)) = command
-                    && self.bridge_account.can_speak()
-                {
+                } else if let Some((definition, arguments)) = command {
                     let caller = Caller::Discord(message.user);
                     let invocation = Invocation {
                         requester: Requester::prefix(chat, origin),

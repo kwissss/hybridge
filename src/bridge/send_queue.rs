@@ -124,6 +124,11 @@ impl SendQueue {
         self.event = Some(now);
     }
 
+    // What follows a line that never goes out, because the account cannot speak.
+    pub(super) fn skip_line(&mut self, after: AfterLine) {
+        self.after_lines.push(after);
+    }
+
     pub(super) fn after_lines(&mut self) -> Vec<AfterLine> {
         std::mem::take(&mut self.after_lines)
     }
