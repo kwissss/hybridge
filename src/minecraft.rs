@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 use azalea::app::{App, Plugin, PluginGroup};
 use azalea::auto_reconnect::{AutoReconnectDelay, InternalReconnectAfter};
 use azalea::bot::DefaultBotPlugins;
+use azalea::chat_signing::ChatSigningPlugin;
 use azalea::ecs::schedule::{Schedules, SingleThreadedExecutor};
 use azalea::prelude::*;
 use azalea::task_pool::{TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
@@ -206,7 +207,8 @@ fn client_builder() -> ClientBuilder<NoState, ()> {
         },
     };
     ClientBuilder::new_without_plugins()
-        .add_plugins(DefaultPlugins.set(pools))
+        // Command packets need no chat signing key, see ADR 0005.
+        .add_plugins(DefaultPlugins.set(pools).disable::<ChatSigningPlugin>())
         .add_plugins(DefaultBotPlugins)
         .add_plugins(SingleThreadedSchedules)
 }
