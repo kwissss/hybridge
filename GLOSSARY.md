@@ -550,6 +550,10 @@ _Avoid_: Average price, quick price
 The price of the cheapest "Buy It Now" auction of an item on the auction house.
 _Avoid_: LBIN (only `ah` has the short name `lbin`), cheapest auction
 
+**Networth**:
+What everything that a player has on one profile is worth in coins, by the prices of skyhelper-networth. It includes soulbound items and cosmetics.
+_Avoid_: Net worth, wealth, value
+
 **Profile**:
 One of a player's SkyBlock saves. A co-op profile has several members. The selected profile is the one that the player plays now.
 _Avoid_: Save, island

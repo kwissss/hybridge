@@ -74,7 +74,8 @@ impl Action {
             | Action::StartMinecraft
             | Action::Stop(_)
             | Action::Logout
-            | Action::Fetch(_) => None,
+            | Action::Fetch(_)
+            | Action::CalculateNetworth { .. } => None,
         }
     }
 
@@ -129,7 +130,8 @@ impl Action {
             | Action::StartMinecraft
             | Action::Stop(_)
             | Action::Logout
-            | Action::Fetch(_) => false,
+            | Action::Fetch(_)
+            | Action::CalculateNetworth { .. } => false,
         }
     }
 

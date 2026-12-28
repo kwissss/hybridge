@@ -212,6 +212,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::BackedUp(_) => "backed_up",
         Event::HeadEmojis(_) => "head_emojis",
         Event::HeadEmojiUploaded { .. } => "head_emoji_uploaded",
+        Event::NetworthCalculated { .. } => "networth_calculated",
         Event::MarkUploaded { .. } => "mark_uploaded",
     }
 }
@@ -262,5 +263,6 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::Stop(_) => "stop",
         Action::Logout => "logout",
         Action::Fetch(_) => "fetch",
+        Action::CalculateNetworth { .. } => "calculate_networth",
     }
 }

@@ -5,7 +5,7 @@ use super::bestiary::Bestiary;
 use super::collections::Collections;
 use super::fetches::{ApiResponse, Fetch, Fetched, Source};
 use super::hypixel_news::Listed;
-use super::{Action, Core};
+use super::{Action, Core, NetworthTable};
 
 // Mojang publishes no rate limit, and its responses show none. Community documentation gives
 // 200 requests in 2 minutes, so the bridge sends at most 5 in 5 seconds: 120 in 2 minutes.
@@ -320,6 +320,7 @@ impl Core {
             Fetch::Profiles(_)
             | Fetch::Player(_)
             | Fetch::OnlineStatus(_)
+            | Fetch::Museum(_)
             | Fetch::KeyCheck
             | Fetch::Guild(_) => {
                 let outcomes = self.lookups.fetched(fetched, now);
@@ -333,6 +334,10 @@ impl Core {
             Fetch::ItemNames => self.item_names_fetched(body, now),
             Fetch::Bazaar => self.bazaar_fetched(body, now),
             Fetch::LowestBins => self.lowest_bins_fetched(body, now),
+            Fetch::NetworthPrices => {
+                self.networth_table(NetworthTable::Prices, body.is_some(), now)
+            }
+            Fetch::NetworthItems => self.networth_table(NetworthTable::Items, body.is_some(), now),
             Fetch::BestiaryFamilies => self.list_fetched::<Bestiary>(body, now),
             Fetch::Collections => self.list_fetched::<Collections>(body, now),
             Fetch::Coleweight(uuid) => self.coleweight_fetched(uuid, body, now),

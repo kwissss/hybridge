@@ -20,6 +20,7 @@ pub(super) mod list;
 pub(super) mod mayor;
 pub(super) mod member;
 pub(super) mod moderation;
+pub(super) mod networth;
 mod next_mayor;
 pub(super) mod next_rank;
 pub(super) mod online;
@@ -360,6 +361,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .iter()
         .chain(skyblock::COMMANDS)
         .chain(profile_lookups::COMMANDS)
+        .chain(networth::COMMANDS)
         .chain(collection::COMMANDS)
         .chain(coleweight::COMMANDS)
         .chain(competition::COMMANDS)

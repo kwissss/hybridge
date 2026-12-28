@@ -169,6 +169,7 @@ mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod name_pings;
+mod networth;
 mod new_member_ranks;
 mod next_mayor;
 mod next_rank_runs;

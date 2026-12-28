@@ -32,6 +32,9 @@ pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
         | Fetch::HypixelMaintenance
         | Fetch::SkyBlockVersion
         | Fetch::Election
+        | Fetch::Museum(_)
+        | Fetch::NetworthPrices
+        | Fetch::NetworthItems
         | Fetch::Soopy { .. }
         | Fetch::Coleweight(_)
         | Fetch::ColeweightCosts => return None,

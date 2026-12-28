@@ -375,17 +375,14 @@ pub fn levels_line(member: &serde_json::Value) -> String {
     parts.join(" · ")
 }
 
-pub(super) fn api_off(api: &str, profile: &MemberProfile) -> String {
-    format!(
-        "{} turned off the {api} API on {}.",
-        profile.player, profile.profile
-    )
+pub(in crate::bridge) fn api_off(api: &str, player: &str, profile: &str) -> String {
+    format!("{player} turned off the {api} API on {profile}.")
 }
 
 pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
     let member = &profile.member;
     let Some(all) = skill_experience(member) else {
-        return Err(api_off("Skills", profile));
+        return Err(api_off("Skills", &profile.player, &profile.profile));
     };
     if let Some(skill) = skill {
         let totals = skill_totals(member, skill);

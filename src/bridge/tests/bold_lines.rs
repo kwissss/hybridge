@@ -16,7 +16,7 @@ use super::profile_lookups::coins;
 use super::skyblock_lookups::{HYPIXEL_EMPTY_PROFILE, HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK};
 use super::*;
 
-fn last_post(actions: &[Action]) -> &str {
+pub(super) fn last_post(actions: &[Action]) -> &str {
     let mut posts = actions.iter().filter_map(|action| match action {
         Action::PostChat(ChatPost {
             lines: RelayedLines::Card(card),

@@ -12,6 +12,7 @@ pub(in crate::bridge) enum PlayerCommand {
     NextRank,
     DiceStats,
     Seen,
+    Networth,
 }
 
 pub(in crate::bridge) struct PendingCommand {
@@ -86,6 +87,7 @@ impl Core {
             PlayerCommand::NextRank => self.next_rank_of(requester, player, now),
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
             PlayerCommand::Seen => self.seen_of(requester, player, now),
+            PlayerCommand::Networth => self.networth_of(requester, player, now),
         }
     }
 }

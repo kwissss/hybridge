@@ -21,6 +21,8 @@ SCOPE = [
     "src/heads.rs",
     "src/effects.rs",
     "src/minecraft.rs",
+    "src/networth.rs",
+    "src/networth",
     "src/microsoft_login.rs",
     "src/bridge/guild_api.rs",
     "src/bridge/directory.rs",
@@ -32,6 +34,8 @@ SCOPE = [
 REVIEWED = {
     "src/api.rs rate_limit": "missing and unreadable headers both mean no known limit",
     "src/api.rs number": "missing and unreadable headers both mean no header",
+    "src/networth.rs prices_of": "a table without a price counts as a failed read too",
+    "src/networth.rs items_of": "a table without an item counts as a failed read too",
     "src/store.rs discord_id": "a stored ID that is not a Discord ID is no ID",
     "src/discord/post.rs head_emojis": "an empty list is Some, so None is a failure",
     "src/discord/post.rs upload_emoji": "an uploaded emoji always has an ID",
@@ -40,6 +44,7 @@ REVIEWED = {
     "src/microsoft_login.rs parse_token_cache": "an unreadable token needs a new login",
     "src/bridge/directory.rs player_of": "a 200 answer always names a player",
     "src/bridge/directory.rs players_of": "an answer with no player is an empty list",
+    "src/bridge/lookups.rs museums_of": "an answer with no museum is an empty map",
 }
 
 OPTION_FN = re.compile(r"\bfn (\w+)\b[^{;]*?->\s*Option<", re.DOTALL)

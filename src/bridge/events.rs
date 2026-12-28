@@ -5,8 +5,8 @@ use std::time::Duration;
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
-    Link, LostMessage, Mark, MemberSync, MessageRef, Panel, Part, PlayerUuid, Post, PostOutcome,
-    PostTag, ReactionEmoji, StopReason, SyncOutcome,
+    Link, LostMessage, Mark, MemberSync, MessageRef, NetworthFailure, NetworthQuestion, Panel,
+    Part, PlayerUuid, Post, PostOutcome, PostTag, ReactionEmoji, StopReason, SyncOutcome,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -129,6 +129,11 @@ pub enum Event {
     HeadEmojiUploaded {
         uuid: PlayerUuid,
         upload: HeadUpload,
+    },
+    // The total of the player's networth in coins, which answers Action::CalculateNetworth.
+    NetworthCalculated {
+        player: PlayerUuid,
+        total: Result<f64, NetworthFailure>,
     },
     // The new emoji of a mark, or None when the upload failed.
     MarkUploaded {
@@ -528,6 +533,10 @@ pub enum Action {
     // Log the bridge account out and start a new Microsoft login.
     Logout,
     Fetch(Fetch),
+    CalculateNetworth {
+        player: PlayerUuid,
+        question: Box<NetworthQuestion>,
+    },
 }
 
 // The messages from one chat in a post. They count for the metric of relayed messages once

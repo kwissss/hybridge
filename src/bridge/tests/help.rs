@@ -9,7 +9,7 @@ pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online or !link
 
 // Each command that works in the game, with the first and the last floor of each kind.
 const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse collection coleweight coleweighttop competition online seen nextrank mayor nextmayor events boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse networth collection coleweight coleweighttop competition online seen nextrank mayor nextmayor events boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -116,7 +116,7 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
          -# Commands with `!` work in the bridge channels, and `!help level` does too.\n\
          **SkyBlock**\n\
          `!level`, `!skills`, `!catacombs`, `!slayer`, `!bestiary`, `!f1 to !f7, !m1 to !m7`, \
-         `!kuudra`, `!trophyfish`, `!essence`, `!purse`, `!collection`, `!mayor`, `!nextmayor`, \
+         `!kuudra`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!collection`, `!mayor`, `!nextmayor`, \
          `!events`, `!bz`, `!ah`\n\
          **Guild**\n\
          `/online`, `!seen`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \

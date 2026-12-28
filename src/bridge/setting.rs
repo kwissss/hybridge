@@ -110,6 +110,9 @@ settings! {
     AuctionPrices auction_prices with_auction_prices: Flag(bool) = true,
         "commands.auction_prices", "auction prices", Commands, None,
         on_button("Auction prices", "The command ah. Its prices come from lowestbins.");
+    Networth networth with_networth: Flag(bool) = true,
+        "commands.networth", "networth", Commands, None,
+        on_button("Networth", "The command nw. Its prices come from skyhelper-networth.");
     Coleweight coleweight with_coleweight: Flag(bool) = true,
         "coleweight.enabled", "coleweight", Commands, None,
         on_button(

@@ -133,6 +133,7 @@ mod permissions;
 mod permissions_page;
 mod player_uuid;
 mod posts;
+mod profile_id;
 mod profile_links;
 mod purge;
 mod purge_page;
@@ -305,6 +306,7 @@ pub use message_ref::{MessageRef, PostOutcome};
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;
+use networth::Networths;
 pub use networth::{NetworthFailure, NetworthQuestion, NetworthTable};
 use panel::Panels;
 pub use panel::{CONFIG, Change};
@@ -315,6 +317,7 @@ pub use permissions::RolePermissions;
 pub use player_uuid::PlayerUuid;
 use posts::Posts;
 pub use posts::{Post, PostTag};
+pub use profile_id::ProfileId;
 use rank_limits::RankWaits;
 use rank_records::RankRecords;
 pub use rank_records::{GivenRank, GracePeriod, PendingDemotion};
@@ -376,6 +379,7 @@ pub struct Core {
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
     market_prices: MarketPrices,
+    networths: Networths,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
     global_places: GlobalPlaces,
@@ -542,6 +546,7 @@ impl Core {
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),
             market_prices: MarketPrices::default(),
+            networths: Networths::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),
             global_places: GlobalPlaces::new(&coleweight.places),

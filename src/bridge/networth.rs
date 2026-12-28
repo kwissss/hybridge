@@ -1,9 +1,25 @@
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+
 use serde_json::Value;
+
+use super::cached::{Cached, State};
+use super::commands::networth::{Coins, NETWORTH, networth_answer};
+use super::commands::skyblock::api_off;
+use super::directory::Player;
+use super::fetches::unavailable;
+use super::lookup_answers::needed;
+use super::lookups::{Asking, Profile, Question};
+use super::market_prices::NAMES_COUNT;
+use super::{Action, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
+
+const PRICES_COUNT: Duration = Duration::from_secs(300);
+// Any member can cause a read, so a failed one stops the next one for this long.
+const MUSEUM_PAUSE: Duration = Duration::from_secs(60);
 
 // The two tables that a total needs. The API adapter gives them to the engine, because the core
 // uses nothing of them.
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[cfg_attr(not(test), expect(dead_code, reason = "no command reads them yet"))]
 pub enum NetworthTable {
     Prices,
     Items,
@@ -22,4 +38,247 @@ pub enum NetworthFailure {
     // An item is no NBT data, or unpacks to too much.
     Undecodable,
     Other,
+}
+
+pub(super) enum Museum {
+    Shown(Value),
+    // Or never used.
+    Hidden,
+    NotAvailable,
+}
+
+// A member who asks, with the player's name as Mojang writes it.
+type AskedBy = (Requester, String);
+
+// One player, whose total goes to everyone who asks before it is there.
+struct Pending {
+    player: PlayerUuid,
+    asked_by: Vec<AskedBy>,
+    profile: String,
+    profile_id: Option<ProfileId>,
+    coins: Coins,
+    // The engine takes it.
+    member: Value,
+    // None until it is known. The engine takes the value of a shown one.
+    museum: Option<Museum>,
+    calculating: bool,
+}
+
+#[derive(Default)]
+pub(super) struct Networths {
+    // The engine holds the tables, and here is only how old they are.
+    prices: Cached<()>,
+    items: Cached<()>,
+    // The commands that wait for the profile.
+    asking: Asking<AskedBy>,
+    pending: Vec<Pending>,
+    failed_museums: HashMap<ProfileId, Instant>,
+}
+
+impl Core {
+    pub(super) fn networth_of(
+        &mut self,
+        requester: Requester,
+        Player { uuid, name }: Player,
+        now: Instant,
+    ) -> Vec<Action> {
+        let entry = (requester, name.plain().to_string());
+        self.networths.asking.push(uuid, entry);
+        self.ask_hypixel(Question::Profile(uuid), now)
+    }
+
+    pub(super) fn networth_profile(
+        &mut self,
+        uuid: PlayerUuid,
+        profile: &Result<Option<Profile>, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let mut asked_by = self.networths.asking.collect(uuid);
+        let Some((_, player)) = asked_by.first() else {
+            return vec![];
+        };
+        let found = needed(profile, player).and_then(|found| {
+            if found.member["inventory"]["inv_contents"].is_null() {
+                return Err(api_off("Inventory", player, &found.name));
+            }
+            Ok(found)
+        });
+        let found = match found {
+            Ok(found) => found,
+            Err(text) => return self.networth_failure(asked_by, &text),
+        };
+        if let Some(pending) = (self.networths.pending.iter_mut()).find(|one| one.player == uuid) {
+            pending.asked_by.append(&mut asked_by);
+            return vec![];
+        }
+        self.networths.pending.push(Pending {
+            player: uuid,
+            asked_by,
+            profile: found.name.clone(),
+            profile_id: found.id,
+            coins: Coins::of(found),
+            member: found.member.clone(),
+            museum: None,
+            calculating: false,
+        });
+        // Without prices, the museum is not asked for.
+        let mut actions = self.networth_step(now);
+        let waits = |one: &&mut Pending| one.player == uuid;
+        let Some(pending) = self.networths.pending.iter_mut().find(waits) else {
+            return actions;
+        };
+        let readable = pending.profile_id.filter(|id| {
+            let failed_at = self.networths.failed_museums.get(id);
+            failed_at.is_none_or(|at| now.duration_since(*at) >= MUSEUM_PAUSE)
+        });
+        actions.extend(match readable {
+            Some(id) => self.ask_hypixel(Question::Museum(uuid, id), now),
+            None => {
+                pending.museum = Some(Museum::NotAvailable);
+                self.networth_step(now)
+            }
+        });
+        actions
+    }
+
+    pub(super) fn museum_read(
+        &mut self,
+        uuid: PlayerUuid,
+        museum: Result<Option<Value>, String>,
+        now: Instant,
+    ) -> Vec<Action> {
+        let networths = &mut self.networths;
+        let Some(pending) = (networths.pending.iter_mut()).find(|one| one.player == uuid) else {
+            return vec![];
+        };
+        if museum.is_err()
+            && let Some(id) = pending.profile_id
+        {
+            networths
+                .failed_museums
+                .retain(|_, at| now.duration_since(*at) < MUSEUM_PAUSE);
+            networths.failed_museums.insert(id, now);
+        }
+        pending.museum = Some(match museum {
+            Ok(Some(museum)) => Museum::Shown(museum),
+            Ok(None) => Museum::Hidden,
+            Err(_) => Museum::NotAvailable,
+        });
+        self.networth_step(now)
+    }
+
+    pub(super) fn networth_table(
+        &mut self,
+        table: NetworthTable,
+        loaded: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        let kept = match table {
+            NetworthTable::Prices => &mut self.networths.prices,
+            NetworthTable::Items => &mut self.networths.items,
+        };
+        kept.store(loaded.then_some(()), now);
+        self.networth_step(now)
+    }
+
+    // Asks for the tables that are missing or too old, or sends each player whose data is there to
+    // the engine.
+    fn networth_step(&mut self, now: Instant) -> Vec<Action> {
+        let networths = &mut self.networths;
+        if networths.pending.iter().all(|one| one.calculating) {
+            return vec![];
+        }
+        let prices = networths.prices.state(PRICES_COUNT, now);
+        // The items change rarely, so the old ones still count while Hypixel gives no new ones.
+        let items = match networths.items.state(NAMES_COUNT, now) {
+            State::Failed if networths.items.value().is_some() => State::Ready,
+            state => state,
+        };
+        let tables = [
+            (Fetch::NetworthPrices, prices),
+            (Fetch::NetworthItems, items),
+        ];
+        if let Some((fetch, _)) = tables.iter().find(|(_, state)| *state == State::Failed) {
+            let text = unavailable(fetch);
+            let waiting: Vec<Pending> = (networths.pending)
+                .extract_if(.., |one| !one.calculating)
+                .collect();
+            return (waiting.into_iter())
+                .flat_map(|one| self.networth_failure(one.asked_by, &text))
+                .collect();
+        }
+        let missing: Vec<Fetch> = (tables.into_iter())
+            .filter(|(_, state)| *state == State::Missing)
+            .map(|(fetch, _)| fetch)
+            .collect();
+        if !missing.is_empty() {
+            return (missing.into_iter())
+                .flat_map(|fetch| self.fetch(fetch, now))
+                .collect();
+        }
+        let ready = (networths.pending.iter_mut()).filter(|one| !one.calculating);
+        ready
+            .filter_map(|one| {
+                let museum = match one.museum.as_mut()? {
+                    Museum::Shown(museum) => Some(museum.take()),
+                    Museum::Hidden | Museum::NotAvailable => None,
+                };
+                one.calculating = true;
+                Some(Action::CalculateNetworth {
+                    player: one.player,
+                    question: Box::new(NetworthQuestion {
+                        member: one.member.take(),
+                        museum,
+                        bank: one.coins.bank.unwrap_or(0),
+                    }),
+                })
+            })
+            .collect()
+    }
+
+    pub(super) fn networth_calculated(
+        &mut self,
+        player: PlayerUuid,
+        total: Result<f64, NetworthFailure>,
+    ) -> Vec<Action> {
+        let calculated = (self.networths.pending)
+            .extract_if(.., |one| one.calculating && one.player == player)
+            .next();
+        let Some(Pending {
+            asked_by,
+            profile,
+            coins,
+            museum,
+            ..
+        }) = calculated
+        else {
+            return vec![];
+        };
+        (asked_by.into_iter())
+            .flat_map(|(requester, name)| match total {
+                Ok(total) => {
+                    let line = networth_answer(&name, &profile, &coins, museum.as_ref(), total);
+                    self.answer(requester, CommandAnswer::in_game(line))
+                }
+                Err(failure) => {
+                    let text = match failure {
+                        NetworthFailure::Undecodable => format!(
+                            "{name} ({profile}) has an item that Hybridge can't read, so the \
+                             networth is not known."
+                        ),
+                        NetworthFailure::Other => format!(
+                            "The networth of {name} could not be calculated. Try again later."
+                        ),
+                    };
+                    self.lookup_failure(&NETWORTH, requester, text)
+                }
+            })
+            .collect()
+    }
+
+    fn networth_failure(&mut self, asked_by: Vec<AskedBy>, text: &str) -> Vec<Action> {
+        (asked_by.into_iter())
+            .flat_map(|(requester, _)| self.lookup_failure(&NETWORTH, requester, text.into()))
+            .collect()
+    }
 }

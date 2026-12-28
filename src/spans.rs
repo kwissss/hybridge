@@ -291,6 +291,9 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
             fields.push(("hybridge.discord.channel.id", channel.to_string()));
         }
         Action::Fetch(fetch) => fields = fetch_fields(fetch),
+        Action::CalculateNetworth { player, .. } => {
+            fields.push(("hybridge.player.uuid", player.to_string()));
+        }
         Action::Alert { kind, .. } => {
             fields.push(("hybridge.alert", kind.name().into()));
         }
@@ -324,6 +327,9 @@ fn fetch_fields(fetch: &Fetch) -> Fields {
         Fetch::ItemNames => ("item_names", None),
         Fetch::Bazaar => ("bazaar", None),
         Fetch::LowestBins => ("lowest_bins", None),
+        Fetch::Museum(_) => ("museum", None),
+        Fetch::NetworthPrices => ("networth_prices", None),
+        Fetch::NetworthItems => ("networth_items", None),
         Fetch::BestiaryFamilies => ("bestiary_families", None),
         Fetch::Collections => ("collections", None),
         Fetch::Coleweight(uuid) => ("coleweight", Some(uuid)),

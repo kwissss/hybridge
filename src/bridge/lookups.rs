@@ -1,14 +1,14 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use super::PlayerUuid;
 use super::commands::level::skyblock_level;
 use super::fetches::{Fetch, Fetched, unavailable};
 use super::guild_api::guild_of;
 use super::guild_data::GuildRead;
 use super::online_status::{LastLogout, Session};
+use super::{PlayerUuid, ProfileId};
 
 // Hypixel's API policy asks for caching of hours, and a switch to another profile
 // shows after this long.
@@ -29,6 +29,8 @@ pub(super) enum Question {
     // Whether the player is online, and where.
     Session(PlayerUuid),
     LastLogout(PlayerUuid),
+    // What the player donated to the museum of the SkyBlock profile.
+    Museum(PlayerUuid, ProfileId),
 }
 
 // The Hypixel API's answer to a question, Err when it did not answer.
@@ -40,6 +42,8 @@ pub(super) enum Answer {
     Guild(Result<GuildRead, String>),
     Session(PlayerUuid, Result<Session, String>),
     LastLogout(PlayerUuid, Result<LastLogout, String>),
+    // None when the player hides the museum or never used it, which Hypixel does not tell apart.
+    Museum(PlayerUuid, Result<Option<Value>, String>),
 }
 
 // What a lookup of a player needs of another member of their co-op.
@@ -54,6 +58,8 @@ pub struct OtherMember {
 pub(super) struct Profile {
     // The profile's name, such as Apple.
     pub name: String,
+    // None for an answer without a valid one.
+    pub id: Option<ProfileId>,
     // The member's object in Hypixel's profile, which each reader takes its fields from.
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
@@ -73,6 +79,7 @@ impl Question {
             Question::DiscordName(uuid) | Question::LastLogout(uuid) => Fetch::Player(uuid),
             Question::Guild(uuid) => Fetch::Guild(uuid),
             Question::Session(uuid) => Fetch::OnlineStatus(uuid),
+            Question::Museum(_, profile) => Fetch::Museum(profile),
         }
     }
 
@@ -83,6 +90,7 @@ impl Question {
             Question::Guild(_) => Answer::Guild(Err(text)),
             Question::Session(uuid) => Answer::Session(uuid, Err(text)),
             Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
+            Question::Museum(uuid, _) => Answer::Museum(uuid, Err(text)),
         }
     }
 
@@ -115,6 +123,12 @@ impl Question {
             Question::LastLogout(uuid) => {
                 Answer::LastLogout(uuid, LastLogout::read(body).ok_or(text))
             }
+            Question::Museum(uuid, _) => Answer::Museum(
+                uuid,
+                museums_of(body)
+                    .map(|mut museums| museums.remove(uuid.as_str()))
+                    .ok_or(text),
+            ),
         }
     }
 }
@@ -122,7 +136,7 @@ impl Question {
 pub(super) enum Outcome {
     // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
     Fetch(Fetch),
-    Answer(Answer),
+    Answer(Box<Answer>),
     Alert(String),
 }
 
@@ -198,7 +212,9 @@ impl Lookups {
         if let Some(cached) = self.cache.get(&fetch)
             && now < cached.expires
         {
-            return vec![Outcome::Answer(question.answer(&cached.body, cached.at))];
+            return vec![Outcome::Answer(Box::new(
+                question.answer(&cached.body, cached.at),
+            ))];
         }
         let questions = self.waiting.entry(fetch.clone()).or_default();
         if !questions.contains(&question) {
@@ -219,7 +235,7 @@ impl Lookups {
         let Fetched { fetch, result } = fetched;
         let questions = self.waiting.remove(&fetch).unwrap_or_default();
         let failed: Vec<Outcome> = (questions.iter())
-            .map(|question| Outcome::Answer(question.failed(unavailable(&fetch))))
+            .map(|question| Outcome::Answer(Box::new(question.failed(unavailable(&fetch)))))
             .collect();
         let response = match result {
             Ok(response) => response,
@@ -233,7 +249,7 @@ impl Lookups {
                     self.keep(*question, &response.body, now);
                 }
                 (questions.into_iter())
-                    .map(|question| Outcome::Answer(question.answer(&response.body, now)))
+                    .map(|question| Outcome::Answer(Box::new(question.answer(&response.body, now))))
                     .collect()
             }
             // One alert for each time the key stops working, not one for each lookup.
@@ -261,6 +277,7 @@ impl Lookups {
                 !matches!(profiles_of(body, uuid), Profiles::NotAList),
             ),
             Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
+            Question::Museum(..) => (PROFILES_TTL, museums_of(body).is_some()),
             // A member may have just set their Discord name in the game.
             Question::DiscordName(_) => (Duration::ZERO, false),
             // The command keeps its own answer for a minute, also a failed one.
@@ -282,6 +299,18 @@ fn cause(body: &str) -> String {
         .ok()
         .and_then(|json| json["cause"].as_str().map(String::from))
         .unwrap_or_else(|| "no reason".into())
+}
+
+// The museum of each member of a profile, by the member's UUID.
+fn museums_of(body: &str) -> Option<Map<String, Value>> {
+    let mut json: Value = serde_json::from_str(body).ok()?;
+    let museums = json["members"].take();
+    (json["success"] == Value::Bool(true))
+        .then_some(museums)
+        .and_then(|museums| match museums {
+            Value::Object(museums) => Some(museums),
+            _ => None,
+        })
 }
 
 fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
@@ -320,6 +349,7 @@ fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
         .unwrap_or("an unnamed profile");
     Profiles::Found(Box::new(Profile {
         name: name.to_string(),
+        id: profile["profile_id"].as_str().and_then(ProfileId::parse),
         member: member_of(profile),
         bank: profile["banking"]["balance"]
             .as_f64()

@@ -371,8 +371,8 @@ fn hybridges_own_command_wins_while_both_prefixes_are_the_same() {
         own.iter()
             .any(|action| matches!(action, Action::Fetch(Fetch::Profiles(_))))
     );
-    let soopys = core.handle(steve_types("-nw"), now);
-    assert_eq!(asked(&soopys), ["Steve: nw"]);
+    let soopys = core.handle(steve_types("-guildof"), now);
+    assert_eq!(asked(&soopys), ["Steve: guildof"]);
 }
 
 #[test]

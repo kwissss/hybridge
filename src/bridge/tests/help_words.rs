@@ -33,7 +33,7 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
     line.strip_prefix("gc ").expect(line).into()
 }
 
-const SKYBLOCK: &str = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !collection, !mayor, !nextmayor, !events, !bz and !ah.";
+const SKYBLOCK: &str = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, !mayor, !nextmayor, !events, !bz and !ah.";
 const GUILD: &str = "Guild commands are !online, !seen, !nextrank, !boop, !status, !link, !unlink, !inactivity and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats and !dicetop.";
 const CATACOMBS: &str = "!catacombs [player] [class]. Show a player's Catacombs level, or one class level. Short names are !cata and !dungeons.";
@@ -41,6 +41,7 @@ const LEVEL: &str = "!level [player]. Show a player's SkyBlock level. The short 
 const FLOOR: &str = "!f1 to !f7, !m1 to !m7 [player]. Show a player's runs of a dungeon floor.";
 const DICE: &str = "!dice [kind]. Roll SkyBlock's Archfiend Dice. The short name is !roll.";
 const DICE_STATS: &str = "!dicestats [player]. Show the dice stats of a player.";
+const NETWORTH: &str = "!networth [player]. Show what a player's items, pets, and coins are worth. The short name is !nw.";
 const BAZAAR: &str =
     "!bz <item>. Show what an item costs on the bazaar. The short name is !bazaar.";
 const CONFIG: &str = "/config on Discord, for officers and admins. Open the settings panel.";
@@ -140,10 +141,10 @@ fn help_names_the_soopy_commands_after_those_of_hybridge() {
             "Try !level, !skills, !catacombs, !online or !link. For more, use !help skyblock, !help guild, !help fun or !help soopy.",
         ),
         ("!help soopy", SOOPY),
-        ("!help nw", SOOPY),
-        ("!help networth", SOOPY),
-        ("!help -NW", SOOPY),
         ("!help guildof", SOOPY),
+        ("!help -GuildOf", SOOPY),
+        ("!help nw", NETWORTH),
+        ("!help networth", NETWORTH),
         ("!help guild", GUILD),
         ("!help cata", CATACOMBS),
         ("!help xyz", UNKNOWN),
@@ -151,13 +152,14 @@ fn help_names_the_soopy_commands_after_those_of_hybridge() {
         assert_eq!(answer_in_game(on.clone(), typed), expected, "{typed}");
     }
     assert_eq!(
-        answer_in_game(on.with_soopy_prefix("$".into()), "!help $nw"),
+        answer_in_game(on.with_soopy_prefix("$".into()), "!help $guildof"),
         "Soopy commands start with $, such as $nw. /help on Discord lists them."
     );
 }
 
 pub(super) const FUN_OFF: &str = "Fun commands are off. An admin can turn them on.";
 const PRICES_OFF: &str = "Auction prices are off. An admin can turn them on.";
+const NETWORTH_OFF: &str = "Networth is off. An admin can turn it on.";
 const COLEWEIGHT_OFF: &str = "Coleweight is off. An admin can turn it on.";
 const SOOPY_OFF: &str = "Soopy commands are off. An admin can turn them on.";
 
@@ -165,7 +167,8 @@ const SOOPY_OFF: &str = "Soopy commands are off. An admin can turn them on.";
 fn help_in_the_game_says_what_is_off() {
     let off = settings()
         .with_fun_commands(false)
-        .with_auction_prices(false);
+        .with_auction_prices(false)
+        .with_networth(false);
     for (typed, expected) in [
         (
             "!help",
@@ -178,7 +181,8 @@ fn help_in_the_game_says_what_is_off() {
         ("!help coleweight", COLEWEIGHT_OFF),
         ("!help cw", COLEWEIGHT_OFF),
         ("!help soopy", SOOPY_OFF),
-        ("!help nw", SOOPY_OFF),
+        ("!help guildof", SOOPY_OFF),
+        ("!help nw", NETWORTH_OFF),
         (
             "!help skyblock",
             "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !collection, !mayor, !nextmayor, !events and !bz.",

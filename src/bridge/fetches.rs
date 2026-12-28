@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::PlayerUuid;
+use super::{PlayerUuid, ProfileId};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Fetch {
@@ -17,6 +17,8 @@ pub enum Fetch {
     Player(PlayerUuid),
     // A player UUID, for whether the player is online on Hypixel, and in which game.
     OnlineStatus(PlayerUuid),
+    // The museum of a SkyBlock profile, with what each of its members donated.
+    Museum(ProfileId),
     // A small request that only shows whether Hypixel accepts the API key.
     KeyCheck,
     // The bridge account's UUID, for its guild.
@@ -37,6 +39,10 @@ pub enum Fetch {
     Bazaar,
     // The lowest BIN of all items on the auction house, from a service that is not Hypixel's.
     LowestBins,
+    // The prices of skyhelper-networth, and Hypixel's list of all items with what its scripts read of
+    // each one. They go to the engine, so the core gets an empty body for a good read.
+    NetworthPrices,
+    NetworthItems,
     // The families of the bestiary with their mob IDs, from a repository on GitHub.
     BestiaryFamilies,
     // The SkyBlock collections with the amounts that their tiers need.
@@ -80,10 +86,15 @@ impl Fetch {
             Fetch::Profiles(_)
             | Fetch::Player(_)
             | Fetch::OnlineStatus(_)
+            | Fetch::Museum(_)
             | Fetch::KeyCheck
             | Fetch::Guild(_) => Source::Hypixel,
             Fetch::Soopy { .. } => Source::Soopy,
-            Fetch::ItemNames | Fetch::Bazaar | Fetch::LowestBins => Source::Prices,
+            Fetch::ItemNames
+            | Fetch::Bazaar
+            | Fetch::LowestBins
+            | Fetch::NetworthPrices
+            | Fetch::NetworthItems => Source::Prices,
             Fetch::BestiaryFamilies => Source::Lists("bestiary families"),
             Fetch::Collections => Source::Lists("collections"),
             Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard | Fetch::ColeweightCosts => {
@@ -125,8 +136,13 @@ pub struct RateLimit {
 }
 
 pub(super) fn unavailable(fetch: &Fetch) -> String {
-    if *fetch == Fetch::LowestBins {
-        return "The auction prices are not available. Try again later.".into();
+    let prices = match fetch {
+        Fetch::LowestBins => Some("auction"),
+        Fetch::NetworthPrices => Some("networth"),
+        _ => None,
+    };
+    if let Some(prices) = prices {
+        return format!("The {prices} prices are not available. Try again later.");
     }
     let api = match fetch.source() {
         Source::Mojang => "Mojang",
