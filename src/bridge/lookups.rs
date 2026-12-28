@@ -50,6 +50,8 @@ pub(super) struct Profile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
+    // The `collection` object of each other member of the co-op, or null while the member hides it.
+    pub others_collections: Vec<Value>,
     // The highest SkyBlock level among the player's active profiles, for each check of a level.
     // The selected profile can be a new or a Bingo one.
     pub best_level: u64,
@@ -86,7 +88,7 @@ impl Question {
                 match profiles_of(body, uuid) {
                     Profiles::NotAList => Err(text),
                     Profiles::NoProfile => Ok(None),
-                    Profiles::Found(profile) => Ok(Some(profile)),
+                    Profiles::Found(profile) => Ok(Some(*profile)),
                 },
             ),
             Question::DiscordName(uuid) => {
@@ -180,7 +182,7 @@ struct Cached {
 enum Profiles {
     NotAList,
     NoProfile,
-    Found(Profile),
+    Found(Box<Profile>),
 }
 
 impl Lookups {
@@ -309,13 +311,17 @@ fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     let name = profile["cute_name"]
         .as_str()
         .unwrap_or("an unnamed profile");
-    Profiles::Found(Profile {
+    Profiles::Found(Box::new(Profile {
         name: name.to_string(),
         member: member_of(profile),
         bank: profile["banking"]["balance"]
             .as_f64()
             .map(|balance| balance as u64),
+        others_collections: (profile["members"].as_object().into_iter().flatten())
+            .filter(|(member, _)| *member != uuid.as_str())
+            .map(|(_, member)| member["collection"].clone())
+            .collect(),
         best_level,
         best_member: member_of(best),
-    })
+    }))
 }

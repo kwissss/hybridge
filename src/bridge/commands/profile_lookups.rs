@@ -8,6 +8,7 @@ use super::{
     Run,
 };
 use crate::bridge::answer_style::{duration, shortened, thousands};
+use crate::bridge::bestiary::Bestiary;
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::setting_fields::capitalized;
@@ -35,7 +36,7 @@ pub const BESTIARY: Definition = Definition {
 
 fn bestiary(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Action> {
     match invocation.arguments.get_mut(1).map(std::mem::take) {
-        Some(typed) => core.ask_bestiary(&typed, invocation, now),
+        Some(typed) => core.ask_list::<Bestiary>(&typed, invocation, now),
         None => core.start_lookup(Lookup::Bestiary, invocation, now),
     }
 }
@@ -108,7 +109,7 @@ pub const PURSE: Definition = lookup(
 
 pub(super) const COMMANDS: &[Definition] = &[BESTIARY, FLOOR, KUUDRA, TROPHY_FISH, ESSENCE, PURSE];
 
-const fn lookup(
+pub(super) const fn lookup(
     name: &'static str,
     aliases: &'static [&'static str],
     title: &'static str,

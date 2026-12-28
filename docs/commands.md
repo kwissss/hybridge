@@ -6,7 +6,7 @@ Each other command is a slash command on Discord. One without a `/` in the table
 
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only. A Soopy command gets none then.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary`, the item of `collection`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 | Command                                                                                | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -16,6 +16,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!f1 [player]` to `!f7 [player]`, `!m1 [player]` to `!m7 [player]`                     | shows the completions and the fastest times of a dungeon floor                                                                          |
 | `!kuudra [player]`, `!trophyfish [player]`, `!essence [player]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `!purse [player]`                                                                      | shows the coins in the purse, the bank, and the personal bank                                                                           |
+| `!collection <player> <item>`                                                          | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
 | `coleweight [player]`                                                                  | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
 | `coleweighttop [period]`                                                               | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
 | `competition [action]`                                                                 | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
@@ -72,6 +73,14 @@ An area works in place of a family, such as `!be PolarBlunk lotus atoll`, and sh
 The search is the one of [`bz`](#prices), and a family comes before an area: `end` finds the Enderman, and `the end` the area. Bat and Enderman are each the name of two families, so the answer shows the one with the most kills and its place.
 
 The names come from the list of mobs of [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO), which Hybridge reads at most once a day. A mob that the list lacks can't be looked up. A death counts only when it's to a mob of the family, so a death to the totem of a Wiki Tiki doesn't count for the Wiki Tiki.
+
+## Collections
+
+`!collection <player> <item>` (or `!coll`) answers with the tier of a collection, the amount, and the amount that the next tier needs: `!coll PolarBlunk mithril`. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `redsand` finds Red Sand.
+
+A co-op shares its collections, so the tier and the amount are those of all its members. A bridge channel also shows how much of it the player collected. A co-op member can hide their collections, and the bridge channel then says that the amount may be too low.
+
+The names and the tiers come from Hypixel. Hybridge reads them at most once a day, so a new collection can be missing for a day.
 
 ## Prices
 

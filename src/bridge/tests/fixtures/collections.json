@@ -1,0 +1,478 @@
+{
+  "success": true,
+  "lastUpdated": 1797893239237,
+  "version": "0.28.0.15",
+  "collections": {
+    "FARMING": {
+      "name": "Farming",
+      "items": {
+        "INK_SACK:3": {
+          "name": "Cocoa Beans",
+          "maxTiers": 9,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 75
+            },
+            {
+              "tier": 2,
+              "amountRequired": 200
+            },
+            {
+              "tier": 3,
+              "amountRequired": 500
+            },
+            {
+              "tier": 4,
+              "amountRequired": 2000
+            },
+            {
+              "tier": 5,
+              "amountRequired": 5000
+            },
+            {
+              "tier": 6,
+              "amountRequired": 10000
+            },
+            {
+              "tier": 7,
+              "amountRequired": 20000
+            },
+            {
+              "tier": 8,
+              "amountRequired": 50000
+            },
+            {
+              "tier": 9,
+              "amountRequired": 100000
+            }
+          ]
+        },
+        "MUSHROOM_COLLECTION": {
+          "name": "Mushroom",
+          "maxTiers": 9,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 50
+            },
+            {
+              "tier": 2,
+              "amountRequired": 100
+            },
+            {
+              "tier": 3,
+              "amountRequired": 250
+            },
+            {
+              "tier": 4,
+              "amountRequired": 1000
+            },
+            {
+              "tier": 5,
+              "amountRequired": 2500
+            },
+            {
+              "tier": 6,
+              "amountRequired": 5000
+            },
+            {
+              "tier": 7,
+              "amountRequired": 10000
+            },
+            {
+              "tier": 8,
+              "amountRequired": 25000
+            },
+            {
+              "tier": 9,
+              "amountRequired": 50000
+            }
+          ]
+        }
+      }
+    },
+    "MINING": {
+      "name": "Mining",
+      "items": {
+        "SAND": {
+          "name": "Sand",
+          "maxTiers": 9,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 50
+            },
+            {
+              "tier": 2,
+              "amountRequired": 100
+            },
+            {
+              "tier": 3,
+              "amountRequired": 250
+            },
+            {
+              "tier": 4,
+              "amountRequired": 1000
+            },
+            {
+              "tier": 5,
+              "amountRequired": 2500
+            },
+            {
+              "tier": 6,
+              "amountRequired": 5000
+            },
+            {
+              "tier": 7,
+              "amountRequired": 10000
+            },
+            {
+              "tier": 8,
+              "amountRequired": 25000
+            },
+            {
+              "tier": 9,
+              "amountRequired": 50000
+            }
+          ]
+        },
+        "GOLD_INGOT": {
+          "name": "Gold Ingot",
+          "maxTiers": 9,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 50
+            },
+            {
+              "tier": 2,
+              "amountRequired": 100
+            },
+            {
+              "tier": 3,
+              "amountRequired": 250
+            },
+            {
+              "tier": 4,
+              "amountRequired": 1000
+            },
+            {
+              "tier": 5,
+              "amountRequired": 2500
+            },
+            {
+              "tier": 6,
+              "amountRequired": 5000
+            },
+            {
+              "tier": 7,
+              "amountRequired": 10000
+            },
+            {
+              "tier": 8,
+              "amountRequired": 25000
+            },
+            {
+              "tier": 9,
+              "amountRequired": 50000
+            }
+          ]
+        },
+        "MITHRIL_ORE": {
+          "name": "Mithril",
+          "maxTiers": 9,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 50
+            },
+            {
+              "tier": 2,
+              "amountRequired": 250
+            },
+            {
+              "tier": 3,
+              "amountRequired": 2500
+            },
+            {
+              "tier": 4,
+              "amountRequired": 10000
+            },
+            {
+              "tier": 5,
+              "amountRequired": 50000
+            },
+            {
+              "tier": 6,
+              "amountRequired": 100000
+            },
+            {
+              "tier": 7,
+              "amountRequired": 250000
+            },
+            {
+              "tier": 8,
+              "amountRequired": 500000
+            },
+            {
+              "tier": 9,
+              "amountRequired": 1000000
+            }
+          ]
+        },
+        "SAND:1": {
+          "name": "Red Sand",
+          "maxTiers": 8,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 50
+            },
+            {
+              "tier": 2,
+              "amountRequired": 500
+            },
+            {
+              "tier": 3,
+              "amountRequired": 2500
+            },
+            {
+              "tier": 4,
+              "amountRequired": 10000
+            },
+            {
+              "tier": 5,
+              "amountRequired": 15000
+            },
+            {
+              "tier": 6,
+              "amountRequired": 25000
+            },
+            {
+              "tier": 7,
+              "amountRequired": 50000
+            },
+            {
+              "tier": 8,
+              "amountRequired": 100000
+            }
+          ]
+        }
+      }
+    },
+    "FORAGING": {
+      "name": "Foraging",
+      "items": {
+        "LOG": {
+          "name": "Oak Log",
+          "maxTiers": 9,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 50
+            },
+            {
+              "tier": 2,
+              "amountRequired": 100
+            },
+            {
+              "tier": 3,
+              "amountRequired": 250
+            },
+            {
+              "tier": 4,
+              "amountRequired": 500
+            },
+            {
+              "tier": 5,
+              "amountRequired": 1000
+            },
+            {
+              "tier": 6,
+              "amountRequired": 2000
+            },
+            {
+              "tier": 7,
+              "amountRequired": 5000
+            },
+            {
+              "tier": 8,
+              "amountRequired": 10000
+            },
+            {
+              "tier": 9,
+              "amountRequired": 25000
+            }
+          ]
+        },
+        "LOG_2:1": {
+          "name": "Dark Oak Log",
+          "maxTiers": 9,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 50
+            },
+            {
+              "tier": 2,
+              "amountRequired": 100
+            },
+            {
+              "tier": 3,
+              "amountRequired": 250
+            },
+            {
+              "tier": 4,
+              "amountRequired": 500
+            },
+            {
+              "tier": 5,
+              "amountRequired": 1000
+            },
+            {
+              "tier": 6,
+              "amountRequired": 2000
+            },
+            {
+              "tier": 7,
+              "amountRequired": 5000
+            },
+            {
+              "tier": 8,
+              "amountRequired": 10000
+            },
+            {
+              "tier": 9,
+              "amountRequired": 25000
+            }
+          ]
+        }
+      }
+    },
+    "FISHING": {
+      "name": "Fishing",
+      "items": {
+        "RAW_FISH:3": {
+          "name": "Pufferfish",
+          "maxTiers": 9,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 20
+            },
+            {
+              "tier": 2,
+              "amountRequired": 50
+            },
+            {
+              "tier": 3,
+              "amountRequired": 100
+            },
+            {
+              "tier": 4,
+              "amountRequired": 150
+            },
+            {
+              "tier": 5,
+              "amountRequired": 400
+            },
+            {
+              "tier": 6,
+              "amountRequired": 800
+            },
+            {
+              "tier": 7,
+              "amountRequired": 2400
+            },
+            {
+              "tier": 8,
+              "amountRequired": 4800
+            },
+            {
+              "tier": 9,
+              "amountRequired": 9000
+            }
+          ]
+        },
+        "LOTUS": {
+          "name": "Lotus",
+          "maxTiers": 11,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 25
+            },
+            {
+              "tier": 2,
+              "amountRequired": 100
+            },
+            {
+              "tier": 3,
+              "amountRequired": 250
+            },
+            {
+              "tier": 4,
+              "amountRequired": 1000
+            },
+            {
+              "tier": 5,
+              "amountRequired": 2500
+            },
+            {
+              "tier": 6,
+              "amountRequired": 5000
+            },
+            {
+              "tier": 7,
+              "amountRequired": 10000
+            },
+            {
+              "tier": 8,
+              "amountRequired": 25000
+            },
+            {
+              "tier": 9,
+              "amountRequired": 50000
+            },
+            {
+              "tier": 10,
+              "amountRequired": 100000
+            },
+            {
+              "tier": 11,
+              "amountRequired": 250000
+            }
+          ]
+        }
+      }
+    },
+    "RIFT": {
+      "name": "Rift",
+      "items": {
+        "HALF_EATEN_CARROT": {
+          "name": "Half-Eaten Carrot",
+          "maxTiers": 4,
+          "tiers": [
+            {
+              "tier": 1,
+              "amountRequired": 50
+            },
+            {
+              "tier": 2,
+              "amountRequired": 400
+            },
+            {
+              "tier": 3,
+              "amountRequired": 1000
+            },
+            {
+              "tier": 4,
+              "amountRequired": 3500
+            }
+          ]
+        }
+      }
+    }
+  }
+}

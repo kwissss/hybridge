@@ -33,6 +33,7 @@ mod closed;
 mod coleweight;
 mod coleweight_gains;
 mod coleweight_rounds;
+mod collections;
 mod commands;
 mod competitions;
 mod components;
@@ -92,6 +93,7 @@ mod link_review;
 mod link_suggestions;
 mod links;
 mod list_announcements;
+mod list_lookups;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
@@ -222,6 +224,8 @@ pub use coleweight_gains::{
     CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, HISTORY_KEPT, ProfileWeight,
 };
 use coleweight_rounds::ColeweightRounds;
+pub use collections::CollectionRow;
+use collections::Collections;
 use commands::Level;
 #[cfg(test)]
 pub use commands::all as all_commands;
@@ -283,6 +287,7 @@ use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use link_suggestions::ProfileNames;
 pub use link_suggestions::{ServerMember, ServerMemberRead};
+use list_lookups::ListLookups;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
@@ -364,7 +369,8 @@ pub struct Core {
     next_ranks: NextRanks,
     mayors: Mayors,
     soopy: Soopy,
-    bestiary: Bestiary,
+    bestiary: ListLookups<Bestiary>,
+    collections: ListLookups<Collections>,
     market_prices: MarketPrices,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
@@ -529,7 +535,8 @@ impl Core {
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             soopy: Soopy::default(),
-            bestiary: Bestiary::default(),
+            bestiary: ListLookups::default(),
+            collections: ListLookups::default(),
             market_prices: MarketPrices::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),

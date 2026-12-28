@@ -98,6 +98,11 @@ pub(super) fn request(fetch: &Fetch, lowest_bins: &Url) -> OutsideRequest {
             "/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/bestiary.json",
             Carries::UserAgent,
         ),
+        Fetch::Collections => fixed(
+            HYPIXEL,
+            "/v2/resources/skyblock/collections",
+            Carries::Neither,
+        ),
         // The service takes a UUID as the username.
         Fetch::Coleweight(uuid) => get(
             address(COLEWEIGHT, &format!("/api/coleweight?username={uuid}")),
@@ -163,6 +168,7 @@ mod tests {
             Fetch::ColeweightCosts => 17,
             Fetch::OnlineStatus(_) => 18,
             Fetch::BestiaryFamilies => 19,
+            Fetch::Collections => 20,
         }
     }
 
@@ -312,6 +318,13 @@ mod tests {
                 "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/bestiary.json",
                 "/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/bestiary.json",
                 Carries::UserAgent,
+            ),
+            (
+                Fetch::Collections,
+                Method::Get,
+                "https://api.hypixel.net/v2/resources/skyblock/collections",
+                "/v2/resources/skyblock/collections",
+                Carries::Neither,
             ),
         ];
         let address = Url::parse(lowest_bins).unwrap();

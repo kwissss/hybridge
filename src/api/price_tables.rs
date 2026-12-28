@@ -1,11 +1,12 @@
 // The item names and the price tables come in answers of up to 5 MB, so the core gets a small
 // table instead: the ID and the name of each item, the ID, both prices, and the trade of each
 // bazaar product, or the ID and the lowest BIN of each item. The coleweight leaderboard of 5,000
-// players comes down to the weight of each place, and the bestiary to the name, the areas, the mob
-// IDs, and the tiers of each family. An answer without a table counts as a failed read.
+// players comes down to the weight of each place, the bestiary to the name, the areas, the mob IDs,
+// and the tiers of each family, and the collections to the item ID, the name, and the tiers of each
+// one. An answer without a table counts as a failed read.
 use serde_json::{Value, json};
 
-use crate::bridge::{BazaarRow, FamilyRow, Fetch, LowestBinRow, NameRow};
+use crate::bridge::{BazaarRow, CollectionRow, FamilyRow, Fetch, LowestBinRow, NameRow};
 use crate::telemetry::NOT_THE_JSON;
 
 type Rows = fn(&Value) -> Option<Value>;
@@ -18,6 +19,7 @@ pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
         Fetch::LowestBins => |answer| lowest_bins(answer).map(|rows| json!(rows)),
         Fetch::ColeweightLeaderboard => |answer| weights(answer).map(|rows| json!(rows)),
         Fetch::BestiaryFamilies => |answer| bestiary(answer).map(|rows| json!(rows)),
+        Fetch::Collections => |answer| collections(answer).map(|rows| json!(rows)),
         Fetch::UuidOfName(_)
         | Fetch::UuidsOfNames(_)
         | Fetch::NameOfUuid(_)
@@ -122,6 +124,18 @@ fn tiers(answer: &Value, family: &Value) -> Option<Vec<u64>> {
     let cap = family["cap"].as_u64()?;
     let tiers = bracket.iter().filter_map(Value::as_u64);
     Some(tiers.filter(|kills| *kills <= cap).collect())
+}
+
+// Each category holds its collections in `items`, by the ID of their item.
+fn collections(answer: &Value) -> Option<Vec<CollectionRow>> {
+    let categories = successful(answer)?["collections"].as_object()?.values();
+    let items = categories.filter_map(|category| category["items"].as_object());
+    let rows = items.flatten().filter_map(|(id, item)| {
+        let tiers = item["tiers"].as_array()?.iter();
+        let tiers: Option<Vec<u64>> = tiers.map(|tier| tier["amountRequired"].as_u64()).collect();
+        Some((id.clone(), item["name"].as_str()?.into(), tiers?))
+    });
+    Some(rows.collect())
 }
 
 // The weight of each place, from the first one on. A missing row would move the places after it.

@@ -64,7 +64,7 @@ pub(super) fn answered(
             Fetch::UuidOfName(name) if name == "polarblunk" => fetched(fetch, MOJANG_POLARBLUNK),
             Fetch::UuidOfName(name) => no_player(name),
             Fetch::Profiles(_) => fetched(fetch, profiles),
-            Fetch::BestiaryFamilies => table(),
+            Fetch::BestiaryFamilies | Fetch::Collections => table(),
             fetch => panic!("{fetch:?}"),
         };
         actions.extend(core.handle(answer, now));
