@@ -42,7 +42,6 @@ fn answers_in_two_forms(
     answers_on_discord(script, command, title, [rest, shown], color);
 }
 
-// What Steve gets.
 fn answers_in_the_game(script: &[(u32, u32)], command: &str, rest: &str) {
     let (mut core, now) = fun_core(settings(), script);
     let actions = core.handle(steve_types(&format!("!{command}")), now);
@@ -53,7 +52,7 @@ fn answers_in_the_game(script: &[(u32, u32)], command: &str, rest: &str) {
     );
 }
 
-// What Alice gets, who has no link.
+// Alice has no link.
 fn answers_on_discord(
     script: &[(u32, u32)],
     command: &str,

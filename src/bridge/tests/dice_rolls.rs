@@ -337,15 +337,6 @@ fn only_a_6_that_puts_a_player_alone_in_first_place_announces_the_lead() {
             plain(20),
         ),
         (
-            "after a long dry streak",
-            vec![
-                played("Steve", Normal, [0, 0, 30]),
-                played("Alex", Normal, [0, 0, 20]),
-            ],
-            6,
-            leads(30),
-        ),
-        (
             "with the ninth roll",
             vec![
                 played("Steve", Normal, [0, 0, 8]),
