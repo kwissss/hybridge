@@ -96,6 +96,8 @@ fn dice_stats_survive_a_restart_with_a_row_for_each_dice() {
         sevens: 1,
         dry,
         longest_dry: 30,
+        win_streak: 1,
+        longest_win_streak: 3,
     };
     let changes = |written: Vec<DiceCount>| {
         Part::DiceStats(RowChanges {

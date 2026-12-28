@@ -1,11 +1,11 @@
 use std::time::{Duration, Instant};
 
-use super::dice_stats::{DICE_STATS, DICE_TOP};
+use super::dice_stats::{DICE_STATS, DICE_TOP, rolls};
 use super::{Argument, Category, Definition, Invocation, Kind, Level, Run, Switch};
-use crate::bridge::answer_style::{shortened, thousands};
+use crate::bridge::answer_style::{ordinal, shortened, thousands};
 use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::{GREEN, RED};
-use crate::bridge::dice::Dice;
+use crate::bridge::dice::{Counted, Dice};
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::repeated_text::RepeatedText;
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Key, Settings, in_game};
@@ -183,25 +183,62 @@ fn dice(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let result = match rules.health.get(side as usize - 1) {
         Some(health) => format!(", {} health.", bold(format!("{health:+}"))),
         None => {
-            let won = match side {
-                6 => format!("{} coins", bold(shortened(rules.prize.unsigned_abs()))),
-                _ => format!("an {}", bold("Archfiend Dye")),
-            };
-            let news = match &counted {
-                Some(counted) if counted.takes_the_lead => ", and now leads the dice board".into(),
-                Some(counted) if counted.dry > rules.usual_dry => {
-                    let dry = thousands(counted.dry.into());
-                    format!(", after {dry} rolls without one")
+            let won = match (side, &counted) {
+                (6, _) => {
+                    let coins = bold(shortened(rules.prize.unsigned_abs()));
+                    let how = counted.as_ref().map(how_the_6_came).unwrap_or_default();
+                    format!("{coins} coins{how}")
                 }
-                _ => String::new(),
+                (_, Some(counted)) => dye_won(counted),
+                (_, None) => format!("an {}", bold("Archfiend Dye")),
             };
-            format!(" and won {won}{news}!")
+            let lead = match &counted {
+                Some(counted) if counted.takes_the_lead => ", and now leads the dice board",
+                _ => "",
+            };
+            format!(" and won {won}{lead}!")
         }
     };
     let rolled = format!(" rolled a {} on the {}{result}", bold(side), rules.name);
     let mut actions: Vec<Action> = counted.map(|counted| counted.save).into_iter().collect();
     actions.extend(answered(core, invocation, &rolled));
     actions
+}
+
+// The first win of a streak has no text of its own.
+fn win_streak(counted: &Counted) -> Option<String> {
+    match counted.on_this_dice.win_streak {
+        0 | 1 => None,
+        2 => Some(", back-to-back".into()),
+        3 => Some(", back-to-back-to-back".into()),
+        wins => Some(format!(", {} in a row", thousands(wins.into()))),
+    }
+}
+
+fn how_the_6_came(counted: &Counted) -> String {
+    if let Some(streak) = win_streak(counted) {
+        streak
+    } else if counted.on_both.rolls == 1 {
+        ", on their first roll ever".into()
+    } else if counted.on_this_dice.rolls == 1 {
+        ", on their first try".into()
+    } else {
+        format!(", after {} without one", rolls(counted.dry.into()))
+    }
+}
+
+fn dye_won(counted: &Counted) -> String {
+    let totals = &counted.on_both;
+    let place = match totals.sevens {
+        1 => "first".into(),
+        dyes => ordinal(dyes),
+    };
+    let when = match totals.rolls {
+        1 => "on their first roll ever".into(),
+        count => format!("after {}", rolls(count)),
+    };
+    let streak = win_streak(counted).unwrap_or_default();
+    format!("their {place} {} {when}{streak}", bold("Archfiend Dye"))
 }
 
 fn pick(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {

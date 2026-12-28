@@ -153,12 +153,13 @@ fn a_fun_command_shows_who_asked_and_the_outcome_in_bold() {
         (
             normal(6),
             "!dice",
-            "**Steve** rolled a **6** on the Archfiend Dice and won **15M** coins!",
+            "**Steve** rolled a **6** on the Archfiend Dice and won **15M** coins, on their first roll ever!",
         ),
         (
             normal(7),
             "!dice",
-            "**Steve** rolled a **7** on the Archfiend Dice and won an **Archfiend Dye**!",
+            "**Steve** rolled a **7** on the Archfiend Dice and won their first **Archfiend Dye** on \
+             their first roll ever!",
         ),
         (
             vec![],

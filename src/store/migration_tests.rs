@@ -10,7 +10,7 @@ use crate::bridge::{
 };
 
 // A database as a release with the first entries of MIGRATIONS left it.
-fn database_at(folder: &Folder, version: usize) -> Connection {
+pub(super) fn database_at(folder: &Folder, version: usize) -> Connection {
     let connection = Connection::open(folder.database()).unwrap();
     for migration in &MIGRATIONS[..version] {
         connection.execute_batch(migration).unwrap();
@@ -268,6 +268,8 @@ fn a_database_of_version_6_keeps_its_values_and_has_no_dice_stats() {
         sevens: 0,
         dry: 3,
         longest_dry: 8,
+        win_streak: 0,
+        longest_win_streak: 1,
     };
     let changes = RowChanges {
         written: vec![count.clone()],

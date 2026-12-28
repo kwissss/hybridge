@@ -538,6 +538,10 @@ _Avoid_: Balance, score, winnings
 The players with at least 10 dice rolls, also those outside the guild, in the order of their dice profit. Equal profits share a place.
 _Avoid_: Leaderboard, ranking
 
+**Win streak**:
+The wins in a row of a player on one of the dice, where a win is a 6 or a 7. A roll of 1 to 5 ends it, and a roll on the other dice does not.
+_Avoid_: Hot streak, combo
+
 **Soopy command**:
 A SkyBlock command that soopy.dev, a service of someone else, answers. In the code, `Fetch::Soopy` carries it.
 _Avoid_: External command, Soopy lookup

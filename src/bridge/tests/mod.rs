@@ -73,6 +73,7 @@ mod dice_board;
 mod dice_rolls;
 mod dice_stats;
 mod dice_text;
+mod dice_wins;
 mod disabled_features;
 mod discord_deletes;
 mod discord_inputs;

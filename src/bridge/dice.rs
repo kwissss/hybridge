@@ -24,8 +24,6 @@ pub(super) struct Rules {
     pub prize: i64,
     // What a 1 to a 5 does.
     pub health: [i32; 5],
-    // The line of a 6 or a 7 names a longer dry streak than this.
-    pub usual_dry: u32,
 }
 
 const ARCHFIEND: Rules = Rules {
@@ -35,7 +33,6 @@ const ARCHFIEND: Rules = Rules {
     cost: 666_666,
     prize: 15_000_000,
     health: [-120, -80, -40, 40, 80],
-    usual_dry: 24,
 };
 
 const HIGH_CLASS: Rules = Rules {
@@ -45,7 +42,6 @@ const HIGH_CLASS: Rules = Rules {
     cost: 6_666_666,
     prize: 100_000_000,
     health: [-300, -200, -100, 100, 200],
-    usual_dry: 16,
 };
 
 impl Dice {
@@ -82,6 +78,9 @@ pub struct DiceCount {
     // The dry streak that runs now, and the longest one, which can be the same.
     pub dry: u32,
     pub longest_dry: u32,
+    // The win streak that runs now, and the longest one, which can be the same.
+    pub win_streak: u32,
+    pub longest_win_streak: u32,
 }
 
 impl DiceCount {
@@ -93,10 +92,13 @@ impl DiceCount {
             _ => {
                 self.dry += 1;
                 self.longest_dry = self.longest_dry.max(self.dry);
+                self.win_streak = 0;
                 return;
             }
         }
         self.dry = 0;
+        self.win_streak += 1;
+        self.longest_win_streak = self.longest_win_streak.max(self.win_streak);
     }
 
     pub(super) fn profit(&self) -> i64 {
@@ -180,6 +182,8 @@ impl DiceStats {
                 sevens: 0,
                 dry: 0,
                 longest_dry: 0,
+                win_streak: 0,
+                longest_win_streak: 0,
             });
             counts.len() - 1
         });
@@ -187,10 +191,12 @@ impl DiceStats {
     }
 }
 
-// What a roll changed, apart from the counts.
+// What a roll changed, with the counts after it.
 pub(super) struct Counted {
     // The dry streak before the roll.
     pub dry: u32,
+    pub on_this_dice: DiceCount,
+    pub on_both: Totals,
     pub takes_the_lead: bool,
     pub save: Action,
 }
@@ -201,12 +207,15 @@ impl Core {
         let count = self.dice_stats.count_mut(uuid, dice);
         let dry = count.dry;
         count.add(side);
+        let on_this_dice = count.clone();
         let save = Action::Save(Part::DiceStats(RowChanges {
-            written: vec![count.clone()],
+            written: vec![on_this_dice.clone()],
             removed: vec![],
         }));
         Counted {
             dry,
+            on_this_dice,
+            on_both: Totals::of(self.dice_stats.of(uuid)),
             // A tenth roll can take the lead with a loss, above larger losses.
             takes_the_lead: side == 6 && !led && self.leads_dice_alone(uuid),
             save,

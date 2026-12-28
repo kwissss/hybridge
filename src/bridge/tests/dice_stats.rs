@@ -13,12 +13,14 @@ fn rows() -> Vec<DiceCount> {
         DiceCount {
             dry: 12,
             longest_dry: 60,
+            longest_win_streak: 2,
             ..count("Steve", Dice::Normal, 200, 8)
         },
         DiceCount {
             sevens: 1,
             dry: 3,
             longest_dry: 5,
+            longest_win_streak: 1,
             ..count("Steve", Dice::High, 12, 1)
         },
         count("Alex", Dice::Normal, 40, 0),
@@ -132,11 +134,11 @@ fn the_card_of_dicestats_shows_both_dice() {
             ("Place on the dice board", "2 of 3"),
             (
                 "Archfiend Dice",
-                "200 rolls, down 13.3M coins\n8 sixes, 8.3 expected\nDry streak: 12 rolls, longest 60"
+                "200 rolls, down 13.3M coins\n8 sixes, 8.3 expected\nDry streak: 12 rolls, longest 60\nLongest win streak: 2"
             ),
             (
                 "High Class Archfiend Dice",
-                "12 rolls, up 20M coins\n1 six, 0.7 expected\nDry streak: 3 rolls, longest 5"
+                "12 rolls, up 20M coins\n1 six, 0.7 expected\nDry streak: 3 rolls, longest 5\nLongest win streak: 1"
             ),
             ("Archfiend Dyes", "1"),
         ])
@@ -146,7 +148,7 @@ fn the_card_of_dicestats_shows_both_dice() {
         ("Place on the dice board", "3 more rolls for a place"),
         (
             "Archfiend Dice",
-            "7 rolls, down 4.7M coins\nno sixes, 0.3 expected\nDry streak: 0 rolls, longest 0",
+            "7 rolls, down 4.7M coins\nno sixes, 0.3 expected\nDry streak: 0 rolls, longest 0\nLongest win streak: 0",
         ),
         ("High Class Archfiend Dice", "no rolls yet"),
         ("Archfiend Dyes", "0"),

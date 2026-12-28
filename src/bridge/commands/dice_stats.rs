@@ -94,7 +94,7 @@ fn sixes(count: u64) -> String {
     }
 }
 
-fn rolls(count: u64) -> String {
+pub(super) fn rolls(count: u64) -> String {
     match count {
         1 => plural(count, "roll"),
         _ => format!("{} rolls", thousands(count)),
@@ -119,7 +119,7 @@ fn summary(totals: &Totals) -> String {
     )
 }
 
-// The rolls, the profit, the luck, and the dry streaks on one of the dice.
+// The rolls, the profit, the luck, and the streaks on one of the dice.
 fn dice_fact(dice: Dice, counts: &[DiceCount]) -> (String, String) {
     let name = dice.rules().name.into();
     let Some(count) = counts.iter().find(|count| count.dice == dice) else {
@@ -127,14 +127,16 @@ fn dice_fact(dice: Dice, counts: &[DiceCount]) -> (String, String) {
     };
     let expected = count.expected_sixes_in_tenths();
     let text = format!(
-        "{}, {}\n{}, {}.{} expected\nDry streak: {}, longest {}",
+        "{}, {}\n{}, {}.{} expected\nDry streak: {}, longest {}\n\
+         Longest win streak: {}",
         rolls(count.rolls.into()),
         up_or_down(count.profit()),
         sixes(count.sixes.into()),
         thousands(expected / 10),
         expected % 10,
         rolls(count.dry.into()),
-        thousands(count.longest_dry.into())
+        thousands(count.longest_dry.into()),
+        thousands(count.longest_win_streak.into())
     );
     (name, text)
 }
