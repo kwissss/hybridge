@@ -194,12 +194,15 @@ fn usage<'a>(name: String, arguments: impl Iterator<Item = &'a Argument>) -> Str
     })
 }
 
+// A name such as !f7 is the first argument already.
+fn prefix_arguments(definition: &Definition) -> &[Argument] {
+    let named = usize::from(!definition.prefix_names.is_empty());
+    &definition.arguments[named..]
+}
+
 // "!f1 to !f7, !m1 to !m7 [player]"
 fn prefix_usage(definition: &Definition, prefix: &str) -> String {
-    // A name such as !f7 is the first argument already.
-    let named = usize::from(!definition.prefix_names.is_empty());
-    let arguments = (definition.arguments.iter())
-        .skip(named)
+    let arguments = (prefix_arguments(definition).iter())
         .take_while(|argument| argument.kind.works_with_prefix());
     usage(game_name(definition, prefix), arguments)
 }
@@ -250,9 +253,9 @@ fn card_short_names(definition: &Definition, prefix: &str) -> Vec<String> {
 }
 
 fn command_text(definition: &Definition, prefix: &str) -> String {
-    let place = match has_slash(definition) {
-        true => "",
-        false => ", in the bridge channels",
+    let (place, arguments) = match has_slash(definition) {
+        true => ("", definition.arguments),
+        false => (", in the bridge channels", prefix_arguments(definition)),
     };
     let mut text = format!(
         "{} · For {}{place}\n{}\n",
@@ -260,7 +263,7 @@ fn command_text(definition: &Definition, prefix: &str) -> String {
         definition.level.members(),
         definition.description
     );
-    for argument in definition.arguments {
+    for argument in arguments {
         text.push_str(&format!("`{}` · {}\n", argument.name, argument.description));
     }
     let short_names = card_short_names(definition, prefix);

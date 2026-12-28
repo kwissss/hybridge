@@ -288,7 +288,6 @@ impl Core {
                                     | commands::Kind::Choice(_)
                                     | commands::Kind::Rest
                                     | commands::Kind::RankFilter
-                                    | commands::Kind::Word(_)
                             ) && !text.is_empty()
                         })
                         .map(|(text, _)| text.clone()),

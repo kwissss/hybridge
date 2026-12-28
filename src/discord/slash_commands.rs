@@ -167,7 +167,6 @@ fn arguments_of(definition: &Definition) -> Vec<CommandOption> {
                     | Kind::Rank
                     | Kind::Rest
                     | Kind::RankFilter
-                    | Kind::Word(_)
                     | Kind::DurationAndRest
             );
             let choices = match argument.kind {

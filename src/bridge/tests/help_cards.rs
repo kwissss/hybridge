@@ -65,7 +65,6 @@ fn help_on_discord_explains_one_command() {
         "Dungeon Floor",
         "`!f1 to !f7, !m1 to !m7 [player]` · For members, in the bridge channels\n\
          Show a player's runs of a dungeon floor\n\
-         `floor` · A floor, or a Master Mode floor\n\
          `player` · Minecraft name",
         GREEN,
     );

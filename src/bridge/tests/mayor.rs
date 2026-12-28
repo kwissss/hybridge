@@ -117,7 +117,30 @@ fn a_failed_read_pauses_the_next_one_for_60_seconds() {
             [&Fetch::Election],
             "{label}"
         );
+        let actions = core.handle(fetched(Fetch::Election, ELECTION), at(61));
+        answers(&mut core, actions, at(61));
+        let cached = core.handle(asked(4), at(70));
+        assert_eq!(fetches(&cached), [] as [&Fetch; 0], "{label}");
+        assert_eq!(
+            answers(&mut core, cached, at(70)),
+            [gc(PAUL_LINE)],
+            "{label}"
+        );
     }
+}
+
+#[test]
+fn each_member_waits_10_seconds_between_two_answers() {
+    let (mut core, start) = settled_core();
+    let at = |seconds| start + Duration::from_secs(seconds);
+    core.handle(asked(7), start);
+    let first = core.handle(fetched(Fetch::Election, ELECTION), start);
+    assert_eq!(answers(&mut core, first, start), [gc(PAUL_LINE)]);
+    let early = core.handle(asked(7), at(9));
+    assert_eq!(answers(&mut core, early, at(9)), []);
+    // The first use counts, and not the one that got no answer.
+    let later = core.handle(asked(7), at(15));
+    assert_eq!(answers(&mut core, later, at(15)), [gc(PAUL_LINE)]);
 }
 
 const PAUL: &str = "### Paul is the new mayor\n**Marauder** · Dungeon reward chests are 20% cheaper.\n**EZPZ** · Gain 10 bonus score on dungeon runs.\n**Benediction** · Blessings are 25% stronger.\n### Diana is the minister\n**Mythological Ritual** · Minister Diana will sell the Griffin Pet, which lets you find Mythological Creatures and tons of unique items.";
