@@ -13,9 +13,8 @@ use crate::api::price_tables;
 // collections and without what each tier unlocks.
 const COLLECTIONS: &str = include_str!("fixtures/collections.json");
 
-// The patterns from formats_default.json of shrimple-guild/pridge at commit 480d447.
+// The pattern from formats_default.json of shrimple-guild/pridge at commit 480d447.
 const PRIDGE_NEXT_TIER: &str = r"^(.+) data for (.+) \((.+)\): (.+)\/(.+) \((.+)\/(.+)\)$";
-const PRIDGE_LAST_TIER: &str = r"^(.+) data for (.+) \((.+)\): (.+)\/(.+) \((.+)\)$";
 
 pub(super) const UNKNOWN: &str = "No collection has that name. Check the spelling.";
 
@@ -44,23 +43,23 @@ fn shown(command: &str, profiles: &str) -> (String, String) {
 }
 
 #[test]
-fn a_collection_shows_its_tier_and_its_amount_in_the_shape_of_pridge() {
-    for (item, id, amount, game, discord, pattern) in [
+fn a_collection_with_a_next_tier_takes_the_shape_of_pridge_and_a_full_one_shows_its_amount() {
+    for (item, id, amount, game, discord, has_next_tier) in [
         (
             "Lotus",
             "LOTUS",
             239_447,
             "Lotus data for PolarBlunk (Apple): 10/11 (239,447/250,000)",
             "Lotus data for **PolarBlunk** (Apple): **10**/11 (**239,447**/250,000)",
-            PRIDGE_NEXT_TIER,
+            true,
         ),
         (
             "mithril",
             "MITHRIL_ORE",
             6_075_164,
-            "Mithril data for PolarBlunk (Apple): 9/9 (6,075,164)",
-            "Mithril data for **PolarBlunk** (Apple): **6,075,164**",
-            PRIDGE_LAST_TIER,
+            "PolarBlunk (Apple) has 6,075,164 Mithril.",
+            "**PolarBlunk** (Apple) has **6,075,164** Mithril.",
+            false,
         ),
         (
             "lotus",
@@ -68,22 +67,23 @@ fn a_collection_shows_its_tier_and_its_amount_in_the_shape_of_pridge() {
             249_999,
             "Lotus data for PolarBlunk (Apple): 10/11 (249,999/250,000)",
             "Lotus data for **PolarBlunk** (Apple): **10**/11 (**249,999**/250,000)",
-            PRIDGE_NEXT_TIER,
+            true,
         ),
         (
             "lotus",
             "LOTUS",
             250_000,
-            "Lotus data for PolarBlunk (Apple): 11/11 (250,000)",
-            "Lotus data for **PolarBlunk** (Apple): **250,000**",
-            PRIDGE_LAST_TIER,
+            "PolarBlunk (Apple) has 250,000 Lotus.",
+            "**PolarBlunk** (Apple) has **250,000** Lotus.",
+            false,
         ),
     ] {
         for name in ["collection", "coll"] {
             let command = format!("!{name} PolarBlunk {item}");
             let (line, post) = shown(&command, &profile(json!({ id: amount })));
             assert_eq!((line.as_str(), post.as_str()), (game, discord));
-            assert!(matches(pattern, &line), "{line}");
+            assert_eq!(matches(PRIDGE_NEXT_TIER, &line), has_next_tier, "{line}");
+            assert_eq!(line.contains(": "), has_next_tier, "{line}");
         }
     }
 }
@@ -191,8 +191,8 @@ fn a_co_op_shows_the_amount_of_all_its_members_and_the_players_own() {
         ),
         (
             "red sand",
-            "Red Sand data for PolarBlunk (Apple): 8/8 (100,000)",
-            "Red Sand data for **PolarBlunk** (Apple): **100,000**\n\
+            "PolarBlunk (Apple) has 100,000 Red Sand.",
+            "**PolarBlunk** (Apple) has **100,000** Red Sand.\n\
              -# PolarBlunk collected 0 of it",
         ),
     ] {
@@ -202,7 +202,7 @@ fn a_co_op_shows_the_amount_of_all_its_members_and_the_players_own() {
 }
 
 #[test]
-fn a_co_op_with_a_member_without_collections_says_that_the_amount_may_be_too_low() {
+fn a_co_op_with_a_member_without_collections_also_says_that_the_total_may_be_too_low() {
     let alex = json!({ "collection": { "LOTUS": 100_000 } });
     let without = json!({ "leveling": { "experience": 5 } });
     let (line, post) = shown(
@@ -216,6 +216,7 @@ fn a_co_op_with_a_member_without_collections_says_that_the_amount_may_be_too_low
     assert_eq!(
         post,
         "Lotus data for **PolarBlunk** (Apple): **10**/11 (**220,000**/250,000)\n\
-         -# Hypixel gives no collections for at least one co-op member, so the amount may be too low"
+         -# PolarBlunk collected 120,000 of it, but the total may be too low, because Hypixel gives \
+         no collections for at least one co-op member"
     );
 }

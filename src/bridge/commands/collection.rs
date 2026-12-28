@@ -45,8 +45,8 @@ fn collection(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<
     core.answer(invocation.requester, CommandAnswer::in_game(hint))
 }
 
-// Pridge redraws a line in the exact shape of one of its two collection rules as a block. A co-op
-// shares its collections, so the amount is that of all its members.
+// Pridge redraws a line in the exact shape of its rule for a next tier as a block. A co-op shares
+// its collections, so the amount is that of all its members.
 pub fn collection_answer(
     profile: &MemberProfile,
     collection: &Collection,
@@ -65,36 +65,26 @@ pub fn collection_answer(
             .sum::<u64>();
     let tier = level_of(amount, tiers);
     let amount = bold(thousands(amount));
-    let of_player = format!(
-        "{name} data for {} ({})",
-        bold(&profile.player),
-        profile.profile
-    );
-    let tiers_reached = format!("{}/{}", bold(tier), tiers.len());
-    let (line, post) = match tiers.get(tier) {
-        Some(next) => {
-            let line = format!(
-                "{of_player}: {tiers_reached} ({amount}/{})",
-                thousands(*next)
-            );
-            (line.clone(), line)
-        }
-        // The rule of Pridge needs the tier, which says nothing more at the last one.
-        None => (
-            format!("{of_player}: {tiers_reached} ({amount})"),
-            format!("{of_player}: {amount}"),
+    let player = format!("{} ({})", bold(&profile.player), profile.profile);
+    let line = match tiers.get(tier) {
+        Some(next) => format!(
+            "{name} data for {player}: {}/{} ({amount}/{})",
+            bold(tier),
+            tiers.len(),
+            thousands(*next)
         ),
+        None => format!("{player} has {amount} {name}."),
     };
-    let mut post = on_discord(&post);
+    let mut post = on_discord(&line);
     if !others.is_empty() {
-        let detail = if others.iter().all(Value::is_object) {
-            let player = OutsideText::from(&profile.player);
-            format!("{player} collected {} of it", thousands(own))
-        } else {
-            "Hypixel gives no collections for at least one co-op member, so the amount may be too low"
-                .into()
-        };
-        post.push_str(&format!("\n-# {detail}"));
+        let player = OutsideText::from(&profile.player);
+        post.push_str(&format!("\n-# {player} collected {} of it", thousands(own)));
+        if !others.iter().all(Value::is_object) {
+            post.push_str(
+                ", but the total may be too low, because Hypixel gives no collections for at \
+                 least one co-op member",
+            );
+        }
     }
     Ok(CommandAnswer::in_game(line).posted_as(post))
 }

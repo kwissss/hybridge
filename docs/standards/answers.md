@@ -12,7 +12,7 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 
 ## Rules
 
-1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `!level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge.
+1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `!level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge. The exception is `!collection` at the last tier: the shape needs the tier, which says nothing more there, so the answer is `PolarBlunk (Apple) has 6,075,164 Mithril.`
 2. Any other answer has no `: `, so Pridge cannot take it for a Discord message. For example: `12 of 40 online. List sent to Discord.`
    An answer from Soopy is the exception: `Soopy: Refraction's networth: $198,384,237,223 (#50)`. Pridge then shows it as a message from Soopy, so everyone sees where the answer comes from. The text after `Soopy: ` is Soopy's own, so the other rules do not cover it, except that it is one line. While Soopy does not answer, the line is Hybridge's own and follows the rules.
 3. One answer is one line. A sentence ends with a period, and a line that is not a sentence has none. A line that ends with a version has none, so that the period does not read as a part of the version: `Hypixel connected, Discord connected, up 20s, version 0.1.4`.
@@ -30,8 +30,6 @@ A bridge channel shows the line of the game, with its result in bold. An answer 
 - A live time in place of a duration or a date: `ends <t:1700352000:R>` for `ends in 1d 23h`. It can be a countdown, a clock time, or both, as `!seen` and `!events` show them. A live time is not bold, because Discord marks it already.
 - Line breaks, such as one line for each entry. A line break can take the place of a comma or a period, so the mayor and the minister show on a line each, and a line that is not a sentence has no period.
 - One line of detail in small text (`-#`), at the end.
-
-It can also leave out a part that only the shape of a Pridge rule needs. For example, the text of `!collection` has no tier once the last one is reached.
 
 The line in the game always holds the main result, so nobody in the game misses it.
 
