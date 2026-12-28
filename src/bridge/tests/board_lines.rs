@@ -127,7 +127,7 @@ fn the_dice_board_names_five_players_with_the_longest_names() {
 }
 
 // A guild with a running competition of this name, whose 13 members have high gains.
-fn running(name: &str) -> (Core, Instant) {
+pub(super) fn running(name: &str) -> (Core, Instant) {
     let midnight = wall(0) - SINCE_MIDNIGHT;
     guild_of_13_named(longest_name, |members, kept| {
         kept.coleweight.gains = gains(members, midnight);

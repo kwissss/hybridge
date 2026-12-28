@@ -1,5 +1,6 @@
 // The line of each command in the bridge channel, with its bold parts, as
-// docs/standards/answers.md gives them. The game gets the same line without them.
+// docs/standards/answers.md gives them. The game gets the same line without them, and
+// live_answers.rs has the answers whose text differs there.
 use super::auto_ranks::rule;
 use super::coleweight::{at_place, coleweight};
 use super::coleweight_gains::Days;
@@ -12,7 +13,6 @@ use super::fun::{fun_core, steve_types};
 use super::market_prices::{answered_by, prices_core, recorded};
 use super::next_ranks::{answered, member_start, start, with_guild_data};
 use super::profile_lookups::coins;
-use super::skyblock_events::ELECTION;
 use super::skyblock_lookups::{HYPIXEL_EMPTY_PROFILE, HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK};
 use super::*;
 
@@ -131,18 +131,6 @@ fn a_price_shows_the_item_and_the_prices_in_bold() {
 }
 
 #[test]
-fn the_mayor_and_the_minister_show_in_bold_without_their_perks() {
-    // Hypixel's chat changes "EZPZ", and a changed line has no bold.
-    let election = ELECTION.replace("EZPZ", "Prospection");
-    let (mut core, now) = settled_core_with(knows_steve());
-    let mut actions = core.handle(steve_types("!mayor"), now);
-    actions.extend(core.handle(fetched(Fetch::Election, &election), now));
-    let expected = "Mayor **Paul** with Marauder, Prospection and Benediction, minister **Diana** \
-                    with Mythological Ritual.";
-    assert_shown(&mut core, actions, now, expected);
-}
-
-#[test]
 fn a_fun_command_shows_who_asked_and_the_outcome_in_bold() {
     let normal = |rolled| side(Dice::Normal, rolled);
     for (script, command, expected) in [
@@ -234,33 +222,50 @@ fn a_coleweight_board_shows_only_the_names_in_bold() {
 }
 
 fn competition_line(world: &mut World) -> String {
+    let (line, post) = competition_texts(world);
+    assert_eq!(line, post.replace("**", ""));
+    post
+}
+
+// The line in the game, and the text in the bridge channel.
+fn competition_texts(world: &mut World) -> (String, String) {
     world.wait(10);
     world.lines.clear();
     world.others = world.handle(line("Guild > [VIP] Bob [Member]: !comp"));
     world.wait(5);
     let post = last_post(&world.others).to_string();
-    assert_eq!(world.lines, [post.replace("**", "")]);
-    assert!(!post.contains(": "), "{post}");
-    post
+    assert_eq!(world.lines.len(), 1, "{:?}", world.lines);
+    let line = world.lines[0].clone();
+    assert!(!line.contains(": "), "{line}");
+    (line, post)
 }
 
 #[test]
 fn a_competition_shows_its_start_or_the_names_of_the_first_in_bold() {
     let mut world = signed_up("bold-competition", &["Alex", "Bob"]);
     assert_eq!(
-        competition_line(&mut world),
-        "**Winter Rush** starts in **11h 59m**. 2 members have signed up. Sign up with !comp join."
+        competition_texts(&mut world),
+        (
+            "Winter Rush starts in 11h 59m. 2 members have signed up. Sign up with !comp join.".into(),
+            "**Winter Rush** starts <t:1700092800:R>. 2 members have signed up. Sign up with !comp join.".into()
+        )
     );
     world.go_to(november(16, 0, 10));
     assert_eq!(
-        competition_line(&mut world),
-        "Nobody who signed up for Winter Rush has gained coleweight yet. It ends in 2d 23h."
+        competition_texts(&mut world),
+        (
+            "Nobody who signed up for Winter Rush has gained coleweight yet. It ends in 2d 23h.".into(),
+            "Nobody who signed up for Winter Rush has gained coleweight yet. It ends <t:1700352000:R>.".into()
+        )
     );
     world.weigh(&[(ALEX, 102.0), (BOB, 105.5)]);
     world.go_to(november(17, 0, 10));
     assert_eq!(
-        competition_line(&mut world),
-        "Winter Rush, #1 **Bob** +5.5, #2 **Alex** +2, ends in 1d 23h"
+        competition_texts(&mut world),
+        (
+            "Winter Rush, #1 Bob +5.5, #2 Alex +2, ends in 1d 23h".into(),
+            "Winter Rush, #1 **Bob** +5.5, #2 **Alex** +2, ends <t:1700352000:R>".into()
+        )
     );
     world.lines.clear();
     world.go_to(november(19, 0, 10));
@@ -324,8 +329,11 @@ fn members_with_the_same_gain_share_a_place_in_the_line_of_a_competition() {
     world.weigh(&[(ALEX, 102.0), (BOB, 102.0)]);
     world.go_to(november(17, 0, 10));
     assert_eq!(
-        competition_line(&mut world),
-        "Winter Rush, #1 **Alex** +2, #1 **Bob** +2, ends in 1d 23h"
+        competition_texts(&mut world),
+        (
+            "Winter Rush, #1 Alex +2, #1 Bob +2, ends in 1d 23h".into(),
+            "Winter Rush, #1 **Alex** +2, #1 **Bob** +2, ends <t:1700352000:R>".into()
+        )
     );
 }
 
