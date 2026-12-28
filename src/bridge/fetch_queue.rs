@@ -38,8 +38,10 @@ pub enum Fetch {
     NameOfUuid(PlayerUuid),
     // A player UUID, for the Hypixel API.
     Profiles(PlayerUuid),
-    // A player UUID, for the Discord name on the player's Hypixel profile.
+    // A player UUID, for the Discord name and the last logout on the player's Hypixel profile.
     Player(PlayerUuid),
+    // A player UUID, for whether the player is online on Hypixel, and in which game.
+    OnlineStatus(PlayerUuid),
     // A small request that only shows whether Hypixel accepts the API key.
     KeyCheck,
     // The bridge account's UUID, for its guild.
@@ -98,9 +100,11 @@ impl Fetch {
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election => Source::News,
-            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
-                Source::Hypixel
-            }
+            Fetch::Profiles(_)
+            | Fetch::Player(_)
+            | Fetch::OnlineStatus(_)
+            | Fetch::KeyCheck
+            | Fetch::Guild(_) => Source::Hypixel,
             Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames | Fetch::Bazaar | Fetch::LowestBins => Source::Prices,
             Fetch::BestiaryFamilies => Source::Lists,
@@ -443,7 +447,11 @@ impl Core {
             Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => {
                 self.directory_fetched(fetched, now)
             }
-            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
+            Fetch::Profiles(_)
+            | Fetch::Player(_)
+            | Fetch::OnlineStatus(_)
+            | Fetch::KeyCheck
+            | Fetch::Guild(_) => {
                 let outcomes = self.lookups.fetched(fetched, now);
                 self.hypixel_outcomes(outcomes, now)
             }

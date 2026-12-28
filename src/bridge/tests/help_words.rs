@@ -33,9 +33,8 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
     line.strip_prefix("gc ").expect(line).into()
 }
 
-const SKYBLOCK: &str = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !mayor, !bz and !ah.";
-const GUILD: &str =
-    "Guild commands are !online, !nextrank, !boop, !status, !link, !unlink, !inactivity and !back.";
+const SKYBLOCK: &str = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !mayor, !nextmayor, !bz and !ah.";
+const GUILD: &str = "Guild commands are !online, !seen, !nextrank, !boop, !status, !link, !unlink, !inactivity and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats and !dicetop.";
 const CATACOMBS: &str = "!catacombs [player] [class]. Show a player's Catacombs level, or one class level. Short names are !cata and !dungeons.";
 const LEVEL: &str = "!level [player]. Show a player's SkyBlock level. The short name is !lvl.";
@@ -182,7 +181,7 @@ fn help_in_the_game_says_what_is_off() {
         ("!help nw", SOOPY_OFF),
         (
             "!help skyblock",
-            "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !mayor and !bz.",
+            "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !mayor, !nextmayor and !bz.",
         ),
     ] {
         assert_eq!(answer_in_game(off.clone(), typed), expected, "{typed}");

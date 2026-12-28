@@ -52,11 +52,11 @@ pub(super) fn answered(
     let mut actions = core.handle(event, now);
     let mut requests: Vec<Fetch> = Vec::new();
     loop {
-        let fetch = (actions.iter()).filter_map(|action| match action {
+        let mut fetches = (actions.iter()).filter_map(|action| match action {
             Action::Fetch(fetch) => Some(fetch),
             _ => None,
         });
-        let Some(fetch) = fetch.skip(requests.len()).next().cloned() else {
+        let Some(fetch) = fetches.nth(requests.len()).cloned() else {
             return (actions, requests);
         };
         requests.push(fetch.clone());

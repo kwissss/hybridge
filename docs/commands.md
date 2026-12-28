@@ -1,6 +1,6 @@
 # Commands
 
-A command with a `!` in the table works only with the prefix, in the game and in the bridge channels, for example `!level PolarBlunk`. These commands look up public SkyBlock data, so the players in the game and the members on Discord both see the answer.
+A command with a `!` in the table works only with the prefix, in the game and in the bridge channels, for example `!level PolarBlunk`. These commands look up public data, such as a SkyBlock profile, so the players in the game and the members on Discord both see the answer.
 
 Each other command is a slash command on Discord. One without a `/` in the table also works with the prefix, in the same places, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
@@ -20,9 +20,11 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `coleweighttop [period]`                                                               | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
 | `competition [action]`                                                                 | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
 | `online [rank] [count]`                                                                | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
+| `!seen <player>`                                                                       | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
 | `/list`                                                                                | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks                                                                  |
 | `!mayor`                                                                               | shows SkyBlock's mayor and minister with their perks                                                                                    |
+| `!nextmayor`                                                                           | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
 | `boop <player>`                                                                        | boops a player on Hypixel                                                                                                               |
 | `8ball <question>`                                                                     | answers a question like a magic 8ball                                                                                                   |
 | `coinflip`                                                                             | flips a coin                                                                                                                            |
@@ -44,9 +46,13 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!bz <item>`, `!ah <item>`                                                             | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
 | `/forcelink <member> <player>`                                                         | links a member without proof, for admins                                                                                                |
 
+For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election.
+
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
+
+`!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be a minute old.
 
 ## Pings from the game
 

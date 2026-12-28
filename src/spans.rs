@@ -313,6 +313,7 @@ fn fetch_fields(fetch: &Fetch) -> Fields {
         Fetch::NameOfUuid(uuid) => ("name_of_uuid", Some(uuid)),
         Fetch::Profiles(uuid) => ("profiles", Some(uuid)),
         Fetch::Player(uuid) => ("player", Some(uuid)),
+        Fetch::OnlineStatus(uuid) => ("online_status", Some(uuid)),
         Fetch::KeyCheck => ("key_check", None),
         Fetch::Guild(uuid) => ("guild", Some(uuid)),
         Fetch::HypixelStatus => ("hypixel_status", None),

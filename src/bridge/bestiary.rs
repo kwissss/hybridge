@@ -5,7 +5,7 @@ use super::commands::Invocation;
 use super::fetch_queue::unavailable;
 use super::item_names;
 use super::item_search::{Match, Words, best};
-use super::lookup_answers::Lookup;
+use super::lookup_answers::{Lookup, NO_API_KEY};
 use super::{Action, CommandAnswer, Core, Fetch};
 
 const FAMILIES_COUNT: Duration = Duration::from_secs(86_400);
@@ -104,9 +104,10 @@ impl Core {
         invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
-        // Without an API key every lookup answers that it needs one, so the table helps nobody.
+        // Without an API key the table helps nobody.
         if !self.settings.lookups() {
-            return self.start_lookup(Lookup::Bestiary, invocation, now);
+            let answer = CommandAnswer::in_game(NO_API_KEY.into());
+            return self.answer(invocation.requester, answer);
         }
         self.bestiary_step(Words::of(typed), invocation, now)
     }

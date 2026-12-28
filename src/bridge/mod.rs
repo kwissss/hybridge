@@ -119,6 +119,7 @@ mod nicknames_page;
 mod officer_action_gates;
 mod officer_actions;
 mod officer_replies;
+mod online_status;
 mod outbox;
 mod page_view;
 mod panel;
@@ -233,6 +234,7 @@ use commands::next_rank::NextRanks;
 use commands::online::Asked;
 use commands::player_commands::PlayerCommands;
 use commands::raw::RawLines;
+use commands::seen::SeenCommands;
 pub use commands::{Argument, Definition, Kind, slash as slash_commands};
 use competitions::Competitions;
 pub use competitions::{Competition, CompetitionChange, Stage};
@@ -358,6 +360,7 @@ pub struct Core {
     lookups: Lookups,
     player_commands: PlayerCommands,
     lookup_commands: LookupCommands,
+    seen_commands: SeenCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
     soopy: Soopy,
@@ -522,6 +525,7 @@ impl Core {
             lookups: Lookups::default(),
             player_commands: PlayerCommands::default(),
             lookup_commands: LookupCommands::default(),
+            seen_commands: SeenCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             soopy: Soopy::default(),
