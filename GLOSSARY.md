@@ -194,7 +194,7 @@ Text that the bridge did not write: a player's name, a guild's name, a guild ran
 _Avoid_: Untrusted text, user input
 
 **Guild experience**:
-The experience that a guild member earns for the guild by playing on Hypixel. In the code, a member's experience of one day is an `ExperienceDay`, and the date of a day is a `Day`.
+The experience that a guild member earns for the guild by playing on Hypixel.
 _Avoid_: GEXP, GXP
 
 **Guild data**:

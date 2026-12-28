@@ -1,7 +1,7 @@
 use super::auto_rank_runs::{logged_in_with, read_list};
 use super::auto_ranks::{guild, list_with_dave, profile, ranked_list, rule};
 use super::game_lines::GUILD_MASTER;
-use super::members_page::{BRIDGE_ACCOUNT, fetches, list_of, listed};
+use super::members_page::{BRIDGE_ACCOUNT, card_reads_guild, fetches, list_of, listed};
 use super::next_ranks::{answer_card, answered, asked, member_start, start, with_guild_data};
 use super::own_permissions::NO_PERMISSIONS;
 use super::*;
@@ -94,7 +94,11 @@ fn nextrank_promises_no_rank_while_a_run_would_not_give_it() {
     };
     let listing = |rules, permissions: &[&str], list| {
         let (mut core, now, _) = logged_in_with(start(rules), permissions, list);
-        core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
+        card_reads_guild(
+            &mut core,
+            fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()),
+            now,
+        );
         (core, now)
     };
     // The name of this rank has a character that no game line can name.

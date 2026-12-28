@@ -63,7 +63,6 @@ impl Core {
         }
         actions.extend(self.coleweight_round_tick(now));
         actions.extend(self.auto_ranks_tick(now));
-        actions.extend(self.guild_data_tick(now));
         actions.extend(self.news_tick(now));
         actions.extend(self.unhandled.due(now));
 

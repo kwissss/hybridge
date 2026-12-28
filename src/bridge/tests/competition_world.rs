@@ -129,8 +129,7 @@ impl World {
     pub fn start_again(&mut self) {
         let database = self.folder.0.join("hybridge.db");
         self.store = Store::open(&database).unwrap();
-        let mut kept = self.store.kept(self.now).unwrap();
-        kept.last_guild_data_read = Some(self.now);
+        let kept = self.store.kept(self.now).unwrap();
         let settings = self.settings.clone().with_wall_start(self.now);
         self.core = core_from((settings, kept));
         self.start = (Instant::now(), self.now);

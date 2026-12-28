@@ -8,6 +8,13 @@ set -euo pipefail
 # A trace of the commands would show the key.
 set +x
 
+# Hypixel's API policy forbids that a coding agent makes requests or reads the answers. Claude Code
+# sets CLAUDECODE in the commands that it runs.
+if [[ -n ${CLAUDECODE:-} ]]; then
+	echo "Hypixel's API policy does not allow a coding agent to run this. Ask the maintainer, see docs/agents/live-tests.md" >&2
+	exit 2
+fi
+
 usage() {
 	sed -n '/^# Usage:/,/^# A filter/s/^# //p' "$0" >&2
 	exit 2

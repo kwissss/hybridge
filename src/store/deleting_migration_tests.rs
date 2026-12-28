@@ -1,0 +1,64 @@
+// The migrations that delete stored data for good, so that the file does not hold it anymore.
+use super::database_tests::backups;
+use super::migration_tests::{TOKEN, database_at};
+use super::tests::{Folder, kept, member};
+use super::*;
+use crate::bridge::tests::STEVE;
+use crate::bridge::{JoinDate, Link};
+
+// SQLite writes a number of this size as 4 bytes, the highest first.
+fn file_holds(folder: &Folder, bytes: &[u8]) -> bool {
+    let file = std::fs::read(folder.database()).unwrap();
+    file.windows(bytes.len()).any(|window| window == bytes)
+}
+
+#[test]
+fn a_database_of_version_14_loses_its_guild_experience_and_keeps_join_dates_and_links() {
+    let folder = Folder::new("migrate-guild-experience");
+    let connection = database_at(&folder, 14);
+    // 100 members with 31 days each fill more than one page.
+    connection
+        .execute_batch(&format!(
+            "{TOKEN};
+             INSERT INTO join_dates (uuid, joined) VALUES ('{0}', 1700000000);
+             INSERT INTO links (discord, uuid) VALUES (7, '{0}');
+             WITH RECURSIVE n (i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 3099)
+             INSERT INTO guild_experience (uuid, day, experience)
+             SELECT printf('%032x', i / 31), printf('2026-12-%02d', i % 31 + 1), i FROM n;
+             INSERT INTO guild_data_read (id, at) VALUES (1, 1797854401);",
+            STEVE.as_str()
+        ))
+        .unwrap();
+    drop(connection);
+    let read_at = 1_797_854_401_u32.to_be_bytes();
+    assert!(file_holds(&folder, b"2026-12-"));
+    assert!(file_holds(&folder, &read_at));
+    let store = Store::open(&folder.database()).unwrap();
+    assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    let state = kept(&store);
+    let joined = JoinDate {
+        uuid: STEVE,
+        joined: UNIX_EPOCH + Duration::from_secs(1_700_000_000),
+        celebrated: None,
+    };
+    assert_eq!(state.join_dates, [joined]);
+    let link = Link {
+        discord: member(7),
+        uuid: STEVE,
+    };
+    assert_eq!(state.links, [link]);
+    drop(store);
+    let connection = Connection::open(folder.database()).unwrap();
+    let tables: i64 = connection
+        .query_row(
+            "SELECT count(*) FROM sqlite_schema
+             WHERE tbl_name IN ('guild_experience', 'guild_data_read')",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(tables, 0);
+    assert!(!file_holds(&folder, b"2026-12-"));
+    assert!(!file_holds(&folder, &read_at));
+    assert_eq!(backups(&folder), ["hybridge.db.v14.bak"]);
+}

@@ -19,4 +19,11 @@ Live checks against real Hypixel and Discord run through the `live:*` mise tasks
 - Give each line of a test a text that no earlier line had. Hypixel refuses a repeated line, and the refusal says nothing about whether a new line would arrive. Only the echo of a line in the log shows that it arrived.
 - For a check of traces, start the bridge with `--trace`, stop it, and then run `mise run live:traces`.
 
-`mise run api:hypixel player <name> '<jq filter>'` shows what the Hypixel API answers about a player. It needs no bridge.
+## The Hypixel API
+
+[Hypixel's API policy](https://developer.hypixel.net/policies/) does not allow a coding agent to make API requests or to read real answers, also when a person confirms it.
+
+- Do not run `mise run api:hypixel`, and do not call `api.hypixel.net` in another way. The task is for the maintainer, in a terminal of their own, because the output of a command that starts with `!` reaches the agent.
+- Ask the maintainer a question that yes or no answers, such as "Does a player without a pet have the field `pets_data`?". Do not ask for the answer of the API itself.
+- In a live test, do not send a command that looks up a player or an item, such as `!skills`, and do not read its answer. The maintainer checks those.
+- Do not open the recorded answers in `src/bridge/tests/fixtures/`. A new fixture is written by hand from the documentation, with a made-up player.
