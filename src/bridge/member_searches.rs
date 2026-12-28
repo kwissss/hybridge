@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use super::auto_link::discord_username;
 use super::link_members_page::LinkMembersView;
 use super::link_suggestions::{ServerMember, tagless};
 use super::{Action, Core, MemberSearch};
@@ -32,6 +31,17 @@ pub(super) enum Searched {
     Nobody,
     Waiting,
     Failed,
+}
+
+// Discord usernames are 2 to 32 of these characters. A profile can hold anything, such as an
+// old name with #1234, which no member has now.
+fn discord_username(named: &str) -> Option<String> {
+    let name = named.trim().to_ascii_lowercase();
+    let valid = (2..=32).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'.');
+    valid.then_some(name)
 }
 
 // The username to search for. An old tag is no part of it.
@@ -97,7 +107,6 @@ impl Core {
         vec![]
     }
 
-    // Each answer counts, also one that only another feature asked for.
     pub(super) fn link_members_found(
         &mut self,
         username: &str,

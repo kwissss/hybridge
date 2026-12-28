@@ -406,7 +406,7 @@ pub enum Action {
     },
     // A part of the kept state changed, so the store gets all of it.
     Save(Part),
-    // The notice about an auto-link: a DM in the panel layout that makes no sound, with a line
+    // The notice about a link that the member did not ask for: a DM in the panel layout that makes no sound, with a line
     // under the box. Without DMs from the bot, or without `dm`, the channel gets the
     // `channel_panel` box, which everyone there sees and which pings the member: as a reply to
     // `message`, or else as a post.

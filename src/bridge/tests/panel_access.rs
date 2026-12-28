@@ -221,7 +221,7 @@ fn open_again_on_a_closed_panel_opens_the_overview_in_its_place() {
 fn a_stop_closes_every_open_panel() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    core.handle(panel_press("toggle:discord.auto_link", &[], "b1"), now);
+    core.handle(panel_press("toggle:relay.chat_time", &[], "b1"), now);
     let stop = core.handle(
         Event::ShuttingDown(StopReason::Sigterm),
         now + Duration::from_secs(60),
@@ -240,7 +240,7 @@ fn a_stop_closes_every_open_panel() {
         closed,
         [(
             "b1",
-            "### Settings panel closed\n1 setting changed:\n- <@7> changed the auto-link: off → on"
+            "### Settings panel closed\n1 setting changed:\n- <@7> changed the chat time: off → on"
                 .to_string()
         )]
     );

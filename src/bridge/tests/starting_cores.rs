@@ -106,6 +106,14 @@ fn wall_clock_earlier(start: impl Start) -> (Settings, Kept, Random) {
     (settings.with_wall_start(wall_start), kept, random)
 }
 
+// The member list, which the bridge reads every 6 hours, comes before a test looks at the time
+// after it.
+pub(super) fn member_list_came(core: &mut Core, now: Instant) {
+    let sent = core.handle(Event::Tick, now);
+    assert_eq!(sends(sent), [Action::SendInGame("g members".into())]);
+    feed_online_list(core, now);
+}
+
 pub(super) fn settled_core() -> (Core, Instant) {
     settled_core_with(settings())
 }

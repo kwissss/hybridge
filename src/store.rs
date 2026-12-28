@@ -286,6 +286,11 @@ const MIGRATIONS: &[&str] = &["
     PRAGMA secure_delete = ON;
     DROP TABLE guild_experience;
     DROP TABLE guild_data_read;
+", "
+    -- Without this, SQLite leaves the deleted rows readable in the file.
+    PRAGMA secure_delete = ON;
+    DELETE FROM settings WHERE key = 'discord.auto_link';
+    DROP TABLE link_refusals;
 "];
 
 #[derive(Clone)]
@@ -340,7 +345,6 @@ impl Store {
         Ok(Kept {
             links: self.links()?,
             link_notices: self.link_notices()?,
-            link_refusals: self.link_refusals()?,
             mutes: self.mutes(now)?,
             last_seen: self.last_seen()?,
             downtimes: self.downtimes()?,
@@ -386,7 +390,6 @@ impl Store {
         match part {
             Part::Links(links) => self.save_links(links),
             Part::LinkNotices(notices) => self.save_link_notices(notices),
-            Part::LinkRefusals(refusals) => self.save_link_refusals(refusals),
             Part::Mutes(mutes) => self.save_mutes(mutes, now),
             Part::LastSeen(changes) => self.save_last_seen(changes),
             Part::Downtimes(downtimes) => self.save_downtimes(downtimes),

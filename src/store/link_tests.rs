@@ -3,7 +3,7 @@ use std::io::{Read, pipe};
 use super::tests::{Folder, kept, member, save};
 use super::*;
 use crate::bridge::tests::{ALEX, STEVE, player_uuid};
-use crate::bridge::{Invite, Link, Rank, Refusal, WaitingRemovals};
+use crate::bridge::{Invite, Link, Rank, WaitingRemovals};
 
 fn link(discord: u64) -> Link {
     Link {
@@ -90,35 +90,6 @@ fn link_notices_survive_a_restart() {
     drop(store);
     let store = Store::open(&folder.database()).unwrap();
     assert_eq!(kept(&store).link_notices, [link(8)]);
-}
-
-#[test]
-fn link_refusals_survive_a_restart() {
-    let folder = Folder::new("link-refusals");
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(kept(&store).link_refusals, []);
-    let refusal = |uuid: PlayerUuid, member: u64, named: Option<&str>| Refusal {
-        uuid,
-        member: self::member(member),
-        named: named.map(String::from),
-    };
-    save(
-        &store,
-        Part::LinkRefusals(vec![
-            refusal(STEVE, 7, None),
-            refusal(ALEX, 8, Some("alex.")),
-        ]),
-    );
-    save(
-        &store,
-        Part::LinkRefusals(vec![refusal(ALEX, 8, Some("alex."))]),
-    );
-    drop(store);
-    let store = Store::open(&folder.database()).unwrap();
-    assert_eq!(
-        kept(&store).link_refusals,
-        [refusal(ALEX, 8, Some("alex."))]
-    );
 }
 
 #[test]

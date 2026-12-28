@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 use super::accounts::{LINK_CODE_BUTTON, UNLINK_BUTTON};
-use super::auto_link::old_notice_button;
 use super::ban_cards::ban_kick_button;
 use super::commands::Level;
 use super::commands::approvals::approval_button;
@@ -10,7 +9,7 @@ use super::commands::moderation::invitation_button;
 use super::competitions::cards::competition_button;
 use super::full_standings::standings_button;
 use super::join_cards::{accept_button, invite_button};
-use super::link_notice::NoticeButton;
+use super::link_notice::{NoticeButton, old_notice_button};
 use super::panel::is_panel_control;
 use super::waitlist::{offer_button, sign_up_button};
 use super::{Action, Core, Event, Interaction, Press, Requester, Response};

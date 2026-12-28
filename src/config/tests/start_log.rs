@@ -25,7 +25,7 @@ fn rows_show_values_and_sources_without_secrets() {
     assert_eq!(row("relay.filtered_words"), Some(("none", "default")));
     assert_eq!(row("hypixel.api_key"), Some(("none", "default")));
     assert_eq!(row("discord.rank_roles"), Some(("none", "default")));
-    assert_eq!(row("discord.auto_link"), Some(("true", "default")));
+    assert_eq!(row("commands.fun"), Some(("true", "default")));
     assert_eq!(
         row("otel.exporter_otlp_endpoint"),
         Some(("none", "default"))
@@ -88,7 +88,7 @@ fn rows_show_values_as_they_are_written() {
     assert_eq!(value("relay.filtered_words"), "bad, worse");
     assert_eq!(value("discord.admin_roles"), "7, 8");
     assert_eq!(value("relay.link_encoder"), "none");
-    assert_eq!(value("discord.auto_link"), "true");
+    assert_eq!(value("commands.fun"), "true");
 }
 
 #[test]

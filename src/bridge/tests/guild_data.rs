@@ -80,11 +80,11 @@ fn after_an_hour_only_a_card_reads_the_guild_again() {
     assert_eq!(fetches(&card), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
 }
 
-// Auto-link and automatic ranks are off, and the member list has a UUID for every member.
+// Automatic ranks are off, and the member list has a UUID for every member.
 #[test]
 fn for_two_days_no_timer_reads_the_guild() {
     let (mut core, start, mut actions) = logged_in((
-        settings().with_auto_link(false).with_auto_ranks(false),
+        settings().with_auto_ranks(false),
         super::auto_ranks::members(vec![]),
     ));
     let minute = |minutes: u64| start + Duration::from_secs(minutes * 60);

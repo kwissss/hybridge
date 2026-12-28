@@ -52,6 +52,10 @@ impl Bridge {
         assert_eq!(sent, [gc(LOTUS)], "{seconds}");
         requests.contains(&Fetch::Collections)
     }
+
+    fn member_list_came(&mut self, seconds: u64) {
+        member_list_came(&mut self.core, self.start + Duration::from_secs(seconds));
+    }
 }
 
 #[test]
@@ -62,6 +66,7 @@ fn the_list_is_read_at_the_first_question_and_again_after_a_day() {
     let (sent, requests) = bridge.asks(20, "!coll PolarBlunk redsand", collections);
     let red_sand = "Red Sand data for PolarBlunk (Apple): 0/8 (0/50)";
     assert_eq!((sent, requests), (vec![gc(red_sand)], vec![]));
+    bridge.member_list_came(DAY - 60);
     assert!(!bridge.reads(DAY - 10, collections));
     assert!(bridge.reads(DAY, collections));
     assert!(!bridge.reads(DAY + 10, collections));
@@ -95,6 +100,7 @@ fn members_who_ask_before_the_list_comes_share_one_read() {
 fn after_a_failed_read_the_old_list_stays_in_use() {
     let mut bridge = Bridge::new();
     assert!(bridge.reads(0, collections));
+    bridge.member_list_came(DAY - 60);
     assert!(bridge.reads(DAY, down));
     // The next try waits for a minute.
     assert!(!bridge.reads(DAY + 50, down));

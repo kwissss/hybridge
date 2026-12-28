@@ -81,12 +81,6 @@ settings! {
             "members with these roles keep their own nickname.",
             "Roles that keep their nickname",
         );
-    AutoLink auto_link with_auto_link: Flag(bool) = true,
-        "discord.auto_link", "auto-link", Roles, None,
-        on_button(
-            "Auto-link",
-            "Links members whose Hypixel profile names their Discord account.",
-        );
     Prefix command_prefix with_command_prefix: Prefix(String) -> &str = DEFAULT_PREFIX.into(),
         "commands.prefix", "command prefix", Commands,
         short_form("Command prefix", "One of ! ? . - + $ % & = * _ ~ >", 1),
