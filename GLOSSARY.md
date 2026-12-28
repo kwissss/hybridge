@@ -226,7 +226,7 @@ A card in the guild channel and a line in guild chat about Hypixel itself: an up
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
-A new mayor, or an event of the SkyBlock calendar, such as a Spooky Festival, a Dark Auction, or the opening of the vote for the mayor. `!events` lists the next ones, and five kinds can post as Hypixel news. The mayor, the minister, and their perks come from Hypixel's election data.
+A new mayor, or an event of the SkyBlock calendar, such as a Spooky Festival, a Dark Auction, or the opening of the vote for the mayor. The mayor, the minister, and their perks come from Hypixel's election data.
 _Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
 
 **Change history**:
