@@ -125,7 +125,7 @@ fn a_notice_that_discord_refused_waits_for_the_next_message() {
             Event::DirectMessageFailed {
                 link: link(9, "PolarBlunk"),
                 refused: false,
-                reply: None,
+                reply: PostOutcome::Failed,
             },
             now
         ),
@@ -151,7 +151,7 @@ fn a_refused_notice_about_a_replaced_link_is_not_kept() {
             Event::DirectMessageFailed {
                 link: link(9, "PolarBlunk"),
                 refused: false,
-                reply: None,
+                reply: PostOutcome::Failed,
             },
             now
         ),
@@ -167,7 +167,7 @@ pub(super) fn forcelink_steve() -> Event {
     event
 }
 
-fn notice_dm_and_message(actions: &[Action]) -> Option<(bool, Option<NonZeroU64>)> {
+pub(super) fn notice_dm_and_message(actions: &[Action]) -> Option<(bool, Option<NonZeroU64>)> {
     actions.iter().find_map(|action| match action {
         Action::LinkNotice { dm, message, .. } => Some((*dm, *message)),
         _ => None,
@@ -187,7 +187,7 @@ fn a_member_whose_dms_discord_refused_hears_about_the_auto_link_in_the_channel()
     let refused = Event::DirectMessageFailed {
         link: link(9, "PolarBlunk"),
         refused: true,
-        reply: None,
+        reply: PostOutcome::Failed,
     };
     core.handle(refused, now);
     let again = core.handle(discord("Alice", "hi again"), now);
@@ -204,7 +204,7 @@ fn a_refused_dm_whose_notice_reached_the_channel_sends_the_next_notice_to_the_ch
     let refused = Event::DirectMessageFailed {
         link: link(9, "PolarBlunk"),
         refused: true,
-        reply: Some(REPLY),
+        reply: PostOutcome::Message(REPLY),
     };
     assert_eq!(core.handle(refused, now), []);
     core.handle(slash("unlink", 9, "t1"), now);
@@ -231,7 +231,7 @@ fn a_day_after_discord_refused_a_dm_the_next_notice_goes_out_as_a_dm_again() {
     let failed = |refused| Event::DirectMessageFailed {
         link: link(9, "PolarBlunk"),
         refused,
-        reply: None,
+        reply: PostOutcome::Failed,
     };
     assert_eq!(dm_at(&mut core, now), Some(true));
     core.handle(failed(true), now);

@@ -7,7 +7,7 @@ use crate::bridge::cards::{YELLOW, unix};
 use crate::bridge::coleweight::top;
 use crate::bridge::components::grouped;
 use crate::bridge::posts::Owner;
-use crate::bridge::{Action, Card, Core, MessageRef, PlayerUuid, Post, PostTag, Rank};
+use crate::bridge::{Action, Card, Core, PlayerUuid, Post, PostOutcome, PostTag, Rank};
 
 // How long the officers' notice waits for the DMs and the demotions of a run.
 const WAIT: Duration = Duration::from_secs(300);
@@ -117,10 +117,10 @@ impl Core {
         vec![dm]
     }
 
-    pub(in crate::bridge) fn grace_dm_sent(&mut self, tag: PostTag, message: Option<MessageRef>) {
+    pub(in crate::bridge) fn grace_dm_sent(&mut self, tag: PostTag, outcome: PostOutcome) {
         if let Some(notice) = &mut self.rank_records.notices.0
             && let Some(uuid) = notice.sent.remove(&tag)
-            && message.is_none()
+            && outcome == PostOutcome::Failed
         {
             notice.no_dm.push(uuid);
         }

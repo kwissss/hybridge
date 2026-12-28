@@ -5,8 +5,8 @@ use std::time::Duration;
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
-    Link, LostMessage, Mark, MemberSync, MessageRef, Panel, Part, PlayerUuid, Post, PostTag,
-    ReactionEmoji, StopReason,
+    Link, LostMessage, Mark, MemberSync, MessageRef, Panel, Part, PlayerUuid, Post, PostOutcome,
+    PostTag, ReactionEmoji, StopReason,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -68,12 +68,12 @@ pub enum Event {
     // Sent once at start, so the config panel knows whether Hypixel accepts the API key.
     CheckKey,
     // Discord did not take the DM of the notice about this link. `refused` says that Discord
-    // refused it, so the member takes no DMs from the bot, and `reply` is the message in the
-    // channel that went instead.
+    // refused it, so the member takes no DMs from the bot, and `reply` is what came of the
+    // message in the channel that went instead.
     DirectMessageFailed {
         link: Link,
         refused: bool,
-        reply: Option<MessageRef>,
+        reply: PostOutcome,
     },
     // The answer to a search for the Discord member with this username. The server is the one that
     // was searched, or None when the core knew none, and the search then failed.
@@ -106,6 +106,8 @@ pub enum Event {
         tag: PostTag,
         message: Option<MessageRef>,
     },
+    // Discord took the post with this tag, but its answer cannot be read.
+    PostedWithoutId(PostTag),
     // A call that read or set the slash commands of a server failed, or its job was lost, but
     // Discord did not refuse it.
     CommandsFailed {

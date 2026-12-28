@@ -5,7 +5,7 @@ use super::cards::GREEN;
 use super::commands::{self, failure_card};
 use super::{
     Action, Block, Card, Core, Link, MessageRef, Panel, PanelButton, PanelResponse, Part,
-    PlayerUuid, Press, Response, Style,
+    PlayerUuid, PostOutcome, Press, Response, Style,
 };
 
 // The buttons of an auto-link's notice, whose IDs hold the link that the notice is about, so they
@@ -158,21 +158,24 @@ impl Core {
         &mut self,
         link: Link,
         refused: bool,
-        reply: Option<MessageRef>,
+        reply: PostOutcome,
         now: Instant,
     ) -> Vec<Action> {
         if refused {
             self.auto_links.refused_dms.insert(link.discord, now);
         }
-        if let Some(message) = reply {
-            self.auto_links.replies.push(ChannelReply {
-                link,
-                message,
-                due: now + REPLY_TIME,
-            });
-            return vec![];
+        match reply {
+            PostOutcome::Message(message) => {
+                self.auto_links.replies.push(ChannelReply {
+                    link,
+                    message,
+                    due: now + REPLY_TIME,
+                });
+                vec![]
+            }
+            PostOutcome::WithoutId => vec![],
+            PostOutcome::Failed => self.notice_waits_again(link).into_iter().collect(),
         }
-        self.notice_waits_again(link).into_iter().collect()
     }
 
     // A notice that reached no one waits for the member's next message again, unless the link

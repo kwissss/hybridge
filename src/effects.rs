@@ -9,11 +9,11 @@ use tracing::{Instrument, error, info, warn};
 use crate::api::Api;
 use crate::bridge::{
     Action, AlertKind, AlertLevel, Event, Fetched, HeadUpload, MemberSearch, PanelResponse,
-    Response, ServerMemberRead, Side, StopReason,
+    PostOutcome, Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
-use crate::discord::post::{Poster, Sent};
+use crate::discord::post::Poster;
 use crate::discord::role_sync::{QueuedJob, RoleJob};
 use crate::instruments::{Instruments, Queue, chat_name};
 use crate::minecraft::ToMinecraft;
@@ -123,7 +123,7 @@ impl Effects {
                     let head = self.head(card_of(&post.lines));
                     async move {
                         let sent = poster.post_lines(&post, head.await).await;
-                        if let Sent::Posted(_) = sent {
+                        if sent.posted() {
                             count_relayed(&instruments, post.relayed);
                         }
                     }
@@ -314,7 +314,7 @@ impl Effects {
                 let failed = Event::DirectMessageFailed {
                     link: link.clone(),
                     refused: false,
-                    reply: None,
+                    reply: PostOutcome::Failed,
                 };
                 let owed = Owed::new(self.priority.clone(), failed);
                 let panel_poster = self.panel_poster.clone();
@@ -334,13 +334,10 @@ impl Effects {
                     let reply = panel_poster
                         .reply(link.discord, channel, message, &channel_panel)
                         .await;
-                    let reply = reply.inspect_err(|err| {
-                        telemetry::warn_failed!(err, "cannot reply with a link notice");
-                    });
                     let failed = Event::DirectMessageFailed {
                         link,
                         refused,
-                        reply: reply.ok(),
+                        reply,
                     };
                     owed.pay(Some(failed));
                 })

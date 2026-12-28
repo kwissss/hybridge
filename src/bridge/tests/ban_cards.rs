@@ -28,7 +28,7 @@ fn ban_card() -> Action {
 }
 
 // Steve is a listed member, and the ban asked whether to kick him.
-fn steve_banned(start: impl Start) -> (Core, Instant) {
+pub(super) fn steve_banned(start: impl Start) -> (Core, Instant) {
     let (mut core, now) = ranked_core_with(start);
     core.handle(officer_slash("ban", &["Steve", "griefing"], "t1"), now);
     (core, now)

@@ -7,7 +7,7 @@ use crate::bridge::discord_text::OutsideText;
 use crate::bridge::full_standings::{Board, full_button};
 use crate::bridge::game_answers::AfterLine;
 use crate::bridge::posts::Owner;
-use crate::bridge::{Action, Button, Card, Chat, Core, MessageRef, Post};
+use crate::bridge::{Action, Button, Card, Chat, Core, MessageRef, Post, PostOutcome};
 
 use super::answers::SignUp;
 use super::{Competition, HOUR, Stage};
@@ -181,15 +181,15 @@ impl Core {
         &mut self,
         id: u64,
         stage: Stage,
-        message: Option<MessageRef>,
+        outcome: PostOutcome,
     ) -> Vec<Action> {
         self.competitions.posting.remove(&id);
-        let Some(message) = message else {
+        if outcome == PostOutcome::Failed {
             self.competitions.refused.insert(id);
             // The card before it stays the one with the buttons.
             self.competitions.shown.remove(&id);
             return vec![];
-        };
+        }
         let Some(competition) = self.competitions.get(id) else {
             return vec![];
         };
@@ -200,14 +200,16 @@ impl Core {
             return saved.into_iter().collect();
         }
         if competition.stage == Stage::Ended {
-            return vec![closed(competition, message, OVER, GREEN)];
+            let message = outcome.message();
+            let last = message.map(|message| closed(competition, message, OVER, GREEN));
+            return last.into_iter().collect();
         }
         let old = competition.card.map(|old| {
             let text = "This competition has started. Its new card is below.";
             closed(competition, old, text, GREEN)
         });
         let saved = self.competitions.change(id, |competition| {
-            competition.card = Some(message);
+            competition.card = outcome.message();
             // The competition can go on to its next stage while Discord posts the card.
             competition.post_due = competition.stage != stage;
         });

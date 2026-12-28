@@ -188,6 +188,7 @@ mod pending_approvals;
 mod permissions;
 mod player_directory;
 mod player_post_webhooks;
+mod posts_without_id;
 mod prefixes;
 mod profile_lookups;
 mod purge;

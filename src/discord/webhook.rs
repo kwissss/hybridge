@@ -13,9 +13,9 @@ use twilight_model::id::Id;
 use twilight_model::id::marker::{ApplicationMarker, WebhookMarker};
 
 use super::http::{Error, read_answer, read_list};
-use super::post::allowed_mentions;
+use super::post::{allowed_mentions, outcome};
 use super::retries::retried;
-use crate::bridge::AsPlayer;
+use crate::bridge::{AsPlayer, PostOutcome};
 use crate::telemetry;
 
 // Discord refuses a webhook name with "discord" in it.
@@ -25,12 +25,18 @@ const WEBHOOKS_FULL: u64 = 30007;
 const REASON: &str = "Posts chat as the player";
 
 pub enum Sent {
-    Posted(NonZeroU64),
+    Outcome(PostOutcome),
     // The bot lacks Manage Webhooks in the channel.
     Refused,
     // The channel is at Discord's limit of webhooks, and none of them is the bot's.
     Full,
-    Failed,
+}
+
+impl Sent {
+    // Whether the message is up.
+    pub fn posted(&self) -> bool {
+        matches!(self, Self::Outcome(outcome) if *outcome != PostOutcome::Failed)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -91,23 +97,18 @@ impl Webhooks {
                     Err(err) if err.status() == Some(404) && !deleted.swap(true, Relaxed) => {
                         self.known.lock().await.remove(&channel);
                     }
-                    result => return result.map(Ok),
+                    result => return result.map(|message| Ok(message.id)),
                 }
             }
         })
         .await;
-        match posted {
-            Ok(Ok(message)) => Sent::Posted(message.id.into_nonzero()),
-            Ok(Err(sent)) => sent,
-            Err(err @ Error::Answer(_)) => {
-                telemetry::warn_failed!(err, "cannot read a post");
-                Sent::Failed
-            }
-            Err(err) => {
-                telemetry::warn_failed!(err, "cannot post to Discord as the player");
-                Sent::Failed
-            }
-        }
+        let posted = match posted {
+            Ok(Err(sent)) => return sent,
+            Ok(Ok(message)) => Ok(message),
+            Err(err) => Err(err),
+        };
+        let failed = "cannot post to Discord as the player";
+        Sent::Outcome(outcome(channel, posted, failed))
     }
 
     // A refusal or a failure leaves the lookup to the first post.
@@ -134,7 +135,7 @@ impl Webhooks {
                     Sent::Full
                 } else {
                     telemetry::warn_failed!(err, "cannot find the webhook of a channel");
-                    Sent::Failed
+                    Sent::Outcome(PostOutcome::Failed)
                 }
             })?;
         known.insert(channel, webhook.clone());

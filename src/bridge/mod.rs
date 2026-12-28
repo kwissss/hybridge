@@ -289,7 +289,7 @@ pub use marks::{Mark, ReactionEmoji};
 use member_list::MemberList;
 use member_searches::MemberSearches;
 pub use member_sync::MemberSync;
-pub use message_ref::MessageRef;
+pub use message_ref::{MessageRef, PostOutcome};
 use motd::Motd;
 pub use motd_schedule::MotdSchedule;
 use mute_sync::Mutes;

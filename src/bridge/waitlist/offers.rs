@@ -15,7 +15,8 @@ use crate::bridge::posts::Owner;
 use crate::bridge::runner::{EntryCommand, Outcome};
 use crate::bridge::send_queue::LineId;
 use crate::bridge::{
-    Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, PostTag, Press, Response,
+    Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, PostOutcome, PostTag,
+    Press, Response,
 };
 
 // An offer holds the slot this long, because the player can be offline at the invite.
@@ -324,7 +325,7 @@ impl Core {
     pub(in crate::bridge) fn offer_dm_sent(
         &mut self,
         tag: PostTag,
-        message: Option<MessageRef>,
+        outcome: PostOutcome,
         now: Instant,
     ) -> Vec<Action> {
         let is_post = |dm: &EditablePost| dm.has_tag(tag);
@@ -333,13 +334,16 @@ impl Core {
             return vec![];
         };
         let dm = &mut self.waitlist.offers[index].dm;
-        if let Some(message) = message {
+        if let PostOutcome::Message(message) = outcome {
             let edit = dm.as_mut().and_then(|dm| dm.named(message));
             let mut actions = self.follow_up(vec![Change::Message], now);
             actions.extend(edit);
             return actions;
         }
         *dm = None;
+        if outcome == PostOutcome::WithoutId {
+            return vec![];
+        }
         let offer = &self.waitlist.offers[index];
         let text = format!(
             "Hybridge couldn't DM <@{}> about their waitlist offer. Tell them {} has a slot until {}.",
