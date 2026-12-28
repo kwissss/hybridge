@@ -21,9 +21,9 @@ An issue body has three sections, in this order:
 
 1. `## Problem` says what happens now and what it costs. It names files and functions, not line numbers, because line numbers drift. A claim that comes only from reading code, without a live run, says that it is inferred. When a throwaway test confirmed the problem, its code goes into the section in a `<details>` block, with the control assertion that shows that the setup works.
 2. `## Proposal` gives the change. When the change waits for a decision of the maintainer, the section is `## Decide` instead and lists the choices.
-3. `## Done when` lists the tests and checks that show the work is done. A step that needs a live run or a captured game line says so. A refactor also names the test edits it allows, for example type-only edits where a test names a type that the refactor replaces. When the change alters behavior, make a trial of the whole change before you file the issue, also of its stored data, and name the tests that fail. `mise run agents:worktree <ref> bash <script>` runs a script that makes the change and runs the tests in a throwaway worktree. Keep the script and its output in the scratchpad, because the worktree goes away. For a rename or a moved type, `rg` is enough. A refactor that turns a silent default into an error names the outcome for each caller, because that outcome is new behavior. A claim that a case is unreachable comes from a throwaway test that tried to reach it.
+3. `## Done when` lists the tests and checks that show the work is done. A step that needs a live run or a captured game line says so. A refactor also names the test edits it allows, for example type-only edits where a test names a type that the refactor replaces. When the change alters behavior, make a trial of the whole change before you file the issue, or for an issue with `## Decide` once the maintainer has chosen. The trial covers the stored data too. Name the tests that fail. `mise run agents:worktree <ref> bash <script>` runs a script that makes the change and runs the tests in a throwaway worktree. Keep the script and its output in the scratchpad, because the worktree goes away. For a rename or a moved type, `rg` is enough. A refactor that turns a silent default into an error names the outcome for each caller, because that outcome is new behavior. A claim that a case is unreachable comes from a throwaway test that tried to reach it.
 
-An issue whose proposal picks between behaviors that members or staff would notice gets `## Decide`, until the maintainer has chosen. An issue with `## Decide` gets `needs-triage`. Its trial and its review come after the choice.
+An issue whose proposal picks between behaviors that members or staff would notice gets `## Decide`, until the maintainer has chosen. An issue with `## Decide` gets `needs-triage`.
 
 Before you file an issue, check each of its claims against the code yourself. Then it gets `ready-for-agent`, unless it is risky. An issue is risky when its change does one of these:
 
@@ -31,7 +31,7 @@ Before you file an issue, check each of its claims against the code yourself. Th
 - It touches several features.
 - It can lose something or send it to the wrong place, such as a message, a role, or a notice.
 
-A risky issue starts with `needs-triage`, and the subagent `issue-reviewer` reviews it. It gets `ready-for-agent` once the findings that hold are fixed. When a later edit changes what a risky issue proposes, the subagent reviews the changed part.
+A risky issue starts with `needs-triage`, and the subagent `issue-reviewer` reviews it. It gets `ready-for-agent` once the findings that hold are fixed. When a later edit changes what a risky issue proposes, or makes an issue risky, set it back to `needs-triage` until the subagent has reviewed the changed part and the findings that hold are fixed.
 
 ## PR bodies
 
