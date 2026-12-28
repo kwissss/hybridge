@@ -4,7 +4,7 @@ use super::coleweight::{at_place, coleweight};
 use super::coleweight_ranks::{placed, promotions, with_coleweight};
 use super::game_lines::GUILD_MASTER;
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
-use super::next_ranks::{asked, member_start, start};
+use super::next_ranks::{asked, member_start, start, with_guild_data};
 use super::own_permissions::NO_PERMISSIONS;
 use super::player_directory::guild_with;
 use super::rank_graces::{DAY, carls_grace, demoting, graces, none};
@@ -17,16 +17,6 @@ const GETS_ELITE: &str = "They get Elite now.";
 
 fn elite(experience: Option<u32>, days: Option<u32>, level: Option<u32>) -> Vec<RankRule> {
     vec![member_start(), rule("Elite", experience, days, level)]
-}
-
-// Automatic ranks run next in a day. No read of the guild data came or is due.
-fn unread(rules: Vec<RankRule>) -> (Settings, Kept) {
-    let (settings, kept) = start(rules);
-    let kept = Kept {
-        last_guild_data_read: Some(wall(0)),
-        ..kept
-    };
-    (settings, kept)
 }
 
 fn ready(start: (Settings, Kept)) -> (Core, Instant) {
@@ -121,7 +111,7 @@ fn a_check_promotes_at_once_when_the_condition_is_met() {
     ];
     for (name, met, open) in cases {
         for (rules, expected) in [(met, gives_elite()), (open, nothing())] {
-            let (mut core, now) = ready(with_coleweight(unread(rules)));
+            let (mut core, now) = ready(with_coleweight(start(rules)));
             let checked = check(&mut core, asked("Alex"), &alexs, now);
             assert_eq!(outcome(&mut core, checked, now), expected, "{name}");
         }
@@ -132,7 +122,7 @@ fn a_check_promotes_at_once_when_the_condition_is_met() {
 #[test]
 fn a_failed_read_promotes_nobody_from_a_kept_value() {
     let kept_level = {
-        let (settings, kept) = unread(elite(None, None, Some(200)));
+        let (settings, kept) = start(elite(None, None, Some(200)));
         let row = SkyBlockLevel {
             uuid: ALEX,
             level: 200,
@@ -145,13 +135,12 @@ fn a_failed_read_promotes_nobody_from_a_kept_value() {
         ready((settings, kept))
     };
     let kept_experience = {
-        let (mut core, now) = ready(start(elite(Some(60_000), None, None)));
-        core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
+        let (core, now) = with_guild_data(start(elite(Some(60_000), None, None)));
         (core, now + HOUR)
     };
     let kept_place = {
         let rules = vec![member_start(), placed("Elite", 5_000)];
-        let (settings, kept) = with_coleweight(unread(rules));
+        let (settings, kept) = with_coleweight(start(rules));
         let place = CheckedPlace {
             uuid: ALEX,
             at: wall(0),
@@ -163,7 +152,7 @@ fn a_failed_read_promotes_nobody_from_a_kept_value() {
         };
         ready((settings, Kept { coleweight, ..kept }))
     };
-    let no_join_date = ready(unread(elite(None, Some(231), None)));
+    let no_join_date = ready(start(elite(None, Some(231), None)));
     let cases = [
         (
             "level",
@@ -212,7 +201,7 @@ fn asked_by(user: u64, player: &str) -> Event {
 fn a_check_of_another_member_promotes_that_member_and_the_entry_names_who_asked() {
     let typed = line("Guild > [VIP] Steve [Officer]: !nextrank Alex");
     for (question, by) in [(typed, "Steve"), (asked_by(8, "Alex"), "<@8>")] {
-        let (mut core, now) = ready(unread(elite(None, None, Some(200))));
+        let (mut core, now) = ready(start(elite(None, None, Some(200))));
         let checked = check(&mut core, question, &alexs, now);
         let sent = sends_over_time(&mut core, checked, now);
         assert_eq!(promotions(&sent), ["Alex Elite"], "{by}");
@@ -232,7 +221,7 @@ fn a_check_of_another_member_promotes_that_member_and_the_entry_names_who_asked(
 
 #[test]
 fn two_checks_that_wait_for_one_read_send_one_promotion() {
-    let (mut core, now) = ready(unread(elite(None, None, Some(200))));
+    let (mut core, now) = ready(start(elite(None, None, Some(200))));
     core.handle(asked_by(7, "Alex"), now);
     core.handle(asked_by(8, "Alex"), now);
     let actions = core.handle(alexs(&Fetch::Profiles(ALEX)), now);
@@ -248,7 +237,7 @@ fn two_checks_that_wait_for_one_read_send_one_promotion() {
 
 #[test]
 fn a_check_sends_no_second_promotion_until_hypixel_answers_the_first() {
-    let (mut core, now) = ready(unread(elite(None, None, Some(200))));
+    let (mut core, now) = ready(start(elite(None, None, Some(200))));
     let checked = check(&mut core, asked("Alex"), &alexs, now);
     assert_eq!(outcome(&mut core, checked, now), gives_elite());
     let refusal = line("Alex is not in your guild!");
@@ -279,10 +268,11 @@ fn a_check_leaves_the_waiting_promotion_of_another_member_to_an_officers_demotio
     let rules = vec![member_start(), rule("Officer", None, Some(231), None)];
     let rules = [rules, vec![rule("Elite", None, Some(1), None)]].concat();
     let (mut core, now) = ready(start(rules));
-    let mut actions = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
+    let mut actions = Vec::new();
     for (user, player) in [(6, "Bob"), (7, "Carl"), (8, "Alex")] {
         actions.extend(core.handle(asked_by(user, player), now));
     }
+    actions.extend(core.handle(alexs(&Fetch::Guild(BRIDGE_ACCOUNT)), now));
     let demoted = "[MVP] Carl was demoted from Elite to Member";
     actions.extend(core.handle(line(demoted), now));
     let sent = sends_over_time(&mut core, actions, now);
@@ -293,9 +283,7 @@ fn a_check_leaves_the_waiting_promotion_of_another_member_to_an_officers_demotio
 fn a_check_that_may_not_promote_promises_nothing() {
     let days = || elite(None, Some(231), None);
     let with_list = |rules, permissions: &[&str]| {
-        let start = start(rules);
-        let (mut core, now, _) = logged_in_with(start, permissions, ranked_list());
-        core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
+        let (core, now, _) = logged_in_with(start(rules), permissions, ranked_list());
         (core, now)
     };
     let held = {

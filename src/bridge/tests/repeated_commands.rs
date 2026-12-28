@@ -1,5 +1,5 @@
 use super::interaction_answers::slash_with;
-use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD};
+use super::members_page::{BRIDGE_ACCOUNT, HYPIXEL_GUILD, card_reads_guild};
 use super::skyblock_lookups::{HYPIXEL_MEMBER_PROFILES, game_answer};
 use super::soopy::{asked, soopy_core, steve_types};
 use super::*;
@@ -77,7 +77,11 @@ fn a_word_that_is_no_rank_does_not_filter_the_online_list() {
     ] {
         let (mut core, now) = starting_cores::ranked_core_with(settings());
         // Only the guild data names the ranks that nobody holds.
-        core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), now);
+        card_reads_guild(
+            &mut core,
+            fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD),
+            now,
+        );
         let actions = core.handle(discord("Alice", command), now);
         let mut actions = echoed(&mut core, actions, now);
         actions.extend(core.handle(Event::Tick, now + Duration::from_secs(1)));
@@ -91,7 +95,11 @@ fn a_word_that_is_no_rank_does_not_filter_the_online_list() {
 #[test]
 fn a_slash_command_says_that_its_word_is_unknown() {
     let (mut core, now) = starting_cores::ranked_core_with(settings());
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD), now);
+    card_reads_guild(
+        &mut core,
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_GUILD),
+        now,
+    );
     let actions = core.handle(slash_with(GUILD_CHANNEL, "online", &["Oficer", ""]), now);
     let mut actions = echoed(&mut core, actions, now);
     let later = now + Duration::from_secs(1);

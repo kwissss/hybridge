@@ -58,17 +58,18 @@ impl Core {
         self.asked_outcomes(outcomes, asked, now)
     }
 
+    // The API gave the answer at this time.
     pub(super) fn rank_level_found(
         &mut self,
         uuid: PlayerUuid,
         profile: &Result<Option<Profile>, String>,
-        now: Instant,
+        at: Instant,
     ) -> Vec<Action> {
         if !self.auto_ranks.fetching.remove(&uuid) {
             return vec![];
         }
         match level_of(profile) {
-            Some(level) => self.save_level(uuid, level, now),
+            Some(level) => self.save_level(uuid, level, at),
             None => vec![],
         }
     }
@@ -79,20 +80,20 @@ impl Core {
         &mut self,
         uuid: PlayerUuid,
         profile: &Result<Option<Profile>, String>,
-        now: Instant,
+        at: Instant,
     ) -> Vec<Action> {
         let kept = self.auto_ranks.levels.get(&uuid).map(|row| row.level);
         match level_of(profile) {
-            Some(level) if kept != Some(level) => self.save_level(uuid, level, now),
+            Some(level) if kept != Some(level) => self.save_level(uuid, level, at),
             _ => vec![],
         }
     }
 
-    fn save_level(&mut self, uuid: PlayerUuid, level: u64, now: Instant) -> Vec<Action> {
+    fn save_level(&mut self, uuid: PlayerUuid, level: u64, at: Instant) -> Vec<Action> {
         let row = SkyBlockLevel {
             uuid,
             level,
-            at: self.wall_time(now),
+            at: self.wall_time(at),
         };
         self.auto_ranks.levels.insert(uuid, row.clone());
         vec![Action::Save(Part::SkyBlockLevels(RowChanges {

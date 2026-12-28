@@ -166,7 +166,7 @@ fn a_link_by_the_hypixel_profile_escapes_the_name() {
     let actions = core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now);
     assert_eq!(
         first_card(&actions),
-        "**Link**\n\\_Polar\\_'s Hypixel profile names another Discord account."
+        "**Link**\n\\_Polar\\_'s Hypixel profile names another Discord account. Hybridge can read the profile again <t:1700010802:R>. Guild members can run /link without a name to link with a code now."
     );
     let (mut core, now) = ready_core();
     core.handle(profile_link("_Nobody_"), now);

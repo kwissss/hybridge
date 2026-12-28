@@ -100,7 +100,6 @@ mod game_lines;
 mod global_places;
 mod grouped_notices;
 mod guild_data;
-mod guild_experience;
 mod guild_info;
 mod guild_notifications;
 mod guild_settings;
@@ -245,7 +244,6 @@ mod repeated_commands;
 mod repeated_messages;
 mod replaced_links;
 
-pub(crate) use guild_experience::{day, saved_days};
 mod restarts;
 mod returning_players;
 mod role_answers;
@@ -314,9 +312,9 @@ use game_lines::{
 use role_sync_jobs::{confirmed, in_run, keeping_name, renamed, role_answer, without_server};
 use starting_cores::{
     Start, account_login, bot_has_role_sync_permissions, connected_core, connected_core_with,
-    core_from, core_with_bot_access, guild_data_read, guild_info_answered, guild_info_sent,
-    knows_steve, ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with,
-    settled_core, settled_core_with,
+    core_from, core_with_bot_access, guild_info_answered, guild_info_sent, knows_steve,
+    ranked_core_with, ranked_kept, read_ranks, ready_core, ready_core_with, settled_core,
+    settled_core_with,
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");

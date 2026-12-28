@@ -153,7 +153,7 @@ tools = { node = "26.15.1" }
 run = "scripts/networth-library.py update"
 
 [tasks."api:hypixel"]
-description = "Print a live answer of the Hypixel API, read-only, with the API key of .env, for example player PolarBlunk '.player.achievements' (required: player, status, profiles, or guild with a player name or UUID, museum with a SkyBlock profile ID, or a path below resources/, such as resources/skyblock/election; optional: jq filter, which can use $uuid)"
+description = "For the maintainer, not for coding agents: print a live answer of the Hypixel API, read-only, with the API key of .env, for example player PolarBlunk '.player.achievements' (required: player, status, profiles, or guild with a player name or UUID, museum with a SkyBlock profile ID, or a path below resources/, such as resources/skyblock/election; optional: jq filter, which can use $uuid)"
 run = "scripts/hypixel-api.sh"
 
 [tasks."live:start"]

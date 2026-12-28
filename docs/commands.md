@@ -57,6 +57,10 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
 
+Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen` is the exception.
+
+`/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, the answer says when Hybridge can read the profile again. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
+
 `!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be a minute old.
 
 For an account that was last used in the first years of Hypixel, `!seen` gives the last login, because Hypixel stored no logouts then.
@@ -113,7 +117,7 @@ A player can hide parts of the profile in the game, and the line says what is mi
 - `museum not available` means that Hypixel didn't answer, so the total leaves the museum out.
 - Without the Inventory API, there is no total.
 
-The calculation is that of [skyhelper-networth](https://github.com/Altpapier/SkyHelper-Networth), and its prices come from [SkyHelper](https://github.com/SkyHelperBot/Prices). Neither is a part of Hybridge. Hybridge reads the prices at most every 5 minutes, and Hypixel's list of items once a day. A profile and its museum can be an hour old.
+The calculation is that of [skyhelper-networth](https://github.com/Altpapier/SkyHelper-Networth), and its prices come from [SkyHelper](https://github.com/SkyHelperBot/Prices). Neither is a part of Hybridge. Hybridge reads the prices at most every 5 minutes, and Hypixel's list of items once a day. A profile and its museum can be 3 hours old.
 
 An admin turns the command off with the setting `commands.networth`, on the Commands page of `/config`.
 

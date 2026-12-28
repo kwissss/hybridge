@@ -1,4 +1,5 @@
 use super::auto_links::{MOJANG_STEVE, directory_knows};
+use super::hypixel_profile_links::{PLAYER, link_asks};
 use super::lookups::{
     HYPIXEL_NO_PROFILES, HYPIXEL_POLARBLUNK, MOJANG_POLARBLUNK, POLARBLUNK_LEVEL, answered,
     answers, prefix_from, profiles, uuid,
@@ -14,34 +15,61 @@ fn responses_are_cached_until_they_expire() {
     core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now);
     let first = core.handle(answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK), now);
     assert_eq!(answers(&mut core, first, now), [gc(POLARBLUNK_LEVEL)]);
-    let later = now + Duration::from_secs(3590);
+    let later = now + Duration::from_secs(10_790);
     let second = core.handle(prefix_from(2, "!level PolarBlunk"), later);
     assert_eq!(fetches(&second), [] as [&Fetch; 0]);
     assert_eq!(answers(&mut core, second, later), [gc(POLARBLUNK_LEVEL)]);
-    let last = now + Duration::from_secs(3599);
+    let last = now + Duration::from_secs(10_799);
     assert_eq!(
         fetches(&core.handle(prefix_from(4, "!level PolarBlunk"), last)),
         [] as [&Fetch; 0]
     );
-    // The profiles expire after an hour. The player directory keeps the name.
-    let expired = now + Duration::from_secs(3600);
+    // The profiles expire after 3 hours. The player directory keeps the name.
+    let expired = now + Duration::from_secs(10_800);
     assert_eq!(
         fetches(&core.handle(prefix_from(3, "!level PolarBlunk"), expired)),
         [&profiles(POLARBLUNK)]
     );
 }
 
+// Text of random characters, which a compression makes only a quarter smaller.
+pub(super) fn random_text(megabytes: usize) -> String {
+    const CHARACTERS: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-";
+    let mut state = 1_u64;
+    (0..megabytes << 20)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            char::from(CHARACTERS[(state >> 58) as usize])
+        })
+        .collect()
+}
+
+fn no_profiles(padding: &str) -> String {
+    format!(r#"{{"success":true,"profiles":null,"padding":"{padding}"}}"#)
+}
+
 // The answer about one player can have several megabytes.
 #[test]
 fn kept_answers_that_get_too_large_together_go_from_the_oldest() {
-    for (megabytes, kept) in [(1, [true, true, true]), (6, [false, true, true])] {
+    for (label, padding, kept) in [
+        ("small", random_text(1), [true, true, true]),
+        ("large", random_text(8), [false, true, true]),
+        (
+            "large, but small when compressed",
+            " ".repeat(8 << 20),
+            [true, true, true],
+        ),
+    ] {
         let (mut core, now) = settled_core_with(Kept {
             player_names: directory_knows(&["PolarBlunk", "Steve", "Alex"]),
             ..Kept::default()
         });
         let at = |seconds| now + Duration::from_secs(seconds);
         let players = [("PolarBlunk", POLARBLUNK), ("Steve", STEVE), ("Alex", ALEX)];
-        let body = format!("{HYPIXEL_NO_PROFILES}{}", " ".repeat(megabytes << 20));
+        let body = no_profiles(&padding);
         for ((name, player), second) in players.into_iter().zip(0..) {
             let asked = core.handle(prefix_from(1, &format!("!level {name}")), at(second * 20));
             assert_eq!(fetches(&asked), [&profiles(player)], "{name}");
@@ -55,8 +83,33 @@ fn kept_answers_that_get_too_large_together_go_from_the_oldest() {
                 answers(&mut core, asked, at(100)).len(),
             );
             let expected = if kept { (0, 1) } else { (1, 0) };
-            assert_eq!(shown, expected, "{megabytes} MB, {name}");
+            assert_eq!(shown, expected, "{label}, {name}");
         }
+    }
+}
+
+#[test]
+fn a_kept_discord_name_counts_for_the_size_of_the_kept_answers() {
+    for (megabytes, asks_again) in [(1, false), (8, true)] {
+        let (mut core, now) = settled_core_with(Kept {
+            player_names: directory_knows(&["PolarBlunk", "Steve", "Alex"]),
+            ..Kept::default()
+        });
+        let at = |seconds| now + Duration::from_secs(seconds);
+        let padding = random_text(megabytes);
+        assert_eq!(fetches(&link_asks(&mut core, now)), [&PLAYER]);
+        let player = format!(r#"{{"success":true,"player":null,"padding":"{padding}"}}"#);
+        core.handle(answered(PLAYER, 200, &player), now);
+        for ((name, player), second) in [("Steve", STEVE), ("Alex", ALEX)].into_iter().zip([20, 40])
+        {
+            core.handle(prefix_from(1, &format!("!level {name}")), at(second));
+            core.handle(
+                answered(profiles(player), 200, &no_profiles(&padding)),
+                at(second),
+            );
+        }
+        let again = link_asks(&mut core, at(60));
+        assert_eq!(!fetches(&again).is_empty(), asks_again, "{megabytes} MB");
     }
 }
 
@@ -65,7 +118,7 @@ fn kept_answers_that_get_too_large_together_go_from_the_oldest() {
 fn large_answers_about_players_do_not_push_out_the_guild_data() {
     let (mut core, now) = settled_core_with(Kept {
         player_names: directory_knows(&["PolarBlunk", "Steve", "Alex"]),
-        ..guild_data_read()
+        ..Kept::default()
     });
     let at = |seconds| now + Duration::from_secs(seconds);
     let week = |core: &mut Core, now| {
@@ -78,7 +131,7 @@ fn large_answers_about_players_do_not_push_out_the_guild_data() {
     let guild = Fetch::Guild(BRIDGE_ACCOUNT);
     assert_eq!(fetches(&week(&mut core, now)), [&guild]);
     core.handle(answered(guild, 200, &guild_with(&[(STEVE, 500)])), now);
-    let body = format!("{HYPIXEL_NO_PROFILES}{}", " ".repeat(9 << 20));
+    let body = no_profiles(&random_text(9));
     let players = [("PolarBlunk", POLARBLUNK), ("Steve", STEVE), ("Alex", ALEX)];
     for ((name, player), second) in players.into_iter().zip([20, 40, 60]) {
         core.handle(prefix_from(1, &format!("!level {name}")), at(second));
@@ -96,7 +149,7 @@ fn an_answer_that_is_too_large_alone_is_kept() {
         player_names: directory_knows(&["PolarBlunk"]),
         ..Kept::default()
     });
-    let body = format!("{HYPIXEL_NO_PROFILES}{}", " ".repeat(20 << 20));
+    let body = no_profiles(&random_text(24));
     core.handle(prefix_from(1, "!level PolarBlunk"), now);
     core.handle(answered(profiles(POLARBLUNK), 200, &body), now);
     let again = core.handle(prefix_from(2, "!level PolarBlunk"), now);

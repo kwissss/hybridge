@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 
 use super::bold_lines::last_post;
 use super::fun::steve_types;
+use super::lookup_fetches::random_text;
 use super::lookups::{answers, prefix_from, uuid};
 use super::skyblock_lookups::MOJANG_POLARBLUNK;
 use super::*;
@@ -349,14 +350,14 @@ fn a_networth_of_a_trillion_has_its_own_unit() {
 }
 
 #[test]
-fn a_museum_counts_for_an_hour_and_a_failed_read_for_a_minute() {
+fn a_museum_counts_for_three_hours_and_a_failed_read_for_a_minute() {
     let mut world = World::new();
     for (seconds, status, expected, read) in [
         (0, 500, NO_MUSEUM, true),
         (50, 200, NO_MUSEUM, false),
         (60, 200, LINE, true),
-        (HOUR, 500, LINE, false),
-        (HOUR + 60, 500, NO_MUSEUM, true),
+        (3 * HOUR, 500, LINE, false),
+        (3 * HOUR + 60, 500, NO_MUSEUM, true),
     ] {
         world.museum.0 = status;
         let (line, requests) = world.asks(seconds);
@@ -389,14 +390,18 @@ fn a_museum_that_two_lookups_share_counts_once_for_the_size_of_the_kept_answers(
     let now = world.start;
     let mut profiles: Value = serde_json::from_str(&world.profiles()).unwrap();
     profiles["profiles"][0]["members"][STEVE.as_str()] = member();
-    let body = |json: &Value, megabytes: usize| format!("{json}{}", " ".repeat(megabytes << 20));
+    let body = |json: &Value, megabytes| {
+        let mut json = json.clone();
+        json["padding"] = random_text(megabytes).into();
+        json.to_string()
+    };
     let answer = |fetch, body: &str| fetched_with_limit(fetch, 200, body, None);
     world.core.handle(prefix_from(7, "!nw PolarBlunk"), now);
     let name = world.response(&uuid("polarblunk"));
     world.core.handle(name, now);
     world.core.handle(prefix_from(8, "!nw Steve"), now);
     let later = world.at(1);
-    let first = answer(Fetch::Profiles(POLARBLUNK), &body(&profiles, 4));
+    let first = answer(Fetch::Profiles(POLARBLUNK), &body(&profiles, 5));
     let mut actions = world.core.handle(first, now);
     let second = answer(Fetch::Profiles(STEVE), &body(&profiles, 0));
     actions.extend(world.core.handle(second, later));
@@ -406,7 +411,7 @@ fn a_museum_that_two_lookups_share_counts_once_for_the_size_of_the_kept_answers(
         .filter(|action| **action == Action::Fetch(museum.clone()));
     assert_eq!(asked.count(), 1);
     let both = museums(json!({ POLARBLUNK.as_str(): donations(), STEVE.as_str(): donations() }));
-    world.core.handle(answer(museum, &body(&both, 7)), later);
+    world.core.handle(answer(museum, &body(&both, 10)), later);
     let soon = world.at(10);
     let again = (world.core).handle(prefix_from(9, "!level PolarBlunk"), soon);
     let profile = Action::Fetch(Fetch::Profiles(POLARBLUNK));
@@ -416,7 +421,7 @@ fn a_museum_that_two_lookups_share_counts_once_for_the_size_of_the_kept_answers(
     world.core.handle(prefix_from(10, "!level Alex"), soon);
     let name = answer(uuid("alex"), &alex.to_string());
     world.core.handle(name, soon);
-    let third = answer(Fetch::Profiles(ALEX), &body(&profiles, 7));
+    let third = answer(Fetch::Profiles(ALEX), &body(&profiles, 10));
     world.core.handle(third, soon);
     let dropped = (world.core).handle(prefix_from(11, "!level PolarBlunk"), world.at(20));
     assert!(dropped.contains(&profile), "{dropped:?}");

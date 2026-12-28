@@ -371,15 +371,14 @@ fn the_page_keeps_an_answer_that_only_auto_link_asked_for() {
 fn a_failed_search_of_auto_link_pauses_the_page_and_not_auto_link() {
     let (mut core, now, _) = opened_during_an_auto_link_search();
     core.handle(found("quillwrites", None), now);
-    let after = core.handle(failed("lantern.moth"), now);
-    assert_eq!(searches(&after), [""; 0]);
+    // Auto-link goes on with Quill, whose profile the page read before.
+    let own = core.handle(failed("lantern.moth"), now);
+    assert_eq!(searches(&own), ["quillwrites"]);
     let page = list(&mut core, now);
     assert!(
         page.contains("Lanternmoth · Discord didn't answer"),
         "{page}"
     );
-    let own = profile_read(&mut core, "Quill", "quillwrites", now);
-    assert_eq!(searches(&own), ["quillwrites"]);
 }
 
 #[test]

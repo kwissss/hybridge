@@ -56,27 +56,30 @@ impl Core {
     // Each feature takes the entries that waited for the answer from its own state.
     fn hypixel_answered(&mut self, answer: Answer, now: Instant) -> Vec<Action> {
         match answer {
-            Answer::Profile(uuid, profile) => {
+            Answer::Profile(uuid, read) => {
+                let at = read.as_ref().map_or(now, |read| read.at);
+                let profile = read.map(|read| read.found);
                 let mut actions = self.lookup_answered(uuid, &profile);
                 actions.extend(self.networth_profile(uuid, &profile, now));
                 actions.extend(self.join_level_found(uuid, &profile, now));
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
-                    actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, now));
+                    actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, at, now));
                 }
-                actions.extend(self.rank_level_found(uuid, &profile, now));
+                actions.extend(self.rank_level_found(uuid, &profile, at));
                 // After the run took the same answer, so its level is not saved twice.
-                actions.extend(self.next_rank_profile(uuid, &profile, now));
+                actions.extend(self.next_rank_profile(uuid, &profile, at, now));
                 actions
             }
-            Answer::DiscordName(uuid, named) => {
-                let mut actions = self.profile_link_answered(uuid, &named);
-                actions.extend(self.profile_name_read(uuid, &named, now));
+            Answer::DiscordName(uuid, read) => {
+                let mut actions = self.profile_link_answered(uuid, &read);
+                actions.extend(self.profile_name_read(uuid, &read, now));
+                let named = read.map(|read| read.found);
                 actions.extend(self.auto_link_answered(uuid, named, now));
                 actions
             }
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
-            Answer::Museum(uuid, museum) => self.museum_read(uuid, museum, now),
+            Answer::Museum(uuid, read) => self.museum_read(uuid, read.map(|read| read.found), now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);

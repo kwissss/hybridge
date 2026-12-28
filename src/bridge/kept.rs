@@ -3,8 +3,8 @@ use std::time::{Duration, SystemTime};
 
 use super::{
     Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Competition,
-    CompetitionChange, Departure, DiceCount, Downtime, ExperienceDay, GivenRank, GracePeriod,
-    HeadArt, InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
+    CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
+    InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
     PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended, Refusal,
     RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
 };
@@ -36,15 +36,12 @@ impl<T> RowChanges<T> {
 
 // One line gives a table both its field and its part, so the store cannot load a table that
 // it never saves, or save one that it never loads. A line with `=> Changes` saves only the
-// changed rows of its table, as that type holds them. A line after the `;` gives only a part,
-// for a table that the store saves and the bridge never loads.
+// changed rows of its table, as that type holds them.
 macro_rules! kept_state {
     (@part $type:ty) => { $type };
     (@part $type:ty, $changes:ty) => { $changes };
     (
         $($part:ident $field:ident: $type:ty $(=> $changes:ty)?,)*
-        ;
-        $($saved:ident $saved_field:ident: $saved_type:ty,)*
     ) => {
         // Without Default outside the tests, the store's loader names every part.
         #[cfg_attr(test, derive(Default))]
@@ -61,14 +58,12 @@ macro_rules! kept_state {
         #[derive(Debug, Clone, PartialEq)]
         pub enum Part {
             $($part(kept_state!(@part $type $(, $changes)?)),)*
-            $($saved($saved_type),)*
         }
 
         impl Part {
             pub fn name(&self) -> &'static str {
                 match self {
                     $(Part::$part(_) => concat!("save_", stringify!($field)),)*
-                    $(Part::$saved(_) => concat!("save_", stringify!($saved_field)),)*
                 }
             }
         }
@@ -121,8 +116,6 @@ kept_state! {
     GracePeriods grace_periods: Vec<GracePeriod> => RowChanges<GracePeriod>,
     // The automatic demotions that Hypixel has not confirmed.
     PendingDemotions pending_demotions: Vec<PendingDemotion> => RowChanges<PendingDemotion>,
-    // The last read of the guild data, for a page, a run, or the daily read.
-    LastGuildDataRead last_guild_data_read: Option<SystemTime>,
     // The officers' invites that Hypixel took, with the time left.
     Invites invites: Vec<Invite>,
     // The last SkyBlock version that the bridge read.
@@ -149,9 +142,4 @@ kept_state! {
     // The open competitions, and those that ended in the last 365 days, so a save holds only the
     // changed ones.
     Competitions competitions: Vec<Competition> => CompetitionChange,
-    ;
-    // The days of each member that a read of the guild data gave, which the store drops after 365
-    // days. Rows of members who left stay, because some leave for a short time and come back.
-    // Nothing reads the days back yet.
-    GuildExperience guild_experience: Vec<ExperienceDay>,
 }

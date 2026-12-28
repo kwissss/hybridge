@@ -4,7 +4,7 @@ use super::accounts::unlink_slash;
 use super::bans::ban;
 use super::members_page::BRIDGE_ACCOUNT;
 use super::moderation::{officer_slash, slash_interaction};
-use super::name_changes::{mojang_fails, mojang_names_steve, role_syncs};
+use super::name_changes::{mojang_fails, mojang_names_steve, role_syncs, synced_roles};
 use super::old_name_bridge::{
     Bridge, GUILD_MEMBER, NEW_NAME, Named, STEVE_ON_DISCORD, TOO_OLD, guild_named, guild_of, kept,
     refused_key,
@@ -114,6 +114,38 @@ fn without_an_api_key_an_old_name_takes_the_roles() {
     bridge.list_with_old_names(&["OldSteve"]);
     assert!(bridge.loses_the_roles(STEVE_ON_DISCORD));
     assert_eq!(bridge.guild_data_reads(), 0);
+}
+
+#[test]
+fn an_old_name_reads_the_guild_only_for_the_role_sync() {
+    let join_role = || settings().with_join_roles(vec![role(EVENTS)]);
+    let verified = || settings().with_verified_role(Some(role(VERIFIED)));
+    let nicknames = || settings().with_sync_nicknames(true);
+    let may = |manage_roles| {
+        bot_access(BotAccess {
+            manage_roles,
+            manage_nicknames: true,
+            ..BotAccess::default()
+        })
+    };
+    for (case, settings, access, reads) in [
+        (
+            "guild and rank roles",
+            synced_roles(settings()),
+            may(true),
+            1,
+        ),
+        ("the verified role", verified(), may(true), 1),
+        ("a join role", join_role(), may(true), 1),
+        ("no Manage Roles", synced_roles(settings()), may(false), 0),
+        ("no role", settings(), may(true), 0),
+        ("only nickname sync", nicknames(), may(true), 0),
+    ] {
+        let start = (settings, kept(&[TOO_OLD], &[]));
+        let mut bridge = Bridge::with_access(start, access);
+        bridge.list_with_old_names(&["OldSteve"]);
+        assert_eq!(bridge.guild_data_reads(), reads, "{case}");
+    }
 }
 
 #[test]

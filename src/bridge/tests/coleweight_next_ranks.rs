@@ -4,7 +4,7 @@ use super::coleweight::{
 };
 use super::coleweight_ranks::{placed, with_coleweight};
 use super::lookups::{answered, profiles};
-use super::members_page::{BRIDGE_ACCOUNT, fetches};
+use super::members_page::{BRIDGE_ACCOUNT, card_reads_guild, fetches};
 use super::next_ranks::{answer_card, asked, member_start, start, with_guild_data};
 use super::purge::LONG_AGO;
 use super::*;
@@ -385,7 +385,11 @@ fn a_game_line_that_is_too_long_leaves_out_the_missing_coleweight() {
     members_page::feed(&mut core, list, now);
     all_permissions(&mut core, now);
     let now = guild_info_answered(&mut core, now);
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
+    card_reads_guild(
+        &mut core,
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()),
+        now,
+    );
     let typed = line(&format!("Guild > [MVP+] {name} [Member]: !nextrank"));
     let mut actions = core.handle(typed, now);
     actions.extend(core.handle(fetched(profiles(ALEX), &profile(ALEX, 18_850)), now));

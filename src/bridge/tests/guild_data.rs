@@ -1,3 +1,4 @@
+use super::auto_rank_runs::logged_in;
 use super::member_card::{facts, picks};
 use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, fetches, officer_opens, officer_presses,
@@ -77,6 +78,34 @@ fn after_an_hour_only_a_card_reads_the_guild_again() {
     assert_eq!(fetches(&opened), Vec::<&Fetch>::new());
     let card = picks(&mut core, STEVE.as_str(), again);
     assert_eq!(fetches(&card), [&Fetch::Guild(BRIDGE_ACCOUNT)]);
+}
+
+// Auto-link and automatic ranks are off, and the member list has a UUID for every member.
+#[test]
+fn for_two_days_no_timer_reads_the_guild() {
+    let (mut core, start, mut actions) = logged_in((
+        settings().with_auto_link(false).with_auto_ranks(false),
+        super::auto_ranks::members(vec![]),
+    ));
+    let minute = |minutes: u64| start + Duration::from_secs(minutes * 60);
+    actions.extend((1..=2 * 24 * 60).flat_map(|at| core.handle(Event::Tick, minute(at))));
+    let guild = Fetch::Guild(BRIDGE_ACCOUNT);
+    assert!(!fetches(&actions).contains(&&guild), "{actions:?}");
+    let later = minute(2 * 24 * 60 + 1);
+    officer_opens(&mut core, later);
+    let card = picks(&mut core, STEVE.as_str(), later);
+    assert_eq!(fetches(&card), [&guild]);
+}
+
+#[test]
+fn without_a_key_the_guild_data_is_never_read() {
+    let (mut core, later, started) = logged_in((settings().with_lookups(false), Kept::default()));
+    let mut actions = started;
+    actions.extend(core.handle(Event::Tick, later + Duration::from_secs(2 * 86_400)));
+    assert!(
+        !fetches(&actions).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)),
+        "{actions:?}"
+    );
 }
 
 #[test]
