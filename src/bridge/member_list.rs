@@ -12,6 +12,7 @@ use super::rejections::{self, Rejection};
 use super::shown_name::ShownName;
 use super::{Action, Core, PlayerUuid};
 
+mod old_names;
 mod pending;
 
 // A full look at the member list catches changes that guild notifications missed.
@@ -106,7 +107,8 @@ impl MemberList {
     }
 
     // Pending names whose lookup has not answered or failed, which can be any player's. A name
-    // that Mojang gives no player is an old name of a member who renamed, so it is nobody's now.
+    // that Mojang gives no player is an old name. It does not count here, or one renamed member
+    // would leave the membership of every other player unknown.
     fn has_unknown(&self) -> bool {
         !self.finding.is_empty() || !self.failed.is_empty()
     }
@@ -353,6 +355,8 @@ impl Core {
         let uuid = player.map(|player| player.uuid);
         self.member_list.new_members.settled(&key, uuid);
         let Some(player) = player else {
+            // Only a new list shows whose name it was.
+            self.want_member_list(ListWanted::Fresh, now);
             return vec![];
         };
         self.member_list.members.remove(&player.uuid);

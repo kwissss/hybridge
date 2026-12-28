@@ -153,7 +153,7 @@ impl Core {
                 Some(rank) if self.demotion_went_out(uuid, rank) => {
                     actions.extend(self.demotion_confirmed(uuid, now));
                 }
-                None if self.membership(uuid) != Membership::Outside => {}
+                None if self.sure_membership(uuid) != Membership::Outside => {}
                 _ => actions.extend(self.rank_records.settled(vec![uuid])),
             }
         }

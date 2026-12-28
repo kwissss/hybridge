@@ -119,7 +119,15 @@ impl GuildData {
 
     // False while a new read is on its way, because its answer needs no other request.
     pub(super) fn failed_lately(&self, now: Instant) -> bool {
-        !self.asking && (self.failed_at).is_some_and(|at| now.duration_since(at) < FAILED_PAUSE)
+        !self.asking && self.failed_within(FAILED_PAUSE, now)
+    }
+
+    pub(super) fn failed_within(&self, pause: Duration, now: Instant) -> bool {
+        (self.failed_at).is_some_and(|at| now.duration_since(at) < pause)
+    }
+
+    pub(super) fn asking(&self) -> bool {
+        self.asking
     }
 
     pub(super) fn good_for_run(&self, now: Instant) -> bool {
@@ -153,9 +161,9 @@ impl GuildData {
 impl Core {
     // Hypixel's API policy allows guild activity tracking with the guild owner's key at about one
     // request an hour at most. So only the opening of a page or a member card that shows the
-    // guild data, /top week, the daily run of automatic ranks, and this read a day after the last one read it,
-    // never another timer. Outside a guild the read would fail and use up the day, so it waits
-    // for the member list to show the account in one.
+    // guild data, /top week, the daily run of automatic ranks, a member list with old names, and
+    // this read a day after the last one read it, never another timer. Outside a guild the read
+    // would fail and use up the day, so it waits for the member list to show the account in one.
     pub(super) fn guild_data_tick(&mut self, now: Instant) -> Vec<Action> {
         let wall = self.wall_time(now);
         let due = self
@@ -243,6 +251,7 @@ impl Core {
             }
         }
         self.guild_data.last = Some(read);
+        actions.extend(self.old_names_read(now));
         actions
     }
 

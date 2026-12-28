@@ -6,8 +6,9 @@ impl Core {
     // The other members see a name that they do not know, so the whole guild hears whose it is.
     pub(super) fn name_changed(&mut self, uuid: PlayerUuid, old: &str, new: &str) -> Vec<Action> {
         // A link holds the UUID, so only the shown name changes. The member list syncs the link
-        // once it takes a pending name, right after this, or with the next list if it has the old
-        // name. Until then, the player counts as outside the guild.
+        // once it takes a pending name, right after this, or with the first list that has the
+        // new name. Until then, `membership` can give Outside for the player, and
+        // `sure_membership` keeps the roles.
         let pending = self.member_list_pending(new) || self.member_list_pending(old);
         let mut actions = match self.link_of_uuid(uuid).cloned() {
             Some(link) if !pending => self.sync_link(&link),

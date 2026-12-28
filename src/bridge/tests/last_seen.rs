@@ -136,15 +136,17 @@ fn a_login_during_a_member_list_read_joins_the_read_s_one_save() {
     );
 }
 
-// A listed name that Mojang gives no player is an old name of a member who renamed, so it
-// keeps no row as roles and offers keep nothing for it.
+// A listed name that Mojang gives no player is an old name of a member who renamed, and the guild
+// data shows who left.
 #[test]
 fn a_listed_name_that_no_player_has_keeps_no_row_of_a_member_who_left() {
     let gone = player_uuid("0123456789abcdef0123456789abcdef");
     let (mut core, later) = core_with_rows(&[(gone, "Gone", 1_690_000_000)]);
     assert_eq!(stored(feed(&mut core, steve_offline(), later)), []);
+    assert_eq!(stored(core.handle(no_player("steve"), later)), []);
+    let guild = super::old_name_bridge::guild_of(&[super::members_page::BRIDGE_ACCOUNT, STEVE]);
     assert_eq!(
-        stored(core.handle(no_player("steve"), later)),
+        stored(core.handle(guild, later)),
         [Action::Save(Part::LastSeen(RowChanges {
             written: Vec::new(),
             removed: vec![gone],

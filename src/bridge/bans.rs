@@ -282,7 +282,9 @@ impl Core {
     // A player whom the bridge sees outside the guild gets a kick when a list shows them again.
     pub(super) fn bans_outside(&mut self) -> Vec<Action> {
         let outside: Vec<PlayerUuid> = (self.bans.list.iter())
-            .filter(|ban| ban.left_to_officer && self.membership(ban.uuid) == Membership::Outside)
+            .filter(|ban| {
+                ban.left_to_officer && self.sure_membership(ban.uuid) == Membership::Outside
+            })
             .map(|ban| ban.uuid)
             .collect();
         if outside.is_empty() {

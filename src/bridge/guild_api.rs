@@ -41,6 +41,7 @@ pub type ApiMembers = HashMap<PlayerUuid, ApiMember>;
 // The guild of the bridge account.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ApiGuild {
+    pub name: String,
     pub members: ApiMembers,
     // Highest first. Hypixel lists every rank but the Guild Master.
     pub ranks: Vec<Rank>,
@@ -87,6 +88,7 @@ pub fn guild_of(body: &str) -> Result<Option<ApiGuild>, ()> {
         })
         .collect();
     Ok(Some(ApiGuild {
+        name: json["guild"]["name"].as_str().unwrap_or_default().into(),
         members,
         ranks: ranks.into_iter().map(|(_, rank)| rank).collect(),
     }))

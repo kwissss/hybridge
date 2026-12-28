@@ -460,7 +460,11 @@ fn a_linked_member_who_left_loses_the_roles_however_the_wait_for_a_listed_name_e
         (
             "Mojang knows no player with the name",
             "OldSteve",
-            vec![List(&["Bob"]), On(no_player("bob"))],
+            vec![
+                List(&["Bob"]),
+                On(no_player("bob")),
+                On(super::old_name_bridge::guild_of(&[BOB])),
+            ],
         ),
         (
             "the name is another player's",
