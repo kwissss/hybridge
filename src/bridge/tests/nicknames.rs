@@ -123,6 +123,7 @@ fn a_member_whom_discord_refused_to_rename_is_not_tried_again() {
     for exempt in [&[][..], &[EXEMPT][..]] {
         let (mut core, now) = core_with_bot_access(nickname_settings(exempt));
         read_members(&mut core, now);
+        core.handle(Event::RoleJobDone, now);
         assert_eq!(
             core.handle(
                 super::renamed(id(STEVE_MEMBER), false, NicknameResult::Refused),

@@ -9,7 +9,9 @@ use super::members_page::feed;
 use super::panel::{PANEL, member_press, panel_press, text};
 use super::role_answers::{added, fails};
 use super::role_queue::role_jobs;
-use super::roles::{JOIN, manage_roles, read_members, role, synced_settings};
+use super::roles::{
+    JOIN, list_again, manage_roles, read_members, role, second_read_sent, synced_settings,
+};
 use super::*;
 
 fn full_access(server: NonZeroU64) -> Event {
@@ -212,6 +214,31 @@ fn a_late_answer_counts_in_no_sync_run_of_the_new_server() {
     core.handle(confirmed(&new), now);
     let page = shown(&core.handle(on_new_server("area:roles", &[]), now));
     assert!(!page.contains("Syncing roles… 0 of 1 done."), "{page}");
+}
+
+// The second full sync waits in the core, because the read of the first one has not ended.
+#[test]
+fn a_role_job_that_waits_before_a_move_never_goes_to_the_new_server() {
+    for moved in [false, true] {
+        let (mut core, now) = on_old_server(synced_settings());
+        assert_eq!(role_jobs(read_members(&mut core, now)).len(), 1);
+        let now = second_read_sent(&mut core, now);
+        assert_eq!(role_jobs(list_again(&mut core, now)), []);
+        if moved {
+            moves(&mut core, now);
+        }
+        let later: Vec<Action> = (0..10)
+            .flat_map(|_| core.handle(Event::RoleJobDone, now))
+            .filter(|action| {
+                matches!(
+                    action,
+                    Action::ReadLinkedMembers { .. } | Action::SyncRoles(_)
+                )
+            })
+            .collect();
+        // Control: without the move, the read and the sync go.
+        assert_eq!(later.len(), if moved { 0 } else { 2 }, "{later:?}");
+    }
 }
 
 // The guild channel comes from a variable, and no server is saved, so the bridge knows no server

@@ -1,7 +1,10 @@
 use super::auto_links::{directory_knows, link};
 use super::role_answers::list_without_steve;
 use super::role_queue::{core_with_many_links, role_jobs};
-use super::roles::{MEMBERS, manage_roles, read_members, role, synced_settings};
+use super::roles::{
+    MEMBER, MEMBERS, OFFICER, PLAIN, VERIFIED, list_again, manage_roles, read_members, role,
+    second_read_sent, sync, synced_settings,
+};
 use super::*;
 
 fn core_with_two_links(change: impl FnOnce(Settings) -> Settings) -> (Core, Instant) {
@@ -89,6 +92,62 @@ fn at_most_one_read_waits_and_it_goes_ahead_of_the_waiting_syncs() {
         .collect();
     assert!(!rest.iter().any(is_read), "{rest:?}");
     assert_eq!(role_jobs(rest).len(), 300);
+}
+
+#[test]
+fn full_syncs_during_a_read_become_one() {
+    let (mut core, now) = core_with_two_links(|settings| settings);
+    let mut sent = read_members(&mut core, now);
+    // Control: the first member list starts a full sync.
+    assert_eq!(sent.iter().filter(|action| is_read(action)).count(), 1);
+    for hours in 0..4 {
+        sent.extend(list_without_steve(
+            &mut core,
+            now + Duration::from_secs(hours * 6 * 3600),
+        ));
+    }
+    let now = now + Duration::from_secs(40 * 3600);
+    sent.extend((0..50).flat_map(|_| core.handle(Event::RoleJobDone, now)));
+    let reads = sent.iter().filter(|action| is_read(action)).count();
+    assert_eq!(reads, 2, "reads of the server's members");
+}
+
+#[test]
+fn a_member_syncs_at_once_during_a_read_while_no_job_waits() {
+    let (mut core, now) = core_with_two_links(|settings| settings);
+    read_members(&mut core, now);
+    let demoted = core.handle(line("[VIP] Steve was demoted from Officer to Member"), now);
+    assert_eq!(
+        role_jobs(demoted),
+        [sync(
+            &[VERIFIED, MEMBER, PLAIN],
+            &[OFFICER],
+            "Steve is Member in the guild"
+        )]
+    );
+}
+
+#[test]
+fn a_member_who_waits_behind_a_held_read_gets_the_newest_roles() {
+    let (mut core, now) = core_with_two_links(|settings| settings);
+    read_members(&mut core, now);
+    let now = second_read_sent(&mut core, now);
+    assert_eq!(role_jobs(list_again(&mut core, now)), []);
+    let demoted = core.handle(line("[VIP] Steve was demoted from Officer to Member"), now);
+    assert_eq!(role_jobs(demoted), []);
+
+    let next = core.handle(Event::RoleJobDone, now);
+    assert_eq!(next[0], read_of(&[7, 8]));
+    let next = role_jobs(next);
+    assert_eq!(
+        next[0],
+        sync(
+            &[VERIFIED, MEMBER, PLAIN],
+            &[OFFICER],
+            "Steve is Officer in the guild; Steve is Member in the guild"
+        )
+    );
+    assert_eq!(next.len(), 2, "{next:?}");
 }
 
 #[test]

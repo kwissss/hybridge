@@ -453,6 +453,7 @@ fn a_linked_member_who_left_loses_the_roles_however_the_wait_for_a_listed_name_e
                     let listed = feed(&mut core, members_named(names), now);
                     // The link syncs with each list that counts.
                     assert!(!role_syncs(&listed).is_empty(), "{case}: {listed:?}");
+                    core.handle(Event::RoleJobDone, now);
                     listed
                 }
                 Reconnect => reconnect(&mut core, &mut now),

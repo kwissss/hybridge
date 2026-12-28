@@ -130,6 +130,7 @@ fn a_failed_nickname_gives_no_join_role_again() {
 fn a_join_role_that_failed_to_leave_goes_with_the_next_full_sync() {
     let (mut core, now) = core_with_bot_access(with_join_roles());
     let jobs = role_jobs(read_members(&mut core, now));
+    core.handle(Event::RoleJobDone, now);
     core.handle(confirmed(&jobs[0]), now);
     let left = core.handle(line(LEFT), now);
     assert_eq!(given(&left), [[0; 0]; 0]);

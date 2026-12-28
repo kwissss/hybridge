@@ -106,6 +106,7 @@ fn the_leaving_roles_of_an_unlink_go_after_a_restart() {
 fn a_leaving_role_that_failed_goes_again_at_the_next_full_sync_only() {
     let (mut core, now) = core_with_bot_access(synced_settings());
     let listed = role_jobs(read_members(&mut core, now));
+    core.handle(Event::RoleJobDone, now);
     core.handle(confirmed(&listed[0]), now);
     let job = steve_unlinks(&mut core, now);
     core.handle(failed(&job), now);
@@ -119,6 +120,7 @@ fn a_leaving_role_that_failed_goes_again_at_the_next_full_sync_only() {
 fn a_new_link_keeps_the_roles_that_it_gives() {
     let (mut core, now) = core_with_bot_access(with_join_roles());
     let listed = role_jobs(read_members(&mut core, now));
+    core.handle(Event::RoleJobDone, now);
     core.handle(confirmed(&listed[0]), now);
     let job = steve_unlinks(&mut core, now);
     let linked = core.handle(forcelink(3, &[ADMIN_ROLE], "7", "Steve"), now);

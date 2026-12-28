@@ -159,6 +159,7 @@ fn join_roles_on_their_way_for_the_old_player_leave_too() {
 #[test]
 fn a_join_role_whose_removal_fails_after_the_new_link_goes_again() {
     let (mut core, now) = core_with_given_join_roles();
+    core.handle(Event::RoleJobDone, now);
     core.handle(last_name(), now);
     let left = only(role_jobs(
         core.handle(line("[VIP] Steve left the guild!"), now),

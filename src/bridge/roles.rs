@@ -276,8 +276,10 @@ impl Core {
         self.role_sync.refused.clear();
     }
 
-    // The records of the roles and the refused renames belong to the bridge's old server.
+    // The role jobs that wait in the core, the records of the roles, and the refused renames belong
+    // to the bridge's old server.
     pub(super) fn forget_server_roles(&mut self) -> Vec<Action> {
+        self.role_queue.forget_waiting();
         self.role_sync = RoleSync::default();
         self.forget_role_records()
     }

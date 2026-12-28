@@ -128,6 +128,7 @@ fn left_with_events(result: RoleResult) -> (Core, Instant, Vec<Action>) {
 fn a_taken_join_role_goes_no_second_time_while_another_one_stays() {
     for result in [RoleResult::Refused, RoleResult::Failed] {
         let (mut core, now, _) = left_with_events(result);
+        core.handle(Event::RoleJobDone, now);
         let mut jobs = role_jobs(core.handle(steve_links_again(), now));
         jobs.extend(role_jobs(list_without_steve(&mut core, now)));
         jobs.extend(role_jobs(core.handle(unlink_slash(7, "", &[]), now)));
