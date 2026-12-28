@@ -4,11 +4,8 @@ use super::{
     Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER,
     Run,
 };
-use crate::bridge::Card;
 use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::bold::bold;
-use crate::bridge::cards::GREEN;
-use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::Lookup;
 use crate::bridge::lookup_answers::MemberProfile;
 use crate::bridge::{Action, Core};
@@ -26,7 +23,7 @@ pub const SKILLS: Definition = Definition {
         OPTIONAL_PLAYER,
         choice("skill", "One skill, such as farming", &SKILL_NAMES),
     ],
-    run: Run::Answer(skills),
+    run: Run::Chat(skills),
     limit: None,
     approval: None,
     link_hint: false,
@@ -50,7 +47,7 @@ pub const CATACOMBS: Definition = Definition {
         OPTIONAL_PLAYER,
         choice("class", "One class, such as mage", &CLASSES),
     ],
-    run: Run::Answer(catacombs),
+    run: Run::Chat(catacombs),
     limit: None,
     approval: None,
     link_hint: false,
@@ -74,7 +71,7 @@ pub const SLAYER: Definition = Definition {
         OPTIONAL_PLAYER,
         choice("slayer", "One slayer, such as zombie", &SLAYER_NAMES),
     ],
-    run: Run::Answer(slayer),
+    run: Run::Chat(slayer),
     limit: None,
     approval: None,
     link_hint: false,
@@ -226,46 +223,29 @@ const SLAYERS: [Slayer; 6] = [
     },
 ];
 
-// The second argument names one entry, and an unknown name gets an answer that lists the names.
+// The second argument names one entry. The prefix leaves out a word that names none.
 fn pick<'a, T>(
     invocation: &Invocation,
     entries: &'a [T],
     name: fn(&T) -> &'static str,
-) -> Result<Option<&'a T>, String> {
-    let Some(wanted) = invocation.arguments.get(1).filter(|text| !text.is_empty()) else {
-        return Ok(None);
-    };
-    let entry = (entries.iter()).find(|entry| name(entry).eq_ignore_ascii_case(wanted));
-    if entry.is_some() {
-        return Ok(entry);
-    }
-    let names: Vec<String> = entries.iter().map(|e| name(e).to_string()).collect();
-    Err(format!(
-        "That is not a {}. Name one of {}.",
-        invocation.definition.arguments[1].name,
-        and_list(&names)
-    ))
+) -> Option<&'a T> {
+    let wanted = invocation.arguments.get(1)?;
+    (entries.iter()).find(|entry| name(entry).eq_ignore_ascii_case(wanted))
 }
 
 fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    match pick(&invocation, &SKILL_LIST, |s| s.name) {
-        Ok(skill) => core.start_lookup(Lookup::Skills(skill), invocation, now),
-        Err(text) => core.lookup_failure(&SKILLS, invocation.requester, text),
-    }
+    let skill = pick(&invocation, &SKILL_LIST, |s| s.name);
+    core.start_lookup(Lookup::Skills(skill), invocation, now)
 }
 
 fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    match pick(&invocation, &CLASSES, |c| *c) {
-        Ok(class) => core.start_lookup(Lookup::Catacombs(class.copied()), invocation, now),
-        Err(text) => core.lookup_failure(&CATACOMBS, invocation.requester, text),
-    }
+    let class = pick(&invocation, &CLASSES, |c| *c);
+    core.start_lookup(Lookup::Catacombs(class.copied()), invocation, now)
 }
 
 fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    match pick(&invocation, &SLAYERS, |s| s.name) {
-        Ok(slayer) => core.start_lookup(Lookup::Slayer(slayer), invocation, now),
-        Err(text) => core.lookup_failure(&SLAYER, invocation.requester, text),
-    }
+    let slayer = pick(&invocation, &SLAYERS, |s| s.name);
+    core.start_lookup(Lookup::Slayer(slayer), invocation, now)
 }
 
 pub(in crate::bridge) fn and_list(items: &[String]) -> String {
@@ -288,22 +268,12 @@ fn level_of(experience: u64, totals: &[u64]) -> usize {
     totals.iter().filter(|&&total| total <= experience).count()
 }
 
-fn level_list(levels: &[(&str, usize)]) -> (String, Vec<(String, String)>) {
+fn level_list(levels: &[(&str, usize)]) -> String {
     let listed: Vec<String> = levels
         .iter()
         .map(|(name, level)| format!("{name} {level}"))
         .collect();
-    let fields = levels
-        .iter()
-        .map(|(name, level)| (name.to_string(), level.to_string()))
-        .collect();
-    (listed.join(", "), fields)
-}
-
-pub(super) fn profile_card(profile: &MemberProfile, mut facts: Vec<(String, String)>) -> Card {
-    facts.push(("Profile".into(), profile.profile.clone()));
-    let title = format!("**{}**", OutsideText::from(&profile.player));
-    Card::in_depth(GREEN, Some(profile.uuid), vec![title], Vec::new()).with_facts(facts)
+    listed.join(", ")
 }
 
 fn level_answer(name: &str, profile: &MemberProfile, experience: u64, totals: &[u64]) -> Answer {
@@ -324,24 +294,18 @@ pub(super) fn pridge_level(
     label: String,
     rest: u64,
 ) -> Answer {
-    let line = format!(
+    Ok(format!(
         "{name} level for {} ({}): {} | Total XP: {} | {label}: {}",
         bold(&profile.player),
         profile.profile,
         bold(thousands(level)),
         thousands(experience),
         thousands(rest)
-    );
-    let fields = vec![
-        (format!("{name} Level"), level.to_string()),
-        ("Total XP".into(), thousands(experience)),
-        (label, thousands(rest)),
-    ];
-    Ok((line, profile_card(profile, fields)))
+    ))
 }
 
-// The game line and the card of a lookup, or the text of a failure.
-pub type Answer = Result<(String, Card), String>;
+// The line of a lookup, or the text of a failure.
+pub type Answer = Result<String, String>;
 
 pub(super) fn experience(value: &serde_json::Value) -> u64 {
     value.as_f64().unwrap_or(0.0) as u64
@@ -429,15 +393,13 @@ pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
     }
     let levels = skill_levels(member, all);
     let average = average_level(&levels);
-    let (listed, mut fields) = level_list(&levels);
-    let line = format!(
-        "{} ({}) skill average {}, {listed}",
+    Ok(format!(
+        "{} ({}) skill average {}, {}",
         bold(&profile.player),
         profile.profile,
         bold(format!("{average:.1}")),
-    );
-    fields.insert(0, ("Skill Average".into(), format!("{average:.1}")));
-    Ok((line, profile_card(profile, fields)))
+        level_list(&levels),
+    ))
 }
 
 pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
@@ -453,42 +415,37 @@ pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer 
         .map(|class| (*class, level_of(class_xp(class), &DUNGEON_XP)))
         .collect();
     let average = average_level(&levels);
-    let (listed, class_fields) = level_list(&levels);
     let mut found = String::new();
-    let mut fields = vec![("Catacombs Level".into(), catacombs.to_string())];
     if dungeons["secrets"].is_number() {
         let secrets = experience(&dungeons["secrets"]);
         let noun = if secrets == 1 { "secret" } else { "secrets" };
         found = format!("{} {noun}, ", thousands(secrets));
-        fields.push(("Secrets".into(), thousands(secrets)));
     }
-    fields.push(("Class Average".into(), format!("{average:.1}")));
-    fields.extend(class_fields);
-    let line = format!(
-        "{} ({}) Catacombs {}, {found}class average {average:.1}, {listed}",
+    Ok(format!(
+        "{} ({}) Catacombs {}, {found}class average {average:.1}, {}",
         bold(&profile.player),
         profile.profile,
         bold(catacombs),
-    );
-    Ok((line, profile_card(profile, fields)))
+        level_list(&levels),
+    ))
 }
 
 pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
     let Some(slayer) = slayer else {
-        let mut listed = Vec::new();
-        let mut fields = Vec::new();
-        for (slayer, (name, level)) in SLAYERS.iter().zip(slayer_levels(&profile.member)) {
-            let xp = slayer_xp(&profile.member, slayer);
-            listed.push(format!("{name} {} ({} XP)", bold(level), shortened(xp)));
-            fields.push((name.to_string(), format!("{level} ({} XP)", thousands(xp))));
-        }
-        let line = format!(
+        let listed: Vec<String> = SLAYERS
+            .iter()
+            .zip(slayer_levels(&profile.member))
+            .map(|(slayer, (name, level))| {
+                let xp = slayer_xp(&profile.member, slayer);
+                format!("{name} {} ({} XP)", bold(level), shortened(xp))
+            })
+            .collect();
+        return Ok(format!(
             "{} ({}) slayers, {}",
             bold(&profile.player),
             profile.profile,
             listed.join(", "),
-        );
-        return Ok((line, profile_card(profile, fields)));
+        ));
     };
     let xp = slayer_xp(&profile.member, slayer);
     let boss = &profile.member["slayer"]["slayer_bosses"][slayer.name.to_lowercase()];
@@ -496,21 +453,12 @@ pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer
         .map(|tier| thousands(experience(&boss[format!("boss_kills_tier_{tier}")])))
         .collect();
     // Pridge redraws a line in the exact shape of its slayer rule as a block.
-    let line = format!(
+    Ok(format!(
         "{} slayer data for {} ({}): Total XP: {} | Tier kills: ({})",
         slayer.name,
         bold(&profile.player),
         profile.profile,
         bold(thousands(xp)),
         kills.join(" | ")
-    );
-    let fields = std::iter::once((format!("{} Slayer XP", slayer.name), thousands(xp)))
-        .chain(
-            kills
-                .into_iter()
-                .enumerate()
-                .map(|(tier, count)| (format!("Tier {} kills", tier + 1), count)),
-        )
-        .collect();
-    Ok((line, profile_card(profile, fields)))
+    ))
 }

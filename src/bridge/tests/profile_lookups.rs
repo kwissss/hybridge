@@ -1,5 +1,4 @@
 use super::fun::steve_types;
-use super::lookup_overviews::card_facts;
 use super::skyblock_lookups::{
     HYPIXEL_EMPTY_PROFILE, HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK, apple_with, game_answer,
     game_answer_about, matches,
@@ -9,26 +8,12 @@ use super::*;
 // The pattern from formats_default.json of shrimple-guild/pridge at commit 480d447.
 const PRIDGE_TROPHY_FISH: &str = r"^Trophy fish for (.+) \((.+)\): Total: (\d+) \| Bronze: (\d+)\/18 \| Silver: (\d+)\/18 \| Gold: (\d+)\/18 \| Diamond: (\d+)\/18$";
 
-// The line in the game and the facts on the card of a lookup of PolarBlunk.
-fn assert_lookup(command: &str, profiles: &str, line: &str, facts: &[(&str, &str)]) {
-    assert_eq!(
-        game_answer(&format!("!{command} PolarBlunk"), profiles),
-        line
-    );
-    assert_eq!(card_facts(command, profiles), facts_section(facts));
-}
-
 #[test]
 fn bestiary_shows_the_last_claimed_milestone() {
     let line = "PolarBlunk (Apple) bestiary milestone 371, counting claimed rewards";
-    assert_lookup(
-        "bestiary",
-        HYPIXEL_MEMBER_PROFILES,
-        line,
-        &[
-            ("Bestiary Milestone", "371, counting claimed rewards"),
-            ("Profile", "Apple"),
-        ],
+    assert_eq!(
+        game_answer("!bestiary PolarBlunk", HYPIXEL_MEMBER_PROFILES),
+        line
     );
     assert!(!line.contains(": "));
     assert_eq!(game_answer("!be PolarBlunk", HYPIXEL_MEMBER_PROFILES), line);
@@ -36,14 +21,9 @@ fn bestiary_shows_the_last_claimed_milestone() {
 
 #[test]
 fn bestiary_says_that_a_player_claimed_no_milestone() {
-    assert_lookup(
-        "bestiary",
-        HYPIXEL_EMPTY_PROFILE,
-        "PolarBlunk (Cucumber) has claimed no bestiary milestone.",
-        &[
-            ("Bestiary Milestone", "None claimed"),
-            ("Profile", "Cucumber"),
-        ],
+    assert_eq!(
+        game_answer("!bestiary PolarBlunk", HYPIXEL_EMPTY_PROFILE),
+        "PolarBlunk (Cucumber) has claimed no bestiary milestone."
     );
 }
 
@@ -51,36 +31,18 @@ fn bestiary_says_that_a_player_claimed_no_milestone() {
 fn kuudra_shows_the_runs_of_each_tier() {
     let line = "PolarBlunk (Apple) Kuudra runs, Basic 34, Hot 133, Burning 2, Fiery 50, Infernal \
                 420";
-    assert_lookup(
-        "kuudra",
-        HYPIXEL_MEMBER_PROFILES,
-        line,
-        &[
-            ("Basic", "34"),
-            ("Hot", "133"),
-            ("Burning", "2"),
-            ("Fiery", "50"),
-            ("Infernal", "420"),
-            ("Profile", "Apple"),
-        ],
+    assert_eq!(
+        game_answer("!kuudra PolarBlunk", HYPIXEL_MEMBER_PROFILES),
+        line
     );
     assert!(!line.contains(": "));
 }
 
 #[test]
 fn kuudra_shows_zeros_for_a_player_who_never_fought_it() {
-    assert_lookup(
-        "kuudra",
-        HYPIXEL_EMPTY_PROFILE,
-        "PolarBlunk (Cucumber) Kuudra runs, Basic 0, Hot 0, Burning 0, Fiery 0, Infernal 0",
-        &[
-            ("Basic", "0"),
-            ("Hot", "0"),
-            ("Burning", "0"),
-            ("Fiery", "0"),
-            ("Infernal", "0"),
-            ("Profile", "Cucumber"),
-        ],
+    assert_eq!(
+        game_answer("!kuudra PolarBlunk", HYPIXEL_EMPTY_PROFILE),
+        "PolarBlunk (Cucumber) Kuudra runs, Basic 0, Hot 0, Burning 0, Fiery 0, Infernal 0"
     );
 }
 
@@ -88,18 +50,9 @@ fn kuudra_shows_zeros_for_a_player_who_never_fought_it() {
 fn trophy_fish_take_the_shape_of_the_pridge_rule() {
     let line = "Trophy fish for PolarBlunk (Apple): Total: 23515 | Bronze: 18/18 | Silver: 18/18 \
                 | Gold: 18/18 | Diamond: 17/18";
-    assert_lookup(
-        "trophyfish",
-        HYPIXEL_MEMBER_PROFILES,
-        line,
-        &[
-            ("Total", "23,515"),
-            ("Bronze", "18 of 18"),
-            ("Silver", "18 of 18"),
-            ("Gold", "18 of 18"),
-            ("Diamond", "17 of 18"),
-            ("Profile", "Apple"),
-        ],
+    assert_eq!(
+        game_answer("!trophyfish PolarBlunk", HYPIXEL_MEMBER_PROFILES),
+        line
     );
     assert_eq!(game_answer("!tf PolarBlunk", HYPIXEL_MEMBER_PROFILES), line);
     let none = "Trophy fish for PolarBlunk (Cucumber): Total: 0 | Bronze: 0/18 | Silver: 0/18 \
@@ -117,22 +70,9 @@ fn trophy_fish_take_the_shape_of_the_pridge_rule() {
 fn essence_shows_each_type_from_most_to_least() {
     let line = "PolarBlunk (Apple) essence, Undead 106,525, Crimson 75,214, Wither 31,749, Safari \
                 20,391, Ice 9,891, Diamond 8,396, Gold 6,036, Spider 110, Dragon 10";
-    assert_lookup(
-        "essence",
-        HYPIXEL_MEMBER_PROFILES,
-        line,
-        &[
-            ("Undead", "106,525"),
-            ("Crimson", "75,214"),
-            ("Wither", "31,749"),
-            ("Safari", "20,391"),
-            ("Ice", "9,891"),
-            ("Diamond", "8,396"),
-            ("Gold", "6,036"),
-            ("Spider", "110"),
-            ("Dragon", "10"),
-            ("Profile", "Apple"),
-        ],
+    assert_eq!(
+        game_answer("!essence PolarBlunk", HYPIXEL_MEMBER_PROFILES),
+        line
     );
     assert!(!line.contains(": "));
 }
@@ -160,22 +100,16 @@ fn essence_takes_new_types_and_leaves_out_types_with_none() {
 
 // The labels come from Hypixel.
 #[test]
-fn the_name_of_an_essence_changes_neither_the_card_nor_the_shape_of_the_line() {
+fn the_name_of_an_essence_does_not_change_the_shape_of_the_line() {
     let profiles = apple_with(|member| {
         member["currencies"]["essence"] = serde_json::json!({
             "*DEEP*: SEA": {"current": 1200.0},
             "GOLD": {"current": 7},
         });
     });
-    assert_lookup(
-        "essence",
-        &profiles,
-        "PolarBlunk (Apple) essence, *deep* - sea 1,200, Gold 7",
-        &[
-            (r"\*deep\*: sea", "1,200"),
-            ("Gold", "7"),
-            ("Profile", "Apple"),
-        ],
+    assert_eq!(
+        game_answer("!essence PolarBlunk", &profiles),
+        "PolarBlunk (Apple) essence, *deep* - sea 1,200, Gold 7"
     );
 }
 
@@ -228,16 +162,9 @@ fn purse_of(purse: Option<f64>) -> serde_json::Value {
 #[test]
 fn purse_shows_the_purse_the_bank_and_the_personal_bank() {
     let line = "PolarBlunk (Apple) purse 3.9B coins, bank 1B, personal bank 1.1B";
-    assert_lookup(
-        "purse",
-        HYPIXEL_MEMBER_PROFILES,
-        line,
-        &[
-            ("Purse", "3,932,805,561"),
-            ("Bank", "1,000,112,406"),
-            ("Personal Bank", "1,052,908,284"),
-            ("Profile", "Apple"),
-        ],
+    assert_eq!(
+        game_answer("!purse PolarBlunk", HYPIXEL_MEMBER_PROFILES),
+        line
     );
     assert_eq!(
         game_answer("!bank PolarBlunk", HYPIXEL_MEMBER_PROFILES),
@@ -253,51 +180,35 @@ fn purse_tells_an_empty_bank_from_a_hidden_one() {
             "a solo profile",
             coins(purse, bank, None),
             "PolarBlunk (Apple) purse 12.4M coins, bank 850M",
-            vec![("Purse", "12,400,000"), ("Bank", "850,000,000")],
         ),
         (
             "a personal bank with less than a coin",
             coins(purse, bank, Some(0.625)),
             "PolarBlunk (Apple) purse 12.4M coins, bank 850M",
-            vec![("Purse", "12,400,000"), ("Bank", "850,000,000")],
         ),
         (
             "an empty bank",
             coins(Some(1.0), Some(0.0), Some(0.0)),
             "PolarBlunk (Apple) purse 1 coin, bank 0",
-            vec![("Purse", "1"), ("Bank", "0")],
         ),
         (
             "a hidden bank",
             coins(purse, None, None),
             "PolarBlunk (Apple) purse 12.4M coins, bank hidden",
-            vec![("Purse", "12,400,000"), ("Bank", "Hidden")],
         ),
         (
             "a hidden bank and a personal bank",
             coins(purse, None, Some(50_000_000.0)),
             "PolarBlunk (Apple) purse 12.4M coins, bank hidden, personal bank 50M",
-            vec![
-                ("Purse", "12,400,000"),
-                ("Bank", "Hidden"),
-                ("Personal Bank", "50,000,000"),
-            ],
         ),
         (
             "no purse",
             coins(None, bank, None),
             "PolarBlunk (Apple) purse unknown, bank 850M coins",
-            vec![("Purse", "Unknown"), ("Bank", "850,000,000")],
         ),
     ];
-    for (name, profiles, line, mut facts) in cases {
-        facts.push(("Profile", "Apple"));
+    for (name, profiles, line) in cases {
         assert_eq!(game_answer("!purse PolarBlunk", &profiles), line, "{name}");
-        assert_eq!(
-            card_facts("purse", &profiles),
-            facts_section(&facts),
-            "{name}"
-        );
         assert!(!line.contains(": "), "{name}");
     }
 }

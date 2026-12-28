@@ -35,6 +35,7 @@ mod bot_reach;
 mod chat_authors;
 mod chat_look_replies;
 mod chat_looks;
+mod chat_only_commands;
 mod coleweight;
 mod coleweight_gains;
 mod coleweight_gaps;

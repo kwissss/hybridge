@@ -48,6 +48,9 @@ pub enum Run {
     // The core answers from what it knows. A command for everyone also works in the game, and
     // from a bridge channel it shows there too.
     Answer(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
+    // The core answers, and the command works with the prefix only. It is about public SkyBlock
+    // data, so the players in the game and the members on Discord both see the answer.
+    Chat(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
     // The core answers, but on Discord the command never shows in the game, such as a link or
     // a ban.
     Private(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
@@ -190,7 +193,7 @@ pub struct Definition {
     // An admin command that the Permissions page can turn on for any role.
     pub grantable: bool,
     // The names that the prefix takes in place of the command's own name, which is then only chat.
-    // The name is also the first argument, so !f7 runs /floor F7. Help shows each group by its
+    // The name is also the first argument, so !f7 looks up F7. Help shows each group by its
     // first and last name.
     pub prefix_names: &'static [&'static [&'static str]],
     // The commands that run instead when the prefix finds one of these words after the name, as
@@ -370,9 +373,28 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(prices::COMMANDS)
 }
 
+// A form of the command that works, for an example in a hint. The slash form works in every channel,
+// and the prefix only in the bridge channels.
+pub fn example(definition: &Definition, prefix: &str) -> String {
+    if has_slash(definition) {
+        return format!("/{}", definition.name);
+    }
+    let name = (definition.prefix_names.iter().copied().flatten()).next();
+    format!(
+        "{prefix}{}",
+        name.map_or(definition.name.into(), |name| name.to_lowercase())
+    )
+}
+
+pub fn has_slash(definition: &Definition) -> bool {
+    !matches!(definition.run, Run::Chat(_))
+}
+
 // The slash commands, where only a debug setting turns on the raw ones.
 pub fn slash(raw: bool) -> impl Iterator<Item = &'static Definition> {
-    all().chain(raw::COMMANDS.iter().filter(move |_| raw))
+    all()
+        .filter(|definition| has_slash(definition))
+        .chain(raw::COMMANDS.iter().filter(move |_| raw))
 }
 
 // The command as the member wrote it, for an audit entry.
@@ -408,7 +430,10 @@ pub fn typed(name: &str) -> Option<(&'static Definition, Option<&'static str>)> 
 // The core answers these itself, so they also work with the prefix in the game.
 pub fn works_in_game(definition: &Definition) -> bool {
     definition.level == Level::Everyone
-        && matches!(definition.run, Run::Answer(_) | Run::Private(_))
+        && matches!(
+            definition.run,
+            Run::Answer(_) | Run::Chat(_) | Run::Private(_)
+        )
 }
 
 pub fn starts_officer_action(definition: &Definition) -> bool {

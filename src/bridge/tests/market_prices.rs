@@ -1,4 +1,4 @@
-use super::interaction_answers::slash_with;
+use super::lookups::{answers, prefix_from};
 use super::soopy::steve_types;
 use super::*;
 use crate::api::price_tables;
@@ -97,32 +97,6 @@ pub(super) fn game_answer(command: &str) -> String {
     game_answer_with(settings(), command, recorded).0
 }
 
-// The text on the card of a slash command outside the bridge channels.
-fn card_answer_with(
-    settings: Settings,
-    name: &str,
-    item: &str,
-    answer: impl Fn(&Fetch) -> Event,
-) -> String {
-    let (mut core, now) = prices_core(settings);
-    let event = slash_with(OTHER_CHANNEL, name, &[item]);
-    let (actions, _) = answered_by(&mut core, event, now, answer);
-    let cards: Vec<_> = (actions.iter())
-        .filter_map(|action| match action {
-            Action::EditResponse { card, .. } => Some(card_text(card)),
-            _ => None,
-        })
-        .collect();
-    let [card] = cards.as_slice() else {
-        panic!("/{name} {item}: {actions:?}");
-    };
-    card.clone()
-}
-
-fn card_answer(name: &str, item: &str) -> String {
-    card_answer_with(settings(), name, item, recorded)
-}
-
 fn matches(pattern: &str, answer: &str) -> bool {
     regex::Regex::new(pattern).unwrap().is_match(answer)
 }
@@ -185,66 +159,40 @@ fn ah_answers_in_the_shape_of_pridge() {
 }
 
 #[test]
-fn the_cards_show_the_full_prices() {
-    assert_eq!(
-        card_answer("bz", "booster cookie"),
-        "**Booster Cookie**\n\
-         **Insta-buy** · 13,336,989.2 coins\n**Insta-sell** · 13,000,005.5 coins"
-    );
-    assert_eq!(
-        card_answer("bz", "turbo rose 2"),
-        "**Turbo Rose 2**\n**Insta-buy** · 299,999.4 coins\n**Insta-sell** · none"
-    );
-    assert_eq!(
-        card_answer("ah", "hyperion"),
-        "**Hyperion**\n\
-         **Lowest BIN** · 499,000,000 coins\n\
-         -# The cheapest one. Stars, reforges, and enchantments don't count.\n\
-         -# Prices from [lowestbins](https://github.com/Tricked-dev/lowestbins)"
-    );
-}
-
-#[test]
 fn an_item_without_a_price_gets_the_command_that_has_it_or_the_reason() {
-    for (name, item, in_game, on_discord) in [
+    for (name, item, expected) in [
         (
             "bz",
             "hyperion",
             "Hyperion is not on the bazaar. Try !ah Hyperion.",
-            "Hyperion is not on the bazaar. Try /ah Hyperion.",
         ),
         // Hypixel's list of the items has no pets.
         (
             "bz",
             "golden dragon",
             "Legendary Golden Dragon Pet is not on the bazaar. Try !ah Legendary Golden Dragon Pet.",
-            "Legendary Golden Dragon Pet is not on the bazaar. Try /ah Legendary Golden Dragon Pet.",
         ),
         (
             "ah",
             "booster cookie",
             "Booster Cookie is not on the auction house. Try !bz Booster Cookie.",
-            "Booster Cookie is not on the auction house. Try /bz Booster Cookie.",
         ),
         (
             "ah",
             "sharpness vii",
             "Sharpness 7 is not on the auction house. Try !bz Sharpness 7.",
-            "Sharpness 7 is not on the auction house. Try /bz Sharpness 7.",
         ),
         (
             "ah",
             "necrons handle",
             "Nobody sells Necron's Handle as BIN right now.",
-            "Nobody sells Necron's Handle as BIN right now.",
         ),
-        ("bz", "xyzzy plugh", NO_SUCH_ITEM, NO_SUCH_ITEM),
-        ("ah", "xyzzy plugh", NO_SUCH_ITEM, NO_SUCH_ITEM),
+        ("bz", "xyzzy plugh", NO_SUCH_ITEM),
+        ("ah", "xyzzy plugh", NO_SUCH_ITEM),
     ] {
         let answer = game_answer(&format!("!{name} {item}"));
-        assert_eq!(answer, in_game, "{name} {item}");
+        assert_eq!(answer, expected, "{name} {item}");
         assert!(!answer.contains(": "), "{answer}");
-        assert_eq!(card_answer(name, item), on_discord, "{name} {item}");
     }
 }
 
@@ -261,20 +209,6 @@ fn a_command_without_an_item_says_how_to_use_it() {
         [gc("Name an item, for example !bz Booster Cookie.")]
     );
     assert_eq!(hint("!ah"), [gc("Name an item, for example !ah Hyperion.")]);
-}
-
-#[test]
-fn a_slash_command_in_the_guild_channel_answers_in_the_game_too() {
-    let (mut core, now) = prices_core(settings());
-    let event = slash_with(GUILD_CHANNEL, "ah", &["hyperion"]);
-    let (actions, _) = answered_by(&mut core, event, now, recorded);
-    assert_eq!(
-        sends_over_time(&mut core, actions, now),
-        [
-            gc("Alice: /ah hyperion"),
-            gc("Lowest BIN for Hyperion is 499M")
-        ]
-    );
 }
 
 #[test]
@@ -313,17 +247,16 @@ fn a_second_member_waits_for_the_same_request() {
     let (mut core, now) = prices_core(settings());
     let requests = asked(&core.handle(steve_types("!bz booster cookie"), now));
     assert_eq!(requests, [Fetch::ItemNames, Fetch::Bazaar]);
-    let more = core.handle(slash_with(OTHER_CHANNEL, "bz", &["spruce log"]), now);
+    let more = core.handle(prefix_from(7, "!bz spruce log"), now);
     assert_eq!(asked(&more), []);
     core.handle(recorded(&Fetch::ItemNames), now);
     let answered = core.handle(recorded(&Fetch::Bazaar), now);
-    let cards = (answered.iter()).filter(|action| matches!(action, Action::EditResponse { .. }));
-    assert_eq!(cards.count(), 1);
     assert_eq!(
-        sends_over_time(&mut core, answered, now),
-        [gc(
-            "Bazaar data for Booster Cookie: insta-buy: 13.3M, insta-sell: 13M"
-        )]
+        answers(&mut core, answered, now),
+        [
+            gc("Bazaar data for Booster Cookie: insta-buy: 13.3M, insta-sell: 13M"),
+            gc("Bazaar data for Spruce Log: insta-buy: 99.8, insta-sell: 26.8"),
+        ]
     );
 }
 
@@ -428,14 +361,6 @@ fn without_the_auction_prices_only_ah_fails() {
         let (answer, _) = game_answer_with(settings(), command, no_auctions);
         assert_eq!(answer, expected, "{command}");
     }
-    assert_eq!(
-        card_answer_with(settings(), "ah", "hyperion", no_auctions),
-        AUCTIONS_DOWN
-    );
-    assert_eq!(
-        card_answer_with(settings(), "bz", "golden dragon pet", no_auctions),
-        ONLY_NOT_ON_BAZAAR
-    );
 }
 
 // The bazaar only tells which command has the item.
@@ -466,18 +391,6 @@ fn while_auction_prices_are_off_ah_is_only_chat_and_asks_nobody() {
     let (actions, requests) = answered_by(&mut core, steve_types("!ah hyperion"), now, recorded);
     assert_eq!(requests, []);
     assert_eq!(sends_over_time(&mut core, actions, now), []);
-    assert_eq!(
-        core.handle(slash_with(OTHER_CHANNEL, "ah", &["hyperion"]), now),
-        [reply(
-            "t1",
-            answer(
-                "Lowest BIN",
-                "Auction prices are off. An admin can turn them on in /config.",
-                RED
-            ),
-            true
-        )]
-    );
     // The bazaar names no command that is off, and a miss there does not ask the service.
     for (command, expected) in [
         ("!bz hyperion", "Hyperion is not on the bazaar."),
@@ -508,12 +421,12 @@ fn help_lists_ah_only_while_auction_prices_are_on() {
         };
         let text = card_text(card);
         assert!(
-            text.contains("`/bz <item>` (`!bazaar`) · Show what an item costs on the bazaar\n"),
+            text.contains("`!bz <item>` (`!bazaar`) · Show what an item costs on the bazaar\n"),
             "{text}"
         );
-        let ah = "`/ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n";
+        let ah = "`!ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n";
         assert_eq!(text.contains(ah), listed, "{text}");
-        assert_eq!(text.contains("/ah"), listed, "{text}");
+        assert_eq!(text.contains("!ah"), listed, "{text}");
         let help = core.handle(steve_types("!help skyblock"), now);
         let sent = sends_over_time(&mut core, help, now);
         assert_eq!(format!("{sent:?}").contains("!ah"), listed, "{sent:?}");

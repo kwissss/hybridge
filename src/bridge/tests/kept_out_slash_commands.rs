@@ -2,11 +2,9 @@
 // game, as it keeps their messages out.
 use super::auto_links::link;
 use super::bans::ban;
+use super::coleweight::{GOOD, coleweight, coleweight_on};
 use super::interaction_answers::slash_with;
-use super::lookups::{
-    HYPIXEL_POLARBLUNK, MOJANG_POLARBLUNK, answered, deferred, edited, polarblunk_level, profiles,
-    uuid,
-};
+use super::lookups::deferred;
 use super::*;
 
 // The member who uses the slash commands is linked to Steve.
@@ -77,15 +75,15 @@ fn said(sent: Vec<Action>) -> Vec<Action> {
 #[test]
 fn a_banned_or_muted_members_lookup_answers_only_on_discord() {
     for (label, kept) in kept_out() {
-        let (mut core, now) = settled_core_with(kept);
-        let asked = core.handle(slash_with(GUILD_CHANNEL, "level", &["PolarBlunk"]), now);
+        let (mut core, now) = settled_core_with((coleweight_on(), kept));
+        let asked = core.handle(slash_with(GUILD_CHANNEL, "coleweight", &["Steve"]), now);
         assert!(asked.contains(&deferred("t1")), "{label}: {asked:?}");
         let mut actions = asked;
-        actions.extend(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), now));
-        let profile = answered(profiles(POLARBLUNK), 200, HYPIXEL_POLARBLUNK);
-        actions.extend(core.handle(profile, now));
+        actions.extend(core.handle(fetched(coleweight(STEVE), GOOD), now));
+        let weight = Some(("Coleweight".into(), "727.59".into()));
         assert!(
-            actions.contains(&edited("t1", polarblunk_level())),
+            (actions.iter()).any(|action| matches!(action, Action::EditResponse { card, .. }
+                if facts_of(card).first().cloned() == weight)),
             "{label}: {actions:?}"
         );
         assert_eq!(

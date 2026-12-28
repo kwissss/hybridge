@@ -101,7 +101,7 @@ impl Core {
             let perks = and_list(&perk_names(&minister.perks));
             line += &format!(" {} is the minister with {perks}.", minister.name.plain());
         }
-        self.post_skyblock_event(mayor_section(election, "the new mayor"), line)
+        self.post_skyblock_event(mayor_section(election), line)
     }
 
     fn festival_started(&mut self, festival: Festival, day: SkyBlockDay) -> Vec<Action> {
@@ -128,9 +128,13 @@ fn is_later(known: &mut Option<u64>, year: u64) -> bool {
     before.is_some_and(|before| before < year)
 }
 
-pub(super) fn mayor_section(election: &Election, title: &str) -> String {
+fn mayor_section(election: &Election) -> String {
     let mayor = &election.mayor;
-    let mut section = format!("### {} is {title}{}", mayor.name, perk_lines(&mayor.perks));
+    let mut section = format!(
+        "### {} is the new mayor{}",
+        mayor.name,
+        perk_lines(&mayor.perks)
+    );
     if let Some(minister) = &election.minister {
         section += &format!(
             "\n### {} is the minister{}",
@@ -141,7 +145,7 @@ pub(super) fn mayor_section(election: &Election, title: &str) -> String {
     section
 }
 
-pub(super) fn voting_section(election: &OpenElection) -> String {
+fn voting_section(election: &OpenElection) -> String {
     let mut section = "### Voting for the next mayor is open".to_string();
     for candidate in &election.candidates {
         section += &format!(

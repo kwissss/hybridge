@@ -1,6 +1,6 @@
 use super::auto_rank_runs::{logged_in, on, read};
 use super::auto_ranks::{guild, profile, ranked_list, rule};
-use super::lookups::{deferred, edited, failed as lookup_failed, level_slash};
+use super::lookups::{answers, prefix_from};
 use super::members_page::{BRIDGE_ACCOUNT, feed, fetches};
 use super::panel::member_press;
 use super::*;
@@ -49,18 +49,15 @@ fn a_lookup_of_a_level_that_waits_for_its_next_try_goes_out_at_once() {
         fetched_with_limit(Fetch::Profiles(BOB), 502, "", None),
         later,
     );
-    let asked = core.handle(level_slash("Bob", "t1"), later);
-    assert_eq!(asked, [deferred("t1"), Action::Fetch(Fetch::Profiles(BOB))]);
+    let asked = core.handle(prefix_from(7, "!level Bob"), later);
+    assert_eq!(fetches(&asked), [&Fetch::Profiles(BOB)]);
     let failed = core.handle(
         fetched_with_limit(Fetch::Profiles(BOB), 502, "", None),
         later,
     );
     assert!(
-        failed.contains(&edited(
-            "t1",
-            lookup_failed("The Hypixel API is not available. Try again later.")
-        )),
-        "{failed:?}"
+        answers(&mut core, failed, later)
+            .contains(&gc("The Hypixel API is not available. Try again later."))
     );
 }
 

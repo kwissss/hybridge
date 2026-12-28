@@ -38,7 +38,9 @@ impl Core {
             now,
         );
         match &definition.run {
-            Run::Answer(run) | Run::Private(run) | Run::Discord(run) => run(self, invocation, now),
+            Run::Answer(run) | Run::Chat(run) | Run::Private(run) | Run::Discord(run) => {
+                run(self, invocation, now)
+            }
             // Queries are slash commands only, because their output spans many lines.
             Run::Query(_) => {
                 let argument = invocation.arguments.into_iter().next();
@@ -201,7 +203,9 @@ impl Core {
         match command.definition.run {
             Run::Guild(_) => self.start_moderation(command, now),
             Run::Officer(start) => start(self, command, now),
-            Run::Answer(_) | Run::Private(_) | Run::Discord(_) | Run::Query(_) => vec![],
+            Run::Answer(_) | Run::Chat(_) | Run::Private(_) | Run::Discord(_) | Run::Query(_) => {
+                vec![]
+            }
         }
     }
 
@@ -284,7 +288,6 @@ impl Core {
                                     | commands::Kind::Choice(_)
                                     | commands::Kind::Rest
                                     | commands::Kind::RankFilter
-                                    | commands::Kind::Word(_)
                             ) && !text.is_empty()
                         })
                         .map(|(text, _)| text.clone()),

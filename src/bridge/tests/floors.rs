@@ -1,6 +1,5 @@
 use super::fun::steve_types;
-use super::interaction_answers::slash_with;
-use super::next_ranks::answer_card;
+use super::lookups::{answers, prefix_from};
 use super::skyblock_lookups::{
     HYPIXEL_EMPTY_PROFILE, HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK, game_answer,
     game_answer_about, matches,
@@ -29,15 +28,6 @@ const FLOORS: [(&str, [&str; 4]); 14] = [
     ("M7", ["362", "8m 13s", "8m 14s", "8m 13s"]),
 ];
 
-fn floor_card(floor: &str, profiles: &str) -> Card {
-    let (mut core, now) = ready_core();
-    let event = slash_with(OTHER_CHANNEL, "floor", &[floor, "PolarBlunk"]);
-    core.handle(event, now);
-    let name = Fetch::UuidOfName("polarblunk".into());
-    core.handle(fetched(name, MOJANG_POLARBLUNK), now);
-    answer_card(core.handle(fetched(Fetch::Profiles(POLARBLUNK), profiles), now))
-}
-
 #[test]
 fn each_floor_shows_its_completions_and_fastest_times() {
     for (floor, [completions, fastest, s, s_plus]) in FLOORS {
@@ -51,15 +41,6 @@ fn each_floor_shows_its_completions_and_fastest_times() {
             )
         );
         assert!(matches(PRIDGE_FLOOR, &answer), "{answer}");
-        let card = floor_card(floor, HYPIXEL_MEMBER_PROFILES);
-        let facts = facts_section(&[
-            (&format!("{floor} Completions"), completions),
-            ("Fastest Time", fastest),
-            ("Fastest Time (S)", s),
-            ("Fastest Time (S+)", s_plus),
-            ("Profile", "Apple"),
-        ]);
-        assert_eq!(card.sections, ["**PolarBlunk**".to_string(), facts]);
     }
 }
 
@@ -68,13 +49,6 @@ fn a_floor_without_a_completion_gets_a_sentence() {
     assert_eq!(
         game_answer("!m7 PolarBlunk", HYPIXEL_EMPTY_PROFILE),
         "PolarBlunk (Cucumber) has no M7 completions."
-    );
-    assert_eq!(
-        floor_card("M7", HYPIXEL_EMPTY_PROFILE).sections,
-        [
-            "**PolarBlunk**".to_string(),
-            facts_section(&[("M7 Completions", "0"), ("Profile", "Cucumber")])
-        ]
     );
 }
 
@@ -90,11 +64,11 @@ fn a_floor_without_a_player_is_about_the_player_who_asks() {
 
 #[test]
 fn a_floor_from_a_member_without_a_link_shows_how_to_name_a_player() {
-    let (mut core, now) = ready_core();
-    let card = answer_card(core.handle(slash_with(OTHER_CHANNEL, "floor", &["F7", ""]), now));
-    let text = "Name a player, for example /floor F1 PolarBlunk, or link your Minecraft account \
-                with /link.";
-    assert_eq!(card, Card::titled("Dungeon Floor", text, RED));
+    let (mut core, now) = settled_core();
+    let actions = core.handle(prefix_from(7, "!f7"), now);
+    let text = "Name a player, for example !f1 PolarBlunk, or link your Minecraft account with \
+                /link.";
+    assert_eq!(answers(&mut core, actions, now), [gc(text)]);
 }
 
 #[test]
@@ -128,17 +102,6 @@ fn all_floors_share_one_cooldown() {
     let later = now + Duration::from_secs(10);
     let third = core.handle(steve_types("!m7"), later);
     assert_eq!(sends_over_time(&mut core, third, later).len(), 1);
-}
-
-#[test]
-fn slash_floor_in_the_guild_channel_shows_the_floor_and_the_player_in_the_game() {
-    let (mut core, now) = ready_core();
-    let event = slash_with(GUILD_CHANNEL, "floor", &["F7", "PolarBlunk"]);
-    let actions = core.handle(event, now);
-    assert_eq!(
-        sends_over_time(&mut core, actions, now),
-        [gc("Alice: /floor F7 PolarBlunk")]
-    );
 }
 
 #[test]
