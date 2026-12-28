@@ -17,6 +17,13 @@ pub(super) struct GuildNotifications {
     next: u64,
 }
 
+impl GuildNotifications {
+    // Hypixel shows the guild only the logins and logouts of its members.
+    pub(super) fn show_as_member(&self, name: &str) -> bool {
+        self.finding.has(name, |line| line.kind.is_login_notice())
+    }
+}
+
 pub(super) struct Line {
     number: u64,
     // As the line names them, empty for news about the whole guild.
