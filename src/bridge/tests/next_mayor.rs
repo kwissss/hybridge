@@ -121,8 +121,7 @@ fn candidates(votes: &[(&str, serde_json::Value)]) -> String {
     json.to_string()
 }
 
-const LEADER: &str =
-    "Cole leads with 363,423 votes (67%), Diaz 86,443, Aatrox 71,445, Diana 12,673, Marina 8,881";
+const LEADER: &str = "Cole leads with 67%, Diaz 16%, Aatrox 13%, Diana 2%, Marina 2%";
 
 #[test]
 fn the_candidates_show_in_the_order_of_their_votes_with_the_end_of_the_vote() {
@@ -158,13 +157,13 @@ fn without_votes_the_candidates_show_in_the_order_of_hypixel() {
 
 #[test]
 fn a_candidate_that_does_not_fit_stays_out_and_its_votes_still_count() {
-    let long = "B".repeat(110);
+    let long = "B".repeat(118);
     let names = [("Cole", 50), (&long, 30), ("Paul", 20)];
     let election = candidates(&names.map(|(name, votes)| (name, votes.into())));
     let line = line_at(YEAR_534_ENDS - 309_600, &election);
     assert!(
         line.starts_with(&format!(
-            "Cole leads with 50 votes (50%), {long} 30, voting ends in 3d 14h."
+            "Cole leads with 50%, {long} 30%, voting ends in 3d 14h."
         )),
         "{line}"
     );
@@ -299,8 +298,8 @@ fn the_bridge_channel_shows_the_leader_in_bold_and_live_times() {
             ending,
             OPEN_ELECTION,
             format!("{LEADER}, voting ends in 3d 14h. Derpy is up for election in 10d 1h."),
-            "**Cole** leads with 363,423 votes (67%), Diaz 86,443, Aatrox 71,445, Diana 12,673, \
-             Marina 8,881, voting ends <t:1798758900:R>.",
+            "**Cole** leads with 67%, Diaz 16%, Aatrox 13%, Diana 2%, Marina 2%, voting ends \
+             <t:1798758900:R>.",
         ),
         (
             ending,

@@ -5,7 +5,7 @@ use super::mayor::next_mayor;
 use super::skyblock::and_list;
 use super::{Category, Definition, Level, Run};
 use crate::bridge::CommandAnswer;
-use crate::bridge::answer_style::{duration, thousands};
+use crate::bridge::answer_style::duration;
 use crate::bridge::bold::{bold, on_discord, without_bold};
 use crate::bridge::cards::unix;
 use crate::bridge::in_game::GameLine;
@@ -117,18 +117,14 @@ fn candidates(candidates: &[Politician], shown: usize) -> String {
     let Some(leader) = names.next() else {
         return String::new();
     };
-    let percent = (leader.votes * 100 + all / 2) / all;
+    let percent = |candidate: &Politician| (candidate.votes * 100 + all / 2) / all;
     let mut text = format!(
-        "{} leads with {} votes ({percent}%)",
+        "{} leads with {}%",
         bold(leader.name.plain()),
-        thousands(leader.votes)
+        percent(leader)
     );
     for candidate in names {
-        text += &format!(
-            ", {} {}",
-            candidate.name.plain(),
-            thousands(candidate.votes)
-        );
+        text += &format!(", {} {}%", candidate.name.plain(), percent(candidate));
     }
     text
 }
