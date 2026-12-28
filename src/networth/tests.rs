@@ -5,11 +5,13 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use flate2::Compression;
 use flate2::write::GzEncoder;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
+use tokio::task::JoinSet;
 
 use super::Networth;
 use super::engine::{LIMITS, Limits};
 use crate::bridge::{NetworthFailure, NetworthQuestion, NetworthTable};
+use crate::telemetry::NOT_THE_JSON;
 
 macro_rules! fixture {
     ($name:literal) => {
@@ -103,12 +105,11 @@ async fn a_total_is_the_one_of_the_library_on_node() {
     }
 }
 
-// A byte array of 3 million zeros, in a compound without a name.
-fn bomb() -> String {
-    let size: i32 = 3_000_000;
-    let mut nbt = vec![10, 0, 0, 7, 0, 1, b'a'];
-    nbt.extend(size.to_be_bytes());
-    nbt.extend(vec![0; size as usize]);
+// A list named `i` with the given compounds, in a compound without a name.
+fn list_of(count: i32, compound: &[u8]) -> String {
+    let mut nbt = vec![10, 0, 0, 9, 0, 1, b'i', 10];
+    nbt.extend(count.to_be_bytes());
+    nbt.extend(compound.repeat(count as usize));
     nbt.push(0);
     packed(&nbt)
 }
@@ -135,7 +136,6 @@ async fn an_item_that_cannot_be_decoded_fails_only_its_lookup() {
             packed(&[10, 0, 0, 7, 0, 1, b'a', 127, 255, 255, 255]),
         ),
         ("too deep", packed(&deep)),
-        ("too big", bomb()),
     ] {
         assert_eq!(
             coins(&networth, holding(&data)).await,
@@ -146,23 +146,86 @@ async fn an_item_that_cannot_be_decoded_fails_only_its_lookup() {
     assert_eq!(coins(&networth, profile()).await, expected("profile"));
 }
 
+// A compound without a name and without its end, which names the same byte again and again. It gives
+// the script almost nothing. Each byte takes 5 bytes.
+fn same_byte(count: usize) -> Vec<u8> {
+    [&[10, 0, 0][..], &[1, 0, 1, b'a', 1].repeat(count)].concat()
+}
+
 #[tokio::test]
-async fn a_script_that_runs_too_long_is_stopped() {
-    let time = Duration::from_millis(1);
-    let networth = loaded(Limits { time, ..LIMITS }).await;
-    assert_eq!(
-        coins(&networth, profile()).await,
-        Err(NetworthFailure::Other)
-    );
+async fn all_items_of_a_lookup_share_one_limit() {
+    let networth = loaded(Limits {
+        unpacked: 1 << 20,
+        ..PATIENT
+    })
+    .await;
+    let kilobytes = |count: usize| {
+        let nbt = [same_byte(count * 200), vec![0]].concat();
+        json!({ "type": 0, "data": packed(&nbt) })
+    };
+    let backpacks = |count: usize, items: Value| {
+        let backpacks: Map<String, Value> = (0..count)
+            .map(|at| (at.to_string(), items.clone()))
+            .collect();
+        let inventory = json!({ "backpack_contents": backpacks });
+        alone(json!({ "player_data": {}, "inventory": inventory }))
+    };
+    for (label, question, expected) in [
+        ("one", backpacks(1, kilobytes(100)), Ok(0.0)),
+        (
+            "many",
+            backpacks(18, kilobytes(100)),
+            Err(NetworthFailure::Other),
+        ),
+        (
+            "a big one",
+            backpacks(1, kilobytes(1_100)),
+            Err(NetworthFailure::Other),
+        ),
+    ] {
+        assert_eq!(coins(&networth, question).await, expected, "{label}");
+    }
+    assert_eq!(coins(&networth, profile()).await, expected("profile"));
+}
+
+#[tokio::test]
+async fn a_lookup_that_runs_too_long_is_stopped() {
+    let networth = loaded(Limits {
+        time: Duration::from_secs(1),
+        memory: 1 << 30,
+        unpacked: 1 << 30,
+    })
+    .await;
+    // Items with only an ID, which take the script far longer than their decoding.
+    let id = [&[8, 0, 2][..], b"id", &[0, 1, b'X', 0]].concat();
+    let item = [
+        &[10, 0, 3][..],
+        b"tag",
+        &[10, 0, 15],
+        b"ExtraAttributes",
+        &id,
+        &[0, 0],
+    ]
+    .concat();
+    // Without a limit on the time of the decoding, the missing end would make it unreadable.
+    let long = packed(&same_byte(10_000_000));
+    for (label, data) in [("script", list_of(200_000, &item)), ("decoding", long)] {
+        assert_eq!(
+            coins(&networth, holding(&data)).await,
+            Err(NetworthFailure::Other),
+            "{label}"
+        );
+        assert_eq!(
+            coins(&networth, profile()).await,
+            expected("profile"),
+            "{label}"
+        );
+    }
 }
 
 #[tokio::test]
 async fn a_script_that_needs_too_much_memory_is_stopped() {
-    let slots: i32 = 200_000;
-    let mut nbt = vec![10, 0, 0, 9, 0, 1, b'i', 10];
-    nbt.extend(slots.to_be_bytes());
-    nbt.extend(vec![0; slots as usize + 1]);
-    let empty_slots = holding(&packed(&nbt));
+    let empty_slots = holding(&list_of(200_000, &[0]));
 
     let networth = loaded(PATIENT).await;
     assert_eq!(coins(&networth, empty_slots.clone()).await, Ok(0.0));
@@ -193,11 +256,41 @@ async fn an_answer_that_is_no_table_keeps_the_old_one() {
     for (table, body) in [
         (NetworthTable::Prices, "<html>"),
         (NetworthTable::Prices, "{}"),
+        (NetworthTable::Prices, "[]"),
         (NetworthTable::Prices, r#"{ "error": "not found" }"#),
+        (NetworthTable::Items, "[]"),
+        (NetworthTable::Items, r#""text""#),
+        (NetworthTable::Items, "5"),
         (NetworthTable::Items, r#"{ "success": false }"#),
         (NetworthTable::Items, r#"{ "success": true, "items": [] }"#),
     ] {
-        assert!(networth.load(table, body.into()).await.is_err(), "{body}");
+        let loaded = networth.load(table, body.into()).await;
+        assert_eq!(loaded, Err(NOT_THE_JSON), "{body}");
     }
+    assert_eq!(coins(&networth, profile()).await, expected("profile"));
+}
+
+#[tokio::test]
+async fn a_lookup_that_finds_the_queue_full_fails_at_once() {
+    let networth = loaded(PATIENT).await;
+    let mut lookups = JoinSet::new();
+    for _ in 0..40 {
+        let networth = networth.clone();
+        lookups.spawn(async move { coins(&networth, profile()).await });
+    }
+    let totals = lookups.join_all().await;
+    let (right, full): (Vec<_>, Vec<_>) = totals.into_iter().partition(Result::is_ok);
+    assert!(
+        right.iter().all(|total| *total == expected("profile")),
+        "{right:?}"
+    );
+    assert!(right.len() >= 8, "{right:?}");
+    assert!(
+        !full.is_empty()
+            && full
+                .iter()
+                .all(|total| *total == Err(NetworthFailure::Other)),
+        "{full:?}"
+    );
     assert_eq!(coins(&networth, profile()).await, expected("profile"));
 }

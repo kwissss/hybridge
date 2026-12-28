@@ -11,6 +11,7 @@ use super::*;
 const NO_PRICES: &str = "The networth prices are not available. Try again later.";
 const HIDDEN: &str = "PolarBlunk turned off the Inventory API on Apple.";
 const LINE: &str = "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M";
+const NO_MUSEUM: &str = "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M, museum not available";
 const TOTAL: f64 = 12_412_345_678.9;
 const HOUR: u64 = 3600;
 const DAY: u64 = 86_400;
@@ -33,6 +34,10 @@ fn member() -> Value {
 
 fn donations() -> Value {
     json!({ "value": 1, "items": {}, "special": [] })
+}
+
+fn museums(members: Value) -> Value {
+    json!({ "success": true, "members": members })
 }
 
 struct World {
@@ -60,7 +65,7 @@ impl World {
             start,
             member: member(),
             bank: Some(1_000_000_000.0),
-            museum: (200, json!({ POLARBLUNK.as_str(): donations() })),
+            museum: (200, museums(json!({ POLARBLUNK.as_str(): donations() }))),
             prices: 200,
             items: 200,
             total: Ok(TOTAL),
@@ -92,11 +97,7 @@ impl World {
             Fetch::Profiles(_) => (200, self.profiles()),
             Fetch::Museum(profile) => {
                 assert_eq!(*profile, profile_id());
-                let (status, members) = &self.museum;
-                (
-                    *status,
-                    json!({ "success": true, "members": members }).to_string(),
-                )
+                (self.museum.0, self.museum.1.to_string())
             }
             Fetch::NetworthPrices => (self.prices, String::new()),
             Fetch::NetworthItems => (self.items, String::new()),
@@ -206,7 +207,7 @@ fn the_line_says_what_the_profile_hides() {
         ),
         // Hypixel gives the museums of the others in the co-op.
         (
-            |world| world.museum.1 = json!({ STEVE.as_str(): donations() }),
+            |world| world.museum.1 = museums(json!({ STEVE.as_str(): donations() })),
             "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M, museum hidden",
         ),
         (
@@ -214,7 +215,7 @@ fn the_line_says_what_the_profile_hides() {
             "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M, museum not available",
         ),
         (
-            |world| world.museum.1 = Value::Null,
+            |world| world.museum.1 = museums(Value::Null),
             "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M, museum not available",
         ),
     ];
@@ -235,6 +236,24 @@ fn the_line_says_what_the_profile_hides() {
             expected.contains("bank hidden"),
             "{expected}"
         );
+    }
+}
+
+#[test]
+fn a_museum_answer_that_is_json_but_no_object_is_a_failed_read() {
+    for body in [
+        json!([]),
+        json!("x"),
+        json!(5),
+        Value::Null,
+        museums(json!([])),
+    ] {
+        let mut world = World::new();
+        world.museum.1 = body.clone();
+        assert_eq!(world.asks(0).0, NO_MUSEUM, "{body}");
+        world.museum.1 = museums(json!({ POLARBLUNK.as_str(): donations() }));
+        assert_eq!(world.asks(50).0, NO_MUSEUM, "{body}");
+        assert_eq!(world.asks(60).0, LINE, "{body}");
     }
 }
 
@@ -318,7 +337,6 @@ fn the_items_count_for_a_day_and_the_old_ones_stay_after_a_failed_read() {
 
 #[test]
 fn a_museum_counts_for_an_hour_and_a_failed_read_for_a_minute() {
-    const NO_MUSEUM: &str = "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M, museum not available";
     let mut world = World::new();
     for (seconds, status, expected, read) in [
         (0, 500, NO_MUSEUM, true),
