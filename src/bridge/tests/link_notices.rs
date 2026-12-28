@@ -1,4 +1,4 @@
-use super::auto_links::{HYPIXEL_PLAYER, core_with_auto_link, found, link, press};
+use super::auto_links::{directory_knows, link, press};
 use super::link_notice_buttons::notice_button;
 use super::*;
 
@@ -9,9 +9,19 @@ const REPLY: MessageRef = MessageRef {
     message: NonZeroU64::new(1001).unwrap(),
 };
 
+// A version that linked members without asking made the link, and the member has not heard of it.
+pub(super) fn core_with_link_notice() -> (Core, Instant) {
+    connected_core_with(Kept {
+        links: vec![link(9, "PolarBlunk")],
+        link_notices: vec![link(9, "PolarBlunk")],
+        player_names: directory_knows(&["PolarBlunk", "Steve"]),
+        ..Kept::default()
+    })
+}
+
 #[test]
-fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
-    let (mut core, now) = core_with_auto_link();
+fn the_member_hears_about_the_link_once_when_they_next_speak() {
+    let (mut core, now) = core_with_link_notice();
     let notice = Action::LinkNotice {
         link: link(9, "PolarBlunk"),
         panel: Panel {
@@ -52,7 +62,7 @@ fn the_member_hears_about_the_auto_link_once_when_they_next_speak() {
 
 #[test]
 fn a_link_removed_before_the_member_speaks_gets_no_notice() {
-    let (mut core, now) = core_with_auto_link();
+    let (mut core, now) = core_with_link_notice();
     core.handle(slash("unlink", 9, "t1"), now);
     let actions = without_sends(core.handle(discord("Alice", "hi"), now));
     assert!(
@@ -68,8 +78,8 @@ fn a_link_removed_before_the_member_speaks_gets_no_notice() {
 }
 
 #[test]
-fn only_the_auto_linked_member_can_use_the_notice_button() {
-    let (mut core, now) = core_with_auto_link();
+fn only_the_linked_member_can_use_the_notice_button() {
+    let (mut core, now) = core_with_link_notice();
     assert_eq!(
         core.handle(press("unlink:9", 8), now),
         [reply(
@@ -90,21 +100,8 @@ fn only_the_auto_linked_member_can_use_the_notice_button() {
 }
 
 #[test]
-fn a_second_auto_link_replaces_the_unheard_notice() {
-    let (mut core, now) = core_with_auto_link();
-    core.handle(slash("unlink", 9, "t1"), now);
-    // Steve's profile names kwis. too, so the next check links the member to Steve.
-    core.handle(fetched(Fetch::Player(STEVE), HYPIXEL_PLAYER), now);
-    let linked = core.handle(found("kwis.", Some(9)), now);
-    assert!(
-        linked.contains(&Action::Save(Part::LinkNotices(vec![link(9, "Steve")]))),
-        "{linked:?}"
-    );
-}
-
-#[test]
-fn a_muted_member_still_hears_about_the_auto_link() {
-    let (mut core, now) = core_with_auto_link();
+fn a_muted_member_still_hears_about_the_link() {
+    let (mut core, now) = core_with_link_notice();
     core.handle(line("[MVP++] Boss has muted [MVP+] PolarBlunk for 1h"), now);
     let actions = core.handle(discord("Alice", "hi"), now);
     assert!(actions.contains(&rejected(MESSAGE_ID)), "{actions:?}");
@@ -118,7 +115,7 @@ fn a_muted_member_still_hears_about_the_auto_link() {
 
 #[test]
 fn a_notice_that_discord_refused_waits_for_the_next_message() {
-    let (mut core, now) = core_with_auto_link();
+    let (mut core, now) = core_with_link_notice();
     core.handle(discord("Alice", "hi"), now);
     assert_eq!(
         core.handle(
@@ -142,7 +139,7 @@ fn a_notice_that_discord_refused_waits_for_the_next_message() {
 
 #[test]
 fn a_refused_notice_about_a_replaced_link_is_not_kept() {
-    let (mut core, now) = core_with_auto_link();
+    let (mut core, now) = core_with_link_notice();
     core.handle(discord("Alice", "hi"), now);
     // An admin linked the member to Steve while Discord refused the notice.
     core.handle(forcelink_steve(), now);
@@ -177,8 +174,8 @@ pub(super) fn notice_dm_and_message(actions: &[Action]) -> Option<(bool, Option<
 // Discord refuses each DM to a member who takes none from the bot, so the next try goes to the
 // channel only.
 #[test]
-fn a_member_whose_dms_discord_refused_hears_about_the_auto_link_in_the_channel() {
-    let (mut core, now) = core_with_auto_link();
+fn a_member_whose_dms_discord_refused_hears_about_the_link_in_the_channel() {
+    let (mut core, now) = core_with_link_notice();
     let first = core.handle(discord("Alice", "hi"), now);
     assert_eq!(
         notice_dm_and_message(&first),
@@ -199,7 +196,7 @@ fn a_member_whose_dms_discord_refused_hears_about_the_auto_link_in_the_channel()
 
 #[test]
 fn a_refused_dm_whose_notice_reached_the_channel_sends_the_next_notice_to_the_channel() {
-    let (mut core, now) = core_with_auto_link();
+    let (mut core, now) = core_with_link_notice();
     core.handle(discord("Alice", "hi"), now);
     let refused = Event::DirectMessageFailed {
         link: link(9, "PolarBlunk"),
@@ -207,10 +204,13 @@ fn a_refused_dm_whose_notice_reached_the_channel_sends_the_next_notice_to_the_ch
         reply: PostOutcome::Message(REPLY),
     };
     assert_eq!(core.handle(refused, now), []);
-    core.handle(slash("unlink", 9, "t1"), now);
-    // Steve's profile names kwis. too, so the next check links the member to Steve.
-    core.handle(fetched(Fetch::Player(STEVE), HYPIXEL_PLAYER), now);
-    core.handle(found("kwis.", Some(9)), now);
+    // Only a notice that reached no one goes out again.
+    let failed = Event::DirectMessageFailed {
+        link: link(9, "PolarBlunk"),
+        refused: false,
+        reply: PostOutcome::Failed,
+    };
+    core.handle(failed, now);
     let again = core.handle(discord("Alice", "hi again"), now);
     assert_eq!(
         notice_dm_and_message(&again),
@@ -223,7 +223,7 @@ fn a_refused_dm_whose_notice_reached_the_channel_sends_the_next_notice_to_the_ch
 fn a_day_after_discord_refused_a_dm_the_next_notice_goes_out_as_a_dm_again() {
     const DAY: Duration = Duration::from_secs(86_400);
     const SECOND: Duration = Duration::from_secs(1);
-    let (mut core, now) = core_with_auto_link();
+    let (mut core, now) = core_with_link_notice();
     let dm_at = |core: &mut Core, at| {
         notice_dm_and_message(&core.handle(discord("Alice", "hi"), at)).map(|(dm, _)| dm)
     };

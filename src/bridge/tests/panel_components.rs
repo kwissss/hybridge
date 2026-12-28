@@ -155,7 +155,6 @@ fn configured() -> (Settings, Kept) {
         .with_join_roles(roles(500))
         .with_rank_roles(rank_roles)
         .with_sync_nicknames(true)
-        .with_auto_link(true)
         .with_waitlist_channel(Some(WAITLIST_CHANNEL))
         .with_auto_accept(true)
         .with_welcome(true)

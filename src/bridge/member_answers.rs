@@ -5,8 +5,7 @@ use super::shared_searches::SharedSearches;
 use super::{Action, Core, MemberSearch};
 
 impl Core {
-    // Each feature takes the answer by the username that it waits for. None is an answer that does
-    // not count, which still ends the wait.
+    // Link members takes None for an answer that does not count, which still ends its wait.
     pub(super) fn member_found(
         &mut self,
         username: &str,
@@ -14,9 +13,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let search = self.counted_answer(username, search);
-        let mut actions = self.link_members_found(username, search.as_ref(), now);
-        actions.extend(self.auto_link_found(username, search.as_ref(), now));
-        actions
+        self.link_members_found(username, search.as_ref(), now)
     }
 
     // The searches and their answers are about the members of a server that is no longer the
@@ -24,6 +21,5 @@ impl Core {
     pub(super) fn forget_member_searches(&mut self) {
         self.shared_searches = SharedSearches::default();
         self.member_searches = MemberSearches::default();
-        self.auto_links.forget_search();
     }
 }

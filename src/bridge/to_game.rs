@@ -117,7 +117,7 @@ impl Core {
         if self.mute_reply_due(message.user, now) {
             actions.push(origin.reply(refusal));
         }
-        // The ban or mute can belong to an auto-link that the member has not heard about.
+        // The ban or mute can belong to a link that the member has not heard about.
         actions.extend(self.link_notice(message.user, message.server, origin, now));
         actions
     }

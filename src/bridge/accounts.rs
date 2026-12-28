@@ -284,8 +284,7 @@ impl Core {
 
     pub(super) fn remove_link(&mut self, link: &Link) -> Vec<Action> {
         self.links.links.retain(|other| other != link);
-        let mut ended = vec![self.refuse_auto_link(link)];
-        ended.extend(self.unsync(link));
+        let ended = self.unsync(link);
         let mut actions = self.with_links_saved(ended);
         actions.push(self.link_removed(link));
         actions

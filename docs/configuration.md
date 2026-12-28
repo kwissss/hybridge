@@ -24,7 +24,6 @@ Where a row lists several values, the first one is the default.
 | `discord.rank_roles`            | `HYBRIDGE__DISCORD__RANK_ROLES`            | none, as `Officer=123,Member=456`                                                        |
 | `discord.sync_nicknames`        | `HYBRIDGE__DISCORD__SYNC_NICKNAMES`        | `false`                                                                                  |
 | `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, as `123,456`                                                                       |
-| `discord.auto_link`             | `HYBRIDGE__DISCORD__AUTO_LINK`             | `true`                                                                                   |
 | `relay.chat_look`               | `HYBRIDGE__RELAY__CHAT_LOOK`               | `card` or `player`                                                                       |
 | `relay.card_head`               | `HYBRIDGE__RELAY__CARD_HEAD`               | `small`, `large`, or `off`                                                               |
 | `relay.player_post`             | `HYBRIDGE__RELAY__PLAYER_POST`             | `text` or `card`                                                                         |

@@ -3,7 +3,7 @@ use super::*;
 use crate::bridge::tests::player_uuid;
 use crate::bridge::{
     Ban, DailyLimit, Departure, Invite, JoinDate, LimitUse, MessageRef, PendingApproval, RankRule,
-    Refusal, RolePermissions, Seen, WaitingRemovals,
+    RolePermissions, Seen, WaitingRemovals,
 };
 
 fn uuid(n: u64) -> PlayerUuid {
@@ -19,7 +19,6 @@ fn at(seconds: u64) -> SystemTime {
 fn renumber(folder: &Folder) {
     let connection = Connection::open(folder.database()).unwrap();
     for table in [
-        "link_refusals",
         "mutes",
         "last_seen",
         "bans",
@@ -43,13 +42,6 @@ fn renumber(folder: &Folder) {
 fn rows_load_in_their_saved_order_whatever_their_rowids() {
     let folder = Folder::new("order");
     let store = Store::open(&folder.database()).unwrap();
-    let refusals: Vec<Refusal> = [2, 1]
-        .map(|n| Refusal {
-            uuid: uuid(n),
-            member: member(n),
-            named: None,
-        })
-        .into();
     let mutes = vec![
         (uuid(2), Duration::from_secs(60)),
         (uuid(1), Duration::from_secs(60)),
@@ -133,7 +125,6 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
         })
         .into();
     for part in [
-        Part::LinkRefusals(refusals.clone()),
         Part::Mutes(mutes.clone()),
         Part::LastSeen(RowChanges {
             written: seen.clone(),
@@ -155,7 +146,6 @@ fn rows_load_in_their_saved_order_whatever_their_rowids() {
     drop(store);
     renumber(&folder);
     let kept = kept(&Store::open(&folder.database()).unwrap());
-    assert_eq!(kept.link_refusals, refusals);
     assert_eq!(kept.mutes, mutes);
     // The core keeps the last seen times and the join dates by UUID.
     assert_eq!(kept.last_seen, seen);

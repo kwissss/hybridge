@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 use rusqlite::params;
 
 use super::{ReadError, Store, discord_id, player_uuid, sql_id, unix};
-use crate::bridge::{Invite, Link, PlayerUuid, Rank, Refusal, WaitingRemovals};
+use crate::bridge::{Invite, Link, PlayerUuid, Rank, WaitingRemovals};
 
 impl Store {
     pub(super) fn links(&self) -> Result<Vec<Link>, ReadError> {
@@ -54,43 +54,6 @@ impl Store {
                 .prepare("INSERT OR REPLACE INTO link_notices (discord, uuid) VALUES (?1, ?2)")?;
             for link in notices {
                 insert.execute(params![sql_id(link.discord), link.uuid])?;
-            }
-            Ok(())
-        })
-    }
-
-    pub(super) fn link_refusals(&self) -> Result<Vec<Refusal>, ReadError> {
-        self.rows(
-            "link refusals",
-            "SELECT uuid, discord, named FROM link_refusals ORDER BY place",
-            [],
-            |row| {
-                let (uuid, named) = (player_uuid(row.get(0)?), row.get(2)?);
-                Ok(uuid
-                    .zip(discord_id(row.get(1)?))
-                    .map(|(uuid, member)| Refusal {
-                        uuid,
-                        member,
-                        named,
-                    }))
-            },
-        )
-    }
-
-    pub(super) fn save_link_refusals(&self, refusals: &[Refusal]) -> rusqlite::Result<()> {
-        self.write("link refusals", |transaction| {
-            transaction.execute("DELETE FROM link_refusals", [])?;
-            let mut insert = transaction.prepare(
-                "INSERT OR REPLACE INTO link_refusals (uuid, discord, named, place) \
-                 VALUES (?1, ?2, ?3, ?4)",
-            )?;
-            for (place, refusal) in (0_i64..).zip(refusals) {
-                insert.execute(params![
-                    refusal.uuid,
-                    sql_id(refusal.member),
-                    refusal.named,
-                    place
-                ])?;
             }
             Ok(())
         })

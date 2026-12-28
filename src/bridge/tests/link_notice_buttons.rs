@@ -1,5 +1,5 @@
-use super::auto_link_notices::{NOTICE, forcelink_steve};
-use super::auto_links::{core_with_auto_link, link, press};
+use super::auto_links::{link, press};
+use super::link_notices::{NOTICE, core_with_link_notice, forcelink_steve};
 use super::*;
 
 const NOTICE_REPLY: MessageRef = MessageRef {
@@ -31,9 +31,9 @@ fn press_notice(core: &mut Core, action: &str, user: u64, now: Instant) -> Vec<A
     core.handle(event, now)
 }
 
-// The member is linked to PolarBlunk by auto-link and got the notice.
+// The member is linked to PolarBlunk and got the notice.
 fn noticed() -> (Core, Instant) {
-    let (mut core, now) = core_with_auto_link();
+    let (mut core, now) = core_with_link_notice();
     core.handle(discord("Alice", "hi"), now);
     (core, now)
 }

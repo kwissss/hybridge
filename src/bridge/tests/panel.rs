@@ -350,7 +350,7 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
     let later = now + Duration::from_secs(60);
-    core.handle(panel_press("toggle:discord.auto_link", &[], "b1"), later);
+    core.handle(panel_press("toggle:relay.chat_time", &[], "b1"), later);
     let edits = |actions: Vec<Action>| -> Vec<Action> {
         actions
             .into_iter()
@@ -374,7 +374,7 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
     assert_eq!(token, "b1");
     assert_eq!(
         text(panel),
-        "### Settings panel closed\n1 setting changed:\n- <@7> changed the auto-link: off → on"
+        "### Settings panel closed\n1 setting changed:\n- <@7> changed the chat time: off → on"
     );
     assert_eq!(labels(panel), ["Open again"]);
     // The closed panel's controls lead nowhere, also after a restart.
@@ -389,7 +389,7 @@ fn an_idle_panel_closes_into_a_summary_of_its_changes() {
 fn an_idle_panel_closes_with_the_token_of_its_last_panel_answer() {
     let (mut core, now) = ready_core();
     open(&mut core, now);
-    core.handle(panel_press("toggle:discord.auto_link", &[], "b1"), now);
+    core.handle(panel_press("toggle:relay.chat_time", &[], "b1"), now);
     // A form opens as a modal and a refused value gets a private reply, so neither token can edit
     // the panel.
     core.handle(panel_press("form:commands.prefix", &[], "b2"), now);

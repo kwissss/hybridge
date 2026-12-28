@@ -158,15 +158,11 @@ impl Core {
     }
 
     pub(super) fn member_list_tick(&mut self, now: Instant) {
-        let wanted = self.settings.role_sync_on()
-            || self.auto_link_on()
-            || self.settings.leaderboards()
-            || !self.bridge_account.standing_known();
         if !self.connections.minecraft() || !self.bridge_account.may_read_member_list() {
             return;
         }
         let list = &mut self.member_list;
-        let refresh = wanted && list.next_refresh.is_none_or(|next| now >= next);
+        let refresh = list.next_refresh.is_none_or(|next| now >= next);
         if refresh {
             list.next_refresh = Some(now + REFRESH);
         }

@@ -279,7 +279,7 @@ impl Core {
     // gets it back through find_name.
     pub(super) fn forget_unused_names(&mut self) -> Vec<Action> {
         let shown: HashSet<PlayerUuid> = (self.links.all().iter())
-            .chain(&self.auto_links.notices)
+            .chain(&self.link_notices.waiting)
             .map(|link| link.uuid)
             .chain(self.bans.all().iter().map(|ban| ban.uuid))
             .chain(self.last_seen.uuids())

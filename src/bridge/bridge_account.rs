@@ -148,10 +148,6 @@ impl BridgeAccount {
         self.in_guild == Some(false)
     }
 
-    pub(super) fn standing_known(&self) -> bool {
-        self.in_guild.is_some()
-    }
-
     // Outside a guild the run would fail and use up the day, so it waits until Hypixel shows
     // that the account is in one.
     pub(super) fn may_run_ranks(&self) -> bool {
