@@ -17,7 +17,7 @@ pub const SEEN: Definition = Definition {
     name: "seen",
     aliases: &[],
     title: "Seen",
-    description: "Show when a player was last online",
+    description: "Show if a player is online or when they were",
     category: Some(Category::Guild),
     game_help: None,
     level: Level::Everyone,
