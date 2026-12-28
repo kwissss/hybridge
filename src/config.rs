@@ -61,6 +61,7 @@ impl Config {
         let mut rows = vec![
             row("discord.token", &self.discord.token),
             row("discord.server", &self.discord.server),
+            row("discord.admin_users", &self.discord.admin_users),
             row("hypixel.api_key", &self.hypixel.api_key),
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
@@ -87,6 +88,9 @@ pub struct Discord {
     pub token: Setting<Secret>,
     // The bridge's Discord server, which wins over the server that /config pinned.
     pub server: Setting<Option<NonZeroU64>>,
+    // The members who are admins without an admin role. It is no panel setting, so that no admin can
+    // add or remove one on Discord.
+    pub admin_users: Setting<Vec<NonZeroU64>>,
 }
 
 #[derive(Debug)]
@@ -377,6 +381,7 @@ pub fn resolve(
     };
     let token = r.required("discord", "token");
     let server = r.optional("discord", "server", None);
+    let admin_users = r.optional("discord", "admin_users", Vec::new());
     let settings: Vec<_> = KEYS.into_iter().map(|key| r.setting(key)).collect();
     if same_prefixes_unstored(&settings) {
         r.errors.push(ConfigError::SamePrefixes);
@@ -408,7 +413,11 @@ pub fn resolve(
     }
     match token {
         Some(token) if r.errors.is_empty() => Ok(Config {
-            discord: Discord { token, server },
+            discord: Discord {
+                token,
+                server,
+                admin_users,
+            },
             hypixel,
             metrics,
             backups,

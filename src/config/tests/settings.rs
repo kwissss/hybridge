@@ -531,3 +531,24 @@ fn the_values_of_the_removed_embed_look_do_not_stop_the_start() {
         );
     }
 }
+
+#[test]
+fn admin_users_are_none_by_default_and_come_from_their_variable() {
+    let shown = |env: &[(&str, &str)]| {
+        let rows = run(env, &[]).unwrap().rows();
+        rows.into_iter().find(|row| row.0 == "discord.admin_users")
+    };
+    let row = |value: &str, source: &str| {
+        Some(("discord.admin_users".into(), value.into(), source.into()))
+    };
+    assert_eq!(shown(&[TOKEN]), row("none", "default"));
+    let variable = "HYBRIDGE__DISCORD__ADMIN_USERS";
+    assert_eq!(shown(&[TOKEN, (variable, "7, 8")]), row("7, 8", variable));
+    assert_eq!(
+        run(&[TOKEN, (variable, "7,alice")], &[]).unwrap_err(),
+        [ConfigError::Invalid {
+            source: env_source(variable),
+            expected: "a list of Discord user IDs",
+        }]
+    );
+}

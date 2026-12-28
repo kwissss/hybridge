@@ -26,6 +26,8 @@ macro_rules! settings {
             server: Option<NonZeroU64>,
             // The version of the running build, which a test sets.
             version: &'static str,
+            // The Discord users who are admins without a role, which only a variable sets.
+            admin_users: Vec<NonZeroU64>,
             // The scheduled backups to keep, or 0 for none.
             backups: u32,
             // Whether admins have /raw, which only a variable turns on.
@@ -44,6 +46,7 @@ macro_rules! settings {
                     wall_start: UNIX_EPOCH,
                     server: None,
                     version: VERSION,
+                    admin_users: Vec::new(),
                     backups: 0,
                     raw_commands: false,
                     test_webhook: None,

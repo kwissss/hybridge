@@ -27,13 +27,16 @@ impl Core {
         let level = match asker.via {
             Via::Panel { manager: true } => Level::Admin,
             Via::Command | Via::Panel { manager: false } => {
-                self.level_for(&asker.roles, definition)
+                self.level_for(asker.id, &asker.roles, definition)
             }
         };
         if level < definition.level {
             let (title, text) = match refusal {
                 Some(text) => (definition.title, text.to_string()),
-                None => ("Not allowed", self.level_text(&asker.roles, definition)),
+                None => (
+                    "Not allowed",
+                    self.level_text(asker.id, &asker.roles, definition),
+                ),
             };
             let answer = self.answer_officer(reply, failure_card(title, &text));
             let command = commands::written(definition, arguments);

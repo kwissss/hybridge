@@ -160,7 +160,7 @@ impl Core {
         if self.is_other_server(server) && !self.another_server_can_take_over() {
             return private(command.interaction, OTHER_SERVER);
         }
-        let level = self.panel_level(command.manager, &command.roles);
+        let level = self.panel_level(command.manager, command.user, &command.roles);
         let area = command
             .arguments
             .first()
@@ -169,11 +169,11 @@ impl Core {
         self.open_panel(command.interaction, server, opener, area, true, now)
     }
 
-    fn panel_level(&self, manager: bool, roles: &[NonZeroU64]) -> Level {
+    fn panel_level(&self, manager: bool, user: NonZeroU64, roles: &[NonZeroU64]) -> Level {
         if manager {
             Level::Admin
         } else {
-            self.level_of(roles)
+            self.level_of(user, roles)
         }
     }
 
@@ -265,7 +265,7 @@ impl Core {
         if self.is_other_server(server) && !self.another_server_can_take_over() {
             return private(press.interaction, OTHER_SERVER);
         }
-        let level = self.panel_level(press.manager, &press.roles);
+        let level = self.panel_level(press.manager, press.user, &press.roles);
         if press.control == REOPEN {
             let opener = (level, press.roles.clone());
             return self.open_panel(

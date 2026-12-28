@@ -51,6 +51,16 @@ impl Show for NonZeroU64 {
     }
 }
 
+impl Show for Vec<NonZeroU64> {
+    fn show(&self) -> String {
+        if self.is_empty() {
+            return "none".into();
+        }
+        let ids: Vec<String> = self.iter().map(ToString::to_string).collect();
+        ids.join(", ")
+    }
+}
+
 impl Show for Url {
     fn show(&self) -> String {
         self.to_string()
@@ -119,5 +129,16 @@ impl Value for NonZeroU64 {
     const EXPECTED: &'static str = "a Discord ID";
     fn parse(text: &str) -> Option<Self> {
         text.parse().ok()
+    }
+}
+
+impl Value for Vec<NonZeroU64> {
+    const EXPECTED: &'static str = "a list of Discord user IDs";
+    fn parse(text: &str) -> Option<Self> {
+        text.split(',')
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(|id| id.parse().ok())
+            .collect()
     }
 }
