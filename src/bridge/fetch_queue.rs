@@ -90,8 +90,8 @@ pub enum Source {
     // most once a minute.
     Prices,
     // A list that a lookup reads on demand and keeps for a day. It needs no API key, and the lookup
-    // sends it at most once a minute.
-    Lists,
+    // sends it at most once a minute. With what the list holds, as an answer names it.
+    Lists(&'static str),
     // An outside service, whose reads fail while it throttles the bridge.
     Coleweight,
 }
@@ -111,7 +111,8 @@ impl Fetch {
             | Fetch::Guild(_) => Source::Hypixel,
             Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames | Fetch::Bazaar | Fetch::LowestBins => Source::Prices,
-            Fetch::BestiaryFamilies | Fetch::Collections => Source::Lists,
+            Fetch::BestiaryFamilies => Source::Lists("bestiary families"),
+            Fetch::Collections => Source::Lists("collections"),
             Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard | Fetch::ColeweightCosts => {
                 Source::Coleweight
             }
@@ -158,11 +159,7 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
         Source::Mojang => "Mojang",
         Source::Hypixel | Source::News | Source::Prices => "Hypixel",
         Source::Soopy => return "Soopy didn't answer. Try again later.".into(),
-        Source::Lists => {
-            let entries = match fetch {
-                Fetch::Collections => "collections",
-                _ => "bestiary families",
-            };
+        Source::Lists(entries) => {
             return format!("The list of {entries} is not available. Try again later.");
         }
         Source::Coleweight => {
@@ -248,7 +245,11 @@ impl FetchQueue {
             }
         }
         match fetch.source() {
-            Source::News | Source::Soopy | Source::Prices | Source::Lists | Source::Coleweight => {
+            Source::News
+            | Source::Soopy
+            | Source::Prices
+            | Source::Lists(_)
+            | Source::Coleweight => {
                 return vec![fetch];
             }
             Source::Hypixel => self.hypixel.held.push_back(fetch),

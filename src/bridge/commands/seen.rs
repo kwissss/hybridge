@@ -7,7 +7,6 @@ use crate::bridge::answer_style::duration;
 use crate::bridge::bold::bold;
 use crate::bridge::calendar::date_and_time;
 use crate::bridge::directory::Player;
-use crate::bridge::last_seen::Presence;
 use crate::bridge::lookup_answers::{AskedPlayer, NO_API_KEY};
 use crate::bridge::lookups::{Asking, Question};
 use crate::bridge::online_status::{LastLogout, Place, Session};
@@ -18,7 +17,7 @@ pub const SEEN: Definition = Definition {
     name: "seen",
     aliases: &[],
     title: "Seen",
-    description: "Show when a player was last online",
+    description: "Show if a player is online or when they were",
     category: Some(Category::Guild),
     game_help: None,
     level: Level::Everyone,
@@ -99,6 +98,7 @@ impl Core {
             Ok(Session::Online(place)) => {
                 self.online_status_found(uuid, Ok(OnlineStatus::Online(place)), now)
             }
+            // Everyone in the guild sees in the game that the member is online.
             Ok(Session::Offline) if self.sees_online(uuid) => {
                 self.online_status_found(uuid, Ok(OnlineStatus::Online(None)), now)
             }
@@ -130,11 +130,6 @@ impl Core {
             actions.extend(self.show_online_status(requester, uuid, &name, &status, now));
         }
         actions
-    }
-
-    // Everyone in the guild sees in the game that the member is online.
-    fn sees_online(&self, uuid: PlayerUuid) -> bool {
-        matches!(self.presence(uuid), Presence::Online)
     }
 
     fn show_online_status(

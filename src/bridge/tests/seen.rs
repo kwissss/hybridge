@@ -1,7 +1,9 @@
+use super::account_leaves;
 use super::accounts::link_slash;
+use super::auto_links::MOJANG_STEVE;
 use super::live_answers::told;
 use super::lookups::{answered, answers, prefix_from};
-use super::members_page::fetches;
+use super::members_page::{fetches, list_of, listed};
 use super::*;
 
 const STATUS: Fetch = Fetch::OnlineStatus(STEVE);
@@ -193,6 +195,97 @@ fn a_guild_member_who_hides_their_status_and_is_offline_is_hidden() {
     );
     let hidden = "Steve hides their online status on Hypixel.";
     assert_eq!(answers(&mut core, actions, now), [gc(hidden)]);
+}
+
+// The answer in the bridge channel while Hypixel says offline. Without a connection, the line for
+// the game waits for 15 seconds, and then only the channel gets the answer.
+fn post_about_steve(core: &mut Core, player: &str, now: Instant) -> String {
+    let asks = discord("Alice", "!seen Steve");
+    let mut actions = run(core, asks, OFFLINE, player, now);
+    actions = shown_over_time(core, actions, now);
+    actions.extend(core.handle(Event::Tick, now + Duration::from_secs(20)));
+    told(actions).1
+}
+
+// The bridge connects again and sees Steve online, before the first member list or in it.
+fn sees_steve(core: &mut Core, events: Vec<Event>, now: Instant) {
+    core.handle(DISCONNECT, now);
+    core.handle(RECONNECT, now);
+    core.handle(Event::Tick, now + Duration::from_secs(1));
+    core.handle(line(REPEAT), now + Duration::from_secs(1));
+    core.handle(Event::Tick, now + Duration::from_secs(2));
+    for event in events {
+        core.handle(event, now + Duration::from_secs(2));
+    }
+}
+
+fn steve_online() -> [(&'static str, Vec<Event>); 3] {
+    let list = list_of(vec![
+        line("                             -- Guild Master --"),
+        listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+        line("                             -- Member --"),
+        listed("[VIP] Steve ●  ", &[true]),
+    ]);
+    [
+        ("login", vec![line("Guild > Steve joined.")]),
+        ("chat", vec![line("Guild > [VIP] Steve [Member]: hi")]),
+        ("member list", list),
+    ]
+}
+
+const DISCONNECT: Event = Event::Disconnected(Side::Minecraft);
+const RECONNECT: Event = Event::Connected(Side::Minecraft);
+
+// The bridge can miss the logout, so what it saw before says nothing about now.
+#[test]
+fn a_member_counts_as_online_only_while_the_bridge_sees_the_guild() {
+    type Events = fn() -> Vec<Event>;
+    let lost: [(&str, Events); 3] = [
+        ("disconnect", || vec![DISCONNECT]),
+        ("kick", || vec![line(account_leaves::KICKED)]),
+        ("reconnect", || vec![DISCONNECT, RECONNECT]),
+    ];
+    for (label, lost) in lost {
+        for (seen, events) in steve_online() {
+            let (mut core, now) = settled_core_with(directory());
+            sees_steve(&mut core, events, now);
+            let at = |seconds| now + Duration::from_secs(seconds);
+            assert_eq!(
+                post_about_steve(&mut core, HIDDEN, at(3)),
+                "**Steve** is **online**.",
+                "{label}, {seen}"
+            );
+            for event in lost() {
+                core.handle(event, at(200));
+            }
+            let later = at(4 * 3600);
+            assert_eq!(
+                post_about_steve(&mut core, LOGGED_OUT, later),
+                "**Steve** was last logged out <t:1699919353:R>, <t:1699919353:f>",
+                "{label}, {seen}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_name_from_before_a_reconnect_that_mojang_answers_after_it_shows_nobody_online() {
+    for (label, events) in steve_online() {
+        let (mut core, now) = settled_core();
+        sees_steve(&mut core, events, now);
+        let later = now + Duration::from_secs(5);
+        core.handle(DISCONNECT, later);
+        core.handle(RECONNECT, later);
+        core.handle(
+            fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
+            later,
+        );
+        assert_eq!(
+            post_about_steve(&mut core, HIDDEN, later),
+            "Steve hides their online status on Hypixel.",
+            "{label}"
+        );
+    }
 }
 
 // A login that the bridge sees is newer than the kept answer.

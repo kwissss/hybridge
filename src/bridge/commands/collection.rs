@@ -82,7 +82,8 @@ pub fn collection_answer(
         let player = OutsideText::from(&profile.player);
         format!("{player} collected {} of it", thousands(own))
     } else {
-        "A co-op member hides their collections, so the amount may be too low".into()
+        "Hypixel gives no collections for at least one co-op member, so the amount may be too low"
+            .into()
     };
     let post = format!("{}\n-# {detail}", on_discord(&line));
     Ok(CommandAnswer::in_game(line).posted_as(post))

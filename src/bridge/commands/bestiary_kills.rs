@@ -22,7 +22,6 @@ impl Score<'_> {
         bold(format!("{}/{}", self.kills, self.deaths))
     }
 
-    // With two decimals, or None without a death.
     fn kdr(&self) -> Option<String> {
         (self.deaths > 0).then(|| format!("{:.2}", self.kills as f64 / self.deaths as f64))
     }
@@ -34,7 +33,6 @@ impl Score<'_> {
     }
 }
 
-// The families with a kill or a death.
 fn scores<'a>(profile: &MemberProfile, families: &'a [Family]) -> Vec<Score<'a>> {
     let bestiary = &profile.member["bestiary"];
     let sum = |counts: &str, family: &Family| -> u64 {

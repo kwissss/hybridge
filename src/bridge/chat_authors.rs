@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use super::commands::link::LINK;
 use super::commands::{Definition, Invocation};
@@ -19,6 +19,7 @@ pub(super) struct Line {
     number: u64,
     chat: Chat,
     command: Option<Typed>,
+    at: SystemTime,
 }
 
 pub(super) enum Typed {
@@ -73,6 +74,7 @@ impl Core {
             number,
             chat,
             command,
+            at: self.wall_time(now),
         };
         self.chat_authors.finding.push(name, line);
         self.find_uuid(name, now)
@@ -95,7 +97,7 @@ impl Core {
         let waits = HeadWait::ChatLineThumbnail(line.number);
         self.held_card_found(waits, uuid, Vec::new());
         if let Some(uuid) = uuid {
-            self.seen_in_chat(uuid);
+            self.seen_in_chat(uuid, line.at);
         }
         let mut actions = Vec::new();
         // A muted account cannot answer, and Discord must not show a reply the game never saw.

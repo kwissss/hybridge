@@ -140,7 +140,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `!ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n\
              **Guild**\n\
              `/online [rank] [count]` · List the guild members who are online\n\
-             `!seen <player>` · Show when a player was last online\n\
+             `!seen <player>` · Show if a player is online or when they were\n\
              `/list` · List every guild member by rank\n\
              `/nextrank [player]` · Show what a guild member needs for the next rank\n\
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
