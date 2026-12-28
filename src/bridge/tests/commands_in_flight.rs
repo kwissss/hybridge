@@ -96,16 +96,16 @@ fn each_command_without_an_answer_hears_so_once_its_ten_seconds_end() {
 #[test]
 fn the_end_of_a_guild_read_names_the_event_that_sent_its_line() {
     let (mut core, now) = ready_core();
-    // The member list went out a second before the core was ready.
-    let sent = now - Duration::from_secs(1);
+    // The member list went out half a second before the core was ready.
+    let sent = now - Duration::from_millis(500);
     let ended: Vec<Instant> = ONLINE_LIST
         .iter()
         .flat_map(|text| core.handle_traced(line(text), now).1.ended)
         .collect();
     assert_eq!(ended, [sent]);
     let (mut core, now) = ready_core();
-    let (_, late) = core.handle_traced(Event::Tick, now + Duration::from_secs(9));
-    assert_eq!(late.ended, [now - Duration::from_secs(1)]);
+    let (_, late) = core.handle_traced(Event::Tick, now + Duration::from_millis(9500));
+    assert_eq!(late.ended, [now - Duration::from_millis(500)]);
 }
 
 #[test]

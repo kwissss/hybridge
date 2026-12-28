@@ -122,10 +122,11 @@ pub(super) fn connected_core() -> (Core, Instant) {
     connected_core_with(settings())
 }
 
-// The bridge account went to Limbo, sent its online line, and asked for the member list, a
-// second apart, so the next send goes out at once. Hypixel refused the online line as a repeat,
-// which tells nothing about the account, and has not answered the member list yet, so the
-// standing is not known. The wall clock starts a second early, so the core is ready
+// The bridge account went to Limbo, sent its online line, and asked for the member list, and the
+// next send goes out at once. No tick comes in the first 2 seconds, so the online line goes ahead
+// of the member list, which would take the refusal for its own answer. Hypixel refused the online
+// line as a repeat, which tells nothing about the account, and has not answered the member list
+// yet, so the standing is not known. The wall clock starts a second early, so the core is ready
 // 2 seconds after the wall clock of the settings.
 pub(super) fn connected_core_with(start: impl Start) -> (Core, Instant) {
     let (settings, kept, random) = start.start();
@@ -133,9 +134,9 @@ pub(super) fn connected_core_with(start: impl Start) -> (Core, Instant) {
     let mut core = core_from((settings.with_wall_start(wall_start), kept, random));
     let start = Instant::now();
     core.handle(Event::Connected(Side::Minecraft), start);
-    core.handle(Event::Tick, start + Duration::from_secs(1));
-    core.handle(line(REPEAT), start + Duration::from_secs(1));
     core.handle(Event::Tick, start + Duration::from_secs(2));
+    core.handle(line(REPEAT), start + Duration::from_secs(2));
+    core.handle(Event::Tick, start + Duration::from_millis(2500));
     (core, start + Duration::from_secs(3))
 }
 

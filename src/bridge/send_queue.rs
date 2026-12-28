@@ -21,6 +21,11 @@ pub const SEND_INTERVAL: Duration = Duration::from_millis(500);
 // answer at all.
 const ANSWER_WAIT: Duration = Duration::from_secs(3);
 
+// Hypixel drops lines of guild chat for a moment after a login, also while the account is still in
+// the lobby. Measured live over 13 logins: 12 lost no line that went out later than 1.3 s after
+// the login, and one lost lines up to 3.45 s after it. Guild commands got their answers.
+const LOGIN_HOLD: Duration = Duration::from_secs(2);
+
 // Hypixel's answer to this line shows at once whether the bridge account can speak.
 const ONLINE_LINE: &str = "gc Bridge is online.";
 
@@ -53,6 +58,8 @@ pub(super) struct SendQueue {
     // again is among the other lines.
     reaction_lines: VecDeque<Line>,
     last_send: Option<Instant>,
+    // No chat line goes out before it.
+    chat_from: Option<Instant>,
     in_flight: Option<InFlight>,
     late_answers: LateAnswers,
     lost_replies: LostReplies,
@@ -273,6 +280,18 @@ impl SendQueue {
         self.unsent(late, LostReason::TooOld, error, now)
     }
 
+    pub(super) fn logged_in(&mut self, now: Instant) {
+        self.chat_from = Some(now + LOGIN_HOLD);
+    }
+
+    fn take_next(&mut self, now: Instant) -> Option<Line> {
+        if self.chat_from.is_some_and(|from| now < from) {
+            let next = (self.lines.iter()).position(|line| !line.sort.is_chat())?;
+            return self.lines.remove(next);
+        }
+        (self.lines.pop_front()).or_else(|| self.reaction_lines.pop_front())
+    }
+
     pub(super) fn next(&mut self, now: Instant) -> Option<Sent> {
         if self
             .last_send
@@ -281,7 +300,7 @@ impl SendQueue {
         {
             return None;
         }
-        let mut line = (self.lines.pop_front()).or_else(|| self.reaction_lines.pop_front())?;
+        let mut line = self.take_next(now)?;
         line.went_out = true;
         self.last_send = Some(now);
         let answer_due = line.sort.is_chat().then_some(now + ANSWER_WAIT);

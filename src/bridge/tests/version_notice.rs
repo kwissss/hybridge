@@ -48,11 +48,11 @@ const UPDATE_LINE: &str = "gc Bridge is online. Updated to version 0.1.4";
 fn an_update_shows_once_in_each_place_when_hypixel_connects_first() {
     let mut core = core_after(Some("0.1.3"), "0.1.4");
     let start = Instant::now();
-    let hypixel = vec![(0, Event::Connected(Side::Minecraft)), (1, Event::Tick)];
+    let hypixel = vec![(0, Event::Connected(Side::Minecraft)), (2, Event::Tick)];
     let actions = over_time(&mut core, start, hypixel);
     assert_eq!(version_saves(&actions), [&saved("0.1.4")]);
     assert_eq!(shown(actions), [UPDATE_LINE]);
-    let discord = vec![(2, Event::Connected(Side::Discord))];
+    let discord = vec![(3, Event::Connected(Side::Discord))];
     let actions = over_time(&mut core, start, discord);
     assert_eq!(version_saves(&actions), Vec::<&Action>::new());
     assert_eq!(shown(actions), [UPDATE_NOTICE]);
@@ -69,7 +69,7 @@ fn an_update_shows_once_in_each_place_when_discord_connects_first() {
     let actions = over_time(&mut core, start, both);
     assert_eq!(version_saves(&actions), [&saved("0.1.4")]);
     assert_eq!(shown(actions), [UPDATE_NOTICE]);
-    let actions = over_time(&mut core, start, vec![(2, Event::Tick)]);
+    let actions = over_time(&mut core, start, vec![(3, Event::Tick)]);
     assert_eq!(version_saves(&actions), Vec::<&Action>::new());
     assert_eq!(shown(actions), [UPDATE_LINE]);
 }
@@ -81,9 +81,9 @@ fn a_reconnect_and_a_later_speak_check_after_an_update_show_the_plain_text() {
     let update = vec![
         (0, Event::Connected(Side::Minecraft)),
         (0, Event::Connected(Side::Discord)),
-        (1, Event::Tick),
-        (1, echo("Bridge is online. Updated to version 0.1.4")),
         (2, Event::Tick),
+        (2, echo("Bridge is online. Updated to version 0.1.4")),
+        (3, Event::Tick),
     ];
     let actions = over_time(&mut core, start, update);
     assert_eq!(version_saves(&actions), [&saved("0.1.4")]);
@@ -91,8 +91,8 @@ fn a_reconnect_and_a_later_speak_check_after_an_update_show_the_plain_text() {
     let reconnect = vec![
         (10, Event::Disconnected(Side::Minecraft)),
         (20, Event::Connected(Side::Minecraft)),
-        (21, Event::Tick),
-        (21, line(MUTED)),
+        (22, Event::Tick),
+        (22, line(MUTED)),
     ];
     let actions = over_time(&mut core, start, reconnect);
     assert_eq!(version_saves(&actions), Vec::<&Action>::new());
@@ -149,7 +149,7 @@ fn only_a_higher_version_than_the_stored_one_shows() {
         let events = vec![
             (0, Event::Connected(Side::Discord)),
             (0, Event::Connected(Side::Minecraft)),
-            (1, Event::Tick),
+            (2, Event::Tick),
         ];
         let actions = over_time(&mut core, Instant::now(), events);
         let save = save.map(saved);
@@ -169,7 +169,7 @@ fn a_new_core_compares_with_the_version_of_the_build() {
         ..Kept::default()
     };
     let mut core = core_from(kept);
-    let events = vec![(0, Event::Connected(Side::Minecraft)), (1, Event::Tick)];
+    let events = vec![(0, Event::Connected(Side::Minecraft)), (2, Event::Tick)];
     let actions = over_time(&mut core, Instant::now(), events);
     assert_eq!(version_saves(&actions), [&saved(VERSION)]);
     assert_eq!(
@@ -202,7 +202,7 @@ fn without_a_guild_channel_the_line_in_the_game_saves_the_version() {
     let events = vec![
         (0, Event::Connected(Side::Discord)),
         (0, Event::Connected(Side::Minecraft)),
-        (1, Event::Tick),
+        (2, Event::Tick),
     ];
     let actions = over_time(&mut core, Instant::now(), events);
     assert_eq!(version_saves(&actions), [&saved("0.1.4")]);
@@ -231,10 +231,10 @@ fn hypixels_answer_to_the_line_with_the_version_shows_whether_the_account_can_sp
         let at = |second| start + Duration::from_secs(second);
         core.handle(account_login("TIDEWATERRRRRRRR"), at(0));
         core.handle(Event::Connected(Side::Minecraft), at(0));
-        let actions = core.handle(Event::Tick, at(1));
+        let actions = core.handle(Event::Tick, at(2));
         assert_eq!(version_saves(&actions), [&saved("0.1.4")], "{name}");
         assert_eq!(shown(actions), [UPDATE_LINE], "{name}");
-        let actions = core.handle(answer, at(1));
+        let actions = core.handle(answer, at(2));
         let set = actions.iter().find_map(|action| match action {
             Action::SetAccountState(state) => Some(*state),
             _ => None,
@@ -243,8 +243,8 @@ fn hypixels_answer_to_the_line_with_the_version_shows_whether_the_account_can_sp
         // Nothing of the echo shows on Discord, and the next line goes without the wait for
         // an answer.
         assert_eq!(shown(actions), Vec::<String>::new(), "{name}");
-        core.handle(discord("Alice", "hi"), at(2));
-        assert_eq!(shown(core.handle(Event::Tick, at(3))), sent, "{name}");
+        core.handle(discord("Alice", "hi"), at(3));
+        assert_eq!(shown(core.handle(Event::Tick, at(4))), sent, "{name}");
     }
 }
 
@@ -286,9 +286,9 @@ fn a_members_line_that_waits_last_does_not_replace_the_speak_check() {
     let mut core = core_after(Some("0.1.4"), "0.1.4");
     let mut events = vec![
         (0, Event::Connected(Side::Minecraft)),
-        (1, Event::Tick),
-        (1, line(MUTED)),
         (2, Event::Tick),
+        (2, line(MUTED)),
+        (3, Event::Tick),
         (300, discord_with_id(1, "hi")),
         (300, discord("Bridge is online.", "hi")),
     ];
@@ -329,9 +329,9 @@ fn a_line_with_the_version_that_hypixel_refuses_for_speed_goes_again_with_it() {
     let mut core = core_after(Some("0.1.3"), "0.1.4");
     let events = vec![
         (0, Event::Connected(Side::Minecraft)),
-        (1, Event::Tick),
-        (1, line(TOO_FAST)),
         (2, Event::Tick),
+        (2, line(TOO_FAST)),
+        (3, Event::Tick),
     ];
     assert_eq!(
         shown(over_time(&mut core, Instant::now(), events)),
