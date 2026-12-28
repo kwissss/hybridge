@@ -64,27 +64,37 @@ pub fn collection_answer(
             .map(|other| experience(&other[item]))
             .sum::<u64>();
     let tier = level_of(amount, tiers);
-    let mut progress = bold(thousands(amount));
-    if let Some(next) = tiers.get(tier) {
-        progress.push_str(&format!("/{}", thousands(*next)));
-    }
-    let line = format!(
-        "{name} data for {} ({}): {}/{} ({progress})",
+    let amount = bold(thousands(amount));
+    let of_player = format!(
+        "{name} data for {} ({})",
         bold(&profile.player),
-        profile.profile,
-        bold(tier),
-        tiers.len()
+        profile.profile
     );
-    if others.is_empty() {
-        return Ok(CommandAnswer::in_game(line));
-    }
-    let detail = if others.iter().all(Value::is_object) {
-        let player = OutsideText::from(&profile.player);
-        format!("{player} collected {} of it", thousands(own))
-    } else {
-        "Hypixel gives no collections for at least one co-op member, so the amount may be too low"
-            .into()
+    let tiers_reached = format!("{}/{}", bold(tier), tiers.len());
+    let (line, post) = match tiers.get(tier) {
+        Some(next) => {
+            let line = format!(
+                "{of_player}: {tiers_reached} ({amount}/{})",
+                thousands(*next)
+            );
+            (line.clone(), line)
+        }
+        // The rule of Pridge needs the tier, which says nothing more at the last one.
+        None => (
+            format!("{of_player}: {tiers_reached} ({amount})"),
+            format!("{of_player}: {amount}"),
+        ),
     };
-    let post = format!("{}\n-# {detail}", on_discord(&line));
+    let mut post = on_discord(&post);
+    if !others.is_empty() {
+        let detail = if others.iter().all(Value::is_object) {
+            let player = OutsideText::from(&profile.player);
+            format!("{player} collected {} of it", thousands(own))
+        } else {
+            "Hypixel gives no collections for at least one co-op member, so the amount may be too low"
+                .into()
+        };
+        post.push_str(&format!("\n-# {detail}"));
+    }
     Ok(CommandAnswer::in_game(line).posted_as(post))
 }

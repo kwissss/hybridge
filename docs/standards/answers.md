@@ -31,6 +31,8 @@ A bridge channel shows the line of the game, with its result in bold. An answer 
 - Line breaks, such as one line for each entry. A line break can take the place of a comma or a period, so the mayor and the minister show on a line each, and a line that is not a sentence has no period.
 - One line of detail in small text (`-#`), at the end.
 
+It can also leave out a part that only the shape of a Pridge rule needs. For example, the text of `!collection` has no tier once the last one is reached.
+
 The line in the game always holds the main result, so nobody in the game misses it.
 
 When a filtered word, a rewrite for Hypixel, or the length limit changes the line, the bridge channel shows the changed line and not the text. When the text itself holds a filtered word, the bridge channel shows the line.

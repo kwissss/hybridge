@@ -59,7 +59,7 @@ fn a_collection_shows_its_tier_and_its_amount_in_the_shape_of_pridge() {
             "MITHRIL_ORE",
             6_075_164,
             "Mithril data for PolarBlunk (Apple): 9/9 (6,075,164)",
-            "Mithril data for **PolarBlunk** (Apple): **9**/9 (**6,075,164**)",
+            "Mithril data for **PolarBlunk** (Apple): **6,075,164**",
             PRIDGE_LAST_TIER,
         ),
         (
@@ -75,7 +75,7 @@ fn a_collection_shows_its_tier_and_its_amount_in_the_shape_of_pridge() {
             "LOTUS",
             250_000,
             "Lotus data for PolarBlunk (Apple): 11/11 (250,000)",
-            "Lotus data for **PolarBlunk** (Apple): **11**/11 (**250,000**)",
+            "Lotus data for **PolarBlunk** (Apple): **250,000**",
             PRIDGE_LAST_TIER,
         ),
     ] {
@@ -169,7 +169,7 @@ fn co_op(others: &[(PlayerUuid, Value)]) -> String {
 
 #[test]
 fn a_co_op_shows_the_amount_of_all_its_members_and_the_players_own() {
-    let alex = json!({ "collection": { "LOTUS": 100_000, "MITHRIL_ORE": 70 } });
+    let alex = json!({ "collection": { "LOTUS": 100_000, "MITHRIL_ORE": 70, "SAND:1": 100_000 } });
     // A member who left the co-op.
     let left = json!({
         "collection": { "LOTUS": 19_447 },
@@ -187,6 +187,12 @@ fn a_co_op_shows_the_amount_of_all_its_members_and_the_players_own() {
             "mithril",
             "Mithril data for PolarBlunk (Apple): 1/9 (70/250)",
             "Mithril data for **PolarBlunk** (Apple): **1**/9 (**70**/250)\n\
+             -# PolarBlunk collected 0 of it",
+        ),
+        (
+            "red sand",
+            "Red Sand data for PolarBlunk (Apple): 8/8 (100,000)",
+            "Red Sand data for **PolarBlunk** (Apple): **100,000**\n\
              -# PolarBlunk collected 0 of it",
         ),
     ] {
