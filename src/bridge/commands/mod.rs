@@ -1,5 +1,6 @@
 pub(super) mod approvals;
 pub(super) mod bans;
+pub(super) mod bestiary_kills;
 pub(super) mod boop;
 pub(super) mod coleweight;
 mod coleweight_top;

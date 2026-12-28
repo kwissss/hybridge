@@ -7,6 +7,7 @@ const MOJANG: &str = "api.minecraftservices.com";
 const STATUS: &str = "status.hypixel.net";
 const SOOPY: &str = "soopy.dev";
 const COLEWEIGHT: &str = "ninjune.dev";
+const GITHUB: &str = "raw.githubusercontent.com";
 
 pub(super) struct OutsideRequest {
     pub method: Method,
@@ -92,6 +93,11 @@ pub(super) fn request(fetch: &Fetch, lowest_bins: &Url) -> OutsideRequest {
         Fetch::ItemNames => fixed(HYPIXEL, "/v2/resources/skyblock/items", Carries::Neither),
         Fetch::Bazaar => fixed(HYPIXEL, "/v2/skyblock/bazaar", Carries::Neither),
         Fetch::LowestBins => get(lowest_bins.clone(), lowest_bins.path(), Carries::UserAgent),
+        Fetch::BestiaryFamilies => fixed(
+            GITHUB,
+            "/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/bestiary.json",
+            Carries::UserAgent,
+        ),
         // The service takes a UUID as the username.
         Fetch::Coleweight(uuid) => get(
             address(COLEWEIGHT, &format!("/api/coleweight?username={uuid}")),
@@ -156,6 +162,7 @@ mod tests {
             Fetch::ColeweightLeaderboard => 16,
             Fetch::ColeweightCosts => 17,
             Fetch::OnlineStatus(_) => 18,
+            Fetch::BestiaryFamilies => 19,
         }
     }
 
@@ -298,6 +305,13 @@ mod tests {
                 "https://api.hypixel.net/v2/status?uuid=8667ba71b85a4004af54457a9734eed7",
                 "/v2/status",
                 Carries::ApiKey,
+            ),
+            (
+                Fetch::BestiaryFamilies,
+                Method::Get,
+                "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/bestiary.json",
+                "/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/bestiary.json",
+                Carries::UserAgent,
             ),
         ];
         let address = Url::parse(lowest_bins).unwrap();

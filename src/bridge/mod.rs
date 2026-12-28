@@ -17,6 +17,7 @@ mod backups;
 mod ban_cards;
 mod bans;
 mod bans_page;
+mod bestiary;
 mod blank_marks;
 mod bold;
 mod bot_reach;
@@ -201,6 +202,8 @@ pub use ban_cards::BanCard;
 use ban_cards::BanCards;
 pub use bans::Ban;
 use bans::Bans;
+use bestiary::Bestiary;
+pub use bestiary::FamilyRow;
 use blank_marks::BlankMarks;
 use bridge_account::BridgeAccount;
 pub use cards::{Card, CardHead};
@@ -361,6 +364,7 @@ pub struct Core {
     next_ranks: NextRanks,
     mayors: Mayors,
     soopy: Soopy,
+    bestiary: Bestiary,
     market_prices: MarketPrices,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
@@ -525,6 +529,7 @@ impl Core {
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             soopy: Soopy::default(),
+            bestiary: Bestiary::default(),
             market_prices: MarketPrices::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),
