@@ -235,17 +235,6 @@ fn values_and_sources() {
             ),
         ),
         (
-            "guild notifications channel from variable",
-            &[
-                TOKEN,
-                CHANNEL,
-                ("HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL", "88"),
-            ],
-            &[],
-            |c| shown(c, Key::NotificationChannel),
-            ("88", env_source("HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL")),
-        ),
-        (
             "no admin roles by default",
             &[TOKEN, CHANNEL],
             &[],

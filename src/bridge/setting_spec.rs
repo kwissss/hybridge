@@ -64,11 +64,7 @@ impl Key {
     pub(super) fn server_bound(self) -> bool {
         matches!(
             self.kind(),
-            SettingKind::Channel
-                | SettingKind::ChannelOrGuild
-                | SettingKind::Role
-                | SettingKind::Roles
-                | SettingKind::Ranks
+            SettingKind::Channel | SettingKind::Role | SettingKind::Roles | SettingKind::Ranks
         )
     }
 

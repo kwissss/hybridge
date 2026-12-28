@@ -148,10 +148,13 @@ fn a_notification_whose_head_is_uploading_goes_out_at_once_with_the_blank_emoji(
     };
     assert_eq!(
         untagged(without_last_seen(joined)),
-        [untagged_post(Post::Card {
-            channel: GUILD_CHANNEL,
-            card,
-        })]
+        [
+            untagged_post(Post::Card {
+                channel: GUILD_CHANNEL,
+                card,
+            }),
+            Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
+        ]
     );
 }
 

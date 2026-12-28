@@ -1,4 +1,3 @@
-use std::num::NonZeroU64;
 use std::time::{Instant, SystemTime};
 
 use super::chat_line::{Notification, Tone};
@@ -9,13 +8,20 @@ use super::grouped_notices::{GroupLine, Who};
 use super::held_posts::HeadWait;
 use super::invites::SentInvite;
 use super::login_notices::login_text;
-use super::{Action, Card, Core, GREEN, LoginNotices, RED, notification};
+use super::{Action, Card, Core, GREEN, LoginNotices, NamedPlayer, PlayerLog, RED, notification};
 
 // The guild notifications that wait for the UUID of their player, one lookup for each line.
 #[derive(Default)]
 pub(super) struct GuildNotifications {
     pub(super) finding: Waiting<Line>,
     next: u64,
+}
+
+impl GuildNotifications {
+    // Hypixel shows the guild only the logins and logouts of its members.
+    pub(super) fn show_as_member(&self, name: &str) -> bool {
+        self.finding.has(name, |line| line.kind.is_login_notice())
+    }
 }
 
 pub(super) struct Line {
@@ -73,7 +79,7 @@ impl Core {
         };
         let Some(player) = player else {
             let card = self.notification_card(&line, None, None);
-            let Some(channel) = self.notification_channel() else {
+            let Some(channel) = self.access().guild_channel() else {
                 return vec![];
             };
             return self.post_card(channel, card);
@@ -111,6 +117,11 @@ impl Core {
         let player = found.as_ref().ok().cloned();
         let player = player.as_ref();
         let kind = line.kind;
+        let log = match player {
+            Some(player) => Some(player.into()),
+            None => NamedPlayer::unknown(&line.player),
+        }
+        .and_then(|player| PlayerLog::of_notification(kind, player));
         let invite = match player {
             Some(player) if kind == Notification::JoinedGuild => {
                 self.take_invite_and_give_rank(player, now)
@@ -161,6 +172,7 @@ impl Core {
                 actions.extend(self.post_notification(kind, card, grouped, now));
             }
         }
+        actions.extend(log.map(Action::LogPlayer));
         actions
     }
 
@@ -171,7 +183,7 @@ impl Core {
         grouped: GroupLine,
         now: Instant,
     ) -> Vec<Action> {
-        let Some(channel) = self.notification_channel() else {
+        let Some(channel) = self.access().guild_channel() else {
             return vec![];
         };
         if !kind.is_login_notice() {
@@ -182,13 +194,6 @@ impl Core {
             LoginNotices::On => self.post_card(channel, card),
             LoginNotices::Grouped => self.grouped_notice(channel, grouped, now),
         }
-    }
-
-    fn notification_channel(&self) -> Option<NonZeroU64> {
-        self.settings
-            .notification_channel()
-            .or(self.settings.guild_channel())
-            .filter(|&channel| self.access().can_post(channel))
     }
 
     fn notification_card(

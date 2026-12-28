@@ -5,8 +5,8 @@ use std::time::Duration;
 use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
-    Link, LostMessage, Mark, MemberSync, MessageRef, Panel, Part, PlayerUuid, Post, PostOutcome,
-    PostTag, ReactionEmoji, StopReason,
+    Link, LostMessage, Mark, MemberSync, MessageRef, Panel, Part, PlayerLog, PlayerUuid, Post,
+    PostOutcome, PostTag, ReactionEmoji, StopReason,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -543,6 +543,8 @@ pub enum Action {
     },
     // The lines of a member list whose names do not add up to its counts.
     LogCutList(Vec<String>),
+    // Logged, with the player in fields of the line.
+    LogPlayer(PlayerLog),
     Respond {
         interaction: Interaction,
         response: Response,

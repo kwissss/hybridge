@@ -40,6 +40,7 @@ fn the_offer_holder_is_accepted_at_once_and_the_offer_ends() {
                 celebrated: None,
             }])),
             steve_joined(),
+            Action::LogPlayer(PlayerLog::JoinedGuild(player_logs::steve())),
         ]
     );
 }

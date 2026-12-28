@@ -202,6 +202,10 @@ fn a_profile_that_names_a_member_links_them() {
                 in_run: false,
                 reason: "PolarBlunk is Guild Master in the guild".into(),
             }),
+            Action::LogPlayer(player_logs::linked(
+                9,
+                player_logs::named(POLARBLUNK, "PolarBlunk")
+            )),
             audited(titled(
                 "Auto-link",
                 "<@9> is linked to PolarBlunk, because PolarBlunk's Hypixel profile names their Discord account.",

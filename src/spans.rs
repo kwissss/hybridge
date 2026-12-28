@@ -8,14 +8,14 @@ use tracing::{Span, info_span};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use twilight_model::application::interaction::InteractionType;
 
-use crate::bridge::{Action, Event, Fetch, Post, PressKind, TraceNote};
+use crate::bridge::{Action, Event, Fetch, NamedPlayer, Post, PressKind, TraceNote};
 use crate::instruments::{action_name, side_name};
 
-// The attributes of an event or action span. They hold IDs, counts, and fixed names, never an
-// interaction token, a message, a command argument, or a form value. No field takes the Debug of
-// an event or an action, because it holds the token. A Discord ID is text, because a trace viewer
-// in a browser rounds a number above 2^53. A count is an i64, because tracing-opentelemetry exports
-// an unsigned number as text.
+// The attributes of an event or action span. They hold IDs, counts, fixed names, and the UUID and
+// the name of the player whom the trace note names, never an interaction token, a message, a
+// command argument, or a form value. No field takes the Debug of an event or an action, because it
+// holds the token. A Discord ID is text, because a trace viewer in a browser rounds a number above
+// 2^53. A count is an i64, because tracing-opentelemetry exports an unsigned number as text.
 pub type Fields = Vec<(&'static str, String)>;
 
 pub fn event_fields(event: &Event) -> Fields {
@@ -87,6 +87,7 @@ fn event(name: &'static str, fields: &Fields, actions: usize, cause: SpanContext
         hybridge.discord.interaction.control = Empty,
         hybridge.fetch = Empty,
         hybridge.player.uuid = Empty,
+        hybridge.player.name = Empty,
         hybridge.minecraft.line.kind = Empty,
         hybridge.shutdown.reason = Empty,
     );
@@ -129,6 +130,10 @@ impl Traces {
         }
         if let Some(kind) = note.received {
             fields.push(("hybridge.minecraft.line.kind", kind.into()));
+        }
+        if let Some(NamedPlayer { uuid, name }) = &note.player {
+            fields.extend(uuid.map(|uuid| ("hybridge.player.uuid", uuid.to_string())));
+            fields.extend(name.clone().map(|name| ("hybridge.player.name", name)));
         }
         let span = event(name, &fields, actions.len(), cause);
         if note.full_sync {
@@ -266,6 +271,7 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
             | Action::AnsweredLate { .. }
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
+            | Action::LogPlayer(_)
             | Action::SetReadiness(_)
     ) {
         return None;
@@ -305,7 +311,8 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
     })
 }
 
-// A name stays out, so only a fetch about a UUID names the player.
+// The name of a lookup can be any word that a member typed, so it stays out, and only a fetch about
+// a UUID names the player. The trace note names the player whom the answer to a lookup found.
 fn fetch_fields(fetch: &Fetch) -> Fields {
     let (kind, player) = match fetch {
         Fetch::UuidOfName(_) => ("uuid_of_name", None),

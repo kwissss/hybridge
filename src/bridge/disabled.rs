@@ -14,7 +14,6 @@ use super::{Action, AlertKind, Core, Mark, RankRule};
 pub(super) enum Feature {
     GuildChannel,
     OfficerChannel,
-    Notifications,
     LogChannel,
     Waitlist,
     RoleSync,
@@ -35,7 +34,6 @@ impl Feature {
         match self {
             GuildChannel => Some(Key::GuildChannel),
             OfficerChannel => Some(Key::OfficerChannel),
-            Notifications => Some(Key::NotificationChannel),
             LogChannel => Some(Key::LogChannel),
             Waitlist | WaitlistOffers => Some(Key::WaitlistChannel),
             ChatLook => Some(Key::ChatLook),
@@ -140,9 +138,6 @@ impl Core {
         let settings = &self.settings;
         let guild = settings.guild_channel();
         let officer = settings.officer_channel();
-        let notifications = settings
-            .notification_channel()
-            .filter(|&own| Some(own) != guild);
         let waitlist = settings.waitlist_channel();
         let synced = settings.managed_roles().next().is_some() || !settings.join_roles().is_empty();
         let roles = Need::Discord("Manage Roles", |access| access.manage_roles());
@@ -158,12 +153,6 @@ impl Core {
                 Area::Channels,
                 officer,
                 "The officer channel is",
-            ),
-            channel(
-                Notifications,
-                Area::Channels,
-                notifications,
-                "Guild notifications are",
             ),
             Row {
                 keys: |key| key == Key::LogChannel,
