@@ -108,6 +108,17 @@ fn emoji_become_names() {
         ),
         ("flag", "🇳🇱", ":netherlands:"),
         (
+            "without a shortcode",
+            "🫩 🫹🏽",
+            ":face_with_bags_under_eyes: :leftwards_thumb_sign:",
+        ),
+        ("flag without a shortcode", "🇨🇶", ":flag_sark:"),
+        (
+            "joined sequence without a shortcode",
+            "🧑\u{200d}🧑\u{200d}🧒",
+            ":family_adult_adult_child:",
+        ),
+        (
             "symbols the game shows",
             "© ™ ♥ ✔ 1 # ⭐ ☕ ⚡",
             "© ™ ♥ ✔ 1 # ⭐ ☕ ⚡",

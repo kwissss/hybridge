@@ -29,6 +29,10 @@ fn a_reaction_to_each_look_of_a_line_shows_in_the_chat_of_the_line() {
     let emojis = [
         (ReactedEmoji::Unicode("🔥".into()), LINE),
         (
+            ReactedEmoji::Unicode("🫩".into()),
+            "Loaf [to] Steve: reacted :face_with_bags_under_eyes:",
+        ),
+        (
             ReactedEmoji::Custom("PepeLaugh".into()),
             "Loaf [to] Steve: reacted :PepeLaugh:",
         ),
