@@ -31,6 +31,8 @@ pub enum Event {
     Tick,
     // Hypixel sent a keepalive, which it does every second, so the connection still works.
     KeepAlive,
+    // Whether the bridge account is in Limbo. Nothing comes when Hypixel sends no location events.
+    InLimbo(bool),
     // Why the bridge stops, for its trace.
     ShuttingDown(StopReason),
     // Something an admin needs to know, such as a kick reason or a login error.
@@ -491,6 +493,11 @@ pub enum Action {
     AnsweredLate {
         message: MessageRef,
         after: Duration,
+    },
+    // Logged with the kind of the line, such as `gc`, and without its text. A chat line of the
+    // bridge itself, such as the online line, got no answer from Hypixel in time.
+    LineUnanswered {
+        kind: &'static str,
     },
     // Logged and counted: a member's reaction to a player's line, also one that is ignored.
     ReactionSeen(SeenReaction),

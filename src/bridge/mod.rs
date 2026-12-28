@@ -85,6 +85,7 @@ mod kept;
 mod last_seen;
 mod late_answers;
 mod left_server;
+mod limbo;
 mod limits;
 mod line_kinds;
 mod link_codes;
@@ -149,6 +150,7 @@ mod rank_rule;
 mod reactions;
 mod refused_commands;
 mod rejections;
+mod repeat_endings;
 mod repeated_text;
 mod requester;
 mod role_answers;
@@ -290,6 +292,7 @@ use joining::Joining;
 pub use kept::{Kept, Part, RowChanges};
 use last_seen::LastSeen;
 pub use last_seen::{Downtime, Seen};
+use limbo::Limbo;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use link_suggestions::ProfileNames;
@@ -357,6 +360,7 @@ pub use waitlist::{Offer, WaitlistState};
 pub struct Core {
     settings: Settings,
     connections: Connections,
+    limbo: Limbo,
     bridge_account: BridgeAccount,
     send_queue: SendQueue,
     chat_posts: ChatPosts,
@@ -530,6 +534,7 @@ impl Core {
             version_notice: VersionNotice::new(announced_version.as_deref(), settings.version()),
             settings,
             connections: Connections::default(),
+            limbo: Limbo::default(),
             bridge_account: BridgeAccount::new(been_in_guild),
             send_queue: SendQueue::default(),
             chat_posts: ChatPosts::default(),

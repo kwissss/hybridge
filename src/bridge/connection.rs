@@ -235,13 +235,14 @@ impl Core {
         };
         if side == Side::Minecraft && up {
             self.last_seen_connected(now);
+            self.send_queue.logged_in(now);
             // Ranks and members can change while the bridge is away.
             self.member_list_on_login();
             self.shown_guild.read_once_in_guild();
             self.probe(Probe::First);
             // Limbo has no lobby chat, so the chat lines are mostly guild chat. It goes ahead
             // of the online line.
-            self.send_queue.push_fixed_first("limbo");
+            self.send_to_limbo();
             self.check_slots(now);
         }
         let mut actions: Vec<Action> = transition.alert.into_iter().collect();
@@ -253,6 +254,7 @@ impl Core {
             actions.extend(self.prepare_webhooks());
         }
         if side == Side::Minecraft && !up {
+            self.limbo.disconnected();
             let error = self.mark_reaction(Mark::Error);
             actions.extend(self.send_queue.connection_lost(error, now));
             actions.extend(self.after_lines(now));

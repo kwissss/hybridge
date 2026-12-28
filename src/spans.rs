@@ -272,6 +272,7 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
             | Action::AnsweredLate { .. }
+            | Action::LineUnanswered { .. }
             | Action::ReactionSeen(_)
             | Action::ReactionLineDone(_)
             | Action::LogUnhandled { .. }

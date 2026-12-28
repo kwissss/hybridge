@@ -29,11 +29,11 @@ fn the_lines_after_a_login_name_the_login() {
     let (actions, note) = core.handle_traced(Event::Connected(Side::Minecraft), at(0));
     assert_eq!(without_saves(without_alerts(actions)), [limbo()]);
     assert_eq!(note.sent, sent("limbo", None));
-    let (actions, note) = core.handle_traced(Event::Tick, at(1));
+    let (actions, note) = core.handle_traced(Event::Tick, at(2));
     assert_eq!(without_saves(actions), [online_line()]);
     assert_eq!(note.sent, sent("gc", Some(at(0))));
-    core.handle(line(REPEAT), at(1));
-    let (actions, note) = core.handle_traced(Event::Tick, at(2));
+    core.handle(line(REPEAT), at(2));
+    let (actions, note) = core.handle_traced(Event::Tick, at(3));
     assert_eq!(actions, [Action::SendInGame("g members".into())]);
     assert_eq!(note.sent, sent("g members", Some(at(0))));
 }

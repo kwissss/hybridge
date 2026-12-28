@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d19cd8e4f06f95171cc1a7f7a85199cea7c26b24e0100da5c174c6cef1c9972b # shrinks to rows = [], names = [None, Some("y_3"), None], display_name = "ȺFYঢ়𝄘QISWѨჍଡ଼ퟂ໘\u{c48}âR𞄸%g¥¥*᪈#ૐL𞺢I", dice = High, rolled = 6, asked = 0

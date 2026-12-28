@@ -85,6 +85,10 @@ impl Core {
                 self.connections.keepalive(now);
                 vec![]
             }
+            Event::InLimbo(in_limbo) => {
+                self.in_limbo(in_limbo, now);
+                vec![]
+            }
             Event::Press(press) => self.pressed(press, now),
             Event::BotAccess { server, access } => self.bot_access(server, access, now),
             Event::RemovedFromServer(server) => self.removed_from_server(server),

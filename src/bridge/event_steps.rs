@@ -75,6 +75,7 @@ impl Core {
         actions.extend(self.close_idle_panels(now));
         self.member_list_tick(now);
         self.speak_check_tick(now);
+        self.limbo_tick(now);
         actions.extend(self.send_next(now));
         actions.extend(self.redraw_changed_panels(now));
         // The names that the event looks up in the background wait until now, so they go out

@@ -62,6 +62,7 @@ impl Action {
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
             | Action::AnsweredLate { .. }
+            | Action::LineUnanswered { .. }
             | Action::ReactionSeen(_)
             | Action::ReactionLineDone(_)
             | Action::LogUnhandled { .. }
@@ -120,6 +121,7 @@ impl Action {
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
             | Action::AnsweredLate { .. }
+            | Action::LineUnanswered { .. }
             | Action::ReactionSeen(_)
             | Action::ReactionLineDone(_)
             | Action::LogUnhandled { .. }

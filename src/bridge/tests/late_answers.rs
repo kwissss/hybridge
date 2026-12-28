@@ -214,7 +214,15 @@ fn a_late_command_answer_leaves_the_line_in_flight_waiting() {
     core.handle(discord_with_id(1, "one"), at(10));
     core.handle(discord_with_id(2, "two"), at(20));
     let steps = vec![
-        (3000, Event::Tick, vec![post, gc("Alice: one")]),
+        (
+            3000,
+            Event::Tick,
+            vec![
+                Action::LineUnanswered { kind: "gc" },
+                post,
+                gc("Alice: one"),
+            ],
+        ),
         (3100, answer, vec![]),
         (3600, Event::Tick, vec![]),
         (

@@ -1,0 +1,10 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 6f643722ee844e5d4dd5496f19b1411969b2c0530c66690e67946040e58b4541 # shrinks to Case { roles: SyncedRoles { verified: Some(31), guild: [32], join: [], ranks: false }, saved: Saved { links: [Link { discord: 7, uuid: "8667ba71b85a4004af54457a9734eed7" }], given: [], waiting: WaitingRemovals { dropped: [], members: [] } }, has: {}, alex: Outside, steps: [FirstList, Relist([None, None]), Relist([None, None])] }
+cc dabe0ed18e659b7321f6cfea6825eda407c81f97706db6f45e6841ce6db0a209 # shrinks to Case { roles: SyncedRoles { verified: Some(31), guild: [32], join: [], ranks: false }, saved: Saved { links: [Link { discord: 7, uuid: "8667ba71b85a4004af54457a9734eed7" }], given: [], waiting: WaitingRemovals { dropped: [], members: [] } }, has: {}, alex: Outside, steps: [FirstList, Server { member: 0, seen: false }, Relist([None, None])] }
+cc 45d5e2cb9175dd5f92c914110af52298fad3dd6ed1f2bad5b7d45356d9586031 # shrinks to Case { roles: SyncedRoles { verified: Some(31), guild: [32], join: [], ranks: false }, saved: Saved { links: [Link { discord: 7, uuid: "8667ba71b85a4004af54457a9734eed7" }], given: [], waiting: WaitingRemovals { dropped: [], members: [] } }, has: {}, alex: Outside, steps: [FirstList, Answer { failed: 0, refused: 0 }, Relist([None, None]), Relist([None, None])] }
+cc a28ac373a29de906cd1021ee0d9f61aecef70727c8dca2b3b261305406584b97 # shrinks to Case { roles: SyncedRoles { verified: Some(31), guild: [32], join: [], ranks: false }, saved: Saved { links: [Link { discord: 7, uuid: "8667ba71b85a4004af54457a9734eed7" }], given: [], waiting: WaitingRemovals { dropped: [], members: [] } }, has: {}, alex: Outside, steps: [FirstList, Relist([None, None]), Relist([None, None])] }

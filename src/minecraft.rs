@@ -1,10 +1,14 @@
+mod location;
+
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use azalea::app::{App, Plugin, PluginGroup};
+use azalea::app::{App, Main, Plugin, PluginGroup};
 use azalea::auto_reconnect::{AutoReconnectDelay, InternalReconnectAfter};
 use azalea::bot::DefaultBotPlugins;
-use azalea::ecs::schedule::{Schedules, SingleThreadedExecutor};
+use azalea::chat_signing::ChatSigningPlugin;
+use azalea::ecs::prelude::{Local, World};
+use azalea::ecs::schedule::{ScheduleLabel, Schedules, SingleThreadedExecutor};
 use azalea::prelude::*;
 use azalea::task_pool::{TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
 use azalea::{ClientBuilder, DefaultPlugins, Event as GameEvent, FormattedText, NoState};
@@ -17,6 +21,7 @@ use crate::instruments::Queue;
 use crate::microsoft_login::{LoginError, LoginStop, blocking, login, login_client};
 use crate::store::Store;
 use crate::telemetry::{FULL_ERROR, Traced, queue_waited};
+use location::{LocationEvents, NewLocation, registration};
 
 const SERVER: &str = "mc.hypixel.net";
 const WHITE: u32 = 0xFFFFFF;
@@ -28,6 +33,11 @@ const MAX_DELAY: Duration = Duration::from_secs(300);
 const STABLE_SESSION: Duration = Duration::from_secs(60);
 const FORCED_DELAY: Duration = Duration::from_secs(1);
 
+// The answer to the registration names the server where the bridge account is at that time. Right
+// after a login, it can come behind the location event of the move to Limbo and still name the
+// lobby. The `limbo` of a login takes less than half a second.
+const REGISTER_DELAY: Duration = Duration::from_secs(5);
+
 pub enum ToMinecraft {
     Send(Traced<String>),
     // With the time it was asked, because the client reads it only on a game tick.
@@ -38,6 +48,8 @@ pub enum ToMinecraft {
 struct Session {
     failures: u32,
     since: Option<Instant>,
+    // Hypixel sends the location events of this connection.
+    registered: bool,
     forced: bool,
     // The core spaces its sends, but a slow Discord request can delay one send
     // until the next is due, so the gap is kept here too.
@@ -55,6 +67,7 @@ struct State {
     events: Option<mpsc::Sender<Event>>,
     to_minecraft: Option<Arc<Mutex<mpsc::Receiver<ToMinecraft>>>>,
     session: Arc<Mutex<Session>>,
+    location: NewLocation,
 }
 
 fn backoff(failures: u32) -> Duration {
@@ -115,6 +128,7 @@ pub async fn run(
                 events: Some(events.clone()),
                 to_minecraft: Some(to_minecraft.clone()),
                 session: session.clone(),
+                location: NewLocation::default(),
             })
             .start(account, SERVER);
         tokio::pin!(client);
@@ -173,7 +187,37 @@ pub async fn run(
     }
 }
 
-// azalea runs its schedules 80 times a second, also in Limbo. The multi-threaded executor wakes
+// The bridge only reads and writes chat, so 20 runs a second are enough, like Minecraft's own ticks.
+const MAIN_INTERVAL: Duration = Duration::from_millis(50);
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, ScheduleLabel)]
+struct MainWhenDue;
+
+// azalea's loop makes about 110 passes a second, also in Limbo, and each pass runs the update
+// schedule, which is Main by default. The loop forgets a removed component after two passes, so a
+// system in Main can miss a removal from before its own run. azalea's login needs only the
+// removals of the same run.
+struct SlowerMain;
+
+impl Plugin for SlowerMain {
+    fn build(&self, app: &mut App) {
+        app.add_systems(MainWhenDue, run_main_when_due);
+        app.main_mut().update_schedule = Some(MainWhenDue.intern());
+    }
+}
+
+fn run_main_when_due(world: &mut World, mut due: Local<Option<Instant>>) {
+    let now = Instant::now();
+    let due_at = due.unwrap_or(now);
+    if now < due_at {
+        return;
+    }
+    // The passes come up to 18 ms late, so the next run counts from the time when this one was due.
+    *due = Some((due_at + MAIN_INTERVAL).max(now));
+    world.run_schedule(Main);
+}
+
+// Main and GameTick each run 20 times a second, also in Limbo. The multi-threaded executor wakes
 // the threads of its pool for each run, which costs more than the systems themselves, most of all
 // on an older CPU, so the systems run on azalea's own thread.
 struct SingleThreadedSchedules;
@@ -206,8 +250,11 @@ fn client_builder() -> ClientBuilder<NoState, ()> {
         },
     };
     ClientBuilder::new_without_plugins()
-        .add_plugins(DefaultPlugins.set(pools))
+        // Command packets need no chat signing key, see ADR 0005.
+        .add_plugins(DefaultPlugins.set(pools).disable::<ChatSigningPlugin>())
         .add_plugins(DefaultBotPlugins)
+        .add_plugins(LocationEvents)
+        .add_plugins(SlowerMain)
         .add_plugins(SingleThreadedSchedules)
 }
 
@@ -242,6 +289,14 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 {
                     session.failures = 0;
                     set_reconnect_delay(&client, FIRST_DELAY);
+                }
+                if !session.registered
+                    && session
+                        .since
+                        .is_some_and(|since| since.elapsed() >= REGISTER_DELAY)
+                {
+                    session.registered = true;
+                    client.write_packet(registration());
                 }
                 let mut to_minecraft = to_minecraft
                     .lock()
@@ -288,7 +343,10 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                         client.write_command_packet(&line);
                     });
                 }
-                return;
+                let Some(in_limbo) = state.location.take() else {
+                    return;
+                };
+                Event::InLimbo(in_limbo)
             }
             GameEvent::Login => {
                 session.since = Some(Instant::now());
@@ -314,6 +372,9 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 }
                 session.forced = false;
                 session.since = None;
+                session.registered = false;
+                // The core forgets the place at a disconnect, so none may come after it.
+                state.location.take();
                 set_reconnect_delay(&client, backoff(session.failures));
                 // azalea has planned its reconnect before this handler runs, so the stop cancels
                 // it here and cannot wait for the core.
