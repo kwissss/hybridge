@@ -1,4 +1,4 @@
-use super::auto_links::MOJANG_STEVE;
+use super::auto_links::{MOJANG_STEVE, directory_knows};
 use super::lookups::{
     HYPIXEL_NO_PROFILES, HYPIXEL_POLARBLUNK, MOJANG_POLARBLUNK, POLARBLUNK_LEVEL, answered,
     answers, prefix_from, profiles, uuid,
@@ -28,6 +28,48 @@ fn responses_are_cached_until_they_expire() {
         fetches(&core.handle(prefix_from(3, "!level PolarBlunk"), expired)),
         [&profiles(POLARBLUNK)]
     );
+}
+
+// The answer about one player can have several megabytes.
+#[test]
+fn kept_answers_that_get_too_large_together_go_from_the_oldest() {
+    for (megabytes, kept) in [(1, [true, true, true]), (6, [false, true, true])] {
+        let (mut core, now) = settled_core_with(Kept {
+            player_names: directory_knows(&["PolarBlunk", "Steve", "Alex"]),
+            ..Kept::default()
+        });
+        let at = |seconds| now + Duration::from_secs(seconds);
+        let players = [("PolarBlunk", POLARBLUNK), ("Steve", STEVE), ("Alex", ALEX)];
+        let body = format!("{HYPIXEL_NO_PROFILES}{}", " ".repeat(megabytes << 20));
+        for ((name, player), second) in players.into_iter().zip(0..) {
+            let asked = core.handle(prefix_from(1, &format!("!level {name}")), at(second * 20));
+            assert_eq!(fetches(&asked), [&profiles(player)], "{name}");
+            core.handle(answered(profiles(player), 200, &body), at(second * 20));
+        }
+        // The newest first, because each new answer can push out another one.
+        for (((name, _), kept), member) in players.into_iter().zip(kept).zip([2, 3, 4]).rev() {
+            let asked = core.handle(prefix_from(member, &format!("!level {name}")), at(100));
+            let shown = (
+                fetches(&asked).len(),
+                answers(&mut core, asked, at(100)).len(),
+            );
+            let expected = if kept { (0, 1) } else { (1, 0) };
+            assert_eq!(shown, expected, "{megabytes} MB, {name}");
+        }
+    }
+}
+
+#[test]
+fn an_answer_that_is_too_large_alone_is_kept() {
+    let (mut core, now) = settled_core_with(Kept {
+        player_names: directory_knows(&["PolarBlunk"]),
+        ..Kept::default()
+    });
+    let body = format!("{HYPIXEL_NO_PROFILES}{}", " ".repeat(20 << 20));
+    core.handle(prefix_from(1, "!level PolarBlunk"), now);
+    core.handle(answered(profiles(POLARBLUNK), 200, &body), now);
+    let again = core.handle(prefix_from(2, "!level PolarBlunk"), now);
+    assert_eq!(fetches(&again), [] as [&Fetch; 0]);
 }
 
 #[test]

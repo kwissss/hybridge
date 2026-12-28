@@ -13,6 +13,9 @@ use super::{PlayerUuid, ProfileId};
 // Hypixel's API policy asks for caching of hours, and a switch to another profile
 // shows after this long.
 const PROFILES_TTL: Duration = Duration::from_secs(3600);
+
+// The answer about one player has 2 MB on average and up to 5, and the pod has 128 MiB in all.
+const KEPT_BYTES: usize = 16 << 20;
 // Hypixel's API policy allows guild activity tracking with no more than one request
 // for the same player an hour.
 const GUILD_TTL: Duration = Duration::from_secs(3600);
@@ -269,6 +272,19 @@ impl Lookups {
         }
     }
 
+    // The oldest answers go first. A new one that is too large alone still counts for its time.
+    fn make_room(&mut self, bytes: usize) {
+        let mut kept: usize = self.cache.values().map(|cached| cached.body.len()).sum();
+        while kept + bytes > KEPT_BYTES
+            && let Some(oldest) = (self.cache.iter())
+                .min_by_key(|(_, cached)| cached.at)
+                .map(|(fetch, _)| fetch.clone())
+        {
+            let gone = self.cache.remove(&oldest);
+            kept -= gone.map_or(0, |cached| cached.body.len());
+        }
+    }
+
     // A body that cannot answer a lookup is not cached, so the next lookup asks again.
     fn keep(&mut self, question: Question, body: &str, now: Instant) {
         let (ttl, usable) = match question {
@@ -289,6 +305,7 @@ impl Lookups {
                 expires: now + ttl,
                 body: body.into(),
             };
+            self.make_room(cached.body.len());
             self.cache.insert(question.fetch(), cached);
         }
     }
