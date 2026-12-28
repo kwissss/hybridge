@@ -349,21 +349,21 @@ fn a_boops_answer_escapes_the_name_on_discord_only() {
 #[test]
 fn a_lookups_failure_escapes_the_name_on_discord_only() {
     let unknown = include_str!("fixtures/mojang_unknown.json");
-    let (mut core, now) = ready_core();
-    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "level", Some("_Nobody_")), now);
+    let (mut core, now) = ready_core_with(settings().with_coleweight(true));
+    let mut actions = core.handle(slash_in(GUILD_CHANNEL, "coleweight", Some("_Nobody_")), now);
     actions.extend(core.handle(
         lookups::answered(lookups::uuid("_nobody_"), 404, unknown),
         now,
     ));
     let text = "No player is named \\_Nobody\\_.";
     assert!(
-        actions.contains(&lookups::edited("t1", lookups::failed(text))),
+        actions.contains(&lookups::edited("t1", answer("Coleweight", text, RED))),
         "{actions:?}"
     );
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [
-            gc("Alice: /level _Nobody_"),
+            gc("Alice: /coleweight _Nobody_"),
             gc("No player is named _Nobody_."),
         ]
     );

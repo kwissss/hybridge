@@ -1,43 +1,6 @@
 use super::skyblock_lookups::{
-    HYPIXEL_EMPTY_PROFILE, HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK, apple_with, game_answer,
-    game_answer_about,
+    HYPIXEL_EMPTY_PROFILE, MOJANG_POLARBLUNK, apple_with, game_answer, game_answer_about,
 };
-use super::*;
-
-// The facts on the card of a slash command about PolarBlunk, on Discord.
-pub(super) fn card_facts(command: &str, profiles: &str) -> String {
-    let (mut core, now) = ready_core();
-    core.handle(slash_in(OTHER_CHANNEL, command, Some("PolarBlunk")), now);
-    let name = Fetch::UuidOfName("polarblunk".into());
-    core.handle(fetched(name, MOJANG_POLARBLUNK), now);
-    let actions = core.handle(fetched(Fetch::Profiles(POLARBLUNK), profiles), now);
-    let [Action::EditResponse { card, .. }] = actions.as_slice() else {
-        panic!("{command}: {actions:?}");
-    };
-    let [title, facts] = card.sections.as_slice() else {
-        panic!("{command}: {card:?}");
-    };
-    assert_eq!(title, "**PolarBlunk**");
-    facts.clone()
-}
-
-#[test]
-fn the_catacombs_card_shows_the_facts_of_the_game_line() {
-    assert_eq!(
-        card_facts("catacombs", HYPIXEL_MEMBER_PROFILES),
-        facts_section(&[
-            ("Catacombs Level", "40"),
-            ("Secrets", "8,322"),
-            ("Class Average", "34.2"),
-            ("Healer", "32"),
-            ("Mage", "33"),
-            ("Berserk", "35"),
-            ("Archer", "34"),
-            ("Tank", "37"),
-            ("Profile", "Apple"),
-        ])
-    );
-}
 
 #[test]
 fn catacombs_leave_out_the_secrets_of_a_profile_without_them() {
@@ -51,19 +14,6 @@ fn catacombs_leave_out_the_secrets_of_a_profile_without_them() {
         game_answer("!catacombs PolarBlunk", &without),
         "PolarBlunk (Apple) Catacombs 40, class average 34.2, Healer 32, Mage 33, Berserk 35, \
          Archer 34, Tank 37"
-    );
-    assert_eq!(
-        card_facts("catacombs", &without),
-        facts_section(&[
-            ("Catacombs Level", "40"),
-            ("Class Average", "34.2"),
-            ("Healer", "32"),
-            ("Mage", "33"),
-            ("Berserk", "35"),
-            ("Archer", "34"),
-            ("Tank", "37"),
-            ("Profile", "Apple"),
-        ])
     );
 }
 
@@ -81,35 +31,6 @@ fn a_player_who_never_played_dungeons_gets_zeros() {
         "PolarBlunk (Cucumber) Catacombs 0, class average 0.0, Healer 0, Mage 0, Berserk 0, Archer \
          0, Tank 0"
     );
-    assert_eq!(
-        card_facts("catacombs", HYPIXEL_EMPTY_PROFILE),
-        facts_section(&[
-            ("Catacombs Level", "0"),
-            ("Class Average", "0.0"),
-            ("Healer", "0"),
-            ("Mage", "0"),
-            ("Berserk", "0"),
-            ("Archer", "0"),
-            ("Tank", "0"),
-            ("Profile", "Cucumber"),
-        ])
-    );
-}
-
-#[test]
-fn the_slayer_card_shows_the_full_experience() {
-    assert_eq!(
-        card_facts("slayer", HYPIXEL_MEMBER_PROFILES),
-        facts_section(&[
-            ("Zombie", "9 (1,398,415 XP)"),
-            ("Spider", "9 (3,486,044 XP)"),
-            ("Wolf", "8 (817,762 XP)"),
-            ("Enderman", "8 (678,799 XP)"),
-            ("Blaze", "6 (33,593 XP)"),
-            ("Vampire", "5 (13,030 XP)"),
-            ("Profile", "Apple"),
-        ])
-    );
 }
 
 #[test]
@@ -118,18 +39,6 @@ fn a_player_who_never_fought_a_slayer_gets_zeros() {
         game_answer("!slayer PolarBlunk", HYPIXEL_EMPTY_PROFILE),
         "PolarBlunk (Cucumber) slayers, Zombie 0 (0 XP), Spider 0 (0 XP), Wolf 0 (0 XP), Enderman \
          0 (0 XP), Blaze 0 (0 XP), Vampire 0 (0 XP)"
-    );
-    assert_eq!(
-        card_facts("slayer", HYPIXEL_EMPTY_PROFILE),
-        facts_section(&[
-            ("Zombie", "0 (0 XP)"),
-            ("Spider", "0 (0 XP)"),
-            ("Wolf", "0 (0 XP)"),
-            ("Enderman", "0 (0 XP)"),
-            ("Blaze", "0 (0 XP)"),
-            ("Vampire", "0 (0 XP)"),
-            ("Profile", "Cucumber"),
-        ])
     );
 }
 

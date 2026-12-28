@@ -22,11 +22,13 @@ fn the_docs_list_exactly_the_commands_that_exist() {
         .into_iter()
         .filter_map(|row| row.split(" | ").next())
         .flat_map(|cell| cell.split('`').skip(1).step_by(2))
-        .filter_map(|usage| usage.trim_start_matches('/').split(' ').next())
+        .filter_map(|usage| usage.trim_start_matches(['/', '!']).split(' ').next())
         .collect();
-    // The row of /floor also names the first and the last floor of each kind, as !help does.
+    // The floors have the names of the prefix, and the docs give the first and the last floor of each
+    // kind, as !help does.
     let exist: BTreeSet<&str> = all_commands()
         .map(|definition| definition.name)
+        .filter(|name| *name != "floor")
         .chain(["config", "f1", "f7", "m1", "m7"])
         .collect();
     assert_eq!(listed, exist);

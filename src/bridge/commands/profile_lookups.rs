@@ -2,14 +2,13 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::skyblock::{Answer, api_off, experience, profile_card};
+use super::skyblock::{Answer, api_off, experience};
 use super::{
     Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, OPTIONAL_PLAYER,
     Run,
 };
 use crate::bridge::answer_style::{duration, shortened, thousands};
 use crate::bridge::bold::bold;
-use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::setting_fields::capitalized;
 use crate::bridge::{Action, Core};
@@ -107,7 +106,7 @@ const fn lookup(
         level: Level::Everyone,
         cooldown: CORRECTION_COOLDOWN,
         arguments: &[OPTIONAL_PLAYER],
-        run: Run::Answer(run),
+        run: Run::Chat(run),
         limit: None,
         approval: None,
         link_hint: false,
@@ -124,23 +123,14 @@ pub fn bestiary_answer(profile: &MemberProfile) -> Answer {
     let milestone = &profile.member["bestiary"]["milestone"]["last_claimed_milestone"];
     // The profile has no field for the milestone itself, which can be higher until the player
     // claims its reward.
-    let (line, fact) = match experience(milestone) {
-        0 => (
-            format!("{player} ({name}) has claimed no bestiary milestone."),
-            "None claimed".into(),
+    Ok(match experience(milestone) {
+        0 => format!("{player} ({name}) has claimed no bestiary milestone."),
+        claimed => format!(
+            "{} ({name}) bestiary milestone {}, counting claimed rewards",
+            bold(player),
+            bold(thousands(claimed))
         ),
-        claimed => {
-            let fact = format!("{}, counting claimed rewards", thousands(claimed));
-            let line = format!(
-                "{} ({name}) bestiary milestone {}, counting claimed rewards",
-                bold(player),
-                bold(thousands(claimed))
-            );
-            (line, fact)
-        }
-    };
-    let facts = vec![("Bestiary Milestone".into(), fact)];
-    Ok((line, profile_card(profile, facts)))
+    })
 }
 
 pub fn floor_answer(profile: &MemberProfile, floor: &str) -> Answer {
@@ -151,10 +141,8 @@ pub fn floor_answer(profile: &MemberProfile, floor: &str) -> Answer {
     let runs = &profile.member["dungeons"]["dungeon_types"][kind];
     let (player, name) = (&profile.player, &profile.profile);
     let completions = experience(&runs["tier_completions"][number]);
-    let mut facts = vec![(format!("{floor} Completions"), thousands(completions))];
     if completions == 0 {
-        let line = format!("{player} ({name}) has no {floor} completions.");
-        return Ok((line, profile_card(profile, facts)));
+        return Ok(format!("{player} ({name}) has no {floor} completions."));
     }
     let [fastest, s, s_plus] =
         ["fastest_time", "fastest_time_s", "fastest_time_s_plus"].map(|key| {
@@ -170,7 +158,7 @@ pub fn floor_answer(profile: &MemberProfile, floor: &str) -> Answer {
         time => bold(time),
     };
     // Pridge redraws a line in the exact shape of its floor rule as a block.
-    let line = format!(
+    Ok(format!(
         "{floor} data for {} ({name}): Completions: {} | Fastest time: {} | \
          Fastest time (S): {} | Fastest time (S+): {}",
         bold(player),
@@ -178,13 +166,7 @@ pub fn floor_answer(profile: &MemberProfile, floor: &str) -> Answer {
         time(&fastest),
         time(&s),
         time(&s_plus)
-    );
-    facts.extend([
-        ("Fastest Time".into(), fastest),
-        ("Fastest Time (S)".into(), s),
-        ("Fastest Time (S+)".into(), s_plus),
-    ]);
-    Ok((line, profile_card(profile, facts)))
+    ))
 }
 
 // Each tier by its name in the profile and in the game.
@@ -201,13 +183,12 @@ pub fn kuudra_answer(profile: &MemberProfile) -> Answer {
     let counts = KUUDRA_TIERS
         .map(|(key, name)| (name.to_string(), thousands(experience(&runs[key]))))
         .to_vec();
-    let line = format!(
+    Ok(format!(
         "{} ({}) Kuudra runs, {}",
         bold(&profile.player),
         profile.profile,
         listed(&counts)
-    );
-    Ok((line, profile_card(profile, counts)))
+    ))
 }
 
 fn listed(counts: &[(String, String)]) -> String {
@@ -240,13 +221,11 @@ pub fn trophy_fish_answer(profile: &MemberProfile) -> Answer {
         profile.profile,
         bold(total)
     );
-    let mut facts = vec![("Total".into(), thousands(total))];
     for (tier, counts) in tiers {
         let kinds = counts.len();
         line.push_str(&format!(" | {tier}: {kinds}/{TROPHY_FISH_KINDS}"));
-        facts.push((tier.into(), format!("{kinds} of {TROPHY_FISH_KINDS}")));
     }
-    Ok((line, profile_card(profile, facts)))
+    Ok(line)
 }
 
 pub fn essence_answer(profile: &MemberProfile) -> Answer {
@@ -265,20 +244,13 @@ pub fn essence_answer(profile: &MemberProfile) -> Answer {
     types.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
     let (player, name) = (&profile.player, &profile.profile);
     if types.is_empty() {
-        let facts = vec![("Essence".into(), "None".into())];
-        let line = format!("{player} ({name}) has no essence.");
-        return Ok((line, profile_card(profile, facts)));
+        return Ok(format!("{player} ({name}) has no essence."));
     }
     let counts: Vec<(String, String)> = (types.into_iter())
         .map(|(name, count)| (name, thousands(count)))
         .collect();
     // Pridge shows a line with ": " as a Discord message.
-    let line =
-        format!("{} ({name}) essence, {}", bold(player), listed(&counts)).replace(": ", " - ");
-    let facts = (counts.into_iter())
-        .map(|(name, count)| (OutsideText::from(name).to_string(), count))
-        .collect();
-    Ok((line, profile_card(profile, facts)))
+    Ok(format!("{} ({name}) essence, {}", bold(player), listed(&counts)).replace(": ", " - "))
 }
 
 pub fn purse_answer(profile: &MemberProfile) -> Answer {
@@ -310,13 +282,5 @@ pub fn purse_answer(profile: &MemberProfile) -> Answer {
     if personal.is_some() {
         line.push_str(&format!(", personal bank {}", shown(2, "")));
     }
-    let mut facts = vec![
-        ("Purse".into(), purse.map_or("Unknown".into(), thousands)),
-        (
-            "Bank".into(),
-            profile.bank.map_or("Hidden".into(), thousands),
-        ),
-    ];
-    facts.extend(personal.map(|coins| ("Personal Bank".into(), thousands(coins))));
-    Ok((line, profile_card(profile, facts)))
+    Ok(line)
 }

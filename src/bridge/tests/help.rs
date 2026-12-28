@@ -120,20 +120,21 @@ fn help_on_discord_lists_every_command_by_level_privately() {
     assert!(
         text.starts_with(
             "`/help [command]` · List the commands, or explain one\n\
+             -# Commands with `!` work in the bridge channels.\n\
              **SkyBlock**\n\
-             `/level [player]` (`!lvl`) · Show a player's SkyBlock level\n\
-             `/skills [player] [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
-             `/catacombs [player] [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
-             `/slayer [player] [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
-             `/bestiary [player]` (`!be`) · Show a player's bestiary milestone\n\
-             `/floor <floor> [player]` (`!f1 to !f7, !m1 to !m7`) · Show a player's runs of a dungeon floor\n\
-             `/kuudra [player]` · Show a player's Kuudra runs\n\
-             `/trophyfish [player]` (`!tf`) · Show a player's trophy fish\n\
-             `/essence [player]` · Show a player's essence\n\
-             `/purse [player]` (`!bank`) · Show the coins in a player's purse and bank\n\
-             `/mayor` · Show SkyBlock's mayor and minister with their perks\n\
-             `/bz <item>` (`!bazaar`) · Show what an item costs on the bazaar\n\
-             `/ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n\
+             `!level [player]` (`!lvl`) · Show a player's SkyBlock level\n\
+             `!skills [player] [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
+             `!catacombs [player] [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
+             `!slayer [player] [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
+             `!bestiary [player]` (`!be`) · Show a player's bestiary milestone\n\
+             `!f1 to !f7, !m1 to !m7 [player]` · Show a player's runs of a dungeon floor\n\
+             `!kuudra [player]` · Show a player's Kuudra runs\n\
+             `!trophyfish [player]` (`!tf`) · Show a player's trophy fish\n\
+             `!essence [player]` · Show a player's essence\n\
+             `!purse [player]` (`!bank`) · Show the coins in a player's purse and bank\n\
+             `!mayor` · Show SkyBlock's mayor and minister with their perks\n\
+             `!bz <item>` (`!bazaar`) · Show what an item costs on the bazaar\n\
+             `!ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n\
              **Guild**\n\
              `/online [rank] [count]` · List the guild members who are online\n\
              `/list` · List every guild member by rank\n\
@@ -191,7 +192,10 @@ fn no_two_commands_share_a_name_or_an_alias() {
         panic!("{actions:?}");
     };
     let mut seen = std::collections::HashMap::new();
-    for (line, text) in card_text(card).lines().enumerate() {
+    let text = card_text(card);
+    // The note under /help itself names only the prefix.
+    let rows = text.lines().filter(|line| !line.starts_with("-# "));
+    for (line, text) in rows.enumerate() {
         let names: std::collections::HashSet<String> = text
             .split('`')
             .skip(1)
@@ -237,7 +241,6 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "dungeons",
             "essence",
             "f1",
-            "floor",
             "forcelink",
             "guildinfo",
             "help",
@@ -309,9 +312,9 @@ fn the_help_card_keeps_the_arguments_with_every_switch_on() {
     let text = card_text(card);
     for shown in [
         "`/kick <player> <reason>` · ",
-        "`/ah <item>` (",
+        "`!ah <item>` (",
         "`/dicestats [player]` · ",
-        "`/floor <floor> [player]` (",
+        "`!f1 to !f7, !m1 to !m7 [player]` · ",
         "`/coleweighttop [period]` · ",
         "`/competition [action]` (",
         "\nnw",

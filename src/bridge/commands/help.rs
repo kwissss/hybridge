@@ -6,8 +6,8 @@ use super::member::HELP;
 use super::online::ONLINE;
 use super::skyblock::{CATACOMBS, SKILLS, and_list, or_list};
 use super::{
-    Argument, Category, Definition, Invocation, Level, all, failure_card, find, officer_prefix,
-    typed, works_in_game,
+    Argument, Category, Definition, Invocation, Level, all, failure_card, find, has_slash,
+    officer_prefix, typed, works_in_game,
 };
 use crate::bridge::cards::GREEN;
 use crate::bridge::commands::run::without_signs;
@@ -141,7 +141,11 @@ impl Core {
         match topic {
             Topic::Everything => everything(settings),
             Topic::Category(category) => {
-                card(category.name(), &rows(category.commands(), settings))
+                let mut text = rows(category.commands(), settings);
+                if !category.commands().all(has_slash) {
+                    text.push_str(&prefix_note(settings.command_prefix()));
+                }
+                card(category.name(), &text)
             }
             Topic::Command(definition) => card(
                 definition.title,
@@ -190,6 +194,16 @@ fn usage<'a>(name: String, arguments: impl Iterator<Item = &'a Argument>) -> Str
     })
 }
 
+// "!f1 to !f7, !m1 to !m7 [player]"
+fn prefix_usage(definition: &Definition, prefix: &str) -> String {
+    // A name such as !f7 is the first argument already.
+    let named = usize::from(!definition.prefix_names.is_empty());
+    let arguments = (definition.arguments.iter())
+        .skip(named)
+        .take_while(|argument| argument.kind.works_with_prefix());
+    usage(game_name(definition, prefix), arguments)
+}
+
 fn command_line(definition: &Definition, prefix: &str) -> String {
     if !works_in_game(definition) {
         let level = match definition.level {
@@ -205,12 +219,7 @@ fn command_line(definition: &Definition, prefix: &str) -> String {
     if let Some(help) = &definition.game_help {
         return format!("{name}{}. {}.", help.arguments, help.description);
     }
-    // A name such as !f7 is the first argument already.
-    let named = usize::from(!definition.prefix_names.is_empty());
-    let arguments = (definition.arguments.iter())
-        .skip(named)
-        .take_while(|argument| argument.kind.works_with_prefix());
-    let usage = usage(name, arguments);
+    let usage = prefix_usage(definition, prefix);
     let aliases: Vec<String> = (definition.aliases.iter())
         .map(|alias| format!("{prefix}{alias}"))
         .collect();
@@ -224,6 +233,9 @@ fn command_line(definition: &Definition, prefix: &str) -> String {
 
 // "`/invite <player> [rank]` or `!invite <player> [rank]`"
 fn card_usage(definition: &Definition, prefix: &str) -> String {
+    if !has_slash(definition) {
+        return format!("`{}`", prefix_usage(definition, prefix));
+    }
     let usage = usage(definition.name.into(), definition.arguments.iter());
     match officer_prefix(definition) {
         true => format!("`/{usage}` or `{prefix}{usage}`"),
@@ -232,21 +244,18 @@ fn card_usage(definition: &Definition, prefix: &str) -> String {
 }
 
 fn card_short_names(definition: &Definition, prefix: &str) -> Vec<String> {
-    let mut names: Vec<String> = (definition.aliases.iter())
+    (definition.aliases.iter())
         .map(|alias| format!("`{prefix}{alias}`"))
-        .collect();
-    if !definition.prefix_names.is_empty() {
-        names.push(format!(
-            "`{}`",
-            name_groups(definition.prefix_names, prefix)
-        ));
-    }
-    names
+        .collect()
 }
 
 fn command_text(definition: &Definition, prefix: &str) -> String {
+    let place = match has_slash(definition) {
+        true => "",
+        false => ", in the bridge channels",
+    };
     let mut text = format!(
-        "{} · For {}\n{}\n",
+        "{} · For {}{place}\n{}\n",
         card_usage(definition, prefix),
         definition.level.members(),
         definition.description
@@ -257,13 +266,14 @@ fn command_text(definition: &Definition, prefix: &str) -> String {
     let short_names = card_short_names(definition, prefix);
     match short_names.as_slice() {
         [] => {}
-        // The names of the floors are one text with several names.
-        [one] if definition.prefix_names.is_empty() => {
-            text.push_str(&format!("Short name: {one}"));
-        }
+        [one] => text.push_str(&format!("Short name: {one}")),
         several => text.push_str(&format!("Short names: {}", several.join(", "))),
     }
     text
+}
+
+fn prefix_note(prefix: &str) -> String {
+    format!("-# Commands with `{prefix}` work in the bridge channels.\n")
 }
 
 fn rows(definitions: impl Iterator<Item = &'static Definition>, settings: &Settings) -> String {
@@ -286,6 +296,7 @@ fn everything(settings: &Settings) -> Card {
     // Only help itself is for everyone and in no category.
     let help = of_level(Level::Everyone).filter(|definition| definition.category.is_none());
     let mut text = rows(help, settings);
+    text.push_str(&prefix_note(settings.command_prefix()));
     for category in CATEGORIES {
         if category.is_on(settings) {
             let rows = rows(category.commands(), settings);

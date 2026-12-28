@@ -4,11 +4,9 @@ use super::skyblock::and_list;
 use super::{Category, Definition, Invocation, Level, Run};
 use crate::bridge::bold::bold;
 use crate::bridge::cached::{Cached, State};
-use crate::bridge::cards::GREEN;
 use crate::bridge::fetch_queue::{Fetch, unavailable};
 use crate::bridge::skyblock_election::{Election, Politician};
-use crate::bridge::skyblock_events::{mayor_section, voting_section};
-use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
+use crate::bridge::{Action, CommandAnswer, Core, Requester};
 
 pub const MAYOR: Definition = Definition {
     name: "mayor",
@@ -20,7 +18,7 @@ pub const MAYOR: Definition = Definition {
     level: Level::Everyone,
     cooldown: Duration::from_secs(10),
     arguments: &[],
-    run: Run::Answer(mayor),
+    run: Run::Chat(mayor),
     limit: None,
     approval: None,
     link_hint: false,
@@ -72,19 +70,12 @@ impl Core {
         let election = &self.mayors.election;
         match election.value() {
             Some(answer) if election.state(FRESH, now) == State::Ready => {
-                let answer = CommandAnswer::new(game_line(answer), card(answer));
+                let answer = CommandAnswer::in_game(game_line(answer));
                 self.answer(requester, answer)
             }
             _ => self.lookup_failure(&MAYOR, requester, unavailable(&Fetch::Election)),
         }
     }
-}
-
-fn card(election: &Election) -> Card {
-    let sections = std::iter::once(mayor_section(election, "the mayor"))
-        .chain(election.open.as_ref().map(voting_section))
-        .collect();
-    Card::new(GREEN, None, sections, Vec::new())
 }
 
 fn game_line(election: &Election) -> String {
