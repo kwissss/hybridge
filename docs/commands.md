@@ -6,13 +6,13 @@ Each other command is a slash command on Discord. One without a `/` in the table
 
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only. A Soopy command gets none then.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 | Command                                                                                | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `!level [player]`                                                                      | shows a SkyBlock level                                                                                                                  |
 | `!skills <player> [skill]`, `!catacombs <player> [class]`, `!slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels                                                                                               |
-| `!bestiary [player]`                                                                   | shows the last bestiary milestone whose reward the player claimed                                                                       |
+| `!bestiary [player]`, `!bestiary <player> <family>`                                    | shows the last bestiary milestone whose reward the player claimed, or the kills and deaths of a [family or area](#bestiary)             |
 | `!f1 [player]` to `!f7 [player]`, `!m1 [player]` to `!m7 [player]`                     | shows the completions and the fastest times of a dungeon floor                                                                          |
 | `!kuudra [player]`, `!trophyfish [player]`, `!essence [player]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `!purse [player]`                                                                      | shows the coins in the purse, the bank, and the personal bank                                                                           |
@@ -55,6 +55,16 @@ A player can hide parts of their SkyBlock data, and a lookup then says which API
 ## Inactivity notices
 
 `inactivity 2 weeks exams` tells the officers that you're away. The purge skips a member with a notice, and also for 3 days after the notice runs out or the member ends it with `back`. When a notice runs out, the member gets a DM. After an officer removes a notice with `back <player>`, the purge can list the member at once.
+
+## Bestiary
+
+`!bestiary <player> <family>` (or `!be`) answers with how often the player killed a family of mobs, how often it killed them, and the kills per death: `!be PolarBlunk wiki tiki`. A bridge channel also shows the tier and the kills that are missing for the next one. The first word is always the player, also when you ask about yourself.
+
+An area works in place of a family, such as `!be PolarBlunk lotus atoll`, and shows its families with the most kills first. The line in the game holds only as many as fit, and a bridge channel says how many are left out.
+
+The search is the one of [`bz`](#prices), and a family comes before an area: `end` finds the Enderman, and `the end` the area. Bat and Enderman are each the name of two families, so the answer shows the one with the most kills and its place.
+
+The names come from the list of mobs of [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO), which Hybridge reads at most once a day. A mob that the list lacks can't be looked up. A death counts only when it's to a mob of the family, so a death to the totem of a Wiki Tiki doesn't count for the Wiki Tiki.
 
 ## Prices
 

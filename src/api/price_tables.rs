@@ -1,11 +1,11 @@
 // The item names and the price tables come in answers of up to 5 MB, so the core gets a small
 // table instead: the ID and the name of each item, the ID, both prices, and the trade of each
 // bazaar product, or the ID and the lowest BIN of each item. The coleweight leaderboard of 5,000
-// players comes down to the weight of each place. An answer without a table counts as a failed
-// read.
+// players comes down to the weight of each place, and the bestiary to the name, the areas, the mob
+// IDs, and the tiers of each family. An answer without a table counts as a failed read.
 use serde_json::{Value, json};
 
-use crate::bridge::{BazaarRow, Fetch, LowestBinRow, NameRow};
+use crate::bridge::{BazaarRow, FamilyRow, Fetch, LowestBinRow, NameRow};
 use crate::telemetry::NOT_THE_JSON;
 
 type Rows = fn(&Value) -> Option<Value>;
@@ -17,6 +17,7 @@ pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
         Fetch::Bazaar => |answer| bazaar(answer).map(|rows| json!(rows)),
         Fetch::LowestBins => |answer| lowest_bins(answer).map(|rows| json!(rows)),
         Fetch::ColeweightLeaderboard => |answer| weights(answer).map(|rows| json!(rows)),
+        Fetch::BestiaryFamilies => |answer| bestiary(answer).map(|rows| json!(rows)),
         Fetch::UuidOfName(_)
         | Fetch::UuidsOfNames(_)
         | Fetch::NameOfUuid(_)
@@ -76,6 +77,50 @@ fn lowest_bins(answer: &Value) -> Option<Vec<LowestBinRow>> {
     let prices = answer.as_object()?.iter();
     let rows = prices.filter_map(|(id, price)| Some((id.clone(), price.as_f64()?)));
     Some(rows.collect())
+}
+
+// Beside the brackets, each entry is a category, which holds its families in `mobs`, or
+// subcategories that do.
+fn bestiary(answer: &Value) -> Option<Vec<FamilyRow>> {
+    let mut rows = Vec::new();
+    for category in answer.as_object()?.values() {
+        let Some(name) = category["name"].as_str() else {
+            continue;
+        };
+        let subcategories = (category.as_object()?.values())
+            .filter_map(|group| Some((group, vec![name, group["name"].as_str()?])));
+        for (group, areas) in std::iter::once((category, vec![name])).chain(subcategories) {
+            let areas: Vec<String> = areas.into_iter().map(String::from).collect();
+            let families = group["mobs"].as_array().into_iter().flatten();
+            rows.extend(families.filter_map(|family| {
+                Some((
+                    family["name"].as_str()?.into(),
+                    areas.clone(),
+                    strings(&family["mobs"])?,
+                    tiers(answer, family)?,
+                ))
+            }));
+        }
+    }
+    Some(rows)
+}
+
+fn strings(list: &Value) -> Option<Vec<String>> {
+    (list.as_array()?.iter())
+        .map(|text| text.as_str().map(String::from))
+        .collect()
+}
+
+// The kills that each tier of a family needs: the numbers of its bracket, up to its cap.
+fn tiers(answer: &Value, family: &Value) -> Option<Vec<u64>> {
+    let brackets = match family["bracketType"].as_str() {
+        Some(kind) => &answer["bracketSets"][kind],
+        None => &answer["brackets"],
+    };
+    let bracket = brackets[family["bracket"].as_u64()?.to_string()].as_array()?;
+    let cap = family["cap"].as_u64()?;
+    let tiers = bracket.iter().filter_map(Value::as_u64);
+    Some(tiers.filter(|kills| *kills <= cap).collect())
 }
 
 // The weight of each place, from the first one on. A missing row would move the places after it.
