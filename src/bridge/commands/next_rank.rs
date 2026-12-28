@@ -173,6 +173,7 @@ impl Core {
         &mut self,
         uuid: PlayerUuid,
         profile: &Result<Option<Profile>, String>,
+        read_at: Instant,
         now: Instant,
     ) -> Vec<Action> {
         let mut waited = false;
@@ -184,7 +185,7 @@ impl Core {
         let mut actions = Vec::new();
         // The player can leave while the lookup runs.
         if waited && self.membership(uuid) == Membership::In {
-            actions.extend(self.rank_level_changed(uuid, profile, now));
+            actions.extend(self.rank_level_changed(uuid, profile, read_at));
         }
         actions.extend(self.next_ranks_ready(now));
         actions

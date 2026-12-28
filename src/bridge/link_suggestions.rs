@@ -1,15 +1,12 @@
 use std::cell::{Ref, RefCell};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU64;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::link_members_page::LinkMembersView;
-use super::lookups::{KeyState, Question};
+use super::lookups::{KeyState, PLAYER_TTL, Question, Read};
 use super::member_searches::Searched;
 use super::{Action, Core, PlayerUuid};
-
-// Link members reads a profile again once its last read is this old.
-const FRESH: Duration = Duration::from_secs(3600);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ServerMemberRead {
@@ -258,7 +255,7 @@ impl Core {
         })
     }
 
-    // Reads the profiles of these players that no read in the last hour covers.
+    // Reads the profiles of these players whose last read is too old or missing.
     pub(super) fn read_profile_names(
         &mut self,
         players: Vec<PlayerUuid>,
@@ -269,7 +266,7 @@ impl Core {
         }
         let names = &mut self.profile_names;
         for uuid in players {
-            let fresh = (names.read.get(&uuid)).is_some_and(|(at, _)| now - *at < FRESH);
+            let fresh = (names.read.get(&uuid)).is_some_and(|(at, _)| now - *at < PLAYER_TTL);
             if !fresh && !names.queue.contains(&uuid) && names.current != Some(uuid) {
                 names.queue.push_back(uuid);
             }
@@ -320,18 +317,18 @@ impl Core {
     pub(super) fn profile_name_read(
         &mut self,
         uuid: PlayerUuid,
-        named: &Result<Option<String>, String>,
+        read: &Result<Read<Option<String>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        if let Ok(named) = named {
-            (self.profile_names.read).insert(uuid, (now, named.clone()));
+        if let Ok(Read { found, at }) = read {
+            (self.profile_names.read).insert(uuid, (*at, found.clone()));
         }
         let mut actions = self.next_member_search(now);
         if self.profile_names.current != Some(uuid) {
             return actions;
         }
         // With a refused key, each read would fail at Hypixel.
-        if named.is_err() && self.lookups.key == KeyState::Rejected {
+        if read.is_err() && self.lookups.key == KeyState::Rejected {
             self.profile_names.queue.clear();
         }
         actions.extend(self.profile_name_next(now));

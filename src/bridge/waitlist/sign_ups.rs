@@ -3,9 +3,9 @@ use std::time::{Duration, Instant};
 
 use super::{Change, Eligibility};
 use crate::bridge::answer_style::thousands;
-use crate::bridge::cards::{GREEN, RED};
+use crate::bridge::cards::{GREEN, RED, unix};
 use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
-use crate::bridge::lookups::{Asking, Profile, Question};
+use crate::bridge::lookups::{Asking, PLAYER_TTL, Profile, Question};
 use crate::bridge::requester::{CommandAnswer, Requester};
 use crate::bridge::{Action, Card, Core, PlayerUuid, Press};
 
@@ -82,6 +82,7 @@ impl Core {
         sign_up: Option<SignUp>,
         asked: PlayerUuid,
         profile: &Result<Option<Profile>, String>,
+        read_at: Instant,
         now: Instant,
     ) -> Vec<Action> {
         self.waitlist.level_checks.failed_at = profile.is_err().then_some(now);
@@ -89,6 +90,11 @@ impl Core {
             return vec![];
         };
         let min = self.settings.min_level();
+        // Until then, a press on Join gets the kept answer.
+        let next_read = format!(
+            "Hybridge can read your profile again <t:{}:R>.",
+            unix(self.wall_time(read_at + PLAYER_TTL))
+        );
         let refused = match (self.may_sign_up(sign_up.member), profile) {
             (Err(refused), _) => Some(refused),
             (Ok(_), _) if min == 0 => None,
@@ -96,13 +102,13 @@ impl Core {
             (Ok(_), Err(_)) => Some((NOT_CHECKED.into(), RED)),
             (Ok(_), Ok(None)) => Some((
                 format!(
-                    "You have no SkyBlock profile, and the guild asks for level {min}. {ONCE_REACHED}"
+                    "You have no SkyBlock profile, and the guild asks for level {min}. {ONCE_REACHED} {next_read}"
                 ),
                 RED,
             )),
             (Ok(_), Ok(Some(found))) if found.best_level < u64::from(min) => Some((
                 format!(
-                    "You're level {}, and the guild asks for {min}. {ONCE_REACHED}",
+                    "You're level {}, and the guild asks for {min}. {ONCE_REACHED} {next_read}",
                     found.best_level
                 ),
                 RED,
