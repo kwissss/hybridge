@@ -174,6 +174,7 @@ mod soopy;
 mod staff_summary;
 mod stops;
 mod suggestions;
+mod sync_outcomes;
 mod sync_reasons;
 mod sync_runs;
 mod to_discord;
@@ -255,8 +256,7 @@ pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
     AccountState, Action, Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser,
     Event, FormField, Interaction, LinkEncoder, MemberSearch, MentionNames, NamedMember,
-    NicknameRead, NicknameResult, PanelResponse, Press, PressKind, Relayed, Reply, Response,
-    RoleResult, Side, SlashCommand, SyncOutcome,
+    NicknameRead, PanelResponse, Press, PressKind, Relayed, Reply, Response, Side, SlashCommand,
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]
@@ -333,6 +333,7 @@ use shared_searches::SharedSearches;
 use shown_guild::ShownGuild;
 use soopy::Soopy;
 pub use stops::StopReason;
+pub use sync_outcomes::{NicknameResult, RoleResult, SyncOutcome};
 pub use trace_note::{SentLine, TraceNote};
 use unhandled::Unhandled;
 use version_notice::VersionNotice;
