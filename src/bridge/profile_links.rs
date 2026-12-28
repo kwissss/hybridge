@@ -2,11 +2,11 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::accounts::{Link, LinkFinding};
-use super::cards::GREEN;
+use super::cards::{GREEN, unix};
 use super::commands;
 use super::directory::{Player, Unknown};
 use super::discord_text::OutsideText;
-use super::lookups::Question;
+use super::lookups::{PLAYER_TTL, Question, Read};
 use super::{Action, Card, CommandAnswer, Core, PlayerUuid, Requester};
 
 // A link through the Hypixel profile.
@@ -64,7 +64,7 @@ impl Core {
     pub(super) fn profile_link_answered(
         &mut self,
         uuid: PlayerUuid,
-        named: &Result<Option<String>, String>,
+        read: &Result<Read<Option<String>>, String>,
     ) -> Vec<Action> {
         let mut actions = Vec::new();
         for (
@@ -77,20 +77,33 @@ impl Core {
         ) in self.links.asking.collect(uuid)
         {
             let shown = OutsideText::from(&player);
+            let named = read.as_ref().map(|read| (read.found.as_ref(), read.at));
             let text = match named {
-                Ok(Some(named)) if named.eq_ignore_ascii_case(&username) => {
+                Ok((Some(named), _)) if named.eq_ignore_ascii_case(&username) => {
                     actions.extend(self.linked_by_profile(member, uuid, requester, &player));
                     continue;
                 }
-                Ok(Some(_)) => format!("{shown}'s Hypixel profile names another Discord account."),
-                Ok(None) => format!(
-                    "{shown}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media, then try again."
+                Ok((Some(_), at)) => format!(
+                    "{shown}'s Hypixel profile names another Discord account. {}",
+                    self.other_ways(at)
+                ),
+                Ok((None, at)) => format!(
+                    "{shown}'s Hypixel profile names no Discord account. Set it in the game in the profile menu under Social Media. {}",
+                    self.other_ways(at)
                 ),
                 Err(text) => text.clone(),
             };
             actions.extend(self.profile_link_failed(requester, &text));
         }
         actions
+    }
+
+    // The kept answer hides a new name until then, and the code needs no read.
+    fn other_ways(&self, read_at: Instant) -> String {
+        format!(
+            "Hybridge can read the profile again <t:{}:R>. Guild members can run /link without a name to link with a code now.",
+            unix(self.wall_time(read_at + PLAYER_TTL))
+        )
     }
 
     fn linked_by_profile(

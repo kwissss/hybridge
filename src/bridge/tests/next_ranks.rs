@@ -362,6 +362,26 @@ fn nextrank_reads_at_most_one_profile_and_saves_its_level_once() {
 }
 
 #[test]
+fn a_level_from_a_kept_answer_is_saved_with_the_time_of_the_read() {
+    let rules = vec![member_start(), rule("Elite", None, None, Some(200))];
+    let (mut core, now) = with_guild_data(start(rules));
+    answered(&mut core, typed("!level Alex"), 18_850, now);
+    let two_hours = Duration::from_secs(7200);
+    let actions = core.handle(asked("Alex"), now + two_hours);
+    let saved = actions.iter().find_map(|action| match action {
+        Action::Save(Part::SkyBlockLevels(changes)) => Some(&changes.written),
+        _ => None,
+    });
+    let level = SkyBlockLevel {
+        uuid: ALEX,
+        level: 188,
+        // The setup of the core takes 4 seconds.
+        at: wall(4),
+    };
+    assert_eq!(saved, Some(&vec![level]));
+}
+
+#[test]
 fn a_member_who_leaves_during_the_lookup_gets_no_next_rank_and_no_kept_level() {
     let rules = vec![member_start(), rule("Elite", None, None, Some(200))];
     let (mut core, now) = with_guild_data(start(rules));
