@@ -1,14 +1,8 @@
-use std::time::{Duration, Instant};
-
-use super::cached::{Cached, State};
-use super::commands::Invocation;
-use super::fetch_queue::unavailable;
 use super::item_names;
 use super::item_search::{Match, Words, best};
-use super::lookup_answers::{Lookup, NO_API_KEY};
-use super::{Action, CommandAnswer, Core, Fetch};
-
-const FAMILIES_COUNT: Duration = Duration::from_secs(86_400);
+use super::list_lookups::{List, ListLookups};
+use super::lookup_answers::Lookup;
+use super::{Core, Fetch};
 
 // The row of a family in the small table that the API adapter makes, as a JSON array: its name, its
 // category and then its subcategory if it has one, its mob IDs, and the kills that each tier needs.
@@ -29,15 +23,17 @@ pub struct Area {
     pub families: Vec<Family>,
 }
 
-struct Table {
+pub(super) struct Bestiary {
     // The families by their names, where one name can stand for several.
     families: Vec<(Words, Vec<Family>)>,
     // The categories and the subcategories, where those with one name are one area.
     areas: Vec<(Words, Area)>,
 }
 
-impl Table {
-    // None for a body that holds no row, which counts as a failed read.
+impl List for Bestiary {
+    const FETCH: Fetch = Fetch::BestiaryFamilies;
+    const NO_MATCH: &'static str = "No family or area has that name. Check the spelling.";
+
     fn of(body: &str) -> Option<Self> {
         let rows: Vec<FamilyRow> = serde_json::from_str(body).ok()?;
         let mut families: Vec<(Words, Vec<Family>)> = Vec::new();
@@ -88,52 +84,8 @@ impl Table {
                     })
             })
     }
-}
 
-#[derive(Default)]
-pub(super) struct Bestiary {
-    table: Cached<Table>,
-    // With what the member typed for the family.
-    waiting: Vec<(Words, Invocation)>,
-}
-
-impl Core {
-    pub(super) fn ask_bestiary(
-        &mut self,
-        typed: &str,
-        invocation: Invocation,
-        now: Instant,
-    ) -> Vec<Action> {
-        // Without an API key the table helps nobody.
-        if !self.settings.lookups() {
-            let answer = CommandAnswer::in_game(NO_API_KEY.into());
-            return self.answer(invocation.requester, answer);
-        }
-        self.bestiary_step(Words::of(typed), invocation, now)
-    }
-
-    // Starts the lookup, or asks for the table that it still needs.
-    fn bestiary_step(&mut self, typed: Words, invocation: Invocation, now: Instant) -> Vec<Action> {
-        if self.bestiary.table.state(FAMILIES_COUNT, now) == State::Missing {
-            self.bestiary.waiting.push((typed, invocation));
-            return self.fetch(Fetch::BestiaryFamilies, now);
-        }
-        // The families change rarely, so the old ones still count after a failed read.
-        let failure = match self.bestiary.table.value() {
-            None => unavailable(&Fetch::BestiaryFamilies),
-            Some(table) => match table.find(&typed) {
-                Some(lookup) => return self.start_lookup(lookup, invocation, now),
-                None => "No family or area has that name. Check the spelling.".into(),
-            },
-        };
-        self.answer(invocation.requester, CommandAnswer::in_game(failure))
-    }
-
-    pub(super) fn bestiary_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
-        self.bestiary.table.store(body.and_then(Table::of), now);
-        let waiting = std::mem::take(&mut self.bestiary.waiting);
-        (waiting.into_iter())
-            .flat_map(|(typed, invocation)| self.bestiary_step(typed, invocation, now))
-            .collect()
+    fn lookups(core: &mut Core) -> &mut ListLookups<Self> {
+        &mut core.bestiary
     }
 }

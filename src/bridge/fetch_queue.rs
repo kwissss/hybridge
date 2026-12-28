@@ -1,6 +1,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
+use super::bestiary::Bestiary;
 use super::hypixel_news::Listed;
 use super::{Action, Core, PlayerUuid};
 
@@ -463,7 +464,7 @@ impl Core {
             Fetch::ItemNames => self.item_names_fetched(body, now),
             Fetch::Bazaar => self.bazaar_fetched(body, now),
             Fetch::LowestBins => self.lowest_bins_fetched(body, now),
-            Fetch::BestiaryFamilies => self.bestiary_fetched(body, now),
+            Fetch::BestiaryFamilies => self.list_fetched::<Bestiary>(body, now),
             Fetch::Coleweight(uuid) => self.coleweight_fetched(uuid, body, now),
             Fetch::ColeweightLeaderboard => self.leaderboard_fetched(body, now),
             Fetch::ColeweightCosts => self.coleweight_costs_fetched(body),

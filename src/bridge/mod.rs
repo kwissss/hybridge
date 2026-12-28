@@ -92,6 +92,7 @@ mod link_review;
 mod link_suggestions;
 mod links;
 mod list_announcements;
+mod list_lookups;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
@@ -283,6 +284,7 @@ use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use link_suggestions::ProfileNames;
 pub use link_suggestions::{ServerMember, ServerMemberRead};
+use list_lookups::ListLookups;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
@@ -364,7 +366,7 @@ pub struct Core {
     next_ranks: NextRanks,
     mayors: Mayors,
     soopy: Soopy,
-    bestiary: Bestiary,
+    bestiary: ListLookups<Bestiary>,
     market_prices: MarketPrices,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
@@ -529,7 +531,7 @@ impl Core {
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             soopy: Soopy::default(),
-            bestiary: Bestiary::default(),
+            bestiary: ListLookups::default(),
             market_prices: MarketPrices::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),
