@@ -39,7 +39,7 @@ pub enum Fetch {
     Bazaar,
     // The lowest BIN of all items on the auction house, from a service that is not Hypixel's.
     LowestBins,
-    // The prices of skyhelper-networth, and Hypixel's list of all items with what its scripts read of
+    // The prices of SkyHelper, and Hypixel's list of all items with what its scripts read of
     // each one. They go to the engine, so the core gets an empty body for a good read.
     NetworthPrices,
     NetworthItems,
