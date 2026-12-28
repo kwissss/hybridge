@@ -234,7 +234,19 @@ fn a_chat_line_that_waits_for_its_head_ends_the_group() {
     assert_eq!(handle(&mut core, alex_leaves(), now), []);
     let later = handle(&mut core, no_player("bob"), now);
     assert!(
-        matches!(&later[..], [Action::PostChat(_), Action::Post { .. }]),
+        matches!(
+            &later[..],
+            [
+                Action::Post {
+                    post: Post::Chat(_),
+                    ..
+                },
+                Action::Post {
+                    post: Post::Card { .. },
+                    ..
+                }
+            ]
+        ),
         "{later:?}"
     );
 }

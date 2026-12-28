@@ -137,9 +137,13 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
     let held = core.handle(command_line("hi all"), now);
     assert_eq!(uuid_fetches(&held), 1, "{held:?}");
     assert!(
-        !held
-            .iter()
-            .any(|action| matches!(action, Action::PostChat(_))),
+        !held.iter().any(|action| matches!(
+            action,
+            Action::Post {
+                post: Post::Chat(_),
+                ..
+            }
+        )),
         "{held:?}"
     );
     let expected = Card {
@@ -153,8 +157,8 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
         ..notification("", GRAY)
     };
     assert_eq!(
-        without_saves(core.handle(mojang("Steve"), now)),
-        [Action::PostChat(ChatPost {
+        untagged(without_saves(core.handle(mojang("Steve"), now))),
+        [untagged_post(Post::Chat(ChatPost {
             channel: GUILD_CHANNEL,
             lines: RelayedLines::Card(expected),
             pings: Vec::new(),
@@ -162,7 +166,7 @@ fn a_card_post_of_an_unknown_author_waits_for_the_head_from_the_lines_lookup() {
                 chat: Chat::Guild,
                 messages: 1,
             }],
-        })]
+        }))]
     );
 }
 
@@ -178,7 +182,7 @@ fn head_card_post(head: Option<CardHead>) -> Action {
         ],
         ..notification("", GRAY)
     };
-    Action::PostChat(ChatPost {
+    untagged_post(Post::Chat(ChatPost {
         channel: GUILD_CHANNEL,
         lines: RelayedLines::Card(card),
         pings: Vec::new(),
@@ -186,7 +190,7 @@ fn head_card_post(head: Option<CardHead>) -> Action {
             chat: Chat::Guild,
             messages: 1,
         }],
-    })
+    }))
 }
 
 // The thumbnail needs the author's UUID and no head emoji, so the post waits for the lookup
@@ -196,13 +200,17 @@ fn a_head_card_post_of_an_unknown_author_waits_for_the_thumbnail_from_the_lines_
     let (mut core, now) = ready_core_with(card_with_time().with_card_head(HeadSize::Large));
     let held = core.handle(command_line("hi all"), now);
     assert!(
-        !held
-            .iter()
-            .any(|action| matches!(action, Action::PostChat(_))),
+        !held.iter().any(|action| matches!(
+            action,
+            Action::Post {
+                post: Post::Chat(_),
+                ..
+            }
+        )),
         "{held:?}"
     );
     assert_eq!(
-        without_saves(core.handle(mojang("Steve"), now)),
+        untagged(without_saves(core.handle(mojang("Steve"), now))),
         [head_card_post(Some(CardHead::Thumbnail(STEVE)))]
     );
 }
@@ -213,7 +221,7 @@ fn a_head_card_post_goes_without_the_thumbnail_when_mojang_cannot_name_the_autho
     let (mut core, now) = ready_core_with(card_with_time().with_card_head(HeadSize::Large));
     core.handle(command_line("hi all"), now);
     assert_eq!(
-        without_saves(core.handle(no_player("steve"), now)),
+        untagged(without_saves(core.handle(no_player("steve"), now))),
         [head_card_post(None)]
     );
 
@@ -222,7 +230,9 @@ fn a_head_card_post_goes_without_the_thumbnail_when_mojang_cannot_name_the_autho
     let early = now + Duration::from_millis(4900);
     assert_eq!(without_saves(core.handle(Event::Tick, early)), []);
     assert_eq!(
-        without_saves(core.handle(Event::Tick, now + Duration::from_secs(5))),
+        untagged(without_saves(
+            core.handle(Event::Tick, now + Duration::from_secs(5))
+        )),
         [head_card_post(None)]
     );
 }
@@ -255,7 +265,7 @@ fn an_author_whom_mojang_cannot_name_costs_one_request_per_line() {
         assert!(
             actions
                 .iter()
-                .any(|action| matches!(action, Action::PostChat(_) | Action::Post { .. })),
+                .any(|action| matches!(action, Action::Post { .. })),
             "{index}: {actions:?}"
         );
     }

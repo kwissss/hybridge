@@ -124,7 +124,9 @@ fn a_guild_notification_comes_after_the_lines_before_it() {
     let mut core = core_from(settings().with_login_notices(LoginNotices::On));
     let now = Instant::now();
     assert_eq!(
-        without_last_seen(core.handle(line("Guild > [VIP] Steve: bye all"), now)),
+        untagged(without_last_seen(
+            core.handle(line("Guild > [VIP] Steve: bye all"), now)
+        )),
         [chat_post(
             GUILD_CHANNEL,
             said_card("Steve", GRAY, &["bye all"]),

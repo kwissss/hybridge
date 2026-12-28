@@ -4,7 +4,11 @@ fn counts(actions: Vec<Action>) -> Vec<Relayed> {
     actions
         .into_iter()
         .flat_map(|action| match action {
-            Action::PostChat(post) => post.relayed,
+            Action::PostChat(post)
+            | Action::Post {
+                post: Post::Chat(post),
+                ..
+            } => post.relayed,
             _ => Vec::new(),
         })
         .collect()
@@ -83,7 +87,7 @@ fn bridge_answers_do_not_count() {
     let actions = shown_back(&mut core, actions, now);
     let posts = actions
         .iter()
-        .filter(|action| matches!(action, Action::PostChat(_)))
+        .filter(|action| matches!(action, Action::PostChat(_) | Action::Post { .. }))
         .count();
     assert_eq!(posts, 2);
     assert_eq!(

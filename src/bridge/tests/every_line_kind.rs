@@ -116,7 +116,7 @@ fn a_line_of_each_kind_does_something_or_has_a_reason_to_be_dropped() {
             text: text.into(),
             colors: colors.to_vec(),
         });
-        let actions = core.handle(event, now);
+        let actions = untagged(core.handle(event, now));
         match fate {
             Fate::Gives(expected) => {
                 for action in expected {

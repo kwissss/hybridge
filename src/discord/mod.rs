@@ -9,6 +9,7 @@ mod message;
 pub mod panel;
 mod panel_components;
 pub mod post;
+mod reaction;
 mod responses;
 mod retries;
 pub mod role_sync;
@@ -73,6 +74,7 @@ pub async fn run_gateway(
         | EventTypeFlags::MESSAGE_CREATE
         | EventTypeFlags::MESSAGE_DELETE
         | EventTypeFlags::MESSAGE_DELETE_BULK
+        | EventTypeFlags::REACTION_ADD
         | EventTypeFlags::GUILD_CREATE
         | EventTypeFlags::GUILD_UPDATE
         | EventTypeFlags::GUILD_DELETE
@@ -207,6 +209,12 @@ pub async fn run_gateway(
             }
             Ok(GatewayEvent::MessageDeleteBulk(deleted)) => {
                 Event::MessagesDeleted(deleted.ids.into_iter().map(Id::into_nonzero).collect())
+            }
+            Ok(GatewayEvent::ReactionAdd(added)) => {
+                let Some(reaction) = reaction::reaction(*added) else {
+                    continue;
+                };
+                Event::Reacted(Box::new(reaction))
             }
             Ok(_) => continue,
             Err(err) => {
@@ -376,15 +384,17 @@ fn guild_member_roles(member: Option<&PartialMember>) -> Vec<NonZeroU64> {
 }
 
 fn discord_user(user: &User, member: Option<&PartialMember>, webhook: bool) -> DiscordUser {
-    let display_name = member
-        .and_then(|member| member.nick.clone())
-        .or_else(|| user.global_name.clone())
-        .unwrap_or_else(|| user.name.clone());
     DiscordUser {
-        display_name,
+        display_name: shown_name(user, member.and_then(|member| member.nick.clone())),
         username: user.name.clone(),
         bot: user.bot || webhook,
     }
+}
+
+// The name that the server shows for a user.
+fn shown_name(user: &User, nick: Option<String>) -> String {
+    nick.or_else(|| user.global_name.clone())
+        .unwrap_or_else(|| user.name.clone())
 }
 
 #[cfg(test)]
@@ -393,6 +403,8 @@ mod interaction_tests;
 mod members_tests;
 #[cfg(test)]
 mod message_tests;
+#[cfg(test)]
+mod reaction_tests;
 #[cfg(test)]
 mod render_tests;
 #[cfg(test)]

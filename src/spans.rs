@@ -33,6 +33,9 @@ pub fn event_fields(event: &Event) -> Fields {
         Event::DiscordMessage(message) => {
             fields.push(("hybridge.discord.channel.id", message.channel.to_string()));
         }
+        Event::Reacted(reaction) => {
+            fields.push(("hybridge.discord.channel.id", reaction.channel.to_string()));
+        }
         Event::Fetched(fetched) => fields.extend(fetch_fields(&fetched.fetch)),
         Event::ShuttingDown(reason) => {
             fields.push(("hybridge.shutdown.reason", reason.name().into()))
@@ -269,6 +272,8 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
             | Action::RelayedToGame(_)
             | Action::MessageLost(_)
             | Action::AnsweredLate { .. }
+            | Action::ReactionSeen(_)
+            | Action::ReactionLineDone(_)
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::LogPlayer(_)

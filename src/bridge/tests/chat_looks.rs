@@ -49,7 +49,7 @@ fn looked(settings: Settings) -> Core {
 }
 
 fn post(lines: RelayedLines, messages: u32) -> Action {
-    let post = ChatPost {
+    untagged_post(Post::Chat(ChatPost {
         channel: GUILD_CHANNEL,
         lines,
         pings: Vec::new(),
@@ -57,11 +57,7 @@ fn post(lines: RelayedLines, messages: u32) -> Action {
             chat: Chat::Guild,
             messages,
         }],
-    };
-    match post.lines {
-        RelayedLines::Card(_) => Action::PostChat(post),
-        _ => untagged_post(Post::Chat(post)),
-    }
+    }))
 }
 
 fn card(sections: &[&str], head: Option<CardHead>, color: Option<u32>) -> RelayedLines {
@@ -247,7 +243,7 @@ fn hypixels_warning_after_a_message_is_not_relayed() {
         "come to our discord\nPlease be mindful of Discord links in chat as they may pose a security risk",
     );
     assert_eq!(
-        relay(&mut core, said),
+        untagged(relay(&mut core, said)),
         [post(default_card("come to our discord"), 1)]
     );
 }
