@@ -4,7 +4,7 @@ use super::members_page::{feed, four_members, officer_opens};
 use super::panel::{member_press, panel_of, panel_press, text};
 use super::*;
 
-// The Discord user of the slash commands and the presses in these tests, who has no role.
+// The Discord user of the slash commands and the presses, who has no role except in the kick tests.
 const LISTED: u64 = 7;
 const HELPER_ROLE: u64 = 30;
 
