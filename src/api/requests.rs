@@ -61,6 +61,11 @@ pub(super) fn request(fetch: &Fetch, lowest_bins: &Url) -> OutsideRequest {
             "/v2/player",
             Carries::ApiKey,
         ),
+        Fetch::OnlineStatus(uuid) => get(
+            address(HYPIXEL, &format!("/v2/status?uuid={uuid}")),
+            "/v2/status",
+            Carries::ApiKey,
+        ),
         // The smallest Hypixel endpoint that needs a key.
         Fetch::KeyCheck => fixed(HYPIXEL, "/v2/punishmentstats", Carries::ApiKey),
         Fetch::Guild(uuid) => get(
@@ -150,6 +155,7 @@ mod tests {
             Fetch::Coleweight(_) => 15,
             Fetch::ColeweightLeaderboard => 16,
             Fetch::ColeweightCosts => 17,
+            Fetch::OnlineStatus(_) => 18,
         }
     }
 
@@ -285,6 +291,13 @@ mod tests {
                 "https://ninjune.dev/api/cwinfo",
                 "/api/cwinfo",
                 Carries::UserAgent,
+            ),
+            (
+                Fetch::OnlineStatus(STEVE),
+                Method::Get,
+                "https://api.hypixel.net/v2/status?uuid=8667ba71b85a4004af54457a9734eed7",
+                "/v2/status",
+                Carries::ApiKey,
             ),
         ];
         let address = Url::parse(lowest_bins).unwrap();

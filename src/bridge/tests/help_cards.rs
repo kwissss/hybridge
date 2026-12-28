@@ -2,7 +2,7 @@ use super::help_words::{FUN_OFF, answer_in_game};
 use super::*;
 
 // The private card of /help with a word, or without one when the word is empty.
-fn card_for(settings: Settings, word: &str) -> Card {
+pub(super) fn card_for(settings: Settings, word: &str) -> Card {
     let (mut core, now) = ready_core_with(settings);
     let actions = core.handle(slash_in(OTHER_CHANNEL, "help", Some(word)), now);
     let [
@@ -47,7 +47,7 @@ fn help_on_discord_shows_the_section_of_a_category() {
     for row in ["`/list` · ", "`/member <player>` · "] {
         assert!(guild.contains(row), "{row}: {guild}");
     }
-    assert_eq!(guild.lines().count(), 13, "{guild}");
+    assert_eq!(guild.lines().count(), 15, "{guild}");
 }
 
 #[test]

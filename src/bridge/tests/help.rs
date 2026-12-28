@@ -9,7 +9,7 @@ pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online or !link
 
 // Each command that works in the game, with the first and the last floor of each kind.
 const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse coleweight coleweighttop competition online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse coleweight coleweighttop competition online seen nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -137,6 +137,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `!ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n\
              **Guild**\n\
              `/online [rank] [count]` · List the guild members who are online\n\
+             `!seen <player>` · Show when a player was last online\n\
              `/list` · List every guild member by rank\n\
              `/nextrank [player]` · Show what a guild member needs for the next rank\n\
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
@@ -270,6 +271,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "reconnect",
             "roll",
             "sa",
+            "seen",
             "setrank",
             "skill",
             "skills",

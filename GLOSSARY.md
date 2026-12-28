@@ -173,6 +173,10 @@ What Hypixel last showed in the game about the bridge account's guild: its name,
 The last time that a guild member was in the game, as the bridge saw it: in a login or logout, or with an online dot in the member list.
 _Avoid_: Last online, last active, activity
 
+**Online status**:
+Whether any player is online on Hypixel, and in which game, as the Hypixel API says it. A player can hide it.
+_Avoid_: Last seen (that is the bridge's own record of a guild member), Hypixel status (that is about outages)
+
 **Unexpected stop**:
 An end of the bridge that the bridge did not see, such as a crash, so it posted no stopping alert. In the code, the downtime after it has `clean_stop` false.
 _Avoid_: Crash (a kill or a stuck bridge is one too)

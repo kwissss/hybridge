@@ -18,6 +18,8 @@ use super::discord_text::OutsideText;
 use super::lookups::{Asking, Profile, Question};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 
+pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel API key. Ask an admin to set one.";
+
 // A player's data on their selected profile, for a lookup.
 pub struct MemberProfile {
     // As Mojang writes the name.
@@ -146,8 +148,7 @@ impl Core {
             Err(text) => return self.lookup_failure(lookup.definition(), requester, text),
         };
         if !self.settings.lookups() {
-            let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
-            return self.lookup_failure(lookup.definition(), requester, text.into());
+            return self.lookup_failure(lookup.definition(), requester, NO_API_KEY.into());
         }
         let definition = lookup.definition();
         self.run_player_command(

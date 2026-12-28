@@ -26,6 +26,7 @@ pub(super) mod queries;
 pub(super) mod raw;
 pub(super) mod replies;
 pub(super) mod run;
+pub(super) mod seen;
 pub(super) mod skyblock;
 mod top_week;
 
@@ -48,8 +49,8 @@ pub enum Run {
     // The core answers from what it knows. A command for everyone also works in the game, and
     // from a bridge channel it shows there too.
     Answer(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
-    // The core answers, and the command works with the prefix only. It is about public SkyBlock
-    // data, so the players in the game and the members on Discord both see the answer.
+    // The core answers, and the command works with the prefix only. It is about public data, so
+    // the players in the game and the members on Discord both see the answer.
     Chat(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
     // The core answers, but on Discord the command never shows in the game, such as a link or
     // a ban.
@@ -358,6 +359,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(coleweight::COMMANDS)
         .chain(competition::COMMANDS)
         .chain(online::COMMANDS)
+        .chain(seen::COMMANDS)
         .chain(list::COMMANDS)
         .chain(next_rank::COMMANDS)
         .chain(mayor::COMMANDS)

@@ -235,6 +235,7 @@ mod role_steps;
 mod role_sync_jobs;
 mod role_world;
 mod roles;
+mod seen;
 mod server_commands;
 mod setting_entries;
 mod setting_forms;
