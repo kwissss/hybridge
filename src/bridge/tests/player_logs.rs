@@ -102,6 +102,8 @@ fn only_a_line_about_a_join_or_a_leave_logs_the_player() {
         "Guild > Steve left.",
         "[VIP] Steve was promoted from Member to Officer",
         "[MVP+] Alex has muted [VIP] Steve for 1h",
+        // The first word is no name.
+        "Hello, Steve left the guild!",
     ];
     let mut cases = vec![(LEFT, vec![PlayerLog::LeftGuild(steve())])];
     cases.extend(stays.map(|text| (text, vec![])));

@@ -83,10 +83,12 @@ fn a_login_under_a_new_name_syncs_no_roles_while_the_list_has_the_old_name() {
 fn a_looked_up_outsider_who_once_had_a_listed_name_brings_no_notice() {
     let command = || discord("Alice", "!seen Steve");
     let login = || line("Guild > Steve joined.");
+    let leave = || line("[VIP] Steve left the guild!");
     for (case, answer, asked, told) in [
         ("open", None, command(), false),
         ("failed", Some(mojang_fails("oldsteve")), command(), false),
         ("no player", Some(no_player("oldsteve")), command(), false),
+        ("a leave", Some(no_player("oldsteve")), leave(), false),
         ("a login", Some(no_player("oldsteve")), login(), true),
     ] {
         let (mut core, now) = old_name_listed(Vec::new());

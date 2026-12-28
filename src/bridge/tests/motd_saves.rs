@@ -201,11 +201,12 @@ fn a_motd_line_that_reads_as_a_notification_is_listed_and_saved() {
 
 #[test]
 fn a_line_that_repeats_the_motd_is_no_notification() {
-    // Whether the trace names a player, the log does, and a card goes out.
+    // Whether the trace names a player, the log does, and the bridge acts on the line.
     let told = |note: &TraceNote, actions: &[Action]| {
         let logged = (actions.iter()).any(|action| matches!(action, Action::LogPlayer(_)));
-        let posted = (actions.iter()).any(|action| matches!(action, Action::PostCard { .. }));
-        (note.player.is_some(), logged, posted)
+        let acted = (actions.iter())
+            .any(|action| !matches!(action, Action::LogUnhandled { .. } | Action::LogPlayer(_)));
+        (note.player.is_some(), logged, acted)
     };
     let mut cases = vec![("Steve left the guild!".to_string(), (true, true, true))];
     for text in READ_AS_NEWS {

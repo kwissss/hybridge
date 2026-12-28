@@ -65,6 +65,7 @@ fn only_a_line_about_a_player_names_one() {
         "[MVP+] Lanternmoth joined the lobby!",
         "From [MVP+] Lanternmoth: Steve left the guild!",
         "You cannot say the same message twice!",
+        "Hello, Steve left the guild!",
         // Staff choose the words of the MOTD, which `/g motd list` shows like this.
         "| 1. Steve left the guild!",
         "| 1. Alex has muted everyone in 2026",
