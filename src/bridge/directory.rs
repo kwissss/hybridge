@@ -351,10 +351,12 @@ impl Core {
                 removed: vec![],
             })));
             if let Some(before) = before.filter(|before| !before.name.eq_ignore_ascii_case(name)) {
-                // The UUID of a pending name joins the member list only after this answer.
+                // The UUID of a pending name joins the member list only after this answer. A list
+                // from before the rename holds the old name.
                 if self.last_seen.has(*uuid)
                     || self.membership(*uuid) == Membership::In
                     || self.member_list_pending(name)
+                    || self.member_list_pending(&before.name)
                 {
                     actions.extend(self.name_changed(*uuid, &before.name, name));
                 }

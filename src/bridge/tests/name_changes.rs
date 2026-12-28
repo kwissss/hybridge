@@ -280,6 +280,31 @@ fn a_member_whom_the_bridge_never_saw_brings_the_notice_from_the_member_list() {
     assert_tells_the_guild(&mut core, actions, now);
 }
 
+// The list was read before the rename. Mojang no longer knows the old name, and the stored one gets
+// too old while the bridge runs to tell whose it is. At a start, it would be forgotten.
+#[test]
+fn a_member_whose_old_name_is_still_listed_brings_the_notice_at_the_login() {
+    let (mut core, mut now) = ready_core_with(Kept {
+        player_names: vec![PlayerName {
+            uuid: STEVE,
+            name: "OldSteve".into(),
+            at: wall(0) - Duration::from_secs(14 * 24 * 3600 - 60),
+        }],
+        ..Kept::default()
+    });
+    now += Duration::from_secs(120);
+    reconnect(&mut core, &mut now);
+    let asked = feed(&mut core, members_with_dots(&["OldSteve"], false), now);
+    assert!(
+        asked.contains(&Action::Fetch(Fetch::UuidOfName("oldsteve".into()))),
+        "{asked:?}"
+    );
+    core.handle(no_player("oldsteve"), now);
+    core.handle(line("Guild > Steve joined."), now);
+    let actions = core.handle(mojang_names_steve(), now);
+    assert_tells_the_guild(&mut core, actions, now);
+}
+
 #[test]
 fn a_looked_up_player_outside_the_guild_brings_no_notice() {
     let (mut core, now) = listed_core(&[]);
