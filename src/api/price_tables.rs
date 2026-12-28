@@ -22,6 +22,7 @@ pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
         | Fetch::NameOfUuid(_)
         | Fetch::Profiles(_)
         | Fetch::Player(_)
+        | Fetch::OnlineStatus(_)
         | Fetch::KeyCheck
         | Fetch::Guild(_)
         | Fetch::HypixelStatus

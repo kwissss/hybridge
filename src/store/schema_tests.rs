@@ -228,6 +228,7 @@ fn the_stored_words_stay_as_released() {
             "coleweighttop",
             "competition",
             "online",
+            "seen",
             "list",
             "nextrank",
             "mayor",

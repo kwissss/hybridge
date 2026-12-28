@@ -7,7 +7,7 @@ use super::skyblock_events::ELECTION;
 use super::*;
 
 // The last line that the game gets, and the last text in the bridge channel.
-fn told(actions: Vec<Action>) -> (String, String) {
+pub(super) fn told(actions: Vec<Action>) -> (String, String) {
     let mut line = String::new();
     let mut post = String::new();
     for action in actions {
