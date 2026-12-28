@@ -1,6 +1,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
+use super::bestiary::Bestiary;
+use super::collections::Collections;
 use super::hypixel_news::Listed;
 use super::{Action, Core, PlayerUuid};
 
@@ -38,8 +40,10 @@ pub enum Fetch {
     NameOfUuid(PlayerUuid),
     // A player UUID, for the Hypixel API.
     Profiles(PlayerUuid),
-    // A player UUID, for the Discord name on the player's Hypixel profile.
+    // A player UUID, for the Discord name and the last logout on the player's Hypixel profile.
     Player(PlayerUuid),
+    // A player UUID, for whether the player is online on Hypixel, and in which game.
+    OnlineStatus(PlayerUuid),
     // A small request that only shows whether Hypixel accepts the API key.
     KeyCheck,
     // The bridge account's UUID, for its guild.
@@ -60,6 +64,10 @@ pub enum Fetch {
     Bazaar,
     // The lowest BIN of all items on the auction house, from a service that is not Hypixel's.
     LowestBins,
+    // The families of the bestiary with their mob IDs, from a repository on GitHub.
+    BestiaryFamilies,
+    // The SkyBlock collections with the amounts that their tiers need.
+    Collections,
     // A player UUID, for the player's coleweight from ninjune.dev.
     Coleweight(PlayerUuid),
     // The weights of the first 5,000 places on the leaderboard of ninjune.dev.
@@ -81,6 +89,9 @@ pub enum Source {
     // The item names and the price tables. They need no API key, and the prices send each one at
     // most once a minute.
     Prices,
+    // A list that a lookup reads on demand and keeps for a day. It needs no API key, and the lookup
+    // sends it at most once a minute. With what the list holds, as an answer names it.
+    Lists(&'static str),
     // An outside service, whose reads fail while it throttles the bridge.
     Coleweight,
 }
@@ -93,11 +104,15 @@ impl Fetch {
             | Fetch::HypixelMaintenance
             | Fetch::SkyBlockVersion
             | Fetch::Election => Source::News,
-            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
-                Source::Hypixel
-            }
+            Fetch::Profiles(_)
+            | Fetch::Player(_)
+            | Fetch::OnlineStatus(_)
+            | Fetch::KeyCheck
+            | Fetch::Guild(_) => Source::Hypixel,
             Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames | Fetch::Bazaar | Fetch::LowestBins => Source::Prices,
+            Fetch::BestiaryFamilies => Source::Lists("bestiary families"),
+            Fetch::Collections => Source::Lists("collections"),
             Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard | Fetch::ColeweightCosts => {
                 Source::Coleweight
             }
@@ -144,6 +159,9 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
         Source::Mojang => "Mojang",
         Source::Hypixel | Source::News | Source::Prices => "Hypixel",
         Source::Soopy => return "Soopy didn't answer. Try again later.".into(),
+        Source::Lists(entries) => {
+            return format!("The list of {entries} is not available. Try again later.");
+        }
         Source::Coleweight => {
             return "The coleweight service didn't answer. Try again later.".into();
         }
@@ -227,7 +245,11 @@ impl FetchQueue {
             }
         }
         match fetch.source() {
-            Source::News | Source::Soopy | Source::Prices | Source::Coleweight => {
+            Source::News
+            | Source::Soopy
+            | Source::Prices
+            | Source::Lists(_)
+            | Source::Coleweight => {
                 return vec![fetch];
             }
             Source::Hypixel => self.hypixel.held.push_back(fetch),
@@ -434,7 +456,11 @@ impl Core {
             Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => {
                 self.directory_fetched(fetched, now)
             }
-            Fetch::Profiles(_) | Fetch::Player(_) | Fetch::KeyCheck | Fetch::Guild(_) => {
+            Fetch::Profiles(_)
+            | Fetch::Player(_)
+            | Fetch::OnlineStatus(_)
+            | Fetch::KeyCheck
+            | Fetch::Guild(_) => {
                 let outcomes = self.lookups.fetched(fetched, now);
                 self.hypixel_outcomes(outcomes, now)
             }
@@ -446,6 +472,8 @@ impl Core {
             Fetch::ItemNames => self.item_names_fetched(body, now),
             Fetch::Bazaar => self.bazaar_fetched(body, now),
             Fetch::LowestBins => self.lowest_bins_fetched(body, now),
+            Fetch::BestiaryFamilies => self.list_fetched::<Bestiary>(body, now),
+            Fetch::Collections => self.list_fetched::<Collections>(body, now),
             Fetch::Coleweight(uuid) => self.coleweight_fetched(uuid, body, now),
             Fetch::ColeweightLeaderboard => self.leaderboard_fetched(body, now),
             Fetch::ColeweightCosts => self.coleweight_costs_fetched(body),

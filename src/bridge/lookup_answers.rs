@@ -2,6 +2,10 @@ use std::time::Instant;
 
 use serde_json::Value;
 
+use super::bestiary::{Area, Family};
+use super::collections::Collection;
+use super::commands::bestiary_kills::{area_answer, family_answer};
+use super::commands::collection::{COLLECTION, collection_answer};
 use super::commands::level::{LEVEL, level_answer};
 use super::commands::player_commands::PlayerCommand;
 use super::commands::profile_lookups::{
@@ -9,14 +13,15 @@ use super::commands::profile_lookups::{
     floor_answer, kuudra_answer, purse_answer, trophy_fish_answer,
 };
 use super::commands::skyblock::{
-    Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
-    slayer_answer,
+    CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer, slayer_answer,
 };
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::lookups::{Asking, Profile, Question};
+use super::lookups::{Asking, OtherMember, Profile, Question};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
+
+pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel API key. Ask an admin to set one.";
 
 // A player's data on their selected profile, for a lookup.
 pub struct MemberProfile {
@@ -27,6 +32,7 @@ pub struct MemberProfile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
+    pub others: Vec<OtherMember>,
 }
 
 #[derive(Default)]
@@ -63,6 +69,11 @@ pub enum Lookup {
     // One slayer, or the levels of all.
     Slayer(Option<&'static Slayer>),
     Bestiary,
+    // The kills and the deaths of one family, or of each family with that name.
+    BestiaryFamily(Vec<Family>),
+    // The kills and the deaths of each family in one area.
+    BestiaryArea(Area),
+    Collection(Collection),
     // A dungeon floor, such as F7 or M7.
     Floor(String),
     Kuudra,
@@ -78,7 +89,8 @@ impl Lookup {
             Lookup::Skills(_) => &SKILLS,
             Lookup::Catacombs(_) => &CATACOMBS,
             Lookup::Slayer(_) => &SLAYER,
-            Lookup::Bestiary => &BESTIARY,
+            Lookup::Bestiary | Lookup::BestiaryFamily(_) | Lookup::BestiaryArea(_) => &BESTIARY,
+            Lookup::Collection(_) => &COLLECTION,
             Lookup::Floor(_) => &FLOOR,
             Lookup::Kuudra => &KUUDRA,
             Lookup::TrophyFish => &TROPHY_FISH,
@@ -87,19 +99,27 @@ impl Lookup {
         }
     }
 
-    fn answer(&self, profile: &MemberProfile) -> Answer {
-        match self {
+    fn answer(
+        &self,
+        profile: &MemberProfile,
+        filtered_words: &[String],
+    ) -> Result<CommandAnswer, String> {
+        let line = match self {
             Lookup::Level => level_answer(profile),
             Lookup::Skills(skill) => skills_answer(profile, *skill),
             Lookup::Catacombs(class) => catacombs_answer(profile, *class),
             Lookup::Slayer(slayer) => slayer_answer(profile, *slayer),
             Lookup::Bestiary => bestiary_answer(profile),
+            Lookup::BestiaryFamily(families) => return Ok(family_answer(profile, families)),
+            Lookup::BestiaryArea(area) => return Ok(area_answer(profile, area, filtered_words)),
+            Lookup::Collection(collection) => return collection_answer(profile, collection),
             Lookup::Floor(floor) => floor_answer(profile, floor),
             Lookup::Kuudra => kuudra_answer(profile),
             Lookup::TrophyFish => trophy_fish_answer(profile),
             Lookup::Essence => essence_answer(profile),
             Lookup::Purse => purse_answer(profile),
-        }
+        };
+        line.map(CommandAnswer::in_game)
     }
 }
 
@@ -146,8 +166,7 @@ impl Core {
             Err(text) => return self.lookup_failure(lookup.definition(), requester, text),
         };
         if !self.settings.lookups() {
-            let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
-            return self.lookup_failure(lookup.definition(), requester, text.into());
+            return self.lookup_failure(lookup.definition(), requester, NO_API_KEY.into());
         }
         let definition = lookup.definition();
         self.run_player_command(
@@ -195,6 +214,7 @@ impl Core {
                 profile: found.name.clone(),
                 member: found.member.clone(),
                 bank: found.bank,
+                others: found.others.clone(),
             });
             actions.extend(self.lookup_answer(requester, lookup, profile));
         }
@@ -207,8 +227,9 @@ impl Core {
         lookup: Lookup,
         profile: Result<MemberProfile, String>,
     ) -> Vec<Action> {
-        match profile.and_then(|profile| lookup.answer(&profile)) {
-            Ok(line) => self.answer(requester, CommandAnswer::in_game(line)),
+        let words = self.settings.filtered_words();
+        match profile.and_then(|profile| lookup.answer(&profile, words)) {
+            Ok(answer) => self.answer(requester, answer),
             Err(text) => self.lookup_failure(lookup.definition(), requester, text),
         }
     }

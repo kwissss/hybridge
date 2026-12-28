@@ -1,4 +1,4 @@
-// The lookups of public SkyBlock data work with the prefix only, so the players in the game and the
+// The lookups of public data work with the prefix only, so the players in the game and the
 // members on Discord both see each answer.
 use super::account_leaves::KICKED;
 use super::fun::steve_types;
@@ -10,7 +10,7 @@ use super::skyblock_lookups::{HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK};
 use super::*;
 use crate::bridge::slash_commands;
 
-const CHAT_ONLY: [&str; 13] = [
+const CHAT_ONLY: [&str; 17] = [
     "level",
     "skills",
     "catacombs",
@@ -21,9 +21,13 @@ const CHAT_ONLY: [&str; 13] = [
     "trophyfish",
     "essence",
     "purse",
+    "collection",
     "bz",
     "ah",
     "mayor",
+    "seen",
+    "nextmayor",
+    "events",
 ];
 
 #[test]

@@ -12,7 +12,7 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 
 ## Rules
 
-1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `!level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge.
+1. An answer that Pridge has a rule for uses that rule's exact shape, `|` included. For example, `!level` answers `SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77`. A test checks the answer against the pattern of the rule, copied from Pridge. The exception is `!collection` at the last tier: the shape needs the tier, which says nothing more there, so the answer is `PolarBlunk (Apple) has 6,075,164 Mithril.`
 2. Any other answer has no `: `, so Pridge cannot take it for a Discord message. For example: `12 of 40 online. List sent to Discord.`
    An answer from Soopy is the exception: `Soopy: Refraction's networth: $198,384,237,223 (#50)`. Pridge then shows it as a message from Soopy, so everyone sees where the answer comes from. The text after `Soopy: ` is Soopy's own, so the other rules do not cover it, except that it is one line. While Soopy does not answer, the line is Hybridge's own and follows the rules.
 3. One answer is one line. A sentence ends with a period, and a line that is not a sentence has none. A line that ends with a version has none, so that the period does not read as a part of the version: `Hypixel connected, Discord connected, up 20s, version 0.1.4`.
@@ -23,13 +23,25 @@ Pridge reformats only the lines of the bridge account. It tests each line agains
 8. The same kind of answer uses the same wording. For example, the game's answer to /online with a rank is `2 with the rank Officer online.`, as the count on Discord is. When the list went to Discord, after a slash command, the prefix in a bridge channel, or the prefix in the game, `List sent to Discord.` follows. The list for the prefix in the game goes to the guild channel, and while the bridge cannot post there, the game gets only the count. An error says what to do next.
 9. An answer has no filler words. It starts with its subject, and then gives the values: `Alex (Apple) skill average 48.2, Farming 50, Mining 60`, and not "Skill average for Alex (Apple) is 48.2, with". A board starts with what it ranks, with its days as `(7d)`, and then gives each player's place, name, and value: `Top coleweight (7d), #1 Alex +37.84, #2 Steve +15.91 (3d)`. A line can stay a short sentence where that reads better, such as `Steve flipped heads.`
 
+## The text in a bridge channel
+
+A bridge channel shows the line of the game, with its result in bold. An answer can have a text of its own there, beside the line. It is the same answer, so it adds only these:
+
+- A live time in place of a duration or a date: `ends <t:1700352000:R>` for `ends in 1d 23h`. It can be a countdown, a clock time, or both, as `!seen` and `!events` show them. A live time is not bold, because Discord marks it already.
+- Line breaks, such as one line for each entry. A line break can take the place of a comma or a period, so the mayor and the minister show on a line each, and a line that is not a sentence has no period.
+- One line of detail in small text (`-#`), at the end.
+
+The line in the game always holds the main result, so nobody in the game misses it.
+
+When a filtered word, a rewrite for Hypixel, or the length limit changes the line, the bridge channel shows the changed line and not the text. When the text itself holds a filtered word, the bridge channel shows the line.
+
 ## Bold in a bridge channel
 
-Bold helps a member find the result of an answer at a glance. The game shows `**` as typed, so no line in the game has bold. The words are the same in both places, and they make sense without the bold.
+Bold helps a member find the result of an answer at a glance. The game shows `**` as typed, so no line in the game has bold. A line makes sense without the bold. The rules also cover the text of an answer that has its own.
 
 1. Bold marks the subject, which is a player, an item, or a competition, and the result that the member asked for. A place, a gain, and a prize or loss are results too: `**Alex** (Apple) has **1,491** coleweight (**#6,560**, top **4.93%**), **+12.5** in 7 days.` A result can be a word: `**Alex** flipped **heads**.`
 2. A headline is a level, an average, or a total that a breakdown follows. The headline is bold, and its breakdown is plain: `**Alex** (Apple) skill average **48.2**, Farming 50, Mining 60`. In a list without a headline, the main value of each entry is bold: `**Alex** (Apple) slayers, Zombie **9** (1.2M XP), Spider **7** (150K XP)`.
-3. On a board, only the names of the players are bold: `Winter Rush, #1 **Bob** +5.5, #2 **Alex** +2, ends in 1d 23h`.
+3. On a board, only the names of the players are bold: `Winter Rush, #1 **Bob** +5.5, #2 **Alex** +2, ends <t:1700352000:R>`.
 4. Context stays plain: the profile, a label, a noun such as coins, the days of a gain, a filter such as a rank or a floor, a target, and the whole that a count is of, as in `**12** of 40 online.` A value that is unknown or missing is plain too.
 5. The whole value is bold, with its sign, `#`, `%`, `K`, `M`, or `B`, and with "up" or "down": `**-40** health`, `**5m 12s**`, `**down 1.2M** coins`.
 6. A line without a result has no bold: an error, a hint, a confirmation, or an answer that there is nothing. Nor do the answers of `status`, `help`, and Soopy, or a result that is a whole phrase, as in `8ball`.

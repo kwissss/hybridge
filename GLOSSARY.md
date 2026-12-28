@@ -173,6 +173,10 @@ What Hypixel last showed in the game about the bridge account's guild: its name,
 The last time that a guild member was in the game, as the bridge saw it: in a login or logout, or with an online dot in the member list.
 _Avoid_: Last online, last active, activity
 
+**Online status**:
+Whether any player is online on Hypixel, and in which game, as the Hypixel API says it. A player can hide it.
+_Avoid_: Last seen (that is the bridge's own record of a guild member), Hypixel status (that is about outages)
+
 **Unexpected stop**:
 An end of the bridge that the bridge did not see, such as a crash, so it posted no stopping alert. In the code, the downtime after it has `clean_stop` false.
 _Avoid_: Crash (a kill or a stuck bridge is one too)
@@ -222,7 +226,7 @@ A card in the guild channel and a line in guild chat about Hypixel itself: an up
 _Avoid_: Alert (an alert is for staff in the log channel), announcement, notice
 
 **SkyBlock event**:
-A new mayor, an election that opens for voting, or the start of a Fishing Festival, a Spooky Festival, or a Season of Jerry. The festivals come from the SkyBlock calendar, and the mayor, the minister, and their perks from Hypixel's election data.
+A new mayor, or an event of the SkyBlock calendar, such as a Spooky Festival, a Dark Auction, or the opening of the vote for the mayor. The mayor, the minister, and their perks come from Hypixel's election data.
 _Avoid_: Event alone (in the code, an `Event` is what enters the bridge core)
 
 **Change history**:
@@ -236,7 +240,7 @@ The Discord messages and other lines that wait, in order, to go into the game fr
 _Avoid_: Outbox (that finishes the actions of an event), buffer
 
 **Answer post**:
-What a bridge channel shows of one line of a command's answer.
+What a bridge channel shows for one line of a command's answer: the line itself, or the same answer with live times, line breaks, and a line of small text.
 _Avoid_: Echo (that is Hypixel's line)
 
 **Raw line**:
@@ -590,6 +594,18 @@ _Avoid_: Player profile, stats
 The mean level of the ten skills that SkyBlock counts. The cosmetic skills, Runecrafting and Social, do not count.
 _Avoid_: SA, average skill level
 
+**Collection**:
+How much of one item, such as Mithril, a player collected on a profile. Hypixel sets an amount for each tier, and the members of a co-op reach the tiers together, with the sum of their amounts.
+_Avoid_: Resource, sack
+
 **Bestiary milestone**:
 A player's progress over all families of mobs in the bestiary. Hypixel's profile shows only the last milestone with a claimed reward, so the one in the game can be higher.
 _Avoid_: Bestiary level, bestiary tier
+
+**Bestiary family**:
+The mobs that share one name and one tier in the bestiary, such as Wiki Tiki, whatever their level. Hypixel's profile counts kills and deaths by mob ID, so a family is a list of these IDs.
+_Avoid_: Mob type
+
+**Bestiary area**:
+A category of the bestiary, such as Crimson Isle, or a subcategory, such as Backwater Bayou. A category includes the families of its subcategories.
+_Avoid_: Island, location

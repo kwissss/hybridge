@@ -9,7 +9,7 @@ pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online or !link
 
 // Each command that works in the game, with the first and the last floor of each kind.
 const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse coleweight coleweighttop competition online nextrank mayor boop 8ball coinflip dice pick dicestats dicetop status \
+    essence purse collection coleweight coleweighttop competition online seen nextrank mayor nextmayor events boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -126,17 +126,21 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `!skills [player] [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
              `!catacombs [player] [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
              `!slayer [player] [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
-             `!bestiary [player]` (`!be`) · Show a player's bestiary milestone\n\
+             `!bestiary [player] [family]` (`!be`) · Show a player's bestiary milestone, or one family or area\n\
              `!f1 to !f7, !m1 to !m7 [player]` · Show a player's runs of a dungeon floor\n\
              `!kuudra [player]` · Show a player's Kuudra runs\n\
              `!trophyfish [player]` (`!tf`) · Show a player's trophy fish\n\
              `!essence [player]` · Show a player's essence\n\
              `!purse [player]` (`!bank`) · Show the coins in a player's purse and bank\n\
+             `!collection <player> <item>` (`!coll`) · Show how much of an item a player collected\n\
              `!mayor` · Show SkyBlock's mayor and minister with their perks\n\
+             `!nextmayor` · Show who may be SkyBlock's next mayor\n\
+             `!events` · Show the next SkyBlock events\n\
              `!bz <item>` (`!bazaar`) · Show what an item costs on the bazaar\n\
              `!ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n\
              **Guild**\n\
              `/online [rank] [count]` · List the guild members who are online\n\
+             `!seen <player>` · Show if a player is online or when they were\n\
              `/list` · List every guild member by rank\n\
              `/nextrank [player]` · Show what a guild member needs for the next rank\n\
              `/boop <player>` (`!bp`) · Make the bridge account boop a player\n\
@@ -234,12 +238,15 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "choose",
             "coin",
             "coinflip",
+            "coll",
+            "collection",
             "demote",
             "dice",
             "dicestats",
             "dicetop",
             "dungeons",
             "essence",
+            "events",
             "f1",
             "forcelink",
             "guildinfo",
@@ -261,6 +268,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "mayor",
             "member",
             "mute",
+            "nextmayor",
             "nextrank",
             "online",
             "pick",
@@ -270,6 +278,7 @@ fn no_two_commands_share_a_name_or_an_alias() {
             "reconnect",
             "roll",
             "sa",
+            "seen",
             "setrank",
             "skill",
             "skills",

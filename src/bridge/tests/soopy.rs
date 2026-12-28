@@ -456,13 +456,17 @@ fn help_lists_the_soopy_commands_apart_while_they_are_on() {
     let (own, soopys) = text.split_once("\n**From Soopy**\n").expect(&text);
     assert!(own.contains("`/logout`"), "{own}");
     assert!(
-        soopys.starts_with(
-            "Type `$` before one, such as `$nw`.\nnw (networth), skills, skilllevel (sl), "
-        ),
+        soopys.starts_with("Type `$` before one, such as `$nw`.\nnw, skills, skilllevel, "),
         "{soopys}"
     );
+    // The card has no room for all the names, so /help soopy lists them.
+    assert!(
+        soopys.ends_with(" more, which `/help soopy` lists."),
+        "{soopys}"
+    );
+    let section = card_text(&super::help_cards::card_for(soopy_on(), "soopy"));
     for name in LISTED.split_whitespace() {
-        assert!(soopys.contains(name), "{name}: {soopys}");
+        assert!(section.contains(name), "{name}: {section}");
     }
     // Discord allows 4000 characters of text in a card.
     assert!(text.chars().count() <= 4000, "{}", text.chars().count());

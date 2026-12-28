@@ -73,6 +73,8 @@ impl Core {
                 actions.extend(self.auto_link_answered(uuid, named, now));
                 actions
             }
+            Answer::Session(uuid, session) => self.session_read(uuid, session, now),
+            Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
             Answer::Guild(read) => {
                 let mut actions = self.guild_data_read(read, now);
                 actions.extend(self.answer_top_week());

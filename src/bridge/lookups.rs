@@ -8,6 +8,7 @@ use super::commands::level::skyblock_level;
 use super::fetch_queue::{Fetch, Fetched, unavailable};
 use super::guild_api::guild_of;
 use super::guild_data::GuildRead;
+use super::online_status::{LastLogout, Session};
 
 // Hypixel's API policy asks for caching of hours, and a switch to another profile
 // shows after this long.
@@ -25,6 +26,9 @@ pub(super) enum Question {
     DiscordName(PlayerUuid),
     // The player's guild.
     Guild(PlayerUuid),
+    // Whether the player is online, and where.
+    Session(PlayerUuid),
+    LastLogout(PlayerUuid),
 }
 
 // The Hypixel API's answer to a question, Err when it did not answer.
@@ -34,6 +38,16 @@ pub(super) enum Answer {
     // None when the Hypixel profile names no Discord account.
     DiscordName(PlayerUuid, Result<Option<String>, String>),
     Guild(Result<GuildRead, String>),
+    Session(PlayerUuid, Result<Session, String>),
+    LastLogout(PlayerUuid, Result<LastLogout, String>),
+}
+
+// What a lookup of a player needs of another member of their co-op.
+#[derive(Clone)]
+pub struct OtherMember {
+    // Null where Hypixel gives none, such as for a member who left.
+    pub collection: Value,
+    pub unlocked_collection_tiers: Value,
 }
 
 // A player's data on their selected SkyBlock profile, and their best level.
@@ -44,6 +58,7 @@ pub(super) struct Profile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
+    pub others: Vec<OtherMember>,
     // The highest SkyBlock level among the player's active profiles, for each check of a level.
     // The selected profile can be a new or a Bingo one.
     pub best_level: u64,
@@ -55,8 +70,9 @@ impl Question {
     fn fetch(self) -> Fetch {
         match self {
             Question::Profile(uuid) => Fetch::Profiles(uuid),
-            Question::DiscordName(uuid) => Fetch::Player(uuid),
+            Question::DiscordName(uuid) | Question::LastLogout(uuid) => Fetch::Player(uuid),
             Question::Guild(uuid) => Fetch::Guild(uuid),
+            Question::Session(uuid) => Fetch::OnlineStatus(uuid),
         }
     }
 
@@ -65,6 +81,8 @@ impl Question {
             Question::Profile(uuid) => Answer::Profile(uuid, Err(text)),
             Question::DiscordName(uuid) => Answer::DiscordName(uuid, Err(text)),
             Question::Guild(_) => Answer::Guild(Err(text)),
+            Question::Session(uuid) => Answer::Session(uuid, Err(text)),
+            Question::LastLogout(uuid) => Answer::LastLogout(uuid, Err(text)),
         }
     }
 
@@ -77,7 +95,7 @@ impl Question {
                 match profiles_of(body, uuid) {
                     Profiles::NotAList => Err(text),
                     Profiles::NoProfile => Ok(None),
-                    Profiles::Found(profile) => Ok(Some(profile)),
+                    Profiles::Found(profile) => Ok(Some(*profile)),
                 },
             ),
             Question::DiscordName(uuid) => {
@@ -93,6 +111,10 @@ impl Question {
                     .map(|guild| GuildRead { guild, at })
                     .map_err(|()| text),
             ),
+            Question::Session(uuid) => Answer::Session(uuid, Session::read(body).ok_or(text)),
+            Question::LastLogout(uuid) => {
+                Answer::LastLogout(uuid, LastLogout::read(body).ok_or(text))
+            }
         }
     }
 }
@@ -128,6 +150,10 @@ impl<T> Asking<T> {
         self.0.push((uuid, entry));
     }
 
+    pub fn has(&self, uuid: PlayerUuid) -> bool {
+        self.0.iter().any(|(asked, _)| *asked == uuid)
+    }
+
     pub fn collect(&mut self, uuid: PlayerUuid) -> Vec<T> {
         self.0
             .extract_if(.., |(asked, _)| *asked == uuid)
@@ -150,8 +176,8 @@ impl<T> Asking<T> {
 pub struct Lookups {
     pub key: KeyState,
     cache: HashMap<Fetch, Cached>,
-    // The fetches on their way, each with the question that it answers. A key check answers none.
-    waiting: HashMap<Fetch, Option<Question>>,
+    // The fetches on their way, each with the questions that it answers. A key check answers none.
+    waiting: HashMap<Fetch, Vec<Question>>,
 }
 
 struct Cached {
@@ -163,7 +189,7 @@ struct Cached {
 enum Profiles {
     NotAList,
     NoProfile,
-    Found(Profile),
+    Found(Box<Profile>),
 }
 
 impl Lookups {
@@ -174,13 +200,16 @@ impl Lookups {
         {
             return vec![Outcome::Answer(question.answer(&cached.body, cached.at))];
         }
-        self.waiting.insert(fetch.clone(), Some(question));
+        let questions = self.waiting.entry(fetch.clone()).or_default();
+        if !questions.contains(&question) {
+            questions.push(question);
+        }
         vec![Outcome::Fetch(fetch)]
     }
 
     // A check while one waits for its answer changes nothing.
     pub fn check_key(&mut self) -> Vec<Outcome> {
-        if self.waiting.insert(Fetch::KeyCheck, None).is_some() {
+        if self.waiting.insert(Fetch::KeyCheck, vec![]).is_some() {
             return vec![];
         }
         vec![Outcome::Fetch(Fetch::KeyCheck)]
@@ -188,8 +217,8 @@ impl Lookups {
 
     pub fn fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Outcome> {
         let Fetched { fetch, result } = fetched;
-        let question = self.waiting.remove(&fetch).flatten();
-        let failed: Vec<Outcome> = (question.into_iter())
+        let questions = self.waiting.remove(&fetch).unwrap_or_default();
+        let failed: Vec<Outcome> = (questions.iter())
             .map(|question| Outcome::Answer(question.failed(unavailable(&fetch))))
             .collect();
         let response = match result {
@@ -200,10 +229,10 @@ impl Lookups {
             200 => {
                 self.key = KeyState::Working;
                 self.cache.retain(|_, cached| now < cached.expires);
-                if let Some(question) = question {
-                    self.keep(question, &response.body, now);
+                for question in &questions {
+                    self.keep(*question, &response.body, now);
                 }
-                (question.into_iter())
+                (questions.into_iter())
                     .map(|question| Outcome::Answer(question.answer(&response.body, now)))
                     .collect()
             }
@@ -234,6 +263,8 @@ impl Lookups {
             Question::Guild(_) => (GUILD_TTL, guild_of(body).is_ok()),
             // A member may have just set their Discord name in the game.
             Question::DiscordName(_) => (Duration::ZERO, false),
+            // The command keeps its own answer for a minute, also a failed one.
+            Question::Session(_) | Question::LastLogout(_) => (Duration::ZERO, false),
         };
         if usable {
             let cached = Cached {
@@ -287,13 +318,20 @@ fn profiles_of(body: &str, uuid: PlayerUuid) -> Profiles {
     let name = profile["cute_name"]
         .as_str()
         .unwrap_or("an unnamed profile");
-    Profiles::Found(Profile {
+    Profiles::Found(Box::new(Profile {
         name: name.to_string(),
         member: member_of(profile),
         bank: profile["banking"]["balance"]
             .as_f64()
             .map(|balance| balance as u64),
+        others: (profile["members"].as_object().into_iter().flatten())
+            .filter(|(member, _)| *member != uuid.as_str())
+            .map(|(_, member)| OtherMember {
+                collection: member["collection"].clone(),
+                unlocked_collection_tiers: member["player_data"]["unlocked_coll_tiers"].clone(),
+            })
+            .collect(),
         best_level,
         best_member: member_of(best),
-    })
+    }))
 }

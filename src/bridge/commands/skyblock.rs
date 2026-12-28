@@ -264,7 +264,7 @@ fn listed(items: &[String], conjunction: &str) -> String {
     }
 }
 
-fn level_of(experience: u64, totals: &[u64]) -> usize {
+pub(super) fn level_of(experience: u64, totals: &[u64]) -> usize {
     totals.iter().filter(|&&total| total <= experience).count()
 }
 

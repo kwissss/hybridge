@@ -314,6 +314,9 @@ fn a_mayor_without_a_minister_posts_alone() {
 fn an_election_posts_once_when_voting_starts() {
     let (mut core, now) = core_before(settings().with_election_opens(true), SPOOKY_FESTIVAL);
     assert_eq!(posted(&mut core, &before_voting(), now), []);
+    let mut empty: serde_json::Value = serde_json::from_str(OPEN_ELECTION).unwrap();
+    empty["current"]["candidates"] = serde_json::json!([]);
+    assert_eq!(posted(&mut core, &empty.to_string(), now), []);
     assert_eq!(
         posted(&mut core, OPEN_ELECTION, now),
         [

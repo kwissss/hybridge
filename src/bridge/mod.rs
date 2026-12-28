@@ -17,6 +17,7 @@ mod backups;
 mod ban_cards;
 mod bans;
 mod bans_page;
+mod bestiary;
 mod blank_marks;
 mod bold;
 mod bot_reach;
@@ -32,6 +33,7 @@ mod closed;
 mod coleweight;
 mod coleweight_gains;
 mod coleweight_rounds;
+mod collections;
 mod commands;
 mod competitions;
 mod components;
@@ -91,6 +93,7 @@ mod link_review;
 mod link_suggestions;
 mod links;
 mod list_announcements;
+mod list_lookups;
 mod login_notices;
 mod lookup_answers;
 mod lookups;
@@ -118,6 +121,7 @@ mod nicknames_page;
 mod officer_action_gates;
 mod officer_actions;
 mod officer_replies;
+mod online_status;
 mod outbox;
 mod page_view;
 mod panel;
@@ -200,6 +204,8 @@ pub use ban_cards::BanCard;
 use ban_cards::BanCards;
 pub use bans::Ban;
 use bans::Bans;
+use bestiary::Bestiary;
+pub use bestiary::FamilyRow;
 use blank_marks::BlankMarks;
 use bridge_account::BridgeAccount;
 pub use cards::{Card, CardHead};
@@ -218,6 +224,8 @@ pub use coleweight_gains::{
     CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, HISTORY_KEPT, ProfileWeight,
 };
 use coleweight_rounds::ColeweightRounds;
+pub use collections::CollectionRow;
+use collections::Collections;
 use commands::Level;
 #[cfg(test)]
 pub use commands::all as all_commands;
@@ -230,6 +238,7 @@ use commands::next_rank::NextRanks;
 use commands::online::Asked;
 use commands::player_commands::PlayerCommands;
 use commands::raw::RawLines;
+use commands::seen::SeenCommands;
 pub use commands::{Argument, Definition, Kind, slash as slash_commands};
 use competitions::Competitions;
 pub use competitions::{Competition, CompetitionChange, Stage};
@@ -278,6 +287,7 @@ use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
 use link_suggestions::ProfileNames;
 pub use link_suggestions::{ServerMember, ServerMemberRead};
+use list_lookups::ListLookups;
 pub use login_notices::LoginNotices;
 use lookup_answers::LookupCommands;
 use lookups::Lookups;
@@ -355,9 +365,12 @@ pub struct Core {
     lookups: Lookups,
     player_commands: PlayerCommands,
     lookup_commands: LookupCommands,
+    seen_commands: SeenCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
     soopy: Soopy,
+    bestiary: ListLookups<Bestiary>,
+    collections: ListLookups<Collections>,
     market_prices: MarketPrices,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
@@ -518,9 +531,12 @@ impl Core {
             lookups: Lookups::default(),
             player_commands: PlayerCommands::default(),
             lookup_commands: LookupCommands::default(),
+            seen_commands: SeenCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
             soopy: Soopy::default(),
+            bestiary: ListLookups::default(),
+            collections: ListLookups::default(),
             market_prices: MarketPrices::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),

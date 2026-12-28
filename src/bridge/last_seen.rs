@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::chat_line::Notification;
@@ -41,8 +41,11 @@ pub(super) struct LastSeen {
     // Since the last save.
     written: BTreeSet<PlayerUuid>,
     removed: BTreeSet<PlayerUuid>,
-    // By UUID, as the member list, the guild notifications, and the chat lines since then show.
-    online: HashSet<PlayerUuid>,
+    // By UUID, as the member list, the guild notifications, and the chat lines since then show, each
+    // with the time when the bridge last saw it.
+    online: HashMap<PlayerUuid, SystemTime>,
+    // When the bridge last connected to Hypixel.
+    connected: Option<SystemTime>,
     // A full member list lacks a row's UUID, and the check waits for the pending names, any of
     // which may be the row's member under a new name.
     check: bool,
@@ -93,6 +96,11 @@ impl LastSeen {
         self.written.insert(uuid);
     }
 
+    fn came_online(&mut self, uuid: PlayerUuid, at: SystemTime) {
+        let seen = self.online.entry(uuid).or_insert(at);
+        *seen = at.max(*seen);
+    }
+
     fn remove(&mut self, uuid: PlayerUuid) {
         if self.rows.remove(&uuid).is_some() {
             self.written.remove(&uuid);
@@ -122,13 +130,31 @@ impl Core {
         if self.bridge_account.is(uuid) && self.connections.minecraft() {
             return Presence::Online;
         }
-        if self.last_seen.online.contains(&uuid) {
+        if self.last_seen.online.contains_key(&uuid) {
             return Presence::Online;
         }
         self.last_seen
             .rows
             .get(&uuid)
             .map_or(Presence::NotSeen, |row| Presence::Seen(row.at))
+    }
+
+    // Unlike `presence`, which keeps the last state while the bridge is away. The bridge misses each
+    // logout while it is off Hypixel or outside the guild, so what it saw before that does not count.
+    pub(super) fn sees_online(&self, uuid: PlayerUuid) -> bool {
+        if !self.connections.minecraft() {
+            return false;
+        }
+        let LastSeen {
+            online, connected, ..
+        } = &self.last_seen;
+        let current = (online.get(&uuid).zip(connected.as_ref()))
+            .is_some_and(|(seen, connected)| seen >= connected);
+        self.bridge_account.is(uuid) || (current && !self.bridge_account.outside_guild())
+    }
+
+    pub(super) fn last_seen_connected(&mut self, now: Instant) {
+        self.last_seen.connected = Some(self.wall_time(now));
     }
 
     // At the time of the line. A player whom the player directory found no UUID for gets no
@@ -148,7 +174,7 @@ impl Core {
             return vec![];
         };
         if online {
-            self.last_seen.online.insert(player.uuid);
+            self.last_seen.came_online(player.uuid, at);
         } else {
             self.last_seen.online.remove(&player.uuid);
         }
@@ -157,8 +183,14 @@ impl Core {
     }
 
     // Chat comes often, so it sets no time and the logout or the next member list does.
-    pub(super) fn seen_in_chat(&mut self, uuid: PlayerUuid) {
-        self.last_seen.online.insert(uuid);
+    // A line can wait for its author's UUID until after their logout or their leave, and then it
+    // says nothing.
+    pub(super) fn seen_in_chat(&mut self, uuid: PlayerUuid, at: SystemTime) {
+        let row = self.last_seen.rows.get(&uuid).map(|row| row.at);
+        let left = self.departures.last(uuid);
+        if row.max(left).is_none_or(|gone| gone <= at) {
+            self.last_seen.came_online(uuid, at);
+        }
     }
 
     // The members with an online dot in a full member list. The bridge account's echoes come
@@ -239,7 +271,7 @@ impl Core {
         }
         for (at, found) in found {
             if let Ok(player) = found {
-                self.last_seen.online.insert(player.uuid);
+                self.last_seen.came_online(player.uuid, at);
                 self.last_seen.write(player.uuid, at);
             }
         }

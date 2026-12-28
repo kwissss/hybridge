@@ -1,11 +1,14 @@
 pub(super) mod approvals;
 pub(super) mod bans;
+pub(super) mod bestiary_kills;
 pub(super) mod boop;
 pub(super) mod coleweight;
 mod coleweight_top;
+pub(super) mod collection;
 mod competition;
 pub(super) mod confirmations;
 mod dice_stats;
+mod events;
 pub(super) mod fun;
 pub(super) mod guild;
 mod guild_command;
@@ -17,6 +20,7 @@ pub(super) mod list;
 pub(super) mod mayor;
 pub(super) mod member;
 pub(super) mod moderation;
+mod next_mayor;
 pub(super) mod next_rank;
 pub(super) mod online;
 pub(super) mod player_commands;
@@ -26,6 +30,7 @@ pub(super) mod queries;
 pub(super) mod raw;
 pub(super) mod replies;
 pub(super) mod run;
+pub(super) mod seen;
 pub(super) mod skyblock;
 mod top_week;
 
@@ -48,8 +53,8 @@ pub enum Run {
     // The core answers from what it knows. A command for everyone also works in the game, and
     // from a bridge channel it shows there too.
     Answer(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
-    // The core answers, and the command works with the prefix only. It is about public SkyBlock
-    // data, so the players in the game and the members on Discord both see the answer.
+    // The core answers, and the command works with the prefix only. It is about public data, so
+    // the players in the game and the members on Discord both see the answer.
     Chat(fn(&mut Core, Invocation, Instant) -> Vec<Action>),
     // The core answers, but on Discord the command never shows in the game, such as a link or
     // a ban.
@@ -355,12 +360,16 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .iter()
         .chain(skyblock::COMMANDS)
         .chain(profile_lookups::COMMANDS)
+        .chain(collection::COMMANDS)
         .chain(coleweight::COMMANDS)
         .chain(competition::COMMANDS)
         .chain(online::COMMANDS)
+        .chain(seen::COMMANDS)
         .chain(list::COMMANDS)
         .chain(next_rank::COMMANDS)
         .chain(mayor::COMMANDS)
+        .chain(next_mayor::COMMANDS)
+        .chain(events::COMMANDS)
         .chain(boop::COMMANDS)
         .chain(fun::COMMANDS)
         .chain(dice_stats::COMMANDS)

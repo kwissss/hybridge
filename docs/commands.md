@@ -1,28 +1,32 @@
 # Commands
 
-A command with a `!` in the table works only with the prefix, in the game and in the bridge channels, for example `!level PolarBlunk`. These commands look up public SkyBlock data, so the players in the game and the members on Discord both see the answer.
+A command with a `!` in the table works only with the prefix, in the game and in the bridge channels, for example `!level PolarBlunk`. These commands look up public data, such as a SkyBlock profile, so the players in the game and the members on Discord both see the answer.
 
 Each other command is a slash command on Discord. One without a `/` in the table also works with the prefix, in the same places, for example `!online`. `invite` takes the prefix too, but only in the bridge channels.
 
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only. A Soopy command gets none then.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary`, the item of `collection`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
 
 | Command                                                                                | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `!level [player]`                                                                      | shows a SkyBlock level                                                                                                                  |
 | `!skills <player> [skill]`, `!catacombs <player> [class]`, `!slayer <player> [slayer]` | shows skills, Catacombs, or slayer levels                                                                                               |
-| `!bestiary [player]`                                                                   | shows the last bestiary milestone whose reward the player claimed                                                                       |
+| `!bestiary [player]`, `!bestiary <player> <family>`                                    | shows the last bestiary milestone whose reward the player claimed, or the kills and deaths of a [family or area](#bestiary)             |
 | `!f1 [player]` to `!f7 [player]`, `!m1 [player]` to `!m7 [player]`                     | shows the completions and the fastest times of a dungeon floor                                                                          |
 | `!kuudra [player]`, `!trophyfish [player]`, `!essence [player]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
 | `!purse [player]`                                                                      | shows the coins in the purse, the bank, and the personal bank                                                                           |
+| `!collection <player> <item>`                                                          | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
 | `coleweight [player]`                                                                  | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
 | `coleweighttop [period]`                                                               | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
 | `competition [action]`                                                                 | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
 | `online [rank] [count]`                                                                | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
+| `!seen <player>`                                                                       | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
 | `/list`                                                                                | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks                                                                  |
 | `!mayor`                                                                               | shows SkyBlock's mayor and minister with their perks                                                                                    |
+| `!nextmayor`                                                                           | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
+| `!events`                                                                              | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
 | `boop <player>`                                                                        | boops a player on Hypixel                                                                                                               |
 | `8ball <question>`                                                                     | answers a question like a magic 8ball                                                                                                   |
 | `coinflip`                                                                             | flips a coin                                                                                                                            |
@@ -44,9 +48,15 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!bz <item>`, `!ah <item>`                                                             | shows what an item costs on the bazaar, or its lowest BIN on the auction house                                                          |
 | `/forcelink <member> <player>`                                                         | links a member without proof, for admins                                                                                                |
 
+For `!nextmayor`, the time until Derpy or Jerry runs is a forecast from the SkyBlock calendar, because Hypixel's API doesn't give it. Either of them can still lose the election. The times of `!events` come from the same calendar. It leaves out events that need a perk of the mayor, such as the Fishing Festival.
+
 An admin can turn off the commands in the game with the setting `commands.in_game`. Players can still link their account with a code in guild chat then, but only Discord confirms the link.
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
+
+`!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be a minute old.
+
+For an account that was last used in the first years of Hypixel, `!seen` gives the last login, because Hypixel stored no logouts then.
 
 ## Pings from the game
 
@@ -55,6 +65,24 @@ A player can hide parts of their SkyBlock data, and a lookup then says which API
 ## Inactivity notices
 
 `inactivity 2 weeks exams` tells the officers that you're away. The purge skips a member with a notice, and also for 3 days after the notice runs out or the member ends it with `back`. When a notice runs out, the member gets a DM. After an officer removes a notice with `back <player>`, the purge can list the member at once.
+
+## Bestiary
+
+`!bestiary <player> <family>` (or `!be`) answers with how often the player killed a family of mobs, how often it killed them, and the kills per death: `!be PolarBlunk wiki tiki`. A bridge channel also shows the tier and the kills that are missing for the next one. The first word is always the player, also when you ask about yourself.
+
+An area works in place of a family, such as `!be PolarBlunk lotus atoll`, and shows its families with the most kills first. The line in the game holds only as many as fit, and a bridge channel says how many are left out.
+
+The search is the one of [`bz`](#prices), and a family comes before an area: `end` finds the Enderman, and `the end` the area. Bat and Enderman are each the name of two families, so the answer shows the one with the most kills and its place.
+
+The names come from the list of mobs of [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO), which Hybridge reads at most once a day. A mob that the list lacks can't be looked up. A death counts only when it's to a mob of the family, so a death to the totem of a Wiki Tiki doesn't count for the Wiki Tiki.
+
+## Collections
+
+`!collection <player> <item>` (or `!coll`) answers with the tier of a collection, the amount that the player collected, and the amount that the next tier needs: `!coll PolarBlunk mithril`. At the last tier, it shows only the amount. The first word is always the player, also when you ask about yourself. The search is the one of [`bz`](#prices), so `redsand` finds Red Sand.
+
+A co-op shares its tiers, so what every member collected counts toward the next one. The amount is only the player's own, and a bridge channel also shows the total of the co-op. For some co-op members, such as one who left, Hypixel gives no collections. The total is not known then, so the bridge channel leaves it out.
+
+The names and the tiers come from Hypixel. Hybridge reads them at most once a day, so a new collection can be missing for a day.
 
 ## Prices
 

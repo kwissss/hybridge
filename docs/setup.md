@@ -54,4 +54,4 @@ The bot also runs with fewer permissions. Without Manage Webhooks, it cannot pos
 
 ## Hypixel API key
 
-SkyBlock lookups, automatic links, and guild data, such as guild experience and join dates, need an API key. Register a Personal application in the [Hypixel Developer Dashboard](https://developer.hypixel.net/), and set its key in `HYBRIDGE__HYPIXEL__API_KEY`. For guild data, the guild owner must register the key.
+SkyBlock lookups, `!seen`, automatic links, and guild data, such as guild experience and join dates, need an API key. Register a Personal application in the [Hypixel Developer Dashboard](https://developer.hypixel.net/), and set its key in `HYBRIDGE__HYPIXEL__API_KEY`. For guild data, the guild owner must register the key.

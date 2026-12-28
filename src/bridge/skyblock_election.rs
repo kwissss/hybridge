@@ -11,7 +11,7 @@ pub(super) struct Election {
     pub(super) mayor: Politician,
     // A special mayor, such as Jerry, has no minister with a perk.
     pub(super) minister: Option<Politician>,
-    // Hypixel leaves it out while no voting is open.
+    // None also for a vote without candidates. Hypixel leaves it out while no voting is open.
     pub(super) open: Option<OpenElection>,
 }
 
@@ -23,6 +23,8 @@ pub(super) struct OpenElection {
 pub(super) struct Politician {
     pub(super) name: OutsideText,
     pub(super) perks: Vec<Perk>,
+    // Only a candidate has votes, and 0 when Hypixel gives none.
+    pub(super) votes: u64,
 }
 
 pub(super) struct Perk {
@@ -44,7 +46,8 @@ impl Election {
                     .collect(),
             }),
             None => None,
-        };
+        }
+        .filter(|open| !open.candidates.is_empty());
         Some(Self {
             year: mayor["election"]["year"].as_u64()?,
             mayor: politician(mayor)?,
@@ -54,6 +57,7 @@ impl Election {
                 .map(|(name, perk)| Politician {
                     name: name.into(),
                     perks: vec![perk],
+                    votes: 0,
                 }),
             open,
         })
@@ -72,6 +76,7 @@ fn politician(json: &Value) -> Option<Politician> {
     Some(Politician {
         name: json["name"].as_str()?.into(),
         perks: json["perks"].as_array()?.iter().filter_map(perk).collect(),
+        votes: json["votes"].as_u64().unwrap_or(0),
     })
 }
 
