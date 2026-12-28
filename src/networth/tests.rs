@@ -1,15 +1,18 @@
+use std::cell::Cell;
 use std::io::Write;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use flate2::Compression;
 use flate2::write::GzEncoder;
+use rquickjs::{Context, Runtime};
 use serde_json::{Map, Value, json};
 use tokio::task::JoinSet;
 
 use super::Networth;
 use super::engine::{LIMITS, Limits};
+use super::nbt::{self, Budget};
 use crate::bridge::{NetworthFailure, NetworthQuestion, NetworthTable};
 use crate::telemetry::NOT_THE_JSON;
 
@@ -105,6 +108,50 @@ async fn a_total_is_the_one_of_the_library_on_node() {
     }
 }
 
+// The library ignores a value that it does not expect, so a total can hide a wrong one.
+#[test]
+fn each_kind_of_nbt_value_reaches_the_script() {
+    let long = (1_i64 << 40).to_be_bytes();
+    let mut nbt = vec![10, 0, 0];
+    for (name, kind, value) in [
+        (b'a', 1, vec![255]),
+        (b'b', 2, vec![255, 254]),
+        (b'c', 3, vec![255, 255, 255, 253]),
+        (b'd', 4, long.to_vec()),
+        (b'e', 5, 1.5_f32.to_be_bytes().to_vec()),
+        (b'f', 6, 2.25_f64.to_be_bytes().to_vec()),
+        (b'g', 7, vec![0, 0, 0, 2, 1, 200]),
+        (b'h', 8, vec![0, 1, b'x']),
+        // A list without a kind.
+        (b'i', 9, vec![0, 0, 0, 0, 0]),
+        (b'j', 11, vec![0, 0, 0, 2, 0, 0, 0, 7, 255, 255, 255, 249]),
+        (b'k', 12, [&[0, 0, 0, 1][..], &long].concat()),
+        // 12 lists in one another. The deepest real item has 9 levels.
+        (b'l', 9, [[9, 0, 0, 0, 1].repeat(11), vec![0; 5]].concat()),
+    ] {
+        nbt.extend([kind, 0, 1, name]);
+        nbt.extend(value);
+    }
+    nbt.push(0);
+    let data = nbt::bytes_of(&packed(&nbt)).ok().expect("it is base64");
+    let budget = Budget {
+        ends: Cell::new(Instant::now() + PATIENT.time),
+        unpacked: Cell::new(PATIENT.unpacked),
+    };
+    let context = Context::full(&Runtime::new().unwrap()).unwrap();
+    let decoded = context.with(|ctx| {
+        let value = nbt::decoded(&ctx, &data, &budget).ok()?;
+        ctx.json_stringify(value).ok()??.to_string().ok()
+    });
+    assert_eq!(
+        decoded.expect("it is NBT data"),
+        concat!(
+            r#"{"a":-1,"b":-2,"c":-3,"d":1099511627776,"e":1.5,"f":2.25,"g":[1,200],"h":"x","#,
+            r#""i":[],"j":[7,-7],"k":[1099511627776],"l":[[[[[[[[[[[[]]]]]]]]]]]]}"#
+        )
+    );
+}
+
 // A list named `i` with the given compounds, in a compound without a name.
 fn list_of(count: i32, compound: &[u8]) -> String {
     let mut nbt = vec![10, 0, 0, 9, 0, 1, b'i', 10];
@@ -122,8 +169,12 @@ async fn an_item_that_cannot_be_decoded_fails_only_its_lookup() {
         .into_iter()
         .chain([9, 0, 0, 0, 1].repeat(100_000))
         .collect();
+    let mut wrong_checksum = nbt::bytes_of(&list_of(1, &[0])).ok().unwrap();
+    let checksum = wrong_checksum.len() - 8;
+    wrong_checksum[checksum] ^= 1;
     for (label, data) in [
         ("no base64", "???".to_string()),
+        ("a wrong checksum", BASE64_STANDARD.encode(wrong_checksum)),
         ("no gzip", BASE64_STANDARD.encode("text")),
         ("no NBT", packed(b"text")),
         ("nothing in it", packed(b"")),
@@ -271,13 +322,20 @@ async fn an_answer_that_is_no_table_keeps_the_old_one() {
 }
 
 #[tokio::test]
-async fn a_lookup_that_finds_the_queue_full_fails_at_once() {
+async fn a_lookup_or_a_table_that_finds_the_queue_full_fails_at_once() {
     let networth = loaded(PATIENT).await;
     let mut lookups = JoinSet::new();
     for _ in 0..40 {
         let networth = networth.clone();
         lookups.spawn(async move { coins(&networth, profile()).await });
     }
+    // Each lookup joins the queue or fails. The engine can take one from it meanwhile, which makes
+    // room for one table.
+    tokio::task::yield_now().await;
+    let load = || networth.load(NetworthTable::Prices, PRICES.into());
+    let (first, second, third) = tokio::join!(load(), load(), load());
+    let full = Err("the queue of the networth engine is full");
+    assert!([first, second, third].contains(&full));
     let totals = lookups.join_all().await;
     let (right, full): (Vec<_>, Vec<_>) = totals.into_iter().partition(Result::is_ok);
     assert!(
