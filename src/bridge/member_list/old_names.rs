@@ -1,6 +1,6 @@
-// An old name is a listed name that Mojang gives no player, so a member had it before a rename. The
-// list does not show which member. The guild data has the UUID of every member, so it shows who
-// left, but it gives no role, no rank, and no place in the list.
+// An old name is a listed name that no player has, so a member had it before a rename. The list does
+// not show which member. The guild data has the UUID of every member, so it shows who left, but it
+// gives no role, no rank, and no place in the list.
 use std::time::Instant;
 
 use super::{ListAnnouncement, MemberList, Membership};

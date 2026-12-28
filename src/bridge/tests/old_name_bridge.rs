@@ -43,8 +43,6 @@ fn linked(uuid: PlayerUuid, member: u64) -> Link {
     }
 }
 
-// Steve and Bob are linked to these Discord members, and the bridge keeps a record of each kind
-// about both.
 pub(super) const STEVE_ON_DISCORD: u64 = 7;
 pub(super) const BOB_ON_DISCORD: u64 = 8;
 
@@ -141,7 +139,6 @@ impl Bridge {
         self
     }
 
-    // A new login reads a member list with these names.
     pub(super) fn list(&mut self, names: &[&str]) -> &mut Self {
         let actions = reconnect(&mut self.core, &mut self.now);
         self.actions.extend(actions);
@@ -213,7 +210,6 @@ impl Bridge {
         (self.syncs_of(member)).any(|sync| !sync.remove.is_empty())
     }
 
-    // What the bridge took from the player: the roles, and each record that it deleted.
     pub(super) fn lost(&self, uuid: PlayerUuid) -> Vec<&'static str> {
         let member = if uuid == STEVE {
             STEVE_ON_DISCORD
