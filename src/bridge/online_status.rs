@@ -61,7 +61,6 @@ const SKYBLOCK_PLACES: [(&str, &str); 20] = [
     ("combat_1", "Spider's Den"),
 ];
 
-// Where a player is on Hypixel.
 #[derive(Clone)]
 pub(super) struct Place {
     pub game: &'static str,
