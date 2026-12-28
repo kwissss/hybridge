@@ -7,12 +7,12 @@ These are the rules for a change. How one feature asks or waits today, with its 
 - A request to Discord goes through `discord::http::send`, or through `read_answer` or `read_list` when the bridge uses the answer. A request of the core to another service goes through `Api`. An adapter with a client of its own, such as `src/heads.rs`, records its requests with `telemetry::HttpRequest`, as `Api` does. So each request gets a span and a metric. The login requests to Microsoft and Minecraft, which azalea sends, are outside this rule.
 - A log line that holds the login code, its link, or the login prompt has the `LOGIN_CODE` target, which the trace and log exports drop.
 - The core asks a service other than Discord through the fetch queue in `src/bridge/fetch_queue.rs`, which holds the rate policy of each API. A `Source` without a rate policy needs a limit in the module that asks.
-- A slow or throttled service holds up no request to another one.
+- In that queue, a slow or throttled service holds up no request to another one.
 - After a 429 of Mojang, Hypixel, Soopy, or ninjune.dev, no request goes there until the wait that it names ends. A source whose module asks at most once a minute needs no such pause.
 - While a service is off, no new command or read asks it, and an entry that already waits still gets its answer.
 - A request that any member can cause has a limit that also holds after a failure. A failed answer is not in the cache, so without a pause each command during an outage sends another request.
 - A 200 is not a good read by itself, because a service can send its errors with that status too. The module that reads an answer checks what is in it, and an answer without the expected data counts as a failed read.
-- An answer of several MB, or one of which the core needs only a part, becomes a small table in `src/api/price_tables.rs` before it goes to the core. The tables of a networth go whole to the engine in `src/networth.rs`, and the core learns only whether the read worked.
+- A list of several MB, such as the prices or the item names, becomes a small table in `src/api/price_tables.rs` before it goes to the core. The tables of a networth go whole to the engine in `src/networth.rs`, and the core learns only whether the read worked.
 - An answer from the cache keeps the time when the API gave it, and it changes no state that the same read already changed. Otherwise old data looks new and overwrites what the bridge learned since, as a cached guild once gave a member who left and came back the old join date.
 - Kept state that depends on a request changes when the answer comes. Work that must survive is saved before the request and cleared by its confirmation. The adapter reports each failure that the core has to act on.
 
@@ -32,15 +32,15 @@ These are the rules for a change. How one feature asks or waits today, with its 
 
 ## Queues
 
-Every queue between the parts has a size and a defined behavior when it is full. An event that carries state is never lost, and nothing that must keep a deadline waits for a queue.
+Every queue between the parts, except the priority queue, has a size and a defined behavior when it is full. Nothing that must keep a deadline waits for a queue.
 
 - The core loop never waits for Discord. The first answer to an interaction goes out at once on a task of its own, because Discord drops it after 3 seconds.
-- Edits of the same message, and sets of the slash commands, go through one queue in order, because Discord applies overlapping requests in any order. The answer to a press carries the new content itself only while that queue is empty and runs nothing.
+- Requests that change the same thing, such as two edits of one message or two sets of the slash commands, go through the same queue in order, because Discord applies overlapping requests in any order. Edits that follow an interaction have a queue of their own, and edits of the bridge's posts go through the queue of the posts. The answer to a press carries the new content itself only while the queue of the interaction edits is empty and runs nothing.
 - A kind of request that Discord can hold back for minutes, such as a set of slash commands, gets a queue of its own, so that no post waits for it.
 - A job that a full queue loses logs a warning, and its owner gets the same answer as for a failed request.
-- The Discord shard loop never waits, because twilight's shard sends its heartbeats only while it is polled. When the core's queue is full, it loses the message or the interaction with a warning.
+- The Discord shard loop never waits, because twilight's shard sends its heartbeats only while it is polled. When the core's queue is full, it loses the event with a warning. So an event of that loop whose loss would leave a wrong state goes through the priority queue, if Discord limits its number.
 - The Minecraft handler, the token refresh, and the stop wait for room in the core's queue. A system of azalea cannot wait, so it keeps only the newest value, and the handler gives that to the core on its next game tick.
 - The priority queue has no bound, so only an event that belongs to something in flight, or whose number Discord limits, goes into it. It takes what must not get lost or come in the wrong order, such as the answers to the core's own actions.
 - The core waits for room only in the store writes, because a lost write stays wrong. For another queue whose jobs must not get lost, such as the role sync, the core sends no more jobs than fit and keeps the rest itself.
 - Each line for the game delays guild chat. So a line that nobody waits for, such as a reaction line, goes behind the others, and a line that goes ahead of them, such as `limbo`, has a limit on how often it goes again.
-- Each part of a stop has a time limit, and `stop` in `src/main.rs` holds them. A new queue says what happens to its waiting jobs then: they go out, they are recorded as lost, or the next start makes them again.
+- A stop waits only a limited time for each queue, and `stop` in `src/main.rs` holds the limits. A new queue says what happens to its waiting jobs then: they go out, they are recorded as lost, or the next start makes them again.
