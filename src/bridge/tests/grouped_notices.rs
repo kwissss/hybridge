@@ -7,7 +7,7 @@ const MINUTE: Duration = Duration::from_secs(60);
 
 // The default settings group the login notices. The app has the blank mark and Alex's head, and
 // the player directory knows Steve and Alex. The core is ready 2 seconds after the wall clock.
-fn grouped_core() -> (Core, Instant) {
+pub(super) fn grouped_core() -> (Core, Instant) {
     grouped_core_with(settings())
 }
 
@@ -83,11 +83,11 @@ fn handle(core: &mut Core, event: Event, now: Instant) -> Vec<Action> {
     shown(core.handle(event, now))
 }
 
-fn alex_joins() -> Event {
+pub(super) fn alex_joins() -> Event {
     line("Guild > Alex joined.")
 }
 
-fn alex_leaves() -> Event {
+pub(super) fn alex_leaves() -> Event {
     line("Guild > Alex left.")
 }
 

@@ -368,6 +368,20 @@ fn a_channel_that_fills_up_again_after_a_post_as_the_player_gets_a_new_alert() {
 }
 
 #[test]
+fn a_channel_that_fills_up_again_after_a_post_without_an_id_gets_a_new_alert() {
+    let now = Instant::now();
+    let mut core = after_a_full_channel(now);
+    let later = now + Duration::from_secs(3600);
+    let retried = without_last_seen(core.handle(steve_says("anyone?"), later));
+    core.handle(Event::PostedWithoutId(tag_of(&retried)), later);
+    let next = without_last_seen(core.handle(steve_says("hello?"), later));
+    assert_eq!(
+        core.handle(Event::WebhooksFull(tag_of(&next)), later),
+        [steves_card("hello?"), full_channel_alert()]
+    );
+}
+
+#[test]
 fn a_full_channel_without_manage_webhooks_gets_the_alert_about_the_permission() {
     let now = Instant::now();
     let mut core = after_a_full_channel(now);

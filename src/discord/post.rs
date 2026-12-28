@@ -11,7 +11,7 @@ use twilight_model::channel::message::component::{
 use twilight_model::channel::message::{AllowedMentions, EmojiReactionType, MessageFlags};
 use twilight_model::http::attachment::Attachment;
 use twilight_model::id::Id;
-use twilight_model::id::marker::{ApplicationMarker, ChannelMarker};
+use twilight_model::id::marker::{ApplicationMarker, ChannelMarker, MessageMarker};
 
 use super::application::Application;
 use super::card;
@@ -21,7 +21,7 @@ pub use super::webhook::Sent;
 use super::webhook::{Body, Webhooks};
 use crate::bridge::{
     Art, AsPlayer, Button, Card, CardHead, ChatPost, HeadEmoji, HeadUpload, Mark, MessageRef,
-    PlayerUuid, ReactionEmoji, RelayedLines,
+    PlayerUuid, PostOutcome, ReactionEmoji, RelayedLines,
 };
 use crate::heads::{Head, Heads, art};
 
@@ -68,8 +68,29 @@ pub(super) fn allowed_mentions(pings: &[NonZeroU64]) -> AllowedMentions {
     }
 }
 
-// None when Discord refused the post, or when its answer cannot be read. The card's head can come
-// as a file.
+// What came of a post in this channel. `failed` is the warning about one that Discord did not take.
+pub(super) fn outcome(
+    channel: NonZeroU64,
+    posted: Result<Id<MessageMarker>, Error>,
+    failed: &'static str,
+) -> PostOutcome {
+    match posted {
+        Ok(message) => PostOutcome::Message(MessageRef {
+            channel,
+            message: message.into_nonzero(),
+        }),
+        Err(err @ Error::Answer(_)) => {
+            telemetry::warn_failed!(err, "cannot read a post");
+            PostOutcome::WithoutId
+        }
+        Err(err) => {
+            telemetry::warn_failed!(err, "{failed}");
+            PostOutcome::Failed
+        }
+    }
+}
+
+// The card's head can come as a file.
 pub async fn create_message(
     client: &Client,
     channel: NonZeroU64,
@@ -77,7 +98,7 @@ pub async fn create_message(
     attachments: &[Attachment],
     reply: Option<NonZeroU64>,
     pings: &[NonZeroU64],
-) -> Option<NonZeroU64> {
+) -> PostOutcome {
     let mentions = &allowed_mentions(pings);
     let posted = retried(|| async move {
         let mut request = client
@@ -90,14 +111,10 @@ pub async fn create_message(
         if let Some(message) = reply {
             request = request.reply(Id::from(message));
         }
-        read_answer(client, request).await
+        Ok(read_answer(client, request).await?.id)
     })
     .await;
-    let posted = posted.inspect_err(|err| match err {
-        Error::Answer(_) => telemetry::warn_failed!(err, "cannot read a post"),
-        _ => telemetry::warn_failed!(err, "cannot post to Discord"),
-    });
-    Some(posted.ok()?.id.into_nonzero())
+    outcome(channel, posted, "cannot post to Discord")
 }
 
 // Discord gives the same channel again, so another try shows the member nothing.
@@ -188,7 +205,7 @@ impl Poster {
 
     // The card look posts as the bot, and a post as the player goes through the webhook.
     pub async fn post_lines(&self, post: &ChatPost, head: Head) -> Sent {
-        let posted = match &post.lines {
+        let outcome = match &post.lines {
             RelayedLines::Card(card) => {
                 self.send_card(post.channel, card, head, None, &post.pings)
                     .await
@@ -201,12 +218,12 @@ impl Poster {
                 return self.as_player(post, player, Body::Text(text)).await;
             }
         };
-        posted.map_or(Sent::Failed, Sent::Posted)
+        Sent::Outcome(outcome)
     }
 
     async fn as_player(&self, post: &ChatPost, player: &AsPlayer, body: Body<'_>) -> Sent {
         let Some(application) = self.application.id().await else {
-            return Sent::Failed;
+            return Sent::Outcome(PostOutcome::Failed);
         };
         (self.webhooks)
             .execute(application, post.channel, player, body, &post.pings)
@@ -227,12 +244,7 @@ impl Poster {
         }
     }
 
-    pub async fn post_card(
-        &self,
-        channel: NonZeroU64,
-        card: &Card,
-        head: Head,
-    ) -> Option<NonZeroU64> {
+    pub async fn post_card(&self, channel: NonZeroU64, card: &Card, head: Head) -> PostOutcome {
         self.send_card(channel, card, head, None, &[]).await
     }
 
@@ -249,7 +261,7 @@ impl Poster {
         head: Head,
         reply: Option<NonZeroU64>,
         pings: &[NonZeroU64],
-    ) -> Option<NonZeroU64> {
+    ) -> PostOutcome {
         let components = card::components(card, &head, true);
         let attachments = card::attachments(head);
         create_message(
@@ -264,21 +276,15 @@ impl Poster {
     }
 
     // A member who blocks DMs from server members makes this fail.
-    pub async fn direct_message(
-        &self,
-        member: NonZeroU64,
-        card: &Card,
-        head: Head,
-    ) -> Option<MessageRef> {
-        let channel = open_dm(&self.client, member)
-            .await
-            .inspect_err(|err| {
+    pub async fn direct_message(&self, member: NonZeroU64, card: &Card, head: Head) -> PostOutcome {
+        match open_dm(&self.client, member).await {
+            Ok(channel) => self.post_card(channel.into_nonzero(), card, head).await,
+            // No message went out, also when only the answer about the channel cannot be read.
+            Err(err) => {
                 telemetry::warn_failed!(err, "cannot open a DM");
-            })
-            .ok()?
-            .into_nonzero();
-        let message = self.post_card(channel, card, head).await?;
-        Some(MessageRef { channel, message })
+                PostOutcome::Failed
+            }
+        }
     }
 
     // True when Discord no longer has the message.
@@ -455,4 +461,57 @@ const UNKNOWN_MESSAGE: u64 = 10008;
 
 fn unknown_message(err: &Error) -> bool {
     err.code() == Some(UNKNOWN_MESSAGE)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::num::NonZeroU64;
+    use std::time::Duration;
+
+    use twilight_http::Client;
+    use twilight_http::request::TryIntoRequest;
+    use twilight_model::id::Id;
+
+    use super::outcome;
+    use crate::bridge::{MessageRef, PostOutcome};
+    use crate::discord::http::Error;
+
+    // Only twilight can make the errors of a refusal, a timeout, and an answer that breaks off, so
+    // those cases have no test.
+    #[tokio::test]
+    async fn only_a_post_whose_answer_cannot_be_read_is_up_without_an_id() {
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        let channel = NonZeroU64::new(42).unwrap();
+        let named = PostOutcome::Message(MessageRef {
+            channel,
+            message: NonZeroU64::new(5).unwrap(),
+        });
+        let endless = std::future::pending::<()>();
+        let endless = tokio::time::timeout(Duration::ZERO, endless).await;
+        // twilight refuses a text over Discord's limit, so that request never goes out.
+        let client = Client::new("token".into());
+        let long = "x".repeat(2001);
+        let request = client.create_message(Id::from(channel)).content(&long);
+        let refused = request.try_into_request().map(|_| Id::new(5));
+        for (name, posted, expected) in [
+            ("a whole answer", Ok(Id::new(5)), named),
+            (
+                "an answer that never ends",
+                Err(Error::from(endless.expect_err("it never ends"))),
+                PostOutcome::WithoutId,
+            ),
+            (
+                "a request that twilight refuses",
+                refused.map_err(Error::from),
+                PostOutcome::Failed,
+            ),
+            (
+                "no request",
+                Err(Error::from("no request")),
+                PostOutcome::Failed,
+            ),
+        ] {
+            assert_eq!(outcome(channel, posted, "a test"), expected, "{name}");
+        }
+    }
 }

@@ -48,6 +48,7 @@ alert_kinds! {
     ReconnectsStopped,
     RoleNotTaken,
     SignUpNotPosted,
+    SignUpWithoutId,
     Speaking,
     Stopping,
     UnexpectedStop,
@@ -91,7 +92,8 @@ impl AlertKind {
             | AlertKind::Muted
             | AlertKind::OfferDmFailed
             | AlertKind::OfferInviteFailed
-            | AlertKind::RoleNotTaken => AlertLevel::Warn,
+            | AlertKind::RoleNotTaken
+            | AlertKind::SignUpWithoutId => AlertLevel::Warn,
             AlertKind::ApiKeyRefused
             | AlertKind::BackupFailed
             | AlertKind::BannedJoinNotKicked
@@ -140,6 +142,7 @@ impl AlertKind {
             AlertKind::ReconnectsStopped => "reconnects_stopped",
             AlertKind::RoleNotTaken => "role_not_taken",
             AlertKind::SignUpNotPosted => "sign_up_not_posted",
+            AlertKind::SignUpWithoutId => "sign_up_without_id",
             AlertKind::Speaking => "speaking",
             AlertKind::Stopping => "stopping",
             AlertKind::UnexpectedStop => "unexpected_stop",

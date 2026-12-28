@@ -5,7 +5,7 @@ use std::time::Instant;
 use super::blank_marks::BlankMarkPost;
 use super::chat_posts::ChatPost;
 use super::chat_posts::{LinePost, WebhookRefusal};
-use super::{Action, Card, Core, MessageRef, PlayerUuid, Stage};
+use super::{Action, Card, Core, PlayerUuid, PostOutcome, Stage};
 
 // The core makes it, and Event::Posted carries it back with the message ID.
 // The default tag is never a real one, so tests can leave the tag out.
@@ -87,12 +87,13 @@ impl Core {
     pub(super) fn posted(
         &mut self,
         tag: PostTag,
-        message: Option<MessageRef>,
+        outcome: PostOutcome,
         now: Instant,
     ) -> Vec<Action> {
         let Some(waiting) = self.posts.waiting.remove(&tag) else {
             return vec![];
         };
+        let message = outcome.message();
         match (waiting, message) {
             (Waiting::Ended(card), Some(message)) => vec![Action::EditMessage {
                 message,
@@ -102,30 +103,30 @@ impl Core {
             }],
             (Waiting::Ended(_), None) => vec![],
             (Waiting::Owner(Owner::JoinCard), message) => self.join_card_posted(tag, message),
-            (Waiting::Owner(Owner::SignUp(channel, shown)), message) => {
-                self.sign_up_posted(channel, shown, message, now)
+            (Waiting::Owner(Owner::SignUp(channel, shown)), _) => {
+                self.sign_up_posted(channel, shown, outcome, now)
             }
             (Waiting::Owner(Owner::Approval(request)), message) => {
                 self.approval_posted(request, message)
             }
             (Waiting::Owner(Owner::BanCard(uuid)), message) => self.ban_card_posted(uuid, message),
-            (Waiting::Owner(Owner::Offer), message) => self.offer_dm_sent(tag, message, now),
+            (Waiting::Owner(Owner::Offer), _) => self.offer_dm_sent(tag, outcome, now),
             (Waiting::Owner(Owner::GroupedNotices), message) => {
                 self.grouped_notices_posted(tag, message)
             }
-            (Waiting::Owner(Owner::RankGrace), message) => {
-                self.grace_dm_sent(tag, message);
+            (Waiting::Owner(Owner::RankGrace), _) => {
+                self.grace_dm_sent(tag, outcome);
                 vec![]
             }
-            (Waiting::Owner(Owner::Chat(line)), message) => {
-                self.chat_posted(line, message);
+            (Waiting::Owner(Owner::Chat(line)), _) => {
+                self.chat_posted(line, outcome);
                 vec![]
             }
             (Waiting::Owner(Owner::BlankMark(post)), message) => {
                 self.blank_mark_posted(post, message, now)
             }
-            (Waiting::Owner(Owner::Competition(id, stage)), message) => {
-                self.competition_posted(id, stage, message)
+            (Waiting::Owner(Owner::Competition(id, stage)), _) => {
+                self.competition_posted(id, stage, outcome)
             }
         }
     }
