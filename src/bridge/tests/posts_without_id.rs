@@ -9,7 +9,7 @@ use super::grouped_notices::{alex_joins, alex_leaves, grouped_core};
 use super::head_emojis::uploaded;
 use super::join_requests::{JOINED, REQUEST, without_key};
 use super::moderation::officer_slash;
-use super::offers::{OFFER_END, audit, core_with_offer_dm};
+use super::offers::{audit, core_with_offer_dm};
 use super::rank_grace_notices::{BOTH, CARLS, STEVES, dms, linked, notices};
 use super::waitlist::{
     EMPTY, SIGN_UP_CHANNEL, SIGN_UP_MESSAGE, open_waitlist, sign_up, sign_up_access,
@@ -91,7 +91,7 @@ fn an_offer_whose_dm_has_no_id_stays_open_without_an_alert() {
         "The offer of <@8> (Steve) ended, because 24 hours passed.",
         YELLOW,
     );
-    assert!(ended.contains(&expired), "after {OFFER_END}: {ended:?}");
+    assert!(ended.contains(&expired), "{ended:?}");
     assert_eq!(edits(&ended), 0, "{ended:?}");
 }
 
