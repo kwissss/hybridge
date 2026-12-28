@@ -31,6 +31,8 @@ pub enum Event {
     Tick,
     // Hypixel sent a keepalive, which it does every second, so the connection still works.
     KeepAlive,
+    // Whether the bridge account is in Limbo. Nothing comes when Hypixel sends no location events.
+    InLimbo(bool),
     // Why the bridge stops, for its trace.
     ShuttingDown(StopReason),
     // Something an admin needs to know, such as a kick reason or a login error.
