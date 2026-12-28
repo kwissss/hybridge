@@ -129,6 +129,7 @@ mod kicks;
 mod last_seen;
 mod late_answers;
 mod late_lines;
+mod late_names;
 mod leaving_join_roles;
 mod leaving_roles;
 mod left_server;

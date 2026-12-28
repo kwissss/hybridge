@@ -23,6 +23,8 @@ An issue body has three sections, in this order:
 2. `## Proposal` gives the change. When the change waits for a decision of the maintainer, the section is `## Decide` instead and lists the choices.
 3. `## Done when` lists the tests and checks that show the work is done. A step that needs a live run or a captured game line says so. A refactor also names the test edits it allows, for example type-only edits where a test names a type that the refactor replaces. Find those tests with `rg` before you file the issue. A refactor that turns a silent default into an error names the outcome for each caller, because that outcome is new behavior. A claim that a case is unreachable comes from a throwaway test that tried to reach it.
 
+An issue that relies on a field of an outside API shows real samples of it, read with `mise run api:hypixel` or `curl`, and not only the API's documentation. One sample is of a player who lacks the field, for example because they turned the API off or never played that part, and the issue says what the bridge shows then. The samples leave out the names and UUIDs of players.
+
 An issue whose proposal picks between behaviors that members or staff would notice gets `## Decide`, until the maintainer has chosen. An issue with `## Decide` gets `needs-triage`. Every other issue gets `ready-for-agent`.
 
 ## PR bodies

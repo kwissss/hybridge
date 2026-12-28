@@ -46,6 +46,8 @@ Each repeated mistake gets a rule and, where it can, a check that fails on it. W
   - Check: `mise run docs-names`, the `hk` pre-commit hook, CI
 - `GLOSSARY.md` has at most 32 KB, and an entry has at most three sentences
   - Check: `mise run glossary`, the `hk` pre-commit hook, CI
+- A paragraph of the README or of a page of `docs/` has at most four sentences
+  - Check: `mise run docs-paragraphs`, the `hk` pre-commit hook, CI
 - `docs/commands.md` lists exactly the commands that exist, and `docs/configuration.md` the settings, each with its variable
   - Check: the tests in `src/bridge/tests/docs.rs`, `mise run test`, CI
 - The core does no I/O and reads no clock
