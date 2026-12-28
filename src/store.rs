@@ -277,6 +277,11 @@ const MIGRATIONS: &[&str] = &["
     ) STRICT;
 ", "
     ALTER TABLE competitions ADD COLUMN sign_up_until INTEGER;
+", "
+    ALTER TABLE dice_stats ADD COLUMN win_streak INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE dice_stats ADD COLUMN longest_win_streak INTEGER NOT NULL DEFAULT 0;
+    UPDATE dice_stats SET win_streak = rolls > 0 AND dry = 0,
+        longest_win_streak = sixes > 0 OR sevens > 0;
 "];
 
 #[derive(Clone)]
@@ -500,6 +505,8 @@ mod coleweight_tests;
 mod competition_tests;
 #[cfg(test)]
 mod database_tests;
+#[cfg(test)]
+mod dice_stats_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]

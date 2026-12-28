@@ -15,6 +15,8 @@ pub(super) fn count(player: &str, dice: Dice, rolls: u32, sixes: u32) -> DiceCou
         sevens: 0,
         dry: 0,
         longest_dry: 0,
+        win_streak: 0,
+        longest_win_streak: 0,
     }
 }
 
@@ -92,11 +94,17 @@ fn the_rolls_of_a_linked_member_in_the_game_and_on_discord_add_up() {
         let script = [side(Dice::Normal, 6), side(Dice::Normal, 2)].concat();
         let (mut core, now) = dice_core(&MEMBERS, kept, &script);
         let first = core.handle(steve_types("!dice"), now);
-        assert_eq!(saved(&first), [count("Steve", Dice::Normal, 1, 1)]);
+        let one = DiceCount {
+            win_streak: 1,
+            longest_win_streak: 1,
+            ..count("Steve", Dice::Normal, 1, 1)
+        };
+        assert_eq!(saved(&first), [one]);
         let second = core.handle(on_discord, now + Duration::from_secs(5));
         let both = DiceCount {
             dry: 1,
             longest_dry: 1,
+            longest_win_streak: 1,
             ..count("Steve", Dice::Normal, 2, 1)
         };
         assert_eq!(saved(&second), [both]);
@@ -160,13 +168,14 @@ fn the_dry_streaks_are_right_after_a_6_a_7_and_a_restart() {
         sevens: 1,
         dry: 3,
         longest_dry: 3,
+        longest_win_streak: 1,
         ..count("Steve", Dice::High, 8, 1)
     };
     assert_eq!(rows.dice_stats, [expected]);
 }
 
 #[test]
-fn a_6_or_a_7_names_a_dry_streak_above_the_usual_one() {
+fn a_6_names_its_dry_streak_and_a_7_its_dye_and_rolls() {
     let normal = "the Archfiend Dice and won";
     let high = "the High Class Archfiend Dice and won";
     for (dice, command, dry, rolled, line) in [
@@ -175,7 +184,7 @@ fn a_6_or_a_7_names_a_dry_streak_above_the_usual_one() {
             "!dice",
             24,
             6,
-            format!("6 on {normal} 15M coins!"),
+            format!("6 on {normal} 15M coins, after 24 rolls without one!"),
         ),
         (
             Dice::Normal,
@@ -189,14 +198,14 @@ fn a_6_or_a_7_names_a_dry_streak_above_the_usual_one() {
             "!dice",
             1_025,
             7,
-            format!("7 on {normal} an Archfiend Dye, after 1,025 rolls without one!"),
+            format!("7 on {normal} their first Archfiend Dye after 1,026 rolls!"),
         ),
         (
             Dice::High,
             "!dice high",
             16,
             6,
-            format!("6 on {high} 100M coins!"),
+            format!("6 on {high} 100M coins, after 16 rolls without one!"),
         ),
         (
             Dice::High,
@@ -210,7 +219,7 @@ fn a_6_or_a_7_names_a_dry_streak_above_the_usual_one() {
             "!dice high",
             17,
             7,
-            format!("7 on {high} an Archfiend Dye, after 17 rolls without one!"),
+            format!("7 on {high} their first Archfiend Dye after 18 rolls!"),
         ),
         (
             Dice::Normal,
@@ -239,93 +248,136 @@ fn a_6_or_a_7_names_a_dry_streak_above_the_usual_one() {
     }
 }
 
+// The row that rolls without a win, then wins in a row, and then a dry streak make.
+fn played(player: &str, dice: Dice, [before, wins, dry]: [u32; 3]) -> DiceCount {
+    DiceCount {
+        dry,
+        longest_dry: dry.max(before),
+        win_streak: if dry == 0 { wins } else { 0 },
+        longest_win_streak: wins,
+        ..count(player, dice, before + wins + dry, wins)
+    }
+}
+
 #[test]
 fn only_a_6_that_puts_a_player_alone_in_first_place_announces_the_lead() {
     use Dice::{High, Normal};
-    let leads = "6 on the Archfiend Dice and won 15M coins, and now leads the dice board!";
-    let plain = "6 on the Archfiend Dice and won 15M coins!";
-    let loss = "3 on the Archfiend Dice, -40 health.";
-    let dry = |rolls| DiceCount {
-        dry: rolls,
-        longest_dry: rolls,
-        ..count("Steve", Normal, rolls, 0)
+    let plain = |dry: u32| {
+        format!("6 on the Archfiend Dice and won 15M coins, after {dry} rolls without one!")
     };
+    let leads = |dry: u32| {
+        format!(
+            "6 on the Archfiend Dice and won 15M coins, after {dry} rolls without one, and now \
+             leads the dice board!"
+        )
+    };
+    let loss = "3 on the Archfiend Dice, -40 health.".to_string();
     for (name, rows, rolled, line) in [
         (
             "from the second place",
-            vec![count("Steve", Normal, 30, 0), count("Alex", Normal, 20, 0)],
+            vec![
+                played("Steve", Normal, [0, 0, 30]),
+                played("Alex", Normal, [0, 0, 20]),
+            ],
             6,
-            leads,
+            leads(30),
         ),
         (
             "from a shared first place with a later name",
-            vec![count("Steve", Normal, 20, 0), count("Zoe", Normal, 20, 0)],
+            vec![
+                played("Steve", Normal, [0, 0, 20]),
+                played("Zoe", Normal, [0, 0, 20]),
+            ],
             6,
-            leads,
+            leads(20),
         ),
         (
             "from a shared first place",
-            vec![count("Steve", Normal, 20, 0), count("Alex", Normal, 20, 0)],
+            vec![
+                played("Steve", Normal, [0, 0, 20]),
+                played("Alex", Normal, [0, 0, 20]),
+            ],
             6,
-            leads,
+            leads(20),
         ),
         (
             "alone in first place already",
-            vec![count("Steve", Normal, 20, 1), count("Alex", Normal, 20, 0)],
+            vec![
+                played("Steve", Normal, [15, 1, 4]),
+                played("Alex", Normal, [0, 0, 20]),
+            ],
             6,
-            plain,
+            plain(4),
         ),
         (
             "to a shared first place with a later name",
-            vec![count("Steve", Normal, 19, 0), count("Zoe", Normal, 20, 1)],
+            vec![
+                played("Steve", Normal, [0, 0, 19]),
+                played("Zoe", Normal, [15, 1, 4]),
+            ],
             6,
-            plain,
+            plain(19),
         ),
         (
             "to a shared first place",
-            vec![count("Steve", Normal, 19, 0), count("Alex", Normal, 20, 1)],
+            vec![
+                played("Steve", Normal, [0, 0, 19]),
+                played("Alex", Normal, [15, 1, 4]),
+            ],
             6,
-            plain,
+            plain(19),
         ),
         (
             "not enough",
-            vec![count("Steve", Normal, 20, 0), count("Alex", High, 20, 2)],
+            vec![
+                played("Steve", Normal, [0, 0, 20]),
+                played("Alex", High, [14, 2, 4]),
+            ],
             6,
-            plain,
+            plain(20),
         ),
         (
             "after a long dry streak",
-            vec![dry(30), count("Alex", Normal, 20, 0)],
+            vec![
+                played("Steve", Normal, [0, 0, 30]),
+                played("Alex", Normal, [0, 0, 20]),
+            ],
             6,
-            leads,
+            leads(30),
         ),
         (
             "with the ninth roll",
-            vec![count("Steve", Normal, 8, 0), count("Alex", Normal, 20, 0)],
+            vec![
+                played("Steve", Normal, [0, 0, 8]),
+                played("Alex", Normal, [0, 0, 20]),
+            ],
             6,
-            plain,
+            plain(8),
         ),
         (
             "with the tenth roll",
-            vec![count("Steve", Normal, 9, 0)],
+            vec![played("Steve", Normal, [0, 0, 9])],
             6,
-            leads,
+            leads(9),
         ),
         (
             "with a tenth roll that loses coins",
-            vec![count("Steve", Normal, 9, 0), count("Alex", Normal, 40, 0)],
+            vec![
+                played("Steve", Normal, [0, 0, 9]),
+                played("Alex", Normal, [0, 0, 40]),
+            ],
             3,
             loss,
         ),
         (
             "below a player outside the guild",
             vec![
-                count("Steve", Normal, 30, 0),
-                count("Alex", Normal, 20, 0),
-                count("Dave", High, 20, 20),
+                played("Steve", Normal, [0, 0, 30]),
+                played("Alex", Normal, [0, 0, 20]),
+                played("Dave", High, [0, 20, 0]),
             ],
             6,
-            plain,
+            plain(30),
         ),
     ] {
         let kept = dice_kept(&MEMBERS, rows);
@@ -345,14 +397,15 @@ fn a_player_outside_the_guild_can_take_the_lead() {
         ..dice_kept(
             &MEMBERS,
             vec![
-                count("Dave", Dice::Normal, 20, 0),
-                count("Alex", Dice::Normal, 20, 0),
+                played("Dave", Dice::Normal, [0, 0, 20]),
+                played("Alex", Dice::Normal, [0, 0, 20]),
             ],
         )
     };
     let (mut core, now) = dice_core(&MEMBERS, kept, &side(Dice::Normal, 6));
     assert_eq!(
         answers(&mut core, discord("Dave", "!dice"), now),
-        "Dave rolled a 6 on the Archfiend Dice and won 15M coins, and now leads the dice board!"
+        "Dave rolled a 6 on the Archfiend Dice and won 15M coins, after 20 rolls without one, and \
+         now leads the dice board!"
     );
 }

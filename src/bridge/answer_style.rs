@@ -30,6 +30,18 @@ pub fn thousands(number: u64) -> String {
     text
 }
 
+// "1st", "2nd", "11th", or "1,021st".
+pub fn ordinal(number: u64) -> String {
+    let ending = match (number % 100, number % 10) {
+        (11..=13, _) => "th",
+        (_, 1) => "st",
+        (_, 2) => "nd",
+        (_, 3) => "rd",
+        _ => "th",
+    };
+    format!("{}{ending}", thousands(number))
+}
+
 // "1,726.85" with at most two decimals, and no zero at the end.
 pub fn decimals(number: f64) -> String {
     let hundredths = (number * 100.0).round() as u64;

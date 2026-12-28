@@ -24,7 +24,7 @@ const SCHEMA: [&str; 54] = [
     "CREATE TABLE competition_standings ( competition INTEGER NOT NULL, uuid TEXT NOT NULL, gain REAL NOT NULL, PRIMARY KEY (competition, uuid) ) STRICT",
     "CREATE TABLE competitions ( id INTEGER PRIMARY KEY, name TEXT NOT NULL, measure TEXT NOT NULL, first INTEGER NOT NULL, last INTEGER NOT NULL, first_set INTEGER NOT NULL, stage TEXT NOT NULL, channel INTEGER, message INTEGER, post_due INTEGER NOT NULL, line_due INTEGER NOT NULL, unread INTEGER NOT NULL , sign_up_until INTEGER) STRICT",
     "CREATE TABLE departures ( uuid TEXT NOT NULL, at INTEGER NOT NULL, kicked INTEGER NOT NULL, officer INTEGER, kicker TEXT, reason TEXT, place INTEGER NOT NULL ) STRICT",
-    "CREATE TABLE dice_stats ( uuid TEXT NOT NULL, dice TEXT NOT NULL, rolls INTEGER NOT NULL, sixes INTEGER NOT NULL, sevens INTEGER NOT NULL, dry INTEGER NOT NULL, longest_dry INTEGER NOT NULL, PRIMARY KEY (uuid, dice) ) STRICT",
+    "CREATE TABLE dice_stats ( uuid TEXT NOT NULL, dice TEXT NOT NULL, rolls INTEGER NOT NULL, sixes INTEGER NOT NULL, sevens INTEGER NOT NULL, dry INTEGER NOT NULL, longest_dry INTEGER NOT NULL, win_streak INTEGER NOT NULL DEFAULT 0, longest_win_streak INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uuid, dice) ) STRICT",
     "CREATE TABLE downtimes (since INTEGER NOT NULL PRIMARY KEY, until INTEGER, clean_stop INTEGER NOT NULL) STRICT",
     "CREATE TABLE gains ( uuid TEXT NOT NULL, measure TEXT NOT NULL, at INTEGER NOT NULL, gain REAL NOT NULL, since INTEGER, PRIMARY KEY (uuid, measure, at) ) STRICT",
     "CREATE TABLE given_join_roles ( uuid TEXT NOT NULL, role INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (uuid, role) ) STRICT",
@@ -154,6 +154,8 @@ fn the_stored_words_stay_as_released() {
         sevens: 0,
         dry: 1,
         longest_dry: 1,
+        win_streak: 0,
+        longest_win_streak: 0,
     };
     let changes = RowChanges {
         written: Dice::ALL.map(rolled).to_vec(),

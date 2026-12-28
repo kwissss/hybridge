@@ -38,6 +38,12 @@ fn answers_in_two_forms(
     [rest, shown]: [&str; 2],
     color: u32,
 ) {
+    answers_in_the_game(script, command, rest);
+    answers_on_discord(script, command, title, [rest, shown], color);
+}
+
+// What Steve gets.
+fn answers_in_the_game(script: &[(u32, u32)], command: &str, rest: &str) {
     let (mut core, now) = fun_core(settings(), script);
     let actions = core.handle(steve_types(&format!("!{command}")), now);
     assert_eq!(
@@ -45,7 +51,16 @@ fn answers_in_two_forms(
         [gc(&format!("Steve{rest}"))],
         "in the game: {command}"
     );
+}
 
+// What Alice gets, who has no link.
+fn answers_on_discord(
+    script: &[(u32, u32)],
+    command: &str,
+    title: &str,
+    [rest, shown]: [&str; 2],
+    color: u32,
+) {
     let (mut core, now) = fun_core(settings(), script);
     let actions = core.handle(discord("Alice", &format!("!{command}")), now);
     assert_eq!(
@@ -81,20 +96,34 @@ fn a_coinflip_gives_each_side_and_names_who_asked() {
 }
 
 // The numbers of the wiki's tables for both dice, read on 2026-12-23. Each script asks for the 7
-// first, then for the 6, and then for one of the other five.
+// first, then for the 6, and then for one of the other five. Only the rolls of Steve count, so only
+// his wins say how they came.
 #[test]
 fn each_roll_of_both_dice_has_its_chance_and_its_line() {
+    let win = |script: &[(u32, u32)], command: &str, [counted, uncounted]: [&str; 2]| {
+        answers_in_the_game(script, command, &format!(" rolled a {counted}"));
+        let rest = format!(" rolled a {uncounted}");
+        answers_on_discord(script, command, "Dice", [&rest, &rest], GREEN);
+    };
+    win(
+        &[(6_666, 0)],
+        "dice",
+        [
+            "7 on the Archfiend Dice and won their first Archfiend Dye on their first roll ever!",
+            "7 on the Archfiend Dice and won an Archfiend Dye!",
+        ],
+    );
+    win(
+        &[(6_666, 6_665), (24, 0)],
+        "dice",
+        [
+            "6 on the Archfiend Dice and won 15M coins, on their first roll ever!",
+            "6 on the Archfiend Dice and won 15M coins!",
+        ],
+    );
     let archfiend = |script: &[(u32, u32)], rest: &str| {
         answers_everywhere(script, "dice", "Dice", &format!(" rolled a {rest}"), GREEN);
     };
-    archfiend(
-        &[(6_666, 0)],
-        "7 on the Archfiend Dice and won an Archfiend Dye!",
-    );
-    archfiend(
-        &[(6_666, 6_665), (24, 0)],
-        "6 on the Archfiend Dice and won 15M coins!",
-    );
     for (number, rest) in [
         (0, "1 on the Archfiend Dice, -120 health."),
         (1, "2 on the Archfiend Dice, -80 health."),
@@ -108,18 +137,27 @@ fn each_roll_of_both_dice_has_its_chance_and_its_line() {
     let script = [(6_666, 1), (24, 23), (5, 0)];
     answers_everywhere(&script, "dice normal", "Dice", rest, GREEN);
 
+    win(
+        &[(666, 0)],
+        "dice high",
+        [
+            "7 on the High Class Archfiend Dice and won their first Archfiend Dye on their first \
+             roll ever!",
+            "7 on the High Class Archfiend Dice and won an Archfiend Dye!",
+        ],
+    );
+    win(
+        &[(666, 665), (16, 0)],
+        "dice high",
+        [
+            "6 on the High Class Archfiend Dice and won 100M coins, on their first roll ever!",
+            "6 on the High Class Archfiend Dice and won 100M coins!",
+        ],
+    );
     let high_class = |script: &[(u32, u32)], rest: &str| {
         let rest = format!(" rolled a {rest}");
         answers_everywhere(script, "dice high", "Dice", &rest, GREEN);
     };
-    high_class(
-        &[(666, 0)],
-        "7 on the High Class Archfiend Dice and won an Archfiend Dye!",
-    );
-    high_class(
-        &[(666, 665), (16, 0)],
-        "6 on the High Class Archfiend Dice and won 100M coins!",
-    );
     for (number, rest) in [
         (0, "1 on the High Class Archfiend Dice, -300 health."),
         (1, "2 on the High Class Archfiend Dice, -200 health."),

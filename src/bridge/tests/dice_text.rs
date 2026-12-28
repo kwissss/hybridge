@@ -12,16 +12,33 @@ const MEMBERS: [&str; 4] = ["Steve", "Alex", "Bob", "Carl"];
 prop_compose! {
     fn counts(uuid: PlayerUuid, dice: Dice)(
         rolls in 0..u32::MAX,
-        dry in 0..u32::MAX,
+        // A dry streak or a win streak runs, never both.
+        (dry, win_streak) in prop_oneof![
+            (1..u32::MAX, Just(0)),
+            (Just(0), 0..u32::MAX),
+        ],
         longest_dry in 0..u32::MAX,
+        longest_win_streak in 0..u32::MAX,
     )(
         sixes in 0..=rolls,
         sevens in 0..=rolls,
         rolls in Just(rolls),
         dry in Just(dry),
         longest_dry in Just(longest_dry),
+        win_streak in Just(win_streak),
+        longest_win_streak in Just(longest_win_streak),
     ) -> DiceCount {
-        DiceCount { uuid, dice, rolls, sixes, sevens, dry, longest_dry }
+        DiceCount {
+            uuid,
+            dice,
+            rolls,
+            sixes,
+            sevens,
+            dry,
+            longest_dry,
+            win_streak,
+            longest_win_streak,
+        }
     }
 }
 
