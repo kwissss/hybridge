@@ -336,6 +336,19 @@ fn the_items_count_for_a_day_and_the_old_ones_stay_after_a_failed_read() {
 }
 
 #[test]
+fn a_networth_of_a_trillion_has_its_own_unit() {
+    for (total, shown) in [
+        (999_949_999_999.0, "999.9B"),
+        (999_950_000_000.0, "1T"),
+        (1_247_900_000_000.0, "1.2T"),
+    ] {
+        let mut world = World::new();
+        world.total = Ok(total);
+        assert_eq!(world.asks(0).0, LINE.replace("12.4B", shown));
+    }
+}
+
+#[test]
 fn a_museum_counts_for_an_hour_and_a_failed_read_for_a_minute() {
     let mut world = World::new();
     for (seconds, status, expected, read) in [
