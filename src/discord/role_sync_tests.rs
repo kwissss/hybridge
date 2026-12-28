@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 
 use twilight_model::oauth::ApplicationFlags;
 
-use super::linked_members::{LinkedMember, LinkedMembers, before_read};
+use super::linked_members::{LinkedMember, LinkedMembers, before_read, list_is_faster};
 use super::role_sync::{Changes, RoleJob, changes, role_answer, role_failure};
 use crate::bridge::{Event, MemberSync, NicknameResult, RoleResult, SyncOutcome};
 
@@ -271,5 +271,21 @@ fn without_the_intent_or_the_list_every_member_needs_a_read() {
     for (case, read) in without {
         let mut read = read.unwrap_or_else(|| panic!("{case} rules out the list"));
         assert_eq!(read.answer(&steve_sync(800)), None, "{case}");
+    }
+}
+
+#[test]
+fn the_list_is_read_only_when_it_is_faster_than_one_read_for_each_member() {
+    let cases = [
+        ("a small server", Some(150), 69, true),
+        ("a large server", Some(118_500), 69, false),
+        ("as many reads as one page takes", Some(999), 5, true),
+        ("one read less", Some(999), 4, false),
+        ("a full page needs a second one", Some(1000), 9, false),
+        ("as many reads as two pages take", Some(1000), 10, true),
+        ("no count", None, 69, false),
+    ];
+    for (case, on_server, linked, expected) in cases {
+        assert_eq!(list_is_faster(on_server, linked), expected, "{case}");
     }
 }
