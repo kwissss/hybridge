@@ -236,6 +236,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::BridgeAccount { .. } => "bridge_account",
         Event::Tick => "tick",
         Event::KeepAlive => "keep_alive",
+        Event::InLimbo(_) => "in_limbo",
         Event::ShuttingDown(_) => "shutting_down",
         Event::Problem(_) => "problem",
         Event::LoginPrompt(_) => "login_prompt",

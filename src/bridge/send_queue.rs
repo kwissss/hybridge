@@ -204,9 +204,9 @@ impl SendQueue {
         self.push_front(line);
     }
 
-    pub(super) fn push_fixed_first(&mut self, line: &'static str) {
+    pub(super) fn push_fixed_first(&mut self, line: &'static str) -> LineId {
         let line = self.line(line, Sort::Other, GameLine::fixed(line));
-        self.push_front(line);
+        self.push_front(line)
     }
 
     // No chat line but a reaction line waits ahead of the probe.

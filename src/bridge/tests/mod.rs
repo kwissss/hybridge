@@ -135,6 +135,7 @@ mod late_names;
 mod leaving_join_roles;
 mod leaving_roles;
 mod left_server;
+mod limbo;
 mod line_kinds;
 mod link_members;
 mod link_members_without_intent;
