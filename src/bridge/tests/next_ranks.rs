@@ -1,19 +1,18 @@
 use super::auto_rank_runs::{logged_in, on};
 use super::auto_ranks::{MOJANG_DAVE, guild, profile, rule};
 use super::interaction_answers::slash_with;
-use super::members_page::{BRIDGE_ACCOUNT, feed, fetches, list_of, listed};
+use super::members_page::{BRIDGE_ACCOUNT, card_reads_guild, feed, fetches, list_of, listed};
 use super::player_directory::guild_with;
 use super::purge::LONG_AGO;
 use super::*;
 
 const DAY: Duration = Duration::from_secs(86_400);
 
-// No run of automatic ranks is due, and the first read of the guild data is.
+// No run of automatic ranks is due.
 pub(super) fn start(rules: Vec<RankRule>) -> (Settings, Kept) {
     let (settings, kept) = on(rules);
     let kept = Kept {
         last_rank_run: Some(wall(0)),
-        last_guild_data_read: None,
         ..kept
     };
     (settings, kept)
@@ -21,7 +20,11 @@ pub(super) fn start(rules: Vec<RankRule>) -> (Settings, Kept) {
 
 pub(super) fn with_guild_data(start: (Settings, Kept)) -> (Core, Instant) {
     let (mut core, now, _) = logged_in(start);
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), now);
+    card_reads_guild(
+        &mut core,
+        fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()),
+        now,
+    );
     (core, now)
 }
 
@@ -206,7 +209,7 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
     );
     // Without a key, nothing asks Hypixel.
     let (settings, kept) = start(rules);
-    let (mut core, now) = with_guild_data((settings.with_lookups(false), kept));
+    let (mut core, now, _) = logged_in((settings.with_lookups(false), kept));
     let actions = core.handle(asked("Alex"), now);
     assert_eq!(profile_reads(&actions), 0);
     assert!(card_text(&answer_card(actions)).contains("SkyBlock level unknown of 200"));
@@ -441,7 +444,7 @@ fn the_longest_answer_fits_into_one_game_line() {
     all_permissions(&mut core, now);
     let now = guild_info_answered(&mut core, now);
     let data = guild_with(&[(BRIDGE_ACCOUNT, 0), (ALEX, 9_999_999)]);
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &data), now);
+    card_reads_guild(&mut core, fetched(Fetch::Guild(BRIDGE_ACCOUNT), &data), now);
     let typed = format!("Guild > [MVP+] {name} [Member]: !nextrank");
     let mut actions = core.handle(line(&typed), now);
     let failed = fetched_with_limit(Fetch::Profiles(ALEX), 500, "", None);

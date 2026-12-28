@@ -337,13 +337,20 @@ pub(super) fn steve_and_bob_offline() -> Vec<Event> {
     ])
 }
 
+// An officer looks at Steve's card, which reads the guild data, and this answer comes. The actions
+// are those of the answer.
+pub(super) fn card_reads_guild(core: &mut Core, answer: Event, now: Instant) -> Vec<Action> {
+    officer_opens(core, now);
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    let card = super::member_card::picks(core, STEVE.as_str(), now);
+    assert_eq!(fetches(&card), [&Fetch::Guild(BRIDGE_ACCOUNT)], "{card:?}");
+    core.handle(answer, now)
+}
+
 // The page is open and the member list came. An officer looked at Steve's card and went back to
 // the list, so the guild answer is on its way.
 pub(super) fn opened_with_key() -> (Core, Instant) {
-    let (mut core, now) = ready_core_with(Kept {
-        last_guild_data_read: Some(wall(0)),
-        ..seen_members(&[(STEVE, "Steve", 1_690_000_000)])
-    });
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Steve", 1_690_000_000)]));
     let opened = officer_opens(&mut core, now);
     assert_eq!(fetches(&opened), [&Fetch::KeyCheck], "{opened:?}");
     core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);

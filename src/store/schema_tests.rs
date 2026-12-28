@@ -9,7 +9,7 @@ use crate::bridge::{
 // The schema of a fresh database. A database keeps the schema that it was made with, so after a
 // release a changed entry of MIGRATIONS would leave the older databases on another schema at the
 // same version. A change then comes as a new entry, and this snapshot changes with it.
-const SCHEMA: [&str; 54] = [
+const SCHEMA: [&str; 52] = [
     "CREATE TABLE announced_version (id INTEGER PRIMARY KEY CHECK (id = 1), version TEXT NOT NULL) STRICT",
     "CREATE TABLE approvals ( channel INTEGER NOT NULL, message INTEGER NOT NULL, officer INTEGER NOT NULL, command TEXT NOT NULL, player_uuid TEXT, place INTEGER NOT NULL ) STRICT",
     "CREATE TABLE ban_cards (uuid TEXT NOT NULL PRIMARY KEY, channel INTEGER NOT NULL, message INTEGER NOT NULL) STRICT",
@@ -30,8 +30,6 @@ const SCHEMA: [&str; 54] = [
     "CREATE TABLE given_join_roles ( uuid TEXT NOT NULL, role INTEGER NOT NULL, place INTEGER NOT NULL, PRIMARY KEY (uuid, role) ) STRICT",
     "CREATE TABLE given_ranks (uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL) STRICT",
     "CREATE TABLE grace_periods ( uuid TEXT NOT NULL PRIMARY KEY, rank TEXT NOT NULL, global_place INTEGER NOT NULL, until INTEGER NOT NULL, met INTEGER ) STRICT",
-    "CREATE TABLE guild_data_read (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL) STRICT",
-    "CREATE TABLE guild_experience ( uuid TEXT NOT NULL, day TEXT NOT NULL, experience INTEGER NOT NULL, PRIMARY KEY (uuid, day) ) STRICT",
     "CREATE TABLE head_art (emoji INTEGER PRIMARY KEY, art TEXT NOT NULL, checked INTEGER NOT NULL) STRICT",
     "CREATE TABLE history ( id INTEGER PRIMARY KEY, at INTEGER NOT NULL, member INTEGER NOT NULL, setting TEXT NOT NULL, old TEXT, new TEXT ) STRICT",
     "CREATE TABLE inactivity ( member INTEGER PRIMARY KEY, reason TEXT NOT NULL, until INTEGER NOT NULL ) STRICT",

@@ -347,6 +347,8 @@ fn ended_with_an_old_name_listed(name: &str) -> World {
     world.members = vec!["Steve", "Bob", "Oldcarl"];
     world.mojang_works = false;
     world.forget();
+    // The bridge reads the guild for an old name only while it syncs roles.
+    world.settings = super::name_changes::synced_roles(world.settings.clone());
     world.down_until(november(19, 1, 1));
     world.wait(3);
     world.handle(no_player("oldcarl"));

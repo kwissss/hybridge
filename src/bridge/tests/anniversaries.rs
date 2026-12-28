@@ -1,7 +1,7 @@
 use super::auto_links::MOJANG_STEVE;
 use super::members_page::{
-    BRIDGE_ACCOUNT, HYPIXEL_GUILD, feed, list_of, listed, officer_opens, opened_with_key,
-    steve_offline,
+    BRIDGE_ACCOUNT, HYPIXEL_GUILD, card_reads_guild, feed, list_of, listed, officer_opens,
+    opened_with_key, steve_offline,
 };
 use super::own_permissions::read_sent;
 use super::player_directory::guild_with;
@@ -262,9 +262,9 @@ fn a_member_whom_the_bridge_never_saw_gets_a_post_once_the_guild_data_shows_them
     let opened = officer_opens(&mut core, now);
     assert_eq!(cards(&opened), Vec::<&Card>::new());
     feed(&mut core, bob_listed(), now);
-    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
     let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (BOB, 500)]);
-    let actions = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), now);
+    let answer = fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild);
+    let actions = card_reads_guild(&mut core, answer, now);
     assert_eq!(
         cards(&actions),
         [&Card {
@@ -318,11 +318,10 @@ fn a_member_who_left_after_the_guild_data_was_read_gets_no_post() {
                 ..Kept::default()
             },
         ));
-        officer_opens(&mut core, now);
         feed(&mut core, bob_listed(), now);
-        core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
         let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (BOB, 500)]);
-        core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), now);
+        let answer = fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild);
+        card_reads_guild(&mut core, answer, now);
         if let Some(departure) = departure {
             core.handle(line(departure), now);
         }
