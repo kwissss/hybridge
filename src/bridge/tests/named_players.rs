@@ -59,8 +59,8 @@ fn a_line_from_a_name_without_a_known_uuid_has_only_the_name() {
 }
 
 #[test]
-fn a_line_about_no_player_names_none() {
-    for text in [
+fn only_a_line_about_a_player_names_one() {
+    let nobody = [
         "The Guild has reached Level 50!",
         "[MVP+] Lanternmoth joined the lobby!",
         "From [MVP+] Lanternmoth: Steve left the guild!",
@@ -72,9 +72,11 @@ fn a_line_about_no_player_names_none() {
         "Set line #1 to 'Alex has muted banana for fun'!",
         "Set line #2 to 'Say hi to Bob who joined the guild!'!",
         "",
-    ] {
+    ];
+    let cases = nobody.map(|text| (text, None));
+    for (text, player) in [("Guild > Steve left.", steve())].into_iter().chain(cases) {
         let (mut core, now) = ready_core_with(knows_steve());
-        assert_eq!(noted(&mut core, line(text), now), None, "{text}");
+        assert_eq!(noted(&mut core, line(text), now), player, "{text}");
     }
 }
 
@@ -139,15 +141,20 @@ fn a_linked_member_is_named_for_a_message_a_slash_command_and_a_press() {
 }
 
 #[test]
-fn no_other_event_of_a_linked_member_names_the_player() {
+fn only_what_a_linked_member_sends_names_the_player() {
     let (mut core, now) = linked_core();
     let joined = Event::JoinedServer {
         server: SERVER,
         member: NonZeroU64::new(7).unwrap(),
     };
-    for event in [typing("level", "player", "St"), joined, Event::Tick] {
+    for (event, player) in [
+        (message_of(7), steve()),
+        (typing("level", "player", "St"), None),
+        (joined, None),
+        (Event::Tick, None),
+    ] {
         let label = format!("{event:?}");
-        assert_eq!(noted(&mut core, event, now), None, "{label}");
+        assert_eq!(noted(&mut core, event, now), player, "{label}");
     }
 }
 
@@ -190,24 +197,28 @@ fn the_answer_to_a_lookup_of_one_name_names_its_player() {
 
 // Any member can type any word as a name.
 #[test]
-fn a_lookup_that_names_no_player_or_several_leaves_the_note_without_one() {
+fn only_a_lookup_that_names_one_player_names_them_in_the_note() {
     let word = || Fetch::UuidOfName("banana".into());
     let failed = Event::Fetched(Fetched {
         fetch: word(),
         result: Err("the request timed out".into()),
     });
     let several = Fetch::UuidsOfNames(vec!["steve".into(), "bob".into()]);
-    for event in [
-        no_player("banana"),
-        failed,
-        fetched_with_limit(word(), 500, MOJANG_BOB, None),
-        fetched(word(), "banana"),
-        fetched(several, &format!("[{MOJANG_STEVE},{MOJANG_BOB}]")),
-        fetched(Fetch::NameOfUuid(BOB), MOJANG_BOB),
+    for (event, player) in [
+        (fetched(word(), MOJANG_BOB), named(BOB, "Bob")),
+        (no_player("banana"), None),
+        (failed, None),
+        (fetched_with_limit(word(), 500, MOJANG_BOB, None), None),
+        (fetched(word(), "banana"), None),
+        (
+            fetched(several, &format!("[{MOJANG_STEVE},{MOJANG_BOB}]")),
+            None,
+        ),
+        (fetched(Fetch::NameOfUuid(BOB), MOJANG_BOB), None),
     ] {
         let (mut core, now) = linked_core();
         core.handle(discord("Alice", "!seen banana"), now);
         let label = format!("{event:?}");
-        assert_eq!(noted(&mut core, event, now), None, "{label}");
+        assert_eq!(noted(&mut core, event, now), player, "{label}");
     }
 }

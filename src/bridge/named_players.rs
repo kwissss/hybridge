@@ -37,7 +37,6 @@ impl Core {
         }
     }
 
-    // The player who is linked to the Discord user of the event.
     pub(super) fn linked_player(&self, event: &Event) -> Option<NamedPlayer> {
         let member = match event {
             Event::DiscordMessage(message) => message.user,
@@ -49,7 +48,6 @@ impl Core {
         Some(self.named_player(link.uuid))
     }
 
-    // The author of a chat line, or the player whom the line is about.
     pub(super) fn player_of_line(&self, line: &ClassifiedLine) -> Option<NamedPlayer> {
         let name = match line.chat.as_ref()? {
             ChatLine::Message { name, .. }

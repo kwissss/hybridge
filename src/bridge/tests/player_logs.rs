@@ -95,16 +95,19 @@ fn a_join_a_leave_and_a_kick_whose_lookup_fails_log_only_the_name() {
 }
 
 #[test]
-fn a_line_about_a_member_who_stays_logs_no_player() {
-    for text in [
+fn only_a_line_about_a_join_or_a_leave_logs_the_player() {
+    let stays = [
         "Guild > [VIP] Steve [Member]: hi",
         "Guild > Steve joined.",
         "Guild > Steve left.",
         "[VIP] Steve was promoted from Member to Officer",
         "[MVP+] Alex has muted [VIP] Steve for 1h",
-    ] {
+    ];
+    let mut cases = vec![(LEFT, vec![PlayerLog::LeftGuild(steve())])];
+    cases.extend(stays.map(|text| (text, vec![])));
+    for (text, logged) in cases {
         let (mut core, now) = core_with_links(vec![link(7, "Steve")]);
-        assert_eq!(logs(core.handle(line(text), now)), [], "{text}");
+        assert_eq!(logs(core.handle(line(text), now)), logged, "{text}");
     }
 }
 
@@ -163,15 +166,19 @@ fn a_removed_link_whose_player_has_no_known_name_logs_only_the_uuid() {
 
 // Any member can type any word as a name.
 #[test]
-fn a_command_about_a_word_that_is_no_player_logs_nothing() {
-    for event in [
-        forcelink(3, &[ADMIN_ROLE], "7", "banana"),
-        unlink_slash(3, "banana", &[ADMIN_ROLE]),
+fn only_a_command_about_a_player_logs_one() {
+    for (event, logged) in [
+        (
+            unlink_slash(3, "Steve", &[ADMIN_ROLE]),
+            vec![unlinked(7, steve())],
+        ),
+        (forcelink(3, &[ADMIN_ROLE], "7", "banana"), vec![]),
+        (unlink_slash(3, "banana", &[ADMIN_ROLE]), vec![]),
     ] {
         let (mut core, now) = core_with_links(vec![link(7, "Steve")]);
         let mut actions = core.handle(event, now);
         actions.extend(core.handle(no_player("banana"), now));
-        assert_eq!(logs(actions), []);
+        assert_eq!(logs(actions), logged);
     }
 }
 
