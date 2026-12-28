@@ -18,7 +18,7 @@ use crate::telemetry;
 const SEARCH_LIMIT: u16 = 1000;
 
 // Discord's largest page of server members.
-const PAGE: u16 = 1000;
+pub(super) const PAGE: u16 = 1000;
 
 // Finds Discord members by username, for auto-links and Link members, and lists them for Link
 // members.
