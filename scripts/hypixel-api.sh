@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Prints a live answer of the Hypixel API, read-only, with the API key of .env.
 # Usage: scripts/hypixel-api.sh <player|status|profiles|guild> <player name or UUID> [jq filter]
+#        scripts/hypixel-api.sh museum <SkyBlock profile ID> [jq filter]
 #        scripts/hypixel-api.sh resources/<path, such as skyblock/election> [jq filter]
 # A filter can use $uuid, for example '.profiles[].members[$uuid].leveling'.
 set -euo pipefail
@@ -19,7 +20,7 @@ key=
 uuid=
 
 case ${1:-} in
-player | status | profiles | guild)
+player | status | profiles | guild | museum)
 	[[ $# -ge 2 && $# -le 3 && $2 =~ ^[A-Za-z0-9_-]+$ ]] || usage
 	key=$(sed -n 's/^HYBRIDGE__HYPIXEL__API_KEY=//p' "$env_file" | tail -n 1 | tr -d "\"'")
 	if [[ -z $key ]]; then
@@ -27,12 +28,13 @@ player | status | profiles | guild)
 		exit 2
 	fi
 	uuid=${2//-/}
-	if [[ ! $uuid =~ ^[0-9a-f]{32}$ ]]; then
+	if [[ $1 != museum && ! $uuid =~ ^[0-9a-f]{32}$ ]]; then
 		uuid=$(curl --disable --fail-with-body --silent --show-error \
 			"https://api.minecraftservices.com/minecraft/profile/lookup/name/$2" | jq --raw-output .id)
 	fi
 	case $1 in
 	profiles) path="skyblock/profiles?uuid=$uuid" ;;
+	museum) path="skyblock/museum?profile=$2" ;;
 	guild) path="guild?player=$uuid" ;;
 	*) path="$1?uuid=$uuid" ;;
 	esac
