@@ -202,7 +202,7 @@ fn a_co_op_shows_the_amount_of_all_its_members_and_the_players_own() {
 }
 
 #[test]
-fn a_co_op_with_a_member_without_collections_also_says_that_the_total_may_be_too_low() {
+fn a_co_op_with_a_member_without_collections_also_says_that_the_total_may_be_higher() {
     let alex = json!({ "collection": { "LOTUS": 100_000 } });
     let without = json!({ "leveling": { "experience": 5 } });
     let (line, post) = shown(
@@ -216,7 +216,6 @@ fn a_co_op_with_a_member_without_collections_also_says_that_the_total_may_be_too
     assert_eq!(
         post,
         "Lotus data for **PolarBlunk** (Apple): **10**/11 (**220,000**/250,000)\n\
-         -# PolarBlunk collected 120,000 of it, but the total may be too low, because Hypixel gives \
-         no collections for at least one co-op member"
+         -# PolarBlunk collected 120,000 of it, and the total may be higher"
     );
 }

@@ -80,10 +80,7 @@ pub fn collection_answer(
         let player = OutsideText::from(&profile.player);
         post.push_str(&format!("\n-# {player} collected {} of it", thousands(own)));
         if !others.iter().all(Value::is_object) {
-            post.push_str(
-                ", but the total may be too low, because Hypixel gives no collections for at \
-                 least one co-op member",
-            );
+            post.push_str(", and the total may be higher");
         }
     }
     Ok(CommandAnswer::in_game(line).posted_as(post))
