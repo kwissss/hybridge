@@ -8,6 +8,8 @@ mod instruments;
 mod liveness;
 mod microsoft_login;
 mod minecraft;
+#[expect(dead_code, reason = "no command uses it yet")]
+mod networth;
 mod spans;
 mod store;
 mod telemetry;
