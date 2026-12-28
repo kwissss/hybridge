@@ -94,3 +94,18 @@ fn an_admin_user_without_an_officer_role_approves_a_request() {
         assert_eq!(core.handle(press, now).contains(&kick), approves);
     }
 }
+
+#[test]
+fn an_admin_user_kicks_without_an_approval() {
+    for (user, kicks) in [(LISTED, true), (8, false)] {
+        let settings = with_admin_user(with_approval(), user);
+        let (mut core, now) = ready_core_with((settings, ranked_kept()));
+        read_ranks(&mut core, now);
+        let actions = kick_with_name_check(&mut core, "Steve", 600, now);
+        let kick = Action::SendInGame("g kick Steve spam".into());
+        assert_eq!(
+            sends_over_time(&mut core, actions, now).contains(&kick),
+            kicks
+        );
+    }
+}

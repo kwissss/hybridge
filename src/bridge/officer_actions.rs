@@ -87,8 +87,8 @@ pub(crate) struct Asker {
     pub(super) via: Via,
 }
 
-// The kind of entry, which decides what counts for the level besides the admin and officer
-// roles.
+// The kind of entry, which decides what counts for the level besides the admin users and the admin
+// and officer roles.
 #[derive(Clone, Copy)]
 pub(super) enum Via {
     // A slash command, a command with the prefix, or a card button that runs one, where a
