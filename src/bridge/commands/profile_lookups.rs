@@ -109,7 +109,7 @@ pub const PURSE: Definition = lookup(
 
 pub(super) const COMMANDS: &[Definition] = &[BESTIARY, FLOOR, KUUDRA, TROPHY_FISH, ESSENCE, PURSE];
 
-const fn lookup(
+pub(super) const fn lookup(
     name: &'static str,
     aliases: &'static [&'static str],
     title: &'static str,

@@ -4,6 +4,7 @@ pub(super) mod bestiary_kills;
 pub(super) mod boop;
 pub(super) mod coleweight;
 mod coleweight_top;
+pub(super) mod collection;
 mod competition;
 pub(super) mod confirmations;
 mod dice_stats;
@@ -358,6 +359,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .iter()
         .chain(skyblock::COMMANDS)
         .chain(profile_lookups::COMMANDS)
+        .chain(collection::COMMANDS)
         .chain(coleweight::COMMANDS)
         .chain(competition::COMMANDS)
         .chain(online::COMMANDS)

@@ -33,6 +33,7 @@ mod closed;
 mod coleweight;
 mod coleweight_gains;
 mod coleweight_rounds;
+mod collections;
 mod commands;
 mod competitions;
 mod components;
@@ -223,6 +224,8 @@ pub use coleweight_gains::{
     CheckedPlace, ColeweightChange, ColeweightGain, ColeweightHistory, HISTORY_KEPT, ProfileWeight,
 };
 use coleweight_rounds::ColeweightRounds;
+pub use collections::CollectionRow;
+use collections::Collections;
 use commands::Level;
 #[cfg(test)]
 pub use commands::all as all_commands;
@@ -367,6 +370,7 @@ pub struct Core {
     mayors: Mayors,
     soopy: Soopy,
     bestiary: ListLookups<Bestiary>,
+    collections: ListLookups<Collections>,
     market_prices: MarketPrices,
     coleweight: ColeweightReads,
     coleweight_commands: ColeweightCommands,
@@ -532,6 +536,7 @@ impl Core {
             mayors: Mayors::default(),
             soopy: Soopy::default(),
             bestiary: ListLookups::default(),
+            collections: ListLookups::default(),
             market_prices: MarketPrices::default(),
             coleweight: ColeweightReads::default(),
             coleweight_commands: ColeweightCommands::default(),

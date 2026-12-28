@@ -325,6 +325,7 @@ fn fetch_fields(fetch: &Fetch) -> Fields {
         Fetch::Bazaar => ("bazaar", None),
         Fetch::LowestBins => ("lowest_bins", None),
         Fetch::BestiaryFamilies => ("bestiary_families", None),
+        Fetch::Collections => ("collections", None),
         Fetch::Coleweight(uuid) => ("coleweight", Some(uuid)),
         Fetch::ColeweightLeaderboard => ("coleweight_leaderboard", None),
         Fetch::ColeweightCosts => ("coleweight_costs", None),

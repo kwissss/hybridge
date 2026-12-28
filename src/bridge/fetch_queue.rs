@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::{Duration, Instant};
 
 use super::bestiary::Bestiary;
+use super::collections::Collections;
 use super::hypixel_news::Listed;
 use super::{Action, Core, PlayerUuid};
 
@@ -65,6 +66,8 @@ pub enum Fetch {
     LowestBins,
     // The families of the bestiary with their mob IDs, from a repository on GitHub.
     BestiaryFamilies,
+    // The SkyBlock collections with the amounts that their tiers need.
+    Collections,
     // A player UUID, for the player's coleweight from ninjune.dev.
     Coleweight(PlayerUuid),
     // The weights of the first 5,000 places on the leaderboard of ninjune.dev.
@@ -108,7 +111,7 @@ impl Fetch {
             | Fetch::Guild(_) => Source::Hypixel,
             Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames | Fetch::Bazaar | Fetch::LowestBins => Source::Prices,
-            Fetch::BestiaryFamilies => Source::Lists,
+            Fetch::BestiaryFamilies | Fetch::Collections => Source::Lists,
             Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard | Fetch::ColeweightCosts => {
                 Source::Coleweight
             }
@@ -156,7 +159,11 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
         Source::Hypixel | Source::News | Source::Prices => "Hypixel",
         Source::Soopy => return "Soopy didn't answer. Try again later.".into(),
         Source::Lists => {
-            return "The list of bestiary families is not available. Try again later.".into();
+            let entries = match fetch {
+                Fetch::Collections => "collections",
+                _ => "bestiary families",
+            };
+            return format!("The list of {entries} is not available. Try again later.");
         }
         Source::Coleweight => {
             return "The coleweight service didn't answer. Try again later.".into();
@@ -465,6 +472,7 @@ impl Core {
             Fetch::Bazaar => self.bazaar_fetched(body, now),
             Fetch::LowestBins => self.lowest_bins_fetched(body, now),
             Fetch::BestiaryFamilies => self.list_fetched::<Bestiary>(body, now),
+            Fetch::Collections => self.list_fetched::<Collections>(body, now),
             Fetch::Coleweight(uuid) => self.coleweight_fetched(uuid, body, now),
             Fetch::ColeweightLeaderboard => self.leaderboard_fetched(body, now),
             Fetch::ColeweightCosts => self.coleweight_costs_fetched(body),

@@ -49,6 +49,8 @@ mod coleweight_ranks;
 mod coleweight_rounds;
 mod coleweight_top;
 mod coleweight_waitlist;
+mod collection_requests;
+mod collections;
 mod commands;
 mod commands_in_flight;
 mod competition_deadlines;

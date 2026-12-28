@@ -3,7 +3,9 @@ use std::time::Instant;
 use serde_json::Value;
 
 use super::bestiary::{Area, Family};
+use super::collections::Collection;
 use super::commands::bestiary_kills::{area_answer, family_answer};
+use super::commands::collection::{COLLECTION, collection_answer};
 use super::commands::level::{LEVEL, level_answer};
 use super::commands::player_commands::PlayerCommand;
 use super::commands::profile_lookups::{
@@ -30,6 +32,8 @@ pub struct MemberProfile {
     pub member: Value,
     // The bank that the profile's members share, or None while the profile hides it.
     pub bank: Option<u64>,
+    // The `collection` object of each other member of the co-op, or null while the member hides it.
+    pub others_collections: Vec<Value>,
 }
 
 #[derive(Default)]
@@ -70,6 +74,7 @@ pub enum Lookup {
     BestiaryFamily(Vec<Family>),
     // The kills and the deaths of each family in one area.
     BestiaryArea(Area),
+    Collection(Collection),
     // A dungeon floor, such as F7 or M7.
     Floor(String),
     Kuudra,
@@ -86,6 +91,7 @@ impl Lookup {
             Lookup::Catacombs(_) => &CATACOMBS,
             Lookup::Slayer(_) => &SLAYER,
             Lookup::Bestiary | Lookup::BestiaryFamily(_) | Lookup::BestiaryArea(_) => &BESTIARY,
+            Lookup::Collection(_) => &COLLECTION,
             Lookup::Floor(_) => &FLOOR,
             Lookup::Kuudra => &KUUDRA,
             Lookup::TrophyFish => &TROPHY_FISH,
@@ -107,6 +113,7 @@ impl Lookup {
             Lookup::Bestiary => bestiary_answer(profile),
             Lookup::BestiaryFamily(families) => return Ok(family_answer(profile, families)),
             Lookup::BestiaryArea(area) => return Ok(area_answer(profile, area, filtered_words)),
+            Lookup::Collection(collection) => return collection_answer(profile, collection),
             Lookup::Floor(floor) => floor_answer(profile, floor),
             Lookup::Kuudra => kuudra_answer(profile),
             Lookup::TrophyFish => trophy_fish_answer(profile),
@@ -208,6 +215,7 @@ impl Core {
                 profile: found.name.clone(),
                 member: found.member.clone(),
                 bank: found.bank,
+                others_collections: found.others_collections.clone(),
             });
             actions.extend(self.lookup_answer(requester, lookup, profile));
         }

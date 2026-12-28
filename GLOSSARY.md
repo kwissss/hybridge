@@ -594,6 +594,10 @@ _Avoid_: Player profile, stats
 The mean level of the ten skills that SkyBlock counts. The cosmetic skills, Runecrafting and Social, do not count.
 _Avoid_: SA, average skill level
 
+**Collection**:
+How much of one item, such as Mithril, the members of a profile collected, with a tier for each amount that Hypixel sets. A co-op shares its collections, so the amount is the sum over its members.
+_Avoid_: Resource, sack
+
 **Bestiary milestone**:
 A player's progress over all families of mobs in the bestiary. Hypixel's profile shows only the last milestone with a claimed reward, so the one in the game can be higher.
 _Avoid_: Bestiary level, bestiary tier
