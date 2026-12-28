@@ -165,7 +165,7 @@ impl Core {
                 response: Response::PrivateCard(failure_card("Approval", text)),
             }]
         };
-        if self.level_of(&roles) < Level::Officer {
+        if self.level_of(user, &roles) < Level::Officer {
             return refuse("Only officers and admins can answer this request.");
         }
         let id = id.parse().ok();
@@ -185,7 +185,7 @@ impl Core {
         if request.officer.asker.id == user {
             return refuse("Another officer or an admin must answer your request.");
         }
-        if self.level_for(&roles, request.definition) < request.definition.level {
+        if self.level_for(user, &roles, request.definition) < request.definition.level {
             let name = request.definition.name;
             return refuse(&format!(
                 "Your roles can't use /{name}, so another officer or an admin must answer this request."

@@ -68,11 +68,16 @@ impl Permissions {
 }
 
 impl Core {
-    // The level that the member's roles give for this command. A role that allows a command
+    // The level that the member has for this command, by their user ID and their roles. A role that allows a command
     // above the member's level makes them an officer or admin for it, with that level's daily
     // limit and approval request. Admins always have every command.
-    pub(super) fn level_for(&self, roles: &[NonZeroU64], definition: &Definition) -> Level {
-        let level = self.level_of(roles);
+    pub(super) fn level_for(
+        &self,
+        user: NonZeroU64,
+        roles: &[NonZeroU64],
+        definition: &Definition,
+    ) -> Level {
+        let level = self.level_of(user, roles);
         if level == Level::Admin || definition.level == Level::Everyone {
             level
         } else if roles.iter().any(|&role| self.allows(role, definition)) {
@@ -94,8 +99,13 @@ impl Core {
         }
     }
 
-    pub(super) fn level_text(&self, roles: &[NonZeroU64], definition: &Definition) -> String {
-        if self.level_of(roles) >= definition.level {
+    pub(super) fn level_text(
+        &self,
+        user: NonZeroU64,
+        roles: &[NonZeroU64],
+        definition: &Definition,
+    ) -> String {
+        if self.level_of(user, roles) >= definition.level {
             format!("Your roles can't use /{}.", definition.name)
         } else {
             format!(

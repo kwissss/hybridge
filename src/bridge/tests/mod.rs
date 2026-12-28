@@ -3,6 +3,7 @@ mod account_leaves;
 mod account_standing;
 mod accounts;
 mod action_filters;
+mod admin_users;
 mod anniversaries;
 mod answer_posts;
 mod answer_waits;

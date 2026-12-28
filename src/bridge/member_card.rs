@@ -27,7 +27,8 @@ pub(super) struct ShownCard {
     // The pick that opened the card, which its controls and the answers to its actions name.
     id: NonZeroU64,
     uuid: PlayerUuid,
-    // The roles of the member who last used the card, which grey its buttons.
+    // The member who last used the card, and their roles, which grey its buttons.
+    user: NonZeroU64,
     roles: Vec<NonZeroU64>,
     // The answer to the last action from the card.
     line: Option<String>,
@@ -178,6 +179,7 @@ impl Core {
         let card = ShownCard {
             id: press.interaction.id,
             uuid,
+            user: press.user,
             roles: press.roles.clone(),
             line: None,
             asks: None,
@@ -241,7 +243,7 @@ impl Core {
         let buttons: Vec<PanelButton> = ACTIONS
             .iter()
             .map(|action| {
-                let grey = self.grey(action, &shown.roles, beyond_reach);
+                let grey = self.grey(action, shown, beyond_reach);
                 greys.extend(grey.map(|grey| (action, grey)));
                 PanelButton {
                     disabled: grey.is_some(),
@@ -344,6 +346,7 @@ impl Core {
         let Some(shown) = shown else {
             return Some(Answer::Redraw(vec![]));
         };
+        shown.user = press.user;
         shown.roles = press.roles.clone();
         let (card, uuid) = (shown.id, shown.uuid);
         let reply = Reply::Card {
@@ -518,24 +521,24 @@ impl Core {
         let beyond_reach = self.beyond_reach(shown.uuid);
         ACTIONS
             .iter()
-            .filter_map(
-                |action| match self.grey(action, &shown.roles, beyond_reach) {
-                    Some(Grey::Permission(permission)) => Some(permission),
-                    _ => None,
-                },
-            )
+            .filter_map(|action| match self.grey(action, shown, beyond_reach) {
+                Some(Grey::Permission(permission)) => Some(permission),
+                _ => None,
+            })
             .collect()
     }
 
-    // The card keeps to the roles, so Manage Server, which opens the panel, counts for nothing.
+    // The card keeps to the admin users and the roles, so Manage Server, which opens the panel, counts for nothing.
     fn grey(
         &self,
         action: &CardAction,
-        roles: &[NonZeroU64],
+        &ShownCard {
+            user, ref roles, ..
+        }: &ShownCard,
         beyond_reach: Option<Grey>,
     ) -> Option<Grey> {
-        if self.level_for(roles, action.definition) < action.definition.level {
-            return Some(if self.level_of(roles) < action.definition.level {
+        if self.level_for(user, roles, action.definition) < action.definition.level {
+            return Some(if self.level_of(user, roles) < action.definition.level {
                 Grey::Level
             } else {
                 Grey::TurnedOff

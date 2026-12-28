@@ -177,11 +177,12 @@ impl Core {
         self.start_moderation(command, now)
     }
 
-    // Discord's Administrator permission counts for nothing; only the configured roles do.
-    pub(in crate::bridge) fn level_of(&self, roles: &[NonZeroU64]) -> Level {
-        if roles
-            .iter()
-            .any(|role| self.settings.admin_roles().contains(role))
+    // Discord's Administrator permission counts for nothing; only the configured users and roles do.
+    pub(in crate::bridge) fn level_of(&self, user: NonZeroU64, roles: &[NonZeroU64]) -> Level {
+        if self.settings.admin_users().contains(&user)
+            || roles
+                .iter()
+                .any(|role| self.settings.admin_roles().contains(role))
         {
             Level::Admin
         } else if roles
@@ -250,9 +251,10 @@ impl Core {
             };
             return self.start_officer_action(command, now);
         }
-        let level = self.level_for(&roles, definition);
+        let level = self.level_for(user, &roles, definition);
         if level < definition.level {
-            let card = commands::failure_card("Not allowed", &self.level_text(&roles, definition));
+            let card =
+                commands::failure_card("Not allowed", &self.level_text(user, &roles, definition));
             return vec![Action::Respond {
                 interaction,
                 response: Response::PrivateCard(card),

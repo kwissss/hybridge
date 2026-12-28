@@ -333,6 +333,15 @@ impl Settings {
         self.server
     }
 
+    pub fn with_admin_users(mut self, admin_users: Vec<NonZeroU64>) -> Self {
+        self.admin_users = admin_users;
+        self
+    }
+
+    pub(super) fn admin_users(&self) -> &[NonZeroU64] {
+        &self.admin_users
+    }
+
     pub(super) fn backups(&self) -> u32 {
         self.backups
     }

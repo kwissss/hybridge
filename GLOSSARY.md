@@ -75,7 +75,7 @@ A guild member whose guild rank gives access to officer chat. On Discord, a memb
 _Avoid_: Moderator
 
 **Admin**:
-A Discord member with a role from the admin roles, or with Discord's Manage Server permission for the config. An admin can run every command and change the config.
+A Discord member with a role from the admin roles, or whom the operator lists in the admin users, or with Discord's Manage Server permission for the config. An admin can run every command and change the config.
 _Avoid_: Operator (the person who runs the host), owner
 
 **Staff**:

@@ -171,7 +171,8 @@ async fn main() -> ExitCode {
         config.raw_commands.value,
         test_webhook,
         &config.settings,
-    );
+    )
+    .with_admin_users(config.discord.admin_users.value.clone());
     let core = Core::new(settings, kept, Box::new(|below| fastrand::u32(..below)));
     let (store_jobs, mut store_worker) = store::spawn(store.clone(), priority.clone());
     let shutdown = events.clone();
