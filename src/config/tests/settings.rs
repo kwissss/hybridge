@@ -39,6 +39,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("soopy.enabled", "true"),
         ("soopy.prefix", "."),
         ("relay.link_encoder", "none"),
+        ("relay.reactions", "false"),
         ("relay.filtered_words", "bad,very bad"),
         ("guild_notifications.logins", "off"),
         ("joining.auto_accept", "true"),
@@ -170,6 +171,14 @@ fn each_kind_of_setting_comes_from_a_variable_the_store_or_its_default() {
         ("relay.card_head", "large", "off", "large", "off", "small"),
         ("relay.player_post", "card", "card", "card", "card", "text"),
         ("relay.chat_time", "true", "true", "true", "true", "false"),
+        (
+            "relay.reactions",
+            "false",
+            "false",
+            "false",
+            "false",
+            "true",
+        ),
         (
             "relay.hypixel_rank",
             "true",

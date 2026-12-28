@@ -128,7 +128,13 @@ fn a_join_request_goes_to_the_officers_with_an_accept_button() {
         !core
             .handle(line(chat), Instant::now())
             .iter()
-            .any(|action| matches!(action, Action::Post { .. })),
+            .any(|action| matches!(
+                action,
+                Action::Post {
+                    post: Post::Card { .. },
+                    ..
+                }
+            )),
         "a chat line is no join request"
     );
 }

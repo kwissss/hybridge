@@ -88,8 +88,8 @@ fn a_later_post_to_the_channel_is_not_held_behind_a_blank_mark() {
     core.handle(says("Steve", "hi"), now);
     let alex = chat_card(format!("{}**Alex**", head(ALEX, 78)), "hello");
     assert_eq!(
-        without_last_seen(core.handle(says("Alex", "hello"), now)),
-        [Action::PostChat(chat(alex))]
+        untagged(without_last_seen(core.handle(says("Alex", "hello"), now))),
+        [untagged_post(Post::Chat(chat(alex)))]
     );
 }
 
@@ -211,7 +211,7 @@ fn a_chat_post_does_not_wait_behind_a_login_notice_whose_head_is_uploading() {
     core.handle(line("Guild > Steve joined."), now);
     let alex = chat_card(format!("{}**Alex**", head(ALEX, 78)), "hello");
     assert_eq!(
-        without_last_seen(core.handle(says("Alex", "hello"), now)),
-        [Action::PostChat(chat(alex))]
+        untagged(without_last_seen(core.handle(says("Alex", "hello"), now))),
+        [untagged_post(Post::Chat(chat(alex)))]
     );
 }

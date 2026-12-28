@@ -61,6 +61,9 @@ impl Core {
                     member: message.user,
                     chat,
                 };
+                if !rendered.lines.is_empty() {
+                    self.reactions.count_line(chat);
+                }
                 self.send_queue.push_message(queued, rendered.lines);
                 let mut actions = Vec::new();
                 if rendered.censored {

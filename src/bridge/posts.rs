@@ -61,6 +61,12 @@ impl Posts {
         self.waiting.insert(tag, Waiting::Ended(card));
     }
 
+    pub(super) fn blank_marked(&mut self, tag: PostTag, blank: BlankMarkPost) {
+        if let Some(Waiting::Owner(Owner::Chat(line))) = self.waiting.get_mut(&tag) {
+            line.blank = Some(blank);
+        }
+    }
+
     // The chat posts that wait for their message ID.
     pub(super) fn line_posts(&mut self) -> impl Iterator<Item = &mut LinePost> {
         self.waiting
@@ -118,10 +124,7 @@ impl Core {
                 self.grace_dm_sent(tag, outcome);
                 vec![]
             }
-            (Waiting::Owner(Owner::Chat(line)), _) => {
-                self.chat_posted(line, outcome);
-                vec![]
-            }
+            (Waiting::Owner(Owner::Chat(line)), _) => self.chat_posted(line, outcome, now),
             (Waiting::Owner(Owner::BlankMark(post)), message) => {
                 self.blank_mark_posted(post, message, now)
             }

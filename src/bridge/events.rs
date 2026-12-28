@@ -6,8 +6,8 @@ use super::link_suggestions::{ServerMember, ServerMemberRead};
 use super::{
     AlertKind, Art, BotAccess, Card, Change, Chat, ChatPost, Fetch, Fetched, HeadEmoji, HeadUpload,
     Link, LostMessage, Mark, MemberSync, MessageRef, NetworthFailure, NetworthQuestion, Panel,
-    Part, PlayerLog, PlayerUuid, Post, PostOutcome, PostTag, ReactionEmoji, StopReason,
-    SyncOutcome,
+    Part, PlayerLog, PlayerUuid, Post, PostOutcome, PostTag, Reaction, ReactionEmoji,
+    ReactionLineOutcome, SeenReaction, StopReason, SyncOutcome,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,6 +44,8 @@ pub enum Event {
     // A message that relays nothing, such as the answer to a slash command or the notice of a
     // pinned message.
     OtherMessage(MessageRef),
+    // Sent only for a new reaction, not for one that a member takes off.
+    Reacted(Box<Reaction>),
     SlashCommand(SlashCommand),
     Autocomplete(Autocomplete),
     Press(Press),
@@ -356,7 +358,7 @@ pub enum LinkEncoder {
 
 #[derive(Debug, PartialEq)]
 pub enum Action {
-    // Relayed lines in the card look.
+    // An answer of the bridge in the card look.
     PostChat(ChatPost),
     PostCard {
         channel: NonZeroU64,
@@ -490,6 +492,10 @@ pub enum Action {
         message: MessageRef,
         after: Duration,
     },
+    // Logged and counted: a member's reaction to a player's line, also one that is ignored.
+    ReactionSeen(SeenReaction),
+    // Logged and counted, once the send queue is done with a reaction line.
+    ReactionLineDone(ReactionLineOutcome),
     // An unhandled line, with the times it came since its last entry.
     LogUnhandled {
         line: String,

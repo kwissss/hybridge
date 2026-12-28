@@ -3,8 +3,16 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use opentelemetry::KeyValue;
 use opentelemetry::metrics::{Counter, Gauge, Histogram};
 
-use crate::bridge::{AccountState, Action, Chat, Event, LostReason, Side};
+use crate::bridge::{
+    AccountState, Action, Chat, Event, LostReason, ReactionLineOutcome, ReactionResult, Side,
+};
 use crate::telemetry::{SECONDS, meter};
+
+// A reaction line waits 3 seconds for more reactions, then for its turn in the send queue, and is
+// lost after 15 seconds there.
+const REACTION_LINE_SECONDS: [f64; 14] = [
+    3.1, 3.2, 3.3, 3.4, 3.5, 3.75, 4.0, 4.5, 5.0, 6.0, 8.0, 10.0, 15.0, 20.0,
+];
 
 #[derive(Clone)]
 pub struct Instruments {
@@ -13,6 +21,9 @@ pub struct Instruments {
     connected: Gauge<u64>,
     relayed: Counter<u64>,
     lost: Counter<u64>,
+    reactions: Counter<u64>,
+    reaction_lines: Counter<u64>,
+    reaction_line_duration: Histogram<f64>,
     dropped: Counter<u64>,
     last_game_line: Gauge<u64>,
     last_keepalive: Gauge<u64>,
@@ -47,6 +58,22 @@ impl Instruments {
             lost: meter
                 .u64_counter("hybridge.messages.lost")
                 .with_description("Discord messages for the game that the bridge gave up on")
+                .build(),
+            reactions: meter
+                .u64_counter("hybridge.reactions")
+                .with_description("Reactions of members to players' lines")
+                .build(),
+            reaction_lines: meter
+                .u64_counter("hybridge.reaction_lines")
+                .with_description("Lines about reactions that the game showed or that were lost")
+                .build(),
+            reaction_line_duration: meter
+                .f64_histogram("hybridge.reaction_line.duration")
+                .with_description(
+                    "Time from the first reaction of a line until the game shows the line",
+                )
+                .with_unit("s")
+                .with_boundaries(REACTION_LINE_SECONDS.to_vec())
                 .build(),
             dropped: meter
                 .u64_counter("hybridge.queue.dropped")
@@ -111,6 +138,32 @@ impl Instruments {
         );
     }
 
+    pub fn reaction(&self, chat: Chat, result: ReactionResult) {
+        self.reactions.add(
+            1,
+            &[
+                KeyValue::new("chat", chat_name(chat)),
+                KeyValue::new("result", result.name()),
+            ],
+        );
+    }
+
+    pub fn reaction_line(&self, done: &ReactionLineOutcome) {
+        let chat = KeyValue::new("chat", chat_name(done.chat));
+        self.reaction_lines.add(
+            1,
+            &[
+                chat.clone(),
+                KeyValue::new("outcome", reaction_outcome(done.lost)),
+                KeyValue::new("second_try", done.second_try),
+            ],
+        );
+        if done.lost.is_none() {
+            self.reaction_line_duration
+                .record(done.since_first.as_secs_f64(), &[chat]);
+        }
+    }
+
     pub fn dropped(&self, queue: Queue) {
         self.dropped.add(1, &[KeyValue::new("queue", queue.name())]);
     }
@@ -155,6 +208,10 @@ impl Queue {
     }
 }
 
+pub fn reaction_outcome(lost: Option<LostReason>) -> &'static str {
+    lost.map_or("shown", LostReason::name)
+}
+
 pub fn chat_name(chat: Chat) -> &'static str {
     match chat {
         Chat::Guild => "guild",
@@ -186,6 +243,7 @@ pub fn event_name(event: &Event) -> &'static str {
         Event::LoginExpired => "login_expired",
         Event::DiscordMessage(_) => "discord_message",
         Event::OtherMessage(_) => "other_message",
+        Event::Reacted(_) => "reacted",
         Event::SlashCommand(_) => "slash_command",
         Event::Autocomplete(_) => "autocomplete",
         Event::Press(_) => "press",
@@ -248,6 +306,8 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::RelayedToGame(_) => "relayed_to_game",
         Action::MessageLost(_) => "message_lost",
         Action::AnsweredLate { .. } => "answered_late",
+        Action::ReactionSeen(_) => "reaction_seen",
+        Action::ReactionLineDone(_) => "reaction_line_done",
         Action::LogUnhandled { .. } => "log_unhandled",
         Action::LogCutList(_) => "log_cut_list",
         Action::LogPlayer(_) => "log_player",

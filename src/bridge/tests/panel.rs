@@ -207,7 +207,10 @@ fn a_new_officer_channel_applies_at_once_and_is_saved_and_audited() {
         .iter()
         .chain(&later)
         .filter_map(|action| match action {
-            Action::PostChat(post) => Some(post.channel),
+            Action::Post {
+                post: Post::Chat(post),
+                ..
+            } => Some(post.channel),
             _ => None,
         })
         .collect();

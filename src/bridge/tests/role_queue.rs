@@ -74,7 +74,7 @@ fn a_full_role_queue_holds_the_rest_in_the_core_and_a_chat_line_still_relays() {
     assert!(
         matches!(
             relayed.as_slice(),
-            [Action::PostChat(ChatPost { channel, .. })] if *channel == GUILD_CHANNEL
+            [Action::Post { post: Post::Chat(ChatPost { channel, .. }), .. }] if *channel == GUILD_CHANNEL
         ),
         "{relayed:?}"
     );

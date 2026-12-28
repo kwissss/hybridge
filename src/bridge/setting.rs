@@ -162,6 +162,9 @@ settings! {
     LinkEncoder link_encoder with_link_encoder: Pick(LinkEncoder) = LinkEncoder::Pridge,
         "relay.link_encoder", "link format", Messages, None,
         field("Links", "How Discord links look in the game.", "Pick one");
+    Reactions reactions with_reactions: Flag(bool) = true,
+        "relay.reactions", "reactions", Messages, None,
+        on_button("Reactions", "Players see in the game who reacts to them on Discord.");
     LoginNotices login_notices with_login_notices: Pick(LoginNotices) = LoginNotices::Grouped,
         "guild_notifications.logins", "login notices", Notifications, None,
         field(

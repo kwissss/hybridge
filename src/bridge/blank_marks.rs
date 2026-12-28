@@ -32,47 +32,52 @@ pub(super) struct BlankMarks {
 impl Core {
     // A card post to a channel whose head is uploading goes out at once with the blank mark, so
     // the posts behind it do not wait. Without the blank mark, the post waits for its head. The
-    // edit needs the message ID, so the post becomes a tagged post. No post that is tagged
-    // already has a card that waits for an uploading head.
+    // edit needs the message ID, so a post without a tag gets one. The only tagged post whose
+    // card waits for an uploading head is a player's line.
     pub(super) fn post_with_blank_mark(
         &mut self,
-        action: Action,
+        mut action: Action,
         waits: Option<HeadWait>,
     ) -> BlankMarked {
         let blank = self.mark(Mark::Blank);
         let (Some(HeadWait::Emoji(uuid)), false) = (waits, blank.is_empty()) else {
             return BlankMarked::Waits(action);
         };
-        let blanked = |mut card: Card| {
-            let before = card.clone();
-            put_head(&mut card, &blank);
-            (card, before)
-        };
-        let (post, card, pings) = match action {
-            Action::PostCard { channel, card } => {
-                let (card, before) = blanked(card);
-                (Post::Card { channel, card }, before, Vec::new())
-            }
+        let (card, pings) = match &mut action {
+            Action::PostCard { card, .. } => (card, Vec::new()),
             Action::PostChat(ChatPost {
-                channel,
                 lines: RelayedLines::Card(card),
                 pings,
-                relayed,
-            }) => {
-                let (card, before) = blanked(card);
-                let lines = RelayedLines::Card(card);
-                let post = ChatPost {
-                    channel,
-                    lines,
-                    pings: pings.clone(),
-                    relayed,
-                };
-                (Post::Chat(post), before, pings)
-            }
-            other => return BlankMarked::Waits(other),
+                ..
+            })
+            | Action::Post {
+                post:
+                    Post::Chat(ChatPost {
+                        lines: RelayedLines::Card(card),
+                        pings,
+                        ..
+                    }),
+                ..
+            } => (card, pings.clone()),
+            _ => return BlankMarked::Waits(action),
         };
-        let owner = Owner::BlankMark(BlankMarkPost { uuid, card, pings });
-        BlankMarked::Posted(self.posts.post(owner, post).1)
+        let before = BlankMarkPost {
+            uuid,
+            card: card.clone(),
+            pings,
+        };
+        put_head(card, &blank);
+        let post = match action {
+            Action::PostCard { channel, card } => Post::Card { channel, card },
+            Action::PostChat(post) => Post::Chat(post),
+            tagged => {
+                if let Action::Post { tag, .. } = tagged {
+                    self.posts.blank_marked(tag, before);
+                }
+                return BlankMarked::Posted(tagged);
+            }
+        };
+        BlankMarked::Posted(self.posts.post(Owner::BlankMark(before), post).1)
     }
 
     // The upload can answer before or after Discord names the message.

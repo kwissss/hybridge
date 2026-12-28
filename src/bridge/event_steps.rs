@@ -20,6 +20,8 @@ impl Core {
             self.start_invites(now);
         }
         self.started.get_or_insert(now);
+        // A reaction that comes after the end of a wait must not join it.
+        self.end_reaction_waits(now);
         // Old answers of the player directory go before the event can read them.
         self.directory_tick(now);
         let mut actions = Vec::new();
@@ -33,6 +35,8 @@ impl Core {
         // Before the event can change the link or the name.
         self.trace.player = self.linked_player(&event);
         actions.extend(self.apply(event, now));
+        // Before the queue sends the next line, because the event can turn the switch off.
+        self.drop_reactions_while_off();
         actions.extend(self.place_commands());
         if first {
             actions.extend(self.start_waitlist(now));

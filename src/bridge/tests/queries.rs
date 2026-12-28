@@ -215,7 +215,7 @@ fn chat_during_a_query_takes_its_usual_way() {
     assert!(!answer.contains("secret"), "{answer}");
     assert!(
         actions.iter().any(
-            |action| matches!(action, Action::PostChat(post) if post.channel == OFFICER_CHANNEL)
+            |action| matches!(action, Action::Post { post: Post::Chat(post), .. } if post.channel == OFFICER_CHANNEL)
         ),
         "the officer chat line reaches its bridge channel: {actions:?}"
     );

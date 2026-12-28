@@ -52,8 +52,9 @@ pub(super) static MESSAGES: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "Messages\nLinks {} · Filtered {}",
+                "Messages\nLinks {} · Reactions {} · Filtered {}",
                 core.shown(Key::LinkEncoder),
+                core.shown(Key::Reactions),
                 core.shown(Key::FilteredWords),
             )
         },

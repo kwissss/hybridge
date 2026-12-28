@@ -9,7 +9,13 @@ fn posts_and_alerts(actions: Vec<Action>) -> Vec<Action> {
         .filter(|action| {
             matches!(
                 action,
-                Action::PostCard { .. } | Action::PostChat(_) | Action::Alert { .. }
+                Action::PostCard { .. }
+                    | Action::PostChat(_)
+                    | Action::Post {
+                        post: Post::Chat(_),
+                        ..
+                    }
+                    | Action::Alert { .. }
             )
         })
         .collect()
@@ -109,7 +115,7 @@ fn a_held_post_goes_without_the_large_head_when_the_bot_loses_attach_files() {
         assert!(
             matches!(
                 &posted[..],
-                [Action::PostChat(ChatPost { lines: RelayedLines::Card(card), .. })]
+                [Action::Post { post: Post::Chat(ChatPost { lines: RelayedLines::Card(card), .. }), .. }]
                     if card.head == large && card.sections[1] == "hi all"
             ),
             "{granted}: {posted:?}"

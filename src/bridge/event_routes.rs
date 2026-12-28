@@ -129,6 +129,7 @@ impl Core {
                 actions.extend(self.in_flight_stopped(now));
                 actions.extend(self.post_grace_notice());
                 actions.extend(self.raw_lines_stopped());
+                self.drop_reaction_waits();
                 let error = self.mark_reaction(Mark::Error);
                 actions.extend(self.send_queue.drop_all(error, now));
                 actions.extend(self.after_lines(now));
@@ -145,6 +146,7 @@ impl Core {
                 });
                 self.discord_message(*message, now)
             }
+            Event::Reacted(reaction) => self.reacted(*reaction, now).into_iter().collect(),
             Event::OtherMessage(message) => {
                 self.end_groups_before(message);
                 vec![]

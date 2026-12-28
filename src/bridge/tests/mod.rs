@@ -229,6 +229,9 @@ mod rank_picker;
 mod rank_reach;
 mod rank_run_starts;
 mod raw_lines;
+mod reaction_bridge;
+mod reaction_lines;
+mod reactions;
 mod recommended;
 mod refused_requests;
 mod rejoins;
@@ -466,12 +469,12 @@ fn line_card_to(channel: NonZeroU64, card: Card) -> Action {
 
 // A post of chat lines from the game, which count for the metric of relayed messages.
 fn chat_post(channel: NonZeroU64, card: Card, chat: Chat, messages: u32) -> Action {
-    Action::PostChat(ChatPost {
+    untagged_post(Post::Chat(ChatPost {
         channel,
         lines: RelayedLines::Card(card),
         pings: Vec::new(),
         relayed: vec![Relayed { chat, messages }],
-    })
+    }))
 }
 
 fn relay(core: &mut Core, event: Event) -> Vec<Action> {

@@ -17,7 +17,7 @@ fn game_commands_reply_in_the_same_chat_and_on_discord() {
         ))]
     );
     assert_eq!(
-        posted,
+        untagged(posted),
         [
             chat_post(
                 OFFICER_CHANNEL,
@@ -133,7 +133,7 @@ fn game_commands_get_no_reply_while_the_bridge_account_cannot_speak() {
     assert_eq!(
         actions
             .iter()
-            .filter(|action| matches!(action, Action::PostChat(_)))
+            .filter(|action| matches!(action, Action::PostChat(_) | Action::Post { .. }))
             .count(),
         1,
         "only Steve's line reaches Discord: {actions:?}"

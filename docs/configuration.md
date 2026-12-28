@@ -33,6 +33,7 @@ Where a row lists several values, the first one is the default.
 | `relay.guild_rank`              | `HYBRIDGE__RELAY__GUILD_RANK`              | `true`                                                                                   |
 | `relay.chat_color`              | `HYBRIDGE__RELAY__CHAT_COLOR`              | `rank`, `plus`, `guild_rank`, or `none`                                                  |
 | `relay.link_encoder`            | `HYBRIDGE__RELAY__LINK_ENCODER`            | `pridge` or `none`                                                                       |
+| `relay.reactions`               | `HYBRIDGE__RELAY__REACTIONS`               | `true`                                                                                   |
 | `relay.filtered_words`          | `HYBRIDGE__RELAY__FILTERED_WORDS`          | none, as `word,two words`                                                                |
 | `guild_notifications.logins`    | `HYBRIDGE__GUILD_NOTIFICATIONS__LOGINS`    | `grouped`, `on`, or `off`                                                                |
 | `joining.auto_accept`           | `HYBRIDGE__JOINING__AUTO_ACCEPT`           | `false`                                                                                  |
@@ -89,6 +90,8 @@ The setting `guild_notifications.logins` decides how Discord shows logins and lo
 - `off` posts none.
 
 With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod/pridge) mod joins the parts of a long Discord message in the game again.
+
+With `relay.reactions`, a member's reaction on Discord to a player's line shows in the same chat in the game.
 
 With `soopy.enabled`, players can also use the [Soopy commands](commands.md#soopy-commands).
 
