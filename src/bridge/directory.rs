@@ -5,8 +5,9 @@ use serde_json::Value;
 
 use super::discord_text::OutsideText;
 use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::member_list::Membership;
 use super::shown_name::ShownName;
-use super::{Action, Core, Part, PlayerUuid, RowChanges};
+use super::{Action, Core, NamedPlayer, Part, PlayerUuid, RowChanges};
 
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
@@ -100,6 +101,10 @@ impl<T> Waiting<T> {
         (self.0.iter_mut())
             .map(|(_, entry)| entry)
             .find(|entry| matches(entry))
+    }
+
+    pub fn has(&self, name: &str, matches: impl Fn(&T) -> bool) -> bool {
+        (self.0.iter()).any(|(asked, entry)| asked.eq_ignore_ascii_case(name) && matches(entry))
     }
 
     pub fn extract(&mut self, matches: impl Fn(&T) -> bool) -> Vec<T> {
@@ -320,6 +325,14 @@ impl Core {
             Some(response) if response.status == 404 => Err(Missing::NoPlayer),
             _ => Err(Missing::Unavailable),
         };
+        // The asked name can be any word that a member typed, so only Mojang's answer names the
+        // player. The other lookups name the UUID that they asked for.
+        if let (Fetch::UuidOfName(_), Ok((uuid, name))) = (&fetch, &answer) {
+            self.trace.player = Some(NamedPlayer {
+                uuid: Some(*uuid),
+                name: Some(name.clone()),
+            });
+        }
         self.directory_answer(fetch, answer, now)
     }
 
@@ -342,7 +355,15 @@ impl Core {
                 removed: vec![],
             })));
             if let Some(before) = before.filter(|before| !before.name.eq_ignore_ascii_case(name)) {
-                if self.last_seen.has(*uuid) {
+                // The UUID of a pending name joins the member list only after this answer. A list
+                // from before the rename holds the old name, which another member can have had
+                // since, so it shows nothing about a player whom the guild did not see.
+                if self.last_seen.has(*uuid)
+                    || self.membership(*uuid) == Membership::In
+                    || self.member_list_pending(name)
+                    || (self.member_list_has_old_name(&before.name)
+                        && self.notifications.show_as_member(name))
+                {
                     actions.extend(self.name_changed(*uuid, &before.name, name));
                 }
                 let player = Player {

@@ -363,6 +363,10 @@ fn link_suggested_shows_who_gets_linked_and_links_them_on_confirm() {
                 in_run: false,
                 reason: "Lanternmoth is Member in the guild".into(),
             }),
+            Action::LogPlayer(player_logs::linked(
+                101,
+                player_logs::named(lanternmoth, "Lanternmoth")
+            )),
         ]
     );
     let summary = panel_of(&actions);

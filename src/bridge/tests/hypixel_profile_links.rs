@@ -50,6 +50,10 @@ fn the_hypixel_profile_links_when_it_names_the_member() {
                 card: answer("Link", "You are linked to PolarBlunk.", GREEN)
             },
             Action::Save(Part::Links(vec![link(7, "PolarBlunk")])),
+            Action::LogPlayer(player_logs::linked(
+                7,
+                player_logs::named(POLARBLUNK, "PolarBlunk")
+            )),
         ]
     );
 }

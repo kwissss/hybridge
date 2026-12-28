@@ -51,11 +51,6 @@ fn each_kind_of_setting_shows_its_change_in_the_audit_entry() {
             "Officer channel · Chat › Channels\n**Before:** <#43>\n**After:** <#99>",
         ),
         (
-            "set:guild_notifications.channel",
-            &[],
-            "Guild notifications channel · Chat › Channels\n**Before:** <#42>\n**After:** the guild channel",
-        ),
-        (
             "set:discord.verified_role",
             &["5"],
             "Verified role · Members › Role sync\n**Before:** none\n**After:** <@&5>",

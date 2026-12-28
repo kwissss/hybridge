@@ -75,7 +75,7 @@ fn sent(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
 
 const INFO: &str = "g info";
 
-const GATED: [Gated; 12] = [
+const GATED: [Gated; 11] = [
     Gated {
         page: "channels",
         line: "> ⚠️ **The guild channel is off** until the bot can view and post in <#42>.",
@@ -91,20 +91,6 @@ const GATED: [Gated; 12] = [
         withheld: || withheld_channel((settings(), ranked_kept()), 43),
         grant: || channels(&[(43, true)]),
         runs: |core, _, _| posts_in(&relay(core, line("Officer > Steve [Member]: hi")), 43),
-    },
-    Gated {
-        page: "channels",
-        line: "> ⚠️ **Guild notifications are off** until the bot can view and post in <#44>.",
-        under: Some("Guild notifications"),
-        withheld: || {
-            let start = settings().with_notification_channel(Some(OTHER_CHANNEL));
-            withheld_channel((start, ranked_kept()), 44)
-        },
-        grant: || channels(&[(44, true)]),
-        runs: |core, _, _| {
-            let promoted = line("[VIP] Steve was promoted from Member to Officer");
-            posts_in(&after_the_wait(core, promoted, Instant::now()), 44)
-        },
     },
     Gated {
         page: "channels",

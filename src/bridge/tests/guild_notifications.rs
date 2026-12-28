@@ -1,4 +1,8 @@
+use std::io::ErrorKind;
+
+use super::feature_permissions::channels;
 use super::*;
+use crate::config::resolve;
 
 // From research of Hypixel's guild news lines, not captured.
 pub(super) const LEVEL_UP: &str = "-----------------------------------------------------\n                  The Guild has reached Level 12!\n-----------------------------------------------------";
@@ -75,15 +79,44 @@ fn guild_notifications_become_compact_cards() {
     }
 }
 
+// The database of an older install can still hold a channel for the guild notifications.
 #[test]
-fn guild_notifications_go_to_their_own_channel() {
-    let promoted = "[VIP] Steve was promoted from Member to Officer";
-    let notification_channel = NonZeroU64::new(77).unwrap();
-    let mut core = core_from(settings().with_notification_channel(Some(notification_channel)));
+fn a_stored_notification_channel_has_no_effect() {
+    let stored = [
+        ("discord.guild_channel", GUILD_CHANNEL),
+        ("guild_notifications.channel", OTHER_CHANNEL),
+    ]
+    .map(|(name, channel)| (name.to_owned(), channel.to_string()));
+    let token = ("HYBRIDGE__DISCORD__TOKEN".into(), "token".into());
+    let config = resolve([token], &stored, |_| Err(ErrorKind::NotFound.into())).unwrap();
+    assert_eq!(config.unreadable, []);
+    let start = wall(0);
+    let settings = Settings::new(false, start, None, 0, false, None, &config.settings)
+        .with_hypixel_status(false)
+        .with_skyblock_updates(false);
+    let mut core = core_from(settings);
+    let joined = line("[VIP] Steve joined the guild!");
     assert_eq!(
-        without_last_seen(after_the_wait(&mut core, line(promoted), Instant::now())),
-        [card_to(notification_channel, notification(promoted, GREEN))]
+        without_last_seen(after_the_wait(&mut core, joined, Instant::now())),
+        [join_card("### 👋 [VIP] Steve joined the guild!")]
     );
+}
+
+#[test]
+fn a_guild_notification_posts_only_while_the_bot_can_post_in_the_guild_channel() {
+    let cases = [
+        "[VIP] Steve was promoted from Member to Officer",
+        "Guild > Steve joined.",
+    ];
+    for text in cases {
+        for can_post in [false, true] {
+            let mut core = core_from(settings());
+            let now = Instant::now();
+            core.handle(channels(&[(GUILD_CHANNEL.get(), can_post)]), now);
+            let actions = without_last_seen(after_the_wait(&mut core, line(text), now));
+            assert_eq!(actions.len(), usize::from(can_post), "{text}: {actions:?}");
+        }
+    }
 }
 
 #[test]

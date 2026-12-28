@@ -169,6 +169,7 @@ mod motd_schedule;
 mod mute_sync;
 mod name_changes;
 mod name_pings;
+pub(crate) mod named_players;
 mod new_member_ranks;
 mod next_mayor;
 mod next_rank_runs;
@@ -181,6 +182,7 @@ mod offers_after_relink;
 mod officer_actions;
 mod officer_replies;
 mod offline_joins;
+mod old_listed_names;
 mod old_server_answers;
 mod online;
 mod outbox;
@@ -197,6 +199,7 @@ mod panel_topics;
 mod pending_approvals;
 mod permissions;
 mod player_directory;
+mod player_logs;
 mod player_post_webhooks;
 mod posts_without_id;
 mod prefixes;
@@ -395,7 +398,6 @@ fn settings() -> Settings {
     Settings::default()
         .with_guild_channel(Some(GUILD_CHANNEL))
         .with_officer_channel(Some(OFFICER_CHANNEL))
-        .with_notification_channel(Some(GUILD_CHANNEL))
         .with_log_channel(Some(LOG_CHANNEL))
         .with_officer_roles(vec![NonZeroU64::new(OFFICER_ROLE).unwrap()])
         .with_admin_roles(vec![NonZeroU64::new(ADMIN_ROLE).unwrap()])
