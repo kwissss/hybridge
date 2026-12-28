@@ -6,6 +6,7 @@ mod coleweight_top;
 mod competition;
 pub(super) mod confirmations;
 mod dice_stats;
+mod events;
 pub(super) mod fun;
 pub(super) mod guild;
 mod guild_command;
@@ -365,6 +366,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(next_rank::COMMANDS)
         .chain(mayor::COMMANDS)
         .chain(next_mayor::COMMANDS)
+        .chain(events::COMMANDS)
         .chain(boop::COMMANDS)
         .chain(fun::COMMANDS)
         .chain(dice_stats::COMMANDS)
