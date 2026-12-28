@@ -140,6 +140,28 @@ fn emoji_become_names() {
 }
 
 #[test]
+fn filtered_words_are_censored_in_the_names_of_emoji() {
+    let cases = [
+        ("a shortcode", "🔥", ":[censored]:"),
+        ("a full name", "🫩", ":face_with_[censored]_under_eyes:"),
+        ("a phrase", "a 🫈", "a :[censored]:"),
+    ];
+    for (name, content, expected) in cases {
+        let words = ["fire", "bags", "hairy creature"].map(String::from);
+        let filtered = settings().with_filtered_words(words.into());
+        let (mut core, now) = connected_core_with(filtered);
+        assert_eq!(
+            core.handle(discord("Alice", content), now),
+            [
+                censored(MESSAGE_ID.get(), "🤐"),
+                gc(&format!("Alice: {expected}"))
+            ],
+            "{name}"
+        );
+    }
+}
+
+#[test]
 fn stickers_show_their_names() {
     let cases = [
         ("sticker alone", "", vec!["Wave"], "Alice: [sticker: Wave]"),
