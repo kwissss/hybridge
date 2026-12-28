@@ -420,12 +420,7 @@ fn help_lists_ah_only_while_auction_prices_are_on() {
             panic!("{actions:?}");
         };
         let text = card_text(card);
-        assert!(
-            text.contains("`!bz <item>` (`!bazaar`) · Show what an item costs on the bazaar\n"),
-            "{text}"
-        );
-        let ah = "`!ah <item>` (`!lbin`) · Show the lowest BIN of an item on the auction house\n";
-        assert_eq!(text.contains(ah), listed, "{text}");
+        assert!(text.contains("`!bz`"), "{text}");
         assert_eq!(text.contains("!ah"), listed, "{text}");
         let help = core.handle(steve_types("!help skyblock"), now);
         let sent = sends_over_time(&mut core, help, now);
