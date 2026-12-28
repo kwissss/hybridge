@@ -5,6 +5,7 @@ use serde_json::Value;
 
 use super::discord_text::OutsideText;
 use super::fetch_queue::{Fetch, Fetched, unavailable};
+use super::member_list::Membership;
 use super::shown_name::ShownName;
 use super::{Action, Core, Part, PlayerUuid, RowChanges};
 
@@ -342,7 +343,11 @@ impl Core {
                 removed: vec![],
             })));
             if let Some(before) = before.filter(|before| !before.name.eq_ignore_ascii_case(name)) {
-                if self.last_seen.has(*uuid) {
+                // The UUID of a pending name joins the member list only after this answer.
+                if self.last_seen.has(*uuid)
+                    || self.membership(*uuid) == Membership::In
+                    || self.member_list_pending(name)
+                {
                     actions.extend(self.name_changed(*uuid, &before.name, name));
                 }
                 let player = Player {

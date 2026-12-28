@@ -44,11 +44,28 @@ fn name_changed_settings(linked: bool) -> (Settings, Kept) {
     )
 }
 
-fn name_change_notice() -> Action {
+fn new_name_card(text: &str) -> Action {
     card_to(
-        OFFICER_CHANNEL,
-        notification("OldSteve is now Steve", YELLOW),
+        GUILD_CHANNEL,
+        Card {
+            color: None,
+            sections: vec![text.into()],
+            ..notification("", YELLOW)
+        },
     )
+}
+
+// The card in the guild channel, none in another channel, and the line in guild chat.
+fn assert_tells_the_guild(core: &mut Core, actions: Vec<Action>, now: Instant) {
+    assert_eq!(
+        new_name_cards(&actions),
+        [&new_name_card("-# OldSteve is now Steve")],
+        "{actions:?}"
+    );
+    assert_eq!(
+        new_name_lines(core, actions, now),
+        [gc("OldSteve is now Steve.")]
+    );
 }
 
 fn new_nickname() -> Action {
@@ -87,53 +104,50 @@ fn list_then_mojang(core: &mut Core, now: Instant) -> Vec<Action> {
     )
 }
 
-fn officer_posts(actions: &[Action]) -> Vec<&Action> {
-    actions
-        .iter()
+// In any channel.
+fn new_name_cards(actions: &[Action]) -> Vec<&Action> {
+    (actions.iter())
         .filter(|action| {
-            matches!(action, Action::PostCard { channel, .. } if *channel == OFFICER_CHANNEL)
+            matches!(action, Action::PostCard { card, .. } if card.sections[0].contains(" is now "))
         })
         .collect()
 }
 
-#[test]
-fn a_linked_members_name_change_tells_the_officers_and_keeps_the_link() {
-    let (mut core, now) = core_with_bot_access(name_changed_settings(true));
-    let actions = list_then_mojang(&mut core, now);
-    assert_eq!(
-        officer_posts(&actions),
-        [&name_change_notice()],
-        "{actions:?}"
-    );
-    assert!(!saves_links(&actions), "{actions:?}");
-    assert!(actions.contains(&new_nickname()), "{actions:?}");
-    // A later sighting under the new name is no new name change.
-    core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
-    let actions = core.handle(
-        fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
-        now,
-    );
-    assert!(officer_posts(&actions).is_empty(), "{actions:?}");
+fn new_name_lines(core: &mut Core, actions: Vec<Action>, now: Instant) -> Vec<Action> {
+    (sends_over_time(core, actions, now).into_iter())
+        .filter(|action| matches!(action, Action::SendInGame(text) if text.contains(" is now ")))
+        .collect()
 }
 
 #[test]
-fn a_name_change_seen_in_chat_tells_the_officers() {
+fn a_linked_members_name_change_tells_the_guild_once_and_keeps_the_link() {
+    let (mut core, now) = core_with_bot_access(name_changed_settings(true));
+    let actions = list_then_mojang(&mut core, now);
+    assert!(!saves_links(&actions), "{actions:?}");
+    assert!(actions.contains(&new_nickname()), "{actions:?}");
+    assert_tells_the_guild(&mut core, actions, now);
+    // A later sighting under the new name is no new name change.
+    let later = now + Duration::from_secs(20);
+    let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: hi"), later);
+    actions.extend(core.handle(mojang_names_steve(), later));
+    assert_eq!(new_name_cards(&actions), Vec::<&Action>::new());
+    assert_eq!(new_name_lines(&mut core, actions, later), []);
+}
+
+#[test]
+fn a_name_change_seen_in_chat_tells_the_guild() {
     let (mut core, now) = ready_core_with(name_changed_settings(true));
     core.handle(line("Guild > [VIP] Steve [Member]: hi"), now);
     let actions = core.handle(
         fetched(Fetch::UuidOfName("steve".into()), MOJANG_STEVE),
         now,
     );
-    assert_eq!(
-        officer_posts(&actions),
-        [&name_change_notice()],
-        "{actions:?}"
-    );
     assert!(!saves_links(&actions), "{actions:?}");
+    assert_tells_the_guild(&mut core, actions, now);
 }
 
 #[test]
-fn an_unlinked_members_name_change_has_no_notice() {
+fn an_unlinked_members_name_change_tells_the_guild() {
     let (mut core, now) = connected_core_with(name_changed_settings(false));
     let actions = list_then_mojang(&mut core, now);
     assert!(
@@ -142,7 +156,6 @@ fn an_unlinked_members_name_change_has_no_notice() {
         ),
         "{actions:?}"
     );
-    assert!(officer_posts(&actions).is_empty(), "{actions:?}");
     assert!(
         !actions.iter().any(|action| matches!(
             action,
@@ -150,13 +163,14 @@ fn an_unlinked_members_name_change_has_no_notice() {
         )),
         "{actions:?}"
     );
+    assert_tells_the_guild(&mut core, actions, now);
 }
 
 #[test]
-fn without_an_officer_channel_the_nickname_still_changes() {
+fn without_a_guild_channel_the_line_still_goes_to_the_game() {
     let (mut core, now) = core_with_bot_access({
         let (settings, kept) = name_changed_settings(true);
-        (settings.with_officer_channel(None), kept)
+        (settings.with_guild_channel(None), kept)
     });
     let actions = list_then_mojang(&mut core, now);
     assert!(
@@ -165,7 +179,10 @@ fn without_an_officer_channel_the_nickname_still_changes() {
             .any(|action| matches!(action, Action::PostCard { .. })),
         "{actions:?}"
     );
-    assert!(actions.contains(&new_nickname()), "{actions:?}");
+    assert_eq!(
+        new_name_lines(&mut core, actions, now),
+        [gc("OldSteve is now Steve.")]
+    );
 }
 
 // Another member's link to the old owner of the name Steve stays, and so does its role sync.
@@ -197,8 +214,8 @@ fn a_name_change_replaces_no_other_link() {
         now,
     );
     assert_eq!(
-        officer_posts(&actions),
-        [&name_change_notice()],
+        new_name_cards(&actions),
+        [&new_name_card("-# OldSteve is now Steve")],
         "{actions:?}"
     );
     assert!(!saves_links(&actions), "{actions:?}");
@@ -215,6 +232,65 @@ fn a_name_change_replaces_no_other_link() {
         _ => None,
     });
     assert_eq!(saved, Some(vec![other]), "{unlink:?}");
+}
+
+#[test]
+fn an_underscore_in_a_name_is_escaped_on_discord_and_not_in_the_game() {
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "Old_Steve", 1_690_000_000)]));
+    core.handle(line("Guild > [VIP] New_Steve [Member]: hi"), now);
+    let mojang = format!(r#"{{"id":"{STEVE}","name":"New_Steve"}}"#);
+    let actions = core.handle(fetched(Fetch::UuidOfName("new_steve".into()), &mojang), now);
+    assert_eq!(
+        new_name_cards(&actions),
+        [&new_name_card(r"-# Old\_Steve is now New\_Steve")],
+        "{actions:?}"
+    );
+    assert_eq!(
+        new_name_lines(&mut core, actions, now),
+        [gc("Old_Steve is now New_Steve.")]
+    );
+}
+
+// The player directory knows OldSteve, but the bridge never saw him online.
+fn listed_core(names: &[&str]) -> (Core, Instant) {
+    let (mut core, now) = ready_core_with(Kept {
+        player_names: vec![PlayerName {
+            uuid: STEVE,
+            name: "OldSteve".into(),
+            at: wall(0),
+        }],
+        ..Kept::default()
+    });
+    feed(&mut core, members_with_dots(names, false), now);
+    (core, now)
+}
+
+#[test]
+fn a_member_whom_the_bridge_never_saw_brings_the_notice_at_the_login() {
+    let (mut core, now) = listed_core(&["OldSteve"]);
+    core.handle(line("Guild > Steve joined."), now);
+    let actions = core.handle(mojang_names_steve(), now);
+    assert_tells_the_guild(&mut core, actions, now);
+}
+
+#[test]
+fn a_member_whom_the_bridge_never_saw_brings_the_notice_from_the_member_list() {
+    let (mut core, now) = listed_core(&["Steve"]);
+    let actions = core.handle(mojang_names_steve(), now);
+    assert_tells_the_guild(&mut core, actions, now);
+}
+
+#[test]
+fn a_looked_up_player_outside_the_guild_brings_no_notice() {
+    let (mut core, now) = listed_core(&[]);
+    let mut actions = core.handle(discord("Alice", "!seen Steve"), now);
+    assert!(
+        actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
+        "{actions:?}"
+    );
+    actions.extend(core.handle(mojang_names_steve(), now));
+    assert_eq!(new_name_cards(&actions), Vec::<&Action>::new());
+    assert_eq!(new_name_lines(&mut core, actions, now), []);
 }
 
 // A ban holds only the UUID, so the new name shows on the Bans page and the member card without
@@ -324,6 +400,10 @@ fn a_listed_name_that_mojang_cannot_have_ends_no_wait_for_the_other_names() {
 
 // The bridge account, and these names with the rank Member.
 fn members_named(names: &[&str]) -> Vec<Event> {
+    members_with_dots(names, true)
+}
+
+fn members_with_dots(names: &[&str], online: bool) -> Vec<Event> {
     let mut rows = vec![
         line("                             -- Guild Master --"),
         listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
@@ -332,7 +412,7 @@ fn members_named(names: &[&str]) -> Vec<Event> {
     rows.extend(
         names
             .iter()
-            .map(|name| listed(&format!("{name} ●  "), &[true])),
+            .map(|name| listed(&format!("{name} ●  "), &[online])),
     );
     list_of(rows)
 }
