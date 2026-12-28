@@ -3,7 +3,8 @@ use super::lookups::{
     HYPIXEL_NO_PROFILES, HYPIXEL_POLARBLUNK, MOJANG_POLARBLUNK, POLARBLUNK_LEVEL, answered,
     answers, prefix_from, profiles, uuid,
 };
-use super::members_page::fetches;
+use super::members_page::{BRIDGE_ACCOUNT, fetches};
+use super::player_directory::guild_with;
 use super::*;
 
 #[test]
@@ -57,6 +58,36 @@ fn kept_answers_that_get_too_large_together_go_from_the_oldest() {
             assert_eq!(shown, expected, "{megabytes} MB, {name}");
         }
     }
+}
+
+// Hypixel's API policy allows about one read of the guild an hour, however much members look up.
+#[test]
+fn large_answers_about_players_do_not_push_out_the_guild_data() {
+    let (mut core, now) = settled_core_with(Kept {
+        player_names: directory_knows(&["PolarBlunk", "Steve", "Alex"]),
+        ..guild_data_read()
+    });
+    let at = |seconds| now + Duration::from_secs(seconds);
+    let week = |core: &mut Core, now| {
+        let mut asked = slash("top", 7, "t1");
+        if let Event::SlashCommand(command) = &mut asked {
+            command.arguments = vec!["week".into()];
+        }
+        core.handle(asked, now)
+    };
+    let guild = Fetch::Guild(BRIDGE_ACCOUNT);
+    assert_eq!(fetches(&week(&mut core, now)), [&guild]);
+    core.handle(answered(guild, 200, &guild_with(&[(STEVE, 500)])), now);
+    let body = format!("{HYPIXEL_NO_PROFILES}{}", " ".repeat(9 << 20));
+    let players = [("PolarBlunk", POLARBLUNK), ("Steve", STEVE), ("Alex", ALEX)];
+    for ((name, player), second) in players.into_iter().zip([20, 40, 60]) {
+        core.handle(prefix_from(1, &format!("!level {name}")), at(second));
+        core.handle(answered(profiles(player), 200, &body), at(second));
+    }
+    let dropped = core.handle(prefix_from(2, "!level PolarBlunk"), at(100));
+    assert_eq!(fetches(&dropped), [&profiles(POLARBLUNK)]);
+    let again = week(&mut core, at(100));
+    assert_eq!(fetches(&again), [] as [&Fetch; 0]);
 }
 
 #[test]

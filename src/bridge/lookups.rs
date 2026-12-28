@@ -16,6 +16,7 @@ const PROFILES_TTL: Duration = Duration::from_secs(3600);
 
 // The answer about one player has 2 MB on average and up to 5, and the pod has 128 MiB in all.
 const KEPT_BYTES: usize = 16 << 20;
+
 // Hypixel's API policy allows guild activity tracking with no more than one request
 // for the same player an hour.
 const GUILD_TTL: Duration = Duration::from_secs(3600);
@@ -272,11 +273,16 @@ impl Lookups {
         }
     }
 
-    // The oldest answers go first. A new one that is too large alone still counts for its time.
+    // The oldest answers go first. A new one that is too large alone still counts for its time. The
+    // guild's answer stays, because it is what limits the reads of the guild.
     fn make_room(&mut self, bytes: usize) {
-        let mut kept: usize = self.cache.values().map(|cached| cached.body.len()).sum();
+        let large =
+            |(fetch, _): &(&Fetch, &Cached)| matches!(fetch, Fetch::Profiles(_) | Fetch::Museum(_));
+        let mut kept: usize = (self.cache.iter().filter(large))
+            .map(|(_, cached)| cached.body.len())
+            .sum();
         while kept + bytes > KEPT_BYTES
-            && let Some(oldest) = (self.cache.iter())
+            && let Some(oldest) = (self.cache.iter().filter(large))
                 .min_by_key(|(_, cached)| cached.at)
                 .map(|(fetch, _)| fetch.clone())
         {
@@ -305,6 +311,8 @@ impl Lookups {
                 expires: now + ttl,
                 body: body.into(),
             };
+            // Two members of a co-op can ask for the same museum, whose body comes here twice then.
+            self.cache.remove(&question.fetch());
             self.make_room(cached.body.len());
             self.cache.insert(question.fetch(), cached);
         }

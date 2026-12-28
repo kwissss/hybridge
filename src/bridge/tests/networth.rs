@@ -380,6 +380,39 @@ fn members_who_ask_for_one_player_share_the_requests_and_the_total() {
     assert_eq!(answers(&mut world.core, actions, now), [gc(LINE), gc(LINE)]);
 }
 
+// PolarBlunk and Steve are in one co-op. If the museum counted once for each of them, the kept
+// answers would be too large together, and the profile would go.
+#[test]
+fn a_museum_that_two_lookups_share_counts_once_for_the_size_of_the_kept_answers() {
+    let mut world = World::new();
+    let now = world.start;
+    let mut profiles: Value = serde_json::from_str(&world.profiles()).unwrap();
+    profiles["profiles"][0]["members"][STEVE.as_str()] = member();
+    let body = |json: &Value, megabytes: usize| format!("{json}{}", " ".repeat(megabytes << 20));
+    let answer = |fetch, body: &str| fetched_with_limit(fetch, 200, body, None);
+    world.core.handle(prefix_from(7, "!nw PolarBlunk"), now);
+    let name = world.response(&uuid("polarblunk"));
+    world.core.handle(name, now);
+    world.core.handle(prefix_from(8, "!nw Steve"), now);
+    let later = world.at(1);
+    let first = answer(Fetch::Profiles(POLARBLUNK), &body(&profiles, 4));
+    let mut actions = world.core.handle(first, now);
+    let second = answer(Fetch::Profiles(STEVE), &body(&profiles, 0));
+    actions.extend(world.core.handle(second, later));
+    let museum = Fetch::Museum(profile_id());
+    let asked = actions
+        .iter()
+        .filter(|action| **action == Action::Fetch(museum.clone()));
+    assert_eq!(asked.count(), 1);
+    let both = museums(json!({ POLARBLUNK.as_str(): donations(), STEVE.as_str(): donations() }));
+    world.core.handle(answer(museum, &body(&both, 7)), later);
+    let soon = world.at(10);
+    let again = (world.core).handle(prefix_from(9, "!level PolarBlunk"), soon);
+    let profile = Action::Fetch(Fetch::Profiles(POLARBLUNK));
+    assert!(!again.contains(&profile), "{again:?}");
+    assert_eq!(answers(&mut world.core, again, soon).len(), 1);
+}
+
 #[test]
 fn a_member_who_asks_during_the_calculation_gets_its_total() {
     let mut world = World::new();
