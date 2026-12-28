@@ -176,6 +176,10 @@ run = "scripts/live.sh game"
 description = "Stop the live bridge with SIGTERM, so it posts its offline notice, and save its log outside the repo"
 run = "scripts/live.sh stop"
 
+[tasks."live:reconnect"]
+description = "Close the connection of the live bridge to Hypixel from outside, wait until it has logged in again, and show the log of that time"
+run = "scripts/live.sh reconnect"
+
 [tasks."live:log"]
 description = "Show chat lines, sends, alerts, warnings, and failed Discord requests of the live bridge (optional: number of lines)"
 run = "scripts/live.sh log"

@@ -3,7 +3,7 @@
 # Usage: scripts/live.sh start [--volume <name>] [--without-members-intent] [--test-webhook]
 #                             [--test-player <name>] [--trace] [image | --patch <file>]
 #        scripts/live.sh volume [--other-bot] <new volume> <image> [<source volume>]
-#        scripts/live.sh stop | log [lines] | game <line>... | metrics | db <sql>
+#        scripts/live.sh stop | reconnect | log [lines] | game <line>... | metrics | db <sql>
 # --patch builds from a temporary copy of the repo with a unified diff applied, for a throwaway
 # change such as a test line. The repo itself stays as it is.
 # --without-members-intent runs the bot of LIVE_TOKEN_WITHOUT_MEMBERS_INTENT. Give it a volume of its
@@ -14,6 +14,8 @@
 # --test-player links that webhook to a Minecraft account, such as the bridge account, which is in the
 # guild. Without it, --test-webhook takes such a link away.
 # --trace sends the traces to the Jaeger container, for scripts/live-traces.py.
+# reconnect closes the connection to Hypixel from outside, so the bridge sees a lost connection and
+# logs in again, and shows the log of that time. Discord stays connected.
 # volume makes a volume with a new database from the image, and copies the Microsoft login and the
 # emoji records from the source volume, hybridge-config by default. --other-bot leaves the emoji
 # records out, for a new volume that another bot than the source's will use. A login can change while
@@ -116,6 +118,13 @@ stop() {
 		)
 		echo "log: $log"
 		docker rm "$name" >/dev/null
+	fi
+}
+
+need_bridge() {
+	if ! docker container inspect "$name" >/dev/null 2>&1; then
+		echo "no live bridge, start it with: scripts/live.sh start. The logs of earlier runs are in $state" >&2
+		exit 1
 	fi
 }
 
@@ -296,7 +305,36 @@ volume)
 stop)
 	stop
 	;;
+reconnect)
+	need_bridge
+	# Building the image first keeps the time of the package download out of the log.
+	docker build --quiet --tag hybridge:ss - >/dev/null <<-'EOF'
+		FROM alpine:3
+		RUN apk add --no-cache iproute2-ss
+	EOF
+	since=$(date --utc +%FT%T.%NZ)
+	closed=$(docker run --rm --network "container:$name" --cap-add NET_ADMIN hybridge:ss \
+		ss --no-header --kill --tcp dport = :25565)
+	if [[ -z $closed ]]; then
+		echo "no connection to Hypixel was open, or the kernel cannot close one from outside" >&2
+		exit 1
+	fi
+	for _ in $(seq 60); do
+		if docker logs --since "$since" "$name" 2>&1 |
+			jq --exit-status --slurp 'any(.[]; .fields.message == "readiness changed" and .fields.ready)' >/dev/null; then
+			# The online line goes out 2 seconds after the login.
+			sleep 5
+			show_log --since "$since"
+			exit 0
+		fi
+		sleep 1
+	done
+	show_log --since "$since"
+	echo "the bridge did not log in again within 60 seconds" >&2
+	exit 1
+	;;
 log)
+	need_bridge
 	show_log | tail -n "${2:-40}"
 	;;
 game)
