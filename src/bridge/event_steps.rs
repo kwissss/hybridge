@@ -20,6 +20,8 @@ impl Core {
             self.start_invites(now);
         }
         self.started.get_or_insert(now);
+        // A reaction that comes after the end of a wait must not join it.
+        self.end_reaction_waits(now);
         // Old answers of the player directory go before the event can read them.
         self.directory_tick(now);
         let mut actions = Vec::new();

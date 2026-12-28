@@ -11,6 +11,7 @@ use crate::telemetry;
 
 const NEEDED: Intents = Intents::GUILDS
     .union(Intents::GUILD_MESSAGES)
+    .union(Intents::GUILD_MESSAGE_REACTIONS)
     .union(Intents::MESSAGE_CONTENT);
 
 pub(super) async fn login_intents(client: &Client) -> Intents {
@@ -65,7 +66,10 @@ mod tests {
 
     #[test]
     fn the_login_asks_for_the_server_members_intent_only_when_the_flags_show_it() {
-        let without = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
+        let without = Intents::GUILDS
+            | Intents::GUILD_MESSAGES
+            | Intents::GUILD_MESSAGE_REACTIONS
+            | Intents::MESSAGE_CONTENT;
         let with = without | Intents::GUILD_MEMBERS;
         let cases = [
             (Ok(ApplicationFlags::GATEWAY_GUILD_MEMBERS), with),
@@ -82,7 +86,10 @@ mod tests {
 
     #[test]
     fn only_a_refusal_of_the_server_members_intent_brings_another_login() {
-        let without = Intents::GUILDS | Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
+        let without = Intents::GUILDS
+            | Intents::GUILD_MESSAGES
+            | Intents::GUILD_MESSAGE_REACTIONS
+            | Intents::MESSAGE_CONTENT;
         let with = without | Intents::GUILD_MEMBERS;
         let refused = CloseFrame::new(4014, "Disallowed intent(s).");
         let wrong_token = CloseFrame::new(4004, "Authentication failed.");

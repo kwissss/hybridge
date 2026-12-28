@@ -2,6 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::blank_marks::BlankMarkPost;
 use super::cards::{RED, alert, chat_line_head, unix};
 use super::chat_authors::Author;
 use super::chat_look::{LineAuthor, Look, Shape};
@@ -10,6 +11,7 @@ use super::disabled::Feature;
 use super::discord_text::OutsideText;
 use super::head_emojis::HEAD_GAP;
 use super::posts::Owner;
+use super::reactions::PlayerLine;
 use super::{
     Action, AlertKind, Card, Chat, ChatLook, Core, PlayerUuid, Post, PostOutcome, Relayed,
 };
@@ -19,7 +21,7 @@ pub const NO_RANK_COLOR: u32 = 0xAAAAAA;
 // After Discord refuses the webhook of a channel, its lines go as cards this long, and then the
 // bridge tries the webhook again.
 const REFUSAL: Duration = Duration::from_secs(3600);
-// Replies to older posts name nobody.
+// Replies to older posts name nobody, and reactions to them do nothing.
 const REMEMBERED_POSTS: usize = 1000;
 
 // The line of a post, in the chat look.
@@ -107,7 +109,8 @@ fn shown_as_typed(text: &str) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
-// A relayed line in its look. A post as the player keeps it until Discord names the message.
+// A relayed line in its look. A post of a player's line and a post as the player keep it until
+// Discord names the message.
 pub struct LinePost {
     channel: NonZeroU64,
     at: Instant,
@@ -115,7 +118,10 @@ pub struct LinePost {
     author: Box<LineAuthor>,
     text: String,
     pings: Vec<NonZeroU64>,
-    relayed: Vec<Relayed>,
+    // The chat of a line from the game, and its number there.
+    from_game: Option<(Chat, u64)>,
+    // While the post shows the blank mark.
+    pub(super) blank: Option<BlankMarkPost>,
 }
 
 impl LinePost {
@@ -124,7 +130,7 @@ impl LinePost {
         channel: NonZeroU64,
         look: Look,
         line: RelayLine,
-        chat: Option<Chat>,
+        from_game: Option<(Chat, u64)>,
         at: Instant,
     ) -> Self {
         Self {
@@ -134,10 +140,8 @@ impl LinePost {
             author: line.author,
             text: line.text,
             pings: Vec::new(),
-            relayed: chat
-                .map(|chat| Relayed { chat, messages: 1 })
-                .into_iter()
-                .collect(),
+            from_game,
+            blank: None,
         }
     }
 
@@ -211,10 +215,16 @@ pub(super) enum WebhookRefusal {
     ChannelFull,
 }
 
+struct RememberedPost {
+    message: NonZeroU64,
+    author: Author,
+    // None for an answer of the bridge.
+    line: Option<PlayerLine>,
+}
+
 #[derive(Default)]
 pub(super) struct ChatPosts {
-    // By the message ID of a post as the player, its author.
-    players: VecDeque<(NonZeroU64, Author)>,
+    posts: VecDeque<RememberedPost>,
     // When Discord last refused the webhook of each channel, and why. A post as the player clears
     // it.
     refused: HashMap<NonZeroU64, (Instant, WebhookRefusal)>,
@@ -222,13 +232,21 @@ pub(super) struct ChatPosts {
 
 impl ChatPosts {
     pub fn player_of(&self, message: NonZeroU64) -> Option<&PlayerUuid> {
-        self.players
+        self.posts
             .iter()
-            .find(|(post, _)| *post == message)
-            .and_then(|(_, author)| match author {
+            .find(|post| post.message == message)
+            .and_then(|post| match &post.author {
                 Author::Found(uuid) => Some(uuid),
                 Author::Finding(_) | Author::Unknown => None,
             })
+    }
+
+    // The player's line that the post shows.
+    pub(super) fn player_line(&mut self, message: NonZeroU64) -> Option<&mut PlayerLine> {
+        (self.posts.iter_mut())
+            .find(|post| post.message == message)?
+            .line
+            .as_mut()
     }
 
     pub(super) fn refused(&self, channel: NonZeroU64, now: Instant) -> bool {
@@ -256,48 +274,64 @@ impl Core {
             Vec::new()
         };
         let look = self.look(channel, &line.author, now);
+        let from_game = chat.map(|chat| (chat, self.reactions.line_came(chat)));
         let post = LinePost {
             pings,
-            ..LinePost::new(channel, look, line, chat, now)
+            ..LinePost::new(channel, look, line, from_game, now)
         };
         vec![self.post_chat(post)]
     }
 
-    // A post in the card look names its player itself, and the core waits for the
-    // message ID of a webhook's post.
+    // A card names its player itself, so the core needs the message ID only of a webhook's post,
+    // and of a player's line for the reactions to it.
     fn post_chat(&mut self, line: LinePost) -> Action {
         let post = ChatPost {
             channel: line.channel,
             lines: line.lines(self.wall_time(line.at)),
             pings: line.pings.clone(),
-            relayed: line.relayed.clone(),
+            relayed: (line.from_game.iter())
+                .map(|&(chat, _)| Relayed { chat, messages: 1 })
+                .collect(),
         };
-        if !line.look.as_player() {
+        if !line.look.as_player() && line.from_game.is_none() {
             return Action::PostChat(post);
         }
         self.posts.post(Owner::Chat(line), Post::Chat(post)).1
     }
 
     // The lookup of the author can answer before or after Discord names the message.
-    pub(super) fn chat_posted(&mut self, line: LinePost, outcome: PostOutcome) {
-        if outcome == PostOutcome::Failed {
-            return;
+    pub(super) fn chat_posted(
+        &mut self,
+        line: LinePost,
+        outcome: PostOutcome,
+        now: Instant,
+    ) -> Vec<Action> {
+        // A card did not go through the webhook, so it says nothing about a refusal.
+        if outcome != PostOutcome::Failed && line.look.as_player() {
+            self.forget_webhook_refusal(line.channel);
         }
-        self.forget_webhook_refusal(line.channel);
         let Some(message) = outcome.message() else {
-            return;
+            return vec![];
         };
-        let players = &mut self.chat_posts.players;
-        if players.len() == REMEMBERED_POSTS {
-            players.pop_front();
+        let posts = &mut self.chat_posts.posts;
+        if posts.len() == REMEMBERED_POSTS {
+            posts.pop_front();
         }
-        players.push_back((message.message, line.author.lookup));
+        posts.push_back(RememberedPost {
+            message: message.message,
+            author: line.author.lookup,
+            line: (line.from_game).map(|(chat, number)| PlayerLine::new(chat, number, line.at)),
+        });
+        match line.blank {
+            Some(blank) => self.blank_mark_posted(blank, Some(message), now),
+            None => vec![],
+        }
     }
 
     pub(super) fn chat_post_author_found(&mut self, line: u64, author: Author) {
         let finding = Author::Finding(line);
         let authors = self.posts.line_posts().map(|line| &mut line.author.lookup);
-        let posted = self.chat_posts.players.iter_mut().map(|(_, author)| author);
+        let posted = (self.chat_posts.posts.iter_mut()).map(|post| &mut post.author);
         for waiting in authors.chain(posted) {
             if *waiting == finding {
                 *waiting = author;

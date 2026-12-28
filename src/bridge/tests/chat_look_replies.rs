@@ -129,7 +129,7 @@ const NO_WEBHOOK: &str = "Hybridge needs the Manage Webhooks permission in <#42>
 fn card_instead(name: &str, text: &str, color: u32, tag: Option<&str>) -> Action {
     let mut sections = vec![format!("{}**{name}**", head(STEVE, 77)), text.into()];
     sections.extend(tag.map(|tag| format!("-# {tag}")));
-    Action::PostChat(ChatPost {
+    untagged_post(Post::Chat(ChatPost {
         channel: GUILD_CHANNEL,
         lines: RelayedLines::Card(Card {
             color: Some(color),
@@ -145,7 +145,7 @@ fn card_instead(name: &str, text: &str, color: u32, tag: Option<&str>) -> Action
             chat: Chat::Guild,
             messages: 1,
         }],
-    })
+    }))
 }
 
 fn steves_card(text: &str) -> Action {
@@ -180,7 +180,7 @@ fn without_manage_webhooks_a_post_as_the_player_goes_as_a_card_with_one_alert() 
         let first = relay(&mut core, steve_says("hi all"));
         let refused = Event::WebhookRefused(tag_of(&first));
         assert_eq!(
-            core.handle(refused, now + Duration::from_secs(2)),
+            untagged(core.handle(refused, now + Duration::from_secs(2))),
             [
                 steves_card("hi all"),
                 alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
@@ -190,7 +190,7 @@ fn without_manage_webhooks_a_post_as_the_player_goes_as_a_card_with_one_alert() 
         let later = now + Duration::from_secs(10);
         let posted = core.handle(steve_says("anyone?"), later);
         assert_eq!(
-            without_last_seen(posted),
+            untagged(without_last_seen(posted)),
             [steves_card("anyone?")],
             "{player_post:?}"
         );
@@ -202,7 +202,10 @@ fn a_name_that_discord_refuses_for_a_webhook_posts_a_card() {
     let known = seen_members(&[(STEVE, "DiscordFan", 1_600_000_000)]);
     let mut core = core_with_head(settings().with_chat_look(ChatLook::AsPlayer), known);
     let actions = relay(&mut core, line("Guild > DiscordFan [Member]: hi"));
-    assert_eq!(actions, [card_instead("DiscordFan", "hi", GRAY, None)]);
+    assert_eq!(
+        untagged(actions),
+        [card_instead("DiscordFan", "hi", GRAY, None)]
+    );
 }
 
 #[test]
@@ -265,7 +268,7 @@ fn without_manage_webhooks_posts_as_the_player_go_as_cards_until_the_bot_gets_it
         "{page}"
     );
     assert_eq!(
-        relay(&mut core, steve_says("hello?")),
+        untagged(relay(&mut core, steve_says("hello?"))),
         [steves_card("hello?")]
     );
     core.handle(manage_webhooks(true), now);
@@ -318,7 +321,7 @@ fn after_a_full_channel(now: Instant) -> Core {
     let mut core = as_the_player();
     let first = without_last_seen(core.handle(steve_says("hi all"), now));
     assert_eq!(
-        core.handle(Event::WebhooksFull(tag_of(&first)), now),
+        untagged(core.handle(Event::WebhooksFull(tag_of(&first)), now)),
         [steves_card("hi all"), full_channel_alert()]
     );
     core
@@ -330,7 +333,7 @@ fn in_a_channel_full_of_webhooks_the_lines_go_as_cards_with_one_alert() {
     let mut core = after_a_full_channel(now);
     for (seconds, text) in [(10, "anyone?"), (3599, "still there?")] {
         let line = core.handle(steve_says(text), now + Duration::from_secs(seconds));
-        assert_eq!(without_last_seen(line), [steves_card(text)]);
+        assert_eq!(untagged(without_last_seen(line)), [steves_card(text)]);
     }
 }
 
@@ -343,9 +346,12 @@ fn a_channel_still_full_after_an_hour_gets_one_more_try_and_no_second_alert() {
         let retried = without_last_seen(core.handle(steve_says("anyone?"), later));
         let refused = Event::WebhooksFull(tag_of(&retried));
         assert_eq!(untagged(retried), [posted_as_steve("anyone?")]);
-        assert_eq!(core.handle(refused, later), [steves_card("anyone?")]);
+        assert_eq!(
+            untagged(core.handle(refused, later)),
+            [steves_card("anyone?")]
+        );
         let next = core.handle(steve_says("hello?"), later + Duration::from_secs(10));
-        assert_eq!(without_last_seen(next), [steves_card("hello?")]);
+        assert_eq!(untagged(without_last_seen(next)), [steves_card("hello?")]);
     }
 }
 
@@ -362,7 +368,7 @@ fn a_channel_that_fills_up_again_after_a_post_as_the_player_gets_a_new_alert() {
     core.handle(posted(&retried, Some(message)), later);
     let next = without_last_seen(core.handle(steve_says("hello?"), later));
     assert_eq!(
-        core.handle(Event::WebhooksFull(tag_of(&next)), later),
+        untagged(core.handle(Event::WebhooksFull(tag_of(&next)), later)),
         [steves_card("hello?"), full_channel_alert()]
     );
 }
@@ -376,7 +382,7 @@ fn a_channel_that_fills_up_again_after_a_post_without_an_id_gets_a_new_alert() {
     core.handle(Event::PostedWithoutId(tag_of(&retried)), later);
     let next = without_last_seen(core.handle(steve_says("hello?"), later));
     assert_eq!(
-        core.handle(Event::WebhooksFull(tag_of(&next)), later),
+        untagged(core.handle(Event::WebhooksFull(tag_of(&next)), later)),
         [steves_card("hello?"), full_channel_alert()]
     );
 }
@@ -388,10 +394,40 @@ fn a_full_channel_without_manage_webhooks_gets_the_alert_about_the_permission() 
     let later = now + Duration::from_secs(3600);
     let retried = without_last_seen(core.handle(steve_says("anyone?"), later));
     assert_eq!(
-        core.handle(Event::WebhookRefused(tag_of(&retried)), later),
+        untagged(core.handle(Event::WebhookRefused(tag_of(&retried)), later)),
         [
             steves_card("anyone?"),
             alert(AlertKind::WebhookRefused, NO_WEBHOOK, RED)
         ]
     );
+}
+
+// Only a post that went through the webhook shows that Discord takes it again.
+#[test]
+fn a_named_card_after_a_refusal_brings_no_webhook_try_and_no_second_alert() {
+    let refusals: [fn(PostTag) -> Event; 2] = [Event::WebhooksFull, Event::WebhookRefused];
+    for refusal in refusals {
+        let mut core = as_the_player();
+        let now = Instant::now();
+        let first = without_last_seen(core.handle(steve_says("hi all"), now));
+        let refused = refusal(tag_of(&first));
+        let mut card = core.handle(refused, now);
+        assert!(matches!(card.pop(), Some(Action::Alert { .. })), "{card:?}");
+        for (seconds, text) in [(1, "anyone?"), (2, "still there?")] {
+            let later = now + Duration::from_secs(seconds);
+            let named = MessageRef {
+                channel: GUILD_CHANNEL,
+                message: NonZeroU64::new(900 + seconds).unwrap(),
+            };
+            core.handle(posted(&card, Some(named)), later);
+            card = without_last_seen(core.handle(steve_says(text), later));
+            let [Action::Post { post, .. }] = &card[..] else {
+                panic!("{card:?}");
+            };
+            assert!(
+                matches!(post, Post::Chat(post) if matches!(post.lines, RelayedLines::Card(_))),
+                "{post:?}"
+            );
+        }
+    }
 }

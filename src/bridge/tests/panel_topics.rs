@@ -260,7 +260,9 @@ fn the_messages_page_has_its_section_under_chat_and_its_own_title() {
     let chat = core.handle(panel_press("area:chat_topic", &[], "b1"), now);
     let chat = super::panel::text(panel_of(&chat));
     assert!(
-        chat.contains("\n### 📨\u{2002}Messages\n-# Links Pridge · Filtered 0 words\n"),
+        chat.contains(
+            "\n### 📨\u{2002}Messages\n-# Links Pridge · Reactions on · Filtered 0 words\n"
+        ),
         "{chat}"
     );
     assert!(

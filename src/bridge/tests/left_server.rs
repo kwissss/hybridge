@@ -91,7 +91,7 @@ fn works_as_before(core: &mut Core, now: Instant) {
     assert!(
         (relayed.iter()).any(|action| matches!(
             action,
-            Action::PostChat(ChatPost { channel, .. }) if *channel == GUILD_CHANNEL
+            Action::Post { post: Post::Chat(ChatPost { channel, .. }), .. } if *channel == GUILD_CHANNEL
         )),
         "{relayed:?}"
     );

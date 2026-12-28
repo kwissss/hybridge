@@ -139,12 +139,14 @@ mod profile_id;
 mod profile_links;
 mod purge;
 mod purge_page;
+mod queued_line;
 mod rank_demotion_preview;
 mod rank_limits;
 mod rank_picker;
 mod rank_reach;
 mod rank_records;
 mod rank_rule;
+mod reactions;
 mod refused_commands;
 mod rejections;
 mod repeated_text;
@@ -326,6 +328,8 @@ use rank_limits::RankWaits;
 use rank_records::RankRecords;
 pub use rank_records::{GivenRank, GracePeriod, PendingDemotion};
 pub use rank_rule::RankRule;
+use reactions::Reactions;
+pub use reactions::{ReactedEmoji, Reaction, ReactionLineOutcome, ReactionResult, SeenReaction};
 use rejections::Rejection;
 use requester::{Caller, CommandAnswer, CooldownOwner, Requester};
 pub use role_queue::ROLE_QUEUE;
@@ -357,6 +361,7 @@ pub struct Core {
     send_queue: SendQueue,
     chat_posts: ChatPosts,
     chat_authors: ChatAuthors,
+    reactions: Reactions,
     // When each one ends, by the command's name, or by soopy for all the Soopy commands.
     cooldowns: HashMap<(CooldownOwner, &'static str), Instant>,
     random: Random,
@@ -529,6 +534,7 @@ impl Core {
             send_queue: SendQueue::default(),
             chat_posts: ChatPosts::default(),
             chat_authors: ChatAuthors::default(),
+            reactions: Reactions::default(),
             cooldowns: HashMap::new(),
             random,
             runner: Runner::default(),

@@ -239,6 +239,10 @@ _Avoid_: Settings log
 The Discord messages and other lines that wait, in order, to go into the game from the bridge account.
 _Avoid_: Outbox (that finishes the actions of an event), buffer
 
+**Reaction line**:
+The line in the game that tells a player how a member reacted on Discord to what the player said in chat.
+_Avoid_: Reaction notice
+
 **Answer post**:
 What a bridge channel shows for one line of a command's answer: the line itself, or the same answer with live times, line breaks, and a line of small text.
 _Avoid_: Echo (that is Hypixel's line)

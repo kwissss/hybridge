@@ -32,8 +32,8 @@ pub(super) struct BlankMarks {
 impl Core {
     // A card post to a channel whose head is uploading goes out at once with the blank mark, so
     // the posts behind it do not wait. Without the blank mark, the post waits for its head. The
-    // edit needs the message ID, so the post becomes a tagged post. No post that is tagged
-    // already has a card that waits for an uploading head.
+    // edit needs the message ID, so a post without a tag gets one. The only tagged post whose
+    // card waits for an uploading head is a player's line.
     pub(super) fn post_with_blank_mark(
         &mut self,
         action: Action,
@@ -52,6 +52,33 @@ impl Core {
             Action::PostCard { channel, card } => {
                 let (card, before) = blanked(card);
                 (Post::Card { channel, card }, before, Vec::new())
+            }
+            Action::Post {
+                tag,
+                post:
+                    Post::Chat(ChatPost {
+                        channel,
+                        lines: RelayedLines::Card(card),
+                        pings,
+                        relayed,
+                    }),
+            } => {
+                let (card, before) = blanked(card);
+                self.posts.blank_marked(
+                    tag,
+                    BlankMarkPost {
+                        uuid,
+                        card: before,
+                        pings: pings.clone(),
+                    },
+                );
+                let post = Post::Chat(ChatPost {
+                    channel,
+                    lines: RelayedLines::Card(card),
+                    pings,
+                    relayed,
+                });
+                return BlankMarked::Posted(Action::Post { tag, post });
             }
             Action::PostChat(ChatPost {
                 channel,

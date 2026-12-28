@@ -12,12 +12,13 @@ fn answer_post(text: &str) -> Action {
 
 // The lines for the game, and what the members see on Discord.
 fn seen(actions: Vec<Action>) -> Vec<Action> {
-    (actions.into_iter())
+    (untagged(actions).into_iter())
         .filter(|action| {
             matches!(
                 action,
                 Action::SendInGame(_)
                     | Action::PostChat(_)
+                    | Action::Post { .. }
                     | Action::PostCard { .. }
                     | Action::AddReaction { .. }
                     | Action::Reply { .. }
@@ -268,7 +269,15 @@ fn sent_and_posted(core: &mut Core, command: &str, now: Instant) -> (Vec<Action>
             Action::PostChat(ChatPost {
                 lines: RelayedLines::Card(card),
                 ..
-            }) => Some(card.sections[1].clone()),
+            })
+            | Action::Post {
+                post:
+                    Post::Chat(ChatPost {
+                        lines: RelayedLines::Card(card),
+                        ..
+                    }),
+                ..
+            } => Some(card.sections[1].clone()),
             _ => None,
         })
         .collect();

@@ -419,7 +419,7 @@ fn a_muted_bridge_account_raises_one_alert() {
     ];
     for (step, (event, s, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_last_seen(core.handle(event, at(s))),
+            untagged(without_last_seen(core.handle(event, at(s)))),
             expected,
             "step {step}"
         );

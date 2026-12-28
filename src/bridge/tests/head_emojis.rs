@@ -270,8 +270,8 @@ fn the_card_look_shows_the_head_before_the_name() {
         ..notification("", GRAY)
     };
     assert_eq!(
-        actions,
-        [Action::PostChat(ChatPost {
+        untagged(actions),
+        [untagged_post(Post::Chat(ChatPost {
             channel: GUILD_CHANNEL,
             lines: RelayedLines::Card(expected),
             pings: Vec::new(),
@@ -279,7 +279,7 @@ fn the_card_look_shows_the_head_before_the_name() {
                 chat: Chat::Guild,
                 messages: 1,
             }],
-        })]
+        }))]
     );
 }
 

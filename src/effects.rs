@@ -26,6 +26,7 @@ mod edits;
 mod player_log;
 mod posts;
 mod queue;
+mod reactions;
 
 use posts::{card_of, count_relayed};
 use queue::Owed;
@@ -410,6 +411,8 @@ impl Effects {
                     "the game showed a Discord message late"
                 );
             }
+            Action::ReactionSeen(seen) => reactions::seen(&self.instruments, &seen),
+            Action::ReactionLineDone(done) => reactions::line_done(&self.instruments, &done),
             Action::LogUnhandled { line, count } => {
                 info!(target: "hybridge::unhandled", line, count, "unhandled line");
             }

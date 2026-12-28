@@ -81,7 +81,7 @@ fn chat_lines() {
     ];
     for (name, text, expected) in cases {
         let mut core = core_from(settings());
-        let mut actions = relay(&mut core, line(text));
+        let mut actions = untagged(relay(&mut core, line(text)));
         actions.retain(|action| !matches!(action, Action::LogUnhandled { .. }));
         assert_eq!(actions, expected, "{name}");
     }
@@ -134,7 +134,7 @@ fn the_side_color_is_the_rank_color() {
     for (name, event, channel, chat, text) in cases {
         let mut core = core_from(settings());
         assert_eq!(
-            relay(&mut core, event),
+            untagged(relay(&mut core, event)),
             [chat_post(
                 channel,
                 said_card("TIDEWATERRRRRRRR", 0x55FF55, &[text]),
@@ -172,7 +172,7 @@ fn each_line_posts_at_once() {
     ];
     for (step, (text, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_last_seen(core.handle(line(text), now)),
+            untagged(without_last_seen(core.handle(line(text), now))),
             [expected],
             "step {step}"
         );
@@ -183,7 +183,10 @@ fn each_line_posts_at_once() {
 fn chat_with_a_list_dot_is_still_chat() {
     let mut core = core_from(settings());
     assert_eq!(
-        relay(&mut core, line("Guild > [VIP] Steve [Member]: hi ● there")),
+        untagged(relay(
+            &mut core,
+            line("Guild > [VIP] Steve [Member]: hi ● there")
+        )),
         [chat_post(
             GUILD_CHANNEL,
             said_card("Steve", GRAY, &["hi ● there"]),
@@ -229,7 +232,7 @@ fn bridge_account_lines_stay_in_the_game() {
     ];
     for (step, (event, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_last_seen(core.handle(event, now)),
+            untagged(without_last_seen(core.handle(event, now))),
             expected,
             "step {step}"
         );
@@ -262,7 +265,7 @@ fn a_new_login_under_a_new_name_keeps_the_new_name_in_the_game() {
     ];
     for (step, (event, expected)) in steps.into_iter().enumerate() {
         assert_eq!(
-            without_last_seen(core.handle(event, now)),
+            untagged(without_last_seen(core.handle(event, now))),
             expected,
             "step {step}"
         );
@@ -284,7 +287,7 @@ fn empty_lines_in_a_burst_of_chat_lines_change_nothing() {
         "Guild > [VIP] Steve: three\n \n",
         "Guild > [VIP] Steve: four----------",
     ] {
-        actions.extend(without_last_seen(core.handle(line(text), start)));
+        actions.extend(untagged(without_last_seen(core.handle(line(text), start))));
     }
     let steve = |text| {
         chat_post(
