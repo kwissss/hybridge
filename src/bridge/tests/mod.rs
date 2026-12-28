@@ -163,6 +163,7 @@ mod mute_sync;
 mod name_changes;
 mod name_pings;
 mod new_member_ranks;
+mod next_mayor;
 mod next_rank_runs;
 mod next_ranks;
 mod nickname_previews;

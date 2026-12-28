@@ -17,6 +17,7 @@ pub(super) mod list;
 pub(super) mod mayor;
 pub(super) mod member;
 pub(super) mod moderation;
+mod next_mayor;
 pub(super) mod next_rank;
 pub(super) mod online;
 pub(super) mod player_commands;
@@ -361,6 +362,7 @@ pub fn all() -> impl Iterator<Item = &'static Definition> {
         .chain(list::COMMANDS)
         .chain(next_rank::COMMANDS)
         .chain(mayor::COMMANDS)
+        .chain(next_mayor::COMMANDS)
         .chain(boop::COMMANDS)
         .chain(fun::COMMANDS)
         .chain(dice_stats::COMMANDS)

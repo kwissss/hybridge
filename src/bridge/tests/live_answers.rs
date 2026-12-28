@@ -7,7 +7,7 @@ use super::skyblock_events::ELECTION;
 use super::*;
 
 // The last line that the game gets, and the last text in the bridge channel.
-fn told(actions: Vec<Action>) -> (String, String) {
+pub(super) fn told(actions: Vec<Action>) -> (String, String) {
     let mut line = String::new();
     let mut post = String::new();
     for action in actions {
@@ -24,7 +24,7 @@ fn told(actions: Vec<Action>) -> (String, String) {
 }
 
 // The same command from a player in the game and from a member with the prefix.
-fn from_both(command: &str) -> [Event; 2] {
+pub(super) fn from_both(command: &str) -> [Event; 2] {
     [
         line(&format!("Guild > [VIP] Steve [Member]: {command}")),
         discord("Alice", command),

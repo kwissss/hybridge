@@ -23,6 +23,8 @@ pub(super) struct OpenElection {
 pub(super) struct Politician {
     pub(super) name: OutsideText,
     pub(super) perks: Vec<Perk>,
+    // Only a candidate has votes, and 0 when Hypixel gives none.
+    pub(super) votes: u64,
 }
 
 pub(super) struct Perk {
@@ -54,6 +56,7 @@ impl Election {
                 .map(|(name, perk)| Politician {
                     name: name.into(),
                     perks: vec![perk],
+                    votes: 0,
                 }),
             open,
         })
@@ -72,6 +75,7 @@ fn politician(json: &Value) -> Option<Politician> {
     Some(Politician {
         name: json["name"].as_str()?.into(),
         perks: json["perks"].as_array()?.iter().filter_map(perk).collect(),
+        votes: json["votes"].as_u64().unwrap_or(0),
     })
 }
 

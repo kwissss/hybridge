@@ -231,6 +231,7 @@ fn the_stored_words_stay_as_released() {
             "list",
             "nextrank",
             "mayor",
+            "nextmayor",
             "boop",
             "8ball",
             "coinflip",

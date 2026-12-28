@@ -2,7 +2,7 @@ use super::help_words::{FUN_OFF, answer_in_game};
 use super::*;
 
 // The private card of /help with a word, or without one when the word is empty.
-fn card_for(settings: Settings, word: &str) -> Card {
+pub(super) fn card_for(settings: Settings, word: &str) -> Card {
     let (mut core, now) = ready_core_with(settings);
     let actions = core.handle(slash_in(OTHER_CHANNEL, "help", Some(word)), now);
     let [
@@ -41,7 +41,7 @@ fn help_on_discord_shows_the_section_of_a_category() {
         skyblock.ends_with("\n-# Commands with `!` work in the bridge channels."),
         "{skyblock}"
     );
-    assert_eq!(skyblock.lines().count(), 14, "{skyblock}");
+    assert_eq!(skyblock.lines().count(), 15, "{skyblock}");
     // These two work only on Discord, so the game does not list them.
     let guild = card_text(&card_for(settings().with_soopy_commands(true), "guild"));
     for row in ["`/list` · ", "`/member <player>` · "] {
