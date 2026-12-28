@@ -381,7 +381,8 @@ fn members_who_ask_for_one_player_share_the_requests_and_the_total() {
 }
 
 // PolarBlunk and Steve are in one co-op. If the museum counted once for each of them, the kept
-// answers would be too large together, and the profile would go.
+// answers would be too large together, and the profile would go. If it did not count, the profile
+// would stay after Alex's too.
 #[test]
 fn a_museum_that_two_lookups_share_counts_once_for_the_size_of_the_kept_answers() {
     let mut world = World::new();
@@ -411,6 +412,14 @@ fn a_museum_that_two_lookups_share_counts_once_for_the_size_of_the_kept_answers(
     let profile = Action::Fetch(Fetch::Profiles(POLARBLUNK));
     assert!(!again.contains(&profile), "{again:?}");
     assert_eq!(answers(&mut world.core, again, soon).len(), 1);
+    let alex = json!({ "id": ALEX.as_str(), "name": "Alex" });
+    world.core.handle(prefix_from(10, "!level Alex"), soon);
+    let name = answer(uuid("alex"), &alex.to_string());
+    world.core.handle(name, soon);
+    let third = answer(Fetch::Profiles(ALEX), &body(&profiles, 7));
+    world.core.handle(third, soon);
+    let dropped = (world.core).handle(prefix_from(11, "!level PolarBlunk"), world.at(20));
+    assert!(dropped.contains(&profile), "{dropped:?}");
 }
 
 #[test]
