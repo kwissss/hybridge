@@ -16,7 +16,7 @@ Live checks against real Hypixel and Discord run through the `live:*` mise tasks
 - `mise run live:log` shows the chat lines, sends, and alerts of the running bridge.
 - `mise run live:say '!coinflip' 'hello'` posts as a member, and waits 3 seconds after each message. The messages come from a webhook named "hybridge tester", a member without roles. To link it to a Minecraft account, for example for `!dice stats`, add `--test-player <name>` to the start. The bridge account works, because it is in the guild.
 - `mise run live:game 'g online'` sends a line as the bridge account and shows what Hypixel answers.
-- Give each line of a test a text that no earlier line had. Hypixel refuses a repeated line, and a refusal does not show that a line would arrive. Only its echo in the log shows that.
+- Give each line of a test a text that no earlier line had. Hypixel refuses a repeated line, and the refusal says nothing about whether a new line would arrive. Only the echo of a line in the log shows that it arrived.
 - For a check of traces, start the bridge with `--trace`, stop it, and then run `mise run live:traces`.
 
 `mise run api:hypixel player <name> '<jq filter>'` shows what the Hypixel API answers about a player. It needs no bridge.

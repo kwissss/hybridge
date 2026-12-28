@@ -319,9 +319,10 @@ reconnect)
 		echo "no connection to Hypixel was open, or the kernel cannot close one from outside" >&2
 		exit 1
 	fi
+	# The bridge sends limbo first after each login. Its readiness also needs Discord.
 	for _ in $(seq 60); do
 		if docker logs --since "$since" "$name" 2>&1 |
-			jq --exit-status --slurp 'any(.[]; .fields.message == "readiness changed" and .fields.ready)' >/dev/null; then
+			jq --exit-status --slurp 'any(.[]; .fields.message == "sending a command" and .fields.line == "limbo")' >/dev/null; then
 			# The online line goes out 2 seconds after the login.
 			sleep 5
 			show_log --since "$since"
