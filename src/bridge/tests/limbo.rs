@@ -64,7 +64,8 @@ fn a_waiting_limbo_does_not_go_out_once_the_account_is_in_limbo() {
     core.handle(Event::Connected(Side::Minecraft), at(0));
     assert_eq!(sends(core.handle(Event::InLimbo(false), at(100))), []);
     core.handle(Event::InLimbo(true), at(200));
-    assert_eq!(sends(core.handle(Event::Tick, at(500))), [online_line()]);
+    let members = Action::SendInGame("g members".into());
+    assert_eq!(sends(core.handle(Event::Tick, at(500))), [members]);
 }
 
 #[test]

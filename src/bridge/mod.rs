@@ -150,6 +150,7 @@ mod rank_rule;
 mod reactions;
 mod refused_commands;
 mod rejections;
+mod repeat_endings;
 mod repeated_text;
 mod requester;
 mod role_answers;

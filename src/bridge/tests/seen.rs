@@ -219,11 +219,11 @@ fn post_about_steve(core: &mut Core, player: &str, now: Instant) -> String {
 fn sees_steve(core: &mut Core, events: Vec<Event>, now: Instant) {
     core.handle(DISCONNECT, now);
     core.handle(RECONNECT, now);
-    core.handle(Event::Tick, now + Duration::from_secs(1));
-    core.handle(line(REPEAT), now + Duration::from_secs(1));
     core.handle(Event::Tick, now + Duration::from_secs(2));
+    core.handle(line(REPEAT), now + Duration::from_secs(2));
+    core.handle(Event::Tick, now + Duration::from_millis(2500));
     for event in events {
-        core.handle(event, now + Duration::from_secs(2));
+        core.handle(event, now + Duration::from_millis(2500));
     }
 }
 

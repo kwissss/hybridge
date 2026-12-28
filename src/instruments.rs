@@ -307,6 +307,7 @@ pub fn action_name(action: &Action) -> &'static str {
         Action::RelayedToGame(_) => "relayed_to_game",
         Action::MessageLost(_) => "message_lost",
         Action::AnsweredLate { .. } => "answered_late",
+        Action::LineUnanswered { .. } => "line_unanswered",
         Action::ReactionSeen(_) => "reaction_seen",
         Action::ReactionLineDone(_) => "reaction_line_done",
         Action::LogUnhandled { .. } => "log_unhandled",

@@ -196,7 +196,7 @@ fn each_login_sends_the_online_line_after_limbo() {
         [limbo()]
     );
     assert_eq!(
-        sends(core.handle(Event::Tick, start + Duration::from_secs(1))),
+        sends(core.handle(Event::Tick, start + Duration::from_secs(2))),
         [online_line()]
     );
 }
@@ -225,8 +225,8 @@ fn of_the_answers_to_the_online_line_only_a_mute_sets_the_account_state() {
         let start = Instant::now();
         core.handle(account_login("TIDEWATERRRRRRRR"), start);
         core.handle(Event::Connected(Side::Minecraft), start);
-        core.handle(Event::Tick, start + Duration::from_secs(1));
-        let actions = core.handle(line(reply), start + Duration::from_secs(1));
+        core.handle(Event::Tick, start + Duration::from_secs(2));
+        let actions = core.handle(line(reply), start + Duration::from_secs(2));
         let set: Vec<&Action> = actions
             .iter()
             .filter(|action| matches!(action, Action::SetAccountState(_)))

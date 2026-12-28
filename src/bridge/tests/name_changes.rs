@@ -444,7 +444,7 @@ pub(super) fn reconnect(core: &mut Core, now: &mut Instant) -> Vec<Action> {
         if actions.contains(&read) {
             break;
         }
-        *now += Duration::from_secs(1);
+        *now += Duration::from_secs(2);
         actions.extend(core.handle(Event::Tick, *now));
     }
     assert!(actions.contains(&read), "{actions:?}");

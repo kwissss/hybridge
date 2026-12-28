@@ -1,4 +1,5 @@
 use super::lost_replies::{REPEATED, lost_reply};
+use super::reaction_bridge::{Bridge, WAIT};
 use super::*;
 
 #[test]
@@ -76,6 +77,63 @@ fn a_line_without_an_answer_fails_after_the_wait() {
             "step {step}"
         );
     }
+}
+
+// The kinds of the bridge's own chat lines that the log names, from a login to 9 seconds after it,
+// where Hypixel answers a line with `answer` at once, or not at all.
+fn unanswered_kinds(asked: Event, answer: impl Fn(&str) -> Option<Event>) -> Vec<&'static str> {
+    let mut core = core_from((settings(), knows_steve()));
+    let start = Instant::now();
+    core.handle(account_login("TIDEWATERRRRRRRR"), start);
+    let mut events = vec![Event::Connected(Side::Minecraft), asked];
+    let mut kinds = Vec::new();
+    for ms in (0..=9000).step_by(100) {
+        events.push(Event::Tick);
+        while !events.is_empty() {
+            for action in core.handle(events.remove(0), start + Duration::from_millis(ms)) {
+                match action {
+                    Action::LineUnanswered { kind } => kinds.push(kind),
+                    Action::SendInGame(text) => events.extend(answer(&text)),
+                    _ => {}
+                }
+            }
+        }
+    }
+    kinds
+}
+
+#[test]
+fn a_chat_line_of_the_bridge_itself_that_gets_no_answer_is_logged_with_its_kind() {
+    let status = || line("Guild > [VIP] Steve [Member]: !status");
+    let shown = |text: &str| text.strip_prefix("gc ").map(echo);
+    let only = |shown_line: &'static str| {
+        move |text: &str| text.starts_with(shown_line).then(|| shown(text)).flatten()
+    };
+    assert_eq!(unanswered_kinds(status(), |_| None), ["gc", "gc"]);
+    assert_eq!(unanswered_kinds(status(), only("gc Bridge")), ["gc"]);
+    assert_eq!(unanswered_kinds(status(), only("gc Hypixel")), ["gc"]);
+    assert!(unanswered_kinds(status(), shown).is_empty());
+}
+
+// A member's message and a reaction line have log lines of their own.
+#[test]
+fn an_unanswered_line_that_the_log_names_already_is_not_logged_as_the_bridges_own() {
+    let mut bridge = Bridge::with_line();
+    bridge.fire(0, 7);
+    let mut actions = bridge.handle(WAIT, Event::Tick);
+    bridge.handle(WAIT + 10, discord("Alice", "one"));
+    for ms in [3000, 6000, 9000] {
+        actions.extend(bridge.handle(WAIT + ms, Event::Tick));
+    }
+    let reasons: Vec<_> = (actions.iter())
+        .filter_map(|action| match action {
+            Action::MessageLost(lost) => Some(lost.reason),
+            Action::ReactionLineDone(done) => done.lost,
+            Action::LineUnanswered { .. } => panic!("logged twice"),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(reasons, [LostReason::NoAnswer; 2]);
 }
 
 // No answer comes on a lost connection, so the next session's first line goes at once.

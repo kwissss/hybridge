@@ -188,9 +188,9 @@ fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_and_guild_inf
         core.handle(line(text), start);
     }
     for (event, ms) in [
-        (Event::Tick, 1000),
         (Event::Tick, 2000),
-        (line(REPEAT), 2500),
+        (Event::Tick, 3000),
+        (line(REPEAT), 3500),
     ] {
         sent.extend(sends(core.handle(event, at(ms))));
     }
@@ -202,7 +202,7 @@ fn the_member_list_puts_the_account_in_a_guild_and_the_permissions_and_guild_inf
             Action::SendInGame("g members".into())
         ]
     );
-    let now = start + Duration::from_secs(3);
+    let now = start + Duration::from_secs(4);
     let mut actions = Vec::new();
     for event in bridgey_listed() {
         actions.extend(core.handle(event, now));
@@ -223,10 +223,10 @@ fn the_motd_at_login_is_not_the_member_list() {
     let start = Instant::now();
     core.handle(Event::Connected(Side::Minecraft), start);
     core.handle(account_login("Bridgey"), start);
-    core.handle(Event::Tick, start + Duration::from_secs(1));
-    core.handle(line(REPEAT), start + Duration::from_secs(1));
     core.handle(Event::Tick, start + Duration::from_secs(2));
-    let now = start + Duration::from_secs(3);
+    core.handle(line(REPEAT), start + Duration::from_secs(2));
+    core.handle(Event::Tick, start + Duration::from_secs(3));
+    let now = start + Duration::from_secs(4);
     let mut actions = Vec::new();
     for text in LOGIN_MOTD {
         actions.extend(core.handle(line(text), now));

@@ -494,6 +494,11 @@ pub enum Action {
         message: MessageRef,
         after: Duration,
     },
+    // Logged with the kind of the line, such as `gc`, and without its text. A chat line of the
+    // bridge itself, such as the online line, got no answer from Hypixel in time.
+    LineUnanswered {
+        kind: &'static str,
+    },
     // Logged and counted: a member's reaction to a player's line, also one that is ignored.
     ReactionSeen(SeenReaction),
     // Logged and counted, once the send queue is done with a reaction line.

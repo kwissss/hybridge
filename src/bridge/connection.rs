@@ -235,6 +235,7 @@ impl Core {
         };
         if side == Side::Minecraft && up {
             self.last_seen_connected(now);
+            self.send_queue.logged_in(now);
             // Ranks and members can change while the bridge is away.
             self.member_list_on_login();
             self.shown_guild.read_once_in_guild();
