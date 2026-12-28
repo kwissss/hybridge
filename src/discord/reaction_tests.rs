@@ -90,12 +90,14 @@ fn a_reaction_names_the_member_the_message_and_the_emoji() {
 
 #[test]
 fn a_reaction_without_a_member_or_an_emoji_name_is_left_out() {
+    let fire = from_loaf("Loaf", ReactedEmoji::Unicode("🔥".into()));
     let cases = [
-        json!({ "member": null }),
-        json!({ "emoji": { "id": "77", "name": null } }),
+        (json!({}), Some(fire)),
+        (json!({ "member": null }), None),
+        (json!({ "emoji": { "id": "77", "name": null } }), None),
     ];
-    for changes in cases {
+    for (changes, expected) in cases {
         let case = changes.to_string();
-        assert_eq!(reaction(added(changes)), None, "{case}");
+        assert_eq!(reaction(added(changes)), expected, "{case}");
     }
 }

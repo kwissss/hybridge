@@ -199,14 +199,21 @@ fn a_reaction_that_does_not_count_does_nothing() {
         bridge.handle(0, line("You're currently guild muted for 59m 59s!"));
         bridge
     };
+    let notice = || {
+        let mut bridge = Bridge::new(steve_known());
+        let said = bridge.handle(0, line("Guild > Steve joined."));
+        bridge.named(0, &said, Chat::Guild, POST);
+        bridge
+    };
     let plain = || reaction(7, "🔥", POST);
-    let cases: [(&str, Bridge, Reaction); 6] = [
+    let cases: [(&str, Bridge, Reaction); 7] = [
         (
             "the message of a member",
             Bridge::with_line(),
             reaction(7, "🔥", MESSAGE_ID.get()),
         ),
         ("the answer to a command", answer_as_the_player(), plain()),
+        ("a notice", notice(), plain()),
         ("a bot", Bridge::with_line(), bot),
         ("a muted bridge account", muted_account(), plain()),
         ("no bridge channel anymore", moved(), plain()),
@@ -348,7 +355,9 @@ fn a_player_without_a_known_name_gets_no_line() {
 #[test]
 fn the_switch_and_a_stop_drop_the_open_waits() {
     let change = |bridge: &mut Bridge, case: &str| match case {
-        "the switch goes off" => bridge.admin(1000, "toggle:relay.reactions", &[]),
+        "the switch goes off" => {
+            bridge.admin(1000, "toggle:relay.reactions", &[]);
+        }
         "the switch goes off and on" => {
             bridge.admin(1000, "toggle:relay.reactions", &[]);
             bridge.admin(2000, "toggle:relay.reactions", &[]);
@@ -356,7 +365,9 @@ fn the_switch_and_a_stop_drop_the_open_waits() {
         "a stop" => {
             bridge.handle(1000, Event::ShuttingDown(StopReason::Sigterm));
         }
-        _ => bridge.admin(1000, "toggle:commands.fun", &[]),
+        _ => {
+            bridge.admin(1000, "toggle:commands.fun", &[]);
+        }
     };
     let cases = [
         ("another switch goes off", vec![gc(LINE)]),

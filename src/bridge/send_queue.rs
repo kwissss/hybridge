@@ -267,15 +267,13 @@ impl SendQueue {
     // The parts of a message were queued together, so they are late together.
     pub(super) fn drop_late_chat(&mut self, now: Instant, error: ReactionEmoji) -> Vec<Action> {
         let is_late = |line: &Line| line.sort == Sort::Chat && line.late(now);
-        let (mut late, kept): (VecDeque<Line>, _) = std::mem::take(&mut self.lines)
-            .into_iter()
-            .partition(is_late);
-        self.lines = kept;
-        let (late_reactions, kept): (VecDeque<Line>, _) = std::mem::take(&mut self.reaction_lines)
-            .into_iter()
-            .partition(is_late);
-        self.reaction_lines = kept;
-        late.extend(late_reactions);
+        let mut late = VecDeque::new();
+        for lines in [&mut self.lines, &mut self.reaction_lines] {
+            let (gone, kept): (VecDeque<Line>, _) =
+                std::mem::take(lines).into_iter().partition(is_late);
+            *lines = kept;
+            late.extend(gone);
+        }
         self.unsent(late, LostReason::TooOld, error, now)
     }
 
@@ -458,6 +456,19 @@ impl SendQueue {
         queued.append(&mut self.reaction_lines);
         actions.extend(self.unsent(queued, LostReason::Stopping, error, now));
         actions
+    }
+
+    // No reaction line goes out from now on, and none gets an outcome.
+    pub(super) fn drop_reaction_lines(&mut self) {
+        self.reaction_lines.clear();
+        self.lines.retain(|line| line.reaction.is_none());
+        // Hypixel can still show or refuse the line on its way.
+        if let Some(InFlight { line, .. }) = &mut self.in_flight
+            && line.reaction.take().is_some()
+        {
+            line.goes_again = false;
+            line.retried = true;
+        }
     }
 
     pub(super) fn remove(&mut self, id: LineId) {

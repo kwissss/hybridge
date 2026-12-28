@@ -35,6 +35,8 @@ impl Core {
         // Before the event can change the link or the name.
         self.trace.player = self.linked_player(&event);
         actions.extend(self.apply(event, now));
+        // Before the queue sends the next line, because the event can turn the switch off.
+        self.drop_reactions_while_off();
         actions.extend(self.place_commands());
         if first {
             actions.extend(self.start_waitlist(now));

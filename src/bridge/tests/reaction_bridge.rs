@@ -74,10 +74,10 @@ impl Bridge {
     }
 
     // An admin uses a control of an open panel.
-    pub(super) fn admin(&mut self, ms: u64, control: &str, values: &[&str]) {
+    pub(super) fn admin(&mut self, ms: u64, control: &str, values: &[&str]) -> Vec<Action> {
         let at = self.at(ms);
         super::panel::open(&mut self.core, at);
-        self.handle(ms, super::panel::panel_press(control, values, "b1"));
+        self.handle(ms, super::panel::panel_press(control, values, "b1"))
     }
 
     pub(super) fn handle(&mut self, ms: u64, event: Event) -> Vec<Action> {
