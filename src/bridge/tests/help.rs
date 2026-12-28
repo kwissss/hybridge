@@ -126,7 +126,7 @@ fn help_on_discord_lists_every_command_by_level_privately() {
              `!skills [player] [skill]` (`!skill`, `!sa`) · Show a player's skill average, or one skill\n\
              `!catacombs [player] [class]` (`!cata`, `!dungeons`) · Show a player's Catacombs level, or one class level\n\
              `!slayer [player] [slayer]` (`!slayers`) · Show a player's slayer levels, or one slayer\n\
-             `!bestiary [player]` (`!be`) · Show a player's bestiary milestone\n\
+             `!bestiary [player] [family]` (`!be`) · Show a player's bestiary milestone, or one family or area\n\
              `!f1 to !f7, !m1 to !m7 [player]` · Show a player's runs of a dungeon floor\n\
              `!kuudra [player]` · Show a player's Kuudra runs\n\
              `!trophyfish [player]` (`!tf`) · Show a player's trophy fish\n\

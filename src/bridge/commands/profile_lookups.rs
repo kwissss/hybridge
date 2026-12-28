@@ -13,13 +13,32 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::setting_fields::capitalized;
 use crate::bridge::{Action, Core};
 
-pub const BESTIARY: Definition = lookup(
-    "bestiary",
-    &["be"],
-    "Bestiary",
-    "Show a player's bestiary milestone",
-    |core, invocation, now| core.start_lookup(Lookup::Bestiary, invocation, now),
-);
+pub const BESTIARY: Definition = Definition {
+    arguments: &[
+        OPTIONAL_PLAYER,
+        Argument {
+            name: "family",
+            description: "A mob or an area, such as Wiki Tiki or Lotus Atoll",
+            max_length: 100,
+            required: false,
+            kind: Kind::Rest,
+        },
+    ],
+    ..lookup(
+        "bestiary",
+        &["be"],
+        "Bestiary",
+        "Show a player's bestiary milestone, or one family or area",
+        bestiary,
+    )
+};
+
+fn bestiary(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Action> {
+    match invocation.arguments.get_mut(1).map(std::mem::take) {
+        Some(typed) => core.ask_bestiary(&typed, invocation, now),
+        None => core.start_lookup(Lookup::Bestiary, invocation, now),
+    }
+}
 
 const FLOORS: [&str; 14] = [
     "F1", "F2", "F3", "F4", "F5", "F6", "F7", "M1", "M2", "M3", "M4", "M5", "M6", "M7",

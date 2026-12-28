@@ -597,3 +597,11 @@ _Avoid_: SA, average skill level
 **Bestiary milestone**:
 A player's progress over all families of mobs in the bestiary. Hypixel's profile shows only the last milestone with a claimed reward, so the one in the game can be higher.
 _Avoid_: Bestiary level, bestiary tier
+
+**Bestiary family**:
+The mobs that share one name and one tier in the bestiary, such as Wiki Tiki, whatever their level. Hypixel's profile counts kills and deaths by mob ID, so a family is a list of these IDs.
+_Avoid_: Mob type
+
+**Bestiary area**:
+A category of the bestiary, such as Crimson Isle, or a subcategory, such as Backwater Bayou. A category includes the families of its subcategories.
+_Avoid_: Island, location

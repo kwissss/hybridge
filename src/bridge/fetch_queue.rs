@@ -62,6 +62,8 @@ pub enum Fetch {
     Bazaar,
     // The lowest BIN of all items on the auction house, from a service that is not Hypixel's.
     LowestBins,
+    // The families of the bestiary with their mob IDs, from a repository on GitHub.
+    BestiaryFamilies,
     // A player UUID, for the player's coleweight from ninjune.dev.
     Coleweight(PlayerUuid),
     // The weights of the first 5,000 places on the leaderboard of ninjune.dev.
@@ -83,6 +85,9 @@ pub enum Source {
     // The item names and the price tables. They need no API key, and the prices send each one at
     // most once a minute.
     Prices,
+    // A list that a lookup reads on demand and keeps for a day. It needs no API key, and the lookup
+    // sends it at most once a minute.
+    Lists,
     // An outside service, whose reads fail while it throttles the bridge.
     Coleweight,
 }
@@ -102,6 +107,7 @@ impl Fetch {
             | Fetch::Guild(_) => Source::Hypixel,
             Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames | Fetch::Bazaar | Fetch::LowestBins => Source::Prices,
+            Fetch::BestiaryFamilies => Source::Lists,
             Fetch::Coleweight(_) | Fetch::ColeweightLeaderboard | Fetch::ColeweightCosts => {
                 Source::Coleweight
             }
@@ -148,6 +154,9 @@ pub(super) fn unavailable(fetch: &Fetch) -> String {
         Source::Mojang => "Mojang",
         Source::Hypixel | Source::News | Source::Prices => "Hypixel",
         Source::Soopy => return "Soopy didn't answer. Try again later.".into(),
+        Source::Lists => {
+            return "The list of bestiary families is not available. Try again later.".into();
+        }
         Source::Coleweight => {
             return "The coleweight service didn't answer. Try again later.".into();
         }
@@ -231,7 +240,7 @@ impl FetchQueue {
             }
         }
         match fetch.source() {
-            Source::News | Source::Soopy | Source::Prices | Source::Coleweight => {
+            Source::News | Source::Soopy | Source::Prices | Source::Lists | Source::Coleweight => {
                 return vec![fetch];
             }
             Source::Hypixel => self.hypixel.held.push_back(fetch),
@@ -454,6 +463,7 @@ impl Core {
             Fetch::ItemNames => self.item_names_fetched(body, now),
             Fetch::Bazaar => self.bazaar_fetched(body, now),
             Fetch::LowestBins => self.lowest_bins_fetched(body, now),
+            Fetch::BestiaryFamilies => self.bestiary_fetched(body, now),
             Fetch::Coleweight(uuid) => self.coleweight_fetched(uuid, body, now),
             Fetch::ColeweightLeaderboard => self.leaderboard_fetched(body, now),
             Fetch::ColeweightCosts => self.coleweight_costs_fetched(body),

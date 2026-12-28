@@ -2,6 +2,8 @@ use std::time::Instant;
 
 use serde_json::Value;
 
+use super::bestiary::{Area, Family};
+use super::commands::bestiary_kills::{area_answer, family_answer};
 use super::commands::level::{LEVEL, level_answer};
 use super::commands::player_commands::PlayerCommand;
 use super::commands::profile_lookups::{
@@ -9,8 +11,7 @@ use super::commands::profile_lookups::{
     floor_answer, kuudra_answer, purse_answer, trophy_fish_answer,
 };
 use super::commands::skyblock::{
-    Answer, CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer,
-    slayer_answer,
+    CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer, slayer_answer,
 };
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
@@ -65,6 +66,10 @@ pub enum Lookup {
     // One slayer, or the levels of all.
     Slayer(Option<&'static Slayer>),
     Bestiary,
+    // The kills and the deaths of one family, or of each family with that name.
+    BestiaryFamily(Vec<Family>),
+    // The kills and the deaths of each family in one area.
+    BestiaryArea(Area),
     // A dungeon floor, such as F7 or M7.
     Floor(String),
     Kuudra,
@@ -80,7 +85,7 @@ impl Lookup {
             Lookup::Skills(_) => &SKILLS,
             Lookup::Catacombs(_) => &CATACOMBS,
             Lookup::Slayer(_) => &SLAYER,
-            Lookup::Bestiary => &BESTIARY,
+            Lookup::Bestiary | Lookup::BestiaryFamily(_) | Lookup::BestiaryArea(_) => &BESTIARY,
             Lookup::Floor(_) => &FLOOR,
             Lookup::Kuudra => &KUUDRA,
             Lookup::TrophyFish => &TROPHY_FISH,
@@ -89,19 +94,26 @@ impl Lookup {
         }
     }
 
-    fn answer(&self, profile: &MemberProfile) -> Answer {
-        match self {
+    fn answer(
+        &self,
+        profile: &MemberProfile,
+        filtered_words: &[String],
+    ) -> Result<CommandAnswer, String> {
+        let line = match self {
             Lookup::Level => level_answer(profile),
             Lookup::Skills(skill) => skills_answer(profile, *skill),
             Lookup::Catacombs(class) => catacombs_answer(profile, *class),
             Lookup::Slayer(slayer) => slayer_answer(profile, *slayer),
             Lookup::Bestiary => bestiary_answer(profile),
+            Lookup::BestiaryFamily(families) => return Ok(family_answer(profile, families)),
+            Lookup::BestiaryArea(area) => return Ok(area_answer(profile, area, filtered_words)),
             Lookup::Floor(floor) => floor_answer(profile, floor),
             Lookup::Kuudra => kuudra_answer(profile),
             Lookup::TrophyFish => trophy_fish_answer(profile),
             Lookup::Essence => essence_answer(profile),
             Lookup::Purse => purse_answer(profile),
-        }
+        };
+        line.map(CommandAnswer::in_game)
     }
 }
 
@@ -208,8 +220,9 @@ impl Core {
         lookup: Lookup,
         profile: Result<MemberProfile, String>,
     ) -> Vec<Action> {
-        match profile.and_then(|profile| lookup.answer(&profile)) {
-            Ok(line) => self.answer(requester, CommandAnswer::in_game(line)),
+        let words = self.settings.filtered_words();
+        match profile.and_then(|profile| lookup.answer(&profile, words)) {
+            Ok(answer) => self.answer(requester, answer),
             Err(text) => self.lookup_failure(lookup.definition(), requester, text),
         }
     }
