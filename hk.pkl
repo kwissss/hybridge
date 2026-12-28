@@ -32,6 +32,9 @@ steps {
   ["glossary"] = new Step {
     check = "mise run glossary"
   }
+  ["docs-paragraphs"] = new Step {
+    check = "mise run docs-paragraphs"
+  }
   ["rank-text"] = new Step {
     check = "scripts/rank-text.py"
   }
