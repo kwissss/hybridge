@@ -103,3 +103,78 @@ fn a_database_of_version_15_loses_the_refused_links_and_the_setting_also_from_th
     assert_eq!(kept(&store).link_notices, [steve]);
     assert_eq!(backups(&folder), ["hybridge.db.v15.bak"]);
 }
+
+// Each unlink of an auto-link added a refusal, and a new link took the refusal of its member away,
+// as release 0.1.10 saved them. It replaced all rows each time, so SQLite moved them between pages
+// and left copies in the pages that it freed.
+fn refusals_saved_often(connection: &Connection) {
+    let refusal = |i: u64| {
+        let scattered = u128::from(i + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15_f39c_c060_5ced_c835);
+        (format!("{scattered:032x}"), format!("harbor.moth.{i:04}"))
+    };
+    let grown = (1..=100).map(|count| 0..count);
+    let shrunk = (1..=50).map(|gone| gone..100);
+    for rows in grown.chain(shrunk) {
+        connection
+            .execute_batch("BEGIN; DELETE FROM link_refusals")
+            .unwrap();
+        for (place, i) in (0_i64..).zip(rows) {
+            let (uuid, named) = refusal(i);
+            connection
+                .execute(
+                    "INSERT INTO link_refusals (uuid, discord, named, place)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    rusqlite::params![uuid, 100_000 + place, named, place],
+                )
+                .unwrap();
+        }
+        connection.execute_batch("COMMIT").unwrap();
+    }
+}
+
+fn names_left(folder: &Folder) -> usize {
+    let files = [folder.database(), folder.0.join("hybridge.db-wal")];
+    let count = |bytes: Vec<u8>| {
+        (bytes.windows(12))
+            .filter(|window| *window == b"harbor.moth.")
+            .count()
+    };
+    (files.iter().flat_map(std::fs::read)).map(count).sum()
+}
+
+#[test]
+fn no_copy_of_a_deleted_row_stays_in_the_files_of_a_database_with_many_saves() {
+    for journal in ["delete", "wal"] {
+        let folder = Folder::new(&format!("migrate-many-saves-{journal}"));
+        let connection = database_at(&folder, 13);
+        connection
+            .execute_batch(&format!("{TOKEN}; PRAGMA journal_mode = {journal};"))
+            .unwrap();
+        refusals_saved_often(&connection);
+        drop(connection);
+        assert_ne!(names_left(&folder), 0, "{journal}");
+        // The store is still open, so SQLite has not cleaned up a WAL file by itself.
+        let store = Store::open(&folder.database()).unwrap();
+        assert_eq!(names_left(&folder), 0, "{journal}");
+        assert_eq!(store.microsoft_token().unwrap().as_deref(), Some("kept"));
+    }
+}
+
+// The migrations went through, and the bridge stopped before it wrote the file again.
+#[test]
+fn a_start_after_a_stop_during_the_migration_still_cleans_the_file() {
+    let folder = Folder::new("migrate-stopped");
+    let connection = database_at(&folder, 13);
+    refusals_saved_often(&connection);
+    for (applied, migration) in MIGRATIONS.iter().enumerate().skip(13) {
+        connection.execute_batch(migration).unwrap();
+        let version = i64::try_from(applied + 1).unwrap();
+        connection
+            .pragma_update(None, "user_version", version)
+            .unwrap();
+    }
+    drop(connection);
+    assert_ne!(names_left(&folder), 0);
+    let _store = Store::open(&folder.database()).unwrap();
+    assert_eq!(names_left(&folder), 0);
+}

@@ -293,6 +293,8 @@ const MIGRATIONS: &[&str] = &["
     DROP TABLE link_refusals;
 ", "
     CREATE TABLE guild_ranks (place INTEGER PRIMARY KEY, guild TEXT NOT NULL, rank TEXT NOT NULL) STRICT;
+", "
+    CREATE TABLE file_rewrite_due (id INTEGER) STRICT;
 "];
 
 #[derive(Clone)]
