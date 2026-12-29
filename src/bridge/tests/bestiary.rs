@@ -295,6 +295,6 @@ fn the_time_of_old_data_joins_the_small_text_of_the_answer() {
         let (actions, _) = answered(&mut core, asks, at, &kills, families);
         post = told(shown_over_time(&mut core, actions, at)).1;
     }
-    let end = "\n-# Tier 10 of 15, 30 kills to tier 11. Data from <t:1700000003:R>.";
+    let end = "\n-# Tier 10 of 15, 30 kills to tier 11. Updated <t:1700000003:R>.";
     assert!(post.ends_with(end), "{post}");
 }

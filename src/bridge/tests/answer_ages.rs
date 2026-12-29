@@ -29,7 +29,7 @@ fn polarblunk_profiles(member: Value) -> String {
 
 #[test]
 fn a_profile_lookup_shows_data_from_5_minutes_on_in_the_bridge_channel_only() {
-    const AGE: &str = "\n-# Data from <t:1700000002:R>.";
+    const AGE: &str = "\n-# Updated <t:1700000002:R>.";
     let level = || polarblunk_profiles(json!({ "leveling": { "experience": 1234 } }));
     let no_profile = json!({ "success": true, "profiles": null }).to_string();
     for (command, status, profiles, line, post, age) in [
@@ -108,7 +108,7 @@ fn the_card_of_a_join_request_shows_the_time_of_the_read_under_what_hypixel_gave
             vec![
                 "📈 SkyBlock level 12.",
                 "Catacombs 0 · Slayers 0/0/0/0/0/0",
-                "-# Data from <t:1700000002:R>.",
+                "-# Updated <t:1700000002:R>.",
             ],
         ),
         (
@@ -116,7 +116,7 @@ fn the_card_of_a_join_request_shows_the_time_of_the_read_under_what_hypixel_gave
             no_profile,
             vec![
                 "📈 Couldn't check the SkyBlock level. PolarBlunk has no SkyBlock profile.",
-                "-# Data from <t:1700000002:R>.",
+                "-# Updated <t:1700000002:R>.",
             ],
         ),
         (
@@ -185,7 +185,7 @@ fn a_bridge_channel_shows_the_time_of_the_older_of_the_two_answers() {
         let (actions, _) = world.run(prefix_from(8, &format!("!nw {then}")), now);
         let shown = shown_over_time(&mut world.core, actions, now);
         let age = last_post(&shown).lines().nth(1).map(str::to_string);
-        let expected = read.map(|read| format!("-# Data from <t:{read}:R>."));
+        let expected = read.map(|read| format!("-# Updated <t:{read}:R>."));
         assert_eq!(age, expected, "{first} {then} {seconds}");
     }
 }
@@ -196,11 +196,11 @@ fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
     let cases: [(Change, &str); 4] = [
         (
             |world| world.member["inventory"] = json!({}),
-            "PolarBlunk turned off the Inventory API on Apple.\n-# Data from <t:1700000003:R>.",
+            "PolarBlunk turned off the Inventory API on Apple.\n-# Updated <t:1700000003:R>.",
         ),
         (
             |world| world.total = Err(NetworthFailure::Undecodable),
-            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known.\n-# Data from <t:1700000003:R>.",
+            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known.\n-# Updated <t:1700000003:R>.",
         ),
         (
             |world| world.total = Err(NetworthFailure::Other),
@@ -227,7 +227,7 @@ fn nextrank_shows_the_time_of_its_own_read_once_that_is_old() {
     const DAYS: &str = "Alex's next rank is Elite.\n231 of 300 days in the guild";
     let of_level = rule("Elite", None, None, Some(200));
     let of_days = rule("Elite", None, Some(300), None);
-    let age = "\n-# Data from <t:1700000004:R>.";
+    let age = "\n-# Updated <t:1700000004:R>.";
     for (label, elite, status, expected, age) in [
         ("a level rule", &of_level, 200, LEVEL.to_string(), age),
         (

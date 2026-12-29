@@ -13,7 +13,7 @@ const LINKED: &str = "🔗 Linked to <@8>.";
 const LEVEL: &str = "📈 SkyBlock level 200.";
 const GOOD_LINE: &str = "⛏️ 727.59 coleweight (Banana), place 17,745.";
 // Five seconds after connected_core.
-const READ_LATE: &str = "-# Data from <t:1700000007:R>.";
+const READ_LATE: &str = "-# Updated <t:1700000007:R>.";
 const HIDDEN_LINE: &str = "⛏️ No coleweight, because the SkyBlock API is hidden.";
 const FAILED_LINE: &str =
     "⛏️ Couldn't check the coleweight. The coleweight service didn't answer. Try again later.";
@@ -335,7 +335,7 @@ fn a_slow_answer_leaves_the_request_to_the_officers_and_accepts_nobody_later() {
             level,
             "the SkyBlock level didn't come in time",
             vec![LEVEL_WAITS],
-            vec![LEVEL, NO_STATS, "-# Data from <t:1700000006:R>."],
+            vec![LEVEL, NO_STATS, "-# Updated <t:1700000006:R>."],
         ),
     ] {
         let (mut core, now) = connected_core_with(linked_steve(settings));
