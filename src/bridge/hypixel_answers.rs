@@ -36,8 +36,8 @@ impl Core {
         let mut rest = Vec::new();
         for outcome in outcomes {
             match (outcome, asked) {
-                (Outcome::Fetch(fetch, key), Asked::InBackground) => {
-                    actions.extend(self.fetch_hypixel_in_background(fetch, key, now));
+                (Outcome::Fetch(fetch), Asked::InBackground) => {
+                    actions.extend(self.fetch_hypixel_in_background(fetch, now));
                 }
                 (outcome, _) => rest.push(outcome),
             }
@@ -62,8 +62,8 @@ impl Core {
         let mut actions = Vec::new();
         for outcome in outcomes {
             match outcome {
-                Outcome::Fetch(fetch, key) => {
-                    actions.extend(self.fetch_hypixel(fetch, key, now));
+                Outcome::Fetch(fetch) => {
+                    actions.extend(self.fetch_hypixel(fetch, now));
                 }
                 Outcome::Alert(text) => {
                     actions.push(Action::alert(AlertKind::ApiKeyRefused, alert(text, RED)));

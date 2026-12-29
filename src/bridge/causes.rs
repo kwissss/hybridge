@@ -24,7 +24,13 @@ pub enum Cause {
     KeyCheckAtStart,
     // Staff opened the panel.
     KeyCheck(NonZeroU64),
+    // A request that went around ask_hypixel. Its line shows the mistake.
+    Missing(NoCause),
 }
+
+// Only this module makes one, so no feature can give it as a cause.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NoCause(());
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Person {
@@ -60,6 +66,7 @@ impl Cause {
             Cause::AutomaticRanks(_) => "automatic ranks",
             Cause::RoleSync => "role sync",
             Cause::KeyCheckAtStart | Cause::KeyCheck(_) => "key check",
+            Cause::Missing(_) => "missing",
         }
     }
 
@@ -76,7 +83,7 @@ impl Cause {
             | Cause::Purge(member)
             | Cause::AutomaticRanks(member)
             | Cause::KeyCheck(member) => Some(Person::Discord(*member)),
-            Cause::RoleSync | Cause::KeyCheckAtStart => None,
+            Cause::RoleSync | Cause::KeyCheckAtStart | Cause::Missing(_) => None,
         }
     }
 }
@@ -109,7 +116,7 @@ impl Core {
             Action::FetchWithGuildKey(fetch) => (fetch, HypixelKey::Guild),
             _ => return None,
         };
-        let cause = self.lookups.cause_of(fetch)?.clone();
+        let cause = (self.lookups.cause_of(fetch).cloned()).unwrap_or(Cause::Missing(NoCause(())));
         Some(KeyRequest {
             kind: fetch.name(),
             key,

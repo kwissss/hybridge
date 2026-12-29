@@ -166,13 +166,26 @@ impl Question {
 
 pub(super) enum Outcome {
     // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
-    Fetch(Fetch, HypixelKey),
+    Fetch(KeyedFetch),
     Answer(Box<Answer>),
     Alert(String),
-    // Hypixel refused the fetch with the Guild key for this cause, but not the key itself.
+    // Hypixel refused the fetch with the Guild key for this reason, but not the key itself.
     Refused(Fetch, String),
     // The Guild key does not read the player of this question.
     Outside(Question, Cause),
+}
+
+// A fetch that carries a key. Only this module makes one, after it kept the cause of the fetch, so a
+// feature cannot send such a fetch without a cause.
+pub(super) struct KeyedFetch {
+    fetch: Fetch,
+    key: HypixelKey,
+}
+
+impl KeyedFetch {
+    pub fn into_parts(self) -> (Fetch, HypixelKey) {
+        (self.fetch, self.key)
+    }
 }
 
 // A feature's entries that wait for a Hypixel answer about a UUID.
@@ -217,10 +230,10 @@ pub struct Lookups {
     pub keys: ByKey<KeyState>,
     cache: HashMap<Fetch, Cached>,
     // The fetches that wait for their answer.
-    waiting: HashMap<Fetch, Waiting>,
+    waiting: HashMap<Fetch, OpenFetch>,
 }
 
-struct Waiting {
+struct OpenFetch {
     // The questions that the fetch answers. A key check answers none.
     questions: Vec<Question>,
     // It stays through each try of the fetch.
@@ -293,12 +306,12 @@ impl Lookups {
         if !questions.contains(&question) {
             questions.push(question);
         }
-        vec![Outcome::Fetch(fetch, key)]
+        vec![Outcome::Fetch(KeyedFetch { fetch, key })]
     }
 
     // The first person who asks stays the cause, also of a fetch that began without a person.
-    fn wait_for(&mut self, fetch: Fetch, cause: Cause) -> &mut Waiting {
-        let waiting = self.waiting.entry(fetch).or_insert_with(|| Waiting {
+    fn wait_for(&mut self, fetch: Fetch, cause: Cause) -> &mut OpenFetch {
+        let waiting = self.waiting.entry(fetch).or_insert_with(|| OpenFetch {
             questions: Vec::new(),
             cause: cause.clone(),
         });
@@ -320,7 +333,8 @@ impl Lookups {
         if waits {
             return vec![];
         }
-        vec![Outcome::Fetch(key.check(), key)]
+        let fetch = key.check();
+        vec![Outcome::Fetch(KeyedFetch { fetch, key })]
     }
 
     // The key is the one that the request carried.
@@ -358,19 +372,19 @@ impl Lookups {
                     .collect()
             }
             403 => {
-                let cause = cause(&response.body);
-                if key == HypixelKey::Guild && cause != INVALID_KEY {
+                let reason = refusal_reason(&response.body);
+                if key == HypixelKey::Guild && reason != INVALID_KEY {
                     self.keys.guild = KeyState::Working;
-                    if cause == OUTSIDE_GUILD
+                    if reason == OUTSIDE_GUILD
                         && !matches!(fetch, Fetch::Guild(_) | Fetch::GuildKeyCheck)
                     {
-                        let outside = |Waiting { questions, cause }| {
+                        let outside = |OpenFetch { questions, cause }| {
                             (questions.into_iter())
                                 .map(move |asked| Outcome::Outside(asked, cause.clone()))
                         };
                         return waiting.into_iter().flat_map(outside).collect();
                     }
-                    let mut outcomes = vec![Outcome::Refused(fetch, cause)];
+                    let mut outcomes = vec![Outcome::Refused(fetch, reason)];
                     outcomes.extend(failed);
                     return outcomes;
                 }
@@ -379,7 +393,7 @@ impl Lookups {
                 let mut outcomes = Vec::new();
                 if *state != KeyState::Rejected {
                     outcomes.push(Outcome::Alert(format!(
-                        "The Hypixel API refuses the {}, so lookups fail. Hypixel says: {cause}",
+                        "The Hypixel API refuses the {}, so lookups fail. Hypixel says: {reason}",
                         key.label()
                     )));
                 }
@@ -445,7 +459,7 @@ fn decompressed(body: &[u8]) -> String {
     text
 }
 
-fn cause(body: &str) -> String {
+fn refusal_reason(body: &str) -> String {
     serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|json| json["cause"].as_str().map(String::from))
