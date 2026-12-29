@@ -8,10 +8,10 @@ use super::commands::networth::{Coins, NETWORTH, networth_answer};
 use super::commands::skyblock::api_off;
 use super::directory::Player;
 use super::fetches::unavailable;
-use super::lookup_answers::{failure, needed};
+use super::lookup_answers::{asked_profile, failure, needed};
 use super::lookups::{Asking, Question, Read};
 use super::market_prices::NAMES_COUNT;
-use super::player_api::Profile;
+use super::player_api::{ActiveProfiles, Profile};
 use super::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(300);
@@ -54,10 +54,12 @@ type AskedBy = (Requester, String);
 // A command that waits for the profile.
 struct ProfileAsk {
     asked_by: AskedBy,
+    // Its name, or None for the selected one.
+    profile: Option<&'static str>,
     cause: Cause,
 }
 
-// One player, whose total goes to everyone who asks before it is there.
+// One profile of a player, whose total goes to everyone who asks before it is there.
 struct Pending {
     player: PlayerUuid,
     asked_by: Vec<AskedBy>,
@@ -83,16 +85,24 @@ pub(super) struct Networths {
     failed_museums: HashMap<ProfileId, Instant>,
 }
 
+impl Networths {
+    fn of_profile(&mut self, player: PlayerUuid, profile: &str) -> Option<&mut Pending> {
+        (self.pending.iter_mut()).find(|one| one.player == player && one.profile == profile)
+    }
+}
+
 impl Core {
     pub(super) fn networth_of(
         &mut self,
         requester: Requester,
         Player { uuid, name }: Player,
+        profile: Option<&'static str>,
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
         let ask = ProfileAsk {
             asked_by: (requester, name.plain().to_string()),
+            profile,
             cause: cause.clone(),
         };
         self.networths.asking.push(uuid, ask);
@@ -102,36 +112,47 @@ impl Core {
     pub(super) fn networth_profile(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Option<Profile>>, String>,
+        read: &Result<Read<Option<ActiveProfiles>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let asks = self.networths.asking.collect(uuid);
-        let Some(cause) = asks.first().map(|ask| ask.cause.clone()) else {
-            return vec![];
-        };
-        let mut asked_by: Vec<AskedBy> = asks.into_iter().map(|ask| ask.asked_by).collect();
-        let player = &asked_by[0].1;
-        let found = needed(read, player).and_then(|found| {
-            if found.member["inventory"]["inv_contents"].is_null() {
-                return Err(api_off("Inventory", player, &found.name));
-            }
-            Ok(found)
-        });
-        let read_at = read.as_ref().map_or(now, |read| read.at);
-        let found = match found {
-            Ok(found) => found,
-            Err(text) => {
-                let at = self.old_read(read_at, now);
-                return self.networth_failure(asked_by, &text, at);
-            }
-        };
-        if let Some(pending) = (self.networths.pending.iter_mut()).find(|one| one.player == uuid) {
-            pending.asked_by.append(&mut asked_by);
+        let mut actions = Vec::new();
+        for ask in self.networths.asking.collect(uuid) {
+            let player = &ask.asked_by.1;
+            let found = needed(read, player)
+                .and_then(|active| asked_profile(active, player, ask.profile))
+                .and_then(|found| {
+                    if found.member["inventory"]["inv_contents"].is_null() {
+                        return Err(api_off("Inventory", player, &found.name));
+                    }
+                    Ok(found)
+                });
+            let read_at = read.as_ref().map_or(now, |read| read.at);
+            actions.extend(match found {
+                Ok(found) => self.start_networth(uuid, ask, found, read_at, now),
+                Err(text) => {
+                    let at = self.old_read(read_at, now);
+                    self.networth_failure(vec![ask.asked_by], &text, at)
+                }
+            });
+        }
+        actions
+    }
+
+    fn start_networth(
+        &mut self,
+        uuid: PlayerUuid,
+        ask: ProfileAsk,
+        found: &Profile,
+        read_at: Instant,
+        now: Instant,
+    ) -> Vec<Action> {
+        if let Some(pending) = self.networths.of_profile(uuid, &found.name) {
+            pending.asked_by.push(ask.asked_by);
             return vec![];
         }
         self.networths.pending.push(Pending {
             player: uuid,
-            asked_by,
+            asked_by: vec![ask.asked_by],
             profile: found.name.clone(),
             profile_id: found.id,
             coins: Coins::of(found),
@@ -142,16 +163,16 @@ impl Core {
         });
         // Without prices, the museum is not asked for.
         let mut actions = self.networth_step(now);
-        let waits = |one: &&mut Pending| one.player == uuid;
-        let Some(pending) = self.networths.pending.iter_mut().find(waits) else {
-            return actions;
-        };
-        let readable = pending.profile_id.filter(|id| {
-            let failed_at = self.networths.failed_museums.get(id);
+        let failed_museums = &self.networths.failed_museums;
+        let readable = found.id.filter(|id| {
+            let failed_at = failed_museums.get(id);
             failed_at.is_none_or(|at| now.duration_since(*at) >= MUSEUM_PAUSE)
         });
+        let Some(pending) = self.networths.of_profile(uuid, &found.name) else {
+            return actions;
+        };
         actions.extend(match readable {
-            Some(id) => self.ask_hypixel(Question::Museum(uuid, id), cause, now),
+            Some(id) => self.ask_hypixel(Question::Museum(uuid, id), ask.cause, now),
             None => {
                 pending.museum = Some(Museum::NotAvailable);
                 self.networth_step(now)
@@ -163,20 +184,21 @@ impl Core {
     pub(super) fn museum_read(
         &mut self,
         uuid: PlayerUuid,
+        profile: ProfileId,
         museum: Result<Read<Option<Value>>, String>,
         now: Instant,
     ) -> Vec<Action> {
         let networths = &mut self.networths;
-        let Some(pending) = (networths.pending.iter_mut()).find(|one| one.player == uuid) else {
+        let Some(pending) = (networths.pending.iter_mut())
+            .find(|one| one.player == uuid && one.profile_id == Some(profile))
+        else {
             return vec![];
         };
-        if museum.is_err()
-            && let Some(id) = pending.profile_id
-        {
+        if museum.is_err() {
             networths
                 .failed_museums
                 .retain(|_, at| now.duration_since(*at) < MUSEUM_PAUSE);
-            networths.failed_museums.insert(id, now);
+            networths.failed_museums.insert(profile, now);
         }
         if let Ok(read) = &museum {
             pending.read_at = pending.read_at.min(read.at);
@@ -248,6 +270,7 @@ impl Core {
                 one.calculating = true;
                 Some(Action::CalculateNetworth {
                     player: one.player,
+                    profile: one.profile.clone(),
                     question: Box::new(NetworthQuestion {
                         member: one.member.take(),
                         museum,
@@ -261,15 +284,17 @@ impl Core {
     pub(super) fn networth_calculated(
         &mut self,
         player: PlayerUuid,
+        profile: &str,
         total: Result<f64, NetworthFailure>,
         now: Instant,
     ) -> Vec<Action> {
         let calculated = (self.networths.pending)
-            .extract_if(.., |one| one.calculating && one.player == player)
+            .extract_if(.., |one| {
+                one.calculating && one.player == player && one.profile == profile
+            })
             .next();
         let Some(Pending {
             asked_by,
-            profile,
             coins,
             museum,
             read_at,
@@ -283,7 +308,7 @@ impl Core {
             .flat_map(|(requester, name)| {
                 let answer = match total {
                     Ok(total) => {
-                        let line = networth_answer(&name, &profile, &coins, museum.as_ref(), total);
+                        let line = networth_answer(&name, profile, &coins, museum.as_ref(), total);
                         CommandAnswer::in_game(line).read_at(at)
                     }
                     Err(NetworthFailure::Undecodable) => {

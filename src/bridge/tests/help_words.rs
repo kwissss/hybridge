@@ -33,16 +33,18 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
     line.strip_prefix("gc ").expect(line).into()
 }
 
-const SKYBLOCK: &str = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, !powder, and !hotm. For more, use !help skyblock 2.";
-const SKYBLOCK_2: &str = "SkyBlock commands are !nucleus, !corpses, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
+const SKYBLOCK: &str = "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !networth, and !collection. For more, use !help skyblock 2.";
+const SKYBLOCK_2: &str = "SkyBlock commands are !powder, !hotm, !nucleus, !corpses, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
 const GUILD: &str = "Guild commands are !online, !seen, !guildof, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, and !dicetop.";
-const CATACOMBS: &str = "!catacombs [player] [class]. Show a player's Catacombs level, or one class level. Short names are !cata and !dungeons.";
-const LEVEL: &str = "!level [player]. Show a player's SkyBlock level. The short name is !lvl.";
-const FLOOR: &str = "!f1 to !f7, !m1 to !m7 [player]. Show a player's runs of a dungeon floor.";
+const CATACOMBS: &str = "!catacombs [player] [class] [profile]. Show a player's Catacombs level, or one class level. Short names are !cata and !dungeons.";
+const LEVEL: &str =
+    "!level [player] [profile]. Show a player's SkyBlock level. The short name is !lvl.";
+const FLOOR: &str =
+    "!f1 to !f7, !m1 to !m7 [player] [profile]. Show a player's runs of a dungeon floor.";
 const DICE: &str = "!dice [kind]. Roll SkyBlock's Archfiend Dice. The short name is !roll.";
 const DICE_STATS: &str = "!dicestats [player]. Show the dice stats of a player.";
-const NETWORTH: &str = "!networth [player]. Show what a player's items, pets, and coins are worth. The short name is !nw.";
+const NETWORTH: &str = "!networth [player] [profile]. Show what a player's items, pets, and coins are worth. The short name is !nw.";
 const BAZAAR: &str =
     "!bz <item>. Show what an item costs on the bazaar. The short name is !bazaar.";
 const CONFIG: &str = "/config on Discord, for officers and admins. Open the settings panel.";
@@ -187,11 +189,11 @@ fn help_in_the_game_says_what_is_off() {
         ("!help nw", NETWORTH_OFF),
         (
             "!help skyblock",
-            "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !collection, !powder, !hotm, and !nucleus. For more, use !help skyblock 2.",
+            "SkyBlock commands are !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !collection, !powder, and !hotm. For more, use !help skyblock 2.",
         ),
         (
             "!help skyblock 2",
-            "SkyBlock commands are !corpses, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, and !bz.",
+            "SkyBlock commands are !nucleus, !corpses, !forge, !fetchur, !mayor, !nextmayor, !events, !weather, and !bz.",
         ),
     ] {
         assert_eq!(answer_in_game(off.clone(), typed), expected, "{typed}");
@@ -260,7 +262,7 @@ fn the_longest_list_of_help_fits_in_the_game() {
     let all_on = settings()
         .with_coleweight(true)
         .with_coleweight_leaderboards(true);
-    let last = "SkyBlock commands are !nucleus, !corpses, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
+    let last = "SkyBlock commands are !powder, !hotm, !nucleus, !corpses, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !weather, !bz, and !ah.";
     for (typed, expected) in [("!help skyblock", SKYBLOCK), ("!help skyblock 2", last)] {
         // The game gets "gc " in front of the line.
         assert!(expected.len() <= 252);

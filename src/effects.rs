@@ -202,9 +202,11 @@ impl Effects {
             // A slow API must not hold up the relay, so each fetch runs on its own.
             Action::Fetch(fetch) => self.fetch(fetch, HypixelKey::Application),
             Action::FetchWithGuildKey(fetch) => self.fetch(fetch, HypixelKey::Guild),
-            Action::CalculateNetworth { player, question } => {
-                self.calculate_networth(player, *question)
-            }
+            Action::CalculateNetworth {
+                player,
+                profile,
+                question,
+            } => self.calculate_networth(player, profile, *question),
             Action::AddReaction {
                 channel,
                 message,

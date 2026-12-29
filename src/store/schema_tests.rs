@@ -217,6 +217,7 @@ fn the_stored_words_stay_as_released() {
         commands,
         [
             "level",
+            "profiles",
             "skills",
             "catacombs",
             "slayer",

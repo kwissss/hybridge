@@ -5,7 +5,7 @@ use super::coleweight::{Coleweight, Reading, meets_place, no_answer, top};
 use super::join_cards::{JoinCheck, Progress};
 use super::joining::Decision;
 use super::lookups::{Question, Read};
-use super::player_api::Profile;
+use super::player_api::ActiveProfiles;
 use super::{Action, Cause, Core, PlayerUuid};
 
 // Officers see a request this long after it at the latest, and an answer that is still missing
@@ -287,12 +287,12 @@ impl Core {
     pub(super) fn join_level_found(
         &mut self,
         uuid: PlayerUuid,
-        read: &Result<Read<Option<Profile>>, String>,
+        read: &Result<Read<Option<ActiveProfiles>>, String>,
         now: Instant,
     ) -> Vec<Action> {
         let found = match read {
             Ok(read) => Ok(Read {
-                found: read.found.as_ref().map(Progress::of),
+                found: (read.found.as_ref()).map(|found| Progress::of(found.best())),
                 at: read.at,
             }),
             Err(text) => Err(text.clone()),

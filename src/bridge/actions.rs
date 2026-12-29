@@ -259,6 +259,8 @@ pub enum Action {
     FetchWithGuildKey(Fetch),
     CalculateNetworth {
         player: PlayerUuid,
+        // The name of the profile, because a player can have two calculations at once.
+        profile: String,
         question: Box<NetworthQuestion>,
     },
 }

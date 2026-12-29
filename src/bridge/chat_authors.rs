@@ -24,7 +24,8 @@ pub(super) struct Line {
 }
 
 pub(super) enum Typed {
-    Command(&'static Definition, Vec<String>),
+    // With the profile name of a lookup.
+    Command(&'static Definition, Vec<String>, Option<&'static str>),
     // For soopy.dev, the name and the arguments.
     Soopy(String),
 }
@@ -122,7 +123,7 @@ impl Core {
         }
         let requester = if self.settings.game_commands() {
             Requester::game(line.chat)
-        } else if matches!(&command, Typed::Command(definition, _) if definition.always_in_game) {
+        } else if matches!(&command, Typed::Command(definition, ..) if definition.always_in_game) {
             Requester::unanswered()
         } else {
             return actions;
@@ -131,17 +132,18 @@ impl Core {
             (Ok(author), Typed::Soopy(command)) => {
                 actions.extend(self.ask_soopy(command, &Caller::Game(author), requester, now));
             }
-            (Ok(author), Typed::Command(definition, arguments)) => {
+            (Ok(author), Typed::Command(definition, arguments, profile)) => {
                 let caller = Caller::Game(author);
                 let invocation = Invocation {
                     requester,
+                    profile,
                     ..Invocation::in_game(definition, arguments, caller, line.chat)
                 };
                 actions.extend(self.run_command(invocation, now));
             }
             (Err(unknown), command) => {
                 let text = unknown.text();
-                if let Typed::Command(definition, arguments) = &command
+                if let Typed::Command(definition, arguments, _) = &command
                     && definition.name == LINK.name
                     && let Some(code) = arguments.first()
                 {

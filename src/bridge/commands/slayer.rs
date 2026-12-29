@@ -1,26 +1,24 @@
 use std::time::Instant;
 
+use super::profile_lookups::lookup;
 use super::skyblock::{Answer, Levels, choice, experience, level_of, names, pick};
-use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
+use super::{Definition, Invocation, OPTIONAL_PLAYER};
 use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const SLAYER: Definition = Definition {
-    aliases: &["slayers"],
-    category: Some(Category::SkyBlock),
     arguments: &[
         OPTIONAL_PLAYER,
         choice("slayer", "One slayer, such as zombie", &SLAYER_NAMES),
     ],
-    ..Definition::new(
+    ..lookup(
         "slayer",
+        &["slayers"],
         "Slayers",
         "Show a player's slayer levels, or one slayer",
-        Level::Everyone,
-        CORRECTION_COOLDOWN,
-        Run::Chat(slayer),
+        slayer,
     )
 };
 

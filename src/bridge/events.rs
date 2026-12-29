@@ -135,9 +135,10 @@ pub enum Event {
         uuid: PlayerUuid,
         upload: HeadUpload,
     },
-    // The total of the player's networth in coins, which answers Action::CalculateNetworth.
+    // The total of the networth on one profile in coins, which answers Action::CalculateNetworth.
     NetworthCalculated {
         player: PlayerUuid,
+        profile: String,
         total: Result<f64, NetworthFailure>,
     },
     // The new emoji of a mark, or None when the upload failed.

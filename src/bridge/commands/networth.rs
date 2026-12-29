@@ -25,7 +25,8 @@ pub const NETWORTH: Definition = Definition {
 };
 
 fn networth(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    core.start_player_command(&NETWORTH, invocation, PlayerCommand::Networth, true, now)
+    let command = PlayerCommand::Networth(invocation.profile);
+    core.start_player_command(&NETWORTH, invocation, command, true, now)
 }
 
 pub(in crate::bridge) struct Coins {

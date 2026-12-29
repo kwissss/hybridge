@@ -38,7 +38,7 @@ impl Core {
                 }
                 // Like its slash command, an officer command never shows in the game.
                 let officer_command = self.prefix_command(typed, officer_prefix);
-                if let Some((definition, arguments)) = officer_command {
+                if let Some((definition, arguments, _)) = officer_command {
                     return self.officer_prefix_command(definition, arguments, &message, now);
                 }
                 // A mute in guild chat holds for the player's Discord account too.
@@ -78,17 +78,18 @@ impl Core {
                 let command = self.prefix_command(typed, works_in_game);
                 // Only a line from the game proves who owns the account, so a link or
                 // unlink attempt on Discord gets a hint, whose buttons do it instead.
-                if let Some((definition, _)) = &command
+                if let Some((definition, ..)) = &command
                     && definition.link_hint
                 {
                     actions.push(origin.reply(self.link_hint(message.user)));
-                } else if let Some((definition, arguments)) = command {
+                } else if let Some((definition, arguments, profile)) = command {
                     let caller = Caller::Discord(message.user);
                     let invocation = Invocation {
                         requester: Requester::prefix(chat, origin),
                         username: message.author.username.clone(),
                         display_name: message.author.display_name.clone(),
                         names: message.names,
+                        profile,
                         ..Invocation::in_game(definition, arguments, caller, chat)
                     };
                     actions.extend(self.run_command(invocation, now));

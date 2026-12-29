@@ -6,6 +6,7 @@ use super::board_lines::{DAY, gains};
 use super::coleweight::{changed, coleweight};
 use super::coleweight_top::guild_of_13_named;
 use super::collections::collections;
+use super::profiles::most_profiles;
 use super::skyblock_lookups::apple_with;
 use super::worst_names::{Asked, Row, members_of, types};
 use super::*;
@@ -129,6 +130,7 @@ fn networth(player: &str) -> Asked {
         fetched_with_limit(museum, 500, "", None),
         Event::NetworthCalculated {
             player: POLARBLUNK,
+            profile: PROFILE.into(),
             total: Ok(999_900_000_000.0),
         },
     ];
@@ -158,6 +160,21 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         &[
             "SkyBlock level for {player} (Pomegranate): 999 | Total XP: 99,999 | XP for level 1,000: 1",
         ],
+    ),
+    (
+        "profiles",
+        |player| {
+            let answer = fetched(Fetch::Profiles(POLARBLUNK), &most_profiles());
+            asks(player, "!profiles", vec![answer])
+        },
+        &[
+            "{player} has Pomegranate 999 (selected, Ironman), Strawberry 998 (Stranded), Watermelon 997 (Stranded), Blueberry 996 (Stranded), Pineapple 995 (Stranded), Raspberry 994 (Bingo)",
+        ],
+    ),
+    (
+        "level",
+        |player| lookup(player, "!level {player} zucchini"),
+        &["{player} has no profile Zucchini, only Pomegranate"],
     ),
     (
         "skills",

@@ -118,10 +118,15 @@ impl World {
                     requests.push(fetch.clone());
                     Some(self.response(fetch))
                 }
-                Action::CalculateNetworth { player, question } => {
+                Action::CalculateNetworth {
+                    player,
+                    profile,
+                    question,
+                } => {
                     self.calculated.push((**question).clone());
                     Some(Event::NetworthCalculated {
                         player: *player,
+                        profile: profile.clone(),
                         total: self.total,
                     })
                 }
@@ -453,6 +458,7 @@ fn a_member_who_asks_during_the_calculation_gets_its_total() {
     assert_eq!(calculations(&actions), 1);
     let calculated = || Event::NetworthCalculated {
         player: POLARBLUNK,
+        profile: "Apple".into(),
         total: Ok(TOTAL),
     };
     actions.extend(world.core.handle(calculated(), now));
