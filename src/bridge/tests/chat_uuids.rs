@@ -170,12 +170,12 @@ fn a_command_about_the_new_name_asks_mojang_during_the_pause() {
     assert_eq!(fetches(&actions), [&asks_for_steve()]);
 }
 
-// Hypixel shows the old name until the player logs in again.
+// Soopy looks the player up by name, and nobody has the kept name any more.
 #[test]
-fn soopy_gets_the_kept_name_after_a_rename() {
-    let kept = seen_members(&[(STEVE, "Steve", 1_690_000_000)]);
+fn soopy_gets_the_new_name_of_the_line_before_mojang_gives_it() {
+    let kept = seen_members(&[(STEVE, "OldSteve", 1_690_000_000)]);
     let (mut core, now) = settled_core_with((soopy_on(), kept));
-    let nw = line_from(STEVE, "Guild > [VIP] OldSteve [Member]: -nw");
+    let nw = line_from(STEVE, "Guild > [VIP] Steve [Member]: -nw");
     let actions = core.handle(nw, now);
     assert_eq!(asked(&actions), ["Steve: nw"]);
 }

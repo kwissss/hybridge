@@ -4,6 +4,7 @@ use super::commands::link::LINK;
 use super::commands::{Definition, Invocation};
 use super::directory::{Player, Unknown, Waiting};
 use super::held_posts::HeadWait;
+use super::shown_name::ShownName;
 use super::{
     Action, Caller, Card, CardHead, Chat, CommandAnswer, Core, HeadSize, PlayerUuid, Requester,
 };
@@ -83,9 +84,10 @@ impl Core {
         };
         // The commands of the author's earlier lines, which can wait for the name, run first.
         let mut actions = self.named_in_chat(uuid, name, now);
+        // The kept name can be the old one of a renamed player, and Soopy looks players up by name.
         let author = Player {
             uuid,
-            name: self.shown_name(&uuid),
+            name: ShownName::new(name),
         };
         actions.extend(self.author_found(line, Ok(author), now));
         actions

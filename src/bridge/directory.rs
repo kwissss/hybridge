@@ -1,3 +1,4 @@
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -292,8 +293,8 @@ impl Core {
         if (self.name_of(uuid)).is_some_and(|kept| !kept.eq_ignore_ascii_case(name)) {
             let checked = &mut self.directory.checked_in_chat;
             checked.retain(|_, at| now.duration_since(*at) < NAME_CHECK_PAUSE);
-            if let std::collections::hash_map::Entry::Vacant(e) = checked.entry(uuid) {
-                e.insert(now);
+            if let Entry::Vacant(entry) = checked.entry(uuid) {
+                entry.insert(now);
                 self.fetch_in_background(Fetch::NameOfUuid(uuid));
             }
             return vec![];
