@@ -11,7 +11,7 @@ use crate::bridge::lookup_answers::{AskedPlayer, NO_API_KEY, OLD_READ};
 use crate::bridge::lookups::{Asking, Question};
 use crate::bridge::online_status::{LastLogout, Place, Session};
 use crate::bridge::shown_name::ShownName;
-use crate::bridge::{Action, CommandAnswer, Core, PlayerUuid, Requester, unix};
+use crate::bridge::{Action, Cause, CommandAnswer, Core, PlayerUuid, Requester, unix};
 
 pub const SEEN: Definition = Definition {
     category: Some(Category::Guild),
@@ -45,6 +45,8 @@ struct Reading {
     since: SystemTime,
     // The last logout that the bridge saw since then, without a login after it.
     logout: Option<SystemTime>,
+    // Of the first member who asked.
+    cause: Cause,
 }
 
 #[derive(Clone)]
@@ -82,7 +84,8 @@ fn seen(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
         return core.lookup_failure(&SEEN, requester, NO_API_KEY.into());
     }
     let asked = AskedPlayer::Named(player);
-    core.run_player_command(&SEEN, requester, asked, PlayerCommand::Seen, now)
+    let cause = Cause::command(&SEEN, &invocation.caller);
+    core.run_player_command(&SEEN, requester, asked, PlayerCommand::Seen, cause, now)
 }
 
 impl Core {
@@ -90,6 +93,7 @@ impl Core {
         &mut self,
         requester: Requester,
         Player { uuid, name }: Player,
+        cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
         if let Some((at, status)) = self.seen_commands.answers.get(&uuid)
@@ -106,9 +110,10 @@ impl Core {
         let reading = Reading {
             since: self.wall_time(now),
             logout: None,
+            cause: cause.clone(),
         };
         self.seen_commands.reading.insert(uuid, reading);
-        self.ask_hypixel(Question::Session(uuid), now)
+        self.ask_hypixel(Question::Session(uuid), cause, now)
     }
 
     pub(in crate::bridge) fn session_read(
@@ -125,7 +130,13 @@ impl Core {
             Ok(Session::Offline) if self.sees_online(uuid) => {
                 self.online_status_found(uuid, Ok(OnlineStatus::OnlineInGuild), now)
             }
-            Ok(Session::Offline) => self.ask_hypixel(Question::LastLogout(uuid), now),
+            Ok(Session::Offline) => {
+                let Some(reading) = self.seen_commands.reading.get(&uuid) else {
+                    return vec![];
+                };
+                let cause = reading.cause.clone();
+                self.ask_hypixel(Question::LastLogout(uuid), cause, now)
+            }
             Err(text) => self.online_status_found(uuid, Err(text), now),
         }
     }

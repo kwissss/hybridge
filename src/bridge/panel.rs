@@ -5,7 +5,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::auto_ranks_page::NO_KEY;
 use super::commands::{Level, failure_card};
 use super::page_view::{PageView, View};
-use super::panel_pages::{AREAS, Answer, Area, Control, PagePress};
+use super::panel_pages::{AREAS, Answer, Area, Control, PageOpened, PagePress};
 use super::panel_view::{Panel, REOPEN};
 use super::setting::{Key, SettingValue};
 use super::{
@@ -165,7 +165,7 @@ impl Core {
             .arguments
             .first()
             .map_or(Area::Overview, |area| Area::from_name(area));
-        let opener = (level, command.roles);
+        let opener = (command.user, level, command.roles);
         self.open_panel(command.interaction, server, opener, area, true, now)
     }
 
@@ -195,7 +195,7 @@ impl Core {
         &mut self,
         interaction: Interaction,
         server: NonZeroU64,
-        (level, roles): (Level, Vec<NonZeroU64>),
+        (user, level, roles): (NonZeroU64, Level, Vec<NonZeroU64>),
         area: Area,
         new_message: bool,
         now: Instant,
@@ -229,8 +229,8 @@ impl Core {
             },
         );
         let pinned = self.pin_server(server, now);
-        let opened = self.area_opened(id, area, now);
-        let checks = self.check_unknown_keys(now);
+        let opened = self.area_opened(area, user, now);
+        let checks = self.check_unknown_keys(user, now);
         let panel = self.panel_view(id, area, level);
         if let Some(open) = self.panels.open.get_mut(&id) {
             open.shown = panel.clone();
@@ -262,7 +262,7 @@ impl Core {
         }
         let level = self.panel_level(press.manager, press.user, &press.roles);
         if press.control == REOPEN {
-            let opener = (level, press.roles.clone());
+            let opener = (press.user, level, press.roles.clone());
             return self.open_panel(
                 press.interaction,
                 server,
@@ -311,12 +311,12 @@ impl Core {
         match &control {
             Control::Area(area) => {
                 open.show(*area);
-                actions.extend(self.area_opened(id, *area, now));
+                actions.extend(self.area_opened(*area, press.user, now));
             }
             Control::Recommended(item) => {
                 open.show(item.area());
                 actions.extend(self.recommended_pressed(*item));
-                actions.extend(self.area_opened(id, item.area(), now));
+                actions.extend(self.area_opened(item.area(), press.user, now));
             }
             Control::Page(area, action) => {
                 let pressed = PagePress {
@@ -444,8 +444,8 @@ impl Core {
         actions
     }
 
-    fn area_opened(&mut self, panel: NonZeroU64, area: Area, now: Instant) -> Vec<Action> {
-        (area.page().opened)(self, panel, now)
+    fn area_opened(&mut self, area: Area, by: NonZeroU64, now: Instant) -> Vec<Action> {
+        (area.page().opened)(self, &PageOpened { by, now })
     }
 
     pub(super) fn wall_time(&self, now: Instant) -> SystemTime {

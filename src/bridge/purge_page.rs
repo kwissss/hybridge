@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::answer_style::plural;
-use super::{Core, FormField, Mark, PanelResponse, PlayerUuid, Press};
+use super::{Cause, Core, FormField, Mark, PanelResponse, PlayerUuid, Press};
 
 use super::commands::Level;
 use super::components::{Paging, Parts};
@@ -22,7 +22,7 @@ pub(super) static PAGE: Page = Page {
         text: |_, _| "Purge\nKicks members who fail a stay condition".into(),
         button: "Open",
     }),
-    opened: |core, _, now| core.read_guild_data(now),
+    opened: |core, opened| core.read_guild_data(Cause::Purge(opened.by), opened.now),
     control: |core, pressed| {
         core.purge_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },

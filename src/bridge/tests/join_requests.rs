@@ -3,6 +3,7 @@ use super::moderation::{
     audit, button_interaction, officer_slash, press, result, slash_interaction,
 };
 use super::player_links::{MOJANG_POLARBLUNK, directory_knows, link};
+use super::request_causes::{logged, named_player};
 use super::waitlist::{open_waitlist, state};
 use super::*;
 
@@ -188,7 +189,14 @@ fn with_a_key_the_card_shows_the_skyblock_level_from_one_lookup() {
             fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),
-        [Action::Fetch(Fetch::Profiles(POLARBLUNK))]
+        [
+            logged(
+                "profiles",
+                HypixelKey::Application,
+                Cause::JoinRequest(named_player("PolarBlunk"))
+            ),
+            Action::Fetch(Fetch::Profiles(POLARBLUNK)),
+        ]
     );
     let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);
     assert_eq!(

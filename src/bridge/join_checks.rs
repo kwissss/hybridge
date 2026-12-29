@@ -6,7 +6,7 @@ use super::join_cards::{JoinCheck, Progress};
 use super::joining::Decision;
 use super::lookups::{Question, Read};
 use super::player_api::Profile;
-use super::{Action, Core, PlayerUuid};
+use super::{Action, Cause, Core, PlayerUuid};
 
 // Officers see a request this long after it at the latest, and an answer that is still missing
 // then accepts nobody.
@@ -155,7 +155,8 @@ impl Core {
         loop {
             let checks = &mut self.joining.checks;
             if let Some(uuid) = checks.next_ask(|check| check.level.take_ask()) {
-                actions.extend(self.ask_hypixel(Question::Profile(uuid), now));
+                let cause = Cause::JoinRequest(self.named_player(uuid));
+                actions.extend(self.ask_hypixel(Question::Profile(uuid), cause, now));
             } else if let Some(uuid) = checks.next_ask(|check| check.coleweight.take_ask()) {
                 actions.extend(self.ask_coleweight(uuid, now));
             } else if let Some((index, outcome)) = self.auto_accept_ends(now) {

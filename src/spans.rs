@@ -278,6 +278,7 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
             | Action::LogUnhandled { .. }
             | Action::LogCutList(_)
             | Action::LogRefusedFetch { .. }
+            | Action::LogKeyRequest(_)
             | Action::LogPlayer(_)
             | Action::SetReadiness(_)
     ) {
@@ -324,35 +325,16 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
 // The name of a lookup can be any word that a member typed, so it stays out, and only a fetch about
 // a UUID names the player. The trace note names the player whom the answer to a lookup found.
 fn fetch_fields(fetch: &Fetch) -> Fields {
-    let (kind, player) = match fetch {
-        Fetch::UuidOfName(_) => ("uuid_of_name", None),
-        Fetch::UuidsOfNames(_) => ("uuids_of_names", None),
-        Fetch::NameOfUuid(uuid) => ("name_of_uuid", Some(uuid)),
-        Fetch::Profiles(uuid) => ("profiles", Some(uuid)),
-        Fetch::Player(uuid) => ("player", Some(uuid)),
-        Fetch::OnlineStatus(uuid) => ("online_status", Some(uuid)),
-        Fetch::KeyCheck => ("key_check", None),
-        Fetch::GuildKeyCheck => ("guild_key_check", None),
-        Fetch::Guild(uuid) => ("guild", Some(uuid)),
-        Fetch::HypixelStatus => ("hypixel_status", None),
-        Fetch::HypixelMaintenance => ("hypixel_maintenance", None),
-        Fetch::SkyBlockVersion => ("skyblock_version", None),
-        Fetch::Election => ("election", None),
-        Fetch::Soopy { .. } => ("soopy", None),
-        Fetch::ItemNames => ("item_names", None),
-        Fetch::Bazaar => ("bazaar", None),
-        Fetch::LowestBins => ("lowest_bins", None),
-        Fetch::Museum(_) => ("museum", None),
-        Fetch::NetworthPrices => ("networth_prices", None),
-        Fetch::NetworthItems => ("networth_items", None),
-        Fetch::BestiaryFamilies => ("bestiary_families", None),
-        Fetch::Collections => ("collections", None),
-        Fetch::Coleweight(uuid) => ("coleweight", Some(uuid)),
-        Fetch::ColeweightLeaderboard => ("coleweight_leaderboard", None),
-        Fetch::ColeweightCosts => ("coleweight_costs", None),
-    };
-    let mut fields = vec![("hybridge.fetch", kind.into())];
-    fields.extend(player.map(|uuid| ("hybridge.player.uuid", uuid.as_str().to_string())));
+    let mut fields = vec![("hybridge.fetch", fetch.name().into())];
+    if let Fetch::NameOfUuid(uuid)
+    | Fetch::Profiles(uuid)
+    | Fetch::Player(uuid)
+    | Fetch::OnlineStatus(uuid)
+    | Fetch::Guild(uuid)
+    | Fetch::Coleweight(uuid) = fetch
+    {
+        fields.push(("hybridge.player.uuid", uuid.to_string()));
+    }
     fields
 }
 

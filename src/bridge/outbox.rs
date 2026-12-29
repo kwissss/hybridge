@@ -25,7 +25,8 @@ impl Core {
         // After the held posts, because the bot's access can change while a post waits.
         let actions = self.within_access(actions);
         // Again, because the bot can be removed while a post waits.
-        let mut actions = self.without_left_server(actions, now);
+        let actions = self.without_left_server(actions, now);
+        let mut actions = self.log_key_requests(actions);
         // Last, so it reads the answers that leave.
         routes::answer_unanswered(&mut actions, pressed);
         actions

@@ -12,7 +12,7 @@ use super::lookup_answers::{failure, needed};
 use super::lookups::{Asking, Question, Read};
 use super::market_prices::NAMES_COUNT;
 use super::player_api::Profile;
-use super::{Action, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
+use super::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(300);
 // Any member can cause a read, so a failed one stops the next one for this long.
@@ -73,7 +73,7 @@ pub(super) struct Networths {
     prices: Cached<()>,
     items: Cached<()>,
     // The commands that wait for the profile.
-    asking: Asking<AskedBy>,
+    asking: Asking<(AskedBy, Cause)>,
     pending: Vec<Pending>,
     failed_museums: HashMap<ProfileId, Instant>,
 }
@@ -83,11 +83,12 @@ impl Core {
         &mut self,
         requester: Requester,
         Player { uuid, name }: Player,
+        cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let entry = (requester, name.plain().to_string());
+        let entry = ((requester, name.plain().to_string()), cause.clone());
         self.networths.asking.push(uuid, entry);
-        self.ask_hypixel(Question::Profile(uuid), now)
+        self.ask_hypixel(Question::Profile(uuid), cause, now)
     }
 
     pub(super) fn networth_profile(
@@ -96,8 +97,9 @@ impl Core {
         read: &Result<Read<Option<Profile>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let mut asked_by = self.networths.asking.collect(uuid);
-        let Some((_, player)) = asked_by.first() else {
+        let (mut asked_by, causes): (Vec<AskedBy>, Vec<Cause>) =
+            self.networths.asking.collect(uuid).into_iter().unzip();
+        let (Some((_, player)), Some(cause)) = (asked_by.first(), causes.into_iter().next()) else {
             return vec![];
         };
         let found = needed(read, player).and_then(|found| {
@@ -140,7 +142,7 @@ impl Core {
             failed_at.is_none_or(|at| now.duration_since(*at) >= MUSEUM_PAUSE)
         });
         actions.extend(match readable {
-            Some(id) => self.ask_hypixel(Question::Museum(uuid, id), now),
+            Some(id) => self.ask_hypixel(Question::Museum(uuid, id), cause, now),
             None => {
                 pending.museum = Some(Museum::NotAvailable);
                 self.networth_step(now)

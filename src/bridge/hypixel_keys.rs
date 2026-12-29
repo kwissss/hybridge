@@ -1,9 +1,10 @@
 // The two keys for the Hypixel API, and which of them reads what.
+use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::fetches::Fetch;
 use super::lookups::Question;
-use super::{Action, Block, Core, Mark, Settings};
+use super::{Action, Block, Cause, Core, Mark, Settings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HypixelKey {
@@ -16,7 +17,7 @@ pub enum HypixelKey {
 impl HypixelKey {
     pub const ALL: [HypixelKey; 2] = [HypixelKey::Application, HypixelKey::Guild];
 
-    // In the metrics.
+    // In the metrics and the logs.
     pub fn name(self) -> &'static str {
         match self {
             HypixelKey::Application => "application",
@@ -123,8 +124,15 @@ impl Core {
 
     // Hypixel refused the player of the question as outside the guild, which the member list did
     // not show yet.
-    pub(super) fn ask_as_outside(&mut self, question: Question, now: Instant) -> Vec<Action> {
-        let outcomes = self.lookups.ask_again(question, self.outside_key(), now);
+    pub(super) fn ask_as_outside(
+        &mut self,
+        question: Question,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Action> {
+        let outcomes = self
+            .lookups
+            .ask_again(question, self.outside_key(), cause, now);
         self.hypixel_outcomes(outcomes, now)
     }
 
@@ -169,19 +177,25 @@ impl Core {
     }
 
     pub(super) fn check_keys(&mut self, now: Instant) -> Vec<Action> {
-        self.check_keys_where(|_| true, now)
+        self.check_keys_where(|_| true, &Cause::KeyCheckAtStart, now)
     }
 
-    // A key that failed to answer before gets another check when someone looks.
-    pub(super) fn check_unknown_keys(&mut self, now: Instant) -> Vec<Action> {
-        self.check_keys_where(|state| state == KeyState::Unknown, now)
+    // A key that failed to answer before gets another check when staff look.
+    pub(super) fn check_unknown_keys(&mut self, staff: NonZeroU64, now: Instant) -> Vec<Action> {
+        let unknown = |state| state == KeyState::Unknown;
+        self.check_keys_where(unknown, &Cause::KeyCheck(staff), now)
     }
 
-    fn check_keys_where(&mut self, wanted: impl Fn(KeyState) -> bool, now: Instant) -> Vec<Action> {
+    fn check_keys_where(
+        &mut self,
+        wanted: impl Fn(KeyState) -> bool,
+        cause: &Cause,
+        now: Instant,
+    ) -> Vec<Action> {
         let mut actions = Vec::new();
         for key in HypixelKey::ALL {
             if self.settings.has_key(key) && wanted(*self.lookups.keys.of(key)) {
-                let outcomes = self.lookups.check_key(key);
+                let outcomes = self.lookups.check_key(key, cause.clone());
                 actions.extend(self.hypixel_outcomes(outcomes, now));
             }
         }

@@ -260,6 +260,8 @@ mod repeat_endings;
 mod repeated_commands;
 mod repeated_messages;
 mod replaced_links;
+mod request_cause_tries;
+pub(crate) mod request_causes;
 
 mod restarts;
 mod returning_players;

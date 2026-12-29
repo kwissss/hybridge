@@ -8,6 +8,7 @@ use super::members_page::fetches;
 use super::members_page::{feed, list_of, listed};
 use super::moderation::OFFICER;
 use super::player_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, link};
+use super::request_causes::{logged, named_player};
 use super::*;
 
 pub(super) fn auto_accept(min_level: u16) -> (Settings, Kept) {
@@ -151,7 +152,14 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
                 fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
                 now
             )),
-            [Action::Fetch(Fetch::Profiles(POLARBLUNK))],
+            [
+                logged(
+                    "profiles",
+                    HypixelKey::Application,
+                    Cause::JoinRequest(named_player("PolarBlunk"))
+                ),
+                Action::Fetch(Fetch::Profiles(POLARBLUNK)),
+            ],
             "{label}"
         );
         let profiles = fetched(Fetch::Profiles(POLARBLUNK), HYPIXEL_POLARBLUNK);

@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use super::cards::{RED, alert};
 use super::lookups::{Answer, Outcome, Question};
-use super::{Action, AlertKind, Core};
+use super::{Action, AlertKind, Cause, Core};
 
 // Nobody waits for an answer asked in the background, so its fetch goes again after a short
 // failure.
@@ -14,18 +14,24 @@ pub(super) enum Asked {
 
 impl Core {
     // A feature keeps its entry in its own state first, because a cached answer comes at once.
-    pub(super) fn ask_hypixel(&mut self, question: Question, now: Instant) -> Vec<Action> {
-        self.ask_hypixel_as(question, Asked::BySomebody, now)
+    pub(super) fn ask_hypixel(
+        &mut self,
+        question: Question,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Action> {
+        self.ask_hypixel_as(question, Asked::BySomebody, cause, now)
     }
 
     pub(super) fn ask_hypixel_as(
         &mut self,
         question: Question,
         asked: Asked,
+        cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
         let key = self.key_for(question);
-        let outcomes = self.lookups.ask(question, key, now);
+        let outcomes = self.lookups.ask(question, key, cause, now);
         let mut actions = Vec::new();
         let mut rest = Vec::new();
         for outcome in outcomes {
@@ -41,9 +47,14 @@ impl Core {
     }
 
     // For a kept answer that does not help the person who waits.
-    pub(super) fn ask_hypixel_again(&mut self, question: Question, now: Instant) -> Vec<Action> {
+    pub(super) fn ask_hypixel_again(
+        &mut self,
+        question: Question,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Action> {
         let key = self.key_for(question);
-        let outcomes = self.lookups.ask_again(question, key, now);
+        let outcomes = self.lookups.ask_again(question, key, cause, now);
         self.hypixel_outcomes(outcomes, now)
     }
 
@@ -60,7 +71,9 @@ impl Core {
                 Outcome::Refused(fetch, cause) => {
                     actions.push(Action::LogRefusedFetch { fetch, cause });
                 }
-                Outcome::Outside(question) => actions.extend(self.ask_as_outside(question, now)),
+                Outcome::Outside(question, cause) => {
+                    actions.extend(self.ask_as_outside(question, cause, now));
+                }
                 Outcome::Answer(answer) => actions.extend(self.hypixel_answered(*answer, now)),
             }
         }

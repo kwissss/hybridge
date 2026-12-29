@@ -16,7 +16,7 @@ pub(super) static PAGE: Page = Page {
         text: |_, _| "MOTD\nThe guild's message of the day".into(),
         button: "Edit",
     }),
-    opened: |core, _, _| {
+    opened: |core, _| {
         core.motd_opened();
         Vec::new()
     },

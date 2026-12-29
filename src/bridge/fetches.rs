@@ -78,6 +78,37 @@ pub enum Source {
 }
 
 impl Fetch {
+    // In the traces and the logs.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Fetch::UuidOfName(_) => "uuid_of_name",
+            Fetch::UuidsOfNames(_) => "uuids_of_names",
+            Fetch::NameOfUuid(_) => "name_of_uuid",
+            Fetch::Profiles(_) => "profiles",
+            Fetch::Player(_) => "player",
+            Fetch::OnlineStatus(_) => "online_status",
+            Fetch::KeyCheck => "key_check",
+            Fetch::GuildKeyCheck => "guild_key_check",
+            Fetch::Guild(_) => "guild",
+            Fetch::HypixelStatus => "hypixel_status",
+            Fetch::HypixelMaintenance => "hypixel_maintenance",
+            Fetch::SkyBlockVersion => "skyblock_version",
+            Fetch::Election => "election",
+            Fetch::Soopy { .. } => "soopy",
+            Fetch::ItemNames => "item_names",
+            Fetch::Bazaar => "bazaar",
+            Fetch::LowestBins => "lowest_bins",
+            Fetch::Museum(_) => "museum",
+            Fetch::NetworthPrices => "networth_prices",
+            Fetch::NetworthItems => "networth_items",
+            Fetch::BestiaryFamilies => "bestiary_families",
+            Fetch::Collections => "collections",
+            Fetch::Coleweight(_) => "coleweight",
+            Fetch::ColeweightLeaderboard => "coleweight_leaderboard",
+            Fetch::ColeweightCosts => "coleweight_costs",
+        }
+    }
+
     pub fn source(&self) -> Source {
         match self {
             Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => Source::Mojang,

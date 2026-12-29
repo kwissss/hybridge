@@ -2,9 +2,9 @@ use std::num::NonZeroU64;
 use std::time::Duration;
 
 use super::{
-    AlertKind, Art, Card, Change, Chat, ChatPost, Fetch, Interaction, Link, LostMessage, Mark,
-    MemberSync, MessageRef, NetworthQuestion, Panel, Part, PlayerLog, PlayerUuid, Post, PostTag,
-    ReactionEmoji, ReactionLineOutcome, SeenReaction, StopReason,
+    AlertKind, Art, Card, Change, Chat, ChatPost, Fetch, Interaction, KeyRequest, Link,
+    LostMessage, Mark, MemberSync, MessageRef, NetworthQuestion, Panel, Part, PlayerLog,
+    PlayerUuid, Post, PostTag, ReactionEmoji, ReactionLineOutcome, SeenReaction, StopReason,
 };
 
 #[derive(Debug, PartialEq)]
@@ -214,6 +214,8 @@ pub enum Action {
         fetch: Fetch,
         cause: String,
     },
+    // Logged: a request that carries a Hypixel key goes out.
+    LogKeyRequest(KeyRequest),
     // Logged, with the player in fields of the line.
     LogPlayer(PlayerLog),
     Respond {
