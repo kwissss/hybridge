@@ -26,7 +26,7 @@ pub const LAST_RUN: Definition = lookup(
     },
 );
 
-// What the player ran, or None for a run that is neither a dungeon nor Kuudra.
+// What the player ran, or None for a kind, a floor, or a tier that the bridge does not know.
 fn place(run: &Value) -> Option<String> {
     // An older dungeon run has no type.
     match run["type"].as_str().unwrap_or("DUNGEON") {
@@ -98,19 +98,24 @@ fn team(run: &Value, player: PlayerUuid) -> String {
 }
 
 fn last_run_answer(profile: &MemberProfile, wall: SystemTime) -> CommandAnswer {
-    let player = &profile.player;
+    let (player, name) = (&profile.player, &profile.profile);
     let runs = profile.member["dungeons"]["treasures"]["runs"].as_array();
     let last = (runs.into_iter().flatten())
-        .filter_map(|run| Some((experience(&run["completion_ts"]), place(run)?, run)))
-        .max_by_key(|(ended, ..)| *ended);
-    let Some((ended, place, run)) = last else {
-        let none = format!("No recent run found for {player} ({}).", profile.profile);
-        return CommandAnswer::in_game(none);
+        .map(|run| (experience(&run["completion_ts"]), run))
+        .max_by_key(|(ended, _)| *ended);
+    let Some((ended, run)) = last else {
+        return CommandAnswer::in_game(format!("No recent run found for {player} ({name})."));
     };
-    let team = team(run, profile.uuid);
     let ended = UNIX_EPOCH + Duration::from_millis(ended);
     let ago = duration(wall.duration_since(ended).unwrap_or_default());
-    let line = format!("{} ran {place}{team}", bold(player));
+    let line = match place(run) {
+        Some(place) => {
+            let team = team(run, profile.uuid);
+            format!("{} ({name}) ran {place}{team}", bold(player))
+        }
+        // An older run would pass for the last one.
+        None => format!("{player} ({name}) last ran something that the bridge doesn't know"),
+    };
     let post = format!("{}, <t:{}:R>", on_discord(&line), unix(ended));
     CommandAnswer::in_game(format!("{line}, {ago} ago"))
         .posted_as(post)

@@ -44,7 +44,7 @@ fn fossils_shows_the_donated_ones_the_missing_ones_and_the_dust() {
         (
             json!(["CLAW", "SPINE"]),
             json!(null),
-            "PolarBlunk (Apple) 2 of 8 fossils donated, missing Helix, Clubbed, Footprint, Tusk, Ugly, and Webbed, 0 dust",
+            "PolarBlunk (Apple) 2 of 8 fossils donated, missing Helix, Clubbed, Footprint, Tusk, Ugly, and Webbed",
         ),
         (
             json!([]),

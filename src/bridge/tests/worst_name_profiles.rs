@@ -181,6 +181,7 @@ fn last_run(player: &str, run: Value, role: &str) -> Asked {
     run["completion_ts"] = (unix(wall(0)) - 86_340).saturating_mul(1000).into();
     run["participants"] = team.into();
     let profiles = apple_with(|member| member["dungeons"]["treasures"]["runs"] = json!([run]));
+    let profiles = profiles.replace("\"Apple\"", &format!("\"{PROFILE}\""));
     asks(
         player,
         "!lastrun",
@@ -321,7 +322,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
             last_run(player, run, "§eBerserk§b (§e50§b)")
         },
         &[
-            "{player} ran M7 with {12} (Berserk 50), {11} (Berserk 50), {10} (Berserk 50), {9} (Berserk 50), 23h 59m ago",
+            "{player} (Pomegranate) ran M7 with {12} (Berserk 50), {11} (Berserk 50), {10} (Berserk 50), {9} (Berserk 50), 23h 59m ago",
         ],
     ),
     (
@@ -331,7 +332,7 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
             last_run(player, run, "§cCrowd Control")
         },
         &[
-            "{player} ran Infernal Kuudra with {12} (Crowd Control), {11} (Crowd Control), {10} (Crowd Control), {9} (Crowd Control), 23h 59m ago",
+            "{player} (Pomegranate) ran Infernal Kuudra with {12} (Crowd Control), {11} (Crowd Control), {10} (Crowd Control), {9} (Crowd Control), 23h 59m ago",
         ],
     ),
     (

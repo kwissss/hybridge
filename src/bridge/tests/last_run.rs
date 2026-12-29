@@ -67,8 +67,8 @@ fn lastrun_shows_the_run_the_other_players_and_when_it_ended() {
     for (run, line, post) in [
         (
             dungeon(master, 7, ended, &[ALEX, SAM]),
-            "PolarBlunk ran M7 with Alex (Mage 50), Sam_1 (Tank 48), 12m ago",
-            "**PolarBlunk** ran **M7** with Alex (Mage 50), Sam\\_1 (Tank 48)",
+            "PolarBlunk (Apple) ran M7 with Alex (Mage 50), Sam_1 (Tank 48), 12m ago",
+            "**PolarBlunk** (Apple) ran **M7** with Alex (Mage 50), Sam\\_1 (Tank 48)",
         ),
         (
             kuudra(
@@ -76,18 +76,18 @@ fn lastrun_shows_the_run_the_other_players_and_when_it_ended() {
                 ended,
                 &["§bAlex§f: §cSpecialist", "§aSam_1§f: §cCrowd Control"],
             ),
-            "PolarBlunk ran Infernal Kuudra with Alex (Specialist), Sam_1 (Crowd Control), 12m ago",
-            "**PolarBlunk** ran **Infernal Kuudra** with Alex (Specialist), Sam\\_1 (Crowd Control)",
+            "PolarBlunk (Apple) ran Infernal Kuudra with Alex (Specialist), Sam_1 (Crowd Control), 12m ago",
+            "**PolarBlunk** (Apple) ran **Infernal Kuudra** with Alex (Specialist), Sam\\_1 (Crowd Control)",
         ),
         (
             dungeon("catacombs", 7, ended, &[]),
-            "PolarBlunk ran F7 alone, 12m ago",
-            "**PolarBlunk** ran **F7** alone",
+            "PolarBlunk (Apple) ran F7 alone, 12m ago",
+            "**PolarBlunk** (Apple) ran **F7** alone",
         ),
         (
             dungeon("catacombs", 0, ended, &[]),
-            "PolarBlunk ran the Entrance alone, 12m ago",
-            "**PolarBlunk** ran the **Entrance** alone",
+            "PolarBlunk (Apple) ran the Entrance alone, 12m ago",
+            "**PolarBlunk** (Apple) ran the **Entrance** alone",
         ),
     ] {
         for asks in from_both("!lastrun PolarBlunk") {
@@ -107,12 +107,12 @@ fn lastrun_says_alone_only_when_the_list_holds_the_player_and_nobody_else() {
         run["participants"] = participants;
         run
     };
-    let without_team = "PolarBlunk ran F7, 12m ago";
+    let without_team = "PolarBlunk (Apple) ran F7, 12m ago";
     for (label, participants, expected) in [
         (
             "only the player",
             team(&[]),
-            "PolarBlunk ran F7 alone, 12m ago",
+            "PolarBlunk (Apple) ran F7 alone, 12m ago",
         ),
         ("no list", json!(null), without_team),
         ("an empty list", json!([]), without_team),
@@ -140,7 +140,7 @@ fn lastrun_says_alone_only_when_the_list_holds_the_player_and_nobody_else() {
                 shown_for(asks, with_runs(std::slice::from_ref(run))),
                 (
                     format!("gc {without_team}"),
-                    format!("**PolarBlunk** ran **F7**, <t:{ended}:R>")
+                    format!("**PolarBlunk** (Apple) ran **F7**, <t:{ended}:R>")
                 )
             );
         }
@@ -167,8 +167,8 @@ fn lastrun_counts_the_other_players_without_a_name() {
             assert_eq!(
                 shown_for(asks, with_runs(&[run])),
                 (
-                    format!("gc PolarBlunk ran F7 {line}, 12m ago"),
-                    format!("**PolarBlunk** ran **F7** {post}, <t:{ended}:R>")
+                    format!("gc PolarBlunk (Apple) ran F7 {line}, 12m ago"),
+                    format!("**PolarBlunk** (Apple) ran **F7** {post}, <t:{ended}:R>")
                 )
             );
         }
@@ -189,7 +189,7 @@ fn lastrun_shows_each_floor_and_each_tier() {
     ] {
         assert_eq!(
             game_line(&[run]),
-            format!("PolarBlunk ran {name} alone, 12m ago")
+            format!("PolarBlunk (Apple) ran {name} alone, 12m ago")
         );
     }
 }
@@ -203,23 +203,54 @@ fn lastrun_picks_the_run_that_ended_last_in_any_order() {
     ];
     for order in [[0, 1, 2], [1, 2, 0], [2, 0, 1]] {
         let runs = order.map(|index| runs[index].clone());
-        assert_eq!(game_line(&runs), "PolarBlunk ran F7 alone, 5m ago");
+        assert_eq!(game_line(&runs), "PolarBlunk (Apple) ran F7 alone, 5m ago");
     }
 }
 
 #[test]
-fn an_old_dungeon_run_has_no_type_and_a_run_of_an_unknown_type_is_left_out() {
+fn an_old_dungeon_run_has_no_type() {
     let mut old = dungeon("catacombs", 4, NOW - 40 * MINUTE, &[ALEX]);
     old.as_object_mut().unwrap().remove("type");
-    let mut unknown = dungeon("catacombs", 7, NOW - 5 * MINUTE, &[]);
+    assert_eq!(
+        game_line(&[old]),
+        "PolarBlunk (Apple) ran F4 with Alex (Mage 50), 40m ago"
+    );
+}
+
+#[test]
+fn lastrun_says_when_it_does_not_know_what_the_last_run_was() {
+    let ended = NOW - 5 * MINUTE;
+    let with = |field: &str, value: Value| {
+        let mut run = dungeon("catacombs", 7, ended, &[ALEX]);
+        run[field] = value;
+        run
+    };
+    let older = dungeon("catacombs", 4, NOW - 40 * MINUTE, &[]);
+    let text = "PolarBlunk (Apple) last ran something that the bridge doesn't know";
+    for unknown in [
+        with("type", "RIFT".into()),
+        with("dungeon_type", "crypts".into()),
+        with("dungeon_tier", json!(null)),
+        kuudra("ABYSSAL", ended, &[ALEX]),
+    ] {
+        for asks in from_both("!lastrun PolarBlunk") {
+            let runs = [unknown.clone(), older.clone()];
+            assert_eq!(
+                shown_for(asks, with_runs(&runs)),
+                (
+                    format!("gc {text}, 5m ago"),
+                    format!("{text}, <t:{ended}:R>")
+                ),
+                "{unknown}"
+            );
+        }
+    }
+    // An unknown run that is not the last one changes nothing.
+    let mut unknown = dungeon("catacombs", 7, NOW - 60 * MINUTE, &[]);
     unknown["type"] = "RIFT".into();
     assert_eq!(
-        game_line(&[unknown.clone(), old]),
-        "PolarBlunk ran F4 with Alex (Mage 50), 40m ago"
-    );
-    assert_eq!(
-        game_line(&[unknown]),
-        "No recent run found for PolarBlunk (Apple)."
+        game_line(&[unknown, older]),
+        "PolarBlunk (Apple) ran F4 alone, 40m ago"
     );
 }
 
@@ -238,7 +269,7 @@ fn a_name_without_the_usual_shape_shows_only_the_part_before_the_colon() {
         let run = dungeon("catacombs", 7, NOW - 5 * MINUTE, &[name]);
         assert_eq!(
             game_line(&[run]),
-            format!("PolarBlunk ran F7 with {expected}, 5m ago"),
+            format!("PolarBlunk (Apple) ran F7 with {expected}, 5m ago"),
             "{name}"
         );
     }
@@ -250,7 +281,7 @@ fn a_link_in_a_display_name_does_not_go_to_the_game_as_it_is() {
     let run = dungeon("catacombs", 7, NOW - 12 * MINUTE, &[name]);
     let line = game_line(&[run]);
     assert!(
-        line.starts_with("PolarBlunk ran F7 with Alex (Mage 50), 12m ago ["),
+        line.starts_with("PolarBlunk (Apple) ran F7 with Alex (Mage 50), 12m ago ["),
         "{line}"
     );
     assert!(!line.contains("example.com"), "{line}");
@@ -281,8 +312,11 @@ fn lastrun_takes_a_profile_name() {
         with_floor(profile("Pear", 400), 2),
     ]);
     for (command, start) in [
-        ("!lastrun PolarBlunk", "PolarBlunk ran F1 alone, "),
-        ("!lastrun PolarBlunk pear", "PolarBlunk ran F2 alone, "),
+        ("!lastrun PolarBlunk", "PolarBlunk (Apple) ran F1 alone, "),
+        (
+            "!lastrun PolarBlunk pear",
+            "PolarBlunk (Pear) ran F2 alone, ",
+        ),
     ] {
         let line = game_answer(command, &profiles);
         assert!(line.starts_with(start), "{command}: {line}");
@@ -302,8 +336,8 @@ fn the_longest_line_of_lastrun_fits_in_the_game() {
     let one = "WWWWWWWWWWWWWWWW (Berserk 50)";
     assert_eq!(
         line,
-        format!("PolarBlunk ran M7 with {one}, {one}, {one}, {one}, 23h 59m ago")
+        format!("PolarBlunk (Apple) ran M7 with {one}, {one}, {one}, {one}, 23h 59m ago")
     );
-    // The game gets "gc " in front of the line, and this name is 6 characters below the longest.
-    assert!(line.len() + 6 <= 252);
+    // The game gets "gc " in front of the line, and this name and this profile are 12 characters below the longest.
+    assert!(line.len() + 12 <= 252);
 }

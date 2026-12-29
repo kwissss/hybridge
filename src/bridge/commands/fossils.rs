@@ -49,9 +49,9 @@ fn fossils_answer(profile: &MemberProfile) -> Answer {
             and_list(&missing)
         )
     };
-    Ok(format!(
-        "{} ({name}) {donated}, {} dust",
-        bold(player),
-        thousands(dust)
-    ))
+    let mut line = format!("{} ({name}) {donated}", bold(player));
+    if dust > 0 {
+        line.push_str(&format!(", {} dust", thousands(dust)));
+    }
+    Ok(line)
 }

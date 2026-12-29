@@ -103,7 +103,9 @@ For one skill at its highest level, such as `!skills PolarBlunk mining`, a bridg
 
 ## Last run
 
-`!lastrun [player] [profile]` answers with the dungeon or Kuudra run that ended last, such as `Steve ran M7 with Alex (Mage 50), Sam (Tank 48), 12m ago`. When the profile doesn't name each of the other players, the answer counts the rest, such as `with Sam (Tank 48) and 1 more`. When it names none of them, the answer leaves them out.
+`!lastrun [player] [profile]` answers with the dungeon or Kuudra run that ended last, such as `Steve (Apple) ran M7 with Alex (Mage 50), Sam (Tank 48), 12m ago`. When the profile doesn't name each of the other players, the answer counts the rest, such as `with Sam (Tank 48) and 1 more`. When it names none of them, the answer leaves them out.
+
+Hypixel can add a kind of run, a floor, or a tier that Hybridge doesn't know. When the last run is one of these, the answer says so and doesn't show an older run.
 
 Hypixel removes runs from a profile at some point, so a player who played before can have no recent run.
 
@@ -133,7 +135,7 @@ The names and the tiers come from Hypixel. Hybridge reads them at most once a da
 
 `!nucleus` counts a run once all five crystals are placed.
 
-In `!ores`, today starts at midnight UTC. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count can still be the one of the day before.
+In `!ores`, today starts at midnight UTC. Hybridge keeps the data of a player for 3 hours, so shortly after midnight the count of today can be missing.
 
 `!forge` starts with the items that are ready. When not all of them fit in the line of the game, it ends with how many are left, and a bridge channel shows them all. Quick Forge counts, and so does Molten Forge, the perk of Cole, for each item that started while the mayor or the minister had it.
 

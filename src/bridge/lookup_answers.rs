@@ -30,8 +30,6 @@ pub struct MemberProfile {
     pub others: Vec<OtherMember>,
     // All the player's profiles, in the order in which a list shows them.
     pub listed: Vec<ListedProfile>,
-    // When Hypixel gave the data, also for an answer from the cache.
-    pub read_at: SystemTime,
 }
 
 #[derive(Default)]
@@ -201,7 +199,6 @@ impl Core {
     ) -> Vec<Action> {
         let at = (read.as_ref().ok()).and_then(|read| self.old_read(read.at, now));
         let wall = self.wall_time(now);
-        let read_at = (read.as_ref()).map_or(wall, |read| self.wall_time(read.at));
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
             let profile = needed(read, &player).and_then(|active| {
@@ -215,7 +212,6 @@ impl Core {
                     bought_minion_slots: found.bought_minion_slots,
                     others: found.others.clone(),
                     listed: active.listed(),
-                    read_at,
                 })
             });
             let answer = (profile

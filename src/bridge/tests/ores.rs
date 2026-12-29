@@ -80,16 +80,13 @@ fn posts(daily: Value, read: u64, asked: &[u64]) -> Vec<String> {
 }
 
 #[test]
-fn ores_counts_the_day_on_which_hypixel_gave_the_data() {
+fn ores_leaves_the_count_out_once_its_day_is_over() {
     let total = "**PolarBlunk** (Apple) **1,204,300** ores mined";
     let age = "\n-# Updated <t:1700000002:R>.";
     // The second answer comes from the cache, after the day ended.
     assert_eq!(
         posts(daily(12_400, TODAY), 0, &[7_000]),
-        [
-            format!("{total}, 12,400 today"),
-            format!("{total}, 12,400 today{age}"),
-        ]
+        [format!("{total}, 12,400 today"), format!("{total}{age}"),]
     );
     // The data is from the next day.
     for (day, expected) in [
