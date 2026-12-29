@@ -315,6 +315,7 @@ mod version_notice;
 mod waitlist;
 mod waitlist_guild_info;
 mod waitlist_level;
+mod weather;
 mod welcome;
 mod worst_name_profiles;
 mod worst_name_rows;

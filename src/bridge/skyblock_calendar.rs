@@ -131,6 +131,34 @@ pub(super) fn calendar_events(time: SystemTime, limit: SystemTime) -> Vec<Calend
     events
 }
 
+// The mild or the extreme weather of the public islands. Each one lasts a SkyBlock day.
+pub(super) struct Weather {
+    pub(super) extreme: bool,
+    pub(super) start: SystemTime,
+    pub(super) end: SystemTime,
+}
+
+// The mild and the extreme weather that run at the time or start next, the soonest first. Every
+// third day has weather, and every third weather is extreme, by
+// https://hypixelskyblock.minecraft.wiki/w/Weather.
+pub(super) fn next_weathers(time: SystemTime) -> [Weather; 2] {
+    let next = |extreme: bool| {
+        let mut day = SkyBlockDay::at(time);
+        while day.0 % 3 != 2 || (day.0 % 9 == 8) != extreme {
+            day.0 += 1;
+        }
+        let start = day.start();
+        Weather {
+            extreme,
+            start,
+            end: start + DAY,
+        }
+    };
+    let mut weathers = [next(false), next(true)];
+    weathers.sort_by_key(|weather| weather.start);
+    weathers
+}
+
 // The vote for the next mayor that opens in a SkyBlock year.
 #[derive(Clone, Copy)]
 pub(super) struct MayorVote {

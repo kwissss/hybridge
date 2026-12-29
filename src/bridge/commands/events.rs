@@ -35,19 +35,32 @@ fn events(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> 
 }
 
 fn in_game(event: &CalendarEvent, wall: SystemTime) -> String {
-    let name = bold(event.name);
-    let until = |time: SystemTime| duration(time.duration_since(wall).unwrap_or_default());
-    if event.start <= wall {
-        return format!("{name} now (ends in {})", until(event.end));
-    }
-    format!("{name} in {}", until(event.start))
+    format!(
+        "{} {}",
+        bold(event.name),
+        when(event.start, event.end, wall)
+    )
 }
 
 fn in_channel(event: &CalendarEvent, wall: SystemTime) -> String {
-    let name = event.name;
-    let live = |time| format!("<t:{0}:R>, <t:{0}:t>", unix(time));
-    if event.start <= wall {
-        return format!("**{name}** now (ends {})", live(event.end));
+    let when = live_when(event.start, event.end, wall);
+    format!("**{}** {when}", event.name)
+}
+
+// "in 22m", or "now (ends in 12m)" for what runs.
+pub(super) fn when(start: SystemTime, end: SystemTime, wall: SystemTime) -> String {
+    let until = |time: SystemTime| duration(time.duration_since(wall).unwrap_or_default());
+    if start <= wall {
+        return format!("now (ends in {})", until(end));
     }
-    format!("**{name}** {}", live(event.start))
+    format!("in {}", until(start))
+}
+
+// The same as Discord text with live times.
+pub(super) fn live_when(start: SystemTime, end: SystemTime, wall: SystemTime) -> String {
+    let live = |time| format!("<t:{0}:R>, <t:{0}:t>", unix(time));
+    if start <= wall {
+        return format!("now (ends {})", live(end));
+    }
+    live(start)
 }
