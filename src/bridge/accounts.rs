@@ -26,6 +26,8 @@ pub struct Links {
     pub(super) finding: Waiting<LinkFinding>,
     // With the name as Mojang writes it.
     pub(super) asking: Asking<(ProfileLink, String)>,
+    // When a failed /link last asked for a profile again, by the player.
+    pub(super) asked_again: HashMap<PlayerUuid, Instant>,
 }
 
 pub(super) enum LinkFinding {
@@ -51,6 +53,7 @@ impl Links {
             codes: HashMap::new(),
             finding: Waiting::default(),
             asking: Asking::default(),
+            asked_again: HashMap::new(),
         }
     }
 

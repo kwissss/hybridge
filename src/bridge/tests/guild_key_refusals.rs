@@ -1,4 +1,5 @@
 // What the bridge does when Hypixel refuses a request with one of its two keys.
+use super::accounts::link_slash;
 use super::guild_keys::{
     APPLICATION, GUILD, ONLY_MEMBERS, keys, sent, steve_in_the_guild, top_week,
 };
@@ -221,4 +222,39 @@ fn the_bridge_page_asks_for_a_guild_key_only_beside_an_application_key() {
             assert_eq!(not_set, !set, "{page}");
         }
     }
+}
+
+// The API key reads a player who left. Without it, the answer from before counts on.
+#[test]
+fn a_link_retry_refused_as_outside_the_guild_takes_the_other_key_or_the_kept_profile() {
+    let (mut core, now) = steve_in_the_guild(keys(true, true));
+    let link_as = |username: &str| {
+        let mut event = link_slash(7, "t1", &["Steve"]);
+        if let Event::SlashCommand(slash) = &mut event {
+            slash.author.username = username.into();
+        }
+        event
+    };
+    let player = Fetch::Player(STEVE);
+    let names_bob = r#"{"success":true,"player":{"socialMedia":{"links":{"DISCORD":"bob"}}}}"#;
+    core.handle(link_as("alice"), now);
+    core.handle(fetched(player.clone(), names_bob), now);
+    let later = now + Duration::from_secs(300);
+    let retry = core.handle(link_as("alice"), later);
+    assert_eq!(sent(&retry), [(player.clone(), GUILD)]);
+    let other_key = core.handle(refused(player.clone(), OUTSIDE), later);
+    assert_eq!(sent(&other_key), [(player.clone(), APPLICATION)]);
+
+    let (mut core, now) = steve_in_the_guild(keys(false, true));
+    core.handle(link_as("alice"), now);
+    core.handle(fetched(player.clone(), names_bob), now);
+    let later = now + Duration::from_secs(300);
+    core.handle(link_as("alice"), later);
+    let ended = core.handle(refused(player, OUTSIDE), later);
+    let text = format!("{ended:?}");
+    assert!(text.contains("names another Discord account"), "{text}");
+    assert_eq!(sent(&ended), []);
+    let linked = core.handle(link_as("bob"), later);
+    assert_eq!(sent(&linked), []);
+    assert!(format!("{linked:?}").contains("You are linked to Steve"));
 }

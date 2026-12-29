@@ -11,11 +11,12 @@ use super::commands::level::skyblock_level;
 use super::fetches::{Fetch, Fetched, unavailable};
 use super::guild_api::guild_of;
 use super::guild_data::GuildRead;
+use super::hypixel_keys::KeyState;
 use super::online_status::{LastLogout, Session};
 use super::{ByKey, HypixelKey, PlayerUuid, ProfileId};
 
-// Hypixel's API policy asks to cache the data about a player for at least a few hours. A new level,
-// another profile, or a new Discord name shows after this long.
+// Hypixel's API policy asks to cache the data about a player for at least a few hours. A new level
+// or another profile shows after this long.
 pub(super) const PLAYER_TTL: Duration = Duration::from_secs(3 * 3600);
 
 // Of the compressed answers about players. The pod has 128 MiB in all, and one answer has 2 MB on
@@ -200,15 +201,6 @@ pub(super) enum Outcome {
     Outside(Question),
 }
 
-// Whether Hypixel accepts a key, as the last lookup with it showed.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub enum KeyState {
-    #[default]
-    Unknown,
-    Working,
-    Rejected,
-}
-
 // A feature's entries that wait for a Hypixel answer about a UUID.
 pub(super) struct Asking<T>(Vec<(PlayerUuid, T)>);
 
@@ -276,15 +268,37 @@ impl Lookups {
         key: Option<HypixelKey>,
         now: Instant,
     ) -> Vec<Outcome> {
-        let fetch = question.fetch();
-        // The kept answer of a Discord name holds a logout too, which can be hours old.
-        if !matches!(question, Question::LastLogout(_))
-            && let Some(cached) = self.cache.get(&fetch)
-            && now < cached.expires
-        {
-            let body = decompressed(&cached.body);
-            return vec![Outcome::Answer(Box::new(question.answer(&body, cached.at)))];
+        if let Some(kept) = self.kept(question, now) {
+            return vec![kept];
         }
+        self.request(question, key)
+    }
+
+    // Sends a request. A kept answer counts until a good read replaces it.
+    pub fn ask_again(
+        &mut self,
+        question: Question,
+        key: Option<HypixelKey>,
+        now: Instant,
+    ) -> Vec<Outcome> {
+        if key.is_none() {
+            return self.ask(question, key, now);
+        }
+        self.request(question, key)
+    }
+
+    fn kept(&self, question: Question, now: Instant) -> Option<Outcome> {
+        // The kept answer of a Discord name holds a logout too, which can be hours old.
+        if matches!(question, Question::LastLogout(_)) {
+            return None;
+        }
+        let cached = (self.cache.get(&question.fetch())).filter(|cached| now < cached.expires)?;
+        let answer = question.answer(&decompressed(&cached.body), cached.at);
+        Some(Outcome::Answer(Box::new(answer)))
+    }
+
+    fn request(&mut self, question: Question, key: Option<HypixelKey>) -> Vec<Outcome> {
+        let fetch = question.fetch();
         let key = match key {
             Some(key) => key,
             None if self.waiting.contains_key(&fetch) => HypixelKey::Guild,
@@ -313,7 +327,10 @@ impl Lookups {
         let Fetched { fetch, result } = fetched;
         let questions = self.waiting.remove(&fetch).unwrap_or_default();
         let failed: Vec<Outcome> = (questions.iter())
-            .map(|question| Outcome::Answer(Box::new(question.failed(unavailable(&fetch)))))
+            .map(|&asked| {
+                let failed = || Outcome::Answer(Box::new(asked.failed(unavailable(&fetch))));
+                self.kept(asked, now).unwrap_or_else(failed)
+            })
             .collect();
         let response = match result {
             Ok(response) => response,
@@ -329,7 +346,11 @@ impl Lookups {
                     self.keep(fetch, &response.body, now, ttl);
                 }
                 (questions.into_iter())
-                    .map(|question| Outcome::Answer(Box::new(question.answer(&response.body, now))))
+                    .map(|asked| {
+                        let kept = (ttl.is_none()).then(|| self.kept(asked, now)).flatten();
+                        let new = || Outcome::Answer(Box::new(asked.answer(&response.body, now)));
+                        kept.unwrap_or_else(new)
+                    })
                     .collect()
             }
             403 => {
@@ -360,6 +381,10 @@ impl Lookups {
             }
             _ => failed,
         }
+    }
+
+    pub fn is_asking(&self, question: Question) -> bool {
+        (self.waiting.get(&question.fetch())).is_some_and(|asked| asked.contains(&question))
     }
 
     // The next question about the guild sends a request.

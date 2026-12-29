@@ -40,6 +40,13 @@ impl Core {
         actions
     }
 
+    // For a kept answer that does not help the person who waits.
+    pub(super) fn ask_hypixel_again(&mut self, question: Question, now: Instant) -> Vec<Action> {
+        let key = self.key_for(question);
+        let outcomes = self.lookups.ask_again(question, key, now);
+        self.hypixel_outcomes(outcomes, now)
+    }
+
     pub(super) fn hypixel_outcomes(&mut self, outcomes: Vec<Outcome>, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
         for outcome in outcomes {
@@ -74,7 +81,7 @@ impl Core {
                 actions
             }
             Answer::DiscordName(uuid, read) => {
-                let mut actions = self.profile_link_answered(uuid, &read);
+                let mut actions = self.profile_link_answered(uuid, &read, now);
                 actions.extend(self.profile_name_read(uuid, &read, now));
                 actions
             }

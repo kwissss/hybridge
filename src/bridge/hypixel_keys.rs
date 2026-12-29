@@ -2,7 +2,7 @@
 use std::time::Instant;
 
 use super::fetches::Fetch;
-use super::lookups::{KeyState, Question};
+use super::lookups::Question;
 use super::{Action, Block, Core, Mark};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,6 +46,15 @@ impl HypixelKey {
             HypixelKey::Guild => Action::FetchWithGuildKey(fetch),
         }
     }
+}
+
+// Whether Hypixel accepts a key, as the last lookup with it showed.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum KeyState {
+    #[default]
+    Unknown,
+    Working,
+    Rejected,
 }
 
 // One of something for each key.
@@ -104,7 +113,7 @@ impl Core {
     // Hypixel refused the player of the question as outside the guild, which the member list did
     // not show yet.
     pub(super) fn ask_as_outside(&mut self, question: Question, now: Instant) -> Vec<Action> {
-        let outcomes = self.lookups.ask(question, self.outside_key(), now);
+        let outcomes = self.lookups.ask_again(question, self.outside_key(), now);
         self.hypixel_outcomes(outcomes, now)
     }
 
