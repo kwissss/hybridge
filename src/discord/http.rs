@@ -1,11 +1,10 @@
 use std::fmt;
 use std::future::{IntoFuture, pending};
-use std::sync::Arc;
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
 use tokio::select;
-use tokio::sync::Notify;
+use tokio::sync::watch;
 use tokio::time::error::Elapsed;
 use tokio::time::{Instant, sleep_until, timeout};
 use tracing::{Instrument, debug};
@@ -25,6 +24,11 @@ const BODY_LIMIT: Duration = Duration::from_secs(10);
 // From the moment a try goes out. It is longer than twilight's timeout, so a try that is still not
 // over has the headers of its answer.
 const TRY_LIMIT: Duration = Duration::from_secs(12);
+// The shortest time between two tries of one request. twilight sends a request again at once after a
+// 429 for the whole bot or without a scope, and does not tell the wait that Discord names. The pause
+// is no limit of Discord, so a try can still go out before that wait ends.
+const FIRST_PAUSE: Duration = Duration::from_secs(1);
+const LONGEST_PAUSE: Duration = Duration::from_secs(60);
 
 #[derive(Debug)]
 pub enum Error {
@@ -237,31 +241,61 @@ async fn read_body<T>(
 
 struct Try<T> {
     response: ResponseFuture<T>,
-    // Each turn that the rate limiter gives the request, also after a 429.
-    sent: Arc<Notify>,
+    // When it last went out. twilight sends it again after a 429.
+    sent: watch::Receiver<Option<Instant>>,
 }
 
 impl<T> Try<T> {
     // twilight ends a request that may not go out with RequestCanceled.
-    fn new(client: &Client, request: &Request, may_go_out: bool) -> Self {
+    fn new(
+        client: &Client,
+        request: &Request,
+        may_go_out: impl Fn(Option<Instant>) -> bool + Send + 'static,
+    ) -> Self {
         let mut response = client.request(request.clone());
-        let sent = Arc::new(Notify::new());
-        let notify = sent.clone();
+        let (sender, sent) = watch::channel(None);
         response.set_pre_flight(move || {
-            notify.notify_one();
-            may_go_out
+            let last = *sender.borrow();
+            let goes_out = may_go_out(last);
+            if goes_out {
+                sender.send_replace(Some(Instant::now()));
+            }
+            goes_out
         });
         Self { response, sent }
     }
 }
 
-// twilight reads an error answer inside the request and without a limit. A wait in the rate limiter
-// has no limit here either, because Discord can ask for a long one.
+// The rate limiter gives a request another turn only after a 429, so Discord did not take the try
+// before, and the request can go out again.
 async fn limited<T: Unpin>(
     client: &Client,
     request: &Request,
 ) -> Result<Response<T>, TwilightError> {
-    let mut current = Try::new(client, request, true);
+    let mut pause = FIRST_PAUSE;
+    loop {
+        let mut current = Try::new(client, request, move |last| {
+            last.is_none_or(|last| last.elapsed() >= pause)
+        });
+        if let Some(result) = finished(client, request, &mut current).await {
+            return result;
+        }
+        let last = *current.sent.borrow();
+        if let Some(last) = last {
+            sleep_until(last + pause).await;
+        }
+        pause = (pause * 2).min(LONGEST_PAUSE);
+    }
+}
+
+// None when the try got a turn before its pause was over. twilight reads an error answer inside the
+// request and without a limit. A wait in the rate limiter has no limit here either, because Discord
+// can ask for a long one.
+async fn finished<T: Unpin>(
+    client: &Client,
+    request: &Request,
+    current: &mut Try<T>,
+) -> Option<Result<Response<T>, TwilightError>> {
     let mut limit = None;
     loop {
         let over = async {
@@ -272,8 +306,8 @@ async fn limited<T: Unpin>(
         };
         select! {
             biased;
-            result = &mut current.response => return result,
-            () = current.sent.notified() => {
+            result = &mut current.response => return unless_too_soon(result),
+            Ok(()) = current.sent.changed() => {
                 limit = Some(Instant::now() + TRY_LIMIT);
                 continue;
             }
@@ -283,14 +317,23 @@ async fn limited<T: Unpin>(
         // queues the requests of a bucket, so a copy that gets its turn first shows that the try no
         // longer waits there. The copy never goes out, because Discord may have taken the try. Only
         // at the bot's global limit can a copy pass a try that waits.
-        let mut copy = Try::new(client, request, false);
+        let mut copy = Try::new(client, request, |_| false);
         select! {
             biased;
-            result = &mut current.response => return result,
-            () = current.sent.notified() => {}
-            result = &mut copy.response => return result,
+            result = &mut current.response => return unless_too_soon(result),
+            Ok(()) = current.sent.changed() => {}
+            result = &mut copy.response => return Some(result),
         }
         limit = Some(Instant::now() + TRY_LIMIT);
+    }
+}
+
+fn unless_too_soon<T>(
+    result: Result<Response<T>, TwilightError>,
+) -> Option<Result<Response<T>, TwilightError>> {
+    match result {
+        Err(err) if matches!(err.kind(), ErrorType::RequestCanceled) => None,
+        result => Some(result),
     }
 }
 

@@ -64,7 +64,7 @@ impl StatusText for ErrorType {
             }
             Self::Parsing { .. } => NOT_THE_JSON.into(),
             Self::RequestTimedOut => "the request timed out".into(),
-            // The bridge cancels a request only when its error answer never ends.
+            // `limited` gives a canceled request only for an error answer that never ends.
             Self::RequestCanceled => UNFINISHED.into(),
             Self::RequestError => "the request failed".into(),
             Self::Unauthorized => "the token is not valid".into(),
