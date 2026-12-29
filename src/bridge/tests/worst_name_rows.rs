@@ -1,0 +1,316 @@
+// The rows of worst_names.rs for the other commands.
+use super::accounts::{code_of, link_slash};
+use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
+use super::coleweight_top::guild_of_13_named;
+use super::dice_rolls::{count, dice_core, dice_kept, side};
+use super::fun::numbers;
+use super::player_links::{directory_knows, link, uuid_for};
+use super::seen::{OFFLINE, in_skyblock};
+use super::worst_names::{Asked, Row, longest_competition, members_of, types};
+use super::*;
+
+fn known(player: &str) -> Kept {
+    Kept {
+        player_names: directory_knows(&[player]),
+        ..Kept::default()
+    }
+}
+
+// The dice of the core give these numbers.
+fn fun(player: &str, command: &str, script: &[(u32, u32)]) -> Asked {
+    let (core, now) = settled_core_with((settings(), known(player), numbers(script)));
+    (core, now, vec![types(player, command)])
+}
+
+// The player has a six after many rolls, or the first Archfiend Dye with this side.
+fn roll(player: &str, rolled: u32) -> Asked {
+    let row = DiceCount {
+        dry: 12_345,
+        longest_dry: 12_345,
+        ..count(player, Dice::High, 1_234_567, 0)
+    };
+    let kept = dice_kept(&[player], vec![row]);
+    let (core, now) = dice_core(&[player], kept, &side(Dice::High, rolled));
+    (core, now, vec![types(player, "!dice high")])
+}
+
+// Each of the five has lost over 100 billion coins.
+fn dice(player: &str, command: &str) -> Asked {
+    let name = members_of(player);
+    let names: Vec<String> = (9..=13).map(name).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let rows = (names.iter().zip(0..))
+        .map(|(name, less)| count(name, Dice::High, 15_401 - less * 100, 0))
+        .collect();
+    let (core, now) = dice_core(&names, dice_kept(&names, rows), &[]);
+    (core, now, vec![types(player, command)])
+}
+
+fn status_of(player: &str) -> Fetch {
+    Fetch::OnlineStatus(uuid_for(player))
+}
+
+// Steve asks, because a player who writes in guild chat is online.
+fn asks_for(player: &str) -> Event {
+    types("Steve", &format!("!seen {player}"))
+}
+
+fn seen(player: &str, answers: Vec<Event>) -> Asked {
+    let kept = Kept {
+        player_names: directory_knows(&["Steve", player]),
+        ..Kept::default()
+    };
+    let (core, now) = settled_core_with(kept);
+    let events = std::iter::once(asks_for(player)).chain(answers).collect();
+    (core, now, events)
+}
+
+fn seen_before(player: &str) -> Asked {
+    let online = fetched(status_of(player), &in_skyblock("dynamic"));
+    let (mut core, now, events) = seen(player, vec![online]);
+    for event in events {
+        let actions = core.handle(event, now);
+        sends_over_time(&mut core, actions, now);
+    }
+    let later = now + Duration::from_secs(14 * 60);
+    (core, later, vec![asks_for(player)])
+}
+
+fn linked(player: &str) -> Asked {
+    let (mut core, now) = settled_core_with(known(player));
+    let code = code_of(&core.handle(link_slash(7, "t1", &[""]), now));
+    (core, now, vec![types(player, &format!("!link {code}"))])
+}
+
+fn unlinked(player: &str) -> Asked {
+    let kept = Kept {
+        links: vec![link(7, player)],
+        ..known(player)
+    };
+    let (core, now) = settled_core_with(kept);
+    (core, now, vec![types(player, "!unlink")])
+}
+
+fn boop(player: &str) -> Asked {
+    let (core, now) = settled_core_with(known(player));
+    let booped = line(&format!("To [MVP+] {player}: Boop!"));
+    let question = types(player, &format!("!boop {player}"));
+    (core, now, vec![question, booped])
+}
+
+// The first four members have a high coleweight. The fifth one's has no comma, so it could join a
+// name of digits to an IP address.
+fn weights(player: &str) -> Asked {
+    let (core, now) = guild_of_13_named(members_of(player), |_, kept| {
+        let rows = kept.coleweight.profiles[8..].iter_mut();
+        for (row, weight) in rows.zip([727.59, 100_002.5, 110_002.75, 120_003.0, 130_003.25]) {
+            row.weight = weight;
+        }
+    });
+    (core, now, vec![types(player, "!cw top")])
+}
+
+fn gain_board(player: &str, command: &str, days: u32) -> Asked {
+    let (core, now) = guild_of_13_named(members_of(player), |members, kept| {
+        kept.coleweight.gains = gains(members, wall(0) - DAY * days);
+    });
+    (core, now, vec![types(player, command)])
+}
+
+// The guild has one competition with the longest name, after this change to it.
+fn competes(
+    player: &str,
+    command: &str,
+    change: fn(&[PlayerUuid], &mut Competition, &mut Kept),
+) -> Asked {
+    let midnight = wall(0) - SINCE_MIDNIGHT;
+    let (core, now) = guild_of_13_named(members_of(player), |members, kept| {
+        let mut planned = Competition {
+            name: longest_competition(),
+            ..competition(members, midnight, 30)
+        };
+        change(members, &mut planned, kept);
+        kept.competitions = vec![planned];
+    });
+    (core, now, vec![types(player, command)])
+}
+
+pub(super) const ROWS: &[Row] = &[
+    (
+        "coleweighttop",
+        weights,
+        &[
+            "Top coleweight, #1 {player} ",
+            " 130,003.25, #2 {12} ",
+            " 120,003, #3 {11} ",
+            " 110,002.75, #4 {10} ",
+            " 100,002.5, #5 {9} ",
+            " 727.59",
+        ],
+    ),
+    (
+        "coleweighttop",
+        |player| gain_board(player, "!cw week", 6),
+        &[
+            "Top coleweight (7d), #1 {player} +130,003.25 (6d), #2 {12} +120,003 (6d), #3 {11} +110,002.75 (6d), #4 {10} +100,002.5 (6d), #5 {9} +90,002.25 (6d)",
+        ],
+    ),
+    (
+        "coleweighttop",
+        |player| gain_board(player, "!cw month", 29),
+        &[
+            "Top coleweight (30d), #1 {player} +130,003.25 (29d), #2 {12} +120,003 (29d), #3 {11} +110,002.75 (29d), #4 {10} +100,002.5 (29d), #5 {9} +90,002.25 (29d)",
+        ],
+    ),
+    // #BUG-2: four more kinds of answer lose their end: before the start, while nobody has signed up
+    // or gained coleweight, and after a member leaves once the sign-ups are closed. Their rows come
+    // with the fix.
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp", |members, one, kept| {
+                kept.coleweight.gains = gains(members, one.first);
+            })
+        },
+        &["{competition}, #1 {player} +130,003.25", ", ends in 29d 1h"],
+    ),
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp", |members, one, _| {
+                one.first -= DAY * 30;
+                one.last -= DAY * 30;
+                one.stage = Stage::Ended;
+                one.unread = 125;
+                one.standings = members.iter().copied().zip((1..).map(high)).collect();
+            })
+        },
+        &["{competition} is over, #1 {player} +130,003.25"],
+    ),
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp", |members, one, _| {
+                one.first -= DAY * 30;
+                one.last -= DAY * 30;
+                one.stage = Stage::Ended;
+                one.standings = members.iter().map(|uuid| (*uuid, 0.0)).collect();
+            })
+        },
+        &["{competition} is over. Nobody who signed up gained coleweight."],
+    ),
+    (
+        "competition",
+        |player| competes(player, "!comp join", |_, one, _| one.sign_ups.clear()),
+        &["{player} signed up for {competition}. It ends in 29d 1h."],
+    ),
+    (
+        "competition",
+        |player| competes(player, "!comp join", |_, _, _| {}),
+        &["{player} is already signed up for {competition}."],
+    ),
+    (
+        "competition",
+        |player| competes(player, "!comp leave", |_, _, _| {}),
+        &["{player} is no longer signed up for {competition}."],
+    ),
+    (
+        "competition",
+        |player| competes(player, "!comp leave", |_, one, _| one.sign_ups.clear()),
+        &["{player} isn't signed up for {competition}."],
+    ),
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp join", |_, one, _| {
+                one.sign_ups.clear();
+                one.sign_up_until = Some(one.first - DAY);
+            })
+        },
+        &["Sign-ups for {competition} closed at the end of 2023-11-13 UTC."],
+    ),
+    (
+        "competition",
+        |player| {
+            competes(player, "!comp join", |members, one, _| {
+                one.removed_players = members.iter().copied().collect()
+            })
+        },
+        &["{player} was removed from {competition}. Ask an admin to change that."],
+    ),
+    (
+        "seen",
+        |player| {
+            seen(
+                player,
+                vec![fetched(status_of(player), &in_skyblock("dynamic"))],
+            )
+        },
+        &["{player} is currently online in SkyBlock (Private Island)"],
+    ),
+    (
+        "seen",
+        seen_before,
+        &["{player} was online 14 minutes ago in SkyBlock (Private Island)"],
+    ),
+    (
+        "seen",
+        |player| {
+            let offline = fetched(status_of(player), OFFLINE);
+            let logout = r#"{"success":true,"player":{"lastLogout":1400000000000}}"#;
+            seen(
+                player,
+                vec![offline, fetched(Fetch::Player(uuid_for(player)), logout)],
+            )
+        },
+        &["{player} was last logged out 3472d 5h ago on 2014-05-13 16:53 UTC"],
+    ),
+    ("boop", boop, &["Booped {player}."]),
+    (
+        "8ball",
+        |player| fun(player, "!8ball Will it fit?", &[(12, 7)]),
+        &["{player}, you'll drop a Handle first."],
+    ),
+    (
+        "coinflip",
+        |player| fun(player, "!coinflip", &[(2, 0)]),
+        &["{player} flipped heads."],
+    ),
+    (
+        "dice",
+        |player| roll(player, 6),
+        &[
+            "{player} rolled a 6 on the High Class Archfiend Dice and won 100M coins, after 12,345 rolls without one",
+        ],
+    ),
+    (
+        "dice",
+        |player| roll(player, 7),
+        &[
+            "{player} rolled a 7 on the High Class Archfiend Dice and won their first Archfiend Dye after 1,234,568 rolls!",
+        ],
+    ),
+    (
+        "pick",
+        |player| fun(player, "!pick Dungeons, Slayer", &[(2, 0)]),
+        &["{player}, I pick Dungeons."],
+    ),
+    (
+        "dicestats",
+        |player| dice(player, "!dice stats"),
+        &["{player} down 100B coins, 15,001 rolls, no sixes, no dyes, place 1 of 5"],
+    ),
+    (
+        "dicetop",
+        |player| dice(player, "!dice top"),
+        &[
+            "Top dice profit, #1 {player} down 100B, #2 {12} down 100.7B, #3 {11} down 101.3B, #4 {10} down 102B, #5 {9} down 102.7B, everyone down 506.7B",
+        ],
+    ),
+    ("link", linked, &["{player} is now linked to Discord."]),
+    (
+        "unlink",
+        unlinked,
+        &["{player} is no longer linked to Discord."],
+    ),
+];

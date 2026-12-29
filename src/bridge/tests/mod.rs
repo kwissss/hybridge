@@ -304,6 +304,9 @@ mod waitlist;
 mod waitlist_guild_info;
 mod waitlist_level;
 mod welcome;
+mod worst_name_profiles;
+mod worst_name_rows;
+mod worst_names;
 mod writes;
 
 use super::*;

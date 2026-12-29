@@ -1,0 +1,286 @@
+// The rows of worst_names.rs for the commands that show a SkyBlock profile.
+use serde_json::{Value, json};
+
+use super::bestiary::families;
+use super::board_lines::{DAY, gains};
+use super::coleweight::{changed, coleweight};
+use super::coleweight_top::guild_of_13_named;
+use super::collections::collections;
+use super::skyblock_lookups::apple_with;
+use super::worst_names::{Asked, Row, members_of, types};
+use super::*;
+
+// The longest of the 21 names that Hypixel gives to profiles, as the list of the community wiki has
+// them (hypixelskyblock.minecraft.wiki/w/Profile, read on 2026-12-29).
+const PROFILE: &str = "Pomegranate";
+const PROFILE_ID: &str = "22222222-2222-2222-2222-222222222222";
+const EXPERIENCE: u64 = 9_999_999_999;
+
+fn change(member: &mut Value) {
+    member["leveling"]["experience"] = 99_999.into();
+    member["player_data"]["experience"]["SKILL_FARMING"] = EXPERIENCE.into();
+    let dungeons = &mut member["dungeons"];
+    dungeons["secrets"] = 1_234_567.into();
+    dungeons["dungeon_types"]["catacombs"]["experience"] = EXPERIENCE.into();
+    for class in ["healer", "mage", "berserk", "archer", "tank"] {
+        dungeons["player_classes"][class]["experience"] = EXPERIENCE.into();
+    }
+    let time = 86_399_000;
+    dungeons["dungeon_types"]["master_catacombs"] = json!({
+        "tier_completions": {"7": 1_234_567},
+        "fastest_time": {"7": time},
+        "fastest_time_s": {"7": time},
+        "fastest_time_s_plus": {"7": time},
+    });
+    for slayer in ["zombie", "spider", "wolf", "enderman", "blaze", "vampire"] {
+        let boss = &mut member["slayer"]["slayer_bosses"][slayer];
+        boss["xp"] = 123_456_789.into();
+        for tier in 0..5 {
+            boss[format!("boss_kills_tier_{tier}")] = 123_456.into();
+        }
+    }
+    member["bestiary"] = json!({
+        "milestone": {"last_claimed_milestone": 1_234},
+        "kills": {"wiki_tiki_400": 1_234_567, "drowned_captain_74": 1_234_567, "atoll_croaker_45": 123_456},
+        "deaths": {"wiki_tiki_400": 1_234, "drowned_captain_74": 1_234, "atoll_croaker_45": 123_456},
+    });
+    for tier in ["none", "hot", "burning", "fiery", "infernal"] {
+        member["nether_island_player_data"]["kuudra_completed_tiers"][tier] = 1_234_567.into();
+    }
+    member["trophy_fish"] = json!({
+        "blobfish_bronze": 123_456_789,
+        "blobfish_silver": 1,
+        "blobfish_gold": 1,
+        "blobfish_diamond": 1,
+    });
+    for kind in member["currencies"]["essence"]
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+    {
+        kind["current"] = 9_999_999.into();
+    }
+    member["currencies"]["coin_purse"] = 999_900_000_000_u64.into();
+    member["profile"]["bank_account"] = 999_900_000_000_u64.into();
+    member["inventory"] = json!({"inv_contents": {"type": 0, "data": "H4sI"}});
+    member["collection"] = json!({"LOTUS": 249_999, "MITHRIL_ORE": EXPERIENCE});
+}
+
+fn profiles() -> Event {
+    let mut body: Value = serde_json::from_str(&apple_with(change)).unwrap();
+    let apple = &mut body["profiles"][1];
+    apple["cute_name"] = PROFILE.into();
+    apple["profile_id"] = PROFILE_ID.into();
+    apple["banking"]["balance"] = 999_900_000_000_u64.into();
+    fetched(Fetch::Profiles(POLARBLUNK), &body.to_string())
+}
+
+// The player has the profile of PolarBlunk.
+fn asks(player: &str, command: &str, answers: Vec<Event>) -> Asked {
+    let kept = Kept {
+        player_names: vec![PlayerName {
+            uuid: POLARBLUNK,
+            name: player.into(),
+            at: wall(0),
+        }],
+        ..Kept::default()
+    };
+    let (core, now) = settled_core_with(kept);
+    let question = types(player, &command.replace("{player}", player));
+    let events = std::iter::once(question).chain(answers).collect();
+    (core, now, events)
+}
+
+fn lookup(player: &str, command: &str) -> Asked {
+    asks(player, command, vec![profiles()])
+}
+
+fn networth(player: &str) -> Asked {
+    let museum = Fetch::Museum(ProfileId::parse(PROFILE_ID).unwrap());
+    let answers = vec![
+        profiles(),
+        fetched(Fetch::NetworthPrices, ""),
+        fetched(Fetch::NetworthItems, ""),
+        fetched_with_limit(museum, 500, "", None),
+        Event::NetworthCalculated {
+            player: POLARBLUNK,
+            total: Ok(999_900_000_000.0),
+        },
+    ];
+    asks(player, "!networth", answers)
+}
+
+fn own_coleweight(player: &str) -> Asked {
+    let mut uuid = None;
+    let (core, now) = guild_of_13_named(members_of(player), |members, kept| {
+        kept.coleweight.gains = gains(members, wall(0) - DAY * 7);
+        uuid = members.last().copied();
+    });
+    let body = changed(|body| {
+        body["profile"] = PROFILE.into();
+        body["coleweight"] = 123_456.78.into();
+        body["rank"] = 1_234_567.into();
+        body["percentile"] = 99.99.into();
+    });
+    let answer = fetched(coleweight(uuid.unwrap()), &body);
+    (core, now, vec![types(player, "!cw"), answer])
+}
+
+pub(super) const PROFILE_ROWS: &[Row] = &[
+    (
+        "level",
+        |player| lookup(player, "!level"),
+        &[
+            "SkyBlock level for {player} (Pomegranate): 999 | Total XP: 99,999 | XP for level 1,000: 1",
+        ],
+    ),
+    (
+        "skills",
+        |player| lookup(player, "!skills"),
+        &[
+            "{player} (Pomegranate) skill average 55.7, Farming 60, Mining 60, Combat 60, Foraging 57, Fishing 50, Enchanting 60, Alchemy 50, Carpentry 50, Taming 60, Hunting 50",
+        ],
+    ),
+    (
+        "skills",
+        |player| lookup(player, "!skills {player} farming"),
+        &[
+            "Farming level for {player} (Pomegranate): 60 | Total XP: 9,999,999,999 | Overflow XP: 9,888,327,574",
+        ],
+    ),
+    (
+        "catacombs",
+        |player| lookup(player, "!catacombs"),
+        &[
+            "{player} (Pomegranate) Catacombs 50, 1,234,567 secrets, class average 50.0, Healer 50, Mage 50, Berserk 50, Archer 50, Tank 50",
+        ],
+    ),
+    (
+        "catacombs",
+        |player| lookup(player, "!catacombs {player} berserk"),
+        &[
+            "Berserk level for {player} (Pomegranate): 50 | Total XP: 9,999,999,999 | Overflow XP: 9,430,190,359",
+        ],
+    ),
+    (
+        "slayer",
+        |player| lookup(player, "!slayer"),
+        &[
+            "{player} (Pomegranate) slayers, Zombie 9 (123.5M XP), Spider 9 (123.5M XP), Wolf 9 (123.5M XP), Enderman 9 (123.5M XP), Blaze 9 (123.5M XP), Vampire 5 (123.5M XP)",
+        ],
+    ),
+    (
+        "slayer",
+        |player| lookup(player, "!slayer {player} enderman"),
+        &[
+            "Enderman slayer data for {player} (Pomegranate): Total XP: 123,456,789 | Tier kills: (123,456 | 123,456 | 123,456 | 123,456 | 123,456)",
+        ],
+    ),
+    (
+        "bestiary",
+        |player| lookup(player, "!bestiary"),
+        &["{player} (Pomegranate) bestiary milestone 1,234, counting claimed rewards"],
+    ),
+    (
+        "bestiary",
+        |player| {
+            asks(
+                player,
+                "!bestiary {player} wiki tiki",
+                vec![families(), profiles()],
+            )
+        },
+        &["Wiki Tiki data for {player} (Pomegranate) k/d (kdr): 1234567/1234 (1000.46)"],
+    ),
+    (
+        "bestiary",
+        |player| {
+            asks(
+                player,
+                "!bestiary {player} lotus atoll",
+                vec![families(), profiles()],
+            )
+        },
+        &[
+            "Lotus Atoll bestiary for {player} (Pomegranate) k/d (kdr): Drowned Captain 1234567/1234 (1000.46) Atoll Croaker 123456/123456 (1.00)",
+        ],
+    ),
+    (
+        "floor",
+        |player| lookup(player, "!m7"),
+        &[
+            "M7 data for {player} (Pomegranate): Completions: 1,234,567 | Fastest time: 23h 59m | Fastest time (S): 23h 59m | Fastest time (S+): 23h 59m",
+        ],
+    ),
+    (
+        "kuudra",
+        |player| lookup(player, "!kuudra"),
+        &[
+            "{player} (Pomegranate) Kuudra runs, Basic 1,234,567, Hot 1,234,567, Burning 1,234,567, Fiery 1,234,567, Infernal 1,234,567",
+        ],
+    ),
+    (
+        "trophyfish",
+        |player| lookup(player, "!trophyfish"),
+        &[
+            "Trophy fish for {player} (Pomegranate): Total: 123456792 | Bronze: 1/18 | Silver: 1/18 | Gold: 1/18 | Diamond: 1/18",
+        ],
+    ),
+    (
+        "essence",
+        |player| lookup(player, "!essence"),
+        &[
+            "{player} (Pomegranate) essence, ",
+            "Undead 9,999,999",
+            "Crimson 9,999,999",
+            "Wither 9,999,999",
+            "Safari 9,999,999",
+            "Ice 9,999,999",
+            "Diamond 9,999,999",
+            "Gold 9,999,999",
+            "Spider 9,999,999",
+            "Dragon 9,999,999",
+        ],
+    ),
+    (
+        "purse",
+        |player| lookup(player, "!purse"),
+        &["{player} (Pomegranate) purse 999.9B coins, bank 999.9B, personal bank 999.9B"],
+    ),
+    (
+        "networth",
+        networth,
+        &[
+            "{player} (Pomegranate) networth 999.9B, purse 999.9B, bank 999.9B, personal bank 999.9B, museum not available",
+        ],
+    ),
+    (
+        "collection",
+        |player| {
+            asks(
+                player,
+                "!collection {player} lotus",
+                vec![collections(), profiles()],
+            )
+        },
+        &["Lotus data for {player} (Pomegranate): 10/11 (249,999/250,000)"],
+    ),
+    (
+        "collection",
+        |player| {
+            asks(
+                player,
+                "!collection {player} mithril",
+                vec![collections(), profiles()],
+            )
+        },
+        &["{player} (Pomegranate) has 9,999,999,999 Mithril."],
+    ),
+    (
+        "coleweight",
+        own_coleweight,
+        &[
+            "{player} (Pomegranate) has 123,457 coleweight (#1,234,567, top 99.99%), +130,003.25 in 7 days.",
+        ],
+    ),
+];
