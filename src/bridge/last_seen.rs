@@ -181,7 +181,7 @@ impl Core {
             self.last_seen.came_online(player.uuid, at);
         } else {
             self.last_seen.online.remove(&player.uuid);
-            self.logout_after_answer(player.uuid, at);
+            self.logout_seen(player.uuid, at);
         }
         self.last_seen.write(player.uuid, at);
         self.seen_saved()
