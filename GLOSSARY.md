@@ -143,7 +143,7 @@ The code from Microsoft that logs in the bridge account, with its link.
 _Avoid_: Device code, OTC
 
 **Disabled feature**:
-A feature that the bridge does not run because it lacks a permission or a channel on Discord, or a guild permission of the bridge account's rank in the game. Admins can set it up, and it starts once the bridge has what it needs.
+A feature that the bridge does not run because it lacks a permission or a channel on Discord, a guild permission of the bridge account's rank in the game, or a Hypixel key. Admins can set it up, and it starts once the bridge has what it needs.
 _Avoid_: Warning, broken feature, missing permission alert
 
 **MOTD**:
@@ -329,7 +329,7 @@ The image of a player's head that the head service gives for the current skin. A
 _Avoid_: Head image, skin
 
 **Mark**:
-An emoji of the bot's Discord application before a line, which says what it is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the transparent blank mark holds the place of a head emoji that is uploading.
+An emoji of the bot's Discord application before a line, which says what it is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the transparent blank mark holds the place of a head emoji that is uploading. In the code, `BlankMarks` are the posts that show the blank mark until their edit.
 _Avoid_: Icon, icon set, status emoji
 
 **Chat look**:
@@ -503,7 +503,7 @@ The pairing of one Discord member with one Minecraft account, which the member p
 _Avoid_: Connection
 
 **Auto-link**:
-A link that the bridge makes because the Hypixel profile of a player who joins the guild names a server member. It reads the profile once, at the join, and stores the Discord name for 7 days.
+A link that the bridge makes because a new guild member's Hypixel profile names a server member.
 _Avoid_: Auto-verify
 
 **Link members**:
