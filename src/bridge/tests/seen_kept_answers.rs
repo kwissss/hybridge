@@ -224,7 +224,7 @@ fn a_logout_during_the_read_wins_over_an_online_answer_until_a_login() {
             "Steve was last logged out 1s ago on 2023-11-14 22:13 UTC",
             logged_out,
         ),
-        (true, "Steve is online.", online),
+        (true, "Steve is currently online in SkyBlock (Hub)", online),
     ] {
         let (mut core, now) = settled_core_with(directory());
         let at = |seconds| now + Duration::from_secs(seconds);
@@ -267,4 +267,39 @@ fn a_logout_during_the_read_does_not_show_for_a_player_who_hides_their_status() 
     let answered = core.handle(fetched(PLAYER, HIDDEN), at(4));
     let hidden = "Steve hides their online status on Hypixel.";
     assert_eq!(answers(&mut core, answered, at(4)), [gc(hidden)]);
+}
+
+// After a lost connection, the bridge no longer sees whether Steve is online.
+#[test]
+fn a_login_during_the_read_wins_over_the_logout_also_after_a_lost_connection() {
+    let (mut core, now) = settled_core_with(directory());
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(prefix_from(7, "!seen Steve"), now);
+    core.handle(line("Guild > Steve left."), at(1));
+    core.handle(line("Guild > Steve joined."), at(2));
+    let answered = core.handle(fetched(STATUS, &in_skyblock("hub")), at(3));
+    assert_eq!(
+        answers(&mut core, answered, at(3)),
+        [gc("Steve is currently online in SkyBlock (Hub)")]
+    );
+    core.handle(DISCONNECT, at(120));
+    core.handle(RECONNECT, at(180));
+    let actions = core.handle(discord("Alice", "!seen Steve"), at(603));
+    let mut actions = shown_over_time(&mut core, actions, at(603));
+    actions.extend(core.handle(Event::Tick, at(620)));
+    let post = "**Steve** was online <t:1700000006:R> in **SkyBlock** (**Hub**)";
+    assert_eq!(told(actions).1, post);
+}
+
+// Hypixel can still name the logout before the one that the bridge saw.
+#[test]
+fn a_logout_during_the_read_wins_over_an_older_one() {
+    let (mut core, now) = settled_core_with(directory());
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(prefix_from(7, "!seen Steve"), now);
+    core.handle(line("Guild > Steve left."), at(1));
+    core.handle(fetched(STATUS, OFFLINE), at(2));
+    let answered = core.handle(fetched(PLAYER, LOGGED_OUT), at(3));
+    let line = "Steve was last logged out 2s ago on 2023-11-14 22:13 UTC";
+    assert_eq!(answers(&mut core, answered, at(3)), [gc(line)]);
 }

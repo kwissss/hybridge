@@ -43,7 +43,7 @@ pub(in crate::bridge) struct SeenCommands {
 
 struct Reading {
     since: SystemTime,
-    // The last logout that the bridge saw since then.
+    // The last logout that the bridge saw since then, without a login after it.
     logout: Option<SystemTime>,
 }
 
@@ -139,6 +139,12 @@ impl Core {
         self.online_status_found(uuid, logout.map(OnlineStatus::Offline), now)
     }
 
+    pub(in crate::bridge) fn login_seen(&mut self, uuid: PlayerUuid) {
+        if let Some(reading) = self.seen_commands.reading.get_mut(&uuid) {
+            reading.logout = None;
+        }
+    }
+
     // A logout that the bridge saw is newer than the kept answer about the player, and than the
     // answer to a read that runs. The kept answer keeps its end, and one that says that the player
     // hides their online status stays. The bridge can learn late whose logout a line shows, so an
@@ -177,10 +183,14 @@ impl Core {
     ) -> Vec<Action> {
         let reading = self.seen_commands.reading.remove(&uuid);
         let status = match (status, reading.and_then(|reading| reading.logout)) {
-            // Hypixel shows the player as online, so they do not hide the time of the logout.
-            (Ok(OnlineStatus::Online(_)), Some(logout)) => {
-                Ok(OnlineStatus::Offline(LastLogout::At(logout)))
-            }
+            // Hypixel shows this player's status or a time, so they do not hide the logout.
+            (
+                Ok(
+                    OnlineStatus::Online(_)
+                    | OnlineStatus::Offline(LastLogout::At(_) | LastLogout::OnlyLogin(_)),
+                ),
+                Some(logout),
+            ) => Ok(OnlineStatus::Offline(LastLogout::At(logout))),
             (status, _) => status,
         };
         let answers = &mut self.seen_commands.answers;

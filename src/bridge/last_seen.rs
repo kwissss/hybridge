@@ -179,6 +179,7 @@ impl Core {
         };
         if online {
             self.last_seen.came_online(player.uuid, at);
+            self.login_seen(player.uuid);
         } else {
             self.last_seen.online.remove(&player.uuid);
             self.logout_seen(player.uuid, at);
