@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::{Category, Definition, Invocation, Level, PLAYER, Run, valid_player_name};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::directory::INVALID_NAME;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::runner::{GuildCommand, Outcome, ReplyLine};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
@@ -39,9 +40,7 @@ fn boop(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
             "Name a player, for example {}boop PolarBlunk.",
             core.settings.command_prefix()
         )),
-        Some(player) if !valid_player_name(&player) => {
-            Err("That is not a valid player name.".into())
-        }
+        Some(player) if !valid_player_name(&player) => Err(INVALID_NAME.into()),
         Some(_) if !core.connections.minecraft() => Err(NOT_CONNECTED.into()),
         Some(_) if core.runner.waits_or_went_out_within(KIND, GAP, now) => Err(TOO_SOON.into()),
         Some(player) => Ok(player),

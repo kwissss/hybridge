@@ -51,12 +51,12 @@ fn the_mayor_and_the_minister_show_on_a_line_each_in_the_bridge_channel() {
         let (line, post) = mayor(&[], &paul(), asks);
         assert_eq!(
             line,
-            "gc Mayor Paul with Marauder, Prospection and Benediction, minister Diana with \
+            "gc Mayor Paul with Marauder, Prospection, and Benediction, minister Diana with \
              Mythological Ritual."
         );
         assert_eq!(
             post,
-            "Mayor **Paul** with Marauder, Prospection and Benediction\n\
+            "Mayor **Paul** with Marauder, Prospection, and Benediction\n\
              Minister **Diana** with Mythological Ritual"
         );
     }
@@ -64,12 +64,12 @@ fn the_mayor_and_the_minister_show_on_a_line_each_in_the_bridge_channel() {
 
 #[test]
 fn a_line_that_the_game_gets_changed_shows_in_the_bridge_channel_as_changed() {
-    let rewritten = "Mayor Paul with Marauder, EZP_Z and Benediction, minister Diana with \
+    let rewritten = "Mayor Paul with Marauder, EZP_Z, and Benediction, minister Diana with \
                      Mythological Ritual.";
     let escaped = rewritten.replace('_', "\\_");
     let long = ELECTION.replace("EZPZ", &"a".repeat(300));
     let cut = format!("Mayor Paul with Marauder, {}…", "a".repeat(223));
-    let censored = "Mayor Paul with Marauder, Prospection and Benediction, minister [censored] \
+    let censored = "Mayor Paul with Marauder, Prospection, and Benediction, minister [censored] \
                     with Mythological Ritual.";
     for (row, filtered, election, game, discord) in [
         ("a filtered word", "diana", paul(), censored, censored),

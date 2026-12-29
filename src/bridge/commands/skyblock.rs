@@ -43,22 +43,6 @@ pub(super) fn pick<'a, T>(
     (entries.iter()).find(|entry| name(entry).eq_ignore_ascii_case(wanted))
 }
 
-pub(in crate::bridge) fn and_list(items: &[String]) -> String {
-    listed(items, "and")
-}
-
-pub(super) fn or_list(items: &[String]) -> String {
-    listed(items, "or")
-}
-
-fn listed(items: &[String], conjunction: &str) -> String {
-    match items.split_last() {
-        Some((last, [])) => last.clone(),
-        Some((last, others)) => format!("{} {conjunction} {last}", others.join(", ")),
-        None => String::new(),
-    }
-}
-
 pub(super) fn level_of(experience: u64, totals: &[u64]) -> usize {
     totals.iter().filter(|&&total| total <= experience).count()
 }

@@ -94,7 +94,7 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_g
         (
             "open and met",
             vec![rule("Elite", Some(50_000), Some(300), Some(200))],
-            "Alex's next rank is Elite, with SkyBlock level 188 of 200, 231 of 300 days in the guild and 60,000 of 50,000 guild experience in 7 days.",
+            "Alex's next rank is Elite, with SkyBlock level 188 of 200, 231 of 300 days in the guild, and 60,000 of 50,000 guild experience in 7 days.",
             "Alex's next rank is Elite.\n\
              SkyBlock level 188 of 200\n\
              231 of 300 days in the guild\n\
@@ -200,7 +200,7 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [gc(
-            "Alex's next rank is Elite, with SkyBlock level unknown of 200, unknown of 200 days in the guild and unknown of 50,000 guild experience in 7 days."
+            "Alex's next rank is Elite, with SkyBlock level unknown of 200, unknown of 200 days in the guild, and unknown of 50,000 guild experience in 7 days."
         )]
     );
     // Only the profile does not come.
@@ -453,7 +453,7 @@ fn the_longest_answer_fits_into_one_game_line() {
     let mut actions = core.handle(line(&typed), now);
     let failed = fetched_with_limit(Fetch::Profiles(ALEX), 500, "", None);
     actions.extend(core.handle(failed, now));
-    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level unknown of 4,294,967,295, 231 of 4,294,967,295 days in the guild and 9,999,999 of 4,294,967,295 guild experience in 7 days. They get Cdefghijklmnopqr now.";
+    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level unknown of 4,294,967,295, 231 of 4,294,967,295 days in the guild, and 9,999,999 of 4,294,967,295 guild experience in 7 days. They get Cdefghijklmnopqr now.";
     assert!(whole.len() <= 255);
     let sent = sends_over_time(&mut core, actions, now);
     assert!(sent.contains(&Action::SendInGame(whole.into())), "{sent:?}");

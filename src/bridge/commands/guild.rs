@@ -4,7 +4,7 @@ use super::replies::mentions_player;
 use super::{Argument, Definition, Level, Run, valid_player_name};
 use crate::bridge::Core;
 use crate::bridge::chat_line::ChatLine;
-use crate::bridge::directory::Player;
+use crate::bridge::directory::{INVALID_NAME, Player};
 use crate::bridge::game_permissions::GamePermission;
 use crate::bridge::in_game::{GameLine, TooLong};
 use crate::bridge::member_list::Membership;
@@ -250,7 +250,7 @@ pub(super) fn player(input: &GuildInput) -> Result<String, &'static str> {
     if valid_player_name(&input.player) {
         Ok(input.player.clone())
     } else {
-        Err("That is not a valid player name.")
+        Err(INVALID_NAME)
     }
 }
 

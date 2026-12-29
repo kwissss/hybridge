@@ -2,6 +2,7 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::Press;
+use super::answer_style::and_list;
 use super::auto_rank_preview::{Preview, preview_blocks, preview_rows};
 use super::coleweight::LEADERBOARD_PLACES;
 use super::commands::Level;
@@ -100,7 +101,7 @@ fn rules_text(rules: &[RankRule]) -> String {
         .iter()
         .map(|rule| match rule.conditions() {
             conditions if conditions.is_empty() => rule.rank.to_string(),
-            conditions => format!("{} with {}", rule.rank, conditions.join(" and ")),
+            conditions => format!("{} with {}", rule.rank, and_list(&conditions)),
         })
         .collect();
     rules.join("; ")

@@ -2,10 +2,9 @@ use std::cmp::Reverse;
 use std::time::{Duration, SystemTime};
 
 use super::mayor::next_mayor;
-use super::skyblock::and_list;
 use super::{Category, Definition, Level, Run};
 use crate::bridge::CommandAnswer;
-use crate::bridge::answer_style::duration;
+use crate::bridge::answer_style::{and_list, duration};
 use crate::bridge::bold::{bold, on_discord, without_bold};
 use crate::bridge::cards::unix;
 use crate::bridge::in_game::GameLine;

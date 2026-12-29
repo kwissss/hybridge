@@ -1,8 +1,8 @@
 use std::time::{Duration, Instant};
 
 use super::next_mayor::{NEXT_MAYOR, next_mayor_answer};
-use super::skyblock::and_list;
 use super::{Category, Definition, Invocation, Level, Run};
+use crate::bridge::answer_style::and_list;
 use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::cached::{Cached, State};
 use crate::bridge::fetches::{Fetch, unavailable};

@@ -223,3 +223,22 @@ fn a_long_throttle_ends_the_reads_of_the_preview_and_confirm_appears() {
     let page = core.handle(panel_press("auto_ranks:next", &[], "b5"), at);
     assert_eq!(buttons(panel_of(&page))[1].0, "Confirm");
 }
+
+#[test]
+fn the_audit_of_new_rules_lists_all_the_conditions_of_a_rank() {
+    let every_condition = RankRule {
+        global_place: Some(5),
+        ..rule("Elite", Some(250_000), Some(365), Some(500))
+    };
+    let (mut core, now) = page(vec![rule("Member", None, None, None), every_condition]);
+    let days = &["off", "300", "off", "off"];
+    core.handle(panel_press("auto_ranks:conditions:Elite", days, "b1"), now);
+    core.handle(panel_press("auto_ranks:save", &[], "b2"), now);
+    let confirmed = core.handle(panel_press("auto_ranks:confirm", &[], "b3"), now);
+    assert_eq!(
+        audits(&confirmed),
+        [
+            "Rank rules · Members › Automatic ranks\n**Before:** Member; Elite with 250,000 guild experience in 7 days, 365 days in the guild, SkyBlock level 500, and coleweight place in the top 5\n**After:** Member; Elite with 300 days in the guild"
+        ]
+    );
+}

@@ -5,8 +5,8 @@ use super::*;
 
 // Hypixel's chat changes a line with "ez", so the game line has an underscore.
 const PAUL_LINE: &str =
-    "Mayor Paul with Marauder, EZP_Z and Benediction, minister Diana with Mythological Ritual.";
-const JERRY_LINE: &str = "Mayor Jerry with Perkpocalypse, Statspocalypse and Jerrypocalypse.";
+    "Mayor Paul with Marauder, EZP_Z, and Benediction, minister Diana with Mythological Ritual.";
+const JERRY_LINE: &str = "Mayor Jerry with Perkpocalypse, Statspocalypse, and Jerrypocalypse.";
 const FAILED: &str = "The Hypixel API is not available. Try again later.";
 
 fn typed(command: &str) -> Event {
@@ -79,7 +79,7 @@ fn the_line_fits_in_the_game_with_5_perks_of_the_longest_names() {
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [gc(
-            "Mayor Finnegan with Luck of the Sea 2.0, Sharing is Caring, Blooming Business, A Time for Giving and SLASHED Pricing, minister Diana with Mythological Ritual."
+            "Mayor Finnegan with Luck of the Sea 2.0, Sharing is Caring, Blooming Business, A Time for Giving, and SLASHED Pricing, minister Diana with Mythological Ritual."
         )]
     );
 }
