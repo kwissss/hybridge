@@ -10,6 +10,7 @@ fn steve_says(text: &str) -> Event {
     Event::ChatLine(ChatText {
         text: format!("Guild > [MVP+] Steve [SWEAT]: {text}"),
         colors: vec![(0, 0x00AA00), (8, AQUA)],
+        sender: None,
     })
 }
 

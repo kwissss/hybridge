@@ -1,3 +1,5 @@
+use super::PlayerUuid;
+use super::directory::valid_player_name;
 use super::discord_text::OutsideText;
 use super::game_text::{self, Boundary, GameText};
 use super::guild_ranks::Rank;
@@ -104,22 +106,30 @@ pub struct ClassifiedLine {
     pub chat: Option<ChatLine>,
     // Where an answer starts or ends in the packet.
     pub boundaries: Vec<Boundary>,
+    // The author of a guild or officer chat line, when Hypixel gave the UUID with it.
+    pub author: Option<PlayerUuid>,
 }
 
 impl ClassifiedLine {
     // None for a packet that holds neither text nor a boundary.
-    pub fn new(text: &str, colors: &[(usize, u32)]) -> Option<Self> {
+    pub fn new(text: &str, colors: &[(usize, u32)], sender: Option<PlayerUuid>) -> Option<Self> {
         let GameText {
             text,
             colors,
             boundaries,
         } = game_text::read(text, colors)?;
         let chat = account_joined(&text, &colors).or_else(|| parse(&text));
+        // Another line can hold a UUID too, such as that of the receiver of a private message.
+        let author = match &chat {
+            Some(ChatLine::Message { name, .. }) if valid_player_name(name) => sender,
+            _ => None,
+        };
         Some(Self {
             text,
             colors,
             chat,
             boundaries,
+            author,
         })
     }
 

@@ -438,6 +438,7 @@ pub(super) mod tests {
             let line = Event::ChatLine(ChatText {
                 text: format!("Guild > [VIP] Steve [Member]: {text}"),
                 colors: Vec::new(),
+                sender: None,
             });
             let (exported, spans) = exported("chat_line", line);
             let expected = [

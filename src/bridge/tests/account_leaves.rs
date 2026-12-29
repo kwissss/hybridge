@@ -15,6 +15,7 @@ fn kicked() -> Event {
     Event::ChatLine(ChatText {
         text: KICKED.into(),
         colors: vec![(0, MC_YELLOW), (34, MC_GREEN), (46, MC_YELLOW)],
+        sender: None,
     })
 }
 

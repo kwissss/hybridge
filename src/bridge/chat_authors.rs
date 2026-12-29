@@ -4,6 +4,7 @@ use super::commands::link::LINK;
 use super::commands::{Definition, Invocation};
 use super::directory::{Player, Unknown, Waiting};
 use super::held_posts::HeadWait;
+use super::shown_name::ShownName;
 use super::{
     Action, Caller, Card, CardHead, Chat, CommandAnswer, Core, HeadSize, PlayerUuid, Requester,
 };
@@ -65,6 +66,7 @@ impl Core {
     pub(super) fn find_author(
         &mut self,
         name: &str,
+        uuid: Option<PlayerUuid>,
         number: u64,
         chat: Chat,
         command: Option<Typed>,
@@ -76,8 +78,18 @@ impl Core {
             command,
             at: self.wall_time(now),
         };
-        self.chat_authors.finding.push(name, line);
-        self.find_uuid(name, now)
+        let Some(uuid) = uuid else {
+            self.chat_authors.finding.push(name, line);
+            return self.find_uuid(name, now);
+        };
+        // The commands of the author's earlier lines, which can wait for the name, run first.
+        let mut actions = self.named_in_chat(uuid, name, now);
+        let author = Player {
+            uuid,
+            name: ShownName::new(name),
+        };
+        actions.extend(self.author_found(line, Ok(author), now));
+        actions
     }
 
     // Each feature keeps its own rule for an author whom the player directory found no UUID for.

@@ -13,7 +13,7 @@ use super::{Action, Core, NamedPlayer, Part, PlayerUuid, RowChanges};
 // never points at the wrong player.
 const FRESH: Duration = Duration::from_secs(14 * 24 * 3600);
 
-// A player's name and UUID as Mojang last gave them.
+// A player's name and UUID as Mojang, or a chat line of the player, last gave them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlayerName {
     pub uuid: PlayerUuid,
@@ -137,7 +137,7 @@ impl<T> Waiting<T> {
 
 #[derive(Default)]
 pub(super) struct Directory {
-    // The last name that Mojang gave for each UUID, which shows however old it is.
+    // The last name that Mojang or a chat line gave for each UUID, which shows however old it is.
     names: HashMap<PlayerUuid, PlayerName>,
     // An answer from before this time names the UUID but finds no UUID for the name.
     fresh_since: Option<SystemTime>,
@@ -269,6 +269,26 @@ impl Core {
         if self.name_of(uuid).is_none() {
             self.fetch_in_background(Fetch::NameOfUuid(uuid));
         }
+    }
+
+    // Hypixel gave both with a chat line. It shows the name from the player's last login, which can
+    // be older than Mojang's answer, so another name than the kept one counts only once Mojang
+    // gives it.
+    pub(super) fn named_in_chat(
+        &mut self,
+        uuid: PlayerUuid,
+        name: &str,
+        now: Instant,
+    ) -> Vec<Action> {
+        if self.uuid_of(name) == Some(uuid) {
+            return vec![];
+        }
+        if (self.name_of(uuid)).is_some_and(|kept| !kept.eq_ignore_ascii_case(name)) {
+            self.fetch_in_background(Fetch::NameOfUuid(uuid));
+            return vec![];
+        }
+        let lookup = Fetch::UuidOfName(name.to_ascii_lowercase());
+        self.directory_answer(lookup, Ok((uuid, name.into())), now)
     }
 
     pub(super) fn directory_tick(&mut self, now: Instant) {

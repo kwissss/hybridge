@@ -23,14 +23,22 @@ fn steve_says(text: &str) -> Event {
         (at(" [SWEAT]"), TAG_GREEN),
         (at(": "), 0xFFFFFF),
     ];
-    Event::ChatLine(ChatText { text: line, colors })
+    Event::ChatLine(ChatText {
+        text: line,
+        colors,
+        sender: None,
+    })
 }
 
 // A VIP without a guild rank tag.
 fn vip_steve_says(text: &str) -> Event {
     let line = format!("Guild > [VIP] Steve: {text}");
     let colors = vec![(0, 0x00AA00), (8, VIP_GREEN), (19, 0xFFFFFF)];
-    Event::ChatLine(ChatText { text: line, colors })
+    Event::ChatLine(ChatText {
+        text: line,
+        colors,
+        sender: None,
+    })
 }
 
 // The default look, which the tests' settings change.

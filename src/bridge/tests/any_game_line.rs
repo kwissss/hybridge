@@ -63,7 +63,11 @@ fn chat_line(text: String, starts: Vec<(Index, u32)>) -> Event {
     }
     colors.sort_by_key(|&(at, _)| at);
     colors.dedup_by_key(|&mut (at, _)| at);
-    Event::ChatLine(ChatText { text, colors })
+    Event::ChatLine(ChatText {
+        text,
+        colors,
+        sender: None,
+    })
 }
 
 fn line_event() -> impl Strategy<Value = Event> {

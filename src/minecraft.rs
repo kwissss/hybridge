@@ -1,3 +1,4 @@
+mod chat_text;
 mod location;
 
 use std::sync::{Arc, Mutex};
@@ -11,20 +12,20 @@ use azalea::ecs::prelude::{Local, World};
 use azalea::ecs::schedule::{ScheduleLabel, Schedules, SingleThreadedExecutor};
 use azalea::prelude::*;
 use azalea::task_pool::{TaskPoolOptions, TaskPoolPlugin, TaskPoolThreadAssignmentPolicy};
-use azalea::{ClientBuilder, DefaultPlugins, Event as GameEvent, FormattedText, NoState};
+use azalea::{ClientBuilder, DefaultPlugins, Event as GameEvent, NoState};
 use tokio::sync::mpsc;
 use tracing::{Span, debug, error, info, warn};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
-use crate::bridge::{ChatText, Event, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
+use crate::bridge::{Event, PlayerUuid, SEND_INTERVAL, Side, stop_reason};
 use crate::instruments::Queue;
 use crate::microsoft_login::{LoginError, LoginStop, blocking, login, login_client};
 use crate::store::Store;
 use crate::telemetry::{FULL_ERROR, Traced, queue_waited};
+use chat_text::chat_text;
 use location::{LocationEvents, NewLocation, registration};
 
 const SERVER: &str = "mc.hypixel.net";
-const WHITE: u32 = 0xFFFFFF;
 
 // Each failure in a row doubles the wait, from FIRST_DELAY up to MAX_DELAY. A session
 // that lasts STABLE_SESSION counts as a success.
@@ -353,12 +354,8 @@ async fn handle(client: Client, event: GameEvent, state: State) {
                 Event::Connected(Side::Minecraft)
             }
             GameEvent::Chat(packet) => {
-                let mut line = ChatText {
-                    text: String::new(),
-                    colors: Vec::new(),
-                };
-                flatten_chat(&packet.message(), None, &mut line);
-                debug!(line = line.text, colors = ?line.colors, "chat line");
+                let line = chat_text(&packet.message());
+                debug!(line = line.text, colors = ?line.colors, sender = ?line.sender, "chat line");
                 Event::ChatLine(line)
             }
             GameEvent::Disconnect(reason) => {
@@ -418,34 +415,4 @@ fn needs_new_login(reason: &str) -> bool {
     reason
         .to_ascii_lowercase()
         .contains("failed to verify username")
-}
-
-// Walks the components in the order that azalea's own text conversion uses.
-// A translation's text component already holds the translation's siblings.
-fn flatten_chat(component: &FormattedText, parent_color: Option<u32>, line: &mut ChatText) {
-    let text = match component.clone() {
-        FormattedText::Text(text) => text,
-        FormattedText::Translatable(c) => c.into_text_component().unwrap_or_default(),
-        FormattedText::Keybind(c) => c.into_text_component(),
-        FormattedText::Score(c) => c.into_text_component(),
-        FormattedText::Selector(c) => c.into_text_component(),
-        FormattedText::Nbt(c) => c.into_text_component(),
-        FormattedText::Object(c) => c.into_text_component(),
-    };
-    let color = text
-        .base
-        .style
-        .color
-        .as_ref()
-        .map(|color| color.value)
-        .or(parent_color);
-    // Minecraft shows text without a color in white, so a run starts there too.
-    let shown = color.unwrap_or(WHITE);
-    if !text.text.is_empty() {
-        line.colors.push((line.text.len(), shown));
-        line.text.push_str(&text.text);
-    }
-    for sibling in &text.base.siblings {
-        flatten_chat(sibling, color, line);
-    }
 }

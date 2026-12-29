@@ -23,6 +23,7 @@ pub(super) fn listed(text: &str, online: &[bool]) -> Event {
     Event::ChatLine(ChatText {
         text: text.into(),
         colors,
+        sender: None,
     })
 }
 
@@ -109,6 +110,7 @@ fn in_one_packet(events: Vec<Event>) -> Event {
     let mut packet = ChatText {
         text: String::new(),
         colors: Vec::new(),
+        sender: None,
     };
     for (index, event) in events.into_iter().enumerate() {
         let Event::ChatLine(line) = event else {
