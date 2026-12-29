@@ -60,5 +60,10 @@
     "helper/functions.js": "5ba0e19ad59b66bd93f3af42ce0bee6ced48dea452af64dc9864816508349503",
     "helper/parseItems.js": "2365b3845c849f7c1e85c862a9e26b5c1954fd7a46cdad395a3d9917e99908fe",
     "helper/toolkits.js": "f802efff01844c9cd79487eba33c9ca2a3b48b25e4550b2ee6a0e26cfc53a7ff"
+  },
+  "replaced": {
+    "helper/decode.js": "72a3b8cfafce480990b6bb3ec8ac140ed6d44204ec78eb7f32e8159bf597b574",
+    "helper/prices.js": "cef0d77d6c45cc896f9b4b44007b60a8c806e233b6c475d4b68158e7aef9e158",
+    "managers/NetworthManager.js": "bed4a624cba2355a0f0d73bf016027d2f5013bc73339ec39706c29dc03ce3cee"
   }
 }
