@@ -30,6 +30,10 @@ pub struct JoinLinks {
     // joined before it was turned on.
     first_line: u64,
     searches: Searches,
+    // A full member list came since the start or the last lost Minecraft connection. An older one
+    // can show a player who left while the bridge was away, so until then no search goes out and no
+    // stored name makes a link.
+    listed: bool,
 }
 
 // The searches of the server for the stored names, one at a time.
@@ -39,7 +43,8 @@ struct Searches {
     current: Option<String>,
     // The answer of the current search counts for nobody.
     ended: bool,
-    // Without a time, the round starts as soon as the member list and the bot's access are known.
+    // Without a time, the round starts as soon as a full member list came and the bot's access is
+    // known.
     next_round: Option<Instant>,
 }
 
@@ -60,6 +65,17 @@ impl JoinLinks {
             current,
             ..Searches::default()
         };
+    }
+
+    pub(super) fn list_came(&mut self) {
+        self.listed = true;
+    }
+
+    // The list after the login starts a new round, which also searches again for the name of a
+    // search that runs now.
+    pub(super) fn connection_changed(&mut self) {
+        self.listed = false;
+        self.end_searches();
     }
 
     // An answer from the old server never comes this far, so nothing waits for it.
@@ -165,9 +181,8 @@ impl Core {
         ended.into_iter().chain(search).collect()
     }
 
-    // The first list after a start can show that a player left while the bridge was off.
     fn next_join_search(&mut self, now: Instant) -> Option<Action> {
-        if !self.member_list_known() || !self.access().known() {
+        if !self.join_links.listed || !self.access().known() {
             return None;
         }
         // A listed name without a UUID can be the new name of a player with a stored name.
@@ -233,7 +248,7 @@ impl Core {
                 Vec::from_iter(self.join_links.forget_names(named))
             }
             // One of them can have left the guild.
-            _ if players.iter().any(unsure) => vec![],
+            _ if !self.join_links.listed || players.iter().any(unsure) => vec![],
             [uuid] if self.can_link_member(uuid) => self.auto_link(Link {
                 discord: member,
                 uuid,

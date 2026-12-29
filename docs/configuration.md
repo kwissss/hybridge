@@ -92,7 +92,7 @@ The setting `guild_notifications.logins` decides how Discord shows logins and lo
 
 With `discord.auto_link`, Hybridge links a player who joins the guild and whose Hypixel profile names their Discord account. It needs a [Hypixel key](setup.md#hypixel-keys), and it reads the profile once, when the player joins, so it reads nobody who is already in the guild. An old name with a tag, such as `name#1234`, links nobody. After their next message in a bridge channel, the linked member gets a note with the buttons Keep link and Unlink.
 
-Hybridge stores the player's UUID and the Discord username from the profile for 7 days. It searches the Discord server for that username after each start and once an hour, so a player who joins the server later is linked too. The name goes sooner when the player gets a link or leaves the guild, when the account already has a link, or when you turn the setting off. If two stored players name the same account, Hybridge links neither.
+Hybridge stores the player's UUID and the Discord username from the profile for 7 days. It searches the Discord server for that username once an hour, and after each start or lost connection to Hypixel as soon as it has read the member list, so a player who joins the server later is linked too. The name goes sooner when the player gets a link or leaves the guild, when the account already has a link, or when you turn the setting off. If two stored players name the same account, Hybridge links neither.
 
 With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod/pridge) mod joins the parts of a long Discord message in the game again.
 

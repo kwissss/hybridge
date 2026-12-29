@@ -13,7 +13,7 @@ use super::*;
 const NOTHING: [&[Link]; 0] = [];
 
 // The account comes to the server, and the bridge links nobody to it.
-fn nobody_waits(world: &mut World) {
+pub(super) fn nobody_waits(world: &mut World) {
     let came = world.handle(joined_server(SERVER, 9, "steve"));
     assert_eq!(links_saved(&came), NOTHING);
     assert_eq!(searches(&world.passes(2 * HOUR)), Vec::<&str>::new());

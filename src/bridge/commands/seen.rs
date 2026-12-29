@@ -35,8 +35,16 @@ const FAILURE_COUNTS: Duration = Duration::from_secs(60);
 #[derive(Default)]
 pub(in crate::bridge) struct SeenCommands {
     asking: Asking<(Requester, ShownName)>,
+    // The reads that run.
+    reading: HashMap<PlayerUuid, Reading>,
     // The last answer about each player, with its time.
     answers: HashMap<PlayerUuid, (Instant, Result<OnlineStatus, String>)>,
+}
+
+struct Reading {
+    since: SystemTime,
+    // The last logout that the bridge saw since then.
+    logout: Option<SystemTime>,
 }
 
 #[derive(Clone)]
@@ -95,6 +103,11 @@ impl Core {
         if on_its_way {
             return vec![];
         }
+        let reading = Reading {
+            since: self.wall_time(now),
+            logout: None,
+        };
+        self.seen_commands.reading.insert(uuid, reading);
         self.ask_hypixel(Question::Session(uuid), now)
     }
 
@@ -126,13 +139,19 @@ impl Core {
         self.online_status_found(uuid, logout.map(OnlineStatus::Offline), now)
     }
 
-    // A logout that the bridge saw is newer than the kept answer about the player. The answer keeps
-    // its end, and one that says that the player hides their online status stays.
-    pub(in crate::bridge) fn logout_after_answer(&mut self, uuid: PlayerUuid, logout: SystemTime) {
+    // A logout that the bridge saw is newer than the kept answer about the player, and than the
+    // answer to a read that runs. The kept answer keeps its end, and one that says that the player
+    // hides their online status stays. The bridge can learn late whose logout a line shows, so an
+    // older one changes nothing.
+    pub(in crate::bridge) fn logout_seen(&mut self, uuid: PlayerUuid, logout: SystemTime) {
+        if let Some(reading) = self.seen_commands.reading.get_mut(&uuid)
+            && logout >= reading.since
+        {
+            reading.logout = Some(logout);
+        }
         let Some((at, Ok(status))) = self.seen_commands.answers.get(&uuid) else {
             return;
         };
-        // The bridge can learn late whose logout a line shows.
         if logout < self.wall_time(*at) {
             return;
         }
@@ -156,6 +175,14 @@ impl Core {
         status: Result<OnlineStatus, String>,
         now: Instant,
     ) -> Vec<Action> {
+        let reading = self.seen_commands.reading.remove(&uuid);
+        let status = match (status, reading.and_then(|reading| reading.logout)) {
+            // Hypixel shows the player as online, so they do not hide the time of the logout.
+            (Ok(OnlineStatus::Online(_)), Some(logout)) => {
+                Ok(OnlineStatus::Offline(LastLogout::At(logout)))
+            }
+            (status, _) => status,
+        };
         let answers = &mut self.seen_commands.answers;
         answers.retain(|_, (at, status)| counts(*at, status, now));
         let kept = (now, status);

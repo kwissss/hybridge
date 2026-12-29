@@ -209,3 +209,62 @@ fn an_old_answer_about_a_member_whom_the_bridge_sees_online_has_no_age_and_no_ga
         assert_eq!(kept_answer(&mut core, later), both(game, bridge));
     }
 }
+
+// Steve logs out while the bridge waits for Hypixel's answer about him, and maybe logs in again.
+#[test]
+fn a_logout_during_the_read_wins_over_an_online_answer_until_a_login() {
+    let logged_out = both(
+        "Steve was last logged out 9m ago on 2023-11-14 22:13 UTC",
+        "**Steve** was last logged out <t:1700000004:R>, <t:1700000004:f>",
+    );
+    let online = both("Steve is online.", "**Steve** is **online**.");
+    for (back, first, later) in [
+        (
+            false,
+            "Steve was last logged out 1s ago on 2023-11-14 22:13 UTC",
+            logged_out,
+        ),
+        (true, "Steve is online.", online),
+    ] {
+        let (mut core, now) = settled_core_with(directory());
+        let at = |seconds| now + Duration::from_secs(seconds);
+        let asked = core.handle(prefix_from(7, "!seen Steve"), now);
+        assert_eq!(fetches(&asked), [&STATUS]);
+        core.handle(line("Guild > Steve left."), at(1));
+        if back {
+            core.handle(line("Guild > Steve joined."), at(1));
+        }
+        let answered = core.handle(fetched(STATUS, &in_skyblock("hub")), at(2));
+        assert_eq!(fetches(&answered), [] as [&Fetch; 0]);
+        assert_eq!(answers(&mut core, answered, at(2)), [gc(first)]);
+        assert_eq!(kept_answer(&mut core, at(541)), later);
+    }
+}
+
+// Mojang names the player of the logout line only while the read runs.
+#[test]
+fn a_logout_from_before_the_read_does_not_change_its_answer() {
+    let (mut core, now) = settled_core_with(directory());
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(line("Guild > Stevie left."), now);
+    core.handle(prefix_from(7, "!seen Steve"), at(5));
+    let named = format!(r#"{{"id":"{STEVE}","name":"Stevie"}}"#);
+    core.handle(fetched(uuid("stevie"), &named), at(6));
+    let answered = core.handle(fetched(STATUS, &in_skyblock("hub")), at(7));
+    let line = "Steve is currently online in SkyBlock (Hub)";
+    assert_eq!(answers(&mut core, answered, at(7)), [gc(line)]);
+}
+
+#[test]
+fn a_logout_during_the_read_does_not_show_for_a_player_who_hides_their_status() {
+    let (mut core, now) = settled_core_with(directory());
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(line("Guild > Steve joined."), now);
+    core.handle(prefix_from(7, "!seen Steve"), at(1));
+    core.handle(line("Guild > Steve left."), at(2));
+    let offline = core.handle(fetched(STATUS, OFFLINE), at(3));
+    assert_eq!(fetches(&offline), [&PLAYER]);
+    let answered = core.handle(fetched(PLAYER, HIDDEN), at(4));
+    let hidden = "Steve hides their online status on Hypixel.";
+    assert_eq!(answers(&mut core, answered, at(4)), [gc(hidden)]);
+}
