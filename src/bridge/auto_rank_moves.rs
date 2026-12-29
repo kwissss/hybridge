@@ -3,8 +3,8 @@ use std::time::Instant;
 use super::audit_entries::{OwnAudited, moderation_entry};
 use super::auto_ranks::Promotion;
 use super::cards::GREEN;
-use super::commands::Definition;
 use super::commands::guild::{self, LineError, Reply, SETRANK};
+use super::commands::{Definition, replies};
 use super::in_game::GameLine;
 use super::requester::Caller;
 use super::runner::{EntryCommand, Outcome};
@@ -36,6 +36,9 @@ impl EntryCommand for AutoMove {
 
     fn answered(self: Box<Self>, core: &mut Core, outcome: Outcome, now: Instant) -> Vec<Action> {
         let mut actions = Vec::new();
+        if matches!(&outcome, Outcome::Failed(reply) if replies::no_such_rank(reply)) {
+            actions.extend(core.guild_rank_missing(&self.to));
+        }
         if self.demotion {
             actions.extend(core.demotion_answered(self.uuid, &outcome, now));
         } else {

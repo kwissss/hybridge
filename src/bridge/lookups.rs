@@ -361,6 +361,11 @@ impl Lookups {
         }
     }
 
+    // The next question about the guild sends a request.
+    pub fn forget_guild(&mut self) {
+        (self.cache).retain(|fetch, _| !matches!(fetch, Fetch::Guild(_)));
+    }
+
     // The oldest answers go first. A new one that is too large alone still counts for its time. The
     // guild's answer stays, because it is what limits the reads of the guild.
     fn make_room(&mut self, bytes: usize) {

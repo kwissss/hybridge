@@ -5,6 +5,7 @@ use super::cards::{YELLOW, alert};
 use super::disabled::{Feature, notice};
 use super::global_places::PlaceRead;
 use super::guild_ranks::{Place, Rank};
+use super::held_demotions::HeldDemotions;
 use super::member_list::ListWanted;
 use super::rank_rule::{RankRule, has_conditions};
 use super::requester::Caller;
@@ -129,6 +130,7 @@ pub(super) struct AutoRanks {
     missed: bool,
     // The last run had a failed read of a place, and its alert went out.
     pub(super) places_alerted: bool,
+    pub(super) held: HeldDemotions,
 }
 
 impl AutoRanks {

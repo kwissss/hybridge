@@ -66,6 +66,11 @@ impl GlobalPlaces {
         }
     }
 
+    // None also while the member's SkyBlock API is hidden.
+    pub(super) fn last_read(&self, uuid: PlayerUuid) -> Option<u32> {
+        self.known.get(&uuid).and_then(|&(_, place)| place)
+    }
+
     pub(super) fn read_at(&self, uuid: PlayerUuid) -> Option<SystemTime> {
         self.known.get(&uuid).map(|&(at, _)| at)
     }

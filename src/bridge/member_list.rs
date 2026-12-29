@@ -414,8 +414,19 @@ impl Core {
         if !self.guild_ranks().named().of_other_guild(shown) {
             return None;
         }
+        self.lookups.forget_guild();
+        Some(self.forget_guild_ranks())
+    }
+
+    // Hypixel does not find a rank that the last read of the guild named.
+    pub(super) fn guild_rank_missing(&mut self, rank: &Rank) -> Option<Action> {
+        let named = self.guild_ranks().named().ranks.contains(rank);
+        named.then(|| self.forget_guild_ranks())
+    }
+
+    fn forget_guild_ranks(&mut self) -> Action {
         self.member_list.ranks.api(NamedRanks::default());
-        Some(Action::Save(Part::GuildRanks(NamedRanks::default())))
+        Action::Save(Part::GuildRanks(NamedRanks::default()))
     }
 
     // A pending name is not the name that Mojang gave a player after the list was read, or that

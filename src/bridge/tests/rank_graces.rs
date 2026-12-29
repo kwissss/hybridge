@@ -14,7 +14,7 @@ pub(super) const DAY: Duration = Duration::from_secs(86_400);
 pub(super) const WEEK_LATER: u64 = 604_802;
 
 // What ninjune.dev answers for a member.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy)]
 pub(super) enum Read {
     Place(u32),
     Hidden,

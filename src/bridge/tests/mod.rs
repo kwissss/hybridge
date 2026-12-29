@@ -105,6 +105,7 @@ mod guild_keys;
 mod guild_notifications;
 mod guild_settings;
 mod head_emojis;
+mod held_demotions;
 mod help;
 mod help_cards;
 mod help_words;

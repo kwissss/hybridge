@@ -68,6 +68,7 @@ mod guild_ranks;
 mod guild_reads;
 mod head_emojis;
 mod head_names;
+mod held_demotions;
 mod held_posts;
 mod hypixel_answers;
 mod hypixel_keys;

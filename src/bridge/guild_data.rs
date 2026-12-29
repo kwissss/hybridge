@@ -154,8 +154,22 @@ impl Core {
             self.guild_data.asking = false;
             return vec![];
         };
+        if matches!(asked, Asked::BySomebody) && self.guild_ranks_outdated(now) {
+            self.lookups.forget_guild();
+        }
         self.guild_data.asking = true;
         self.ask_hypixel_as(Question::Guild(uuid), asked, now)
+    }
+
+    // The last answer named ranks that do not count: Hypixel did not find one of them, or they are of
+    // another guild. The API can give such an answer again for a while, so a new read waits as after
+    // a failed one.
+    fn guild_ranks_outdated(&self, now: Instant) -> bool {
+        self.guild_ranks().named().ranks.is_empty()
+            && (self.guild_data.last.as_ref()).is_some_and(|read| {
+                (read.guild.as_ref()).is_some_and(|guild| !guild.ranks.is_empty())
+                    && now.duration_since(read.at) >= FAILED_PAUSE
+            })
     }
 
     // The guild data names no member, so the player directory names the members whom the
