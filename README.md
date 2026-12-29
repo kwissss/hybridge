@@ -53,7 +53,7 @@ Then run `/config` on your Discord server, press Log in, and invite the account 
 
 ## Documentation
 
-- [Setup](docs/setup.md): the Minecraft account, the Discord bot, and the Hypixel API key
+- [Setup](docs/setup.md): the Minecraft account, the Discord bot, and the Hypixel keys
 - [Commands](docs/commands.md): each command and who can use it
 - [Configuration](docs/configuration.md): each setting and its environment variable
 - [Operations](docs/operations.md): upgrades, backups, logs, health, and metrics

@@ -57,9 +57,9 @@ pub(super) static BRIDGE: Page = Page {
     summary: Some(Summary {
         text: |core, _| {
             format!(
-                "Bridge\nAccount: {} · API key: {}",
+                "Bridge\nAccount: {} · {}",
                 core.account_name(),
-                core.key_status(),
+                core.key_states(),
             )
         },
         button: OPEN,
@@ -190,11 +190,7 @@ impl Core {
                 self.page_heading(Area::BridgeTopic, "Bridge")
             )),
             Block::Divider { big: false },
-            Block::Text(format!(
-                "{}\u{2002}API key: **{}**\n-# Set it with `HYBRIDGE__HYPIXEL__API_KEY` on the host, then restart. It never goes through Discord.",
-                self.mark(Mark::PageHypixel),
-                self.key_status()
-            )),
+            self.key_block(),
         ]);
         let moves = self.move_blocks(panel);
         if !moves.is_empty() {

@@ -327,7 +327,8 @@ impl Core {
             return actions;
         }
         // With a refused key, each read would fail at Hypixel.
-        if read.is_err() && self.lookups.key == KeyState::Rejected {
+        let state = *self.lookups.keys.of(self.member_key());
+        if read.is_err() && state == KeyState::Rejected {
             self.profile_names.queue.clear();
         }
         actions.extend(self.profile_name_next(now));

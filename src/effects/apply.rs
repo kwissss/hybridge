@@ -32,7 +32,7 @@ pub(super) mod tests {
     use crate::bridge::tests::STEVE;
     use crate::bridge::tests::named_players::{command_of, linked_core};
     use crate::bridge::{
-        Action, Card, ChatPost, ChatText, Event, MemberSync, ROLE_QUEUE, ReactionEmoji,
+        Action, ByKey, Card, ChatPost, ChatText, Event, MemberSync, ROLE_QUEUE, ReactionEmoji,
         RelayedLines, SentLine, TraceNote,
     };
     use crate::discord::application::Application;
@@ -81,7 +81,7 @@ pub(super) mod tests {
             edits,
             slash_commands,
             pending_edits: Arc::default(),
-            api: Api::new(None, networth.clone()),
+            api: Api::new(ByKey::default(), networth.clone()),
             networth,
             priority,
             readiness: Arc::default(),

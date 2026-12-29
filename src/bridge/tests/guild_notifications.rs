@@ -91,9 +91,17 @@ fn a_stored_notification_channel_has_no_effect() {
     let config = resolve([token], &stored, |_| Err(ErrorKind::NotFound.into())).unwrap();
     assert_eq!(config.unreadable, []);
     let start = wall(0);
-    let settings = Settings::new(false, start, None, 0, false, None, &config.settings)
-        .with_hypixel_status(false)
-        .with_skyblock_updates(false);
+    let settings = Settings::new(
+        ByKey::default(),
+        start,
+        None,
+        0,
+        false,
+        None,
+        &config.settings,
+    )
+    .with_hypixel_status(false)
+    .with_skyblock_updates(false);
     let mut core = core_from(settings);
     let joined = line("[VIP] Steve joined the guild!");
     assert_eq!(

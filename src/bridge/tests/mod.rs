@@ -99,6 +99,8 @@ mod global_places;
 mod grouped_notices;
 mod guild_data;
 mod guild_info;
+mod guild_key_refusals;
+mod guild_keys;
 mod guild_notifications;
 mod guild_settings;
 mod head_emojis;

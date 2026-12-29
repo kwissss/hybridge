@@ -5,7 +5,7 @@ use super::bestiary::Bestiary;
 use super::collections::Collections;
 use super::fetches::{ApiResponse, Fetch, Fetched, Source};
 use super::hypixel_news::Listed;
-use super::{Action, Core, NetworthTable};
+use super::{Action, ByKey, Core, HypixelKey, NetworthTable};
 
 // Mojang publishes no rate limit, and its responses show none. Community documentation gives
 // 200 requests in 2 minutes, so the bridge sends at most 5 in 5 seconds: 120 in 2 minutes.
@@ -36,7 +36,8 @@ pub(super) struct FetchQueue {
     // From the ask until the answer counts, so a second ask for the same fetch adds nothing.
     asked: HashSet<Fetch>,
     mojang: Mojang,
-    hypixel: Hypixel,
+    // Hypixel limits each key on its own.
+    hypixel: ByKey<Hypixel>,
     soopy_paused_until: Option<Instant>,
     coleweight_paused_until: Option<Instant>,
 }
@@ -85,37 +86,70 @@ struct Hypixel {
     paused_until: Option<Instant>,
     // The requests that Hypixel allows until the reset, as its last response said.
     remaining: Option<u32>,
-    in_flight: u32,
+    in_flight: HashSet<Fetch>,
+}
+
+impl Hypixel {
+    // A fetch in the background goes up once somebody waits for it, and a failure of it then
+    // counts at once. Whether the fetch waited for another try, which now goes out.
+    fn wanted_by_somebody(&mut self, fetch: &Fetch) -> bool {
+        self.background.remove(fetch);
+        let waits = self.retrying.iter().position(|(_, held)| held == fetch);
+        waits.map(|at| self.retrying.remove(at)).is_some()
+    }
+
+    fn tick(&mut self, now: Instant) -> Vec<Fetch> {
+        for (_, fetch) in self.retrying.extract_if(.., |(at, _)| *at <= now) {
+            self.held.push_front(fetch);
+        }
+        if self.paused_until.take_if(|until| now >= *until).is_some() {
+            self.remaining = None;
+        }
+        let mut fetches = Vec::new();
+        // Fetches already in flight count against the limit, so a new one waits while
+        // Hypixel allows no more requests than are on the way.
+        while self.paused_until.is_none()
+            && (self.remaining).is_none_or(|remaining| remaining as usize > self.in_flight.len())
+            && let Some(fetch) = self.held.pop_front()
+        {
+            self.in_flight.insert(fetch.clone());
+            fetches.push(fetch);
+        }
+        fetches
+    }
 }
 
 impl FetchQueue {
-    pub fn ask(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
+    // For a fetch that carries no key.
+    pub fn ask(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
         if !self.asked.insert(fetch.clone()) {
-            // A fetch in the background goes up once somebody waits for it, and a failure of it
-            // then counts at once.
-            self.hypixel.background.remove(&fetch);
+            // As with a Hypixel fetch in the background.
             self.mojang.sent_in_background.remove(&fetch);
             let background = &mut self.mojang.background;
-            let retrying = &mut self.hypixel.retrying;
-            if let Some(at) = background.iter().position(|held| *held == fetch) {
-                background.remove(at);
-            } else if let Some(at) = retrying.iter().position(|(_, held)| *held == fetch) {
-                retrying.remove(at);
-            } else {
+            let Some(at) = background.iter().position(|held| *held == fetch) else {
                 return vec![];
+            };
+            background.remove(at);
+        }
+        if fetch.source() != Source::Mojang {
+            return vec![Action::Fetch(fetch)];
+        }
+        self.mojang.held.push_back(fetch);
+        self.tick(now)
+    }
+
+    // A fetch that already waits or is on its way keeps its key.
+    pub fn ask_hypixel(&mut self, fetch: Fetch, key: HypixelKey, now: Instant) -> Vec<Action> {
+        let mut key = key;
+        if !self.asked.insert(fetch.clone()) {
+            let waits = (HypixelKey::ALL.into_iter())
+                .find(|key| self.hypixel.of_mut(*key).wanted_by_somebody(&fetch));
+            match waits {
+                Some(kept) => key = kept,
+                None => return vec![],
             }
         }
-        match fetch.source() {
-            Source::News
-            | Source::Soopy
-            | Source::Prices
-            | Source::Lists(_)
-            | Source::Coleweight => {
-                return vec![fetch];
-            }
-            Source::Hypixel => self.hypixel.held.push_back(fetch),
-            Source::Mojang => self.mojang.held.push_back(fetch),
-        }
+        self.hypixel.of_mut(key).held.push_back(fetch);
         self.tick(now)
     }
 
@@ -127,13 +161,28 @@ impl FetchQueue {
     }
 
     // Only for a Hypixel fetch that nobody waits for. It goes again after a short failure.
-    pub fn ask_hypixel_in_background(&mut self, fetch: Fetch, now: Instant) -> Vec<Fetch> {
+    pub fn ask_hypixel_in_background(
+        &mut self,
+        fetch: Fetch,
+        key: HypixelKey,
+        now: Instant,
+    ) -> Vec<Action> {
         if !self.asked.insert(fetch.clone()) {
             return vec![];
         }
-        self.hypixel.background.insert(fetch.clone(), 0);
-        self.hypixel.held.push_back(fetch);
+        let hypixel = self.hypixel.of_mut(key);
+        hypixel.background.insert(fetch.clone(), 0);
+        hypixel.held.push_back(fetch);
         self.tick(now)
+    }
+
+    // The key that a Hypixel fetch on its way carries.
+    pub fn key_of(&self, fetch: &Fetch) -> HypixelKey {
+        if self.hypixel.guild.in_flight.contains(fetch) {
+            HypixelKey::Guild
+        } else {
+            HypixelKey::Application
+        }
     }
 
     // Counts the answer against the rate policy of its API. None when Hypixel or Mojang
@@ -174,8 +223,9 @@ impl FetchQueue {
             *paused_until = (*paused_until).max(Some(until));
         }
         if fetched.fetch.source() == Source::Hypixel {
-            let hypixel = &mut self.hypixel;
-            hypixel.in_flight = hypixel.in_flight.saturating_sub(1);
+            let key = self.key_of(&fetched.fetch);
+            let hypixel = self.hypixel.of_mut(key);
+            hypixel.in_flight.remove(&fetched.fetch);
             if let Ok(ApiResponse {
                 rate_limit: Some(limit),
                 ..
@@ -234,7 +284,7 @@ impl FetchQueue {
         self.coleweight_paused_until.filter(|until| now < *until)
     }
 
-    pub fn tick(&mut self, now: Instant) -> Vec<Fetch> {
+    pub fn tick(&mut self, now: Instant) -> Vec<Action> {
         let mojang = &mut self.mojang;
         while mojang
             .sent
@@ -243,7 +293,7 @@ impl FetchQueue {
         {
             mojang.sent.pop_front();
         }
-        let mut fetches = Vec::new();
+        let mut actions = Vec::new();
         mojang.paused_until.take_if(|until| now >= *until);
         while mojang.paused_until.is_none()
             && mojang.sent.len() < BURST
@@ -256,38 +306,29 @@ impl FetchQueue {
             })
         {
             mojang.sent.push_back(now);
-            fetches.push(fetch);
+            actions.push(Action::Fetch(fetch));
         }
-        let hypixel = &mut self.hypixel;
-        for (_, fetch) in hypixel.retrying.extract_if(.., |(at, _)| *at <= now) {
-            hypixel.held.push_front(fetch);
+        for key in HypixelKey::ALL {
+            let fetches = self.hypixel.of_mut(key).tick(now);
+            actions.extend(fetches.into_iter().map(|fetch| key.sends(fetch)));
         }
-        if hypixel
-            .paused_until
-            .take_if(|until| now >= *until)
-            .is_some()
-        {
-            hypixel.remaining = None;
-        }
-        // Fetches already in flight count against the limit, so a new one waits while
-        // Hypixel allows no more requests than are on the way.
-        while hypixel.paused_until.is_none()
-            && hypixel
-                .remaining
-                .is_none_or(|remaining| remaining > hypixel.in_flight)
-            && let Some(fetch) = hypixel.held.pop_front()
-        {
-            hypixel.in_flight += 1;
-            fetches.push(fetch);
-        }
-        fetches
+        actions
     }
 }
 
 impl Core {
+    // For a fetch that carries no key.
     pub(super) fn fetch(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
-        let fetches = self.fetches.ask(fetch, now);
-        fetches.into_iter().map(Action::Fetch).collect()
+        self.fetches.ask(fetch, now)
+    }
+
+    pub(super) fn fetch_hypixel(
+        &mut self,
+        fetch: Fetch,
+        key: HypixelKey,
+        now: Instant,
+    ) -> Vec<Action> {
+        self.fetches.ask_hypixel(fetch, key, now)
     }
 
     pub(super) fn fetch_in_background(&mut self, fetch: Fetch) {
@@ -297,18 +338,18 @@ impl Core {
     pub(super) fn fetch_hypixel_in_background(
         &mut self,
         fetch: Fetch,
+        key: HypixelKey,
         now: Instant,
     ) -> Vec<Action> {
-        let fetches = self.fetches.ask_hypixel_in_background(fetch, now);
-        fetches.into_iter().map(Action::Fetch).collect()
+        self.fetches.ask_hypixel_in_background(fetch, key, now)
     }
 
     pub(super) fn fetch_tick(&mut self, now: Instant) -> Vec<Action> {
-        let fetches = self.fetches.tick(now);
-        fetches.into_iter().map(Action::Fetch).collect()
+        self.fetches.tick(now)
     }
 
     pub(super) fn fetched(&mut self, fetched: Fetched, now: Instant) -> Vec<Action> {
+        let key = self.fetches.key_of(&fetched.fetch);
         let Some(fetched) = self.fetches.answered(fetched, now) else {
             return vec![];
         };
@@ -322,8 +363,9 @@ impl Core {
             | Fetch::OnlineStatus(_)
             | Fetch::Museum(_)
             | Fetch::KeyCheck
+            | Fetch::GuildKeyCheck
             | Fetch::Guild(_) => {
-                let outcomes = self.lookups.fetched(fetched, now);
+                let outcomes = self.lookups.fetched(fetched, key, now);
                 self.hypixel_outcomes(outcomes, now)
             }
             Fetch::HypixelStatus => self.status_fetched(body, Listed::Incident),

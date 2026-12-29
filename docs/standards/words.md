@@ -23,7 +23,7 @@ These rules cover every text that someone reads on Discord or in the game: panel
 
 The README is a front page. It holds what Hybridge does, a quick start, and links, and it stays under 5 KB. Reference text goes to the page of its topic:
 
-- `docs/setup.md`: the bridge account, the Discord bot, and the API key
+- `docs/setup.md`: the bridge account, the Discord bot, and the Hypixel keys
 - `docs/commands.md`: the commands and who can use them
 - `docs/configuration.md`: the settings, their variables, and the bridge's server
 - `docs/operations.md`: upgrades, backups, connections, logs, health, metrics, and telemetry

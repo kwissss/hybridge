@@ -1,6 +1,6 @@
 # Setup
 
-Hybridge needs a Minecraft account and a Discord bot. A Hypixel API key is optional.
+Hybridge needs a Minecraft account and a Discord bot. The keys for the Hypixel API are optional.
 
 ## Bridge account
 
@@ -52,8 +52,26 @@ The bot also runs with fewer permissions. Without Manage Webhooks, it cannot pos
 
 `/config` shows each feature that is disabled because the bot lacks a permission or a channel.
 
-## Hypixel API key
+## Hypixel keys
 
-SkyBlock lookups, `!seen`, `/link` with a player name, and guild data, such as guild experience and join dates, need an API key. Register a Personal application in the [Hypixel Developer Dashboard](https://developer.hypixel.net/), and set its key in `HYBRIDGE__HYPIXEL__API_KEY`. For guild data, the guild owner must register the key.
+SkyBlock lookups, `!seen`, `/link` with a player name, and guild data, such as guild experience and join dates, need a key for the Hypixel API. Hypixel has two kinds that Hybridge uses, and both come from the [Hypixel Developer Dashboard](https://developer.hypixel.net/):
 
-When a member changes their Minecraft name, Hypixel's member list can show the old name for a while. Without an API key, Hybridge can then take the guild member role and the rank roles from that member. They come back once the list has the new name.
+| Key       | Who makes it                            | What it reads                                            | Variable                       |
+| --------- | --------------------------------------- | -------------------------------------------------------- | ------------------------------ |
+| Guild key | the guild owner, as a Guild application | the guild and its members                                | `HYBRIDGE__HYPIXEL__GUILD_KEY` |
+| API key   | an admin, as a Personal application     | players outside the guild, such as those who ask to join | `HYBRIDGE__HYPIXEL__API_KEY`   |
+
+1. Ask the guild owner to make a Guild application and to give you its key. A guild can have one key, and only the guild owner can manage it.
+2. If Hybridge should also look up players outside the guild, register a Personal application.
+3. Put each key into its variable on the host, and restart Hybridge. Never put a key into a chat, an issue, or a published file.
+
+`/config` shows the state of each key on the Bridge page.
+
+> [!IMPORTANT]
+> Without a Guild key, Hybridge uses the API key for the guild and its members too. [Hypixel's policy](https://developer.hypixel.net/policies/) does not allow that, so set a Guild key as soon as the guild owner can make one.
+
+The policy also says "Use one application per project". It does not say whether a bridge with both keys breaks that, so decide for yourself whether to set both.
+
+With only a Guild key, Hybridge can't check the SkyBlock level of a player who is outside the guild. The waitlist then takes players without that check, and join requests with a minimum level go to the officers.
+
+When a member changes their Minecraft name, Hypixel's member list can show the old name for a while. Without a key, Hybridge can then take the guild member role and the rank roles from that member. They come back once the list has the new name.
