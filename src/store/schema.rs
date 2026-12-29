@@ -239,4 +239,6 @@ pub(super) const MIGRATIONS: &[&str] = &["
     CREATE TABLE guild_ranks (place INTEGER PRIMARY KEY, guild TEXT NOT NULL, rank TEXT NOT NULL) STRICT;
 ", "
     CREATE TABLE file_rewrite_due (id INTEGER) STRICT;
+", "
+    CREATE TABLE join_links (uuid TEXT NOT NULL PRIMARY KEY, username TEXT NOT NULL, until INTEGER NOT NULL) STRICT;
 "];

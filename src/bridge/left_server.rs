@@ -27,6 +27,7 @@ impl Core {
             return vec![];
         }
         self.discord_access.left = bridge;
+        self.join_links.end_searches();
         let mut actions = self.cut_sync_run();
         // Discord names the bot's servers at each start, and no other server can take over from a
         // variable's.

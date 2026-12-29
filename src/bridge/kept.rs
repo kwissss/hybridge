@@ -4,8 +4,8 @@ use std::time::{Duration, SystemTime};
 use super::{
     Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Competition,
     CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
-    InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule, NamedRanks,
-    PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended,
+    InactivityGrace, InactivityNotice, Invite, JoinDate, JoinLink, LimitUse, Link, MotdSchedule,
+    NamedRanks, PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended,
     RolePermissions, Seen, WaitingRemovals, WaitlistState,
 };
 
@@ -72,8 +72,7 @@ macro_rules! kept_state {
 
 kept_state! {
     Links links: Vec<Link>,
-    // Links that version 0.1.10 and older made without asking, and that their members have not
-    // heard about.
+    // Links of auto-link, and of version 0.1.10 and older, that their members have not heard about.
     LinkNotices link_notices: Vec<Link>,
     // Game mutes of guild members by UUID, with the time left.
     Mutes mutes: Vec<(PlayerUuid, Duration)>,
@@ -90,6 +89,8 @@ kept_state! {
     InactivityGraces inactivity_graces: Vec<InactivityGrace>,
     LimitUses limit_uses: Vec<LimitUse>,
     JoinDates join_dates: Vec<JoinDate>,
+    // The Discord usernames that auto-link searches the server for.
+    JoinLinks join_links: Vec<JoinLink>,
     Departures departures: Vec<Departure>,
     PendingApprovals pending_approvals: Vec<PendingApproval>,
     // Mojang's answers for the player directory. The table has a row for each name of the last

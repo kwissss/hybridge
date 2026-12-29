@@ -82,6 +82,7 @@ impl Core {
             }
             Answer::DiscordName(uuid, read) => {
                 let mut actions = self.profile_link_answered(uuid, &read, now);
+                actions.extend(self.joined_profile_read(uuid, &read));
                 actions.extend(self.profile_name_read(uuid, &read, now));
                 actions
             }

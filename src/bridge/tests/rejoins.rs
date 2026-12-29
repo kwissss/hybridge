@@ -10,6 +10,8 @@ fn joined_server(server: NonZeroU64, member: u64) -> Event {
     Event::JoinedServer {
         server,
         member: role(member),
+        username: "steve".into(),
+        bot: false,
     }
 }
 

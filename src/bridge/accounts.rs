@@ -277,6 +277,7 @@ impl Core {
         let mut actions = self.with_links_saved(ended);
         actions.extend(self.sync_link(&link));
         actions.extend(replaced.iter().map(|old| self.link_removed(old)));
+        actions.extend(self.forget_join_name(link.uuid));
         if !unchanged {
             actions.push(Action::LogPlayer(PlayerLog::Linked {
                 discord: link.discord,

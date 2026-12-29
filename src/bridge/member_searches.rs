@@ -35,7 +35,7 @@ pub(super) enum Searched {
 
 // Discord usernames are 2 to 32 of these characters. A profile can hold anything, such as an
 // old name with #1234, which no member has now.
-fn discord_username(named: &str) -> Option<String> {
+pub(super) fn discord_username(named: &str) -> Option<String> {
     let name = named.trim().to_ascii_lowercase();
     let valid = (2..=32).contains(&name.len())
         && name

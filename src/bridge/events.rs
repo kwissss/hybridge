@@ -65,6 +65,8 @@ pub enum Event {
     JoinedServer {
         server: NonZeroU64,
         member: NonZeroU64,
+        username: String,
+        bot: bool,
     },
     Fetched(Fetched),
     // Sent once at start, so the config panel knows whether Hypixel accepts each key that is set.

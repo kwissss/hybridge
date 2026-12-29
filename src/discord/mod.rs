@@ -104,6 +104,8 @@ pub async fn run_gateway(
             let _ = priority.send(Event::JoinedServer {
                 server: joined.guild_id.into_nonzero(),
                 member: joined.user.id.into_nonzero(),
+                username: joined.user.name.clone(),
+                bot: joined.user.bot,
             });
             continue;
         }
