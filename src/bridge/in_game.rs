@@ -281,7 +281,8 @@ fn hypixel_safe(text: &str) -> String {
 }
 
 // Hypixel treats four groups of digits, split by dots or spaces, as an IP address. Commas
-// keep the number readable.
+// keep the number readable. In a live test, it let single runs of 12 to 18 digits through, and
+// such a run can be a player's name.
 fn break_number_groups(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut result = String::with_capacity(text.len());
@@ -313,26 +314,12 @@ fn break_number_groups(text: &str) -> String {
             }
             end += 1;
         }
-        let long_run = groups.len() == 1 && end - i >= 12;
         if groups.len() >= 4 {
             let parts: Vec<&str> = groups
                 .iter()
                 .map(|&(start, stop)| &text[start..stop])
                 .collect();
             result.push_str(&parts.join(","));
-        } else if long_run {
-            let digits = &text[i..end];
-            let first = digits.len() % 3;
-            let mut pieces = Vec::new();
-            if first > 0 {
-                pieces.push(&digits[..first]);
-            }
-            pieces.extend(
-                digits.as_bytes()[first..]
-                    .chunks(3)
-                    .map(|chunk| std::str::from_utf8(chunk).expect("digits are ASCII")),
-            );
-            result.push_str(&pieces.join(","));
         } else {
             result.push_str(&text[i..end]);
         }
