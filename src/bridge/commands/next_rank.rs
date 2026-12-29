@@ -363,8 +363,8 @@ impl Core {
         let (given, mut actions) = self.promote_checked(uuid, &read, by, now);
         let (line, text) = self.next_rank_forms(uuid, &name, &read, given, place_detail, now);
         let mut text = format!("**{}**\n{text}", NEXT_RANK.title);
-        if let Some(at) = profile_at {
-            text.push_str(&format!("\n-# {}", hypixel_read(self.wall_time(at))));
+        if let Some(at) = profile_at.and_then(|at| self.old_read(at, now)) {
+            text.push_str(&format!("\n-# {}", hypixel_read(at)));
         }
         let card = Card::in_depth(GREEN, Some(uuid), vec![text], Vec::new());
         actions.extend(self.answer(requester, CommandAnswer::new(line, card)));

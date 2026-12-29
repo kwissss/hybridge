@@ -130,7 +130,7 @@ fn card(facts: &[&str], accept: bool) -> Action {
 
 const BANNED: &str = "🚫 Banned: griefing";
 const LEVEL_200: &str = "📈 SkyBlock level 200.";
-const READ: &str = "-# Read from Hypixel <t:1700000003:R>.";
+const READ: &str = "-# Data from <t:1700000003:R>.";
 const NOBODY_WAITS: &str = "⏳ Not on the waitlist.";
 
 #[test]
@@ -410,7 +410,7 @@ fn the_officers_decide_when_the_answer_for_an_added_minimum_is_late() {
                 LEVEL_200,
                 NO_STATS,
                 // It comes two seconds after the request.
-                "-# Read from Hypixel <t:1700000005:R>.",
+                "-# Data from <t:1700000005:R>.",
                 place_waits,
                 NOBODY_WAITS,
             ],

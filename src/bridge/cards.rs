@@ -16,7 +16,7 @@ pub fn unix(time: SystemTime) -> u64 {
 
 // The small text that says when the Hypixel API gave an answer about a player.
 pub fn hypixel_read(at: SystemTime) -> String {
-    format!("Read from Hypixel <t:{}:R>.", unix(at))
+    format!("Data from <t:{}:R>.", unix(at))
 }
 
 // Discord shows a head small, so a 128 pixel face is enough. A head emoji is 128 pixels too.

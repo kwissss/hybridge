@@ -71,7 +71,7 @@ impl Core {
     fn hypixel_answered(&mut self, answer: Answer, now: Instant) -> Vec<Action> {
         match answer {
             Answer::Profile(uuid, read) => {
-                let mut actions = self.lookup_answered(uuid, &read);
+                let mut actions = self.lookup_answered(uuid, &read, now);
                 actions.extend(self.networth_profile(uuid, &read, now));
                 actions.extend(self.join_level_found(uuid, &read, now));
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {

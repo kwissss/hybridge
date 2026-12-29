@@ -104,7 +104,7 @@ impl CommandAnswer {
     }
 
     // The bridge channel shows when Hypixel gave the data. A line in the game has no room for it.
-    // None for an answer without data from Hypixel, such as a failed read.
+    // None for an answer without data from Hypixel, such as a failed read, or with fresh data.
     pub(super) fn read_at(self, at: Option<SystemTime>) -> Self {
         let post = (self.post.clone()).or_else(|| self.line.as_deref().map(on_discord));
         let (Some(at), Some(post)) = (at, post) else {

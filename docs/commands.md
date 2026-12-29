@@ -57,7 +57,7 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
 
-Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen` and a failed `/link <player>` are the exceptions. On Discord, the answer says when Hybridge read the profile.
+Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen` and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
 

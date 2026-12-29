@@ -186,8 +186,7 @@ fn a_bridge_channel_shows_the_player_and_the_total_in_bold() {
     let shown = shown_over_time(&mut world.core, actions, now);
     assert_eq!(
         last_post(&shown),
-        "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M\n\
-         -# Read from Hypixel <t:1700000003:R>."
+        "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M"
     );
 }
 

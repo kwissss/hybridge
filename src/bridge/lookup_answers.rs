@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
@@ -22,6 +22,9 @@ use super::lookups::{Asking, OtherMember, Profile, Question, Read};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
+
+// An answer shows the time of its data from this age on.
+const OLD_READ: Duration = Duration::from_secs(5 * 60);
 
 // A player's data on their selected profile, for a lookup.
 pub struct MemberProfile {
@@ -206,12 +209,19 @@ impl Core {
         self.answer(requester, failure(definition, text))
     }
 
+    // When Hypixel gave the data of an answer, or None while it is fresh, because the time of the
+    // message says it then.
+    pub(super) fn old_read(&self, read_at: Instant, now: Instant) -> Option<SystemTime> {
+        (now - read_at >= OLD_READ).then(|| self.wall_time(read_at))
+    }
+
     pub(super) fn lookup_answered(
         &mut self,
         uuid: PlayerUuid,
         read: &Result<Read<Option<Profile>>, String>,
+        now: Instant,
     ) -> Vec<Action> {
-        let at = read.as_ref().ok().map(|read| self.wall_time(read.at));
+        let at = (read.as_ref().ok()).and_then(|read| self.old_read(read.at, now));
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
             let profile = needed(read, &player).map(|found| MemberProfile {

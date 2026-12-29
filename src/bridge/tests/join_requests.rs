@@ -24,7 +24,7 @@ pub(super) const NOT_BANNED: &str = "✅ Not banned.";
 // A profile with no field but its level, and so no skill experience.
 pub(super) const NO_STATS: &str = "Catacombs 0 · Slayers 0/0/0/0/0/0";
 // Hypixel answers as soon as connected_core is there.
-pub(super) const READ: &str = "-# Read from Hypixel <t:1700000002:R>.";
+pub(super) const READ: &str = "-# Data from <t:1700000002:R>.";
 
 // Hypixel reads /guild accept as a join request only inside a guild, so an accept waits until
 // the member list shows the account in one.
@@ -241,7 +241,7 @@ fn the_card_names_the_player_whom_the_first_lookup_found() {
                     NOT_BANNED,
                     "📈 SkyBlock level 539.",
                     NO_STATS,
-                    "-# Read from Hypixel <t:1700000003:R>."
+                    "-# Data from <t:1700000003:R>."
                 ],
                 "",
                 true

@@ -31,29 +31,13 @@ pub(super) fn last_post(actions: &[Action]) -> &str {
 // colon and a space for a Discord message.
 const PRIDGE_SHAPES: [&str; 3] = ["F3 data for ", "Trophy fish for ", "Bazaar data for "];
 
-// A lookup in a core of ready_core_with, whose text in the bridge channel also has its age.
-fn assert_lookup_shown(core: &mut Core, actions: Vec<Action>, now: Instant, expected: &str) {
-    let age = "\n-# Read from Hypixel <t:1700000002:R>.";
-    assert_shown_with(core, actions, now, expected, age);
-}
-
 fn assert_shown(core: &mut Core, actions: Vec<Action>, now: Instant, expected: &str) {
-    assert_shown_with(core, actions, now, expected, "");
-}
-
-fn assert_shown_with(
-    core: &mut Core,
-    actions: Vec<Action>,
-    now: Instant,
-    expected: &str,
-    age: &str,
-) {
     let redrawn = PRIDGE_SHAPES
         .iter()
         .any(|start| expected.starts_with(start));
     assert_eq!(expected.contains(": "), redrawn, "{expected}");
     let actions = shown_over_time(core, actions, now);
-    assert_eq!(last_post(&actions), format!("{expected}{age}"));
+    assert_eq!(last_post(&actions), expected);
     let game = expected.replace("**", "").replace('\\', "");
     assert_eq!(sends(actions).last(), Some(&gc(&game)));
 }
@@ -123,7 +107,7 @@ fn a_lookup_shows_the_player_and_the_result_in_bold() {
         actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
         let fetch = Fetch::Profiles(POLARBLUNK);
         actions.extend(core.handle(fetched(fetch, profiles), now));
-        assert_lookup_shown(&mut core, actions, now, expected);
+        assert_shown(&mut core, actions, now, expected);
     }
 }
 
@@ -319,7 +303,7 @@ fn an_unknown_purse_and_a_hidden_bank_are_plain() {
         let profiles = coins(purse, bank, None);
         let fetch = Fetch::Profiles(POLARBLUNK);
         actions.extend(core.handle(fetched(fetch, &profiles), now));
-        assert_lookup_shown(&mut core, actions, now, expected);
+        assert_shown(&mut core, actions, now, expected);
     }
 }
 

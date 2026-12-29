@@ -28,8 +28,8 @@ fn polarblunk_profiles(member: Value) -> String {
 }
 
 #[test]
-fn a_profile_lookup_shows_the_time_of_the_read_in_the_bridge_channel_only() {
-    const AGE: &str = "\n-# Read from Hypixel <t:1700000002:R>.";
+fn a_profile_lookup_shows_data_from_5_minutes_on_in_the_bridge_channel_only() {
+    const AGE: &str = "\n-# Data from <t:1700000002:R>.";
     let level = || polarblunk_profiles(json!({ "leveling": { "experience": 1234 } }));
     let no_profile = json!({ "success": true, "profiles": null }).to_string();
     for (command, status, profiles, line, post, age) in [
@@ -66,7 +66,7 @@ fn a_profile_lookup_shows_the_time_of_the_read_in_the_bridge_channel_only() {
             "",
         ),
     ] {
-        for (asks, again) in from_both(command).into_iter().zip(from_both(command)) {
+        for (side, later, age) in [(0, 299, ""), (0, 300, age), (1, 299, ""), (1, 300, age)] {
             let (mut core, now) = ready_core_with(knows_steve());
             let mut answer = |event: Event, at: Instant| {
                 let mut actions = core.handle(event, at);
@@ -85,10 +85,12 @@ fn a_profile_lookup_shows_the_time_of_the_read_in_the_bridge_channel_only() {
                 }
                 told(shown_over_time(&mut core, actions, at))
             };
-            let expected = (format!("gc {line}"), format!("{post}{age}"));
-            assert_eq!(answer(asks, now), expected, "{command}");
-            // The kept answer has the time of its read.
-            assert_eq!(answer(again, now + HOUR), expected, "{command}");
+            for (seconds, age) in [(0, ""), (later, age)] {
+                let asks = from_both(command).into_iter().nth(side).unwrap();
+                let expected = (format!("gc {line}"), format!("{post}{age}"));
+                let at = now + Duration::from_secs(seconds);
+                assert_eq!(answer(asks, at), expected, "{command} {seconds}");
+            }
         }
     }
 }
@@ -106,7 +108,7 @@ fn the_card_of_a_join_request_shows_the_time_of_the_read_under_what_hypixel_gave
             vec![
                 "📈 SkyBlock level 12.",
                 "Catacombs 0 · Slayers 0/0/0/0/0/0",
-                "-# Read from Hypixel <t:1700000002:R>.",
+                "-# Data from <t:1700000002:R>.",
             ],
         ),
         (
@@ -114,7 +116,7 @@ fn the_card_of_a_join_request_shows_the_time_of_the_read_under_what_hypixel_gave
             no_profile,
             vec![
                 "📈 Couldn't check the SkyBlock level. PolarBlunk has no SkyBlock profile.",
-                "-# Read from Hypixel <t:1700000002:R>.",
+                "-# Data from <t:1700000002:R>.",
             ],
         ),
         (
@@ -168,11 +170,11 @@ fn a_bridge_channel_shows_the_time_of_the_older_of_the_two_answers() {
     // The museum status of the first read, who asks when, and the time of the read that shows.
     for (museum, first, then, seconds, read) in [
         // The profile is from the first read, and the museum from the second.
-        (500, "PolarBlunk", "PolarBlunk", 60, 1_700_000_003),
+        (500, "PolarBlunk", "PolarBlunk", 300, Some(1_700_000_003)),
         // The museum is from the first read, and the profile of the other player from the second.
-        (200, "Steve", "PolarBlunk", 60, 1_700_000_003),
-        // The museum does not come, so only the profile counts.
-        (500, "Steve", "PolarBlunk", 30, 1_700_000_033),
+        (200, "Steve", "PolarBlunk", 300, Some(1_700_000_003)),
+        // The museum does not come, and the profile is fresh.
+        (500, "Steve", "PolarBlunk", 30, None),
     ] {
         let mut world = World::new();
         world.museum.0 = museum;
@@ -182,8 +184,8 @@ fn a_bridge_channel_shows_the_time_of_the_older_of_the_two_answers() {
         let now = world.at(seconds);
         let (actions, _) = world.run(prefix_from(8, &format!("!nw {then}")), now);
         let shown = shown_over_time(&mut world.core, actions, now);
-        let age = last_post(&shown).lines().last().unwrap();
-        let expected = format!("-# Read from Hypixel <t:{read}:R>.");
+        let age = last_post(&shown).lines().nth(1).map(str::to_string);
+        let expected = read.map(|read| format!("-# Data from <t:{read}:R>."));
         assert_eq!(age, expected, "{first} {then} {seconds}");
     }
 }
@@ -194,11 +196,11 @@ fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
     let cases: [(Change, &str); 4] = [
         (
             |world| world.member["inventory"] = json!({}),
-            "PolarBlunk turned off the Inventory API on Apple.\n-# Read from Hypixel <t:1700000003:R>.",
+            "PolarBlunk turned off the Inventory API on Apple.\n-# Data from <t:1700000003:R>.",
         ),
         (
             |world| world.total = Err(NetworthFailure::Undecodable),
-            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known.\n-# Read from Hypixel <t:1700000003:R>.",
+            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known.\n-# Data from <t:1700000003:R>.",
         ),
         (
             |world| world.total = Err(NetworthFailure::Other),
@@ -209,7 +211,9 @@ fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
     for (change, expected) in cases {
         let mut world = World::new();
         change(&mut world);
-        let now = world.start;
+        let start = world.start;
+        world.run(steve_types("!nw PolarBlunk"), start);
+        let now = world.at(300);
         let (actions, _) = world.run(steve_types("!nw PolarBlunk"), now);
         let shown = shown_over_time(&mut world.core, actions, now);
         assert_eq!(last_post(&shown), expected);
@@ -218,25 +222,26 @@ fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
 
 // with_guild_data ends 4 seconds after the start of the wall clock.
 #[test]
-fn nextrank_shows_the_time_of_its_own_read_also_from_the_cache() {
+fn nextrank_shows_the_time_of_its_own_read_once_that_is_old() {
     const LEVEL: &str = "Alex's next rank is Elite.\nSkyBlock level 188 of 200";
     const DAYS: &str = "Alex's next rank is Elite.\n231 of 300 days in the guild";
     let of_level = rule("Elite", None, None, Some(200));
     let of_days = rule("Elite", None, Some(300), None);
-    let age = "\n-# Read from Hypixel <t:1700000004:R>.";
-    for (label, elite, status, expected) in [
-        ("a level rule", &of_level, 200, format!("{LEVEL}{age}")),
+    let age = "\n-# Data from <t:1700000004:R>.";
+    for (label, elite, status, expected, age) in [
+        ("a level rule", &of_level, 200, LEVEL.to_string(), age),
         (
             "a failed read",
             &of_level,
             503,
             LEVEL.replace("188", "unknown"),
+            "",
         ),
-        ("no profile read", &of_days, 200, DAYS.into()),
+        ("no profile read", &of_days, 200, DAYS.into(), ""),
     ] {
         let (mut core, now) = with_guild_data(start(vec![member_start(), elite.clone()]));
         // The second answer comes from the cache.
-        for at in [now, now + HOUR] {
+        for (at, age) in [(now, ""), (now + HOUR, age)] {
             let mut actions = core.handle(asked("Alex"), at);
             let mut next = 0;
             while next < actions.len() {
@@ -250,6 +255,7 @@ fn nextrank_shows_the_time_of_its_own_read_also_from_the_cache() {
                 actions.extend(answer.into_iter().flat_map(|event| core.handle(event, at)));
                 next += 1;
             }
+            let expected = format!("{expected}{age}");
             assert_eq!(card_text(&answer_card(actions)), expected, "{label}");
         }
     }

@@ -396,7 +396,7 @@ fn a_join_requests_facts_escape_the_name() {
     assert!(
         facts.ends_with(
             "📈 Couldn't check the SkyBlock level. \\_Steve\\_K\\_ has no SkyBlock profile.\n\
-             -# Read from Hypixel <t:1700000002:R>."
+             -# Data from <t:1700000002:R>."
         ),
         "{facts}"
     );

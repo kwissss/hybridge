@@ -57,8 +57,7 @@ fn an_area_shows_its_families_with_the_most_kills_first() {
         "Lotus Atoll bestiary for **PolarBlunk** (Apple) k/d (kdr):\n\
          Drowned Captain **120/2** (60.00)\n\
          Atoll Croaker **85/0**\n\
-         Frog Prince **0/3** (0.00)\n\
-         -# Read from Hypixel <t:1700000003:R>."
+         Frog Prince **0/3** (0.00)"
     );
 }
 
@@ -72,8 +71,7 @@ fn a_family_without_a_kill_or_a_death_stays_out_of_its_area() {
     assert!(!post.contains("Drowned"), "{post}");
     let (line, post) = asked("lotus atoll", &[("wiki_tiki_400", 5)], &[]);
     let nothing = "PolarBlunk (Apple) has no Lotus Atoll kills or deaths.";
-    let with_age = format!("{nothing}\n-# Read from Hypixel <t:1700000003:R>.");
-    assert_eq!([line.as_str(), post.as_str()], [nothing, &with_age]);
+    assert_eq!([line.as_str(), post.as_str()], [nothing, nothing]);
 }
 
 // The line leaves room for the ending that it gets when Hypixel refuses it as a repeat. Blaze 20/0
@@ -124,11 +122,11 @@ fn a_full_line_ends_before_the_first_family_that_does_not_fit() {
          Magma Cube Rider **7000/0**\n\
          Mushroom Bull **600/7** (85.71)\n\
          Kada Knight **500/0**\n\
-         -# 4 more families didn't fit. Read from Hypixel <t:1700000003:R>."
+         -# 4 more families didn't fit"
     );
 
     let (_, post) = asked("crimson isle", &kills[..6], &deaths[..4]);
-    let end = "\n-# 1 more family didn't fit. Read from Hypixel <t:1700000003:R>.";
+    let end = "\n-# 1 more family didn't fit";
     assert!(post.ends_with(end), "{post}");
 }
 

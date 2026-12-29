@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
@@ -109,7 +109,8 @@ impl Core {
         let found = match found {
             Ok(found) => found,
             Err(text) => {
-                return self.networth_failure(asked_by, &text, read.is_ok().then_some(read_at));
+                let at = self.old_read(read_at, now);
+                return self.networth_failure(asked_by, &text, at);
             }
         };
         if let Some(pending) = (self.networths.pending.iter_mut()).find(|one| one.player == uuid) {
@@ -249,6 +250,7 @@ impl Core {
         &mut self,
         player: PlayerUuid,
         total: Result<f64, NetworthFailure>,
+        now: Instant,
     ) -> Vec<Action> {
         let calculated = (self.networths.pending)
             .extract_if(.., |one| one.calculating && one.player == player)
@@ -264,7 +266,7 @@ impl Core {
         else {
             return vec![];
         };
-        let at = Some(self.wall_time(read_at));
+        let at = self.old_read(read_at, now);
         (asked_by.into_iter())
             .flat_map(|(requester, name)| {
                 let answer = match total {
@@ -289,14 +291,13 @@ impl Core {
             .collect()
     }
 
-    // Without a time when the text says nothing about what Hypixel answered.
+    // Without a time when the text says nothing about what Hypixel answered, or the data is fresh.
     fn networth_failure(
         &mut self,
         asked_by: Vec<AskedBy>,
         text: &str,
-        read_at: Option<Instant>,
+        at: Option<SystemTime>,
     ) -> Vec<Action> {
-        let at = read_at.map(|at| self.wall_time(at));
         (asked_by.into_iter())
             .flat_map(|(requester, _)| {
                 let answer = failure(&NETWORTH, text.into()).read_at(at);
