@@ -93,6 +93,7 @@ mod every_line_kind;
 mod expected_cards;
 mod expired_requests;
 mod feature_permissions;
+mod fetchur;
 mod finding_members;
 mod floors;
 mod full_syncs;

@@ -24,6 +24,7 @@ mod dice_top;
 mod eight_ball;
 pub(super) mod essence;
 mod events;
+mod fetchur;
 pub(super) mod floor;
 pub(super) mod force_link;
 pub(super) mod fun;
@@ -112,6 +113,7 @@ const COMMANDS: &[Definition] = &[
     hotm::HOTM,
     nucleus::NUCLEUS,
     corpses::CORPSES,
+    fetchur::FETCHUR,
     coleweight::COLEWEIGHT,
     coleweight_top::COLEWEIGHT_TOP,
     competition::COMPETITION,

@@ -19,7 +19,7 @@ fn long_lists() -> Settings {
 
 // The first page has 250 of the 252 characters that fit after "gc ", and another name makes 260.
 const FIRST: &str = "SkyBlock commands [censored] !level, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, !powder, !hotm, [censored] !nucleus. For more, use !help skyblock 2.";
-const LAST: &str = "SkyBlock commands [censored] !corpses, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bz, [censored] !ah.";
+const LAST: &str = "SkyBlock commands [censored] !corpses, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bz, [censored] !ah.";
 
 #[test]
 fn a_long_list_of_help_goes_on_at_the_next_page() {
