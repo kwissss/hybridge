@@ -5,7 +5,7 @@ use super::ban_cards::ban_kick_button;
 use super::commands::Level;
 use super::commands::approvals::approval_button;
 use super::commands::confirmations::{check_form, confirmation_button};
-use super::commands::moderation::invitation_button;
+use super::commands::invitation::invitation_button;
 use super::competitions::cards::competition_button;
 use super::full_standings::standings_button;
 use super::join_cards::{accept_button, invite_button};

@@ -31,6 +31,7 @@ mod guild_info;
 mod help;
 mod history;
 pub(super) mod inactivity;
+pub(super) mod invitation;
 pub(super) mod invite;
 mod join;
 pub(super) mod kick;

@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use super::chat_line::Invitation;
 use super::commands::accept::ACCEPT;
 use super::commands::guild;
-use super::commands::moderation::invitation_alert;
+use super::commands::invitation::invitation_alert;
 use super::discord_text::OutsideText;
 use super::member_list::ListWanted;
 use super::rejections::Rejection;
