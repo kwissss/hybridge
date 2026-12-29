@@ -31,8 +31,6 @@ pub const LIST: Definition = Definition {
 pub(super) const NOT_READ: &str =
     "The bridge has not read the member list yet. Try again in a minute.";
 
-pub(super) const COMMANDS: &[Definition] = &[LIST];
-
 // The list that the bridge keeps, so the command adds no request to Hypixel.
 fn list(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     if !core.member_list_known() {

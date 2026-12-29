@@ -69,8 +69,6 @@ pub const BACK: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[INACTIVITY, BACK];
-
 fn inactivity(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let argument = |index: usize| {
         let text = invocation

@@ -82,8 +82,6 @@ pub const SLAYER: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[SKILLS, CATACOMBS, SLAYER];
-
 const fn choice(
     name: &'static str,
     description: &'static str,

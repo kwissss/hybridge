@@ -62,8 +62,6 @@ pub const AUCTIONS: Definition = Definition {
     }),
 };
 
-pub(super) const COMMANDS: &[Definition] = &[BAZAAR, AUCTIONS];
-
 fn bazaar(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     ask(core, invocation, Market::Bazaar, now)
 }

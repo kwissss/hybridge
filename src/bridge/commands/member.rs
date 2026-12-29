@@ -76,8 +76,6 @@ pub const RECONNECT: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[STATUS, HELP, RECONNECT];
-
 fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let (minecraft, discord) = (core.connections.minecraft(), core.connections.discord());
     let uptime = now.duration_since(core.started.unwrap_or(now));

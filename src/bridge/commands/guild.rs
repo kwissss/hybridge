@@ -267,10 +267,6 @@ pub const SLOW: Definition = officer(
     plain("g slow", slow_line, slowed),
 );
 
-pub(super) const COMMANDS: &[Definition] = &[
-    LOGOUT, MUTE, UNMUTE, INVITE, KICK, PROMOTE, DEMOTE, SETRANK, ACCEPT, LEAVE, JOIN, SLOW,
-];
-
 // A member or a banned player would only waste the invite.
 fn invitable(core: &Core, player: &Player) -> Result<(), String> {
     let Player { uuid, name } = player;

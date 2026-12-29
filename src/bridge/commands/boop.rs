@@ -27,8 +27,6 @@ pub const BOOP: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[BOOP];
-
 const KIND: &str = "boop";
 
 // Hypixel refuses a boop that comes less than about 5 seconds after the account's last one, also

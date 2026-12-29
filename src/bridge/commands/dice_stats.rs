@@ -30,8 +30,6 @@ pub const DICE_TOP: Definition = fun(
     dice_top,
 );
 
-pub(super) const COMMANDS: &[Definition] = &[DICE_STATS, DICE_TOP];
-
 const NO_LINK: &str = "Link your Minecraft account with /link first. Then your rolls count.";
 const SHOWN: usize = 10;
 const SHOWN_IN_GAME: usize = 5;

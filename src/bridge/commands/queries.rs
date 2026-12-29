@@ -123,8 +123,6 @@ pub const LOG: Definition = query(
     "g log",
 );
 
-pub(super) const COMMANDS: &[Definition] = &[GUILD_INFO, QUEST, TOP, MEMBER, HISTORY, LOG];
-
 // A card shows at most 4000 characters, and the title needs some of them.
 const MAX_OUTPUT: usize = 3900;
 

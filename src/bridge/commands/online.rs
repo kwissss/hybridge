@@ -48,8 +48,6 @@ pub const ONLINE: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[ONLINE];
-
 // Many members can ask at once, and one /g online answers them all.
 fn online(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
     let Invocation {

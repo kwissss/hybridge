@@ -84,8 +84,6 @@ pub const FORCELINK: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[LINK, UNLINK, FORCELINK];
-
 // From the game, !link redeems a code for the account of whoever wrote it. On Discord, a player
 // name links through the Hypixel profile, and none gives a code.
 fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {

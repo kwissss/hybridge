@@ -107,8 +107,6 @@ pub const PURSE: Definition = lookup(
     |core, invocation, now| core.start_lookup(Lookup::Purse, invocation, now),
 );
 
-pub(super) const COMMANDS: &[Definition] = &[BESTIARY, FLOOR, KUUDRA, TROPHY_FISH, ESSENCE, PURSE];
-
 pub(super) const fn lookup(
     name: &'static str,
     aliases: &'static [&'static str],

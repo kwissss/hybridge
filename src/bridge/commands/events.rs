@@ -28,8 +28,6 @@ pub const EVENTS: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[EVENTS];
-
 const AHEAD: Duration = Duration::from_secs(24 * 3600);
 
 fn events(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {

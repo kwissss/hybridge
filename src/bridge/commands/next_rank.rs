@@ -40,8 +40,6 @@ pub const NEXT_RANK: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[NEXT_RANK];
-
 const OFF: &str = "Officers give the ranks in this guild.";
 
 // A player without a SkyBlock profile has level 0.

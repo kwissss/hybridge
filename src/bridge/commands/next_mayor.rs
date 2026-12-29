@@ -33,8 +33,6 @@ pub const NEXT_MAYOR: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[NEXT_MAYOR];
-
 pub(super) fn next_mayor_answer(
     election: &Election,
     wall: SystemTime,

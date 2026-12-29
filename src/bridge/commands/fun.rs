@@ -49,61 +49,62 @@ pub(super) const fn fun(
     }
 }
 
-pub(super) const COMMANDS: &[Definition] = &[
-    fun(
-        "8ball",
-        &["8b"],
-        "8ball",
-        "Ask the magic 8ball a question",
+pub const EIGHT_BALL: Definition = fun(
+    "8ball",
+    &["8b"],
+    "8ball",
+    "Ask the magic 8ball a question",
+    &[Argument {
+        name: "question",
+        description: "A yes or no question",
+        max_length: MAX_TEXT,
+        required: true,
+        kind: Kind::Rest,
+    }],
+    eight_ball,
+);
+
+pub const COINFLIP: Definition = fun(
+    "coinflip",
+    &["cf", "coin"],
+    "Coinflip",
+    "Flip a coin",
+    &[],
+    coinflip,
+);
+
+pub const DICE: Definition = Definition {
+    second_words: &[("stats", &DICE_STATS), ("top", &DICE_TOP)],
+    ..fun(
+        "dice",
+        &["roll"],
+        "Dice",
+        "Roll SkyBlock's Archfiend Dice",
         &[Argument {
-            name: "question",
-            description: "A yes or no question",
-            max_length: MAX_TEXT,
-            required: true,
-            kind: Kind::Rest,
+            name: "kind",
+            description: "The normal dice or the High Class one",
+            max_length: 16,
+            required: false,
+            kind: Kind::Choice(&["normal", "high"]),
         }],
-        eight_ball,
-    ),
-    fun(
-        "coinflip",
-        &["cf", "coin"],
-        "Coinflip",
-        "Flip a coin",
-        &[],
-        coinflip,
-    ),
-    Definition {
-        second_words: &[("stats", &DICE_STATS), ("top", &DICE_TOP)],
-        ..fun(
-            "dice",
-            &["roll"],
-            "Dice",
-            "Roll SkyBlock's Archfiend Dice",
-            &[Argument {
-                name: "kind",
-                description: "The normal dice or the High Class one",
-                max_length: 16,
-                required: false,
-                kind: Kind::Choice(&["normal", "high"]),
-            }],
-            dice,
-        )
-    },
-    fun(
-        "pick",
-        &["choose"],
-        "Pick",
-        "Let the bridge pick one of your options",
-        &[Argument {
-            name: "options",
-            description: "Two or more, with commas or spaces between them",
-            max_length: MAX_TEXT,
-            required: true,
-            kind: Kind::Rest,
-        }],
-        pick,
-    ),
-];
+        dice,
+    )
+};
+
+pub const PICK: Definition = fun(
+    "pick",
+    &["choose"],
+    "Pick",
+    "Let the bridge pick one of your options",
+    &[Argument {
+        name: "options",
+        description: "Two or more, with commas or spaces between them",
+        max_length: MAX_TEXT,
+        required: true,
+        kind: Kind::Rest,
+    }],
+    pick,
+);
 
 const ANSWERS: [&str; 12] = [
     "RNGesus says yes",

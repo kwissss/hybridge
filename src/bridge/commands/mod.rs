@@ -355,33 +355,71 @@ const OPTIONAL_PLAYER: Argument = Argument {
 // corrected command runs, and of help, whose answer names the next !help to type.
 pub(super) const CORRECTION_COOLDOWN: Duration = Duration::from_secs(3);
 
-// Each family lists its commands in its own file; help shows them in this order.
+// Every command but /raw, in the order in which help shows them.
+const COMMANDS: &[Definition] = &[
+    level::LEVEL,
+    skyblock::SKILLS,
+    skyblock::CATACOMBS,
+    skyblock::SLAYER,
+    profile_lookups::BESTIARY,
+    profile_lookups::FLOOR,
+    profile_lookups::KUUDRA,
+    profile_lookups::TROPHY_FISH,
+    profile_lookups::ESSENCE,
+    profile_lookups::PURSE,
+    networth::NETWORTH,
+    collection::COLLECTION,
+    coleweight::COLEWEIGHT,
+    coleweight_top::COLEWEIGHT_TOP,
+    competition::COMPETITION,
+    online::ONLINE,
+    seen::SEEN,
+    list::LIST,
+    next_rank::NEXT_RANK,
+    mayor::MAYOR,
+    next_mayor::NEXT_MAYOR,
+    events::EVENTS,
+    boop::BOOP,
+    fun::EIGHT_BALL,
+    fun::COINFLIP,
+    fun::DICE,
+    fun::PICK,
+    dice_stats::DICE_STATS,
+    dice_stats::DICE_TOP,
+    member::STATUS,
+    member::HELP,
+    member::RECONNECT,
+    guild::LOGOUT,
+    guild::MUTE,
+    guild::UNMUTE,
+    guild::INVITE,
+    guild::KICK,
+    guild::PROMOTE,
+    guild::DEMOTE,
+    guild::SETRANK,
+    guild::ACCEPT,
+    guild::LEAVE,
+    guild::JOIN,
+    guild::SLOW,
+    queries::GUILD_INFO,
+    queries::QUEST,
+    queries::TOP,
+    queries::MEMBER,
+    queries::HISTORY,
+    queries::LOG,
+    link::LINK,
+    link::UNLINK,
+    link::FORCELINK,
+    inactivity::INACTIVITY,
+    inactivity::BACK,
+    bans::BAN,
+    bans::UNBAN,
+    prices::BAZAAR,
+    prices::AUCTIONS,
+];
+
 pub fn all() -> impl Iterator<Item = &'static Definition> {
-    level::COMMANDS
-        .iter()
-        .chain(skyblock::COMMANDS)
-        .chain(profile_lookups::COMMANDS)
-        .chain(networth::COMMANDS)
-        .chain(collection::COMMANDS)
-        .chain(coleweight::COMMANDS)
-        .chain(competition::COMMANDS)
-        .chain(online::COMMANDS)
-        .chain(seen::COMMANDS)
-        .chain(list::COMMANDS)
-        .chain(next_rank::COMMANDS)
-        .chain(mayor::COMMANDS)
-        .chain(next_mayor::COMMANDS)
-        .chain(events::COMMANDS)
-        .chain(boop::COMMANDS)
-        .chain(fun::COMMANDS)
-        .chain(dice_stats::COMMANDS)
-        .chain(member::COMMANDS)
-        .chain(guild::COMMANDS)
-        .chain(queries::COMMANDS)
-        .chain(link::COMMANDS)
-        .chain(inactivity::COMMANDS)
-        .chain(bans::COMMANDS)
-        .chain(prices::COMMANDS)
+    COMMANDS.iter()
 }
 
 // A form of the command that works, for an example in a hint. The slash form works in every channel,
@@ -405,7 +443,7 @@ pub fn has_slash(definition: &Definition) -> bool {
 pub fn slash(raw: bool) -> impl Iterator<Item = &'static Definition> {
     all()
         .filter(|definition| has_slash(definition))
-        .chain(raw::COMMANDS.iter().filter(move |_| raw))
+        .chain(raw.then_some(&raw::RAW))
 }
 
 // The command as the member wrote it, for an audit entry.

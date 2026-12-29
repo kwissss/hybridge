@@ -1,7 +1,7 @@
 use super::{Argument, CORRECTION_COOLDOWN, Category, Definition, Kind, Level, Run, Switch};
 use crate::bridge::{Key, Settings};
 
-const COMPETITION: Definition = Definition {
+pub const COMPETITION: Definition = Definition {
     name: "competition",
     aliases: &["comp"],
     title: "Competition",
@@ -30,5 +30,3 @@ const COMPETITION: Definition = Definition {
         is_on: Settings::leaderboards,
     }),
 };
-
-pub(super) const COMMANDS: &[Definition] = &[COMPETITION];

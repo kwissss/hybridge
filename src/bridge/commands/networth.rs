@@ -24,8 +24,6 @@ pub const NETWORTH: Definition = Definition {
     )
 };
 
-pub(super) const COMMANDS: &[Definition] = &[NETWORTH];
-
 fn networth(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let argument = invocation.argument();
     let requester = invocation.requester;

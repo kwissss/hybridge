@@ -65,8 +65,6 @@ pub const UNBAN: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[BAN, UNBAN];
-
 fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action> {
     let ModerationCommand {
         arguments,

@@ -29,8 +29,6 @@ pub const LEVEL: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[LEVEL];
-
 fn level(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     core.start_lookup(Lookup::Level, invocation, now)
 }
