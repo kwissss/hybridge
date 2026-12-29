@@ -67,12 +67,12 @@ fn timestamps_and_command_mentions_become_readable() {
         (
             "first timestamp after the year 9999",
             "<t:253402300800>",
-            "<t:253,402,300,800>",
+            "<t:253402300800>",
         ),
         (
             "timestamp past every calendar",
             "<t:18446744073709551615>",
-            "<t:18,446,744,073,709,551,615>",
+            "<t:18446744073709551615>",
         ),
         ("command", "use </status:816437322781949972>", "use /status"),
         (

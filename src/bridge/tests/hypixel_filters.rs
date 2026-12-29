@@ -1,3 +1,5 @@
+use super::chat_uuids::line_from;
+use super::fun::fun_core;
 use super::*;
 
 #[test]
@@ -14,7 +16,10 @@ fn text_that_hypixel_blocks_or_rewrites_goes_in_a_form_it_lets_through() {
             "leaking for 1 074 824 100 coins",
             "leaking for 1,074,824,100 coins",
         ),
-        ("call 123456789012 now", "call 123,456,789,012 now"),
+        // Captured: Hypixel let these numbers through in guild chat, and did not mute.
+        ("call 123456789012 now", "call 123456789012 now"),
+        ("192168001001", "192168001001"),
+        ("id 816437322781949972", "id 816437322781949972"),
         ("three 10.20.30 groups stay", "three 10.20.30 groups stay"),
         ("level 539.23", "level 539.23"),
     ];
@@ -25,6 +30,17 @@ fn text_that_hypixel_blocks_or_rewrites_goes_in_a_form_it_lets_through() {
             [gc(&format!("Alice: {expected}"))],
             "{content}"
         );
+    }
+}
+
+#[test]
+fn a_player_name_with_many_digits_stays_whole_in_an_answer() {
+    for name in ["123456789023", "Bob_123456789012", "1234567890123456"] {
+        let (mut core, now) = fun_core(settings(), &[(2, 0)]);
+        let text = format!("Guild > [VIP] {name} [Member]: !coinflip");
+        let actions = core.handle(line_from(ALEX, &text), now);
+        let expected = gc(&format!("{name} flipped heads."));
+        assert_eq!(sends_over_time(&mut core, actions, now), [expected]);
     }
 }
 

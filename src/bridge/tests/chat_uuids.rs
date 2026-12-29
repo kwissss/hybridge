@@ -7,7 +7,7 @@ use super::*;
 
 const LEVEL: &str = "Guild > [VIP] Steve [Member]: !level";
 
-fn line_from(sender: PlayerUuid, text: &str) -> Event {
+pub(super) fn line_from(sender: PlayerUuid, text: &str) -> Event {
     Event::ChatLine(ChatText {
         text: text.into(),
         colors: Vec::new(),
