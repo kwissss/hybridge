@@ -1,3 +1,4 @@
+use std::borrow::Borrow;
 use std::time::Duration;
 
 pub fn plural(count: u64, noun: &str) -> String {
@@ -9,12 +10,21 @@ pub fn plural(count: u64, noun: &str) -> String {
 }
 
 // "A", "A and B", or "A, B, and C".
-pub fn and_list(items: &[&str]) -> String {
+pub fn and_list(items: &[impl Borrow<str>]) -> String {
+    listed(items, "and")
+}
+
+// "A", "A or B", or "A, B, or C".
+pub fn or_list(items: &[impl Borrow<str>]) -> String {
+    listed(items, "or")
+}
+
+fn listed(items: &[impl Borrow<str>], conjunction: &str) -> String {
     match items {
         [] => String::new(),
-        [one] => (*one).into(),
-        [first, second] => format!("{first} and {second}"),
-        [others @ .., last] => format!("{}, and {last}", others.join(", ")),
+        [one] => one.borrow().into(),
+        [first, second] => format!("{} {conjunction} {}", first.borrow(), second.borrow()),
+        [others @ .., last] => format!("{}, {conjunction} {}", others.join(", "), last.borrow()),
     }
 }
 

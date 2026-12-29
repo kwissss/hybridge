@@ -52,16 +52,12 @@ impl Core {
             .filter(|(most, _)| most.is_none())
             .map(|(_, action)| format!("{action}s"))
             .collect();
-        let list = |items: &[String]| {
-            let items: Vec<&str> = items.iter().map(String::as_str).collect();
-            and_list(&items)
-        };
         let mut parts = Vec::new();
         if !limited.is_empty() {
-            parts.push(format!("{} a day", list(&limited)));
+            parts.push(format!("{} a day", and_list(&limited)));
         }
         if !unlimited.is_empty() {
-            parts.push(format!("no limit for {}", list(&unlimited)));
+            parts.push(format!("no limit for {}", and_list(&unlimited)));
         }
         format!("Each officer: {}", parts.join(", "))
     }

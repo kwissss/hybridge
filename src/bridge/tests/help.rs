@@ -5,7 +5,7 @@ use super::help_words::answer_in_game;
 use super::*;
 
 // The answer to !help with the default settings.
-pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online or !link. For more, use !help skyblock, !help guild or !help fun.";
+pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online, or !link. For more, use !help skyblock, !help guild, or !help fun.";
 
 // Each command that works in the game, with the first and the last floor of each kind.
 const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \

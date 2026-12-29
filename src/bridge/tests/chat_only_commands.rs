@@ -135,7 +135,7 @@ const ANSWERS: [(&str, &str); 13] = [
     ("!ah hyperion", "Lowest BIN for Hyperion is 499M"),
     (
         "!mayor",
-        "Mayor Paul with Marauder, EZP_Z and Benediction, minister Diana with Mythological Ritual.",
+        "Mayor Paul with Marauder, EZP_Z, and Benediction, minister Diana with Mythological Ritual.",
     ),
 ];
 
