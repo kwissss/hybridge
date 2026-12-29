@@ -9,8 +9,9 @@ use super::commands::skyblock::api_off;
 use super::directory::Player;
 use super::fetches::unavailable;
 use super::lookup_answers::{failure, needed};
-use super::lookups::{Asking, Profile, Question, Read};
+use super::lookups::{Asking, Question, Read};
 use super::market_prices::NAMES_COUNT;
+use super::player_api::Profile;
 use super::{Action, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(300);

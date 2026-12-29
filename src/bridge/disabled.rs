@@ -1,6 +1,10 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::commands::accept::ACCEPT;
+use super::commands::invite::INVITE;
+use super::commands::kick::KICK;
+use super::commands::set_rank::SETRANK;
 use super::commands::{Definition, guild};
 use super::discord_access::{Access, ChannelPermission};
 use super::game_permissions::GamePermission;
@@ -211,7 +215,7 @@ impl Core {
                 AutoAccept,
                 Area::Joining,
                 settings.auto_accept(),
-                runs(&guild::ACCEPT),
+                runs(&ACCEPT),
                 "Auto-accept is",
             ),
             Row {
@@ -220,7 +224,7 @@ impl Core {
                     WaitlistOffers,
                     Area::Joining,
                     waitlist.is_some(),
-                    runs(&guild::INVITE),
+                    runs(&INVITE),
                     "Waitlist is",
                 )
             },
@@ -231,7 +235,7 @@ impl Core {
                     AutoRanks,
                     Area::AutoRanks,
                     settings.auto_ranks(),
-                    runs(&guild::SETRANK),
+                    runs(&SETRANK),
                     "Automatic ranks are",
                 )
             },
@@ -239,7 +243,7 @@ impl Core {
                 BanKicks,
                 Area::Bans,
                 !self.bans.all().is_empty(),
-                runs(&guild::KICK),
+                runs(&KICK),
                 "Kicking banned players is",
             ),
             row(

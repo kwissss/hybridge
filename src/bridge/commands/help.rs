@@ -1,17 +1,45 @@
 use std::time::Instant;
 
+use super::catacombs::CATACOMBS;
 use super::level::LEVEL;
 use super::link::LINK;
-use super::member::HELP;
 use super::online::ONLINE;
-use super::skyblock::{CATACOMBS, SKILLS, and_list, or_list};
+use super::skills::SKILLS;
+use super::skyblock::{and_list, or_list};
 use super::{
-    Argument, Category, Definition, Invocation, Level, all, failure_card, find, has_slash,
-    officer_prefix, typed, works_in_game,
+    Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, all,
+    failure_card, find, has_slash, officer_prefix, typed, works_in_game,
 };
 use crate::bridge::cards::GREEN;
 use crate::bridge::commands::run::without_signs;
 use crate::bridge::{Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, soopy};
+
+pub const HELP: Definition = Definition {
+    name: "help",
+    aliases: &[],
+    title: "Help",
+    description: "List the commands, or explain one",
+    category: None,
+    game_help: None,
+    level: Level::Everyone,
+    cooldown: CORRECTION_COOLDOWN,
+    arguments: &[Argument {
+        name: "command",
+        description: "A command or a category, such as bz or fun",
+        max_length: 32,
+        required: false,
+        kind: Kind::Rest,
+    }],
+    run: Run::Answer(help),
+    limit: None,
+    approval: None,
+    link_hint: false,
+    always_in_game: false,
+    grantable: false,
+    prefix_names: &[],
+    second_words: &[],
+    switch: None,
+};
 
 // The commands that !help names. None has a switch, so none of them is ever off.
 const COMMON: [&Definition; 5] = [&LEVEL, &SKILLS, &CATACOMBS, &ONLINE, &LINK];

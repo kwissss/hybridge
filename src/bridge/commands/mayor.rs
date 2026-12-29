@@ -30,8 +30,6 @@ pub const MAYOR: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[MAYOR];
-
 // An answer of Hypixel counts for this long.
 const FRESH: Duration = Duration::from_secs(300);
 

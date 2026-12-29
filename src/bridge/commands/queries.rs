@@ -1,18 +1,17 @@
 use std::time::{Duration, Instant};
 
-use super::{Argument, Category, Definition, GUILD_MEMBER, Invocation, Kind, Level, Query, Run};
+use super::{Category, Definition, Level, Query, Run};
 use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_data::guild_data_note;
-use crate::bridge::guild_info::INFO_LINE;
 use crate::bridge::guild_reads::{Answer, GuildRead};
 use crate::bridge::in_game::GameLine;
 use crate::bridge::runner::NO_ANSWER;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
-const fn query(
+pub(super) const fn query(
     name: &'static str,
     title: &'static str,
     description: &'static str,
@@ -43,87 +42,6 @@ const fn query(
         switch: None,
     }
 }
-
-pub const GUILD_INFO: Definition = Definition {
-    run: Run::Query(Query {
-        line: INFO_LINE,
-        learn: Some(|core, lines| core.shown_guild.informed(lines)),
-    }),
-    ..query(
-        "guildinfo",
-        "Guild Info",
-        "Show the guild's level, experience, and members",
-        Level::Everyone,
-        INFO_LINE,
-    )
-};
-
-pub const QUEST: Definition = query(
-    "quest",
-    "Guild Quest",
-    "Show the progress of this week's guild quest",
-    Level::Everyone,
-    "g quest",
-);
-
-const WEEK: &str = "week";
-
-// Only Hypixel's list of today comes from the game, so /top runs the query itself.
-const TOP_TODAY: Definition = query(
-    "top",
-    "Top Members",
-    "List the members with the most guild experience, today or in the last 7 days",
-    Level::Everyone,
-    "g top",
-);
-
-pub const TOP: Definition = Definition {
-    arguments: &[Argument {
-        name: "period",
-        description: "week for the last 7 days. Empty for today",
-        max_length: 5,
-        required: false,
-        kind: Kind::Choice(&["today", WEEK]),
-    }],
-    run: Run::Discord(top),
-    ..TOP_TODAY
-};
-
-fn top(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    if invocation.argument().as_deref() == Some(WEEK) {
-        return core.start_top_week(invocation.requester, now);
-    }
-    core.start_query(&TOP_TODAY, None, invocation.requester)
-}
-
-pub const MEMBER: Definition = Definition {
-    arguments: &[GUILD_MEMBER],
-    ..query(
-        "member",
-        "Guild Member",
-        "Show a guild member's rank, join date, and guild experience",
-        Level::Everyone,
-        "g member",
-    )
-};
-
-pub const HISTORY: Definition = query(
-    "history",
-    "Guild History",
-    "Show the guild history of the last 24 hours",
-    Level::Officer,
-    "g history",
-);
-
-pub const LOG: Definition = query(
-    "log",
-    "Guild Log",
-    "Show the guild's audit log",
-    Level::Officer,
-    "g log",
-);
-
-pub(super) const COMMANDS: &[Definition] = &[GUILD_INFO, QUEST, TOP, MEMBER, HISTORY, LOG];
 
 // A card shows at most 4000 characters, and the title needs some of them.
 const MAX_OUTPUT: usize = 3900;

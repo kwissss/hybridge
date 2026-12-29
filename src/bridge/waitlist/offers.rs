@@ -3,9 +3,9 @@ use std::time::{Duration, Instant};
 
 use super::{Change, Eligibility};
 use crate::bridge::cards::{GREEN, RED, YELLOW, alert, unix};
-use crate::bridge::chat_line::{self, Notification};
+use crate::bridge::chat_line::Notification;
 use crate::bridge::commands::Definition;
-use crate::bridge::commands::guild::INVITE;
+use crate::bridge::commands::invite::INVITE;
 use crate::bridge::disabled::Feature;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::editable_post::EditablePost;
@@ -16,7 +16,7 @@ use crate::bridge::runner::{EntryCommand, Outcome};
 use crate::bridge::send_queue::LineId;
 use crate::bridge::{
     Action, AlertKind, Button, Card, Core, MessageRef, PlayerUuid, Post, PostOutcome, PostTag,
-    Press, Response,
+    Press, Response, line_parser,
 };
 
 // An offer holds the slot this long, because the player can be offline at the invite.
@@ -220,7 +220,7 @@ impl Core {
     pub(in crate::bridge) fn slots_read(&mut self, lines: &[&str], now: Instant) -> Vec<Action> {
         self.waitlist.checking = false;
         // The offer goes in a DM, and the hourly check reads the slots again.
-        let Some(free) = chat_line::free_slots(lines).filter(|_| !self.server_left()) else {
+        let Some(free) = line_parser::free_slots(lines).filter(|_| !self.server_left()) else {
             return vec![];
         };
         let mut open = free.saturating_sub(self.waitlist.offers.len());

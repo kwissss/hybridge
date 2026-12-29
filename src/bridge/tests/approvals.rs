@@ -17,21 +17,16 @@ pub(super) fn with_approval() -> Settings {
 
 pub(super) fn press_by(button: &str, user: u64, role: u64, token: &str) -> Event {
     Event::Press(Press {
-        interaction: Interaction {
-            id: NonZeroU64::new(700).unwrap(),
-            token: token.into(),
-        },
-        kind: PressKind::Control,
-        control: button.into(),
-        message: None,
-        values: Vec::new(),
-        bots: Vec::new(),
         user: NonZeroU64::new(user).unwrap(),
         name: "Bob".into(),
-        avatar: String::new(),
         roles: vec![NonZeroU64::new(role).unwrap()],
-        manager: false,
-        server: Some(SERVER),
+        ..control_press(
+            Interaction {
+                id: NonZeroU64::new(700).unwrap(),
+                token: token.into(),
+            },
+            button,
+        )
     })
 }
 
@@ -351,21 +346,17 @@ fn admins_skip_the_approval() {
 
 pub(super) fn name_check(check: u64, id: u64, token: &str, value: &str) -> Event {
     Event::Press(Press {
-        interaction: Interaction {
-            id: NonZeroU64::new(id).unwrap(),
-            token: token.into(),
-        },
         kind: PressKind::Form,
-        control: format!("check:{check}"),
-        message: None,
         values: vec![value.into()],
-        bots: Vec::new(),
         user: OFFICER,
-        name: "Alice".into(),
-        avatar: String::new(),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
-        manager: false,
-        server: Some(SERVER),
+        ..control_press(
+            Interaction {
+                id: NonZeroU64::new(id).unwrap(),
+                token: token.into(),
+            },
+            format!("check:{check}"),
+        )
     })
 }
 

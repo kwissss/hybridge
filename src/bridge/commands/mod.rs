@@ -1,39 +1,79 @@
+pub(super) mod accept;
 pub(super) mod approvals;
-pub(super) mod bans;
+mod auctions;
+mod back;
+pub(super) mod ban;
+mod bazaar;
+pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
 pub(super) mod boop;
+pub(super) mod catacombs;
+mod coinflip;
 pub(super) mod coleweight;
 mod coleweight_top;
 pub(super) mod collection;
 mod competition;
 pub(super) mod confirmations;
+pub(super) mod demote;
+mod dice;
 mod dice_stats;
+mod dice_text;
+mod dice_top;
+mod eight_ball;
+pub(super) mod essence;
 mod events;
+pub(super) mod floor;
+pub(super) mod force_link;
 pub(super) mod fun;
 pub(super) mod guild;
-mod guild_command;
+mod guild_info;
 mod help;
+mod history;
 pub(super) mod inactivity;
+pub(super) mod invite;
+mod join;
+pub(super) mod kick;
+pub(super) mod kuudra;
+mod leave;
 pub(super) mod level;
 pub(super) mod link;
 pub(super) mod list;
+mod log;
+pub(super) mod logout;
 pub(super) mod mayor;
-pub(super) mod member;
+mod member;
 pub(super) mod moderation;
+pub(super) mod mute;
 pub(super) mod networth;
 mod next_mayor;
 pub(super) mod next_rank;
+mod next_rank_text;
 pub(super) mod online;
+mod pick;
 pub(super) mod player_commands;
 pub(super) mod prices;
-pub(super) mod profile_lookups;
-pub(super) mod queries;
+mod profile_lookups;
+pub(super) mod promote;
+pub(super) mod purse;
+mod queries;
+mod quest;
 pub(super) mod raw;
+mod reconnect;
 pub(super) mod replies;
 pub(super) mod run;
 pub(super) mod seen;
+pub(super) mod set_rank;
+pub(super) mod skills;
 pub(super) mod skyblock;
+pub(super) mod slayer;
+mod slow;
+mod status;
+mod top;
 mod top_week;
+pub(super) mod trophy_fish;
+pub(super) mod unban;
+pub(super) mod unlink;
+pub(super) mod unmute;
 
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
@@ -355,33 +395,71 @@ const OPTIONAL_PLAYER: Argument = Argument {
 // corrected command runs, and of help, whose answer names the next !help to type.
 pub(super) const CORRECTION_COOLDOWN: Duration = Duration::from_secs(3);
 
-// Each family lists its commands in its own file; help shows them in this order.
+// Every command but /raw, in the order in which help shows them.
+const COMMANDS: &[Definition] = &[
+    level::LEVEL,
+    skills::SKILLS,
+    catacombs::CATACOMBS,
+    slayer::SLAYER,
+    bestiary::BESTIARY,
+    floor::FLOOR,
+    kuudra::KUUDRA,
+    trophy_fish::TROPHY_FISH,
+    essence::ESSENCE,
+    purse::PURSE,
+    networth::NETWORTH,
+    collection::COLLECTION,
+    coleweight::COLEWEIGHT,
+    coleweight_top::COLEWEIGHT_TOP,
+    competition::COMPETITION,
+    online::ONLINE,
+    seen::SEEN,
+    list::LIST,
+    next_rank::NEXT_RANK,
+    mayor::MAYOR,
+    next_mayor::NEXT_MAYOR,
+    events::EVENTS,
+    boop::BOOP,
+    eight_ball::EIGHT_BALL,
+    coinflip::COINFLIP,
+    dice::DICE,
+    pick::PICK,
+    dice_stats::DICE_STATS,
+    dice_top::DICE_TOP,
+    status::STATUS,
+    help::HELP,
+    reconnect::RECONNECT,
+    logout::LOGOUT,
+    mute::MUTE,
+    unmute::UNMUTE,
+    invite::INVITE,
+    kick::KICK,
+    promote::PROMOTE,
+    demote::DEMOTE,
+    set_rank::SETRANK,
+    accept::ACCEPT,
+    leave::LEAVE,
+    join::JOIN,
+    slow::SLOW,
+    guild_info::GUILD_INFO,
+    quest::QUEST,
+    top::TOP,
+    member::MEMBER,
+    history::HISTORY,
+    log::LOG,
+    link::LINK,
+    unlink::UNLINK,
+    force_link::FORCELINK,
+    inactivity::INACTIVITY,
+    back::BACK,
+    ban::BAN,
+    unban::UNBAN,
+    bazaar::BAZAAR,
+    auctions::AUCTIONS,
+];
+
 pub fn all() -> impl Iterator<Item = &'static Definition> {
-    level::COMMANDS
-        .iter()
-        .chain(skyblock::COMMANDS)
-        .chain(profile_lookups::COMMANDS)
-        .chain(networth::COMMANDS)
-        .chain(collection::COMMANDS)
-        .chain(coleweight::COMMANDS)
-        .chain(competition::COMMANDS)
-        .chain(online::COMMANDS)
-        .chain(seen::COMMANDS)
-        .chain(list::COMMANDS)
-        .chain(next_rank::COMMANDS)
-        .chain(mayor::COMMANDS)
-        .chain(next_mayor::COMMANDS)
-        .chain(events::COMMANDS)
-        .chain(boop::COMMANDS)
-        .chain(fun::COMMANDS)
-        .chain(dice_stats::COMMANDS)
-        .chain(member::COMMANDS)
-        .chain(guild::COMMANDS)
-        .chain(queries::COMMANDS)
-        .chain(link::COMMANDS)
-        .chain(inactivity::COMMANDS)
-        .chain(bans::COMMANDS)
-        .chain(prices::COMMANDS)
+    COMMANDS.iter()
 }
 
 // A form of the command that works, for an example in a hint. The slash form works in every channel,
@@ -405,7 +483,7 @@ pub fn has_slash(definition: &Definition) -> bool {
 pub fn slash(raw: bool) -> impl Iterator<Item = &'static Definition> {
     all()
         .filter(|definition| has_slash(definition))
-        .chain(raw::COMMANDS.iter().filter(move |_| raw))
+        .chain(raw.then_some(&raw::RAW))
 }
 
 // The command as the member wrote it, for an audit entry.

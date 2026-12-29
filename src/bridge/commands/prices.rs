@@ -1,14 +1,12 @@
 use std::time::Instant;
 
-use super::{
-    Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, Switch,
-};
+use super::{Argument, Invocation, Kind};
 use crate::bridge::answer_style::{shortened, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::market_prices::{Found, Market, Price};
-use crate::bridge::{Action, CommandAnswer, Core, Key, Settings};
+use crate::bridge::{Action, CommandAnswer, Core, Settings};
 
-const ITEM: Argument = Argument {
+pub(super) const ITEM: Argument = Argument {
     name: "item",
     description: "An item, such as Booster Cookie",
     // The longest name of an item has 54 characters.
@@ -17,62 +15,12 @@ const ITEM: Argument = Argument {
     kind: Kind::Rest,
 };
 
-pub const BAZAAR: Definition = Definition {
-    name: "bz",
-    aliases: &["bazaar"],
-    title: "Bazaar",
-    description: "Show what an item costs on the bazaar",
-    category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
-    arguments: &[ITEM],
-    run: Run::Chat(bazaar),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
-};
-
-pub const AUCTIONS: Definition = Definition {
-    name: "ah",
-    aliases: &["lbin"],
-    title: "Lowest BIN",
-    description: "Show the lowest BIN of an item on the auction house",
-    category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
-    arguments: &[ITEM],
-    run: Run::Chat(auctions),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: Some(Switch {
-        key: Key::AuctionPrices,
-        is_on: Settings::auction_prices,
-    }),
-};
-
-pub(super) const COMMANDS: &[Definition] = &[BAZAAR, AUCTIONS];
-
-fn bazaar(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    ask(core, invocation, Market::Bazaar, now)
-}
-
-fn auctions(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    ask(core, invocation, Market::Auctions, now)
-}
-
-fn ask(core: &mut Core, invocation: Invocation, market: Market, now: Instant) -> Vec<Action> {
+pub(super) fn ask(
+    core: &mut Core,
+    invocation: Invocation,
+    market: Market,
+    now: Instant,
+) -> Vec<Action> {
     if let Some(item) = invocation.argument() {
         return core.ask_price(invocation.requester, market, &item, now);
     }

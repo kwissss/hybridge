@@ -1,10 +1,10 @@
 use std::time::Instant;
 
-use super::chat_line::{self, ChatLine, ClassifiedLine, ListLine};
+use super::chat_line::{ChatLine, ClassifiedLine, ListLine};
 use super::commands::replies;
 use super::guild_ranks::Rank;
 use super::in_game::GameLine;
-use super::{Action, Core};
+use super::{Action, Core, line_parser};
 
 // Hypixel's one-line answers when a read has nothing to show.
 const NOTHING_TO_SHOW: [&str; 3] = [
@@ -105,7 +105,7 @@ impl GuildList {
     fn parse(lines: &[String]) -> Self {
         let mut list = Self::default();
         for line in lines {
-            let Some(ChatLine::List(line)) = chat_line::parse(line) else {
+            let Some(ChatLine::List(line)) = line_parser::parse(line) else {
                 continue;
             };
             match line {
@@ -194,7 +194,7 @@ impl Framed {
         closed: bool,
     ) -> bool {
         // Only the dot's color shows whether a member is online.
-        let online = chat_line::online_members(&line.text, &line.colors);
+        let online = line_parser::online_members(&line.text, &line.colors);
         self.answer.online.extend(online);
         let last = lines.iter().position(|text| read.last_line(text));
         if let Some(last) = last {

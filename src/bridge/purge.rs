@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use super::answer_style::{decimals, plural, thousands};
 use super::cards::unix;
 use super::coleweight_gains::MONTH;
-use super::commands::guild::KICK;
+use super::commands::kick::KICK;
 use super::guild_data::GuildDataState;
 use super::last_seen::Presence;
 use super::officer_actions::{Asker, Officer, OfficerAction};

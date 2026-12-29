@@ -40,38 +40,25 @@ pub(super) fn button_interaction(token: &str) -> Interaction {
 
 pub(super) fn press(button: &str, token: &str) -> Event {
     Event::Press(Press {
-        interaction: button_interaction(token),
-        kind: PressKind::Control,
-        control: button.into(),
-        message: None,
-        values: Vec::new(),
-        bots: Vec::new(),
         user: OFFICER,
-        name: "Alice".into(),
-        avatar: String::new(),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
-        manager: false,
-        server: Some(SERVER),
+        ..control_press(button_interaction(token), button)
     })
 }
 
 pub(super) fn submit(value: &str) -> Event {
     Event::Press(Press {
-        interaction: Interaction {
-            id: NonZeroU64::new(800).unwrap(),
-            token: "m1".into(),
-        },
         kind: PressKind::Form,
-        control: "check:600".into(),
-        message: None,
         values: vec![value.into()],
-        bots: Vec::new(),
         user: OFFICER,
-        name: "Alice".into(),
-        avatar: String::new(),
         roles: vec![NonZeroU64::new(OFFICER_ROLE).unwrap()],
-        manager: false,
-        server: Some(SERVER),
+        ..control_press(
+            Interaction {
+                id: NonZeroU64::new(800).unwrap(),
+                token: "m1".into(),
+            },
+            "check:600",
+        )
     })
 }
 

@@ -92,17 +92,7 @@ pub(super) fn found_on(server: Option<NonZeroU64>, username: &str, member: Optio
 
 pub(super) fn press(button: &str, user: u64) -> Event {
     Event::Press(Press {
-        interaction: interaction("b1"),
-        kind: PressKind::Control,
-        control: button.into(),
-        message: None,
-        values: Vec::new(),
-        bots: Vec::new(),
         user: id(user),
-        name: "Alice".into(),
-        avatar: String::new(),
-        roles: Vec::new(),
-        manager: false,
-        server: Some(SERVER),
+        ..control_press(interaction("b1"), button)
     })
 }

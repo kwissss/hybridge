@@ -4,21 +4,24 @@ use serde_json::Value;
 
 use super::bestiary::{Area, Family};
 use super::collections::Collection;
+use super::commands::bestiary::{BESTIARY, bestiary_answer};
 use super::commands::bestiary_kills::{area_answer, family_answer};
+use super::commands::catacombs::{CATACOMBS, catacombs_answer};
 use super::commands::collection::{COLLECTION, collection_answer};
+use super::commands::essence::{ESSENCE, essence_answer};
+use super::commands::floor::{FLOOR, floor_answer};
+use super::commands::kuudra::{KUUDRA, kuudra_answer};
 use super::commands::level::{LEVEL, level_answer};
 use super::commands::player_commands::PlayerCommand;
-use super::commands::profile_lookups::{
-    BESTIARY, ESSENCE, FLOOR, KUUDRA, PURSE, TROPHY_FISH, bestiary_answer, essence_answer,
-    floor_answer, kuudra_answer, purse_answer, trophy_fish_answer,
-};
-use super::commands::skyblock::{
-    CATACOMBS, SKILLS, SLAYER, Skill, Slayer, catacombs_answer, skills_answer, slayer_answer,
-};
+use super::commands::purse::{PURSE, purse_answer};
+use super::commands::skills::{SKILLS, Skill, skills_answer};
+use super::commands::slayer::{SLAYER, Slayer, slayer_answer};
+use super::commands::trophy_fish::{TROPHY_FISH, trophy_fish_answer};
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::lookups::{Asking, OtherMember, Profile, Question, Read};
+use super::lookups::{Asking, Question, Read};
+use super::player_api::{OtherMember, Profile};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";

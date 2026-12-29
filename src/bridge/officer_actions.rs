@@ -1,10 +1,10 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
-use super::Press;
 use super::chat_line::Invitation;
 use super::commands::approvals::Approval;
 use super::commands::guild::LineError;
+use super::commands::kick::KICK;
 use super::commands::moderation::Credit;
 use super::commands::{self, Definition, Level, guild};
 use super::discord_text::OutsideText;
@@ -13,7 +13,7 @@ use super::limits::DailyLimit;
 use super::officer_replies::Reply;
 use super::rank_limits::RankAsked;
 use super::runner::{EntryCommand, Outcome};
-use super::{Action, Card, Core, Kick, PlayerUuid, Rank};
+use super::{Action, Card, Core, Kick, PlayerUuid, Press, Rank};
 
 // An officer's guild command or ban, from any entry. It passes its gates in a fixed order: the
 // level, the daily limit, the player's UUID for an invite, a ban, a rank change, or an officer's
@@ -167,7 +167,7 @@ impl OfficerAction {
         Self {
             reason: reason.into(),
             lookup: Lookup::NotNeeded(Some(uuid)),
-            ..Self::new(&guild::KICK, &arguments, officer, Work::InGame(line))
+            ..Self::new(&KICK, &arguments, officer, Work::InGame(line))
         }
     }
 

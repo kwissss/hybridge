@@ -5,7 +5,8 @@ use super::{Change, Eligibility};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::cards::{GREEN, RED, unix};
 use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
-use crate::bridge::lookups::{Asking, PLAYER_TTL, Profile, Question, Read};
+use crate::bridge::lookups::{Asking, PLAYER_TTL, Question, Read};
+use crate::bridge::player_api::Profile;
 use crate::bridge::requester::{CommandAnswer, Requester};
 use crate::bridge::{Action, Card, Core, PlayerUuid, Press};
 

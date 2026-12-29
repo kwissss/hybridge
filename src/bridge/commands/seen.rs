@@ -34,8 +34,6 @@ pub const SEEN: Definition = Definition {
     switch: None,
 };
 
-pub(super) const COMMANDS: &[Definition] = &[SEEN];
-
 // Any member can cause a read, so every answer, also a failed one, counts for this long.
 const COUNTS: Duration = Duration::from_secs(60);
 

@@ -5,12 +5,12 @@ use std::time::{Duration, Instant};
 use super::{Argument, Category, Definition, Invocation, Kind, Level, Run};
 use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::GREEN;
-use crate::bridge::chat_line::{self, ChatLine, ListLine};
+use crate::bridge::chat_line::{ChatLine, ListLine};
 use crate::bridge::components::grouped;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::guild_reads::{Answer, GuildList, GuildRead};
 use crate::bridge::runner::NO_ANSWER;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Rank, Requester, commands};
+use crate::bridge::{Action, Card, CommandAnswer, Core, Rank, Requester, commands, line_parser};
 
 pub const ONLINE: Definition = Definition {
     name: "online",
@@ -47,8 +47,6 @@ pub const ONLINE: Definition = Definition {
     second_words: &[],
     switch: None,
 };
-
-pub(super) const COMMANDS: &[Definition] = &[ONLINE];
 
 // Many members can ask at once, and one /g online answers them all.
 fn online(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
@@ -87,11 +85,14 @@ impl GuildRead for OnlineRead {
 
     // A list line shows what it is, so the list needs no opening boundary.
     fn opens(&self, text: &str) -> bool {
-        matches!(chat_line::parse(text), Some(ChatLine::List(_)))
+        matches!(line_parser::parse(text), Some(ChatLine::List(_)))
     }
 
     fn last_line(&self, text: &str) -> bool {
-        matches!(chat_line::parse(text), Some(ChatLine::List(ListLine::End)))
+        matches!(
+            line_parser::parse(text),
+            Some(ChatLine::List(ListLine::End))
+        )
     }
 
     fn answered(

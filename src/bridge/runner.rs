@@ -60,7 +60,7 @@ pub(super) struct ReplyLine<'a> {
     pub(super) own_join: bool,
 }
 
-// A guild command of an entry in guild.rs, which gives its kind, how it reads Hypixel's one
+// A guild command of a definition with a `Guild`, which gives its kind, how it reads Hypixel's one
 // reply, and the guild permission that its game line needs.
 pub(super) trait EntryCommand: Send + 'static {
     fn definition(&self) -> &'static Definition;
@@ -113,7 +113,7 @@ impl<T: EntryCommand> GuildCommand for T {
 
 // What a guild command in flight gets once.
 pub(super) enum Outcome {
-    // Hypixel's reply, in Hybridge's words where the guild.rs entry has its own.
+    // Hypixel's reply, in Hybridge's words where the command's `Guild` has its own.
     Answered(String),
     // Hypixel's rejection.
     Failed(String),

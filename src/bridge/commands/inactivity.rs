@@ -1,9 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{
-    Argument, Category, Definition, GameHelp, Invocation, Kind, Level, OPTIONAL_PLAYER, Run,
-    failure_card,
-};
+use super::{Argument, Category, Definition, Invocation, Kind, Level, Run, failure_card};
 use crate::bridge::cards::GREEN;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::inactivity::{LONGEST_REASON, NoticeChange};
@@ -45,32 +42,6 @@ pub const INACTIVITY: Definition = Definition {
     switch: None,
 };
 
-pub const BACK: Definition = Definition {
-    name: "back",
-    aliases: &[],
-    title: "Back",
-    description: "End your inactivity notice, or as an officer a player's",
-    category: Some(Category::Guild),
-    game_help: Some(GameHelp {
-        arguments: "",
-        description: "End your inactivity notice",
-    }),
-    level: Level::Everyone,
-    cooldown: Duration::ZERO,
-    arguments: &[OPTIONAL_PLAYER],
-    run: Run::Private(back),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
-};
-
-pub(super) const COMMANDS: &[Definition] = &[INACTIVITY, BACK];
-
 fn inactivity(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let argument = |index: usize| {
         let text = invocation
@@ -85,15 +56,7 @@ fn inactivity(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Acti
     answer(core, invocation.requester, INACTIVITY.title, changed)
 }
 
-fn back(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let link = link_of(core, &invocation.caller);
-    let player = invocation.argument();
-    let officer = &invocation.display_name;
-    let changed = core.end_inactivity(link, player, invocation.level, officer, now);
-    answer(core, invocation.requester, BACK.title, changed)
-}
-
-fn link_of(core: &Core, caller: &Caller) -> Option<Link> {
+pub(super) fn link_of(core: &Core, caller: &Caller) -> Option<Link> {
     match caller {
         Caller::Discord(member) => core.links.of_discord(*member),
         Caller::Game(author) => core.link_of_uuid(author.uuid),
@@ -101,7 +64,7 @@ fn link_of(core: &Core, caller: &Caller) -> Option<Link> {
     .cloned()
 }
 
-fn answer(
+pub(super) fn answer(
     core: &mut Core,
     requester: Requester,
     title: &str,

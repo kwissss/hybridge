@@ -3,10 +3,11 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use super::audit_entries::moderation_entry;
-use super::discord_text::OutsideText;
-
-use super::commands::{Definition, guild};
+use super::commands::Definition;
+use super::commands::invite::{INVITE_LASTS, offline_invite};
+use super::commands::set_rank::SETRANK;
 use super::directory::Player;
+use super::discord_text::OutsideText;
 use super::officer_actions::{Lookup, OfficerAction, Work};
 use super::runner::{EntryCommand, Outcome};
 use super::{Action, Core, Part, PlayerUuid, Rank};
@@ -91,9 +92,9 @@ impl Core {
         else {
             return None;
         };
-        let kept = match *reply == guild::offline_invite(&action.player) {
+        let kept = match *reply == offline_invite(&action.player) {
             true => OFFLINE_INVITE_KEPT,
-            false => guild::INVITE_LASTS,
+            false => INVITE_LASTS,
         };
         let sent = &mut self.invites.sent;
         sent.retain(|_, sent| sent.until > now);
@@ -120,7 +121,7 @@ impl Core {
         }
         let mut actions = Vec::new();
         if let Some(rank) = &invite.rank {
-            let line = self.guild_line(&guild::SETRANK, player, rank.as_str());
+            let line = self.guild_line(&SETRANK, player, rank.as_str());
             let given = InviteRank {
                 player: player.into(),
                 uuid,
@@ -144,7 +145,7 @@ struct InviteRank {
 
 impl EntryCommand for InviteRank {
     fn definition(&self) -> &'static Definition {
-        &guild::SETRANK
+        &SETRANK
     }
 
     fn player(&self) -> &str {
@@ -172,7 +173,7 @@ impl EntryCommand for InviteRank {
                     rank.as_str()
                 )
                 .into();
-                guild::SETRANK.title
+                SETRANK.title
             }
         };
         let facts = [

@@ -4,7 +4,8 @@ use super::answer_style::thousands;
 use super::coleweight::{Coleweight, Reading, meets_place, no_answer, top};
 use super::join_cards::{JoinCheck, Progress};
 use super::joining::Decision;
-use super::lookups::{Profile, Question, Read};
+use super::lookups::{Question, Read};
+use super::player_api::Profile;
 use super::{Action, Core, PlayerUuid};
 
 // Officers see a request this long after it at the latest, and an answer that is still missing

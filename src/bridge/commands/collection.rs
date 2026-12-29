@@ -31,8 +31,6 @@ pub const COLLECTION: Definition = Definition {
     )
 };
 
-pub(super) const COMMANDS: &[Definition] = &[COLLECTION];
-
 fn collection(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Action> {
     if let Some(typed) = invocation.arguments.get_mut(1).map(std::mem::take) {
         return core.ask_list::<Collections>(&typed, invocation, now);

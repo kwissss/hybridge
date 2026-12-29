@@ -14,7 +14,9 @@ import re
 import subprocess
 import sys
 
-STORE = "src/store.rs"
+SCHEMA = "src/store/schema.rs"
+# An older release holds the list here.
+OLD_SCHEMA = "src/store.rs"
 RELEASE_TAG = re.compile(r"\d+\.\d+\.\d+")
 LIST_START = re.compile(r"\b(?:const|static) MIGRATIONS: &\[&str\] = &\[")
 BETWEEN = re.compile(r"(?:\s|//[^\n]*\n)*")
@@ -43,7 +45,7 @@ def latest_release() -> str:
 def entries(text: str, where: str) -> list[str]:
     """The entries without the whitespace around them, which a new entry after one changes."""
     unreadable = CannotCompare(
-        f"cannot read MIGRATIONS in {STORE} {where}. It needs to be a list of plain string "
+        f"cannot read MIGRATIONS in {SCHEMA} {where}. It needs to be a list of plain string "
         "literals, or scripts/schema-entries.py needs to learn its new form."
     )
     starts = list(LIST_START.finditer(text))
@@ -63,14 +65,18 @@ def entries(text: str, where: str) -> list[str]:
 
 
 def entries_at(ref: str) -> list[str]:
-    return entries(git("show", f"{ref}:{STORE}"), f"at {ref}")
+    try:
+        text = git("show", f"{ref}:{SCHEMA}")
+    except CannotCompare:
+        text = git("show", f"{ref}:{OLD_SCHEMA}")
+    return entries(text, f"at {ref}")
 
 
 def entries_here() -> list[str]:
     try:
-        text = pathlib.Path(STORE).read_text()
+        text = pathlib.Path(SCHEMA).read_text()
     except OSError as err:
-        raise CannotCompare(f"cannot read {STORE}: {err.strerror}") from err
+        raise CannotCompare(f"cannot read {SCHEMA}: {err.strerror}") from err
     return entries(text, "in the working tree")
 
 
@@ -84,9 +90,9 @@ def main() -> int:
         return 2
     old = old.removeprefix("refs/tags/")
     problems = [
-        f"{STORE}: entry {number} moved to {now.index(entry) + 1}."
+        f"{SCHEMA}: entry {number} moved to {now.index(entry) + 1}."
         if entry in now
-        else f"{STORE}: entry {number} is changed or gone."
+        else f"{SCHEMA}: entry {number} is changed or gone."
         for number, entry in enumerate(released, 1)
         if now[number - 1 : number] != [entry]
     ]

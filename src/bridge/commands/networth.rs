@@ -1,13 +1,14 @@
 use std::time::Instant;
 
 use super::player_commands::PlayerCommand;
-use super::profile_lookups::{lookup, own_coins};
+use super::profile_lookups::lookup;
+use super::purse::own_coins;
 use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::shortened;
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::NO_API_KEY;
-use crate::bridge::lookups::Profile;
 use crate::bridge::networth::Museum;
+use crate::bridge::player_api::Profile;
 use crate::bridge::{Action, Core, Key, Settings};
 
 pub const NETWORTH: Definition = Definition {
@@ -23,8 +24,6 @@ pub const NETWORTH: Definition = Definition {
         networth,
     )
 };
-
-pub(super) const COMMANDS: &[Definition] = &[NETWORTH];
 
 fn networth(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let argument = invocation.argument();

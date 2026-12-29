@@ -1,6 +1,7 @@
 use std::time::Instant;
 
-use super::{failure_card, queries::TOP};
+use super::failure_card;
+use super::top::TOP;
 use crate::bridge::answer_style::thousands;
 use crate::bridge::cards::GREEN;
 use crate::bridge::connection::NOT_CONNECTED;

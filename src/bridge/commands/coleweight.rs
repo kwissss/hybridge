@@ -43,8 +43,6 @@ pub const COLEWEIGHT: Definition = Definition {
     }),
 };
 
-pub(super) const COMMANDS: &[Definition] = &[COLEWEIGHT, COLEWEIGHT_TOP];
-
 #[derive(Default)]
 pub(in crate::bridge) struct ColeweightCommands {
     asking: Asking<(Requester, Player)>,
