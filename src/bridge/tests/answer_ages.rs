@@ -191,6 +191,26 @@ fn a_bridge_channel_shows_the_time_of_the_older_of_the_two_answers() {
 }
 
 #[test]
+fn a_networth_counts_the_age_of_its_data_when_the_calculation_ends() {
+    for (ends, age) in [(299, None), (300, Some("-# Updated <t:1700000003:R>."))] {
+        let mut world = World::new();
+        let (start, asked, ends) = (world.start, world.at(299), world.at(ends));
+        world.run(steve_types("!nw PolarBlunk"), start);
+        let mut actions = world.core.handle(steve_types("!nw PolarBlunk"), asked);
+        let player = (actions.iter())
+            .find_map(|action| match action {
+                Action::CalculateNetworth { player, .. } => Some(*player),
+                _ => None,
+            })
+            .expect("a calculation");
+        let total = Ok(1.0);
+        actions.extend((world.core).handle(Event::NetworthCalculated { player, total }, ends));
+        let shown = shown_over_time(&mut world.core, actions, ends);
+        assert_eq!(last_post(&shown).lines().nth(1), age);
+    }
+}
+
+#[test]
 fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
     type Change = fn(&mut World);
     let cases: [(Change, &str); 4] = [
