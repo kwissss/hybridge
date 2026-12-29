@@ -484,6 +484,16 @@ fn without_a_key_no_request_goes_out() {
 }
 
 #[test]
+fn without_a_name_a_link_or_a_key_the_answer_says_to_name_a_player() {
+    let mut world = World::with(settings().with_lookups(false));
+    let now = world.start;
+    let (actions, requests) = world.run(prefix_from(7, "!nw"), now);
+    assert_eq!(requests, []);
+    let hint = "Name a player, for example !networth PolarBlunk, or link your Minecraft account with /link.";
+    assert_eq!(answers(&mut world.core, actions, now), [gc(hint)]);
+}
+
+#[test]
 fn while_networth_is_off_the_command_is_only_chat_and_asks_nobody() {
     let mut world = World::with(settings().with_networth(false));
     let now = world.start;

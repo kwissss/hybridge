@@ -5,11 +5,11 @@ use super::level::LEVEL;
 use super::link::LINK;
 use super::online::ONLINE;
 use super::skills::SKILLS;
-use super::skyblock::{and_list, or_list};
 use super::{
     Argument, CORRECTION_COOLDOWN, Category, Definition, Invocation, Kind, Level, Run, all,
     failure_card, find, has_slash, officer_prefix, typed, works_in_game,
 };
+use crate::bridge::answer_style::{and_list, or_list};
 use crate::bridge::cards::GREEN;
 use crate::bridge::commands::run::without_signs;
 use crate::bridge::{Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, soopy};

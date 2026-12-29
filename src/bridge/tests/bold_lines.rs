@@ -343,7 +343,7 @@ fn members_with_the_same_gain_share_a_place_in_the_line_of_a_competition() {
 fn nextrank_shows_the_member_the_rank_and_the_own_values_in_bold() {
     let elite = rule("Elite", Some(50_000), Some(300), Some(200));
     let expected = "**Alex**'s next rank is **Elite**, with SkyBlock level **188** of 200, \
-                    **231** of 300 days in the guild and **60,000** of 50,000 guild experience \
+                    **231** of 300 days in the guild, and **60,000** of 50,000 guild experience \
                     in 7 days.";
     let highest = "**Alex** has the rank **Member**, and automatic ranks give no higher one.";
     for (rules, expected) in [

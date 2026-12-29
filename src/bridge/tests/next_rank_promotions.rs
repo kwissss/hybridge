@@ -420,3 +420,16 @@ fn a_run_that_waits_while_a_check_promotes_sends_no_second_promotion() {
     let sent = promotions(&ran);
     assert!(sent.is_empty(), "{sent:?}");
 }
+
+#[test]
+fn the_entry_of_a_promotion_lists_all_the_conditions_of_the_rule() {
+    let (mut core, now) = ready(start(elite(Some(50_000), Some(200), Some(150))));
+    let checked = check(&mut core, asked("Alex"), &alexs, now);
+    let sent = sends_over_time(&mut core, checked, now);
+    assert_eq!(promotions(&sent), ["Alex Elite"]);
+    let promoted = "[MVP+] Alex was promoted from Member to Elite";
+    let confirmed = core.handle(line(promoted), now + Duration::from_secs(5));
+    let entry = audits(&confirmed).concat();
+    let reason = "From Member to Elite, whose rule asks for 50,000 guild experience in 7 days, 200 days in the guild, and SkyBlock level 150.";
+    assert!(entry.ends_with(reason), "{entry}");
+}

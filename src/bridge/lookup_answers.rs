@@ -125,21 +125,12 @@ impl Core {
         invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
-        let argument = invocation.argument();
-        let requester = invocation.requester;
         let definition = lookup.definition;
-        let player = match self.asked_player(definition, argument, invocation.caller) {
-            Ok(player) => player,
-            Err(text) => return self.lookup_failure(definition, requester, text),
-        };
-        if !self.settings.lookups() {
-            return self.lookup_failure(definition, requester, NO_API_KEY.into());
-        }
-        self.run_player_command(
+        self.start_player_command(
             definition,
-            requester,
-            player,
+            invocation,
             PlayerCommand::Lookup(lookup),
+            true,
             now,
         )
     }
