@@ -1,5 +1,6 @@
 use super::auto_rank_runs::{logged_in, logged_in_with, read_list};
 use super::auto_ranks::{guild, profile, ranked_list, rule};
+use super::best_levels::new_profile_selected;
 use super::coleweight::{at_place, coleweight};
 use super::coleweight_ranks::{placed, promotions, with_coleweight};
 use super::game_lines::GUILD_MASTER;
@@ -119,6 +120,16 @@ fn a_check_promotes_at_once_when_the_condition_is_met() {
             let checked = check(&mut core, asked("Alex"), &alexs, now);
             assert_eq!(outcome(&mut core, checked, now), expected, "{name}");
         }
+    }
+}
+
+#[test]
+fn a_check_promotes_by_the_level_of_the_best_profile() {
+    let new_profile = |fetch: &Fetch| fetched(fetch.clone(), &new_profile_selected(ALEX));
+    for (level, expected) in [(539, gives_elite()), (540, nothing())] {
+        let (mut core, now) = ready(start(elite(None, None, Some(level))));
+        let checked = check(&mut core, asked("Alex"), &new_profile, now);
+        assert_eq!(outcome(&mut core, checked, now), expected, "{level}");
     }
 }
 

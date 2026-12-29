@@ -6,7 +6,7 @@ use super::*;
 
 // Written by hand in the shape of Hypixel's profiles endpoint: the player last played a new
 // profile, and their best one is neither the first nor the last.
-fn new_profile_selected(uuid: PlayerUuid) -> String {
+pub(super) fn new_profile_selected(uuid: PlayerUuid) -> String {
     format!(
         r#"{{"success":true,"profiles":[
             {{"cute_name":"Lime","selected":true,"members":{{"{uuid}":{{"leveling":{{"experience":1250}}}}}}}},
