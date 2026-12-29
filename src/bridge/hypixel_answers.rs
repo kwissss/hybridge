@@ -71,7 +71,7 @@ impl Core {
                 }
                 Outcome::Refused(fetch, cause) => {
                     if matches!(fetch, Fetch::Guild(_)) && cause == OUTSIDE_GUILD {
-                        actions.extend(self.guild_key_is_elsewhere());
+                        actions.extend(self.mark_guild_key_elsewhere());
                     }
                     actions.push(Action::LogRefusedFetch { fetch, cause });
                 }
