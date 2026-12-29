@@ -113,7 +113,7 @@ fn a_kept_discord_name_counts_for_the_size_of_the_kept_answers() {
     }
 }
 
-// Hypixel's API policy allows about one read of the guild an hour, however much members look up.
+// All questions about the guild share one read for an hour, however much members look up.
 #[test]
 fn large_answers_about_players_do_not_push_out_the_guild_data() {
     let (mut core, now) = settled_core_with(Kept {
