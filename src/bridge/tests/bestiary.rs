@@ -186,6 +186,7 @@ fn without_a_family_the_answer_is_the_milestone() {
 #[test]
 fn the_bridge_channel_also_shows_the_tier_and_the_kills_for_the_next_one() {
     let start = "for **PolarBlunk** (Apple) k/d (kdr): ";
+    let read = "Read from Hypixel <t:1700000003:R>.";
     for (typed, mob, kills, deaths, expected) in [
         (
             "atoll croaker",
@@ -193,7 +194,7 @@ fn the_bridge_channel_also_shows_the_tier_and_the_kills_for_the_next_one() {
             120,
             2,
             format!(
-                "Atoll Croaker data {start}**120/2** (**60.00**)\n-# Tier 10 of 15, 30 kills to tier 11"
+                "Atoll Croaker data {start}**120/2** (**60.00**)\n-# Tier 10 of 15, 30 kills to tier 11. {read}"
             ),
         ),
         (
@@ -201,7 +202,9 @@ fn the_bridge_channel_also_shows_the_tier_and_the_kills_for_the_next_one() {
             "smoldering_blaze_95",
             1_999,
             0,
-            format!("Smoldering Blaze data {start}**1999/0**\n-# Tier 12 of 20, 1 kill to tier 13"),
+            format!(
+                "Smoldering Blaze data {start}**1999/0**\n-# Tier 12 of 20, 1 kill to tier 13. {read}"
+            ),
         ),
         (
             "smoldering blaze",
@@ -209,7 +212,7 @@ fn the_bridge_channel_also_shows_the_tier_and_the_kills_for_the_next_one() {
             8_600,
             0,
             format!(
-                "Smoldering Blaze data {start}**8600/0**\n-# Tier 19 of 20, 1,400 kills to tier 20"
+                "Smoldering Blaze data {start}**8600/0**\n-# Tier 19 of 20, 1,400 kills to tier 20. {read}"
             ),
         ),
         // The bracket goes on after the cap of the family.
@@ -218,7 +221,7 @@ fn the_bridge_channel_also_shows_the_tier_and_the_kills_for_the_next_one() {
             "wiki_tiki_400",
             211,
             22,
-            format!("Wiki Tiki data {start}**211/22** (**9.59**)\n-# Tier 15 of 15"),
+            format!("Wiki Tiki data {start}**211/22** (**9.59**)\n-# Tier 15 of 15. {read}"),
         ),
         // Its bracket comes from the list of its type. The common one would give tier 5 of 6.
         (
@@ -226,21 +229,21 @@ fn the_bridge_channel_also_shows_the_tier_and_the_kills_for_the_next_one() {
             "cheeky_tiki_71",
             51,
             0,
-            format!("Tiki data {start}**51/0**\n-# Tier 6 of 10, 4 kills to tier 7"),
+            format!("Tiki data {start}**51/0**\n-# Tier 6 of 10, 4 kills to tier 7. {read}"),
         ),
         (
             "wiki tiki",
             "wiki_tiki_400",
             0,
             22,
-            format!("Wiki Tiki data {start}**0/22**\n-# Tier 0 of 15, 1 kill to tier 1"),
+            format!("Wiki Tiki data {start}**0/22**\n-# Tier 0 of 15, 1 kill to tier 1. {read}"),
         ),
         (
             "wiki tiki",
             "wiki_tiki_400",
             0,
             0,
-            "PolarBlunk (Apple) has no Wiki Tiki kills or deaths.".into(),
+            format!("PolarBlunk (Apple) has no Wiki Tiki kills or deaths.\n-# {read}"),
         ),
     ] {
         let profiles = profile(&[(mob, kills)], &[(mob, deaths)]);

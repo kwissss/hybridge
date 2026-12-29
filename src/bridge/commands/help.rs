@@ -160,6 +160,10 @@ impl Core {
     }
 }
 
+// Hypixel's API policy asks to make this clear to the members.
+const NOT_AFFILIATED: &str =
+    "Hybridge is not affiliated with Hypixel, and Hypixel does not endorse it.";
+
 const UNKNOWN: &str = "No command or category is named that.";
 
 // The name that the prefix takes, or the names that it takes in its place.
@@ -325,5 +329,6 @@ fn everything(settings: &Settings) -> Card {
         let names = soopy::help_section(settings.soopy_prefix());
         text.push_str(&format!("**{FROM_SOOPY}**\n{names}"));
     }
-    Card::titled(HELP.title, text.trim_end(), GREEN)
+    let text = format!("{}\n-# {NOT_AFFILIATED}", text.trim_end());
+    Card::titled(HELP.title, &text, GREEN)
 }

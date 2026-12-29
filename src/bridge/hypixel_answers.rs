@@ -57,11 +57,11 @@ impl Core {
     fn hypixel_answered(&mut self, answer: Answer, now: Instant) -> Vec<Action> {
         match answer {
             Answer::Profile(uuid, read) => {
+                let mut actions = self.lookup_answered(uuid, &read);
+                actions.extend(self.networth_profile(uuid, &read, now));
+                actions.extend(self.join_level_found(uuid, &read, now));
                 let at = read.as_ref().map_or(now, |read| read.at);
                 let profile = read.map(|read| read.found);
-                let mut actions = self.lookup_answered(uuid, &profile);
-                actions.extend(self.networth_profile(uuid, &profile, now));
-                actions.extend(self.join_level_found(uuid, &profile, now));
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
                     actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, at, now));
                 }
@@ -77,7 +77,7 @@ impl Core {
             }
             Answer::Session(uuid, session) => self.session_read(uuid, session, now),
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
-            Answer::Museum(uuid, read) => self.museum_read(uuid, read.map(|read| read.found), now),
+            Answer::Museum(uuid, read) => self.museum_read(uuid, read, now),
             Answer::Guild(read) => {
                 let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);

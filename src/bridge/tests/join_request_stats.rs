@@ -1,7 +1,7 @@
 use super::auto_accept::auto_accept;
 use super::auto_links::MOJANG_POLARBLUNK;
 use super::best_levels::polarblunk_asks;
-use super::join_requests::{NOT_BANNED, polarblunk_request, request_post};
+use super::join_requests::{NOT_BANNED, READ, polarblunk_request, request_post};
 use super::skyblock_lookups::HYPIXEL_MEMBER_PROFILES;
 use super::*;
 
@@ -25,7 +25,7 @@ fn card(facts: &[&str], note: &str) -> Action {
 fn the_card_shows_skills_catacombs_and_slayers_under_the_level() {
     assert_eq!(
         polarblunk_asks(without_auto_accept(), HYPIXEL_MEMBER_PROFILES),
-        [card(&[LEVEL, STATS], "")]
+        [card(&[LEVEL, STATS, READ], "")]
     );
 }
 
@@ -44,7 +44,7 @@ fn the_card_leaves_out_the_skill_average_when_the_skills_api_is_off() {
     let stats = "Catacombs 40 · Slayers 9/9/8/8/6/5";
     assert_eq!(
         polarblunk_asks(without_auto_accept(), &skills_off),
-        [card(&[LEVEL, stats], "")]
+        [card(&[LEVEL, stats, READ], "")]
     );
 }
 
@@ -56,7 +56,7 @@ fn the_card_reads_the_profile_with_the_best_level_and_not_the_selected_one() {
     });
     assert_eq!(
         polarblunk_asks(without_auto_accept(), &new_one_selected),
-        [card(&[LEVEL, STATS], "")]
+        [card(&[LEVEL, STATS, READ], "")]
     );
 }
 
@@ -69,7 +69,7 @@ fn the_card_reads_the_selected_profile_when_another_one_has_the_same_level() {
     });
     assert_eq!(
         polarblunk_asks(without_auto_accept(), &same_level),
-        [card(&[LEVEL, STATS], "")]
+        [card(&[LEVEL, STATS, READ], "")]
     );
 }
 
@@ -78,7 +78,7 @@ fn the_card_shows_the_line_when_auto_accept_did_not_take_the_player() {
     let low = "Auto-accept didn't take this player, because their SkyBlock level is 552, below the minimum of 553.";
     assert_eq!(
         polarblunk_asks(auto_accept(553), HYPIXEL_MEMBER_PROFILES),
-        [card(&[LEVEL, STATS], low)]
+        [card(&[LEVEL, STATS, READ], low)]
     );
     let (settings, _) = auto_accept(0);
     let no_link =
@@ -88,6 +88,7 @@ fn the_card_shows_the_line_when_auto_accept_did_not_take_the_player() {
         NOT_BANNED,
         LEVEL,
         STATS,
+        READ,
     ];
     assert_eq!(
         polarblunk_asks(settings, HYPIXEL_MEMBER_PROFILES),
@@ -109,7 +110,7 @@ fn the_card_has_no_line_without_a_level() {
     let no_profile = refused("PolarBlunk has no SkyBlock profile.");
     assert_eq!(
         polarblunk_asks(without_auto_accept(), r#"{"success":true,"profiles":null}"#),
-        [card(&[&no_profile], "")]
+        [card(&[&no_profile, READ], "")]
     );
     let (settings, kept) = without_auto_accept();
     let (mut core, now) = connected_core_with((settings.with_lookups(false), kept));
@@ -142,5 +143,5 @@ fn the_card_takes_one_request_to_hypixel() {
             &Action::Fetch(Fetch::Profiles(POLARBLUNK)),
         ]
     );
-    assert!(untagged(actions).contains(&card(&[LEVEL, STATS], "")));
+    assert!(untagged(actions).contains(&card(&[LEVEL, STATS, READ], "")));
 }

@@ -130,6 +130,7 @@ fn card(facts: &[&str], accept: bool) -> Action {
 
 const BANNED: &str = "🚫 Banned: griefing";
 const LEVEL_200: &str = "📈 SkyBlock level 200.";
+const READ: &str = "-# Read from Hypixel <t:1700000003:R>.";
 const NOBODY_WAITS: &str = "⏳ Not on the waitlist.";
 
 #[test]
@@ -138,12 +139,12 @@ fn the_officers_get_the_card_that_fits_the_change() {
         (
             "a ban",
             ban_steve,
-            card(&[BANNED, LEVEL_200, NO_STATS, NOBODY_WAITS], false),
+            card(&[BANNED, LEVEL_200, NO_STATS, READ, NOBODY_WAITS], false),
         ),
         (
             "auto-accept off",
             turn_auto_accept_off,
-            card(&[NOT_BANNED, LEVEL_200, NO_STATS, NOBODY_WAITS], true),
+            card(&[NOT_BANNED, LEVEL_200, NO_STATS, READ, NOBODY_WAITS], true),
         ),
         (
             "a member joins the queue",
@@ -156,6 +157,7 @@ fn the_officers_get_the_card_that_fits_the_change() {
                     NOT_BANNED,
                     LEVEL_200,
                     NO_STATS,
+                    READ,
                     "⏳ Not on the waitlist, and 1 player is waiting.",
                 ],
                 true,
@@ -172,7 +174,13 @@ fn the_officers_get_the_card_that_fits_the_change() {
 #[test]
 fn a_ban_shows_on_the_card_of_a_player_whom_the_level_rules_out() {
     let too_low = fetched(profiles(STEVE), &profile(STEVE, 10_000));
-    let level_100 = [BANNED, "📈 SkyBlock level 100.", NO_STATS, NOBODY_WAITS];
+    let level_100 = [
+        BANNED,
+        "📈 SkyBlock level 100.",
+        NO_STATS,
+        READ,
+        NOBODY_WAITS,
+    ];
     let no_level = [
         BANNED,
         "📈 Still looking up the SkyBlock level.",
@@ -290,6 +298,7 @@ fn the_officers_read_that_the_player_has_no_skyblock_profile() {
         "🔗 Linked to <@8>.",
         NOT_BANNED,
         "📈 Couldn't check the SkyBlock level. Steve has no SkyBlock profile.",
+        READ,
         NOBODY_WAITS,
     ];
     let expected = known(request_post("Steve", &facts, note, true), STEVE);
@@ -396,7 +405,15 @@ fn the_officers_decide_when_the_answer_for_an_added_minimum_is_late() {
             coleweight(STEVE),
             level_200(),
             "the coleweight",
-            vec![NOT_BANNED, LEVEL_200, NO_STATS, place_waits, NOBODY_WAITS],
+            vec![
+                NOT_BANNED,
+                LEVEL_200,
+                NO_STATS,
+                // It comes two seconds after the request.
+                "-# Read from Hypixel <t:1700000005:R>.",
+                place_waits,
+                NOBODY_WAITS,
+            ],
         ),
     ];
     for ((level, place), (control, value), asks, answer, late, facts) in cases {

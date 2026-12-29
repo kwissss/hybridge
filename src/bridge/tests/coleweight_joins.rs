@@ -3,7 +3,7 @@ use super::auto_links::{MOJANG_STEVE, directory_knows, link};
 use super::auto_ranks::profile;
 use super::coleweight::{GOOD, asked, at_place, coleweight, coleweight_on, hidden, throttled};
 use super::join_requests::{
-    CARD, JOINED, NO_STATS, NOT_BANNED, REQUEST, edits, request_card, request_post,
+    CARD, JOINED, NO_STATS, NOT_BANNED, READ, REQUEST, edits, request_card, request_post,
 };
 use super::lookups::{answered, profiles};
 use super::panel::{member_press, panel_press};
@@ -12,6 +12,8 @@ use super::*;
 const LINKED: &str = "🔗 Linked to <@8>.";
 const LEVEL: &str = "📈 SkyBlock level 200.";
 const GOOD_LINE: &str = "⛏️ 727.59 coleweight (Banana), place 17,745.";
+// Five seconds after connected_core.
+const READ_LATE: &str = "-# Read from Hypixel <t:1700000007:R>.";
 const HIDDEN_LINE: &str = "⛏️ No coleweight, because the SkyBlock API is hidden.";
 const FAILED_LINE: &str =
     "⛏️ Couldn't check the coleweight. The coleweight service didn't answer. Try again later.";
@@ -129,7 +131,7 @@ fn the_card_shows_the_level_and_the_coleweight_once_both_are_there() {
         assert_eq!(posts(core.handle(first, now)), []);
         assert_eq!(
             posts(core.handle(second, now)),
-            [card(&[LEVEL, NO_STATS, GOOD_LINE], "")]
+            [card(&[LEVEL, NO_STATS, READ, GOOD_LINE], "")]
         );
     }
 }
@@ -145,11 +147,11 @@ fn the_card_goes_out_three_seconds_after_the_request_and_each_late_answer_edits_
     let level = fetched(profiles(STEVE), &profile(STEVE, 20_000));
     assert_eq!(
         core.handle(level, now + seconds(5)),
-        [edited(&[LEVEL, NO_STATS, COLEWEIGHT_WAITS], "")]
+        [edited(&[LEVEL, NO_STATS, READ_LATE, COLEWEIGHT_WAITS], "")]
     );
     assert_eq!(
         core.handle(answered(coleweight(STEVE), 502, ""), now + seconds(9)),
-        [edited(&[LEVEL, NO_STATS, FAILED_LINE], "")]
+        [edited(&[LEVEL, NO_STATS, READ_LATE, FAILED_LINE], "")]
     );
 }
 
@@ -333,7 +335,7 @@ fn a_slow_answer_leaves_the_request_to_the_officers_and_accepts_nobody_later() {
             level,
             "the SkyBlock level didn't come in time",
             vec![LEVEL_WAITS],
-            vec![LEVEL, NO_STATS],
+            vec![LEVEL, NO_STATS, "-# Read from Hypixel <t:1700000006:R>."],
         ),
     ] {
         let (mut core, now) = connected_core_with(linked_steve(settings));
@@ -380,6 +382,7 @@ fn auto_accept_needs_the_level_and_the_place() {
     let lines = [
         "📈 SkyBlock level 199.",
         NO_STATS,
+        READ,
         "⛏️ 727.59 coleweight (Banana), place 1,234.",
     ];
     assert_eq!(

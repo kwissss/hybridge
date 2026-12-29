@@ -43,6 +43,7 @@ pub(super) enum Question {
 }
 
 // What the API said about a player.
+#[derive(Clone)]
 pub(super) struct Read<T> {
     pub found: T,
     // When the API gave it, also for an answer from the cache.

@@ -127,7 +127,8 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
          `/mute`, `/unmute`, `/invite`, `/kick`, `/promote`, `/demote`, `/setrank`, `/accept`, \
          `/slow`, `/history`, `/log`, `/ban`, `/unban`\n\
          **For admins**\n\
-         `/reconnect`, `/logout`, `/leave`, `/join`, `/forcelink`"
+         `/reconnect`, `/logout`, `/leave`, `/join`, `/forcelink`\n\
+         -# Hybridge is not affiliated with Hypixel, and Hypixel does not endorse it."
     );
 }
 
