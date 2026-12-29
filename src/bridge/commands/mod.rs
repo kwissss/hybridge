@@ -14,6 +14,7 @@ mod coleweight_top;
 pub(super) mod collection;
 mod competition;
 pub(super) mod confirmations;
+mod corpses;
 mod definition;
 pub(super) mod demote;
 mod dice;
@@ -23,13 +24,18 @@ mod dice_top;
 mod eight_ball;
 pub(super) mod essence;
 mod events;
+mod fetchur;
 pub(super) mod floor;
 pub(super) mod force_link;
+pub(super) mod forge;
+mod forge_recipes;
 pub(super) mod fun;
 pub(super) mod guild;
 mod guild_info;
+pub(super) mod guild_of;
 mod help;
 mod history;
+mod hotm;
 pub(super) mod inactivity;
 pub(super) mod invitation;
 pub(super) mod invite;
@@ -50,9 +56,11 @@ pub(super) mod networth;
 mod next_mayor;
 pub(super) mod next_rank;
 mod next_rank_text;
+mod nucleus;
 pub(super) mod online;
 mod pick;
 pub(super) mod player_commands;
+mod powder;
 pub(super) mod prices;
 mod profile_lookups;
 pub(super) mod promote;
@@ -103,11 +111,18 @@ const COMMANDS: &[Definition] = &[
     purse::PURSE,
     networth::NETWORTH,
     collection::COLLECTION,
+    powder::POWDER,
+    hotm::HOTM,
+    nucleus::NUCLEUS,
+    corpses::CORPSES,
+    forge::FORGE,
+    fetchur::FETCHUR,
     coleweight::COLEWEIGHT,
     coleweight_top::COLEWEIGHT_TOP,
     competition::COMPETITION,
     online::ONLINE,
     seen::SEEN,
+    guild_of::GUILD_OF,
     list::LIST,
     next_rank::NEXT_RANK,
     mayor::MAYOR,

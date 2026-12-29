@@ -26,8 +26,8 @@ pub const SEEN: Definition = Definition {
     )
 };
 
-// Any member can cause a read, so every answer counts for a while. An online status is old sooner
-// than other data about a player.
+// Any member can cause a read, so every answer counts for a while. An online status and
+// a guild are old sooner than other data about a player.
 const COUNTS: Duration = Duration::from_secs(15 * 60);
 // Short, so that a short outage of the API does not block a player's answer for long.
 const FAILURE_COUNTS: Duration = Duration::from_secs(60);
@@ -57,8 +57,8 @@ enum OnlineStatus {
     Offline(LastLogout),
 }
 
-fn counts(at: Instant, status: &Result<OnlineStatus, String>, now: Instant) -> bool {
-    let lasts = if status.is_ok() {
+pub(super) fn counts<T>(at: Instant, answer: &Result<T, String>, now: Instant) -> bool {
+    let lasts = if answer.is_ok() {
         COUNTS
     } else {
         FAILURE_COUNTS

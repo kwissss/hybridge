@@ -6,7 +6,7 @@ use super::skyblock_lookups::matches;
 
 // The pattern from formats_default.json, and the one that SpecialFunctions.kt reads the families
 // with, of shrimple-guild/pridge at commit 480d447. In Java, `\w` is only ASCII.
-const PRIDGE_AREA: &str = r"^(.+) bestiary for (.+) \((.+)\) k\/d \(kdr\): (.+)$";
+pub(super) const PRIDGE_AREA: &str = r"^(.+) bestiary for (.+) \((.+)\) k\/d \(kdr\): (.+)$";
 const PRIDGE_FAMILY: &str = r"((?-u:\w)[(?-u:\w)\s]*?) (\d+)/(\d+)(?: \(([\d.]+)\))?";
 
 fn asked(area: &str, kills: &[(&str, u64)], deaths: &[(&str, u64)]) -> (String, String) {
@@ -122,11 +122,11 @@ fn a_full_line_ends_before_the_first_family_that_does_not_fit() {
          Magma Cube Rider **7000/0**\n\
          Mushroom Bull **600/7** (85.71)\n\
          Kada Knight **500/0**\n\
-         -# 4 more families didn't fit"
+         -# !be PolarBlunk crimson isle 2 shows more, 4 families left"
     );
 
     let (_, post) = asked("crimson isle", &kills[..6], &deaths[..4]);
-    let end = "\n-# 1 more family didn't fit";
+    let end = "\n-# !be PolarBlunk crimson isle 2 shows more, 1 family left";
     assert!(post.ends_with(end), "{post}");
 }
 

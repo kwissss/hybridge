@@ -76,7 +76,7 @@ pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> Outs
         Fetch::KeyCheck | Fetch::GuildKeyCheck => {
             fixed(HYPIXEL, "/v2/punishmentstats", Carries::ApiKey(key))
         }
-        Fetch::Guild(uuid) => get(
+        Fetch::Guild(uuid) | Fetch::GuildOf(uuid) => get(
             address(HYPIXEL, &format!("/v2/guild?player={uuid}")),
             "/v2/guild",
             Carries::ApiKey(key),
@@ -187,6 +187,7 @@ mod tests {
             Fetch::NetworthPrices => 22,
             Fetch::NetworthItems => 23,
             Fetch::GuildKeyCheck => 24,
+            Fetch::GuildOf(_) => 25,
         }
     }
 
@@ -370,6 +371,13 @@ mod tests {
                 Method::Get,
                 "https://api.hypixel.net/v2/punishmentstats",
                 "/v2/punishmentstats",
+                Carries::ApiKey(HypixelKey::Application),
+            ),
+            (
+                Fetch::GuildOf(STEVE),
+                Method::Get,
+                "https://api.hypixel.net/v2/guild?player=8667ba71b85a4004af54457a9734eed7",
+                "/v2/guild",
                 Carries::ApiKey(HypixelKey::Application),
             ),
         ];

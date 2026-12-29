@@ -63,6 +63,31 @@ fn set_longest_values(member: &mut Value) {
     member["currencies"]["coin_purse"] = 999_900_000_000_u64.into();
     member["profile"]["bank_account"] = 999_900_000_000_u64.into();
     member["inventory"] = json!({"inv_contents": {"type": 0, "data": "H4sI"}});
+    member["mining_core"] = json!({
+        "powder_mithril": 999_900_000_000_u64,
+        "powder_gemstone": 999_900_000_000_u64,
+        "powder_glacite": 999_900_000_000_u64,
+    });
+    for crystal in ["jade", "amber", "amethyst", "sapphire", "topaz"] {
+        member["mining_core"]["crystals"][format!("{crystal}_crystal")] =
+            json!({"total_placed": 1_234_567});
+    }
+    member["skill_tree"] = json!({
+        "experience": {"mining": 847_000},
+        "nodes": {"mining": {"core_of_the_mountain": 10}},
+        "selected_ability": {"mining": "mining_speed_boost"},
+    });
+    member["glacite_player_data"] = json!({
+        "corpses_looted": {
+            "lapis": 1_234_567, "umber": 1_234_567, "tungsten": 1_234_567, "vanguard": 1_234_567,
+        },
+        "mineshafts_entered": 1_234_567,
+    });
+    // The item with the longest name, in each of the 7 slots.
+    for slot in ["1", "2", "3", "4", "5", "6", "7"] {
+        member["forge"]["forge_processes"]["forge_1"][slot] =
+            json!({"id": "CRYSTAL_HOLLOWS_TRAVEL_SCROLL", "startTime": 1_699_999_000_000_u64});
+    }
     member["collection"] = json!({"LOTUS": 249_999, "MITHRIL_ORE": EXPERIENCE});
 }
 
@@ -275,6 +300,42 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
             )
         },
         &["{player} (Pomegranate) has 9,999,999,999 Mithril."],
+    ),
+    (
+        "powder",
+        |player| lookup(player, "!powder"),
+        &["{player} (Pomegranate) total powder, Mithril 999.9B, Gemstone 999.9B, Glacite 999.9B"],
+    ),
+    (
+        "hotm",
+        |player| lookup(player, "!hotm"),
+        &[
+            "{player} (Pomegranate) HotM 9, 400,000 XP to level 10, Core of the Mountain 10, Mining Speed Boost",
+        ],
+    ),
+    (
+        "nucleus",
+        |player| lookup(player, "!nucleus"),
+        &["{player} (Pomegranate) 1,234,567 Crystal Nucleus runs"],
+    ),
+    (
+        "corpses",
+        |player| lookup(player, "!corpses"),
+        &[
+            "{player} (Pomegranate) 4,938,268 corpses, Lapis 1,234,567, Umber 1,234,567, Tungsten 1,234,567, Vanguard 1,234,567, from 1,234,567 mineshafts",
+        ],
+    ),
+    (
+        "forge",
+        |player| {
+            let no_election = fetched_with_limit(Fetch::Election, 503, "", None);
+            asks(player, "!forge", vec![no_election, profiles()])
+        },
+        &[
+            "{player} (Pomegranate) forge, Travel Scroll to the Crystal Hollows in at most 9h 43m, Travel Scroll to the Crystal Hollows in at most 9h 43m, ",
+            ", and ",
+            " more",
+        ],
     ),
     (
         "coleweight",

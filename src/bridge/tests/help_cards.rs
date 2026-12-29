@@ -41,13 +41,13 @@ fn help_on_discord_shows_the_section_of_a_category() {
         skyblock.ends_with("\n-# Commands with `!` work in the bridge channels."),
         "{skyblock}"
     );
-    assert_eq!(skyblock.lines().count(), 18, "{skyblock}");
+    assert_eq!(skyblock.lines().count(), 24, "{skyblock}");
     // These two work only on Discord, so the game does not list them.
     let guild = card_text(&card_for(settings().with_soopy_commands(true), "guild"));
     for row in ["`/list` · ", "`/member <player>` · "] {
         assert!(guild.contains(row), "{row}: {guild}");
     }
-    assert_eq!(guild.lines().count(), 15, "{guild}");
+    assert_eq!(guild.lines().count(), 16, "{guild}");
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn help_on_discord_explains_one_command() {
 #[test]
 fn help_on_discord_shows_the_soopy_commands_for_one_of_them() {
     let on = settings().with_soopy_commands(true);
-    for word in ["soopy", "guildof", "-skilllevel"] {
+    for word in ["soopy", "lbpos", "-skilllevel"] {
         let card = card_for(on.clone(), word);
         let text = card.sections.concat();
         assert!(
@@ -175,7 +175,7 @@ fn help_on_discord_says_what_is_off_as_a_slash_command_does() {
             "Coleweight is off. An admin can turn it on in /config.",
         ),
         ("soopy", "From Soopy", soopy),
-        ("guildof", "From Soopy", soopy),
+        ("lbpos", "From Soopy", soopy),
         (
             "nw",
             "Networth",

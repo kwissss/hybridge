@@ -6,7 +6,9 @@ Each other command is a slash command on Discord. One without a `/` in the table
 
 While the bridge account is muted or outside the guild, a command with the prefix from a bridge channel gets its answer there only. A Soopy command gets none then.
 
-Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary`, the item of `collection`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+Anything after the arguments of a command, such as `x7f` or dots in `!skills PolarBlunk x7f ....`, is ignored, because Hypixel refuses a message that repeats the last one. Soopy commands do the same. `help` takes one word, or two for `!help dice stats`, and ignores the rest too, except for the number of a page, such as `!help skyblock 2`. A question for `8ball`, the options of `pick`, a name that can have several words, such as an item or a guild, the family of `bestiary` and its page, the item of `collection`, the rank of `invite`, and the reason of `inactivity` keep every word that follows.
+
+`help` shows the commands of a category in one line of the game when they fit. A longer list ends with the command for its next page. A page after the last one shows the last page.
 
 | Command                                                                                | What it does                                                                                                                            |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -18,11 +20,17 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!purse [player]`                                                                      | shows the coins in the purse, the bank, and the personal bank                                                                           |
 | `!networth [player]`                                                                   | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
 | `!collection <player> <item>`                                                          | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
+| `!powder [player]`, `!powder <player> <type>`                                          | shows how much [powder](#mining) a player has in all, or one type                                                                       |
+| `!hotm [player]`                                                                       | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
+| `!nucleus [player]`, `!corpses [player]`                                               | shows Crystal Nucleus runs, or the looted corpses and the entered mineshafts                                                            |
+| `!forge [player]`                                                                      | shows what a player has in the [Forge](#mining), and when each item is ready                                                            |
+| `!fetchur`                                                                             | shows which item Fetchur wants today, and when the next one comes                                                                       |
 | `coleweight [player]`                                                                  | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
 | `coleweighttop [period]`                                                               | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
 | `competition [action]`                                                                 | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
 | `online [rank] [count]`                                                                | lists the online guild members on Discord, in the guild channel for the prefix in the game, and tells the game only how many are online |
 | `!seen <player>`                                                                       | shows if a player is online on Hypixel and in which game, or when they logged out                                                       |
+| `!guildof <player>`                                                                    | shows which guild a player is in, with their rank there, the number of members, and when they joined                                    |
 | `/list`                                                                                | lists every guild member by rank                                                                                                        |
 | `nextrank [player]`                                                                    | shows what a guild member needs for the next rank from automatic ranks, and promotes them when they have it                             |
 | `!mayor`                                                                               | shows SkyBlock's mayor and minister with their perks                                                                                    |
@@ -57,13 +65,15 @@ An admin can turn off the commands in the game with the setting `commands.in_gam
 
 A player can hide parts of their SkyBlock data, and a lookup then says which API is off. The player turns it on in the SkyBlock Menu under Settings, API Settings.
 
-Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen` and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
+Hybridge keeps what Hypixel says about a player for 3 hours, so a new level or another selected profile can show late. `!seen`, `!guildof`, and a failed `/link <player>` are the exceptions. On Discord, an answer says how old its data is once that is 5 minutes or more.
 
 `/link <player>` reads the Discord name from the player's Hypixel profile. When the name doesn't match, Hybridge can read the profile again 5 minutes after the last read, and the answer shows that time. A guild member who doesn't want to wait runs `/link` without a name and gets a code to type in guild chat.
 
 `!seen` works for any player on Hypixel. A player can hide their online status there, and `!seen` then says so. A guild member still shows as online while they are, because everyone in the guild sees that in the game. An answer can be 15 minutes old, and an "online" answer shows its age once it is 5 minutes old.
 
 For an account that was last used in the first years of Hypixel, `!seen` gives the last login, because Hypixel stored no logouts then.
+
+`!guildof` works for any player on Hypixel too, and an answer can be 15 minutes old. For a member of the bridge account's guild, Hybridge answers from what it knows. The answer leaves out a rank or a join date that Hybridge doesn't know yet.
 
 ## Pings from the game
 
@@ -77,7 +87,7 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 
 `!bestiary <player> <family>` (or `!be`) answers with how often the player killed a family of mobs, how often it killed them, and the kills per death: `!be PolarBlunk wiki tiki`. A bridge channel also shows the tier and the kills that are missing for the next one. The first word is always the player, also when you ask about yourself.
 
-An area works in place of a family, such as `!be PolarBlunk lotus atoll`, and shows its families with the most kills first. The line in the game holds only as many as fit, and a bridge channel says how many are left out.
+An area works in place of a family, such as `!be PolarBlunk lotus atoll`, and shows its families with the most kills first. The line in the game holds only as many as fit, and a page after the name shows the next ones: `!be PolarBlunk catacombs 2`. A bridge channel shows the command for the next page and how many families are left. A family has one page, so a number after its name is ignored.
 
 The search is the one of [`bz`](#prices), and a family comes before an area: `end` finds the Enderman, and `the end` the area. Bat and Enderman are each the name of two families, so the answer shows the one with the most kills and its place.
 
@@ -90,6 +100,20 @@ The names come from the list of mobs of [NotEnoughUpdates](https://github.com/No
 A co-op shares its tiers, so what every member collected counts toward the next one. The amount is only the player's own, and a bridge channel also shows the total of the co-op. For some co-op members, such as one who left, Hypixel gives no collections. The total is not known then, so the bridge channel leaves it out.
 
 The names and the tiers come from Hypixel. Hybridge reads them at most once a day, so a new collection can be missing for a day.
+
+## Mining
+
+`!powder` counts the powder that a player holds and the powder that a reset of the Heart of the Mountain gives back. A reset doesn't give back the powder spent on Core of the Mountain, so that isn't counted. The types are `mithril`, `gemstone`, and `glacite`.
+
+`!hotm` shows Core of the Mountain and the pickaxe ability of the skill tree slot that the player uses. For a profile from before the skill tree slots, it leaves out the ability.
+
+`!nucleus` counts a run once all five crystals are placed.
+
+`!forge` starts with the items that are ready. When not all of them fit in the line of the game, it ends with how many are left, and a bridge channel shows them all. Quick Forge counts, and so does Molten Forge, the perk of Cole, for each item that started while the mayor or the minister had it.
+
+`in at most` means that the item can be ready sooner. Hybridge knows the perks of the current mayor only, so an item from before their term shows this way. So does an item while Hypixel gives no mayor, while Jerry is the mayor, and on a profile from before the skill tree slots.
+
+The times come from the item list of [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO), as Hybridge's version has them. For an item that is newer, the answer says when it started.
 
 ## Prices
 

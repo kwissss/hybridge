@@ -4,6 +4,7 @@ use super::board_lines::{DAY, SINCE_MIDNIGHT, competition, gains, high};
 use super::coleweight_top::guild_of_13_named;
 use super::dice_rolls::{count, dice_core, dice_kept, side};
 use super::fun::numbers;
+use super::guild_of::guild;
 use super::player_links::{directory_knows, link, uuid_for};
 use super::seen::{OFFLINE, in_skyblock};
 use super::worst_names::{Asked, Row, longest_competition, members_of, types};
@@ -90,6 +91,20 @@ fn seen_before(player: &str) -> Asked {
     }
     let later = now + Duration::from_secs(14 * 60);
     (core, later, vec![asks_for(player)])
+}
+
+// The guild and the rank have a name of 32 characters.
+fn in_a_guild(player: &str) -> Asked {
+    let (core, now) = settled_core_with(Kept {
+        player_names: directory_knows(&["Steve", player]),
+        ..Kept::default()
+    });
+    let uuid = uuid_for(player);
+    let wide = "W".repeat(32);
+    let member = format!(r#"{{"uuid":"{uuid}","rank":"{wide}","joined":1400000000000}}"#);
+    let answer = fetched(Fetch::GuildOf(uuid), &guild(&wide, 125, &member));
+    let asks = types("Steve", &format!("!guildof {player}"));
+    (core, now, vec![asks, answer])
 }
 
 fn linked(player: &str) -> Asked {
@@ -294,6 +309,13 @@ pub(super) const ROWS: &[Row] = &[
         &["{player} was last logged out 3472d 5h ago on 2014-05-13 16:53 UTC"],
     ),
     ("seen", seen_in_guild, &["{player} is online."]),
+    (
+        "guildof",
+        in_a_guild,
+        &[
+            "{player} is in WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW as WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW, 125 members, joined 3472d 5h ago",
+        ],
+    ),
     ("boop", boop, &["Booped {player}."]),
     (
         "8ball",

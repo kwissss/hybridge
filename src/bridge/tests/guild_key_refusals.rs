@@ -40,7 +40,7 @@ fn asks_for_steve(core: &mut Core, now: Instant) -> Vec<Action> {
     asked
 }
 
-fn bridge_page(core: &mut Core, now: Instant) -> String {
+pub(super) fn bridge_page(core: &mut Core, now: Instant) -> String {
     open(core, now);
     text(panel_of(
         &core.handle(panel_press("area:bridge_topic", &[], "b1"), now),
@@ -113,7 +113,7 @@ fn a_refused_guild_read_does_not_go_to_the_application_key() {
     }
 }
 
-const ELSEWHERE: &str = "for another guild than the bridge account's";
+pub(super) const ELSEWHERE: &str = "for another guild than the bridge account's";
 
 fn elsewhere_alert() -> Action {
     let text = "The Guild key is for another guild than the bridge account's, so the guild data is missing. Ask the guild owner for a Guild key of this guild.";

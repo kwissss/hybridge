@@ -1,6 +1,7 @@
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
+use super::help_pages::listed;
 use super::help_words::answer_in_game;
 use super::*;
 
@@ -8,8 +9,8 @@ use super::*;
 pub(super) const HELP: &str = "Try !level, !skills, !catacombs, !online, or !link. For more, use !help skyblock, !help guild, or !help fun.";
 
 // Each command that works in the game, with the first and the last floor of each kind.
-const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
-    essence purse networth collection coleweight coleweighttop competition online seen nextrank mayor nextmayor events boop 8ball coinflip dice pick dicestats dicetop status \
+pub(super) const IN_THE_GAME: &str = "level skills catacombs slayer bestiary f1 f7 m1 m7 kuudra trophyfish \
+    essence purse networth collection powder hotm nucleus corpses forge fetchur coleweight coleweighttop competition online seen guildof nextrank mayor nextmayor events boop 8ball coinflip dice pick dicestats dicetop status \
     link unlink inactivity back bz ah";
 
 const CATEGORIES: [&str; 3] = ["skyblock", "guild", "fun"];
@@ -42,10 +43,10 @@ proptest! {
         let answer = |word: &str| {
             answer_in_game(settings.clone(), &format!("{prefix}help {word}"))
         };
-        let lists = CATEGORIES.map(answer);
+        let lists = CATEGORIES.map(|category| listed(&settings, &prefix, category));
         let commands = all_commands().map(|definition| definition.name);
         let others = commands.chain(["", "config", "soopy", "nw", "xyz"]).map(answer);
-        for line in others.chain(lists.clone()) {
+        for line in others {
             // The game gets "gc " in front of the line.
             prop_assert!(line.len() <= 252, "{line}");
             // The game gets a line that is too long cut, with this sign at its end.
@@ -71,9 +72,10 @@ fn help_leaves_out_the_fun_commands_while_they_are_off() {
         .with_coleweight(true)
         .with_coleweight_leaderboards(true)
         .with_fun_commands(false);
-    let lists = ["", "skyblock", "guild"]
-        .map(|word| answer_in_game(off.clone(), &format!("!help {word}")))
+    let lists = ["skyblock", "guild"]
+        .map(|category| listed(&off, "!", category))
         .concat();
+    let lists = lists + &answer_in_game(off.clone(), "!help");
     let fun = ["8ball", "coinflip", "dice", "pick"];
     for name in IN_THE_GAME.split_whitespace() {
         let is_fun = fun.iter().any(|fun| name.starts_with(fun));
@@ -116,10 +118,10 @@ fn help_on_discord_names_every_command_by_level_and_says_how_to_explain_one() {
          -# Commands with `!` work in the bridge channels, and `!help level` does too.\n\
          **SkyBlock**\n\
          `!level`, `!skills`, `!catacombs`, `!slayer`, `!bestiary`, `!f1 to !f7, !m1 to !m7`, \
-         `!kuudra`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!collection`, `!mayor`, `!nextmayor`, \
+         `!kuudra`, `!trophyfish`, `!essence`, `!purse`, `!networth`, `!collection`, `!powder`, `!hotm`, `!nucleus`, `!corpses`, `!forge`, `!fetchur`, `!mayor`, `!nextmayor`, \
          `!events`, `!bz`, `!ah`\n\
          **Guild**\n\
-         `/online`, `!seen`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
+         `/online`, `!seen`, `!guildof`, `/list`, `/nextrank`, `/boop`, `/status`, `/guildinfo`, `/quest`, \
          `/top`, `/member`, `/link`, `/unlink`, `/inactivity`, `/back`\n\
          **Fun**\n\
          `/8ball`, `/coinflip`, `/dice`, `/pick`, `/dicestats`, `/dicetop`\n\

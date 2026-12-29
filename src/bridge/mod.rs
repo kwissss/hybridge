@@ -4,6 +4,7 @@ mod action_contents;
 mod actions;
 mod alert_kinds;
 mod anniversaries;
+mod answer_pages;
 mod answer_style;
 mod art;
 mod audit_entries;
@@ -119,6 +120,7 @@ mod member_searches;
 mod member_sync;
 mod members_page;
 mod message_ref;
+mod mining_tree;
 mod motd;
 mod motd_page;
 mod motd_schedule;
@@ -247,7 +249,9 @@ use commands::Level;
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 use commands::coleweight::ColeweightCommands;
+use commands::forge::Forges;
 pub use commands::fun::Random;
+use commands::guild_of::GuildOfCommands;
 use commands::mayor::Mayors;
 use commands::moderation::Moderation;
 use commands::next_rank::NextRanks;
@@ -395,8 +399,10 @@ pub struct Core {
     player_commands: PlayerCommands,
     lookup_commands: LookupCommands,
     seen_commands: SeenCommands,
+    guild_of_commands: GuildOfCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
+    forges: Forges,
     soopy: Soopy,
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
@@ -566,8 +572,10 @@ impl Core {
             player_commands: PlayerCommands::default(),
             lookup_commands: LookupCommands::default(),
             seen_commands: SeenCommands::default(),
+            guild_of_commands: GuildOfCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
+            forges: Forges::default(),
             soopy: Soopy::default(),
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),

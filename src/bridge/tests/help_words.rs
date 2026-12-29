@@ -33,8 +33,9 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
     line.strip_prefix("gc ").expect(line).into()
 }
 
-const SKYBLOCK: &str = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, !mayor, !nextmayor, !events, !bz, and !ah.";
-const GUILD: &str = "Guild commands are !online, !seen, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
+const SKYBLOCK: &str = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, !powder, and !hotm. For more, use !help skyblock 2.";
+const SKYBLOCK_2: &str = "SkyBlock commands are !nucleus, !corpses, !forge, !fetchur, !mayor, !nextmayor, !events, !bz, and !ah.";
+const GUILD: &str = "Guild commands are !online, !seen, !guildof, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, and !dicetop.";
 const CATACOMBS: &str = "!catacombs [player] [class]. Show a player's Catacombs level, or one class level. Short names are !cata and !dungeons.";
 const LEVEL: &str = "!level [player]. Show a player's SkyBlock level. The short name is !lvl.";
@@ -53,6 +54,7 @@ fn help_answers_a_word_in_one_line_in_the_game_and_in_a_bridge_channel() {
     for (given, typed, expected) in [
         (settings(), "!help", super::help::HELP),
         (settings(), "!help skyblock", SKYBLOCK),
+        (settings(), "!help skyblock 2", SKYBLOCK_2),
         (settings(), "!help guild", GUILD),
         (settings(), "!help fun", FUN),
         (settings(), "!help catacombs", CATACOMBS),
@@ -141,8 +143,8 @@ fn help_names_the_soopy_commands_after_those_of_hybridge() {
             "Try !level, !skills, !catacombs, !online, or !link. For more, use !help skyblock, !help guild, !help fun, or !help soopy.",
         ),
         ("!help soopy", SOOPY),
-        ("!help guildof", SOOPY),
-        ("!help -GuildOf", SOOPY),
+        ("!help lbpos", SOOPY),
+        ("!help -LbPos", SOOPY),
         ("!help nw", NETWORTH),
         ("!help networth", NETWORTH),
         ("!help guild", GUILD),
@@ -152,7 +154,7 @@ fn help_names_the_soopy_commands_after_those_of_hybridge() {
         assert_eq!(answer_in_game(on.clone(), typed), expected, "{typed}");
     }
     assert_eq!(
-        answer_in_game(on.with_soopy_prefix("$".into()), "!help $guildof"),
+        answer_in_game(on.with_soopy_prefix("$".into()), "!help $lbpos"),
         "Soopy commands start with $, such as $nw. /help on Discord lists them."
     );
 }
@@ -181,11 +183,15 @@ fn help_in_the_game_says_what_is_off() {
         ("!help coleweight", COLEWEIGHT_OFF),
         ("!help cw", COLEWEIGHT_OFF),
         ("!help soopy", SOOPY_OFF),
-        ("!help guildof", SOOPY_OFF),
+        ("!help lbpos", SOOPY_OFF),
         ("!help nw", NETWORTH_OFF),
         (
             "!help skyblock",
-            "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !collection, !mayor, !nextmayor, !events, and !bz.",
+            "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !collection, !powder, !hotm, and !nucleus. For more, use !help skyblock 2.",
+        ),
+        (
+            "!help skyblock 2",
+            "SkyBlock commands are !corpses, !forge, !fetchur, !mayor, !nextmayor, !events, and !bz.",
         ),
     ] {
         assert_eq!(answer_in_game(off.clone(), typed), expected, "{typed}");
@@ -254,8 +260,10 @@ fn the_longest_list_of_help_fits_in_the_game() {
     let all_on = settings()
         .with_coleweight(true)
         .with_coleweight_leaderboards(true);
-    let longest = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bz, and !ah.";
-    // The game gets "gc " in front of the line.
-    assert!(longest.len() <= 252);
-    assert_eq!(answer_in_game(all_on, "!help skyblock"), longest);
+    let last = "SkyBlock commands are !nucleus, !corpses, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bz, and !ah.";
+    for (typed, expected) in [("!help skyblock", SKYBLOCK), ("!help skyblock 2", last)] {
+        // The game gets "gc " in front of the line.
+        assert!(expected.len() <= 252);
+        assert_eq!(answer_in_game(all_on.clone(), typed), expected);
+    }
 }
