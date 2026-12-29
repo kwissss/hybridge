@@ -14,6 +14,7 @@ pub(in crate::bridge) enum PlayerCommand {
     NextRank(Caller),
     DiceStats,
     Seen,
+    GuildOf,
     Networth,
 }
 
@@ -116,6 +117,7 @@ impl Core {
             PlayerCommand::NextRank(by) => self.next_rank_of(requester, player, by, now),
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
             PlayerCommand::Seen => self.seen_of(requester, player, cause, now),
+            PlayerCommand::GuildOf => self.guild_of_player(requester, player, cause, now),
             PlayerCommand::Networth => self.networth_of(requester, player, cause, now),
         }
     }

@@ -356,7 +356,8 @@ impl Core {
             | Fetch::Museum(_)
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
-            | Fetch::Guild(_) => {
+            | Fetch::Guild(_)
+            | Fetch::GuildOf(_) => {
                 let outcomes = self.lookups.fetched(fetched, key, now);
                 self.hypixel_outcomes(outcomes, now)
             }

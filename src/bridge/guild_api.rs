@@ -25,6 +25,50 @@ pub struct ApiGuild {
     pub ranks: Vec<Rank>,
 }
 
+// The guild of any player, with the player's place in it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlayerGuild {
+    pub name: String,
+    pub members: usize,
+    // None when Hypixel does not say.
+    pub rank: Option<Rank>,
+    pub joined: Option<SystemTime>,
+}
+
+fn uuid_of(member: &Value) -> Option<PlayerUuid> {
+    let uuid = member["uuid"].as_str()?.replace('-', "");
+    PlayerUuid::parse(&uuid.to_ascii_lowercase())
+}
+
+fn joined_at(member: &Value) -> Option<SystemTime> {
+    Some(UNIX_EPOCH + Duration::from_millis(member["joined"].as_u64()?))
+}
+
+// Other people write these names, and a line break in one would start a new line.
+fn on_one_line(name: &str) -> String {
+    name.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+// Ok(None) for a player in no guild, and Err for a body that is not an answer.
+pub fn player_guild_of(body: &str, player: PlayerUuid) -> Result<Option<PlayerGuild>, ()> {
+    let json: Value = serde_json::from_str(body).map_err(|_| ())?;
+    if json["success"] != Value::Bool(true) {
+        return Err(());
+    }
+    let guild = json.get("guild").ok_or(())?;
+    if guild.is_null() {
+        return Ok(None);
+    }
+    let members = guild["members"].as_array().ok_or(())?;
+    let member = (members.iter()).find(|member| uuid_of(member) == Some(player));
+    Ok(Some(PlayerGuild {
+        name: on_one_line(guild["name"].as_str().ok_or(())?),
+        members: members.len(),
+        rank: member.and_then(|member| Some(on_one_line(member["rank"].as_str()?).into())),
+        joined: member.and_then(joined_at),
+    }))
+}
+
 // Ok(None) for an answer without a guild, such as for a player outside every guild, and Err for
 // a body that is not an answer.
 pub fn guild_of(body: &str) -> Result<Option<ApiGuild>, ()> {
@@ -46,9 +90,8 @@ pub fn guild_of(body: &str) -> Result<Option<ApiGuild>, ()> {
     let members = members
         .iter()
         .filter_map(|member| {
-            let uuid = member["uuid"].as_str()?.replace('-', "");
-            let uuid = PlayerUuid::parse(&uuid.to_ascii_lowercase())?;
-            let joined = UNIX_EPOCH + Duration::from_millis(member["joined"].as_u64()?);
+            let uuid = uuid_of(member)?;
+            let joined = joined_at(member)?;
             let experience = member["expHistory"]
                 .as_object()
                 .map_or(0, |days| days.values().filter_map(Value::as_u64).sum());

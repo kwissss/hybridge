@@ -28,6 +28,7 @@ pub(super) mod force_link;
 pub(super) mod fun;
 pub(super) mod guild;
 mod guild_info;
+pub(super) mod guild_of;
 mod help;
 mod history;
 pub(super) mod inactivity;
@@ -108,6 +109,7 @@ const COMMANDS: &[Definition] = &[
     competition::COMPETITION,
     online::ONLINE,
     seen::SEEN,
+    guild_of::GUILD_OF,
     list::LIST,
     next_rank::NEXT_RANK,
     mayor::MAYOR,

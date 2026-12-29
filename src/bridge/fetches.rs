@@ -25,6 +25,8 @@ pub enum Fetch {
     GuildKeyCheck,
     // The bridge account's UUID, for its guild.
     Guild(PlayerUuid),
+    // A player UUID, for the guild that the player is in, which can be any guild.
+    GuildOf(PlayerUuid),
     // The incidents on Hypixel's status page.
     HypixelStatus,
     // The scheduled maintenance on Hypixel's status page, which its incidents leave out.
@@ -90,6 +92,7 @@ impl Fetch {
             Fetch::KeyCheck => "key_check",
             Fetch::GuildKeyCheck => "guild_key_check",
             Fetch::Guild(_) => "guild",
+            Fetch::GuildOf(_) => "guild_of",
             Fetch::HypixelStatus => "hypixel_status",
             Fetch::HypixelMaintenance => "hypixel_maintenance",
             Fetch::SkyBlockVersion => "skyblock_version",
@@ -118,6 +121,7 @@ impl Fetch {
             | Fetch::Player(uuid)
             | Fetch::OnlineStatus(uuid)
             | Fetch::Guild(uuid)
+            | Fetch::GuildOf(uuid)
             | Fetch::Coleweight(uuid) => Some(*uuid),
             Fetch::UuidOfName(_)
             | Fetch::UuidsOfNames(_)
@@ -154,7 +158,8 @@ impl Fetch {
             | Fetch::Museum(_)
             | Fetch::KeyCheck
             | Fetch::GuildKeyCheck
-            | Fetch::Guild(_) => Source::Hypixel,
+            | Fetch::Guild(_)
+            | Fetch::GuildOf(_) => Source::Hypixel,
             Fetch::Soopy { .. } => Source::Soopy,
             Fetch::ItemNames
             | Fetch::Bazaar

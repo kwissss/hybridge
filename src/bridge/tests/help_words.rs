@@ -34,7 +34,7 @@ fn answer_in_channel(settings: Settings, typed: &str) -> String {
 }
 
 const SKYBLOCK: &str = "SkyBlock commands are !level, !skills, !catacombs, !slayer, !bestiary, !f1 to !f7, !m1 to !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, !mayor, !nextmayor, !events, !bz, and !ah.";
-const GUILD: &str = "Guild commands are !online, !seen, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
+const GUILD: &str = "Guild commands are !online, !seen, !guildof, !nextrank, !boop, !status, !link, !unlink, !inactivity, and !back.";
 const FUN: &str = "Fun commands are !8ball, !coinflip, !dice, !pick, !dicestats, and !dicetop.";
 const CATACOMBS: &str = "!catacombs [player] [class]. Show a player's Catacombs level, or one class level. Short names are !cata and !dungeons.";
 const LEVEL: &str = "!level [player]. Show a player's SkyBlock level. The short name is !lvl.";
@@ -141,8 +141,8 @@ fn help_names_the_soopy_commands_after_those_of_hybridge() {
             "Try !level, !skills, !catacombs, !online, or !link. For more, use !help skyblock, !help guild, !help fun, or !help soopy.",
         ),
         ("!help soopy", SOOPY),
-        ("!help guildof", SOOPY),
-        ("!help -GuildOf", SOOPY),
+        ("!help lbpos", SOOPY),
+        ("!help -LbPos", SOOPY),
         ("!help nw", NETWORTH),
         ("!help networth", NETWORTH),
         ("!help guild", GUILD),
@@ -152,7 +152,7 @@ fn help_names_the_soopy_commands_after_those_of_hybridge() {
         assert_eq!(answer_in_game(on.clone(), typed), expected, "{typed}");
     }
     assert_eq!(
-        answer_in_game(on.with_soopy_prefix("$".into()), "!help $guildof"),
+        answer_in_game(on.with_soopy_prefix("$".into()), "!help $lbpos"),
         "Soopy commands start with $, such as $nw. /help on Discord lists them."
     );
 }
@@ -181,7 +181,7 @@ fn help_in_the_game_says_what_is_off() {
         ("!help coleweight", COLEWEIGHT_OFF),
         ("!help cw", COLEWEIGHT_OFF),
         ("!help soopy", SOOPY_OFF),
-        ("!help guildof", SOOPY_OFF),
+        ("!help lbpos", SOOPY_OFF),
         ("!help nw", NETWORTH_OFF),
         (
             "!help skyblock",
