@@ -220,7 +220,7 @@ fn a_game_line_that_is_too_long_shortens_the_loss_and_the_card_keeps_it_whole() 
     let (line, card) = CARL_FALLS.asks();
     assert_eq!(
         line,
-        "Carl's next rank is Officer, with SkyBlock level 188 of 200, 231 of 300 days in the guild, 90,000 of 100,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 100). They lose Elite in 6d 5h."
+        "Carl's next rank is Officer, with SkyBlock level 188 of 200, 231 of 300 days in the guild, 90,000 of 100,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 100). They may lose Elite in 6d 5h."
     );
     assert_eq!(
         card,
@@ -241,7 +241,7 @@ fn the_longest_game_line_that_fits_keeps_the_whole_loss() {
             "Baron",
             "Without a coleweight place in the top 5,000, they lose Elite in 6d 5h.",
         ),
-        ("Barons", "They lose Elite in 6d 5h."),
+        ("Barons", "They may lose Elite in 6d 5h."),
     ] {
         let (line, _) = Falling {
             next,
@@ -262,7 +262,7 @@ fn the_longest_game_line_that_fits_keeps_the_whole_loss() {
 fn the_shortened_loss_fits_with_large_values() {
     let (line, _) = Falling {
         name: "Abcdefghijklmnop",
-        rank: "Bcdefghijklmn",
+        rank: "Bcdefghij",
         next: "Cdefghijklmnopqr",
         days: 1_234,
         experience: 1_234_567,
@@ -271,7 +271,7 @@ fn the_shortened_loss_fits_with_large_values() {
         ..CARL_FALLS
     }
     .asks();
-    let whole = "Abcdefghijklmnop's next rank is Cdefghijklmnopqr, with SkyBlock level 188 of 500, 1,234 of 2,000 days in the guild, 1,234,567 of 2,500,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 1,000). They lose Bcdefghijklmn in 6d 23h.";
+    let whole = "Abcdefghijklmnop's next rank is Cdefghijklmnopqr, with SkyBlock level 188 of 500, 1,234 of 2,000 days in the guild, 1,234,567 of 2,500,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 1,000). They may lose Bcdefghij in 6d 23h.";
     assert!(whole.len() <= 252);
     assert_eq!(line, whole);
 }
@@ -279,10 +279,10 @@ fn the_shortened_loss_fits_with_large_values() {
 #[test]
 fn after_the_period_the_shortened_loss_names_what_it_waits_for() {
     for (start_held, loss) in [
-        (true, "They lose Elite with the next daily run."),
+        (true, "They may lose Elite with the next daily run."),
         (
             false,
-            "They lose Elite once Hybridge knows the guild's ranks.",
+            "They may lose Elite once Hybridge knows the guild's ranks.",
         ),
     ] {
         let (line, _) = Falling {

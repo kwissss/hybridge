@@ -22,7 +22,8 @@ struct Condition {
 // What a running grace period takes from the member.
 struct Loss {
     game: String,
-    // For a line of the game that is too long with the short conditions too.
+    // For a line of the game that is too long with the short conditions too. It has no room for the
+    // condition, and a member who has the place back keeps the rank, so it says "may".
     short: String,
     discord: String,
 }
@@ -214,7 +215,7 @@ impl Core {
         };
         Some(Loss {
             game: text(rank.as_str(), &game),
-            short: format!("They lose {} {game}.", rank.as_str()),
+            short: format!("They may lose {} {game}.", rank.as_str()),
             discord: text(&rank.to_string(), &discord),
         })
     }
