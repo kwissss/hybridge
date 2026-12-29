@@ -254,8 +254,8 @@ fn voice_label(voice: &VoiceMessage) -> String {
     voice.length.map_or_else(
         || "[voice message]".into(),
         |length| {
-            let part = u64::from(length.subsec_nanos() > 0);
-            let seconds = Duration::from_secs(length.as_secs() + part);
+            let round_up = u64::from(length.subsec_nanos() > 0);
+            let seconds = Duration::from_secs(length.as_secs() + round_up);
             format!("[voice message {}]", duration(seconds))
         },
     )

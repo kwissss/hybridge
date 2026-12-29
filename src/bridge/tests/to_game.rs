@@ -513,7 +513,7 @@ fn discord_messages_that_stay_on_discord() {
 }
 
 #[test]
-fn a_voice_message_shows_its_length_and_no_link() {
+fn a_voice_message_shows_as_a_label_with_its_length() {
     let voice = |length| DiscordMessage {
         voice_message: Some(VoiceMessage { length }),
         ..message("")
