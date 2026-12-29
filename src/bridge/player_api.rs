@@ -44,34 +44,34 @@ pub struct ListedProfile {
 // The profiles that a player did not leave. There is always one.
 pub(super) struct ActiveProfiles {
     profiles: Vec<Profile>,
-    current: usize,
+    selected_or_first: usize,
     best: usize,
 }
 
 impl ActiveProfiles {
     fn of(profiles: Vec<Profile>) -> Option<Self> {
         // The player can have left the selected profile.
-        let current = (profiles.iter())
+        let selected_or_first = (profiles.iter())
             .position(|profile| profile.selected)
             .unwrap_or(0);
         // Of two profiles with the same level, the one that the lookup commands read counts.
         let (best, _) = (profiles.iter().enumerate())
-            .max_by_key(|(at, profile)| (profile.level, *at == current))?;
+            .max_by_key(|(at, profile)| (profile.level, *at == selected_or_first))?;
         Some(Self {
             profiles,
-            current,
+            selected_or_first,
             best,
         })
     }
 
     // The one that a lookup without a profile name reads.
-    pub fn current(&self) -> &Profile {
-        &self.profiles[self.current]
+    pub fn selected_or_first(&self) -> &Profile {
+        &self.profiles[self.selected_or_first]
     }
 
-    // The current one first, in case two profiles have one name.
+    // That one first, in case two profiles have one name.
     pub fn named(&self, name: &str) -> Option<&Profile> {
-        std::iter::once(self.current())
+        std::iter::once(self.selected_or_first())
             .chain(&self.profiles)
             .find(|profile| profile.name == name)
     }

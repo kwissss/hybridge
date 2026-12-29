@@ -1,7 +1,7 @@
 use super::Definition;
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience};
-use crate::bridge::answer_style::thousands;
+use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::cards::unix;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
@@ -32,9 +32,9 @@ fn ores_answer(profile: &MemberProfile) -> Answer {
     if total == 0 {
         return Ok(format!("No ores found for {player} ({name})."));
     }
-    let noun = if total == 1 { "ore" } else { "ores" };
+    let ores = noun(total, "ore", "ores");
     let mut line = format!(
-        "{} ({name}) {} {noun} mined",
+        "{} ({name}) {} {ores} mined",
         bold(player),
         bold(thousands(total))
     );

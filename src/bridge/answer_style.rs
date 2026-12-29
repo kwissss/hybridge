@@ -9,6 +9,11 @@ pub fn plural(count: u64, noun: &str) -> String {
     }
 }
 
+// For a count in bold or with commas, or a plural that is not the noun with an s.
+pub fn noun(count: u64, one: &'static str, many: &'static str) -> &'static str {
+    if count == 1 { one } else { many }
+}
+
 // "A", "A and B", or "A, B, and C".
 pub fn and_list(items: &[impl Borrow<str>]) -> String {
     listed(items, "and")

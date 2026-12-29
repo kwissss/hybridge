@@ -3,7 +3,7 @@ use std::cmp::Reverse;
 use super::Definition;
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience};
-use crate::bridge::answer_style::thousands;
+use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
@@ -29,10 +29,10 @@ fn safari_answer(profile: &MemberProfile) -> Answer {
         return Ok(format!("No critters found for {player} ({name})."));
     }
     biomes.sort_by_key(|(_, count)| Reverse(*count));
-    let noun = if total == 1 { "critter" } else { "critters" };
+    let critters = noun(total, "critter", "critters");
     let biomes = biomes.map(|(biome, count)| format!("{biome} {}", thousands(count)));
     let mut line = format!(
-        "{} ({name}) {} {noun}, {}",
+        "{} ({name}) {} {critters}, {}",
         bold(player),
         bold(thousands(total)),
         biomes.join(", ")

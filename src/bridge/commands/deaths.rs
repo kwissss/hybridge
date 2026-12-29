@@ -3,7 +3,7 @@ use std::cmp::Reverse;
 use super::Definition;
 use super::profile_lookups::lookup;
 use super::skyblock::experience;
-use crate::bridge::answer_style::thousands;
+use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::in_game::GameLine;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
@@ -39,9 +39,9 @@ fn deaths_line(profile: &MemberProfile, settings: &Settings) -> String {
         .collect();
     causes.sort_by_key(|(_, count)| Reverse(*count));
     causes.truncate(SHOWN_CAUSES);
-    let noun = if total == 1 { "time" } else { "times" };
+    let times = noun(total, "time", "times");
     let mut line = format!(
-        "{} ({name}) died {} {noun}",
+        "{} ({name}) died {} {times}",
         bold(player),
         bold(thousands(total))
     );
