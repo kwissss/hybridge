@@ -1,8 +1,8 @@
 use std::time::Instant;
 
-use super::Definition;
+use super::{Definition, Invocation};
 use crate::bridge::directory::{Player, Unknown, Waiting};
-use crate::bridge::lookup_answers::{AskedPlayer, Lookup};
+use crate::bridge::lookup_answers::{AskedPlayer, Lookup, NO_API_KEY};
 use crate::bridge::requester::Caller;
 use crate::bridge::{Action, Core, Requester};
 
@@ -31,6 +31,27 @@ pub(in crate::bridge) struct PlayerCommands {
 }
 
 impl Core {
+    // A key would not help a member who still has to name a player, so that refusal comes first.
+    pub(in crate::bridge) fn start_player_command(
+        &mut self,
+        definition: &'static Definition,
+        invocation: Invocation,
+        command: PlayerCommand,
+        needs_key: bool,
+        now: Instant,
+    ) -> Vec<Action> {
+        let argument = invocation.argument();
+        let requester = invocation.requester;
+        let asked = match self.asked_player(definition, argument, invocation.caller) {
+            Ok(asked) => asked,
+            Err(text) => return self.lookup_failure(definition, requester, text),
+        };
+        if needs_key && !self.settings.lookups() {
+            return self.lookup_failure(definition, requester, NO_API_KEY.into());
+        }
+        self.run_player_command(definition, requester, asked, command, now)
+    }
+
     // Only for a command that has made its own checks, because this defers a slash command.
     pub(in crate::bridge) fn run_player_command(
         &mut self,

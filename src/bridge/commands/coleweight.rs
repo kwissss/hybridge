@@ -49,17 +49,11 @@ pub(in crate::bridge) struct ColeweightCommands {
 }
 
 fn coleweight(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let argument = invocation.argument();
-    let requester = invocation.requester;
-    let asked = match core.asked_player(&COLEWEIGHT, argument, invocation.caller) {
-        Ok(asked) => asked,
-        Err(text) => return core.lookup_failure(&COLEWEIGHT, requester, text),
-    };
-    core.run_player_command(
+    core.start_player_command(
         &COLEWEIGHT,
-        requester,
-        asked,
+        invocation,
         PlayerCommand::Coleweight,
+        false,
         now,
     )
 }

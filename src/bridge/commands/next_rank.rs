@@ -72,20 +72,8 @@ fn next_rank(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
     if !core.settings.auto_ranks() {
         return core.next_rank_text(invocation.requester, OFF);
     }
-    let argument = invocation.argument();
-    let requester = invocation.requester;
-    let by = invocation.caller.clone();
-    let asked = match core.asked_player(&NEXT_RANK, argument, invocation.caller) {
-        Ok(asked) => asked,
-        Err(text) => return core.lookup_failure(&NEXT_RANK, requester, text),
-    };
-    core.run_player_command(
-        &NEXT_RANK,
-        requester,
-        asked,
-        PlayerCommand::NextRank(by),
-        now,
-    )
+    let command = PlayerCommand::NextRank(invocation.caller.clone());
+    core.start_player_command(&NEXT_RANK, invocation, command, false, now)
 }
 
 impl Core {
