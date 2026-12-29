@@ -42,6 +42,8 @@ pub(in crate::bridge) struct SeenCommands {
 #[derive(Clone)]
 enum OnlineStatus {
     Online(Option<Place>),
+    // Hypixel says "offline", as it also does for a player who hides their online status.
+    OnlineInGuild,
     Offline(LastLogout),
 }
 
@@ -108,7 +110,7 @@ impl Core {
             }
             // Everyone in the guild sees in the game that the member is online.
             Ok(Session::Offline) if self.sees_online(uuid) => {
-                self.online_status_found(uuid, Ok(OnlineStatus::Online(None)), now)
+                self.online_status_found(uuid, Ok(OnlineStatus::OnlineInGuild), now)
             }
             Ok(Session::Offline) => self.ask_hypixel(Question::LastLogout(uuid), now),
             Err(text) => self.online_status_found(uuid, Err(text), now),
@@ -130,15 +132,21 @@ impl Core {
         let Some((at, Ok(status))) = self.seen_commands.answers.get(&uuid) else {
             return;
         };
-        let shows_a_time = !matches!(
-            status,
-            OnlineStatus::Offline(LastLogout::Hidden | LastLogout::NeverPlayed)
-        );
         // The bridge can learn late whose logout a line shows.
-        if shows_a_time && logout >= self.wall_time(*at) {
-            let status = OnlineStatus::Offline(LastLogout::At(logout));
-            let kept = (*at, Ok(status));
-            self.seen_commands.answers.insert(uuid, kept);
+        if logout < self.wall_time(*at) {
+            return;
+        }
+        match status {
+            OnlineStatus::Offline(LastLogout::Hidden | LastLogout::NeverPlayed) => {}
+            // Only a new read can tell if the player hides the time of the logout.
+            OnlineStatus::OnlineInGuild => {
+                self.seen_commands.answers.remove(&uuid);
+            }
+            OnlineStatus::Online(_) | OnlineStatus::Offline(_) => {
+                let status = OnlineStatus::Offline(LastLogout::At(logout));
+                let kept = (*at, Ok(status));
+                self.seen_commands.answers.insert(uuid, kept);
+            }
         }
     }
 
@@ -176,6 +184,7 @@ impl Core {
             Ok(OnlineStatus::Online(_)) if sees_online && age >= OLD_READ => {
                 &OnlineStatus::Online(None)
             }
+            Ok(OnlineStatus::OnlineInGuild) => &OnlineStatus::Online(None),
             Ok(status) => status,
             Err(text) => return self.lookup_failure(&SEEN, requester, text.clone()),
         };
@@ -193,7 +202,7 @@ impl Core {
                 let place = in_place(place);
                 CommandAnswer::in_game(format!("{player} is currently online{place}"))
             }
-            OnlineStatus::Online(None) => {
+            OnlineStatus::Online(None) | OnlineStatus::OnlineInGuild => {
                 CommandAnswer::in_game(format!("{player} is {}.", bold("online")))
             }
             OnlineStatus::Offline(logout @ (LastLogout::At(at) | LastLogout::OnlyLogin(at))) => {

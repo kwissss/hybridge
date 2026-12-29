@@ -127,6 +127,23 @@ fn a_logout_does_not_show_for_a_player_who_hides_their_status() {
     assert_eq!(kept_answer(&mut core, at(180)), both(hidden, hidden));
 }
 
+// Hypixel says "offline" also for a player who hides their status, so only a new read can tell.
+#[test]
+fn a_logout_ends_an_answer_that_only_the_guild_calls_online() {
+    let (mut core, now) = settled_core_with(directory());
+    core.handle(line("Guild > Steve joined."), now);
+    let asks = prefix_from(7, "!seen Steve");
+    let actions = run(&mut core, asks, OFFLINE, HIDDEN, now);
+    assert_eq!(answers(&mut core, actions, now), [gc("Steve is online.")]);
+    let at = |seconds| now + Duration::from_secs(seconds);
+    core.handle(line("Guild > Steve left."), at(60));
+    let asks = prefix_from(8, "!seen Steve");
+    let actions = run(&mut core, asks, OFFLINE, HIDDEN, at(120));
+    assert_eq!(fetches(&actions), [&STATUS, &PLAYER]);
+    let hidden = "Steve hides their online status on Hypixel.";
+    assert_eq!(answers(&mut core, actions, at(120)), [gc(hidden)]);
+}
+
 #[test]
 fn an_online_answer_shows_its_age_once_it_is_5_minutes_old() {
     let hub = in_skyblock("hub");
