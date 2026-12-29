@@ -65,7 +65,7 @@ pub(super) fn asked_profile<'a>(
     name: Option<&str>,
 ) -> Result<&'a Profile, String> {
     let Some(name) = name else {
-        return Ok(active.current());
+        return Ok(active.selected_or_first());
     };
     active.named(name).ok_or_else(|| {
         let others = active.listed().into_iter().map(|profile| profile.name);

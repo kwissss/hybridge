@@ -2,8 +2,8 @@
 use serde_json::{Value, json};
 
 use super::answer_ages::polarblunk_profiles;
-use super::live_answers::{from_both, told};
-use super::skyblock_lookups::{MOJANG_POLARBLUNK, game_answer};
+use super::live_answers::from_both;
+use super::skyblock_lookups::{game_answer, told_lookup};
 use super::*;
 
 fn answer(member: Value) -> String {
@@ -107,12 +107,7 @@ fn the_bridge_channel_shows_the_player_and_the_hotf_level_in_bold() {
     member["skill_tree"]["nodes"] = json!({"foraging": {"center_of_the_forest": 3}});
     let [_, asks] = from_both("!hotf PolarBlunk");
     let (mut core, now) = ready_core_with(knows_steve());
-    let mut actions = core.handle(asks, now);
-    let name = Fetch::UuidOfName("polarblunk".into());
-    actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
-    let profiles = polarblunk_profiles(member);
-    actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), &profiles), now));
-    let (_, post) = told(shown_over_time(&mut core, actions, now));
+    let (_, post) = told_lookup(&mut core, asks, &polarblunk_profiles(member), now);
     assert_eq!(
         post,
         "**PolarBlunk** (Apple) HotF **6**, 41,000 XP to level 7, Center of the Forest 3"

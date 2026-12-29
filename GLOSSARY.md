@@ -463,7 +463,7 @@ A member on the purge list whom the admin leaves out of the kicks of this review
 _Avoid_: Excluded member, protected member
 
 **Automatic ranks**:
-The bridge's own promotions by the rank rules, and demotions for a lost place. The daily run gives ranks without a SkyBlock level or guild experience, and `!nextrank` gives all. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
+The bridge's own promotions by the rank rules, and demotions for a lost place. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:
@@ -618,6 +618,10 @@ _Avoid_: Player profile, stats
 The mean level of the ten skills that SkyBlock counts. The cosmetic skills, Runecrafting and Social, do not count.
 _Avoid_: SA, average skill level
 
+**Level with overflow**:
+The level of a skill when its experience counts on past the cap. `Overflow XP` in a skill's line is the experience above the cap.
+_Avoid_: Overflow level
+
 **Collection**:
 How much of one item, such as Mithril, a player collected on a profile. Hypixel sets an amount for each tier, and the members of a co-op reach the tiers together, with the sum of their amounts.
 _Avoid_: Resource, sack
@@ -627,7 +631,7 @@ A player's progress over all families of mobs in the bestiary. Hypixel's profile
 _Avoid_: Bestiary level, bestiary tier
 
 **Bestiary family**:
-The mobs that share one name and one tier in the bestiary, such as Wiki Tiki, whatever their level. Hypixel's profile counts kills and deaths by mob ID, so a family is a list of these IDs.
+The mobs that share one name and one tier in the bestiary, such as Wiki Tiki, whatever their level.
 _Avoid_: Mob type
 
 **Bestiary area**:

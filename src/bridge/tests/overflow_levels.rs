@@ -3,8 +3,8 @@
 use serde_json::{Value, json};
 
 use super::answer_ages::polarblunk_profiles;
-use super::live_answers::{from_both, told};
-use super::skyblock_lookups::MOJANG_POLARBLUNK;
+use super::live_answers::from_both;
+use super::skyblock_lookups::told_lookup;
 use super::*;
 
 fn with_experience(skill: &str, experience: u64) -> Value {
@@ -15,12 +15,7 @@ fn with_experience(skill: &str, experience: u64) -> Value {
 // The line in the game, and the text in the bridge channel.
 fn shown_for(asks: Event, member: &Value) -> (String, String) {
     let (mut core, now) = settled_core_with(knows_steve());
-    let mut actions = core.handle(asks, now);
-    let name = Fetch::UuidOfName("polarblunk".into());
-    actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
-    let profiles = polarblunk_profiles(member.clone());
-    actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), &profiles), now));
-    told(shown_over_time(&mut core, actions, now))
+    told_lookup(&mut core, asks, &polarblunk_profiles(member.clone()), now)
 }
 
 // The small text under the answer, or None without one.

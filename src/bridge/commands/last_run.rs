@@ -54,32 +54,47 @@ fn place(run: &Value) -> Option<String> {
 }
 
 // "Alex (Mage 50)" for "Alex: Mage (50)", "Alex (Specialist)" for "Alex: Specialist", and "Alex" for
-// a name with anything else after the colon.
-fn teammate(display_name: &str) -> String {
+// a name with anything else after the colon. None without a name.
+fn teammate(display_name: &str) -> Option<String> {
     let text = without_colors(display_name);
-    let Some((name, role)) = text.split_once(": ") else {
-        return text.trim_end_matches(':').into();
-    };
+    let (name, role) = (text.split_once(": ")).unwrap_or((text.trim_end_matches(':'), ""));
+    if name.is_empty() {
+        return None;
+    }
     let (class, level) = (role.strip_suffix(')'))
         .and_then(|role| role.split_once(" ("))
         .unwrap_or((role, ""));
     let usual = class.chars().all(|c| c.is_alphabetic() || c == ' ')
         && level.chars().all(|c| c.is_ascii_digit());
-    if !usual {
-        return name.into();
+    if !usual || class.is_empty() {
+        return Some(name.into());
     }
-    format!("{name} ({})", format!("{class} {level}").trim_end())
+    let role = format!("{class} {level}");
+    Some(format!("{name} ({})", role.trim_end()))
 }
 
-fn others(run: &Value, player: PlayerUuid) -> Vec<String> {
-    (run["participants"].as_array().into_iter().flatten())
-        .filter(|other| {
-            let uuid = other["player_uuid"].as_str().unwrap_or_default();
-            PlayerUuid::parse(&uuid.replace('-', "")) != Some(player)
-        })
-        .filter_map(|other| other["display_name"].as_str())
-        .map(teammate)
-        .collect()
+// " alone" or " with Alex (Mage 50)", or nothing while the profile does not tell who was there.
+fn team(run: &Value, player: PlayerUuid) -> String {
+    let participants = run["participants"].as_array();
+    let (own, others): (Vec<&Value>, Vec<&Value>) =
+        (participants.into_iter().flatten()).partition(|participant| {
+            let uuid = participant["player_uuid"].as_str().unwrap_or_default();
+            PlayerUuid::parse(&uuid.replace('-', "")) == Some(player)
+        });
+    if others.is_empty() && !own.is_empty() {
+        return " alone".into();
+    }
+    let named: Vec<String> = (others.iter())
+        .filter_map(|other| teammate(other["display_name"].as_str()?))
+        .collect();
+    if named.is_empty() {
+        return String::new();
+    }
+    let team = format!(" with {}", named.join(", "));
+    match others.len() - named.len() {
+        0 => team,
+        unnamed => format!("{team} and {unnamed} more"),
+    }
 }
 
 fn last_run_answer(profile: &MemberProfile, wall: SystemTime) -> CommandAnswer {
@@ -92,15 +107,12 @@ fn last_run_answer(profile: &MemberProfile, wall: SystemTime) -> CommandAnswer {
         let none = format!("No recent run found for {player} ({}).", profile.profile);
         return CommandAnswer::in_game(none);
     };
-    let others = others(run, profile.uuid);
-    let team = if others.is_empty() {
-        "alone".into()
-    } else {
-        format!("with {}", others.join(", "))
-    };
+    let team = team(run, profile.uuid);
     let ended = UNIX_EPOCH + Duration::from_millis(ended);
     let ago = duration(wall.duration_since(ended).unwrap_or_default());
-    let line = format!("{} ran {place} {team}", bold(player));
+    let line = format!("{} ran {place}{team}", bold(player));
     let post = format!("{}, <t:{}:R>", on_discord(&line), unix(ended));
-    CommandAnswer::in_game(format!("{line}, {ago} ago")).posted_as(post)
+    CommandAnswer::in_game(format!("{line}, {ago} ago"))
+        .posted_as(post)
+        .outside()
 }

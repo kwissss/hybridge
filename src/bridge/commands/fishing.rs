@@ -1,7 +1,7 @@
 use super::Definition;
 use super::profile_lookups::lookup;
 use super::skyblock::{Answer, experience};
-use crate::bridge::answer_style::thousands;
+use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
@@ -35,10 +35,7 @@ fn fishing_answer(profile: &MemberProfile) -> Answer {
     .into_iter()
     .map(|(count, one, many)| (experience(count), one, many))
     .filter(|(count, ..)| *count > 0)
-    .map(|(count, one, many)| {
-        let noun = if count == 1 { one } else { many };
-        format!("{} {noun}", bold(thousands(count)))
-    })
+    .map(|(count, one, many)| format!("{} {}", bold(thousands(count)), noun(count, one, many)))
     .collect();
     if parts.is_empty() {
         return Ok(format!("No catches found for {player} ({name})."));

@@ -15,7 +15,7 @@ use crate::bridge::in_game::GameLine;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::skyblock_calendar::MayorVote;
 use crate::bridge::skyblock_election::Election;
-use crate::bridge::{Action, CommandAnswer, Core, Settings, item_names, mining_tree};
+use crate::bridge::{Action, CommandAnswer, Core, Settings, item_names, mining_tree, skill_tree};
 
 pub const FORGE: Definition = lookup(
     "forge",
@@ -102,7 +102,10 @@ impl Item {
             .filter(|term| term.time.contains(&start))
             .map(|term| term.molten_forge);
         // In thousandths, so this is in milliseconds.
-        let left = 1000 - quick_forge(experience(&mining_tree::perks(member)["quick_forge"]));
+        let left = 1000
+            - quick_forge(experience(
+                &skill_tree::perks(member, "mining")["quick_forge"],
+            ));
         let mut takes = Duration::from_millis(seconds * left);
         if molten_forge == Some(true) {
             takes = takes * 3 / 4;

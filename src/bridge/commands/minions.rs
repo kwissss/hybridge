@@ -5,7 +5,7 @@ use serde_json::Value;
 use super::Definition;
 use super::profile_lookups::lookup;
 use super::skyblock::Answer;
-use crate::bridge::answer_style::thousands;
+use crate::bridge::answer_style::{noun, thousands};
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 
@@ -32,16 +32,16 @@ fn minions_answer(profile: &MemberProfile) -> Answer {
     if count == 0 {
         return Ok(format!("No minions found for {player} ({name})."));
     }
-    let noun = if count == 1 { "minion" } else { "minions" };
+    let minions = noun(count, "minion", "minions");
     let mut line = format!(
-        "{} ({name}) {} unique {noun}",
+        "{} ({name}) {} unique {minions}",
         bold(player),
         bold(thousands(count))
     );
     let slots = profile.bought_minion_slots;
     if slots > 0 {
-        let noun = if slots == 1 { "slot" } else { "slots" };
-        line.push_str(&format!(", {} bought {noun}", bold(thousands(slots))));
+        let slots_noun = noun(slots, "slot", "slots");
+        line.push_str(&format!(", {} bought {slots_noun}", bold(thousands(slots))));
     }
     Ok(line)
 }

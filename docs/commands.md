@@ -103,7 +103,7 @@ For one skill at its highest level, such as `!skills PolarBlunk mining`, a bridg
 
 ## Last run
 
-`!lastrun [player] [profile]` answers with the dungeon or Kuudra run that ended last, such as `Steve ran M7 with Alex (Mage 50), Sam (Tank 48), 12m ago`.
+`!lastrun [player] [profile]` answers with the dungeon or Kuudra run that ended last, such as `Steve ran M7 with Alex (Mage 50), Sam (Tank 48), 12m ago`. When the profile doesn't name each of the other players, the answer counts the rest, such as `with Sam (Tank 48) and 1 more`. When it names none of them, the answer leaves them out.
 
 Hypixel removes runs from a profile at some point, so a player who played before can have no recent run.
 

@@ -1,3 +1,4 @@
+use super::live_answers::told;
 use super::*;
 
 // Recorded from Hypixel's /v2/skyblock/profiles on 2026-12-18, with only the fields that
@@ -49,6 +50,23 @@ pub(super) fn game_answer_about(name: &str, mojang: &str, command: &str, profile
         panic!("{command}: {answers:?}");
     };
     answer.strip_prefix("gc ").unwrap().to_string()
+}
+
+// The line in the game and the text in the bridge channel, for a lookup of PolarBlunk with the
+// profiles in this body.
+pub(super) fn told_lookup(
+    core: &mut Core,
+    asks: Event,
+    profiles: &str,
+    now: Instant,
+) -> (String, String) {
+    let mut actions = core.handle(asks, now);
+    let name = Fetch::UuidOfName("polarblunk".into());
+    if actions.contains(&Action::Fetch(name.clone())) {
+        actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
+    }
+    actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), profiles), now));
+    told(shown_over_time(core, actions, now))
 }
 
 #[test]
