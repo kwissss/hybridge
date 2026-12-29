@@ -107,6 +107,82 @@ fn lastrun_shows_the_run_the_other_players_and_when_it_ended() {
 }
 
 #[test]
+fn lastrun_says_alone_only_when_the_list_holds_the_player_and_nobody_else() {
+    let ended = NOW - 12 * MINUTE;
+    let run = |participants: Value| {
+        let mut run = dungeon("catacombs", 7, ended, &[]);
+        run["participants"] = participants;
+        run
+    };
+    let without_team = "PolarBlunk ran F7, 12m ago";
+    for (label, participants, expected) in [
+        (
+            "only the player",
+            team(&[]),
+            "PolarBlunk ran F7 alone, 12m ago",
+        ),
+        ("no list", json!(null), without_team),
+        ("an empty list", json!([]), without_team),
+        ("another player without a name", team(&[""]), without_team),
+        ("a name of color codes", team(&["§6§f"]), without_team),
+        (
+            "a class without a name",
+            team(&["§6§f: §eMage§b (§e50§b)"]),
+            without_team,
+        ),
+        ("a colon alone", team(&["§6§f: "]), without_team),
+    ] {
+        assert_eq!(game_line(&[run(participants)]), expected, "{label}");
+    }
+    let mut no_field = run(json!(null));
+    no_field.as_object_mut().unwrap().remove("participants");
+    let mut no_name = run(team(&[ALEX]));
+    no_name["participants"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("display_name");
+    for run in [&no_field, &no_name] {
+        for asks in from_both("!lastrun PolarBlunk") {
+            assert_eq!(
+                shown_for(asks, with_runs(std::slice::from_ref(run))),
+                (
+                    format!("gc {without_team}"),
+                    format!("**PolarBlunk** ran **F7**, <t:{ended}:R>")
+                )
+            );
+        }
+    }
+}
+
+#[test]
+fn lastrun_counts_the_other_players_without_a_name() {
+    let ended = NOW - 12 * MINUTE;
+    for (names, line, post) in [
+        (
+            &["", SAM][..],
+            "with Sam_1 (Tank 48) and 1 more",
+            "with Sam\\_1 (Tank 48) and 1 more",
+        ),
+        (
+            &[ALEX, "§6§f: §eMage§b (§e50§b)", SAM, "§6"],
+            "with Alex (Mage 50), Sam_1 (Tank 48) and 2 more",
+            "with Alex (Mage 50), Sam\\_1 (Tank 48) and 2 more",
+        ),
+    ] {
+        for asks in from_both("!lastrun PolarBlunk") {
+            let run = dungeon("catacombs", 7, ended, names);
+            assert_eq!(
+                shown_for(asks, with_runs(&[run])),
+                (
+                    format!("gc PolarBlunk ran F7 {line}, 12m ago"),
+                    format!("**PolarBlunk** ran **F7** {post}, <t:{ended}:R>")
+                )
+            );
+        }
+    }
+}
+
+#[test]
 fn lastrun_shows_each_floor_and_each_tier() {
     let ended = NOW - 12 * MINUTE;
     for (run, name) in [
@@ -173,6 +249,18 @@ fn a_name_without_the_usual_shape_shows_only_the_part_before_the_colon() {
             "{name}"
         );
     }
+}
+
+#[test]
+fn a_link_in_a_display_name_does_not_go_to_the_game_as_it_is() {
+    let name = "§6https://example.com/a.png Alex§f: §eMage§b (§e50§b)";
+    let run = dungeon("catacombs", 7, NOW - 12 * MINUTE, &[name]);
+    let line = game_line(&[run]);
+    assert!(
+        line.starts_with("PolarBlunk ran F7 with Alex (Mage 50), 12m ago ["),
+        "{line}"
+    );
+    assert!(!line.contains("example.com"), "{line}");
 }
 
 #[test]
