@@ -84,7 +84,7 @@ pub(super) fn open_and_met_card() -> Card {
 }
 
 #[test]
-fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() {
+fn nextrank_shows_the_conditions_of_the_next_rank_and_the_rank_that_the_member_gets() {
     let cases = [
         (
             "open and met",
@@ -98,11 +98,11 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() 
         (
             "all met",
             vec![rule("Elite", None, Some(231), Some(188))],
-            "Alex's next rank is Elite, with SkyBlock level 188 of 188 and 231 of 231 days in the guild. They get Elite with the next daily run.",
+            "Alex's next rank is Elite, with SkyBlock level 188 of 188 and 231 of 231 days in the guild. They get Elite now.",
             "Alex's next rank is Elite.\n\
              ✅ SkyBlock level 188 of 188\n\
              ✅ 231 of 231 days in the guild\n\
-             They get Elite with the next daily run.",
+             They get Elite now.",
         ),
         (
             "a higher rank met too",
@@ -110,10 +110,10 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() 
                 rule("Elite", None, Some(200), None),
                 rule("Officer", Some(60_000), None, None),
             ],
-            "Alex's next rank is Elite, with 231 of 200 days in the guild. They get Officer with the next daily run.",
+            "Alex's next rank is Elite, with 231 of 200 days in the guild. They get Officer now.",
             "Alex's next rank is Elite.\n\
              ✅ 231 of 200 days in the guild\n\
-             They get Officer with the next daily run.",
+             They get Officer now.",
         ),
         (
             "only a higher rank met, by a level that the next rank does not ask for",
@@ -121,10 +121,10 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() 
                 rule("Elite", None, Some(300), None),
                 rule("Officer", None, None, Some(188)),
             ],
-            "Alex's next rank is Elite, with 231 of 300 days in the guild. They get Officer with the next daily run.",
+            "Alex's next rank is Elite, with 231 of 300 days in the guild. They get Officer now.",
             "Alex's next rank is Elite.\n\
              231 of 300 days in the guild\n\
-             They get Officer with the next daily run.",
+             They get Officer now.",
         ),
         (
             "a rank that the bridge account can't give",
@@ -140,7 +140,8 @@ fn nextrank_shows_the_conditions_of_the_next_rank_and_what_the_next_run_gives() 
         let rules: Vec<RankRule> = [member_start()].into_iter().chain(higher).collect();
         let (mut core, now) = with_guild_data(start(rules.clone()));
         let actions = answered(&mut core, typed("!nextrank Alex"), 18_850, now);
-        let sent = sends_over_time(&mut core, actions, now);
+        let mut sent = sends_over_time(&mut core, actions, now);
+        sent.retain(|action| !matches!(action, Action::SendInGame(line) if line.starts_with("g ")));
         assert_eq!(sent, [gc(game)], "{name}");
         let (mut core, now) = with_guild_data(start(rules));
         let card = answer_card(answered(&mut core, asked("Alex"), 18_850, now));
@@ -187,8 +188,10 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
     // Neither the guild data nor the profile comes, and the join date comes from the guild data.
     let (mut core, now, _) = logged_in(start(rules.clone()));
     let mut actions = core.handle(typed("!nextrank Alex"), now);
-    let failed = fetched_with_limit(Fetch::Profiles(ALEX), 500, "", None);
-    actions.extend(core.handle(failed, now));
+    for fetch in [Fetch::Profiles(ALEX), Fetch::Guild(BRIDGE_ACCOUNT)] {
+        let failed = fetched_with_limit(fetch, 500, "", None);
+        actions.extend(core.handle(failed, now));
+    }
     assert_eq!(
         sends_over_time(&mut core, actions, now),
         [gc(
@@ -215,9 +218,9 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
     assert!(card_text(&answer_card(actions)).contains("SkyBlock level unknown of 200"));
 }
 
-// The daily run refuses guild data that is a day old, so the command does not count it either.
+// A read in the background failed a moment ago, so the command sends no other one.
 #[test]
-fn guild_experience_from_guild_data_that_the_run_refuses_is_unknown() {
+fn guild_experience_is_unknown_during_the_pause_after_a_failed_read() {
     let rules = vec![member_start(), rule("Elite", Some(50_000), None, None)];
     let (mut core, now) = with_guild_data(start(rules));
     let later = now + DAY + Duration::from_secs(60);
@@ -228,7 +231,9 @@ fn guild_experience_from_guild_data_that_the_run_refuses_is_unknown() {
         let failed = fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 500, "", None);
         core.handle(failed, at);
     }
-    let card = answer_card(core.handle(asked("Alex"), later + Duration::from_secs(451)));
+    let actions = core.handle(asked("Alex"), later + Duration::from_secs(451));
+    assert!(!fetches(&actions).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
+    let card = answer_card(actions);
     assert_eq!(
         card_text(&card),
         "Alex's next rank is Elite.\nunknown of 50,000 guild experience in 7 days"
@@ -469,7 +474,7 @@ fn the_longest_answer_fits_into_one_game_line() {
     let mut actions = core.handle(line(&typed), now);
     let failed = fetched_with_limit(Fetch::Profiles(ALEX), 500, "", None);
     actions.extend(core.handle(failed, now));
-    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level unknown of 4,294,967,295, 231 of 4,294,967,295 days in the guild and 9,999,999 of 4,294,967,295 guild experience in 7 days. They get Cdefghijklmnopqr with the next daily run.";
+    let whole = "gc Abcdefghijklmnop's next rank is Bcdefghijklmnopq, with SkyBlock level unknown of 4,294,967,295, 231 of 4,294,967,295 days in the guild and 9,999,999 of 4,294,967,295 guild experience in 7 days. They get Cdefghijklmnopqr now.";
     assert!(whole.len() <= 255);
     let sent = sends_over_time(&mut core, actions, now);
     assert!(sent.contains(&Action::SendInGame(whole.into())), "{sent:?}");

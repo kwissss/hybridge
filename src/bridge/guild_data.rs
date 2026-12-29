@@ -22,7 +22,7 @@ const NO_GUILD: &str =
     "Hypixel shows the bridge account in no guild, so the guild data is missing.";
 // The daily run of automatic ranks takes guild data up to this old when the reads since failed.
 const RUN_MAX_AGE: Duration = DAY;
-// Every member can run /top week, so it sends no new read for this long after a failed one.
+// Every member can run /top week and !nextrank, so they send no new read for this long after a failed one.
 const FAILED_PAUSE: Duration = Duration::from_secs(300);
 
 // How far the guild data is, for a page or a run that reads it.
@@ -141,6 +141,13 @@ impl GuildData {
 }
 
 impl Core {
+    // Whether a read that a member's command causes may go out.
+    pub(super) fn may_ask_guild_data(&self, now: Instant) -> bool {
+        self.account_uuid_with_lookups_on().is_some()
+            && self.bridge_account.in_guild()
+            && !self.guild_data.failed_lately(now)
+    }
+
     fn account_uuid_with_lookups_on(&self) -> Option<PlayerUuid> {
         self.bridge_account
             .uuid()

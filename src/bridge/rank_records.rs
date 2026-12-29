@@ -24,8 +24,8 @@ pub(super) use grace_periods::RunChanges;
 pub(super) struct RankRecords {
     // The members whom somebody demoted since their last promotion.
     holds: HashSet<PlayerUuid>,
-    // The line and the rank of each promotion of the last run, which can still wait in the send
-    // queue.
+    // The line and the rank of each promotion by a run or a check, which can still wait in the
+    // send queue.
     promoting: HashMap<PlayerUuid, (LineId, Rank)>,
     adopted: bool,
     given: HashMap<PlayerUuid, Rank>,
@@ -70,8 +70,8 @@ impl RankRecords {
         }
     }
 
-    pub(super) fn promotions_queued(&mut self, queued: HashMap<PlayerUuid, (LineId, Rank)>) {
-        self.promoting = queued;
+    pub(super) fn promotion_queued(&mut self, uuid: PlayerUuid, queued: LineId, to: Rank) {
+        self.promoting.insert(uuid, (queued, to));
     }
 
     pub(super) fn promotion_answered(&mut self, uuid: PlayerUuid, outcome: &Outcome) {
@@ -83,6 +83,12 @@ impl RankRecords {
 }
 
 impl Core {
+    // The rank that a run or a check gives the member, until Hypixel answers the line.
+    pub(super) fn promotion_on_its_way(&self, uuid: PlayerUuid) -> Option<&Rank> {
+        let (queued, to) = self.rank_records.promoting.get(&uuid)?;
+        self.runner.in_flight(*queued).then_some(to)
+    }
+
     // The line of a rank change names nobody who made it, so a change that the bridge sent is
     // told by the member and the new rank.
     pub(super) fn rank_moved(
@@ -104,7 +110,7 @@ impl Core {
                     Some((queued, to)) => {
                         let own =
                             rank.as_ref() == Some(&to) && !self.runner.waits_to_go_out(queued);
-                        // The run chose its promotion for the old rank. Later, it would undo a
+                        // The promotion was chosen for the old rank. Later, it would undo a
                         // demotion, or lower a member whom an officer promoted higher.
                         self.withdraw(queued);
                         own

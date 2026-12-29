@@ -280,25 +280,24 @@ fn a_long_throttle_ends_the_reads_of_the_run_at_once() {
         rule("Elite", None, Some(200), None),
         placed("Officer", 100),
     ];
-    let (mut core, now, listed) = running(rules);
-    let throttle = HOUR * 6;
-    // The reads have no fixed order, so /nextrank reads Alex first.
-    core.handle(super::next_ranks::asked("Alex"), now);
-    let mut all = core.handle(fetched(coleweight(ALEX), GOOD), now);
-    let mut reads = [asked(&listed), asked(&all)].concat();
-    reads.retain(|fetch| {
-        !matches!(fetch, Fetch::ColeweightLeaderboard) && *fetch != coleweight(ALEX)
-    });
-    let mut at = now;
-    if reads.is_empty() {
-        at += Duration::from_secs(2);
-        reads = asked(&core.handle(Event::Tick, at));
-    }
-    let [Fetch::Coleweight(uuid)] = reads[..] else {
-        panic!("{reads:?}");
+    // The reads have no fixed order, so the bridge knows Alex's place from the start.
+    let (settings, kept) = with_coleweight(on(rules));
+    let coleweight = ColeweightHistory {
+        places: vec![CheckedPlace {
+            uuid: ALEX,
+            at: wall(0),
+            place: Some(17_745),
+        }],
+        ..ColeweightHistory::default()
     };
-    all = core.handle(throttled(uuid, Some(throttle)), at);
-    all.extend(ticks(&mut core, at, throttle));
+    let (mut core, now, started) = logged_in((settings, Kept { coleweight, ..kept }));
+    let (now, listed) = read(&mut core, started, now);
+    let throttle = HOUR * 6;
+    let [Fetch::Coleweight(uuid)] = asked(&listed)[..] else {
+        panic!("{listed:?}");
+    };
+    let mut all = core.handle(throttled(uuid, Some(throttle)), now);
+    all.extend(ticks(&mut core, now, throttle));
     assert_eq!(asked(&all), []);
     assert_eq!(promotions(&all), ["Alex Elite"]);
     assert_eq!(alerts(&all), [&unchecked("3 members, so they stay")]);

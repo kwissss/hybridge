@@ -79,8 +79,10 @@ impl Core {
             Answer::LastLogout(uuid, logout) => self.last_logout_read(uuid, logout, now),
             Answer::Museum(uuid, read) => self.museum_read(uuid, read.map(|read| read.found), now),
             Answer::Guild(read) => {
+                let good = read.is_ok();
                 let mut actions = self.guild_data_read(read, now);
                 actions.extend(self.answer_top_week());
+                actions.extend(self.next_rank_guild(good, now));
                 actions
             }
         }
