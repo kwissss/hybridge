@@ -34,29 +34,18 @@ impl Core {
             waits_for,
             alerted: alerted.or_else(|| new.clone()),
         };
-        let rank = new?;
-        let text = if self.settings.lookups() {
-            "Automatic ranks can hold back promotions and demotions, because Hybridge doesn't \
-             know the guild's ranks. Open the Automatic ranks page in `/config` to read them."
-                .into()
-        } else {
-            format!(
-                "Automatic ranks hold back a demotion, because nobody holds {rank}, so Hybridge \
-                 can't tell which ranks are below it. Give {rank} to a member, or take it off the ladder."
-            )
-        };
+        new?;
+        let text = "Automatic ranks can hold back promotions and demotions, because Hybridge \
+                    doesn't know the guild's ranks. Open the Automatic ranks page in `/config` to \
+                    read them.";
         Some(Action::alert(
             AlertKind::AutoRankUnknown,
-            alert(text, YELLOW),
+            alert(text.into(), YELLOW),
         ))
     }
 
-    // A rank that the daily run would give if it knew the rank's place. Without a key nothing can
-    // name the ranks, so there it is no problem to report.
+    // A rank that the daily run would give if it knew the rank's place.
     fn never_given(&self, rules: &[RankRule]) -> Option<Rank> {
-        if !self.settings.lookups() {
-            return None;
-        }
         let rule = self.unplaced(rules).find(|rule| {
             has_conditions(rule)
                 && rule.given_daily()
@@ -86,15 +75,11 @@ impl Core {
         {
             return None;
         }
-        let why = if self.settings.lookups() {
-            READ_AGAIN.into()
-        } else {
-            format!(
-                "because nobody holds {rank}, so Hybridge can't tell which ranks are below it. \
-                 Give {rank} to a member, or take it off the ladder."
-            )
-        };
-        Some(notice(&self.mark(Mark::Warning), "A demotion waits", &why))
+        Some(notice(
+            &self.mark(Mark::Warning),
+            "A demotion waits",
+            READ_AGAIN,
+        ))
     }
 
     fn is_unplaced(&self, rules: &[RankRule], rank: &Rank) -> bool {

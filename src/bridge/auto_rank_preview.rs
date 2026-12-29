@@ -29,7 +29,6 @@ pub(super) fn preview_blocks(
     judgement: &Judgement,
     preview: &Preview,
     asked_ranks: Option<String>,
-    no_key: Option<&str>,
 ) -> Vec<Block> {
     let count = judgement.promotions.len();
     let mut lines = vec!["### Preview".to_string()];
@@ -48,9 +47,7 @@ pub(super) fn preview_blocks(
     lines.extend(paging.shown(&rows).iter().cloned());
     lines.extend(paging.line());
     lines.extend(asked_ranks);
-    for missing in no_key.into_iter().chain(judgement.waiting) {
-        lines.push(format!("-# {missing}"));
-    }
+    lines.extend(judgement.waiting.map(|waiting| format!("-# {waiting}")));
     lines.extend(unknown_line(judgement));
     match judgement.no_join_date {
         0 => {}
@@ -65,7 +62,7 @@ pub(super) fn preview_blocks(
     lines.extend(place_lines(judgement));
     let mut blocks = vec![Block::Text(lines.join("\n"))];
     blocks.extend(paging.buttons(panel, Area::AutoRanks));
-    blocks.push(confirm_row(panel, judgement.complete() && no_key.is_none()));
+    blocks.push(confirm_row(panel, judgement.complete()));
     blocks
 }
 

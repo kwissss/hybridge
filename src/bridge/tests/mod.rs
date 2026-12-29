@@ -16,6 +16,7 @@ mod auto_rank_ladders;
 mod auto_rank_previews;
 mod auto_rank_runs;
 mod auto_ranks;
+mod auto_ranks_without_key;
 mod background_reads;
 mod backups;
 mod ban_cards;
