@@ -131,7 +131,8 @@ pub struct Guild {
     pub(in crate::bridge) line: fn(&mut GuildInput) -> Result<GameLine, LineError>,
     // Whether a reply of Hypixel's shows that the command worked.
     pub(in crate::bridge) succeeded: fn(&Reply) -> bool,
-    // Asked before the command runs, from the player and the second argument.
+    // What the officer must confirm before the command runs, from the player and the second
+    // argument.
     pub(in crate::bridge) question: Option<fn(&str, &str) -> String>,
     pub(in crate::bridge) name_check: Option<NameCheck>,
     // Hypixel's reply in Hybridge's own words, where Hypixel's misleads an officer on Discord.
