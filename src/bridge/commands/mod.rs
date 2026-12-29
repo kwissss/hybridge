@@ -84,6 +84,8 @@ pub(super) mod trophy_fish;
 pub(super) mod unban;
 pub(super) mod unlink;
 pub(super) mod unmute;
+mod weather;
+mod weather_islands;
 
 use std::num::NonZeroU64;
 
@@ -128,6 +130,7 @@ const COMMANDS: &[Definition] = &[
     mayor::MAYOR,
     next_mayor::NEXT_MAYOR,
     events::EVENTS,
+    weather::WEATHER,
     boop::BOOP,
     eight_ball::EIGHT_BALL,
     coinflip::COINFLIP,

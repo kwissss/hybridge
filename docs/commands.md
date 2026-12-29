@@ -36,6 +36,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!mayor`                                                                               | shows SkyBlock's mayor and minister with their perks                                                                                    |
 | `!nextmayor`                                                                           | shows who leads the vote for the next mayor, when voting opens or ends, and when Derpy or Jerry runs next                               |
 | `!events`                                                                              | shows which SkyBlock events run now or start in the next 24 hours                                                                       |
+| `!weather [island]`                                                                    | shows when mild and extreme [weather](#weather) comes, or its bonuses on an island                                                      |
 | `boop <player>`                                                                        | boops a player on Hypixel                                                                                                               |
 | `8ball <question>`                                                                     | answers a question like a magic 8ball                                                                                                   |
 | `coinflip`                                                                             | flips a coin                                                                                                                            |
@@ -114,6 +115,14 @@ The names and the tiers come from Hypixel. Hybridge reads them at most once a da
 `in at most` means that the item can be ready sooner. Hybridge knows the perks of the current mayor only, so an item from before their term shows this way. So does an item while Hypixel gives no mayor, while Jerry is the mayor, and on a profile from before the skill tree slots.
 
 The times come from the item list of [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO), as Hybridge's version has them. For an item that is newer, the answer says when it started.
+
+## Weather
+
+Some public islands have weather for 20 minutes of each hour. Every third weather is extreme, with higher bonuses.
+
+`!weather dwarven mines` answers with the weather that runs there now, or else the next extreme one, and its bonuses. A bridge channel shows the mild and the extreme one. The search for the island is the one of [`bz`](#prices), so `!weather dw` works too.
+
+The times and the bonuses come from the [SkyBlock wiki](https://hypixelskyblock.minecraft.wiki/w/Weather), as Hybridge's version has them. Items that make weather stronger don't count.
 
 ## Prices
 
