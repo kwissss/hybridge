@@ -161,7 +161,7 @@ impl Core {
     }
 
     // The rules whose rank can be anywhere on the ladder: the member list does not name it, and the
-    // guild data never named the guild's ranks. Without a Hypixel key it never does.
+    // guild data never named the guild's ranks.
     pub(super) fn unplaced<'a>(&self, rules: &'a [RankRule]) -> impl Iterator<Item = &'a RankRule> {
         let ranks = self.guild_ranks();
         (rules.iter())

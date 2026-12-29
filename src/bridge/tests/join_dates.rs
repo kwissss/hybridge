@@ -113,17 +113,17 @@ fn a_renamed_member_keeps_the_join_date_with_and_without_a_key() {
         let unknown = Fetch::UuidOfName("oldalex".into());
         actions.extend(core.handle(fetched_with_limit(unknown, 404, "", None), refresh));
         assert_eq!(saved_dates(&actions), None, "{lookups}");
+        // Automatic ranks need a key.
+        if !lookups {
+            continue;
+        }
         let due = now + DAY;
         let started = core.handle(Event::Tick, due);
         let mut new_name = both();
         new_name.push(mojang_finds("Alex", ALEX));
         let (later, ran) = read_list(&mut core, started, due, new_name);
         let promoted = Action::SendInGame("g setrank Alex Elite".into());
-        assert_eq!(
-            sends_over_time(&mut core, ran, later),
-            [promoted],
-            "{lookups}"
-        );
+        assert_eq!(sends_over_time(&mut core, ran, later), [promoted]);
     }
 }
 

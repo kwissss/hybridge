@@ -46,12 +46,10 @@ const OUTSIDE_GUILD: &str =
 const RANKS_FAILED: &str = "Hypixel didn't send the guild's ranks. Open the page again.";
 const NO_RANKS: &str =
     "The guild has no ranks to climb yet. Add ranks in the game, then open this page again.";
-// Without a key, only the member list names ranks, and it names only the ranks that members hold.
-const NO_HELD_RANKS: &str = "No member holds a rank to climb yet. Ranks that nobody holds show here with a Hypixel key, or once a member holds one.";
 const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridge account's rank.";
 
 pub(super) const NOT_DONE: &str = "The preview isn't done yet. Confirm once it shows every member.";
-const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel key.";
+pub(super) const NO_KEY: &str = "Automatic ranks need a Hypixel key. Set one on the host.";
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
 const PLACE_OFF: &str = "Write a coleweight place from 1 to 5,000, such as 1000, or off.";
 
@@ -141,11 +139,6 @@ impl Core {
         ))
     }
 
-    // Why nobody can get some ranks of the rules, while no key is set.
-    fn missing_key(&self, rules: &[RankRule]) -> Option<&'static str> {
-        (some_only_asked(rules) && !self.settings.lookups()).then_some(NO_KEY)
-    }
-
     fn draft(&self, panel: NonZeroU64) -> &[RankRule] {
         let view = self.panels.view::<AutoRanksView>(panel);
         view.map_or(&self.auto_ranks.rules, |view| self.view_rules(view))
@@ -206,7 +199,6 @@ impl Core {
                     &self.judge(rules, preview.at),
                     preview,
                     self.asked_ranks_line(rules),
-                    self.missing_key(rules),
                 ));
             }
             None => {
@@ -243,11 +235,14 @@ impl Core {
                 .into_iter()
                 .map(|line| parts.mark_problem_and_quote(&line)),
         );
-        lines.extend(
-            self.held_ranks_line(draft)
-                .map(|line| parts.mark_problem_and_quote(&line)),
-        );
-        lines.extend(self.asked_ranks_line(draft));
+        // Without a key, no read of the guild comes, and !nextrank gives no rank.
+        if self.settings.lookups() {
+            lines.extend(
+                self.held_ranks_line(draft)
+                    .map(|line| parts.mark_problem_and_quote(&line)),
+            );
+            lines.extend(self.asked_ranks_line(draft));
+        }
         if closed.is_some() {
             parts.push(Block::Text(lines.join("\n")));
             return;
@@ -281,6 +276,9 @@ impl Core {
 
     // Why no rank can be added to the ladder now.
     fn ladder_closed(&self) -> Option<String> {
+        if !self.settings.lookups() {
+            return Some(NO_KEY.into());
+        }
         if let Some(why) = self.member_list_missing() {
             return Some(missing_list_line(why));
         }
@@ -301,7 +299,6 @@ impl Core {
             match reach.account() {
                 None => RANK_UNKNOWN,
                 Some(own) if self.guild_ranks().above(own).is_some() => NONE_BELOW,
-                Some(_) if !self.settings.lookups() => NO_HELD_RANKS,
                 Some(_) => NO_RANKS,
             }
         }))
@@ -314,6 +311,9 @@ impl Core {
         press: &Press,
         now: Instant,
     ) -> Answer {
+        if !self.settings.lookups() {
+            return Answer::Refusal(NO_KEY.into());
+        }
         if let Some(answer) = self.demotion_preview_control(panel, action, press, now) {
             return answer;
         }
@@ -418,10 +418,7 @@ impl Core {
                 "The rules changed since you opened this page. Open it again.".into(),
             ),
             "confirm" if let Some(refusal) = self.ladder_refusal(panel) => refusal,
-            "confirm"
-                if self.missing_key(self.draft(panel)).is_some()
-                    || !self.judge(self.draft(panel), now).complete() =>
-            {
+            "confirm" if !self.judge(self.draft(panel), now).complete() => {
                 Answer::Refusal(NOT_DONE.into())
             }
             "confirm" => {
