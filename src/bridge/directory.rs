@@ -12,6 +12,8 @@ use super::{Action, Core, NamedPlayer, Part, PlayerUuid, RowChanges};
 // Mojang lets another player take a changed name only after 37 days, so a stored answer
 // never points at the wrong player.
 const FRESH: Duration = Duration::from_secs(14 * 24 * 3600);
+// The member list, which also asks Mojang about a changed name, is read this often too.
+const NAME_CHECK_PAUSE: Duration = Duration::from_secs(6 * 3600);
 
 // A player's name and UUID as Mojang, or a chat line of the player, last gave them.
 #[derive(Debug, Clone, PartialEq)]
@@ -141,6 +143,8 @@ pub(super) struct Directory {
     names: HashMap<PlayerUuid, PlayerName>,
     // An answer from before this time names the UUID but finds no UUID for the name.
     fresh_since: Option<SystemTime>,
+    // When a chat line with another name than the kept one last asked Mojang for the name.
+    checked_in_chat: HashMap<PlayerUuid, Instant>,
 }
 
 impl Directory {
@@ -151,6 +155,7 @@ impl Directory {
                 .map(|answer| (answer.uuid, answer))
                 .collect(),
             fresh_since: None,
+            checked_in_chat: HashMap::new(),
         }
     }
 
@@ -273,7 +278,8 @@ impl Core {
 
     // Hypixel gave both with a chat line. It shows the name from the player's last login, which can
     // be older than Mojang's answer, so another name than the kept one counts only once Mojang
-    // gives it.
+    // gives it. Until the player logs in again, every line can show the old name, so Mojang gets
+    // one request in each pause, whatever it answers.
     pub(super) fn named_in_chat(
         &mut self,
         uuid: PlayerUuid,
@@ -284,7 +290,12 @@ impl Core {
             return vec![];
         }
         if (self.name_of(uuid)).is_some_and(|kept| !kept.eq_ignore_ascii_case(name)) {
-            self.fetch_in_background(Fetch::NameOfUuid(uuid));
+            let checked = &mut self.directory.checked_in_chat;
+            checked.retain(|_, at| now.duration_since(*at) < NAME_CHECK_PAUSE);
+            if let std::collections::hash_map::Entry::Vacant(e) = checked.entry(uuid) {
+                e.insert(now);
+                self.fetch_in_background(Fetch::NameOfUuid(uuid));
+            }
             return vec![];
         }
         let lookup = Fetch::UuidOfName(name.to_ascii_lowercase());

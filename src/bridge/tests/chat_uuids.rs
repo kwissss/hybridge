@@ -2,6 +2,7 @@
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
 use super::name_changes::{assert_tells_the_guild, new_name_cards, new_name_lines};
 use super::player_links::{MOJANG_STEVE, steve_stored};
+use super::soopy::{asked, soopy_on};
 use super::*;
 
 const LEVEL: &str = "Guild > [VIP] Steve [Member]: !level";
@@ -134,4 +135,47 @@ fn a_new_name_in_a_chat_line_counts_once_mojang_gives_it() {
             assert_eq!(new_name_lines(&mut core, answered, now), []);
         }
     }
+}
+
+// Mojang still gives the kept name, or gives no name.
+#[test]
+fn another_name_in_chat_asks_mojang_once_in_6_hours() {
+    let asks = Fetch::NameOfUuid(STEVE);
+    let old = format!(r#"{{"id":"{STEVE}","name":"OldSteve"}}"#);
+    for (status, body) in [(200, old.as_str()), (500, "")] {
+        let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "OldSteve", 1_690_000_000)]));
+        let at = |seconds| now + Duration::from_secs(seconds);
+        let says_hi = |core: &mut Core, seconds| {
+            let hi = line_from(STEVE, "Guild > [VIP] Steve [Member]: hi");
+            let mut actions = core.handle(hi, at(seconds));
+            actions.extend(core.handle(Event::Tick, at(seconds)));
+            sends_mojang(&actions).contains(&&asks)
+        };
+        assert!(says_hi(&mut core, 0), "{status}");
+        core.handle(fetched_with_limit(asks.clone(), status, body, None), at(1));
+        assert!(!says_hi(&mut core, 2), "{status}");
+        assert!(!says_hi(&mut core, 6 * 3600 - 1), "{status}");
+        assert!(says_hi(&mut core, 6 * 3600), "{status}");
+    }
+}
+
+#[test]
+fn a_command_about_the_new_name_asks_mojang_during_the_pause() {
+    let (mut core, now) = ready_core_with(seen_members(&[(STEVE, "OldSteve", 1_690_000_000)]));
+    core.handle(line_from(STEVE, "Guild > [VIP] Steve [Member]: hi"), now);
+    core.handle(Event::Tick, now);
+    let failed = fetched_with_limit(Fetch::NameOfUuid(STEVE), 500, "", None);
+    core.handle(failed, now);
+    let actions = core.handle(discord("Alice", "!level Steve"), now);
+    assert_eq!(fetches(&actions), [&asks_for_steve()]);
+}
+
+// Hypixel shows the old name until the player logs in again.
+#[test]
+fn soopy_gets_the_kept_name_after_a_rename() {
+    let kept = seen_members(&[(STEVE, "Steve", 1_690_000_000)]);
+    let (mut core, now) = settled_core_with((soopy_on(), kept));
+    let nw = line_from(STEVE, "Guild > [VIP] OldSteve [Member]: -nw");
+    let actions = core.handle(nw, now);
+    assert_eq!(asked(&actions), ["Steve: nw"]);
 }

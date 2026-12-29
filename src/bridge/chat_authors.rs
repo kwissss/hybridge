@@ -4,7 +4,6 @@ use super::commands::link::LINK;
 use super::commands::{Definition, Invocation};
 use super::directory::{Player, Unknown, Waiting};
 use super::held_posts::HeadWait;
-use super::shown_name::ShownName;
 use super::{
     Action, Caller, Card, CardHead, Chat, CommandAnswer, Core, HeadSize, PlayerUuid, Requester,
 };
@@ -86,7 +85,7 @@ impl Core {
         let mut actions = self.named_in_chat(uuid, name, now);
         let author = Player {
             uuid,
-            name: ShownName::new(name),
+            name: self.shown_name(&uuid),
         };
         actions.extend(self.author_found(line, Ok(author), now));
         actions
