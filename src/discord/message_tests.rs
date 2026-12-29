@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::num::NonZeroU64;
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use twilight_cache_inmemory::DefaultInMemoryCache;
@@ -235,4 +236,79 @@ fn a_reply_to_a_post_of_the_bridge_that_is_no_card_holds_no_text_of_it() {
     let received = discord_message(reply, &empty_cache(), Some(Id::new(7)), None);
     let reply_to = received.reply_to.expect("a reply");
     assert_eq!(reply_to.bridge_post.as_deref(), Some(""));
+}
+
+const AUDIO_URL: &str = "https://cdn.discordapp.com/attachments/1/2/voice-message.ogg";
+
+// The fields of a message with one audio file, with `duration_secs` left out when it is null.
+fn audio(flags: u64, duration_secs: Value) -> Value {
+    let mut file = json!({
+        "id": "300",
+        "filename": "voice-message.ogg",
+        "size": 1000,
+        "url": AUDIO_URL,
+        "proxy_url": "https://media.discordapp.net/attachments/1/2/voice-message.ogg",
+        "content_type": "audio/ogg",
+    });
+    if !duration_secs.is_null() {
+        file["duration_secs"] = duration_secs;
+    }
+    json!({ "flags": flags, "attachments": [file] })
+}
+
+fn message_with(fields: &Value) -> Message {
+    let mut value = serde_json::to_value(message("")).expect("a message as JSON");
+    for (field, content) in fields.as_object().expect("the fields of a message") {
+        value[field] = content.clone();
+    }
+    serde_json::from_value(value).expect("a gateway message")
+}
+
+// Discord's flag IS_VOICE_MESSAGE.
+const VOICE: u64 = 8192;
+
+#[test]
+fn a_voice_message_holds_its_length_and_no_attachment() {
+    let length = |millis| Some(Duration::from_millis(millis));
+    let cases = [
+        ("a voice message", json!(11.5), length(11_500)),
+        ("without a length", Value::Null, None),
+        ("with a negative length", json!(-3.0), None),
+        ("with a length past every duration", json!(1e300), None),
+    ];
+    for (name, duration_secs, length) in cases {
+        let fields = audio(VOICE, duration_secs);
+        for (forwarded, message) in [
+            (false, message_with(&fields)),
+            (true, forward(std::slice::from_ref(&fields))),
+        ] {
+            let received = discord_message(message, &empty_cache(), None, None);
+            assert_eq!(received.forwarded, forwarded, "{name}");
+            assert_eq!(
+                received.voice_message,
+                Some(crate::bridge::VoiceMessage { length }),
+                "{name}, forwarded {forwarded}"
+            );
+            assert_eq!(received.attachments, [], "{name}, forwarded {forwarded}");
+        }
+    }
+}
+
+#[test]
+fn an_audio_file_with_a_length_stays_an_attachment() {
+    let fields = audio(0, json!(11.5));
+    for message in [
+        message_with(&fields),
+        forward(std::slice::from_ref(&fields)),
+    ] {
+        let received = discord_message(message, &empty_cache(), None, None);
+        assert_eq!(received.voice_message, None);
+        assert_eq!(
+            received.attachments,
+            [Attachment {
+                url: AUDIO_URL.into(),
+                content_type: Some("audio/ogg".into()),
+            }]
+        );
+    }
 }

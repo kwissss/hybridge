@@ -1,4 +1,5 @@
 use super::bold::without_bold;
+use super::emoji_names::emoji_names;
 use super::{MentionNames, in_game, links};
 
 // What a member typed, as an answer of the bridge repeats it.
@@ -16,7 +17,7 @@ impl RepeatedText {
     pub(super) fn new(text: &str, names: &MentionNames, filtered_words: &[String]) -> Self {
         let named = cleaned(&in_game::replace_tokens(text, names));
         let (shown, _) = in_game::censor(&named, filtered_words);
-        let mut words = in_game::emoji_names(&shown);
+        let mut words = emoji_names(&shown);
         let mut found = Vec::new();
         // The parts around a link or a sign can make a new link once it is gone. The signs go after
         // the links, because an address can hold one. A space takes the place of each, so that the

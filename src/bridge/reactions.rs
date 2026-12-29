@@ -1,7 +1,8 @@
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
-use super::in_game::{GameLine, censor, emoji_names, speaker};
+use super::emoji_names::emoji_names;
+use super::in_game::{GameLine, censor, speaker};
 use super::{Action, Chat, Core, DiscordUser, LostReason};
 
 // The numbers from here to MAX_AGE are first guesses, which the logged timings can correct.

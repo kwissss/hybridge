@@ -316,6 +316,7 @@ impl Core {
                 reply_to: None,
                 sticker_names: Vec::new(),
                 attachments: Vec::new(),
+                voice_message: None,
                 names: MentionNames::default(),
                 server: None,
             };

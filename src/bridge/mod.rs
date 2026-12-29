@@ -50,6 +50,7 @@ mod discord_access;
 mod discord_text;
 mod durations;
 mod editable_post;
+mod emoji_names;
 mod emoji_slots;
 mod event_routes;
 mod event_steps;
@@ -269,7 +270,7 @@ pub use discord_access::{BotAccess, ChannelPermission};
 pub use events::{
     Attachment, Autocomplete, Button, ChatText, DiscordMessage, DiscordUser, Event, Interaction,
     LinkEncoder, MemberSearch, MentionNames, NamedMember, NicknameRead, Press, PressKind, Reply,
-    Side, SlashCommand,
+    Side, SlashCommand, VoiceMessage,
 };
 use fetch_queue::FetchQueue;
 #[cfg(test)]
