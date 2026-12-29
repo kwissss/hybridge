@@ -162,7 +162,7 @@ pub(super) const ROWS: &[Row] = &[
             "Top coleweight (30d), #1 {player} +130,003.25 (29d), #2 {12} +120,003 (29d), #3 {11} +110,002.75 (29d), #4 {10} +100,002.5 (29d), #5 {9} +90,002.25 (29d)",
         ],
     ),
-    // #BUG-2: four more kinds of answer lose their end: before the start, while nobody has signed up
+    // #549: four more kinds of answer lose their end: before the start, while nobody has signed up
     // or gained coleweight, and after a member leaves once the sign-ups are closed. Their rows come
     // with the fix.
     (
