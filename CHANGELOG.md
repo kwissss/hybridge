@@ -1,5 +1,80 @@
 # Changelog
 
+## [0.2.0](https://github.com/kwissss/hybridge/compare/0.1.10...0.2.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ranks:** Automatic ranks need a Hypixel key. Without one, they are off until a Guild key or an application key is set. The rules and the grace periods stay.
+* **links:** link a player only when they join the guild, with Auto-link off by default, and delete the stored refusals
+* **ranks:** promote with !nextrank, and give ranks by level or guild experience only there
+* Auto-link is off after the update, unless HYBRIDGE__DISCORD__AUTO_LINK is true. The variable still works, and it locks the setting in /config. Without the variable, an admin turns Auto-link on on the page Role sync of /config. It needs a Hypixel key, and links a player only when they join the guild after that. Delete old backups and the files hybridge.db.v*.bak, which still hold the deleted guild experience and refused links.
+* **notifications:** Guild notifications can no longer have a channel of their own. Remove HYBRIDGE__GUILD_NOTIFICATIONS__CHANNEL and HYBRIDGE__RELAY__EMBED_HEAD, and their _FILE forms, before the update, because the bridge does not start while one of them is set.
+
+### Features
+
+* **commands:** keep an answer of !seen for 15 minutes, and show its age ([1856ac2](https://github.com/kwissss/hybridge/commit/1856ac26dd7cbb18f0496ec0ac7f1bb3faa49126))
+* **commands:** list only the names of the commands in /help ([#480](https://github.com/kwissss/hybridge/issues/480)) ([d9dd59e](https://github.com/kwissss/hybridge/commit/d9dd59eb3bb6aff92a2b9887703a03120b78f273))
+* **commands:** look up a player's collection with !collection ([dfefb70](https://github.com/kwissss/hybridge/commit/dfefb70711254298779028f53b456653230ab5e6))
+* **commands:** look up kills, deaths, and KDR of a bestiary family or area with !be ([dfefb70](https://github.com/kwissss/hybridge/commit/dfefb70711254298779028f53b456653230ab5e6))
+* **commands:** replace the slash commands for public SkyBlock data with chat commands, such as !level ([a27e4ff](https://github.com/kwissss/hybridge/commit/a27e4ff323f028438817ce33be4e19224df61098))
+* **commands:** say with each dice win how long it took, or that it came back-to-back ([#483](https://github.com/kwissss/hybridge/issues/483)) ([3d6454e](https://github.com/kwissss/hybridge/commit/3d6454eb9f79e446a5ca1ddae676c6ddcf070d9a))
+* **commands:** show if a player is online or when they last were with !seen ([dfefb70](https://github.com/kwissss/hybridge/commit/dfefb70711254298779028f53b456653230ab5e6))
+* **commands:** show live times and line breaks in the answers of the bridge channel ([dfefb70](https://github.com/kwissss/hybridge/commit/dfefb70711254298779028f53b456653230ab5e6))
+* **commands:** show the networth of a player ([26e4967](https://github.com/kwissss/hybridge/commit/26e49674350764b88bb8e6e092ab26cc73ae99d5))
+* **commands:** show the next SkyBlock events with !events ([dfefb70](https://github.com/kwissss/hybridge/commit/dfefb70711254298779028f53b456653230ab5e6))
+* **commands:** show who leads the election and the next special mayor with !nextmayor ([dfefb70](https://github.com/kwissss/hybridge/commit/dfefb70711254298779028f53b456653230ab5e6))
+* **config:** make single Discord users admins with a variable ([#486](https://github.com/kwissss/hybridge/issues/486)) ([1b0da89](https://github.com/kwissss/hybridge/commit/1b0da899ff59ec5e36de8566a3f9425591cf10b3))
+* follow the Hypixel API policy of 2026-12-28 ([2ad3f18](https://github.com/kwissss/hybridge/commit/2ad3f18d1e52bb2701eb6b57b52a26dfdf06bd33))
+* **guild:** tell the guild when a member has a new name ([6b85007](https://github.com/kwissss/hybridge/commit/6b85007a884aa1ff4a6b68bbd0610b780e9363a9))
+* **links:** link a new guild member from their Hypixel profile, with one read at the join and off by default ([1856ac2](https://github.com/kwissss/hybridge/commit/1856ac26dd7cbb18f0496ec0ac7f1bb3faa49126))
+* **links:** link a player only when they join the guild, with Auto-link off by default, and delete the stored refusals ([2ad3f18](https://github.com/kwissss/hybridge/commit/2ad3f18d1e52bb2701eb6b57b52a26dfdf06bd33))
+* **links:** read a profile on Link members only when staff pick the player ([2ad3f18](https://github.com/kwissss/hybridge/commit/2ad3f18d1e52bb2701eb6b57b52a26dfdf06bd33))
+* **lookups:** keep answers about players for 3 hours, and show their age on Discord ([2ad3f18](https://github.com/kwissss/hybridge/commit/2ad3f18d1e52bb2701eb6b57b52a26dfdf06bd33))
+* **lookups:** take a Guild key for the guild and its members, next to the application key ([2ad3f18](https://github.com/kwissss/hybridge/commit/2ad3f18d1e52bb2701eb6b57b52a26dfdf06bd33))
+* **notifications:** always post guild notifications in the guild channel ([6b85007](https://github.com/kwissss/hybridge/commit/6b85007a884aa1ff4a6b68bbd0610b780e9363a9))
+* **ranks:** promote with !nextrank, and give ranks by level or guild experience only there ([2ad3f18](https://github.com/kwissss/hybridge/commit/2ad3f18d1e52bb2701eb6b57b52a26dfdf06bd33))
+* **ranks:** require a Hypixel key for automatic ranks ([1856ac2](https://github.com/kwissss/hybridge/commit/1856ac26dd7cbb18f0496ec0ac7f1bb3faa49126))
+* **relay:** show Discord reactions to players' lines in the game ([#491](https://github.com/kwissss/hybridge/issues/491)) ([48ae2dd](https://github.com/kwissss/hybridge/commit/48ae2ddaa19d4e1b9dc7bbef160f83099d60c1ed))
+* **telemetry:** name the player in traces and in the logs of joins, leaves, links, and new names ([6b85007](https://github.com/kwissss/hybridge/commit/6b85007a884aa1ff4a6b68bbd0610b780e9363a9))
+
+
+### Bug Fixes
+
+* **auto-ranks:** let the daily run wait for a leaderboard round that is about to start ([9a21723](https://github.com/kwissss/hybridge/commit/9a2172371e2e1cd31393943c3ee8fa73bd9ef673))
+* **boop:** say at once that the bridge account is muted ([1856ac2](https://github.com/kwissss/hybridge/commit/1856ac26dd7cbb18f0496ec0ac7f1bb3faa49126))
+* **coleweight:** keep a read that is on its way when ninjune.dev throttles the bridge ([9a21723](https://github.com/kwissss/hybridge/commit/9a2172371e2e1cd31393943c3ee8fa73bd9ef673))
+* **commands:** limit the memory of the profiles that lookups such as !level and !skills keep ([26e4967](https://github.com/kwissss/hybridge/commit/26e49674350764b88bb8e6e092ab26cc73ae99d5))
+* **commands:** shorten the end of a long /nextrank line in a grace period ([f95d2c5](https://github.com/kwissss/hybridge/commit/f95d2c5137925572f1381cd9110d473c6a05b8df))
+* **commands:** write every list as "A, B, and C" ([f95d2c5](https://github.com/kwissss/hybridge/commit/f95d2c5137925572f1381cd9110d473c6a05b8df))
+* **discord:** act on a post without a readable answer as one that is up ([#475](https://github.com/kwissss/hybridge/issues/475)) ([4cb303a](https://github.com/kwissss/hybridge/commit/4cb303a1b92664f98cca0d30e78002c6d2b82d3a))
+* **discord:** keep the notice of a deleted message when the core's queue is full ([#503](https://github.com/kwissss/hybridge/issues/503)) ([91bb6c6](https://github.com/kwissss/hybridge/commit/91bb6c6099a72eafc1ab5f31d7d9cf934a89a13f))
+* **hypixel:** stop the daily read of the guild, and delete the stored guild experience ([2ad3f18](https://github.com/kwissss/hybridge/commit/2ad3f18d1e52bb2701eb6b57b52a26dfdf06bd33))
+* **joining:** check the ban, the switch, and the waitlist again before auto-accept takes a player ([8820f44](https://github.com/kwissss/hybridge/commit/8820f449e2f2ad7545f93937a1944ca82a810348))
+* **joining:** drop a join request whose player a newer member list shows ([ee987c9](https://github.com/kwissss/hybridge/commit/ee987c97f3de12e151079de00d17df2486aa86c7))
+* **joining:** end a join request card that was posted while Mojang was down ([8820f44](https://github.com/kwissss/hybridge/commit/8820f449e2f2ad7545f93937a1944ca82a810348))
+* **joining:** end a join request card when a lookup of the UUID names its player ([ee987c9](https://github.com/kwissss/hybridge/commit/ee987c97f3de12e151079de00d17df2486aa86c7))
+* **joining:** end the offer and the request card of a player who joined while the bridge was away ([8820f44](https://github.com/kwissss/hybridge/commit/8820f449e2f2ad7545f93937a1944ca82a810348))
+* **joining:** keep a join request card open when only an older member list shows its player ([#474](https://github.com/kwissss/hybridge/issues/474)) ([48ce482](https://github.com/kwissss/hybridge/commit/48ce482c3cb008a8d089fb2e11af8df8898dbc8c))
+* **joining:** let auto-accept follow a minimum that is set while it waits ([ee987c9](https://github.com/kwissss/hybridge/commit/ee987c97f3de12e151079de00d17df2486aa86c7))
+* **joining:** let auto-accept follow a removed minimum, and name a player without a SkyBlock profile ([8820f44](https://github.com/kwissss/hybridge/commit/8820f449e2f2ad7545f93937a1944ca82a810348))
+* **joining:** show a ban on a join request card that is on its way or open ([ee987c9](https://github.com/kwissss/hybridge/commit/ee987c97f3de12e151079de00d17df2486aa86c7))
+* **member-list:** keep the roles of a renamed member while the list shows their old name ([#490](https://github.com/kwissss/hybridge/issues/490)) ([32d3ee3](https://github.com/kwissss/hybridge/commit/32d3ee399580bf40caf2823d63ea7e4c11e72a30))
+* **minecraft:** send limbo again after Hypixel moves the bridge account ([3a5ce66](https://github.com/kwissss/hybridge/commit/3a5ce665e94eae9f3de50248ce16cc66650c44e9))
+* **minecraft:** stop the hourly error about chat signing keys on long runs ([3a5ce66](https://github.com/kwissss/hybridge/commit/3a5ce665e94eae9f3de50248ce16cc66650c44e9))
+* **motd:** do not read a line of the MOTD as a join, a leave, or a mute ([6b85007](https://github.com/kwissss/hybridge/commit/6b85007a884aa1ff4a6b68bbd0610b780e9363a9))
+* **ranks:** keep a demotion from skipping a rank that nobody holds ([2ad3f18](https://github.com/kwissss/hybridge/commit/2ad3f18d1e52bb2701eb6b57b52a26dfdf06bd33))
+* **relay:** name the newest emoji in the game ([#492](https://github.com/kwissss/hybridge/issues/492)) ([aa2232a](https://github.com/kwissss/hybridge/commit/aa2232a268a9d1bce96a8064f1807aaf7393f46a))
+* **send-queue:** hold chat for 2 seconds after a login, when Hypixel drops it ([3a5ce66](https://github.com/kwissss/hybridge/commit/3a5ce665e94eae9f3de50248ce16cc66650c44e9))
+* **waitlist:** show the right number on a new sign-up message, and keep only one open ([8820f44](https://github.com/kwissss/hybridge/commit/8820f449e2f2ad7545f93937a1944ca82a810348))
+
+
+### Performance Improvements
+
+* **minecraft:** run azalea's schedules 20 times a second ([3a5ce66](https://github.com/kwissss/hybridge/commit/3a5ce665e94eae9f3de50248ce16cc66650c44e9))
+* **role-sync:** join full syncs that start while one still reads the members ([#482](https://github.com/kwissss/hybridge/issues/482)) ([ab83d1c](https://github.com/kwissss/hybridge/commit/ab83d1c86867d94dd5a9304da62dc68bf743b183))
+* **role-sync:** list the server's members only when that is faster ([#489](https://github.com/kwissss/hybridge/issues/489)) ([f4ecd24](https://github.com/kwissss/hybridge/commit/f4ecd24d8f3c66004fa7006f15a87eace8a66953))
+
 ## [0.1.10](https://github.com/kwissss/hybridge/compare/0.1.9...0.1.10) (2026-12-27)
 
 
