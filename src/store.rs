@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rusqlite::{Connection, Params, ToSql};
 use tracing::warn;
 
-use crate::bridge::{self, Kept, Part, PlayerUuid, RowChanges};
+use crate::bridge::{self, Kept, MessageRef, Part, PlayerUuid, RowChanges};
 use crate::telemetry;
 
 mod announced_version;
@@ -249,6 +249,13 @@ fn sql_id(id: NonZeroU64) -> i64 {
 
 fn discord_id(id: i64) -> Option<NonZeroU64> {
     NonZeroU64::new(u64::try_from(id).ok()?)
+}
+
+fn message(channel: Option<i64>, message: Option<i64>) -> Option<MessageRef> {
+    Some(MessageRef {
+        channel: discord_id(channel?)?,
+        message: discord_id(message?)?,
+    })
 }
 
 // A row whose UUID is not in the form that the store writes is left out.

@@ -1,6 +1,6 @@
 use rusqlite::params;
 
-use super::{ReadError, Store, sql_id, waitlist::message};
+use super::{ReadError, Store, message, sql_id};
 use crate::bridge::MessageRef;
 
 impl Store {
