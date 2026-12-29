@@ -144,7 +144,7 @@ impl Core {
         match competition.stage {
             Stage::Planned => format!("{name} starts on {first}. {wins} {sign_up}"),
             Stage::Running => format!("{name} has started. {wins} {sign_up}"),
-            Stage::Ended => without_bold(&self.result_line(competition)),
+            Stage::Ended => without_bold(&self.result_line(competition).0),
         }
     }
 

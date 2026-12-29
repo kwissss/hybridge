@@ -20,7 +20,7 @@ fn in_game(core: &mut Core, command: &str, now: Instant) -> String {
 }
 
 // Each member has 10,000.25 for each place from the end.
-fn high(times: u32) -> f64 {
+pub(super) fn high(times: u32) -> f64 {
     10_000.25 * f64::from(times)
 }
 
@@ -103,8 +103,55 @@ fn the_result_of_a_competition_names_three_members() {
          #1 WWWWWWWWWWWWW_13 +130,003.25, \
          #2 WWWWWWWWWWWWW_12 +120,003, \
          #3 WWWWWWWWWWWWW_11 +110,002.75. \
-         Hybridge couldn't read 125 members at the end, so their last good reads count."
+         Hybridge couldn't read 125 members at the end."
     );
+}
+
+// A guild with the result of a competition of this name, whose 13 members have these gains.
+pub(super) fn ended(name: &str, gain: impl Fn(u32) -> f64, unread: u32) -> (Core, Instant) {
+    let midnight = wall(0) - SINCE_MIDNIGHT;
+    guild_of_13_named(longest_name, |members, kept| {
+        kept.competitions = vec![Competition {
+            name: name.into(),
+            stage: Stage::Ended,
+            standings: members.iter().copied().zip((1..).map(gain)).collect(),
+            unread,
+            ..competition(members, midnight - DAY * 3, 2)
+        }];
+    })
+}
+
+// The number of dots in the ending of the second try comes from the length of the line.
+fn assert_whole_twice((mut core, now): (Core, Instant), text: &str, dots: usize) {
+    let tries = tries_of(&mut core, line("Guild > WWWWWWWWWWWWW_13: !comp"), now);
+    let again = format!("gc {text} {}", ".".repeat(dots));
+    assert_eq!(tries, [format!("gc {text}"), again]);
+}
+
+#[test]
+fn the_result_of_a_competition_is_whole_with_any_name_also_on_the_second_try() {
+    let three = "#1 WWWWWWWWWWWWW_13 +130,003.25, #2 WWWWWWWWWWWWW_12 +120,003, \
+                 #3 WWWWWWWWWWWWW_11 +110,002.75";
+    let two = "#1 WWWWWWWWWWWWW_13 +130,003.25, #2 WWWWWWWWWWWWW_12 +120,003";
+    let one = "#1 WWWWWWWWWWWWW_13 +130,003.25";
+    let noted = format!("{three}. Hybridge couldn't read 125 members at the end.");
+    for (name, result, dots) in [
+        ("Winter Rush", noted.as_str(), 31),
+        (NAME, noted.as_str(), 36),
+        (&"冬".repeat(40), three, 27),
+        (&"🎄".repeat(35), two, 21),
+        (&"🎄".repeat(40), one, 16),
+    ] {
+        let text = format!("{name} is over, {result}");
+        assert_whole_twice(ended(name, high, 125), &text, dots);
+    }
+}
+
+#[test]
+fn a_result_without_a_gain_is_whole_with_the_longest_name_also_on_the_second_try() {
+    let name = "🎄".repeat(40);
+    let text = format!("{name} is over. Nobody who signed up gained coleweight.");
+    assert_whole_twice(ended(&name, |_| 0.0, 125), &text, 18);
 }
 
 #[test]
