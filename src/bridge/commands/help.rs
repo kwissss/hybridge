@@ -13,7 +13,6 @@ use super::{
 use crate::bridge::answer_pages::page_number;
 use crate::bridge::answer_style::{and_list, or_list};
 use crate::bridge::cards::GREEN;
-use crate::bridge::chat_line::Chat;
 use crate::bridge::commands::run::without_signs;
 use crate::bridge::in_game::GameLine;
 use crate::bridge::{
@@ -166,9 +165,7 @@ impl Core {
             } else {
                 String::new()
             };
-            let line = list(shown) + &rest;
-            GameLine::chat_text_length(&line, self.settings.filtered_words())
-                <= GameLine::room(Chat::Guild.chat_prefix())
+            GameLine::fits_twice(&(list(shown) + &rest), self.settings.filtered_words())
         });
         let page = page.min(pages.len());
         let line = list(pages[page - 1].clone());

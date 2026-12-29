@@ -2,6 +2,7 @@
 use super::help::IN_THE_GAME;
 use super::help_cards::card_for;
 use super::help_words::answer_in_game;
+use super::repeat_endings::tries_of;
 use super::*;
 
 fn all_on() -> Settings {
@@ -17,9 +18,9 @@ fn long_lists() -> Settings {
     all_on().with_filtered_words(words)
 }
 
-// The first page has 250 of the 252 characters that fit after "gc ", and another name makes 260.
-const FIRST: &str = "SkyBlock commands [censored] !level, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !trophyfish, !essence, !purse, !networth, !collection, !powder, !hotm, [censored] !nucleus. For more, use !help skyblock 2.";
-const LAST: &str = "SkyBlock commands [censored] !corpses, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bz, [censored] !ah.";
+// The first page and its ending against a repeat fit after "gc ", and another name makes both too long.
+const FIRST: &str = "SkyBlock commands [censored] !level, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !trophyfish, !essence, !purse, [censored] !networth. For more, use !help skyblock 2.";
+const LAST: &str = "SkyBlock commands [censored] !collection, !powder, !hotm, !nucleus, !corpses, !forge, !fetchur, !coleweight, !coleweighttop, !mayor, !nextmayor, !events, !bz, [censored] !ah.";
 
 #[test]
 fn a_long_list_of_help_goes_on_at_the_next_page() {
@@ -88,4 +89,22 @@ fn the_card_of_help_shows_the_whole_category_also_for_a_page() {
     let whole = card_for(long_lists(), "skyblock");
     assert!(card_text(&whole).contains("`!ah <item>`"), "{whole:?}");
     assert_eq!(card_for(long_lists(), "skyblock 2"), whole);
+}
+
+// Hypixel refuses the first try as a repeat, and the second one has an ending.
+#[test]
+fn a_repeated_page_of_help_keeps_its_end() {
+    for settings in [settings(), all_on(), long_lists()] {
+        for typed in ["skyblock", "skyblock 2", "guild", "guild 2", "fun"] {
+            let command = line(&format!("Guild > [VIP] Steve [Member]: !help {typed}"));
+            let (mut core, now) = settled_core_with((settings.clone(), knows_steve()));
+            let tries = tries_of(&mut core, command, now);
+            let [first, second] = tries.as_slice() else {
+                panic!("{typed}: {tries:?}");
+            };
+            let ending = second.strip_prefix(first.as_str());
+            let whole = ending.is_some_and(|ending| ending.starts_with(" ."));
+            assert!(whole, "{typed}: {tries:?}");
+        }
+    }
 }
