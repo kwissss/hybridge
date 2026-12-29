@@ -31,7 +31,7 @@ pub(super) const GUILD_TTL: Duration = Duration::from_secs(3600);
 
 // The causes that Hypixel gives with a 403.
 const INVALID_KEY: &str = "Invalid API key";
-const OUTSIDE_GUILD: &str = "Target is outside this key's guild";
+pub(super) const OUTSIDE_GUILD: &str = "Target is outside this key's guild";
 
 pub(super) const ONLY_MEMBERS: &str =
     "The bridge's Guild key reads only guild members. Ask an admin to set an API key too.";
@@ -228,6 +228,9 @@ impl<T> Asking<T> {
 #[derive(Default)]
 pub struct Lookups {
     pub keys: ByKey<KeyState>,
+    // The Guild key does not read the guild of the bridge account. Not a KeyState, because a good
+    // answer about a player sets that to Working.
+    pub guild_key_elsewhere: bool,
     cache: HashMap<Fetch, Cached>,
     // The fetches that wait for their answer.
     waiting: HashMap<Fetch, OpenFetch>,
@@ -357,6 +360,13 @@ impl Lookups {
         match response.status {
             200 => {
                 *self.keys.of_mut(key) = KeyState::Working;
+                if self.guild_key_elsewhere
+                    && key == HypixelKey::Guild
+                    && matches!(fetch, Fetch::Guild(_))
+                    && matches!(guild_of(&response.body), Ok(Some(_)))
+                {
+                    self.guild_key_elsewhere = false;
+                }
                 self.cache.retain(|_, cached| now < cached.expires);
                 // Two members of a co-op can ask for the same museum, which is kept once.
                 let ttl = (questions.iter()).find_map(|asked| asked.counts_for(&response.body));

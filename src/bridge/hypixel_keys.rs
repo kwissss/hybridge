@@ -2,9 +2,10 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::cards::{RED, alert};
 use super::fetches::Fetch;
 use super::lookups::Question;
-use super::{Action, Block, Cause, Core, Mark, Settings};
+use super::{Action, AlertKind, Block, Cause, Core, Mark, Settings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HypixelKey {
@@ -136,6 +137,21 @@ impl Core {
         self.hypixel_outcomes(outcomes, now)
     }
 
+    // Outside a guild, no key reads the guild of the bridge account, so the refusal says nothing
+    // about the key.
+    pub(super) fn guild_key_refused_guild(&mut self) -> Option<Action> {
+        if self.bridge_account.outside_guild()
+            || std::mem::replace(&mut self.lookups.guild_key_elsewhere, true)
+        {
+            return None;
+        }
+        let text = "The Guild key is for another guild than the bridge account's, so the guild data is missing. Ask the guild owner for a Guild key of this guild.";
+        Some(Action::alert(
+            AlertKind::ApiKeyRefused,
+            alert(text.into(), RED),
+        ))
+    }
+
     // The state of each key that is set, for the overview.
     pub(super) fn key_states(&self) -> String {
         let states: Vec<String> = (HypixelKey::ALL.into_iter())
@@ -170,9 +186,12 @@ impl Core {
             return "not set";
         }
         match self.lookups.keys.of(key) {
+            KeyState::Rejected => "rejected by Hypixel",
+            _ if key == HypixelKey::Guild && self.lookups.guild_key_elsewhere => {
+                "for another guild than the bridge account's"
+            }
             KeyState::Unknown => "set, checking it with Hypixel",
             KeyState::Working => "working",
-            KeyState::Rejected => "rejected by Hypixel",
         }
     }
 

@@ -1,7 +1,8 @@
 use std::time::Instant;
 
 use super::cards::{RED, alert};
-use super::lookups::{Answer, Outcome, Question};
+use super::fetches::Fetch;
+use super::lookups::{Answer, OUTSIDE_GUILD, Outcome, Question};
 use super::{Action, AlertKind, Cause, Core};
 
 // Nobody waits for an answer asked in the background, so its fetch goes again after a short
@@ -69,6 +70,9 @@ impl Core {
                     actions.push(Action::alert(AlertKind::ApiKeyRefused, alert(text, RED)));
                 }
                 Outcome::Refused(fetch, cause) => {
+                    if matches!(fetch, Fetch::Guild(_)) && cause == OUTSIDE_GUILD {
+                        actions.extend(self.guild_key_refused_guild());
+                    }
                     actions.push(Action::LogRefusedFetch { fetch, cause });
                 }
                 Outcome::Outside(question, cause) => {

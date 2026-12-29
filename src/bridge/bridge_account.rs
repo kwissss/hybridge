@@ -343,6 +343,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if !in_guild {
+            self.lookups.guild_key_elsewhere = false;
             self.join_links.wait_for_list();
         }
         let guild = self.shown_guild.name();
@@ -369,6 +370,7 @@ impl Core {
     // roles from every member.
     pub(super) fn account_left(&mut self, reply: OutsideText, now: Instant) -> Vec<Action> {
         self.bridge_account.leaves += 1;
+        self.lookups.guild_key_elsewhere = false;
         self.join_links.wait_for_list();
         let guild = self.shown_guild.name();
         self.bridge_account.listed(false, &reply, guild, now)
