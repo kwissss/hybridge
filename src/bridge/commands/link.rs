@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{Category, Definition, GameHelp, Invocation, Level, OPTIONAL_PLAYER, Run};
+use crate::bridge::profile_links::Fallback;
 use crate::bridge::{Action, Caller, Core};
 
 pub const LINK: Definition = Definition {
@@ -40,7 +41,7 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
                 &invocation.username,
                 player,
                 invocation.requester,
-                false,
+                Fallback::Reason,
                 now,
             ),
             None => core.start_link(member, invocation.requester, now),

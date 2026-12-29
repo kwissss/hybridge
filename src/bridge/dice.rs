@@ -78,7 +78,8 @@ pub struct DiceCount {
     // The dry streak that runs now, and the longest one, which can be the same.
     pub dry: u32,
     pub longest_dry: u32,
-    // The win streak that runs now, and the longest one, which can be the same.
+    // The win streak that runs now, and the longest one, which can be the same. A roll of 1 to 5
+    // ends it, and a roll on the other dice does not.
     pub win_streak: u32,
     pub longest_win_streak: u32,
 }
