@@ -24,6 +24,7 @@ mod departures;
 mod dice_stats;
 mod downtimes;
 mod emoji_art;
+mod guild_ranks;
 mod inactivity;
 mod join_dates;
 mod last_seen;
@@ -290,6 +291,8 @@ const MIGRATIONS: &[&str] = &["
     PRAGMA secure_delete = ON;
     DELETE FROM settings WHERE key = 'discord.auto_link';
     DROP TABLE link_refusals;
+", "
+    CREATE TABLE guild_ranks (place INTEGER PRIMARY KEY, guild TEXT NOT NULL, rank TEXT NOT NULL) STRICT;
 "];
 
 #[derive(Clone)]
@@ -362,6 +365,7 @@ impl Store {
             given_join_roles: self.given_join_roles()?,
             waiting_role_removals: self.waiting_role_removals()?,
             rank_rules: self.rank_rules()?,
+            guild_ranks: self.guild_ranks()?,
             last_rank_run: self.last_rank_run()?,
             rank_holds: self.rank_holds()?,
             ranks_adopted: self.ranks_adopted()?,
@@ -406,6 +410,7 @@ impl Store {
             Part::GivenJoinRoles(given) => self.save_given_join_roles(given),
             Part::WaitingRoleRemovals(waiting) => self.save_waiting_role_removals(waiting),
             Part::RankRules(rules) => self.save_rank_rules(rules),
+            Part::GuildRanks(named) => self.save_guild_ranks(named),
             Part::LastRankRun(at) => self.save_last_rank_run(*at),
             Part::RankHolds(changes) => self.save_rank_holds(changes),
             Part::RanksAdopted(adopted) => self.save_ranks_adopted(*adopted),
@@ -510,6 +515,8 @@ mod database_tests;
 mod deleting_migration_tests;
 #[cfg(test)]
 mod dice_stats_tests;
+#[cfg(test)]
+mod guild_rank_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]

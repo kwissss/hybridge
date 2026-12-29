@@ -25,7 +25,7 @@ fn ready(start: (Settings, Kept)) -> (Core, Instant) {
 }
 
 // Everything that a question causes once each of its reads got its answer.
-fn check(
+pub(super) fn check(
     core: &mut Core,
     question: Event,
     answers: &impl Fn(&Fetch) -> Event,
@@ -43,12 +43,12 @@ fn check(
     all
 }
 
-fn failed(fetch: &Fetch) -> Event {
+pub(super) fn failed(fetch: &Fetch) -> Event {
     fetched_with_limit(fetch.clone(), 500, "", None)
 }
 
 // The text of the last answer card.
-fn answered(actions: &[Action]) -> String {
+pub(super) fn answered(actions: &[Action]) -> String {
     let mut cards = actions.iter().filter_map(|action| match action {
         Action::EditResponse { card, .. } => Some(card_text(card)),
         _ => None,
@@ -57,7 +57,11 @@ fn answered(actions: &[Action]) -> String {
 }
 
 // The sentence about a rank on the card, and the ranks that the game lines give.
-fn outcome(core: &mut Core, checked: Vec<Action>, now: Instant) -> (Option<String>, Vec<String>) {
+pub(super) fn outcome(
+    core: &mut Core,
+    checked: Vec<Action>,
+    now: Instant,
+) -> (Option<String>, Vec<String>) {
     let card = answered(&checked);
     let said = (card.lines())
         .find(|line| line.starts_with("They get "))

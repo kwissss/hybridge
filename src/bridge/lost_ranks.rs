@@ -50,20 +50,21 @@ impl Core {
         can_demote.then_some(PlaceCheck::Lost { needed, place })
     }
 
-    // The rank below that the member keeps. Everybody meets the start.
+    // The rank below that the member keeps. Everybody meets the start. None while it can be a rank
+    // whose place on the ladder is not known, because the demotion would skip that rank.
     fn rank_below(&self, rules: &[RankRule], from: &Rank, place: Option<u32>) -> Option<Rank> {
+        let keeps = |rule: &RankRule| {
+            place.is_none() || (rule.global_place).is_none_or(|lowest| meets_place(place, lowest))
+        };
+        if self.unplaced(rules).any(keeps) {
+            return None;
+        }
         let mut below: Vec<&RankRule> = (self.ladder(rules).into_iter())
             .take_while(|rule| rule.rank != *from)
             .collect();
         let start = below.first()?.rank.clone();
         below.reverse();
-        let next = match place {
-            None => below.first(),
-            Some(_) => (below.iter()).find(|rule| {
-                rule.global_place
-                    .is_none_or(|lowest| meets_place(place, lowest))
-            }),
-        };
+        let next = below.iter().find(|rule| keeps(rule));
         Some(next.map_or(start, |rule| rule.rank.clone()))
     }
 

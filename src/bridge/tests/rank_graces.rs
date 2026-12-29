@@ -3,6 +3,7 @@ use super::auto_ranks::{joined_days_ago, rule};
 use super::coleweight::{GOOD, at_place, coleweight, hidden};
 use super::coleweight_ranks::{answer_reads, member_elite_officer, placed, promotions};
 use super::game_lines::GUILD_MASTER;
+use super::kept_guild_ranks::{all_three, with_ranks};
 use super::lookups::answered;
 use super::members_page::{list_of, listed};
 use super::rank_demotions::given;
@@ -322,7 +323,9 @@ fn a_failed_read_after_seven_days_makes_the_demotion_wait() {
 
 #[test]
 fn a_hidden_api_moves_a_member_down_one_rank_a_week() {
-    let mut guild = Guild::new(member_elite_officer());
+    // Nobody is an officer after the first demotion.
+    let start = with_ranks(demoting(member_elite_officer()), all_three());
+    let mut guild = Guild::with(start, "Officer", "Elite");
     let reads = [(STEVE, Hidden)];
     guild.run(0, &reads);
     assert_eq!(promotions(&guild.run(7, &reads)), ["Steve Elite"]);

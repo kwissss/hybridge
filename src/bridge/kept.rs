@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 use super::{
     Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Competition,
     CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
-    InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
+    InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule, NamedRanks,
     PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended,
     RolePermissions, Seen, WaitingRemovals, WaitlistState,
 };
@@ -101,6 +101,7 @@ kept_state! {
     WaitingRoleRemovals waiting_role_removals: WaitingRemovals,
     // The confirmed rules of automatic ranks.
     RankRules rank_rules: Vec<RankRule>,
+    GuildRanks guild_ranks: NamedRanks,
     // The start of the last daily run of automatic ranks.
     LastRankRun last_rank_run: Option<SystemTime>,
     // The members with a rank hold.

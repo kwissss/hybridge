@@ -157,6 +157,14 @@ impl Core {
         ladder.into_iter().map(|(_, rule)| rule).collect()
     }
 
+    // The rules whose rank can be anywhere on the ladder: the member list does not name it, and the
+    // guild data never named the guild's ranks. Without a Hypixel key it never does.
+    pub(super) fn unplaced<'a>(&self, rules: &'a [RankRule]) -> impl Iterator<Item = &'a RankRule> {
+        let ranks = self.guild_ranks();
+        (rules.iter())
+            .filter(|rule| ranks.named().ranks.is_empty() && ranks.place(&rule.rank).is_none())
+    }
+
     // The lowest rank above the start without a condition, which keeps the rules from use.
     pub(super) fn needs_condition(&self, rules: &[RankRule]) -> Option<Rank> {
         let ladder = self.ladder(rules);
