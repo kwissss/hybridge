@@ -1,6 +1,5 @@
 // Discord took the post, but its answer cannot be read, so the bridge does not know the message.
 use super::approvals::{SECOND_OFFICER, press_by, with_approval};
-use super::auto_links::{id, link, press};
 use super::ban_cards::steve_banned;
 use super::blank_marks::{blank_core, says};
 use super::competition_world::{World, november};
@@ -10,6 +9,7 @@ use super::join_requests::{JOINED, REQUEST, without_key};
 use super::link_notices::{core_with_link_notice, notice_dm_and_message};
 use super::moderation::officer_slash;
 use super::offers::{audit, core_with_offer_dm};
+use super::player_links::{id, link, press};
 use super::rank_grace_notices::{BOTH, CARLS, STEVES, dms, linked, notices};
 use super::waitlist::{
     EMPTY, SIGN_UP_CHANNEL, SIGN_UP_MESSAGE, open_waitlist, sign_up, sign_up_access,

@@ -1,4 +1,3 @@
-use super::auto_links::{MOJANG_STEVE, directory_knows};
 use super::hypixel_profile_links::{PLAYER, link_asks};
 use super::lookups::{
     HYPIXEL_NO_PROFILES, HYPIXEL_POLARBLUNK, MOJANG_POLARBLUNK, POLARBLUNK_LEVEL, answered,
@@ -6,6 +5,7 @@ use super::lookups::{
 };
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
 use super::player_directory::guild_with;
+use super::player_links::{MOJANG_STEVE, directory_knows};
 use super::*;
 
 #[test]

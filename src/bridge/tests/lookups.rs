@@ -321,8 +321,8 @@ fn lookup_replies_censor_filtered_words() {
 // Links member 7 to PolarBlunk.
 fn linked_to_polarblunk() -> Kept {
     Kept {
-        links: vec![auto_links::link(7, "PolarBlunk")],
-        player_names: auto_links::directory_knows(&["PolarBlunk", "Steve"]),
+        links: vec![player_links::link(7, "PolarBlunk")],
+        player_names: player_links::directory_knows(&["PolarBlunk", "Steve"]),
         ..Kept::default()
     }
 }

@@ -1,10 +1,10 @@
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
-use super::auto_links::{link, uuid_for};
 use super::dice_rolls::side;
 use super::fun::{numbers, steve_types};
 use super::fun_text::assert_safe;
+use super::player_links::{link, uuid_for};
 use super::*;
 
 const MEMBERS: [&str; 4] = ["Steve", "Alex", "Bob", "Carl"];

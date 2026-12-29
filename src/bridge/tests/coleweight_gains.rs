@@ -1,6 +1,5 @@
 use std::sync::LazyLock;
 
-use super::auto_links::mojang;
 use super::auto_rank_runs::logged_in;
 use super::auto_ranks::members;
 use super::coleweight::{GOOD, asked, coleweight, hidden};
@@ -8,6 +7,7 @@ use super::coleweight_rounds::{
     COSTS, RoundEnd, costs, leaderboards_on, round_with, weighs, weights,
 };
 use super::coleweight_top::{in_game, on_discord};
+use super::player_links::mojang;
 use super::restarts::Folder;
 use super::soopy::steve_types;
 use super::*;

@@ -1,6 +1,6 @@
-use super::auto_links::MOJANG_STEVE;
 use super::joining_page::private_text;
 use super::panel::{PANEL, member_press, panel_of, panel_press, text};
+use super::player_links::MOJANG_STEVE;
 use super::setting_entries::audits;
 use super::*;
 

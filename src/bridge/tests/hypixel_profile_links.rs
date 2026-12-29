@@ -1,7 +1,7 @@
 use super::accounts::link_slash;
-use super::auto_links::{directory_knows, link};
 use super::link_members::{Guild, admin_opens, guild_core, press};
 use super::members_page::fetches;
+use super::player_links::{directory_knows, link};
 use super::*;
 
 // Recorded from Hypixel's player endpoint on 2026-11-29, trimmed to the social media links.

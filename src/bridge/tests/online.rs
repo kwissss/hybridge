@@ -119,8 +119,8 @@ fn a_long_online_list_ends_with_the_number_left_out() {
 #[test]
 fn linked_members_show_their_discord_name() {
     let (mut core, now) = settled_core_with(Kept {
-        links: vec![super::auto_links::link(77, "steve")],
-        player_names: super::auto_links::directory_knows(&["steve"]),
+        links: vec![super::player_links::link(77, "steve")],
+        player_names: super::player_links::directory_knows(&["steve"]),
         ..Kept::default()
     });
     core.handle(online_slash("officer", ""), now);
@@ -187,13 +187,13 @@ fn one_rank_too_long_for_a_card_ends_with_the_number_left_out() {
         .enumerate()
         .map(|(n, name)| Link {
             discord: NonZeroU64::new(100_000_000_000_000_000 + n as u64).unwrap(),
-            uuid: super::auto_links::uuid_for(name),
+            uuid: super::player_links::uuid_for(name),
         })
         .collect();
     let known: Vec<&str> = names.iter().map(String::as_str).collect();
     let (mut core, now) = settled_core_with(Kept {
         links,
-        player_names: super::auto_links::directory_knows(&known),
+        player_names: super::player_links::directory_knows(&known),
         ..Kept::default()
     });
     core.handle(online_slash("", ""), now);

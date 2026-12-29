@@ -332,7 +332,7 @@ fn a_linked_member_whose_name_waits_for_mojang_keeps_their_roles() {
     assert!(!saved_join_roles(&actions), "{actions:?}");
     let mojang = fetched(
         Fetch::UuidOfName("steve".into()),
-        super::auto_links::MOJANG_STEVE,
+        super::player_links::MOJANG_STEVE,
     );
     let actions = core.handle(mojang, now);
     assert!(

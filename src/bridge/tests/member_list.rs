@@ -1,8 +1,8 @@
-use super::auto_links::directory_knows;
 use super::guild_notifications::{LEVEL_UP, guild_news};
 use super::marks::list_long_marks;
 use super::members_page::{feed, four_members, list_of, listed};
 use super::own_permissions::read_sent;
+use super::player_links::directory_knows;
 use super::*;
 
 fn steve_known() -> (Core, Instant) {
@@ -241,7 +241,7 @@ fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_na
             .with_guild_member_roles(vec![member])
             .with_rank_roles(vec![("Officer".into(), officer)]),
         Kept {
-            links: vec![super::auto_links::link(8, "Alex")],
+            links: vec![super::player_links::link(8, "Alex")],
             ..Kept::default()
         },
     ));
@@ -258,11 +258,11 @@ fn a_linked_member_whom_the_directory_did_not_know_gets_the_roles_once_mojang_na
         listed.contains(&Action::Fetch(Fetch::UuidOfName("alex".into()))),
         "{listed:?}"
     );
-    let actions = core.handle(super::auto_links::mojang("Alex"), now);
+    let actions = core.handle(super::player_links::mojang("Alex"), now);
     assert!(
         actions.contains(&Action::SyncRoles(MemberSync {
             server: None,
-            member: super::auto_links::id(8),
+            member: super::player_links::id(8),
             add: vec![member, officer],
             remove: vec![],
             nickname: None,

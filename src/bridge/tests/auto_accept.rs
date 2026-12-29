@@ -1,4 +1,3 @@
-use super::auto_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, link};
 use super::invite_ranks::ranked_guild;
 use super::join_requests::{
     HYPIXEL_POLARBLUNK, JOINED, NO_STATS, NOT_BANNED, NOT_LINKED, READ, REQUEST,
@@ -8,6 +7,7 @@ use super::lookups::POLARBLUNK_LEVEL;
 use super::members_page::fetches;
 use super::members_page::{feed, list_of, listed};
 use super::moderation::OFFICER;
+use super::player_links::{MOJANG_POLARBLUNK, MOJANG_STEVE, link};
 use super::*;
 
 pub(super) fn auto_accept(min_level: u16) -> (Settings, Kept) {
@@ -184,7 +184,7 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
 #[test]
 fn with_only_a_guild_key_the_officers_read_why_the_level_is_missing() {
     let (settings, mut kept) = auto_accept(100);
-    kept.player_names = auto_links::directory_knows(&["Steve"]);
+    kept.player_names = player_links::directory_knows(&["Steve"]);
     let settings = settings.with_lookups(false).with_guild_key(true);
     let (mut core, now) = settled_core_with((settings, kept));
     assert_eq!(
@@ -470,7 +470,7 @@ fn auto_accept_tries_again_when_a_member_list_read_shows_a_new_rank() {
 fn a_lookup_and_auto_accept_of_one_player_share_one_fetch() {
     let (settings, kept) = auto_accept(500);
     let kept = Kept {
-        player_names: auto_links::directory_knows(&["Steve"]),
+        player_names: player_links::directory_knows(&["Steve"]),
         ..kept
     };
     let (mut core, now) = connected_core_with((settings, kept));

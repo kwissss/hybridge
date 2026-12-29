@@ -1,4 +1,4 @@
-use super::auto_links::{link, named};
+use super::player_links::{link, named};
 use super::role_queue::{core_with_many_links, released, role_jobs, waiting_removals};
 use super::roles::{read_members, role, synced_settings};
 use super::*;

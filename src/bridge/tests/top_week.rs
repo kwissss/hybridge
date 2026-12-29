@@ -7,7 +7,7 @@ const MINUTE: Duration = Duration::from_secs(60);
 // The player directory knows the members, and the core has no guild data.
 fn week_core() -> (Core, Instant) {
     settled_core_with(Kept {
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex", "Bob"]),
+        player_names: super::player_links::directory_knows(&["Steve", "Alex", "Bob"]),
         ..Kept::default()
     })
 }

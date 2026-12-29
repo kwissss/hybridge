@@ -1,6 +1,6 @@
-use super::auto_links::link;
 use super::coleweight_ranks::member_elite_officer;
 use super::offers::dm_ref;
+use super::player_links::link;
 use super::rank_graces::Read::*;
 use super::rank_graces::{Guild, Read, carl_at, demoting};
 use super::*;

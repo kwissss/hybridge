@@ -1,5 +1,5 @@
-use super::auto_links::id;
 use super::panel::{member_press, panel_of, panel_press, text};
+use super::player_links::id;
 use super::waitlist::{EMPTY, SIGN_UP_CHANNEL, sign_up};
 use super::*;
 

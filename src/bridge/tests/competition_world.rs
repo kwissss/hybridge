@@ -2,12 +2,12 @@
 // request of the bridge gets its answer, and each save goes into a database.
 use std::collections::{HashMap, VecDeque};
 
-use super::auto_links::{id, link, uuid_for};
 use super::coleweight::{coleweight, hidden};
 use super::coleweight_rounds::{COSTS, costs, leaderboards_on, weighs};
 use super::interaction_answers::slash_with;
 use super::members_page::{list_of, listed};
 use super::panel::{member_press, panel_press};
+use super::player_links::{id, link, uuid_for};
 use super::restarts::Folder;
 use super::*;
 use crate::store::Store;
@@ -207,7 +207,7 @@ impl World {
             Action::Fetch(Fetch::UuidOfName(name)) if self.mojang_works => {
                 let known = ["Steve", "Alex", "Bob", "Carl", "Dave", "TIDEWATERRRRRRRR"];
                 let name = known.into_iter().find(|n| n.eq_ignore_ascii_case(&name));
-                events.push_back(super::auto_links::mojang(name.unwrap()));
+                events.push_back(super::player_links::mojang(name.unwrap()));
             }
             Action::Fetch(Fetch::UuidsOfNames(names)) if self.mojang_works => {
                 let players: Vec<String> = (names.iter())
@@ -284,7 +284,7 @@ impl World {
 
     // The member's press on a card, and the text of the private answer.
     pub fn presses(&mut self, button: &str, member: u64) -> String {
-        let actions = self.handle(super::auto_links::press(button, member));
+        let actions = self.handle(super::player_links::press(button, member));
         answered(&actions)
     }
 

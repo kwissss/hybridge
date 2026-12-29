@@ -1,7 +1,7 @@
 use super::auto_accept::auto_accept;
-use super::auto_links::MOJANG_POLARBLUNK;
 use super::join_requests::{NO_STATS, NOT_BANNED, READ, polarblunk_request, request_post};
 use super::lookups::{answers, prefix_from};
+use super::player_links::MOJANG_POLARBLUNK;
 use super::*;
 
 // Written by hand in the shape of Hypixel's profiles endpoint: the player last played a new

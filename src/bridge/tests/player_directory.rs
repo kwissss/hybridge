@@ -1,6 +1,6 @@
-use super::auto_links::MOJANG_STEVE;
 use super::members_page::{BRIDGE_ACCOUNT, edited, fetches, opened_with_key};
 use super::moderation::officer_slash;
+use super::player_links::MOJANG_STEVE;
 use super::rank_limits::slash_as;
 use super::*;
 
@@ -69,7 +69,7 @@ fn mojangs_answer_is_stored_and_a_restart_asks_mojang_no_more() {
 #[test]
 fn one_mojang_answer_saves_one_row() {
     let (mut core, now) = ready_core_with(Kept {
-        player_names: super::auto_links::directory_knows(&["Alex", "Bob"]),
+        player_names: super::player_links::directory_knows(&["Alex", "Bob"]),
         ..Kept::default()
     });
     ban_steve(&mut core, now);
@@ -317,7 +317,7 @@ fn a_card_carries_the_uuid_that_the_bridge_knows() {
 #[test]
 fn two_features_waiting_on_one_name_cause_one_mojang_request() {
     let (mut core, now) = ready_core_with(Kept {
-        player_names: super::auto_links::directory_knows(&["Alex"]),
+        player_names: super::player_links::directory_knows(&["Alex"]),
         ..Kept::default()
     });
     let steve = Fetch::UuidOfName("steve".into());

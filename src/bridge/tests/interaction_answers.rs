@@ -105,8 +105,8 @@ fn without_code(mut action: Action) -> Action {
 #[test]
 fn a_command_on_discord_only_answers_whoever_asked() {
     let kept = || Kept {
-        links: vec![super::auto_links::link(7, "Steve")],
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
+        links: vec![super::player_links::link(7, "Steve")],
+        player_names: super::player_links::directory_knows(&["Steve", "Alex"]),
         ..Kept::default()
     };
     let deferred = |token: &str, ephemeral| Action::Respond {
@@ -155,7 +155,7 @@ fn a_command_on_discord_only_answers_whoever_asked() {
         ),
         (
             "the link code button",
-            vec![super::auto_links::press("link-code", 7)],
+            vec![super::player_links::press("link-code", 7)],
             vec![],
             vec![private("b1", answer("Link", code_text, YELLOW))],
         ),
@@ -185,7 +185,7 @@ fn a_command_on_discord_only_answers_whoever_asked() {
         ),
         (
             "the unlink button",
-            vec![super::auto_links::press("unlink", 7)],
+            vec![super::player_links::press("unlink", 7)],
             vec![],
             vec![private("b1", removed())],
         ),

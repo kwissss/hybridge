@@ -1,5 +1,4 @@
 use super::auto_accept::accept_audit;
-use super::auto_links::{MOJANG_STEVE, directory_knows, link};
 use super::auto_ranks::profile;
 use super::coleweight::{GOOD, asked, at_place, coleweight, coleweight_on, hidden, throttled};
 use super::join_requests::{
@@ -7,6 +6,7 @@ use super::join_requests::{
 };
 use super::lookups::{answered, profiles};
 use super::panel::{member_press, panel_press};
+use super::player_links::{MOJANG_STEVE, directory_knows, link};
 use super::*;
 
 const LINKED: &str = "🔗 Linked to <@8>.";

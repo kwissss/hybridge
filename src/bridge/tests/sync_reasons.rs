@@ -62,8 +62,8 @@ fn a_role_that_role_sync_no_longer_manages_leaves_with_its_own_reason() {
     let (mut core, now) = core_with_bot_access((
         settings().with_verified_role(Some(role(VERIFIED))),
         Kept {
-            links: vec![super::auto_links::link(7, "Steve")],
-            player_names: super::auto_links::directory_knows(&["Steve"]),
+            links: vec![super::player_links::link(7, "Steve")],
+            player_names: super::player_links::directory_knows(&["Steve"]),
             ..Kept::default()
         },
     ));

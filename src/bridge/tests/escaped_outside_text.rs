@@ -200,7 +200,7 @@ fn top_dog_core() -> (Core, Instant) {
     let (mut core, now) = ready_core_with((
         settings().with_lookups(false),
         Kept {
-            player_names: super::auto_links::directory_knows(&["Steve"]),
+            player_names: super::player_links::directory_knows(&["Steve"]),
             ..Kept::default()
         },
     ));

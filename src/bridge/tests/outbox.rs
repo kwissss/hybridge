@@ -44,7 +44,7 @@ fn notice(channel: NonZeroU64) -> Action {
 #[test]
 fn a_new_role_sync_with_nothing_that_the_bot_may_change_takes_no_place_in_the_queue() {
     let links = (1..=300)
-        .map(|n| super::auto_links::link(1000 + n, &format!("p{n}")))
+        .map(|n| super::player_links::link(1000 + n, &format!("p{n}")))
         .collect();
     let (mut core, now) = core_with_bot_access((
         settings().with_verified_role(Some(role(EVENTS))),
@@ -109,7 +109,7 @@ fn a_held_post_goes_without_the_large_head_when_the_bot_loses_attach_files() {
         );
         let found = fetched(
             Fetch::UuidOfName("steve".into()),
-            super::auto_links::MOJANG_STEVE,
+            super::player_links::MOJANG_STEVE,
         );
         let posted = posts_and_alerts(core.handle(found, now));
         assert!(

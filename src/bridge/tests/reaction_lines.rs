@@ -8,7 +8,7 @@ const AGAIN: &str = "Loaf [to] Steve: reacted :fire: .......";
 
 fn outcome(lost: Option<LostReason>, second_try: bool, since_first: u64) -> ReactionLineOutcome {
     ReactionLineOutcome {
-        message: super::auto_links::id(POST),
+        message: super::player_links::id(POST),
         chat: Chat::Guild,
         lost,
         reactions: 1,
@@ -201,7 +201,7 @@ fn a_stop_ends_each_reaction_line_in_the_queue_and_on_its_way() {
     let stopped = bridge.handle(WAIT, Event::ShuttingDown(StopReason::Sigterm));
     let first = outcome(Some(LostReason::Stopping), false, WAIT);
     let second = ReactionLineOutcome {
-        message: super::auto_links::id(901),
+        message: super::player_links::id(901),
         ..first
     };
     assert_eq!(outcomes(&stopped), [first, second]);
@@ -326,7 +326,7 @@ fn recorded(
     since_first: Option<u64>,
 ) -> SeenReaction {
     SeenReaction {
-        message: super::auto_links::id(POST),
+        message: super::player_links::id(POST),
         chat: Chat::Guild,
         result,
         message_age: Duration::from_millis(message_age),
@@ -368,13 +368,13 @@ fn each_reaction_to_a_line_is_recorded_with_its_timings() {
 #[test]
 fn a_reaction_of_a_banned_or_muted_member_is_recorded_with_its_timings() {
     let mut bridge = Bridge::new(Kept {
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex", "Bob"]),
+        player_names: super::player_links::directory_knows(&["Steve", "Alex", "Bob"]),
         links: vec![
-            super::auto_links::link(8, "Bob"),
-            super::auto_links::link(9, "Alex"),
+            super::player_links::link(8, "Bob"),
+            super::player_links::link(9, "Alex"),
         ],
         bans: vec![Ban {
-            uuid: super::auto_links::uuid_for("Bob"),
+            uuid: super::player_links::uuid_for("Bob"),
             ..super::bans::ban("griefing", None)
         }],
         mutes: vec![(ALEX, Duration::from_secs(100_000))],
@@ -409,7 +409,7 @@ fn a_reaction_of_a_banned_or_muted_member_is_recorded_with_its_timings() {
 #[test]
 fn the_time_since_the_first_reaction_starts_with_one_that_counts() {
     let mut bridge = Bridge::new(Kept {
-        links: vec![super::auto_links::link(9, "Alex")],
+        links: vec![super::player_links::link(9, "Alex")],
         mutes: vec![(ALEX, Duration::from_secs(100_000))],
         ..steve_known()
     });

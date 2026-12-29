@@ -1,4 +1,3 @@
-use super::auto_links::{id, link, uuid_for};
 use super::joining_page::private_text;
 use super::link_members::{
     Guild, LINKER_ROLE, admin_opens, each_source, guild_core, guild_list, page_core, press,
@@ -6,6 +5,7 @@ use super::link_members::{
 };
 use super::members_page::feed;
 use super::panel::{PANEL, linked_pages, member_press, panel_of, rows, text};
+use super::player_links::{id, link, uuid_for};
 use super::*;
 
 fn card(actions: &[Action]) -> String {
@@ -306,7 +306,7 @@ fn link_links_the_member_that_the_card_shows() {
         "{}",
         card(&shown)
     );
-    let named = super::auto_links::named(Some("rockgarden"));
+    let named = super::player_links::named(Some("rockgarden"));
     core.handle(fetched(Fetch::Player(mossy), &named), now);
     let linked = press(&mut core, "link", &[], now);
     assert!(

@@ -1,5 +1,5 @@
-use super::auto_links::{link, press};
 use super::link_notices::{NOTICE, core_with_link_notice, forcelink_steve};
+use super::player_links::{link, press};
 use super::*;
 
 const NOTICE_REPLY: MessageRef = MessageRef {
@@ -170,7 +170,7 @@ fn unlink_removes_the_link_and_closes_the_notice_also_after_a_restart() {
         settings(),
         Kept {
             links: vec![link(9, "PolarBlunk")],
-            player_names: super::auto_links::directory_knows(&["PolarBlunk"]),
+            player_names: super::player_links::directory_knows(&["PolarBlunk"]),
             ..Kept::default()
         },
     ));
@@ -258,7 +258,7 @@ fn a_button_of_the_old_reply_ends_the_notice_that_waits() {
             Kept {
                 links: vec![link(9, "PolarBlunk")],
                 link_notices: vec![link(9, "PolarBlunk")],
-                player_names: super::auto_links::directory_knows(&["PolarBlunk"]),
+                player_names: super::player_links::directory_knows(&["PolarBlunk"]),
                 ..Kept::default()
             },
         ));

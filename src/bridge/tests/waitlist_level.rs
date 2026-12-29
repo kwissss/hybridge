@@ -1,8 +1,8 @@
 use super::accounts::forcelink;
-use super::auto_links::press;
 use super::auto_ranks::profile;
 use super::lookups::{HYPIXEL_NO_PROFILES, answered, profiles};
 use super::panel::{member_press, panel_of, panel_press, text};
+use super::player_links::press;
 use super::waitlist::{ONE, edited, open_waitlist, private, refused, saved, sign_up_ref};
 use super::*;
 
@@ -322,7 +322,7 @@ fn a_link_that_moved_during_the_level_check_adds_nobody() {
 #[test]
 fn players_in_the_queue_stay_when_the_minimum_level_rises() {
     let (settings, mut kept) = open_waitlist();
-    kept.waitlist.queue = vec![super::auto_links::id(8)];
+    kept.waitlist.queue = vec![super::player_links::id(8)];
     let (mut core, now) = ready_core_with((settings, kept));
     core.handle(
         member_press("open:joining", &[], &[ADMIN_ROLE], false, "t1"),

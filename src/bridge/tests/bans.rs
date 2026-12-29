@@ -1,10 +1,10 @@
-use super::auto_links::{MOJANG_STEVE, steve_stored};
 use super::daily_limits::counted;
 use super::moderation::{
     KICKED, OFFICER, audit, deferred_privately, modal_interaction, officer_slash, press, refused,
     result, slash_interaction, submit,
 };
 use super::panel::{PANEL, member_press, panel_of};
+use super::player_links::{MOJANG_STEVE, steve_stored};
 use super::*;
 
 pub(super) fn steve() -> Event {

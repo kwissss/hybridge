@@ -1,4 +1,3 @@
-use super::auto_links::directory_knows;
 use super::head_emojis::listed;
 use super::join_requests::{JOINED, REQUEST};
 use super::member_card::{facts, page_open, picks};
@@ -6,6 +5,7 @@ use super::member_list::read_list;
 use super::members_page::four_members;
 use super::page_marks::PAGE_MARKS;
 use super::panel::{PANEL, member_press, open, panel_of, panel_press, text};
+use super::player_links::directory_knows;
 use super::setup::top;
 use super::*;
 

@@ -1,8 +1,8 @@
 use super::accounts::{code_of, forcelink, link_slash, unlink_slash};
-use super::auto_links::directory_knows;
 use super::leaving_join_roles::first_list_without_steve;
 use super::leaving_roles::{only, parts};
 use super::members_page::BRIDGE_ACCOUNT;
+use super::player_links::directory_knows;
 use super::role_answers::{
     added, fails, list_without_steve, removed, saved_join_roles, with_join_roles,
 };
@@ -94,7 +94,7 @@ fn a_link_to_another_player_in_the_guild_keeps_the_join_roles() {
         assert!(added(&jobs, id) && !removed(&jobs, id), "{id}: {jobs:?}");
     }
     let answered = core.handle(confirmed(&jobs[0]), now);
-    let alex = super::auto_links::link(7, "Alex").uuid;
+    let alex = super::player_links::link(7, "Alex").uuid;
     assert_eq!(
         saved_join_roles(&answered),
         [JOIN_ROLES.map(|id| (alex, role(id)))]

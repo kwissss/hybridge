@@ -1,5 +1,4 @@
 use super::auto_accept::{NO_INVITES, accepts, auto_accept, steve_requests};
-use super::auto_links::id;
 use super::auto_rank_runs::{logged_in, on, read};
 use super::auto_ranks::rule;
 use super::bans::{ban, core_with_ban};
@@ -7,6 +6,7 @@ use super::feature_permissions::{channels, page};
 use super::join_requests::{JOINED, REQUEST};
 use super::offers::core_with_offer;
 use super::panel::{member_press, panel_of, panel_press, text};
+use super::player_links::id;
 use super::waitlist::SIGN_UP_CHANNEL;
 use super::*;
 
@@ -62,8 +62,8 @@ fn synced(settings: Settings) -> (Settings, Kept) {
     (
         settings,
         Kept {
-            links: vec![super::auto_links::link(7, "Steve")],
-            player_names: super::auto_links::directory_knows(&["Steve"]),
+            links: vec![super::player_links::link(7, "Steve")],
+            player_names: super::player_links::directory_knows(&["Steve"]),
             ..Kept::default()
         },
     )

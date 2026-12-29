@@ -155,7 +155,7 @@ fn an_edit_goes_only_to_a_channel_the_bot_can_view_and_post_in() {
     for (can_post, expected) in cases {
         let (mut core, now) = connected_core_with(super::offers::queued(&[8, 9]));
         core.handle(sign_up_access(can_post), now);
-        let actions = core.handle(super::auto_links::press("waitlist:leave", 8), now);
+        let actions = core.handle(super::player_links::press("waitlist:leave", 8), now);
         assert_eq!(edits(actions), expected, "{can_post}");
     }
 }
@@ -188,7 +188,7 @@ fn the_sign_up_card_shows_the_current_count_once_the_access_comes_back() {
     let (mut core, now) = connected_core_with(super::offers::queued(&[8, 9]));
     core.handle(sign_up_access(true), now);
     core.handle(sign_up_access(false), now);
-    core.handle(super::auto_links::press("waitlist:leave", 8), now);
+    core.handle(super::player_links::press("waitlist:leave", 8), now);
     assert_eq!(
         edits(core.handle(sign_up_access(true), now)),
         [edited(ONE, "1 player is waiting.")]

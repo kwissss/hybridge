@@ -280,11 +280,11 @@ fn a_waitlist_offers_buttons_escape_the_name() {
     let later = now + Duration::from_secs(3);
     let text = "Hybridge invited \\_Steve\\_K\\_ again. Accept it in the game within 5 minutes of logging in.";
     assert_eq!(
-        core.handle(auto_links::press("offer:invite", 8), later)[0],
+        core.handle(player_links::press("offer:invite", 8), later)[0],
         private(text)
     );
     let ended = "The offer of <@8> (\\_Steve\\_K\\_) ended, because they pressed Later.";
-    let actions = core.handle(auto_links::press("offer:later", 8), later);
+    let actions = core.handle(player_links::press("offer:later", 8), later);
     assert!(
         actions.contains(&offers::audit(ended, YELLOW)),
         "{actions:?}"

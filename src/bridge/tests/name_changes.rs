@@ -1,8 +1,8 @@
-use super::auto_links::{MOJANG_STEVE, link};
 use super::members_page::officer_opens;
 use super::members_page::{feed, list_of, listed};
 use super::panel::{member_press, panel_of, text};
 use super::player_directory::MOJANG_BOB;
+use super::player_links::{MOJANG_STEVE, link};
 use super::*;
 
 const MEMBER: u64 = 7;

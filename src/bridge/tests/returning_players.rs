@@ -1,6 +1,6 @@
-use super::auto_links::{MOJANG_STEVE, directory_knows, uuid_for};
 use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_card, request_post};
 use super::moderation::{KICKED, OFFICER, officer_slash, press, submit};
+use super::player_links::{MOJANG_STEVE, directory_knows, uuid_for};
 use super::*;
 
 const LEFT: &str = "[VIP] Steve left the guild!";

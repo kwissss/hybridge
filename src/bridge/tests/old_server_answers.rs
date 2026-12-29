@@ -1,12 +1,12 @@
 // Answers from a Discord server that the bridge moved away from, while the bot is on both servers,
 // or that the bridge no longer knows as its own.
-use super::auto_links::{directory_knows, found_on, link};
 use super::discord_servers::manager_on;
 use super::link_members::{
     admin_opens, each_source, guild_core, guild_list, pick_everyone, server_member,
 };
 use super::members_page::feed;
 use super::panel::{PANEL, member_press, panel_press, text};
+use super::player_links::{directory_knows, found_on, link};
 use super::role_answers::{added, fails};
 use super::role_queue::role_jobs;
 use super::roles::{

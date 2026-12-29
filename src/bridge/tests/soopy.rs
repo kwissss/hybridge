@@ -18,8 +18,8 @@ pub(super) fn soopy_on() -> Settings {
 // Discord member 9, who writes in the bridge channel, is linked to Steve.
 pub(super) fn linked_steve() -> Kept {
     Kept {
-        links: vec![auto_links::link(9, "Steve")],
-        player_names: auto_links::directory_knows(&["Steve", "Alex", "Refraction", "_Foo_"]),
+        links: vec![player_links::link(9, "Steve")],
+        player_names: player_links::directory_knows(&["Steve", "Alex", "Refraction", "_Foo_"]),
         ..Kept::default()
     }
 }

@@ -1,9 +1,9 @@
 use super::account_leaves;
 use super::accounts::link_slash;
-use super::auto_links::MOJANG_STEVE;
 use super::live_answers::told;
 use super::lookups::{answered, answers, prefix_from};
 use super::members_page::{fetches, list_of, listed};
+use super::player_links::MOJANG_STEVE;
 use super::*;
 
 const STATUS: Fetch = Fetch::OnlineStatus(STEVE);
@@ -24,7 +24,7 @@ fn in_skyblock(mode: &str) -> String {
 
 fn directory() -> Kept {
     Kept {
-        player_names: auto_links::directory_knows(&["Steve", "Alex"]),
+        player_names: player_links::directory_knows(&["Steve", "Alex"]),
         ..Kept::default()
     }
 }

@@ -23,8 +23,8 @@ pub(super) fn synced_settings() -> (Settings, Kept) {
             ])
             .with_sync_nicknames(true),
         Kept {
-            links: vec![super::auto_links::link(7, "Steve")],
-            player_names: super::auto_links::directory_knows(&["Steve"]),
+            links: vec![super::player_links::link(7, "Steve")],
+            player_names: super::player_links::directory_knows(&["Steve"]),
             ..Kept::default()
         },
     )
@@ -130,8 +130,8 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
             settings,
             Kept {
                 links: vec![
-                    super::auto_links::link(7, "Steve"),
-                    super::auto_links::link(8, "Alex"),
+                    super::player_links::link(7, "Steve"),
+                    super::player_links::link(8, "Alex"),
                 ],
                 ..kept
             },
@@ -147,7 +147,7 @@ fn a_rank_change_of_an_unknown_player_syncs_once_mojang_names_them() {
         actions.contains(&Action::Fetch(Fetch::UuidOfName("alex".into()))),
         "{actions:?}"
     );
-    let actions = core.handle(super::auto_links::mojang("Alex"), now);
+    let actions = core.handle(super::player_links::mojang("Alex"), now);
     assert!(
         actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),
@@ -205,7 +205,7 @@ fn before_the_member_list_only_the_verified_role_and_nickname_sync() {
         line(&format!("Guild > [VIP] Alex [Member]: !link {code}")),
         now,
     );
-    let actions = core.handle(super::auto_links::mojang("Alex"), now);
+    let actions = core.handle(super::player_links::mojang("Alex"), now);
     assert!(
         actions.contains(&Action::SyncRoles(MemberSync {
             server: Some(SERVER),

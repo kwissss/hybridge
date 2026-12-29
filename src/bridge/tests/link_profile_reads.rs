@@ -1,5 +1,4 @@
 // The reads of Hypixel profiles on the page Link members, which only a pick in its menu starts.
-use super::auto_links::{mojang, named, uuid_for};
 use super::hypixel_profile_links::link_asks;
 use super::link_members::{
     Guild, admin_opens, each_source, guild_core, guild_list, press, server_member, shown,
@@ -7,6 +6,7 @@ use super::link_members::{
 };
 use super::members_page::{feed, fetches};
 use super::panel::{panel_of, text};
+use super::player_links::{mojang, named, uuid_for};
 use super::*;
 
 const NOBODY: [&Fetch; 0] = [];

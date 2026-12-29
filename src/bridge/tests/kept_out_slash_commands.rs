@@ -1,10 +1,10 @@
 // A ban or a mute of the linked player keeps what a member types with a slash command out of the
 // game, as it keeps their messages out.
-use super::auto_links::link;
 use super::bans::ban;
 use super::coleweight::{GOOD, coleweight, coleweight_on};
 use super::interaction_answers::slash_with;
 use super::lookups::deferred;
+use super::player_links::link;
 use super::*;
 
 // The member who uses the slash commands is linked to Steve.
