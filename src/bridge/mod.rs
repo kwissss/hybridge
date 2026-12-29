@@ -81,6 +81,7 @@ mod item_names;
 mod item_search;
 mod join_cards;
 mod join_checks;
+mod join_links;
 mod joining;
 mod joining_page;
 mod kept;
@@ -288,6 +289,8 @@ pub use inactivity::{InactivityGrace, InactivityNotice};
 pub use invites::Invite;
 use invites::Invites;
 use join_cards::JoinCards;
+pub use join_links::JoinLink;
+use join_links::JoinLinks;
 use joining::Joining;
 pub use kept::{Kept, Part, RowChanges};
 use last_seen::LastSeen;
@@ -434,6 +437,7 @@ pub struct Core {
     permissions: Permissions,
     rank_waits: RankWaits,
     join_dates: JoinDates,
+    join_links: JoinLinks,
     departures: Departures,
     notifications: GuildNotifications,
     unhandled: Unhandled,
@@ -467,6 +471,7 @@ impl Core {
             inactivity_graces,
             limit_uses,
             join_dates,
+            join_links,
             departures,
             pending_approvals,
             player_names,
@@ -524,6 +529,7 @@ impl Core {
             permissions: Permissions::new(role_permissions),
             rank_waits: RankWaits::default(),
             join_dates: JoinDates::new(join_dates),
+            join_links: JoinLinks::new(join_links),
             departures: Departures::new(departures),
             notifications: GuildNotifications::default(),
             moderation: Moderation::new(pending_approvals),

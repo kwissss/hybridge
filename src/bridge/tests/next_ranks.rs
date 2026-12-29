@@ -204,7 +204,7 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
         )]
     );
     // Only the profile does not come.
-    let (mut core, now) = with_guild_data(start(rules.clone()));
+    let (mut core, now) = with_guild_data(start(rules));
     core.handle(asked("Alex"), now);
     let failed = fetched_with_limit(Fetch::Profiles(ALEX), 500, "", None);
     let card = answer_card(core.handle(failed, now));
@@ -215,12 +215,6 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
          ✅ 231 of 200 days in the guild\n\
          ✅ 60,000 of 50,000 guild experience in 7 days"
     );
-    // Without a key, nothing asks Hypixel.
-    let (settings, kept) = start(rules);
-    let (mut core, now, _) = logged_in((settings.with_lookups(false), kept));
-    let actions = core.handle(asked("Alex"), now);
-    assert_eq!(profile_reads(&actions), 0);
-    assert!(card_text(&answer_card(actions)).contains("SkyBlock level unknown of 200"));
 }
 
 // The read of another member's question failed a moment ago, so this one sends no other.

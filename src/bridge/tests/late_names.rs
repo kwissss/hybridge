@@ -14,6 +14,9 @@ use super::*;
 
 const PLAYERS: [(&str, PlayerUuid); 2] = [("Steve", STEVE), ("Alex", ALEX)];
 
+// It names a Discord account and no time of a login.
+const PROFILE: &str = r#"{"success":true,"player":{"displayname":"hidden","socialMedia":{"links":{"DISCORD":"steve"}}}}"#;
+
 #[derive(Debug, Clone, Copy)]
 enum Step {
     // A login or a logout.
@@ -106,6 +109,7 @@ struct Rows {
     last_seen: BTreeMap<PlayerUuid, SystemTime>,
     departures: Vec<Departure>,
     joined: BTreeMap<PlayerUuid, SystemTime>,
+    join_links: Vec<JoinLink>,
 }
 
 struct World {
@@ -119,10 +123,11 @@ struct World {
 
 impl World {
     fn new(guild: Guild, player_names: Vec<PlayerName>) -> Self {
-        let (core, now) = ready_core_with(Kept {
+        let kept = Kept {
             player_names,
             ..Kept::default()
-        });
+        };
+        let (core, now) = ready_core_with((settings().with_auto_link(true), kept));
         let mut world = Self {
             core,
             guild,
@@ -144,9 +149,21 @@ impl World {
     }
 
     fn handle(&mut self, event: Event) -> Vec<Action> {
-        let actions = self.core.handle(event, self.now);
+        let mut actions = self.core.handle(event, self.now);
+        let mut answers = Vec::new();
         for action in &actions {
             match action {
+                Action::Fetch(fetch @ Fetch::OnlineStatus(_)) => {
+                    let offline = r#"{"success":true,"session":{"online":false}}"#;
+                    answers.push(fetched(fetch.clone(), offline));
+                }
+                Action::Fetch(fetch @ Fetch::Player(_)) => {
+                    answers.push(fetched(fetch.clone(), PROFILE));
+                }
+                Action::Save(Part::JoinLinks(rows)) => {
+                    self.rows.join_links = rows.clone();
+                    self.rows.join_links.sort_by_key(|row| row.uuid);
+                }
                 Action::Fetch(Fetch::UuidOfName(name)) => {
                     self.asked.insert(name.clone());
                 }
@@ -173,6 +190,9 @@ impl World {
                 _ => {}
             }
         }
+        for answer in answers {
+            actions.extend(self.handle(answer));
+        }
         actions
     }
 
@@ -193,16 +213,6 @@ impl World {
     fn seen(&mut self, (name, uuid): (&str, PlayerUuid)) -> String {
         let mut actions = self.handle(discord("Alice", &format!("!seen {name}")));
         actions.extend(self.named((name, uuid)));
-        let offline = r#"{"success":true,"session":{"online":false}}"#;
-        let hidden = r#"{"success":true,"player":{"displayname":"hidden"}}"#;
-        for (fetch, body) in [
-            (Fetch::OnlineStatus(uuid), offline),
-            (Fetch::Player(uuid), hidden),
-        ] {
-            if actions.contains(&Action::Fetch(fetch.clone())) {
-                actions.extend(self.handle(fetched(fetch, body)));
-            }
-        }
         told(shown_over_time(&mut self.core, actions, self.now)).1
     }
 

@@ -143,7 +143,7 @@ The code from Microsoft that logs in the bridge account, with its link.
 _Avoid_: Device code, OTC
 
 **Disabled feature**:
-A feature that the bridge does not run because it lacks a permission or a channel on Discord, or a guild permission of the bridge account's rank in the game. Admins can set it up, and it starts once the bridge has what it needs.
+A feature that the bridge does not run because it lacks a permission or a channel on Discord, a guild permission of the bridge account's rank in the game, or a Hypixel key. Admins can set it up, and it starts once the bridge has what it needs.
 _Avoid_: Warning, broken feature, missing permission alert
 
 **MOTD**:
@@ -361,7 +361,7 @@ A chat line from the game that the bridge does not understand and that no waitin
 _Avoid_: Unknown message, unparsed line
 
 **Trace note**:
-What the bridge notes about one event for the event's trace, beside the event's actions. It holds fixed names, times, and the UUID and the name of the player whom the event is about, never the text of a line or an argument of a command.
+What the bridge notes about one event for the event's trace, beside the event's actions.
 _Avoid_: Trace action, span action
 
 ## Commands
@@ -499,8 +499,12 @@ A free slot that the waitlist holds for 24 hours for the first player in the que
 _Avoid_: Invite (the guild invite is only one part of an offer), reservation
 
 **Link**:
-The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile, or which an admin sets with /forcelink.
+The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile, or which /forcelink or auto-link makes.
 _Avoid_: Connection
+
+**Auto-link**:
+A link that the bridge makes because a new guild member's Hypixel profile names a server member.
+_Avoid_: Auto-verify
 
 **Link members**:
 The page under Members where admins, and roles with /forcelink, link unlinked guild members to their Discord accounts.

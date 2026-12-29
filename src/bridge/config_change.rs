@@ -56,6 +56,9 @@ impl Core {
         };
         self.settings.set(key, new);
         self.settings.set_source(key, source);
+        if key == Key::AutoLink {
+            self.auto_link_changed();
+        }
         let recorded = Recorded {
             what: key.label().into(),
             page: key.page(),

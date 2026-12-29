@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant, SystemTime};
 
+use super::auto_ranks_page::NO_KEY;
 use super::commands::{Level, failure_card};
 use super::page_view::{PageView, View};
 use super::panel_pages::{AREAS, Answer, Area, Control, PagePress};
@@ -396,6 +397,9 @@ impl Core {
                 actions.extend(self.preview_nicknames(id));
             }
             Control::Toggle(Key::DemoteLostPlace) if self.demotion_preview_wanted() => {
+                if !self.settings.lookups() {
+                    return private(press.interaction, NO_KEY);
+                }
                 self.preview_demotions(id, now);
             }
             Control::Set(key)

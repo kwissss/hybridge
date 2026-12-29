@@ -114,10 +114,14 @@ impl Core {
         };
         // An unknown rank can lie below the next one that the bridge knows.
         if (given.is_none() || prospects.next().is_none())
-            && let Some(rule) =
-                (self.unplaced(&self.auto_ranks.rules)).find(|rule| has_conditions(rule))
+            && self.unplaced(&self.auto_ranks.rules).any(has_conditions)
         {
-            return with_loss(self.unknown_next_rank(name, &rule.rank));
+            return with_loss(both(&|name| {
+                format!(
+                    "Hybridge couldn't read the guild's ranks, so {name}'s next rank isn't known. \
+                     Try again in 5 minutes."
+                )
+            }));
         }
         let Some((next, conditions)) = conditions(&prospects, place_detail) else {
             let own = self.listed_rank(uuid).cloned().unwrap_or_default();
@@ -170,27 +174,6 @@ impl Core {
             None => loss.map(|loss| loss.discord),
         });
         (line, lines.join("\n"))
-    }
-
-    // For a member above whom a rank can be that the member list does not name.
-    fn unknown_next_rank(&self, name: &ShownName, unplaced: &Rank) -> (String, String) {
-        let text = |name: &str, rank: &str| {
-            if self.settings.lookups() {
-                format!(
-                    "Hybridge couldn't read the guild's ranks, so {name}'s next rank isn't known. \
-                     Try again in 5 minutes."
-                )
-            } else {
-                format!(
-                    "Nobody holds {rank}, so Hybridge can't tell if it's {name}'s next rank. Ask \
-                     an officer."
-                )
-            }
-        };
-        (
-            text(name.plain(), unplaced.as_str()),
-            text(&name.to_string(), &unplaced.to_string()),
-        )
     }
 
     fn rank_loss_forms(&self, uuid: PlayerUuid, now: Instant) -> Option<Loss> {

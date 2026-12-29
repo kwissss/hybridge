@@ -6,23 +6,23 @@ use super::members_page::{fetches, list_of, listed};
 use super::player_links::MOJANG_STEVE;
 use super::*;
 
-const STATUS: Fetch = Fetch::OnlineStatus(STEVE);
-const PLAYER: Fetch = Fetch::Player(STEVE);
+pub(super) const STATUS: Fetch = Fetch::OnlineStatus(STEVE);
+pub(super) const PLAYER: Fetch = Fetch::Player(STEVE);
 
-const OFFLINE: &str = r#"{"success":true,"session":{"online":false}}"#;
-const HIDDEN: &str = r#"{"success":true,"player":{"displayname":"Steve"}}"#;
+pub(super) const OFFLINE: &str = r#"{"success":true,"session":{"online":false}}"#;
+pub(super) const HIDDEN: &str = r#"{"success":true,"player":{"displayname":"Steve"}}"#;
 // 2023-11-13 23:49:13 UTC, which is 22 hours, 24 minutes, and 10 seconds before a settled core.
-const LOGGED_OUT: &str = r#"{"success":true,"player":{"lastLogout":1699919353123}}"#;
+pub(super) const LOGGED_OUT: &str = r#"{"success":true,"player":{"lastLogout":1699919353123}}"#;
 
 fn session(rest: &str) -> String {
     format!(r#"{{"success":true,"session":{{"online":true{rest}}}}}"#)
 }
 
-fn in_skyblock(mode: &str) -> String {
+pub(super) fn in_skyblock(mode: &str) -> String {
     session(&format!(r#","gameType":"SKYBLOCK","mode":"{mode}""#))
 }
 
-fn directory() -> Kept {
+pub(super) fn directory() -> Kept {
     Kept {
         player_names: player_links::directory_knows(&["Steve", "Alex"]),
         ..Kept::default()
@@ -30,7 +30,13 @@ fn directory() -> Kept {
 }
 
 // The actions after an event, with these answers to the requests about Steve.
-fn run(core: &mut Core, event: Event, status: &str, player: &str, now: Instant) -> Vec<Action> {
+pub(super) fn run(
+    core: &mut Core,
+    event: Event,
+    status: &str,
+    player: &str,
+    now: Instant,
+) -> Vec<Action> {
     let mut actions = core.handle(event, now);
     for (fetch, body) in [(STATUS, status), (PLAYER, player)] {
         if actions.contains(&Action::Fetch(fetch.clone())) {
@@ -241,8 +247,8 @@ fn steve_online() -> [(&'static str, Vec<Event>); 3] {
     ]
 }
 
-const DISCONNECT: Event = Event::Disconnected(Side::Minecraft);
-const RECONNECT: Event = Event::Connected(Side::Minecraft);
+pub(super) const DISCONNECT: Event = Event::Disconnected(Side::Minecraft);
+pub(super) const RECONNECT: Event = Event::Connected(Side::Minecraft);
 
 // The bridge can miss the logout, so what it saw before says nothing about now.
 #[test]
@@ -335,42 +341,22 @@ fn a_guild_member_who_logs_in_after_the_answer_is_online() {
 }
 
 #[test]
-fn an_answer_counts_for_a_minute() {
-    let online = in_skyblock("hub");
-    for (status, player, requests, first, second) in [
-        (
-            online.as_str(),
-            HIDDEN,
-            [&STATUS].as_slice(),
-            "Steve is currently online in SkyBlock (Hub)",
-            "Steve is currently online in SkyBlock (Hub)",
-        ),
-        (
-            OFFLINE,
-            LOGGED_OUT,
-            &[&STATUS, &PLAYER],
-            "Steve was last logged out 22h 24m ago on 2023-11-13 23:49 UTC",
-            "Steve was last logged out 22h 25m ago on 2023-11-13 23:49 UTC",
-        ),
-        ("{}", HIDDEN, &[&STATUS], UNAVAILABLE, UNAVAILABLE),
-        (OFFLINE, "{}", &[&STATUS, &PLAYER], UNAVAILABLE, UNAVAILABLE),
+fn a_failed_answer_counts_for_a_minute() {
+    for (status, player, requests) in [
+        ("{}", HIDDEN, [&STATUS].as_slice()),
+        (OFFLINE, "{}", &[&STATUS, &PLAYER]),
     ] {
         let (mut core, now) = settled_core_with(directory());
-        let actions = run(
-            &mut core,
-            prefix_from(7, "!seen Steve"),
-            status,
-            player,
-            now,
-        );
-        assert_eq!(fetches(&actions), requests, "{first}");
-        assert_eq!(answers(&mut core, actions, now), [gc(first)]);
+        let asks = prefix_from(7, "!seen Steve");
+        let actions = run(&mut core, asks, status, player, now);
+        assert_eq!(fetches(&actions), requests);
+        assert_eq!(answers(&mut core, actions, now), [gc(UNAVAILABLE)]);
         let at = |second| now + Duration::from_secs(second);
         let actions = core.handle(prefix_from(8, "!seen Steve"), at(59));
-        assert_eq!(fetches(&actions), [] as [&Fetch; 0], "{first}");
-        assert_eq!(answers(&mut core, actions, at(59)), [gc(second)]);
+        assert_eq!(fetches(&actions), [] as [&Fetch; 0]);
+        assert_eq!(answers(&mut core, actions, at(59)), [gc(UNAVAILABLE)]);
         let actions = core.handle(prefix_from(9, "!seen Steve"), at(65));
-        assert_eq!(fetches(&actions), [&STATUS], "{first}");
+        assert_eq!(fetches(&actions), [&STATUS]);
     }
 }
 

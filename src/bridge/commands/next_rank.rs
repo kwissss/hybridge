@@ -30,6 +30,7 @@ pub const NEXT_RANK: Definition = Definition {
 };
 
 const OFF: &str = "Officers give the ranks in this guild.";
+const NO_KEY: &str = "Automatic ranks need a Hypixel key. Ask an admin to set one.";
 
 // A player without a SkyBlock profile has level 0.
 fn level_of(read: &Result<Read<Option<Profile>>, String>) -> Option<u64> {
@@ -63,6 +64,9 @@ struct PendingAnswer {
 fn next_rank(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     if !core.settings.auto_ranks() {
         return core.next_rank_text(invocation.requester, OFF);
+    }
+    if !core.settings.lookups() {
+        return core.lookup_failure(&NEXT_RANK, invocation.requester, NO_KEY.into());
     }
     let command = PlayerCommand::NextRank(invocation.caller.clone());
     core.start_player_command(&NEXT_RANK, invocation, command, false, now)
@@ -99,7 +103,7 @@ impl Core {
         let uuid = player.uuid;
         let (level, guild, place) = match self.climb(&self.auto_ranks.rules, uuid, now) {
             Some(Climb::Rises(prospects)) if self.membership(uuid) == Membership::In => (
-                prospects.want_level() && self.settings.lookups(),
+                prospects.want_level(),
                 (prospects.want_experience() || prospects.want_join_date())
                     && self.may_ask_guild_data(now),
                 prospects.want_place() && self.settings.coleweight(),

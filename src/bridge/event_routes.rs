@@ -96,7 +96,12 @@ impl Core {
                 self.discord_access.joins_unseen = !intent;
                 vec![]
             }
-            Event::JoinedServer { server, member } => self.joined_server(server, member),
+            Event::JoinedServer {
+                server,
+                member,
+                username,
+                bot,
+            } => self.joined_server(server, member, &username, bot),
             Event::Fetched(fetched) => self.fetched(fetched, now),
             Event::CheckKey => self.check_keys(now),
             Event::Closed(reason) => self.closed(&reason),
@@ -152,7 +157,11 @@ impl Core {
             }
             Event::MemberFound {
                 username, search, ..
-            } => self.member_found(&username, search, now),
+            } => {
+                let mut actions = self.join_search_answered(&username, &search);
+                actions.extend(self.member_found(&username, search, now));
+                actions
+            }
             Event::DirectMessageFailed {
                 link,
                 refused,

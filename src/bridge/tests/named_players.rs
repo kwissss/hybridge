@@ -147,6 +147,8 @@ fn only_what_a_linked_member_sends_names_the_player() {
     let joined = Event::JoinedServer {
         server: SERVER,
         member: NonZeroU64::new(7).unwrap(),
+        username: "steve".into(),
+        bot: false,
     };
     for (event, player) in [
         (message_of(7), steve()),

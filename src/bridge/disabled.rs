@@ -52,7 +52,8 @@ impl Feature {
 
 // What a feature needs. A Discord need clears with the next access that grants it. A game need
 // clears with a read of the permissions that lists it, a day after Hypixel or a read refused it,
-// on Check again, or when the bridge account's rank changes.
+// on Check again, or when the bridge account's rank changes. The need for a key clears only with a
+// restart, because only the host sets the keys.
 enum Need {
     // A channel that the bot can view and post in.
     Post(Option<NonZeroU64>),
@@ -62,6 +63,8 @@ enum Need {
     Channels(ChannelPermission, Vec<NonZeroU64>),
     // A guild permission of the bridge account's rank.
     Game(GamePermission),
+    // One of the two Hypixel keys, also one that Hypixel rejects.
+    HypixelKey,
 }
 
 // What a feature does when it can start. Starts run in this order, each once.
@@ -114,10 +117,10 @@ fn channel(feature: Feature, area: Area, channel: Option<NonZeroU64>, what: &'st
     row(feature, area, channel.is_some(), Need::Post(channel), what)
 }
 
-// A feature that the bridge does not run until it has a permission that the feature needs.
-// Admins can still set it up. A command that an officer types, such as /kick, is no such
-// feature: it still goes to Hypixel, and the officer gets the refusal. Only its button on the
-// member card turns grey.
+// A feature that the bridge does not run until it has the permission or the key that the feature
+// needs. Admins can still set it up, except for the rank rules without a key. A command that an
+// officer types, such as /kick, is no such feature: it still goes to Hypixel, and the officer gets
+// the refusal. Only its button on the member card turns grey.
 pub(super) struct Disabled {
     pub(super) feature: Feature,
     pub(super) area: Area,
@@ -149,6 +152,10 @@ impl Core {
         let in_bridge = |permission| Need::Channels(permission, bridge.clone());
         let webhooks = in_bridge(ChannelPermission::ManageWebhooks);
         let attach_files = in_bridge(ChannelPermission::AttachFiles);
+        let sets_ranks = match settings.lookups() {
+            true => runs(&SETRANK),
+            false => Need::HypixelKey,
+        };
         vec![
             channel(GuildChannel, Area::Channels, guild, "The guild channel is"),
             channel(
@@ -235,7 +242,7 @@ impl Core {
                     AutoRanks,
                     Area::AutoRanks,
                     settings.auto_ranks(),
-                    runs(&SETRANK),
+                    sets_ranks,
                     "Automatic ranks are",
                 )
             },
@@ -264,6 +271,7 @@ impl Core {
                 .iter()
                 .all(|&channel| self.access().has_in(channel, *permission)),
             Need::Game(permission) => self.may_in_game(*permission),
+            Need::HypixelKey => self.settings.lookups(),
         }
     }
 
@@ -318,6 +326,7 @@ impl Core {
                 "until the bridge account's rank has {}.",
                 permission.name()
             )),
+            Need::HypixelKey => Some("until a Hypixel key is set.".into()),
         }
     }
 

@@ -209,3 +209,107 @@ fn the_5_seconds_count_from_when_the_boop_goes_out() {
     ];
     run(&mut core, now, steps);
 }
+
+// Reported by a player on 2026-12-29, with another mute ID.
+const HYPIXEL_MUTE: &str = "-----------------------------------------------------\n\
+    You are currently muted for a Major Chat Infraction.\n\
+    Your mute will expire in 1d 4h 52m 27s\n\n\
+    Find out more here: www.hypixel.net/mutes\n\
+    Mute ID: #12345678\n\
+    -----------------------------------------------------";
+const ACCOUNT_MUTED: &str = "The bridge account is muted, so it can't boop anyone right now.";
+
+#[test]
+fn a_hypixel_mute_answers_the_slash_command_at_once_and_still_alerts() {
+    let (mut core, now) = settled_core();
+    let at = |ms| now + Duration::from_millis(ms);
+    core.handle(slash_boop("alex"), now);
+    assert_eq!(
+        core.handle(line(HYPIXEL_MUTE), at(100)),
+        [
+            edited(ACCOUNT_MUTED),
+            alert(
+                AlertKind::Muted,
+                "The bridge account is muted, so Discord messages don't reach the game. Hypixel says: You are currently muted for a Major Chat Infraction.\nYour mute will expire in 1d 4h 52m 27s\nFind out more here: www.hypixel.net/mutes\nMute ID: #12345678",
+                RED,
+            ),
+            Action::SetAccountState(AccountState::Muted),
+        ]
+    );
+    for second in 1..=15 {
+        let actions = core.handle(Event::Tick, at(second * 1000));
+        assert_eq!(actions, [], "{second} seconds");
+    }
+}
+
+fn muted_answer_post() -> Action {
+    line_card_to(
+        GUILD_CHANNEL,
+        said_card("TIDEWATERRRRRRRR", GRAY, &[ACCOUNT_MUTED]),
+    )
+}
+
+#[test]
+fn a_boop_from_the_guild_channel_answers_on_discord_while_the_account_is_muted() {
+    let (mut core, now) = settled_core();
+    let at = |ms| now + Duration::from_millis(ms);
+    core.handle(discord("Alice", "!boop alex"), now);
+    let refused = core.handle(line(HYPIXEL_MUTE), at(100));
+    assert!(
+        refused.contains(&Action::SetAccountState(AccountState::Muted)),
+        "{refused:?}"
+    );
+    assert_eq!(core.handle(Event::Tick, at(1000)), [boop("alex")]);
+    assert_eq!(
+        core.handle(line(HYPIXEL_MUTE), at(1100)),
+        [muted_answer_post()]
+    );
+    for second in 2..=15 {
+        let actions = core.handle(Event::Tick, at(second * 1000));
+        assert_eq!(actions, [], "{second} seconds");
+    }
+}
+
+// The answer's own line shows Discord the answer once Hypixel refuses that line too.
+#[test]
+fn a_boop_that_first_shows_the_mute_answers_in_the_guild_channel() {
+    let (mut core, now) = settled_core();
+    let at = |ms| now + Duration::from_millis(ms);
+    core.handle(discord("Alice", "!boop alex"), now);
+    core.handle(echo("Alice: !boop alex"), at(100));
+    assert_eq!(core.handle(Event::Tick, at(1000)), [boop("alex")]);
+    core.handle(line(HYPIXEL_MUTE), at(1100));
+    assert_eq!(core.handle(Event::Tick, at(2000)), [gc(ACCOUNT_MUTED)]);
+    assert_eq!(
+        core.handle(line(HYPIXEL_MUTE), at(2100)),
+        [muted_answer_post()]
+    );
+}
+
+// A guild mute refuses the message that went out after the boop, not the boop.
+#[test]
+fn a_guild_mute_leaves_the_boop_in_flight() {
+    let (mut core, now) = settled_core();
+    let at = |ms| now + Duration::from_millis(ms);
+    core.handle(slash_boop("alex"), now);
+    assert_eq!(
+        core.handle(discord_with_id(1, "hi"), at(500)),
+        [gc("Alice: hi")]
+    );
+    let refused = core.handle(line("You're currently guild muted for 59m 59s!"), at(600));
+    assert!(
+        refused.contains(&Action::SetAccountState(AccountState::Muted)),
+        "{refused:?}"
+    );
+    assert!(
+        !(refused.iter()).any(|action| matches!(action, Action::EditResponse { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(
+        core.handle(line(BOOPED), at(700)),
+        [Action::EditResponse {
+            interaction: interaction("t1"),
+            card: answer("Boop", "Booped Alex.", GREEN),
+        }]
+    );
+}

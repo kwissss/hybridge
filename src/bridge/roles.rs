@@ -97,14 +97,25 @@ impl Core {
         self.sync_links(std::slice::from_ref(link), &[])
     }
 
-    pub(super) fn joined_server(&mut self, server: NonZeroU64, member: NonZeroU64) -> Vec<Action> {
+    pub(super) fn joined_server(
+        &mut self,
+        server: NonZeroU64,
+        member: NonZeroU64,
+        username: &str,
+        bot: bool,
+    ) -> Vec<Action> {
         if self.bridge_server() != Some(server) {
             return Vec::new();
         }
-        let Some(link) = self.links.of_discord(member).cloned() else {
-            return Vec::new();
+        let link = self.links.of_discord(member).cloned();
+        let mut actions = match bot {
+            true => Vec::new(),
+            false => self.account_found(member, username),
         };
-        let mut actions: Vec<Action> = self.join_roles_go_again(&link).into_iter().collect();
+        let Some(link) = link else {
+            return actions;
+        };
+        actions.extend(self.join_roles_go_again(&link));
         actions.extend(self.sync_link(&link));
         actions
     }

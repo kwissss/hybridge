@@ -24,6 +24,7 @@ Where a row lists several values, the first one is the default.
 | `discord.rank_roles`            | `HYBRIDGE__DISCORD__RANK_ROLES`            | none, as `Officer=123,Member=456`                                                        |
 | `discord.sync_nicknames`        | `HYBRIDGE__DISCORD__SYNC_NICKNAMES`        | `false`                                                                                  |
 | `discord.nickname_exempt_roles` | `HYBRIDGE__DISCORD__NICKNAME_EXEMPT_ROLES` | none, as `123,456`                                                                       |
+| `discord.auto_link`             | `HYBRIDGE__DISCORD__AUTO_LINK`             | `false`                                                                                  |
 | `relay.chat_look`               | `HYBRIDGE__RELAY__CHAT_LOOK`               | `card` or `player`                                                                       |
 | `relay.card_head`               | `HYBRIDGE__RELAY__CARD_HEAD`               | `small`, `large`, or `off`                                                               |
 | `relay.player_post`             | `HYBRIDGE__RELAY__PLAYER_POST`             | `text` or `card`                                                                         |
@@ -89,17 +90,21 @@ The setting `guild_notifications.logins` decides how Discord shows logins and lo
 - `on` posts each one and keeps them all.
 - `off` posts none.
 
+With `discord.auto_link`, Hybridge links a player who joins the guild and whose Hypixel profile names their Discord account. It needs a [Hypixel key](setup.md#hypixel-keys), and it reads the profile once, when the player joins, so it reads nobody who is already in the guild. An old name with a tag, such as `name#1234`, links nobody. After their next message in a bridge channel, the linked member gets a note with the buttons Keep link and Unlink.
+
+Hybridge stores the player's UUID and the Discord username from the profile for 7 days. It searches the Discord server for that username once an hour, and after each start or lost connection to Hypixel as soon as it has read the member list, so a player who joins the server later is linked too. The name goes sooner when the player gets a link or leaves the guild, when the account already has a link, or when you turn the setting off. If two stored players name the same account, Hybridge links neither.
+
 With `pridge` as the `relay.link_encoder`, the [Pridge](https://modrinth.com/mod/pridge) mod joins the parts of a long Discord message in the game again.
 
 With `relay.reactions`, a member's reaction on Discord to a player's line shows in the same chat in the game.
 
 With `soopy.enabled`, players can also use the [Soopy commands](commands.md#soopy-commands).
 
-With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. How a member gets a rank depends on its conditions:
+With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. Automatic ranks need a [Hypixel key](setup.md#hypixel-keys). How a member gets a rank depends on its conditions:
 
 - The daily run gives a rank that asks only for days in the guild, a coleweight place, or both. It reads nothing from the Hypixel API, so the days count from the join dates that Hybridge already has. When a member leaves, Hybridge deletes their join date. If it then misses that they come back, they get no rank by days until it reads the guild again, for example when an admin opens the Automatic ranks page.
 - A rank that asks for a SkyBlock level or guild experience, also next to other conditions, comes only from [`nextrank`](commands.md#commands). The daily run still promotes the members of such a rank to a higher rank that it gives.
-- The daily run can't give a rank whose place in the guild Hybridge doesn't know, because nobody holds it. With a Hypixel key, the log channel then gets one alert, and opening the Automatic ranks page makes Hybridge read the ranks.
+- The daily run can't give a rank whose place in the guild Hybridge doesn't know, because nobody holds it. The log channel then gets one alert, and opening the Automatic ranks page makes Hybridge read the ranks.
 
 With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight), the card of a join request shows the player's coleweight and its place on ninjune.dev, and the settings below work.
 
@@ -110,7 +115,7 @@ With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight
 
   No other condition demotes. Right before a demotion, Hybridge reads the member's place once more, so a place that came back in time counts. A rank that an officer gave by hand counts only once the member meets its place. The switch on the Automatic ranks page first shows who is below their place, and a variable turns the setting on without that preview.
 
-  A demotion waits while it could skip a rank whose place in the guild Hybridge doesn't know, because nobody holds it. Hybridge learns the order of all ranks from the Hypixel API, for example when an admin opens the Automatic ranks page, and keeps it. Without a Hypixel key, it learns the place of a rank once a member holds it. While a demotion waits, the log channel gets one alert, and the Automatic ranks page says so.
+  A demotion waits while it could skip a rank whose place in the guild Hybridge doesn't know, because nobody holds it. Hybridge learns the order of all ranks from the Hypixel API, for example when an admin opens the Automatic ranks page, and keeps it. While a demotion waits, the log channel gets one alert, and the Automatic ranks page says so.
 
   After you move a rank in the game, open the Automatic ranks page an hour later, because Hybridge can't notice the new order by itself and keeps each answer about the guild for an hour.
 
