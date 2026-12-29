@@ -8,7 +8,7 @@ use crate::bridge::guild_data::{GuildDataState, guild_data_note, old_guild_data_
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
-const NO_KEY: &str = "Guild experience in 7 days needs a Hypixel API key. Ask an admin to set one.";
+const NO_KEY: &str = "Guild experience in 7 days needs a Hypixel key. Ask an admin to set one.";
 const NOT_IN_GUILD: &str = "The bridge account isn't in a guild.";
 const SHOWN: usize = 10;
 

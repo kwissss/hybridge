@@ -288,7 +288,7 @@ fn a_run_without_a_uuid_for_every_member_runs_again_each_hour_with_one_alert() {
     assert_eq!((alerts, promoted), (0, 2));
 }
 
-const NO_KEY: &str = "-# Guild experience and SkyBlock levels need a Hypixel API key.";
+const NO_KEY: &str = "-# Guild experience and SkyBlock levels need a Hypixel key.";
 pub(super) const ASKED: &str = "-# The daily run doesn't give ranks with a SkyBlock level or guild experience. \
                      Members get them with `!nextrank`.";
 

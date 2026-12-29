@@ -330,7 +330,7 @@ fn the_week_says_what_it_needs_and_asks_no_api() {
     let (mut core, now) = settled_core_with(settings().with_lookups(false));
     assert_eq!(
         top(&mut core, "week", "t1", now),
-        refused("Guild experience in 7 days needs a Hypixel API key. Ask an admin to set one.")
+        refused("Guild experience in 7 days needs a Hypixel key. Ask an admin to set one.")
     );
     let mut core = core_from(settings());
     assert_eq!(

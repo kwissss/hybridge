@@ -195,7 +195,7 @@ fn the_overview_shows_each_key_that_is_set() {
         ),
         (true, false, format!("API key: {checking}")),
         (false, true, format!("Guild key: {checking}")),
-        (false, false, "API key: not set".into()),
+        (false, false, "Hypixel key: not set".into()),
     ] {
         let (mut core, now) = steve_in_the_guild(keys(application, guild));
         let overview = text(&open(&mut core, now));

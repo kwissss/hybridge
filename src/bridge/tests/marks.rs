@@ -166,8 +166,8 @@ fn without_the_list_the_checklist_shows_plain_marks() {
         ⬜ Officer channel\n\
         ⬜ Officer roles\n\
         ⬜ Admin roles\n\
-        ⬜ Hypixel API key\n\
-        [Log channel][Officer channel][Officer roles][Admin roles][Hypixel API key]\n\
+        ⬜ Hypixel key\n\
+        [Log channel][Officer channel][Officer roles][Admin roles][Hypixel key]\n\
         ---"
     );
 }
@@ -214,8 +214,8 @@ fn recommended_items_never_get_the_next_mark() {
             {TODO} Officer channel\n\
             {TODO} Officer roles\n\
             {TODO} Admin roles\n\
-            {TODO} Hypixel API key\n\
-            [Log channel][Officer channel][Officer roles][Admin roles][Hypixel API key]\n\
+            {TODO} Hypixel key\n\
+            [Log channel][Officer channel][Officer roles][Admin roles][Hypixel key]\n\
             ---"
         )),
         "{shown}"

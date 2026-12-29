@@ -78,7 +78,7 @@ impl Core {
         } else {
             parts.settings(self.some_setting_fields(panel, &[Key::PurgeLastSeen]));
             parts.push(Block::Text(
-                "-# The other stay conditions need a Hypixel API key.".into(),
+                "-# The other stay conditions need a Hypixel key.".into(),
             ));
         }
         parts.settings(self.protected_ranks(panel));

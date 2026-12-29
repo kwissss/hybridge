@@ -21,7 +21,7 @@ use super::discord_text::OutsideText;
 use super::lookups::{Asking, OtherMember, Profile, Question, Read};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 
-pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel API key. Ask an admin to set one.";
+pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
 
 // A player's data on their selected profile, for a lookup.
 pub struct MemberProfile {

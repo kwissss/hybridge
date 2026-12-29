@@ -98,7 +98,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
     let (mut core, now) = connected_core_with(settings().with_lookups(false));
     let actions = core.handle(profile_link("kwis."), now);
     assert!(
-        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }] if card_text(card).starts_with("Linking by Hypixel profile needs a Hypixel API key.")),
+        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }] if card_text(card).starts_with("Linking by Hypixel profile needs a Hypixel key.")),
         "{actions:?}"
     );
 }

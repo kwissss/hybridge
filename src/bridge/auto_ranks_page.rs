@@ -46,11 +46,11 @@ const RANKS_FAILED: &str = "Hypixel didn't send the guild's ranks. Open the page
 const NO_RANKS: &str =
     "The guild has no ranks to climb yet. Add ranks in the game, then open this page again.";
 // Without a key, only the member list names ranks, and it names only the ranks that members hold.
-const NO_HELD_RANKS: &str = "No member holds a rank to climb yet. Ranks that nobody holds show here with a Hypixel API key, or once a member holds one.";
+const NO_HELD_RANKS: &str = "No member holds a rank to climb yet. Ranks that nobody holds show here with a Hypixel key, or once a member holds one.";
 const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridge account's rank.";
 
 pub(super) const NOT_DONE: &str = "The preview isn't done yet. Confirm once it shows every member.";
-const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
+const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel key.";
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
 const PLACE_OFF: &str = "Write a coleweight place from 1 to 5,000, such as 1000, or off.";
 
