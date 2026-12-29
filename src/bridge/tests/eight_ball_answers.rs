@@ -258,8 +258,8 @@ fn answers_from_a_variable_show_their_count_and_cannot_change() {
 fn the_form_refuses_an_answer_that_the_game_cannot_take() {
     let long = |quote: &str, length: u32| {
         format!(
-            "\"{quote}\" is too long for the game. An answer can have 90 letters, and this one \
-             has {length}. Letters such as é and emojis count as more than one."
+            "\"{quote}\" has {length} letters in the game, but only 90 fit. Shorten it: é and \
+             emojis count as more than one letter."
         )
     };
     let link = |quote: &str| {

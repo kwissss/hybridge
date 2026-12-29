@@ -49,13 +49,16 @@ fn an_answer_that_the_game_cannot_take_stops_the_start_only_from_the_variable() 
         "a".repeat(91),
         many.join("|"),
         "yes|§".into(),
+        // 46 letters of 2 bytes.
+        "é".repeat(46),
     ] {
         assert_eq!(
             resolved(Some(&text), None).unwrap_err(),
             [ConfigError::Invalid {
                 source: env_source(VARIABLE),
-                expected: "at most 25 answers with | between them, each at most 90 letters and \
-                           without a link",
+                expected: "at most 25 answers with | between them, each without a link, with \
+                           something that shows in the game, and with at most 90 letters, where \
+                           é and emojis count as more than one",
             }],
             "{text}"
         );
