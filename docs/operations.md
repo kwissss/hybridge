@@ -164,7 +164,9 @@ Each event that makes Hybridge do something, such as a chat line or a slash comm
 
 The exports hold the names and UUIDs of players. A trace names the player whom its event is about, in `hybridge.player.name` and `hybridge.player.uuid`. A log line names each player who joins or leaves the guild, is kicked, gets or loses a link, or has a new name, in fields such as `player_name` and `player_uuid`.
 
-Each request that carries a Hypixel key logs the line `a request with a Hypixel key goes out`. Its fields are `request` for the kind of the request, `key` for the key (`application` or `guild`), and `cause` for what asked, such as `level` or `role sync`. The person who asked is in `discord_user`, or in `player_name` and `player_uuid` for a command in the game, a join request, or a join. The line never names the player who was looked up, and it belongs to no trace, because the trace can name them.
+Each request that carries a Hypixel key logs the line `a request with a Hypixel key goes out`. Its fields are `request` for the kind of the request, `key` for the key (`application` or `guild`), and `cause` for what asked, such as `level` or `role sync`.
+
+The person who asked is in `discord_user`, or in `player_name` and `player_uuid` for a command in the game, a join request, or a join. The role sync and the key check at the start name nobody, because no person asked. The line names a looked-up player only when that player is the one who asked. It belongs to no trace, because a trace can name the looked-up player.
 
 ## Verify a release
 
