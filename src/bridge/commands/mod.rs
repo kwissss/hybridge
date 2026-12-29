@@ -47,6 +47,7 @@ pub(super) mod mute;
 pub(super) mod networth;
 mod next_mayor;
 pub(super) mod next_rank;
+mod next_rank_text;
 pub(super) mod online;
 mod pick;
 pub(super) mod player_commands;

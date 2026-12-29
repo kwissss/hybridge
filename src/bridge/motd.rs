@@ -3,12 +3,13 @@ use std::num::NonZeroU64;
 use std::time::Instant;
 
 use super::cards::{GREEN, RED, YELLOW};
-use super::chat_line::{self, ClassifiedLine, MotdReply};
+use super::chat_line::ClassifiedLine;
 use super::commands::replies;
 use super::discord_text::OutsideText;
 use super::game_permissions::GamePermission;
 use super::guild_reads::{Answer, GuildRead};
 use super::in_game::{GameLine, TooLong};
+use super::line_parser::{self, MotdReply};
 use super::runner::{GuildCommand, NO_ANSWER, Outcome, ReplyLine};
 use super::{Action, Card, Core, Mark, MotdSchedule};
 
@@ -159,7 +160,7 @@ impl GuildCommand for MotdStep {
 
     // A MOTD line can hold a colon, so the reply is read without the colon rule for chat.
     fn read(&self, line: &ReplyLine) -> Option<Outcome> {
-        chat_line::motd_replies(line.line).find_map(|(part, reply)| {
+        line_parser::motd_replies(line.line).find_map(|(part, reply)| {
             if reply == Some(self.reply) {
                 return Some(Outcome::Answered(part.into()));
             }
@@ -295,7 +296,7 @@ impl Core {
     pub(super) fn motd_listed(&mut self, output: Result<&[&str], &str>) -> Vec<Action> {
         self.motd.reading = false;
         let lines = match output {
-            Ok(output) => chat_line::motd_lines(output),
+            Ok(output) => line_parser::motd_lines(output),
             Err(reply) => Err(reply.to_string()),
         };
         self.motd.lines = Some(lines.clone());

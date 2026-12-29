@@ -28,6 +28,7 @@ SCOPE = [
     "src/bridge/guild_api.rs",
     "src/bridge/directory.rs",
     "src/bridge/lookups.rs",
+    "src/bridge/player_api.rs",
     "src/bridge/hypixel_news.rs",
     "src/bridge/skyblock_election.rs",
 ]
@@ -46,7 +47,7 @@ REVIEWED = {
     "src/minecraft/location.rs server_name": "None means an unreadable body, which the caller warns about and skips",
     "src/bridge/directory.rs player_of": "a 200 answer always names a player",
     "src/bridge/directory.rs players_of": "an answer with no player is an empty list",
-    "src/bridge/lookups.rs museums_of": "an answer with no museum is an empty map",
+    "src/bridge/player_api.rs museums_of": "an answer with no museum is an empty map",
 }
 
 OPTION_FN = re.compile(r"\bfn (\w+)\b[^{;]*?->\s*Option<", re.DOTALL)

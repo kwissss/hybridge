@@ -1,8 +1,8 @@
 use super::guild::{Guild, GuildInput, LineError, NameCheck, Reply, officer, plain};
 use super::{Definition, Level};
-use crate::bridge::chat_line::LEFT_GUILD;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::in_game::GameLine;
+use crate::bridge::line_parser::LEFT_GUILD;
 
 pub const LEAVE: Definition = Definition {
     level: Level::Admin,

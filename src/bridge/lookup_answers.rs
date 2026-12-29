@@ -20,7 +20,8 @@ use super::commands::trophy_fish::{TROPHY_FISH, trophy_fish_answer};
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
-use super::lookups::{Asking, OtherMember, Profile, Question, Read};
+use super::lookups::{Asking, Question, Read};
+use super::player_api::{OtherMember, Profile};
 use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";

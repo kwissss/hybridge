@@ -7,8 +7,8 @@ use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::shortened;
 use crate::bridge::bold::bold;
 use crate::bridge::lookup_answers::NO_API_KEY;
-use crate::bridge::lookups::Profile;
 use crate::bridge::networth::Museum;
+use crate::bridge::player_api::Profile;
 use crate::bridge::{Action, Core, Key, Settings};
 
 pub const NETWORTH: Definition = Definition {
