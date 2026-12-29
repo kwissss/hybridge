@@ -8,12 +8,12 @@ use super::members_page::BRIDGE_ACCOUNT;
 use super::panel::{open, panel_of, panel_press, text};
 use super::*;
 
-const OUTSIDE: &str = "Target is outside this key's guild";
+pub(super) const OUTSIDE: &str = "Target is outside this key's guild";
 const CLOSED: &str = "This endpoint is not available to guild keys";
 const INVALID: &str = "Invalid API key";
 const NOT_AVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 
-fn refused(fetch: Fetch, cause: &str) -> Event {
+pub(super) fn refused(fetch: Fetch, cause: &str) -> Event {
     let body = format!(r#"{{"success":false,"cause":"{cause}"}}"#);
     fetched_with_limit(fetch, 403, &body, None)
 }

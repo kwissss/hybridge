@@ -445,6 +445,8 @@ impl World {
                 self.handle(Event::JoinedServer {
                     server: SERVER,
                     member: role(member),
+                    username: "steve".into(),
+                    bot: false,
                 });
             }
         } else {

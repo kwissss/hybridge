@@ -41,7 +41,7 @@ Start with only Officer Chat. When the relay works, add the permissions for the 
    1. On the Installation page, turn off User Install.
    2. On the same page, set Install Link to None. Discord does not let an application with an install link become private.
    3. On the Bot page, turn off Public Bot.
-3. On the Bot page, under Privileged Gateway Intents, turn on the Message Content intent. The Server Members intent is optional: with it, a linked member who rejoins the server gets their roles and nickname back at once, and the Link members page also suggests server members who have the same name as the player. Restart Hybridge after you turn it on.
+3. On the Bot page, under Privileged Gateway Intents, turn on the Message Content intent. The Server Members intent is optional: with it, a linked member who rejoins the server gets their roles and nickname back at once, [auto-link](configuration.md#settings) links a player who joins the server later at once instead of within an hour, and the Link members page also suggests server members who have the same name as the player. Restart Hybridge after you turn it on.
 4. On the Bot page, click Reset Token, and copy the token. Discord shows it only once. Hybridge reads it from `HYBRIDGE__DISCORD__TOKEN`.
 5. On the OAuth2 page, under OAuth2 URL Generator, tick the scope `bot`. Then tick these bot permissions: View Channels, Send Messages, Read Message History, Add Reactions, Embed Links, Attach Files, Manage Webhooks, Manage Roles, and Manage Nicknames. The generated URL then ends in `permissions=939641920&integration_type=0&scope=bot`.
 6. Open the generated URL, and add the bot to your server.
@@ -54,7 +54,7 @@ The bot also runs with fewer permissions. Without Manage Webhooks, it cannot pos
 
 ## Hypixel keys
 
-SkyBlock lookups, `!seen`, `/link` with a player name, and guild data, such as guild experience and join dates, need a key for the Hypixel API. Hypixel has two kinds that Hybridge uses, and both come from the [Hypixel Developer Dashboard](https://developer.hypixel.net/):
+SkyBlock lookups, `!seen`, `/link` with a player name, auto-link, and guild data, such as guild experience and join dates, need a key for the Hypixel API. Hypixel has two kinds that Hybridge uses, and both come from the [Hypixel Developer Dashboard](https://developer.hypixel.net/):
 
 | Key       | Who makes it                            | What it reads                                            | Variable                       |
 | --------- | --------------------------------------- | -------------------------------------------------------- | ------------------------------ |

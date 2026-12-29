@@ -290,6 +290,8 @@ fn a_rejoin_of_the_server_after_a_login_under_the_new_name_takes_no_roles() {
             .handle(Event::JoinedServer {
                 server: SERVER,
                 member: role(STEVE_ON_DISCORD),
+                username: "steve".into(),
+                bot: false,
             });
         let syncs: Vec<_> = (bridge.syncs_of(STEVE_ON_DISCORD))
             .map(|sync| (&sync.remove[..], &sync.reason[..]))
@@ -315,6 +317,8 @@ fn a_leaving_role_waits_while_the_list_can_show_the_old_name_of_the_linked_membe
         .handle(Event::JoinedServer {
             server: SERVER,
             member: role(STEVE_ON_DISCORD),
+            username: "steve".into(),
+            bot: false,
         });
     assert!(!bridge.loses_the_roles(STEVE_ON_DISCORD));
 }

@@ -20,8 +20,8 @@ const REPLY_TIME: Duration = Duration::from_secs(5 * 60);
 // Discord refused gets another try after this long.
 const DM_RETRY: Duration = Duration::from_secs(24 * 3600);
 
-// The notices about links that version 0.1.10 and older made from the members' Hypixel profiles
-// without asking. No new link gets one.
+// The notices about the links of auto-link, and those that version 0.1.10 and older made from the
+// members' Hypixel profiles without asking.
 #[derive(Default)]
 pub struct LinkNotices {
     // Links that their members have not heard about yet.
@@ -37,6 +37,13 @@ impl LinkNotices {
             waiting,
             ..Self::default()
         }
+    }
+
+    // One notice waits for each member, about their last link.
+    pub(super) fn add(&mut self, link: Link) -> Action {
+        self.waiting.retain(|notice| notice.discord != link.discord);
+        self.waiting.push(link);
+        Action::Save(Part::LinkNotices(self.waiting.clone()))
     }
 }
 

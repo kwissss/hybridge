@@ -37,7 +37,7 @@ fn on_new_server(control: &str, values: &[&str]) -> Event {
     }
 }
 
-fn leaves_old_server(core: &mut Core, now: Instant) {
+pub(super) fn leaves_old_server(core: &mut Core, now: Instant) {
     let overview = member_press("open:overview", &[], &[ADMIN_ROLE], false, "t1");
     core.handle(overview, now);
     core.handle(panel_press("area:bridge_topic", &[], "b1"), now);
@@ -47,11 +47,12 @@ fn leaves_old_server(core: &mut Core, now: Instant) {
     assert!(left.contains(&unpinned), "{left:?}");
 }
 
-fn starts_on_new_server(core: &mut Core, now: Instant) {
+pub(super) fn starts_on_new_server(core: &mut Core, now: Instant) -> Vec<Action> {
     core.handle(full_access(OTHER_SERVER), now);
     let opened = core.handle(manager_on(OTHER_SERVER, "t2"), now);
     let pinned = Action::Save(Part::BridgeServer(Some(OTHER_SERVER)));
     assert!(opened.contains(&pinned), "{opened:?}");
+    opened
 }
 
 fn moves(core: &mut Core, now: Instant) {
@@ -150,6 +151,8 @@ fn a_late_refused_rename_does_not_stop_the_rename_on_the_new_server() {
     let joins = |server| Event::JoinedServer {
         server,
         member: role(7),
+        username: "steve".into(),
+        bot: false,
     };
     for before_config in [false, true] {
         let (mut core, now) = on_old_server(synced_settings());

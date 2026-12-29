@@ -116,6 +116,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::RankRoles, "rank_roles"),
         (Key::SyncNicknames, "nicknames"),
         (Key::NicknameExemptRoles, "nicknames"),
+        (Key::AutoLink, "roles"),
         (Key::Prefix, "commands"),
         (Key::GameCommands, "commands"),
         (Key::FunCommands, "commands"),

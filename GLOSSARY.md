@@ -329,7 +329,7 @@ The image of a player's head that the head service gives for the current skin. A
 _Avoid_: Head image, skin
 
 **Mark**:
-An emoji of the bot's Discord application before a line, which says what it is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the transparent blank mark holds the place of a head emoji that is uploading. In the code, `BlankMarks` are the posts that show the blank mark until their edit.
+An emoji of the bot's Discord application before a line, which says what it is about, such as online, warning, or banned. A page mark stands for a page of the `/config` panel, and the transparent blank mark holds the place of a head emoji that is uploading.
 _Avoid_: Icon, icon set, status emoji
 
 **Chat look**:
@@ -361,7 +361,7 @@ A chat line from the game that the bridge does not understand and that no waitin
 _Avoid_: Unknown message, unparsed line
 
 **Trace note**:
-What the bridge notes about one event for the event's trace, beside the event's actions. It holds fixed names, times, and the UUID and the name of the player whom the event is about, never the text of a line or an argument of a command.
+What the bridge notes about one event for the event's trace, beside the event's actions.
 _Avoid_: Trace action, span action
 
 ## Commands
@@ -499,8 +499,12 @@ A free slot that the waitlist holds for 24 hours for the first player in the que
 _Avoid_: Invite (the guild invite is only one part of an offer), reservation
 
 **Link**:
-The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile, or which an admin sets with /forcelink.
+The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile, or which /forcelink or auto-link makes.
 _Avoid_: Connection
+
+**Auto-link**:
+A link that the bridge makes because the Hypixel profile of a player who joins the guild names a server member. It reads the profile once, at the join, and stores the Discord name for 7 days.
+_Avoid_: Auto-verify
 
 **Link members**:
 The page under Members where admins, and roles with /forcelink, link unlinked guild members to their Discord accounts.

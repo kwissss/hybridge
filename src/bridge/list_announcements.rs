@@ -36,6 +36,7 @@ impl Core {
                 actions.extend(self.ranks_listed(now));
                 actions.extend(self.bans_outside());
                 actions.extend(self.join_dates_outside());
+                actions.extend(self.join_names_outside());
                 actions.extend(self.rank_records_listed(now));
                 actions.extend(self.gains_outside(now));
                 self.slots_after_list(now);
@@ -59,6 +60,7 @@ impl Core {
                 let mut actions = self.sync_link_of(uuid);
                 actions.extend(self.bans_outside());
                 actions.extend(self.join_dates_outside());
+                actions.extend(self.join_names_outside());
                 actions
             }
             ListAnnouncement::Settled => {
@@ -69,6 +71,7 @@ impl Core {
                 actions.extend(self.gains_outside(now));
                 actions.extend(self.bans_outside());
                 actions.extend(self.join_dates_outside());
+                actions.extend(self.join_names_outside());
                 actions
             }
         }

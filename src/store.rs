@@ -27,6 +27,7 @@ mod emoji_art;
 mod guild_ranks;
 mod inactivity;
 mod join_dates;
+mod join_links;
 mod last_seen;
 mod left_server;
 mod limits;
@@ -119,6 +120,7 @@ impl Store {
             inactivity_graces: self.inactivity_graces()?,
             limit_uses: self.limit_uses()?,
             join_dates: self.join_dates()?,
+            join_links: self.join_links()?,
             departures: self.departures()?,
             pending_approvals: self.pending_approvals()?,
             player_names: self.player_names()?,
@@ -164,6 +166,7 @@ impl Store {
             Part::InactivityGraces(graces) => self.save_inactivity_graces(graces),
             Part::LimitUses(uses) => self.save_limit_uses(uses),
             Part::JoinDates(dates) => self.save_join_dates(dates),
+            Part::JoinLinks(links) => self.save_join_links(links),
             Part::Departures(departures) => self.save_departures(departures),
             Part::PendingApprovals(pending) => self.save_pending_approvals(pending),
             Part::PlayerNames(changes) => self.save_player_names(changes),
@@ -278,6 +281,8 @@ mod deleting_migration_tests;
 mod dice_stats_tests;
 #[cfg(test)]
 mod guild_rank_tests;
+#[cfg(test)]
+mod join_link_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]

@@ -14,7 +14,7 @@ use super::{Action, Card, Core, GREEN, LoginNotices, NamedPlayer, PlayerLog, RED
 #[derive(Default)]
 pub(super) struct GuildNotifications {
     pub(super) finding: Waiting<Line>,
-    next: u64,
+    pub(super) next: u64,
 }
 
 impl GuildNotifications {
@@ -153,7 +153,11 @@ impl Core {
             .and_then(|officer| officer.kick.clone());
         actions.extend(self.leave_notification(kind, text, player, kick, line.at, now));
         if kind == Notification::JoinedGuild {
+            let uuid = player.map(|player| player.uuid);
             actions.extend(self.guild_join_found(found, line.at, line.welcomed, now));
+            if let Some(uuid) = uuid {
+                actions.extend(self.read_joined_profile(uuid, line.at, line.number, now));
+            }
         }
         // The notice names the officer, so the bridge account's head would mislead.
         let head = player
