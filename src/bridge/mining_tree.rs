@@ -14,3 +14,8 @@ pub(super) fn slot(member: &Value) -> String {
         _ => "mining".into(),
     }
 }
+
+// The perks of the slot in use, each with its level.
+pub(super) fn perks(member: &Value) -> &Value {
+    &member["skill_tree"]["nodes"][slot(member)]
+}

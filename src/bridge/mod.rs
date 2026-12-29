@@ -249,6 +249,7 @@ use commands::Level;
 pub use commands::all as all_commands;
 pub use commands::approvals::PendingApproval;
 use commands::coleweight::ColeweightCommands;
+use commands::forge::Forges;
 pub use commands::fun::Random;
 use commands::guild_of::GuildOfCommands;
 use commands::mayor::Mayors;
@@ -401,6 +402,7 @@ pub struct Core {
     guild_of_commands: GuildOfCommands,
     next_ranks: NextRanks,
     mayors: Mayors,
+    forges: Forges,
     soopy: Soopy,
     bestiary: ListLookups<Bestiary>,
     collections: ListLookups<Collections>,
@@ -573,6 +575,7 @@ impl Core {
             guild_of_commands: GuildOfCommands::default(),
             next_ranks: NextRanks::default(),
             mayors: Mayors::default(),
+            forges: Forges::default(),
             soopy: Soopy::default(),
             bestiary: ListLookups::default(),
             collections: ListLookups::default(),

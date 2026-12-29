@@ -232,6 +232,7 @@ fn the_stored_words_stay_as_released() {
             "hotm",
             "nucleus",
             "corpses",
+            "forge",
             "fetchur",
             "coleweight",
             "coleweighttop",

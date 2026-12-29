@@ -3,6 +3,9 @@ use serde_json::Value;
 use super::discord_text::OutsideText;
 
 const FISHING_FESTIVAL: &str = "Fishing Festival";
+const MOLTEN_FORGE: &str = "Molten Forge";
+// Jerry's perk brings the perks of another mayor for 6 hours each, and Hypixel does not name them.
+const PERKPOCALYPSE: &str = "Perkpocalypse";
 
 // The answer of Hypixel's election endpoint.
 pub(super) struct Election {
@@ -63,12 +66,21 @@ impl Election {
         })
     }
 
-    // The perk decides and not the mayor's name, because Marina runs without it too, and a
-    // minister can bring it.
     pub(super) fn has_fishing_festival(&self) -> bool {
+        self.has(FISHING_FESTIVAL)
+    }
+
+    // Whether the Forge is faster in the whole term. None when it can change within the term.
+    pub(super) fn has_molten_forge(&self) -> Option<bool> {
+        (!self.has(PERKPOCALYPSE)).then(|| self.has(MOLTEN_FORGE))
+    }
+
+    // The perk decides and not the mayor's name, because Marina runs without her festival too, and a
+    // minister can bring a perk.
+    fn has(&self, name: &str) -> bool {
         (self.mayor.perks.iter())
             .chain(self.minister.iter().flat_map(|minister| &minister.perks))
-            .any(|perk| perk.name.plain() == FISHING_FESTIVAL)
+            .any(|perk| perk.name.plain() == name)
     }
 }
 

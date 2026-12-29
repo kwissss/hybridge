@@ -40,7 +40,7 @@ impl List for Collections {
             .find_map(|how| best(&typed, self.0.iter().map(|(words, _)| words), how))
             .map(|at| {
                 let collection = self.0[at].1.clone();
-                Lookup::new(&COLLECTION, move |profile, _| {
+                Lookup::new(&COLLECTION, move |profile, _, _| {
                     collection_answer(profile, &collection)
                 })
             })

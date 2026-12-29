@@ -83,6 +83,11 @@ fn set_longest_values(member: &mut Value) {
         },
         "mineshafts_entered": 1_234_567,
     });
+    // The item with the longest name, in each of the 7 slots.
+    for slot in ["1", "2", "3", "4", "5", "6", "7"] {
+        member["forge"]["forge_processes"]["forge_1"][slot] =
+            json!({"id": "CRYSTAL_HOLLOWS_TRAVEL_SCROLL", "startTime": 1_699_999_000_000_u64});
+    }
     member["collection"] = json!({"LOTUS": 249_999, "MITHRIL_ORE": EXPERIENCE});
 }
 
@@ -318,6 +323,18 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         |player| lookup(player, "!corpses"),
         &[
             "{player} (Pomegranate) 4,938,268 corpses, Lapis 1,234,567, Umber 1,234,567, Tungsten 1,234,567, Vanguard 1,234,567, from 1,234,567 mineshafts",
+        ],
+    ),
+    (
+        "forge",
+        |player| {
+            let no_election = fetched_with_limit(Fetch::Election, 503, "", None);
+            asks(player, "!forge", vec![no_election, profiles()])
+        },
+        &[
+            "{player} (Pomegranate) forge, Travel Scroll to the Crystal Hollows in at most 9h 43m, Travel Scroll to the Crystal Hollows in at most 9h 43m, ",
+            ", and ",
+            " more",
         ],
     ),
     (

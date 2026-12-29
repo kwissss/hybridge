@@ -51,7 +51,8 @@ pub(super) fn needed<'a, T>(
     }
 }
 
-type AnswerOf = dyn Fn(&MemberProfile, &Settings) -> Result<CommandAnswer, String> + Send;
+type AnswerOf =
+    dyn Fn(&MemberProfile, &Settings, SystemTime) -> Result<CommandAnswer, String> + Send;
 
 // A command's question about a player's selected profile. The command's module gives the answer.
 pub struct Lookup {
@@ -60,10 +61,12 @@ pub struct Lookup {
 }
 
 impl Lookup {
-    // The answer also gets the settings, such as the filtered words.
+    // The answer also gets the settings, such as the filtered words, and the time.
     pub(super) fn new(
         definition: &'static Definition,
-        answer: impl Fn(&MemberProfile, &Settings) -> Result<CommandAnswer, String> + Send + 'static,
+        answer: impl Fn(&MemberProfile, &Settings, SystemTime) -> Result<CommandAnswer, String>
+        + Send
+        + 'static,
     ) -> Self {
         Self {
             definition,
@@ -76,7 +79,7 @@ impl Lookup {
         definition: &'static Definition,
         line: impl Fn(&MemberProfile) -> Result<String, String> + Send + 'static,
     ) -> Self {
-        Self::new(definition, move |profile, _| {
+        Self::new(definition, move |profile, _, _| {
             line(profile).map(CommandAnswer::in_game)
         })
     }
@@ -170,6 +173,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let at = (read.as_ref().ok()).and_then(|read| self.old_read(read.at, now));
+        let wall = self.wall_time(now);
         let mut actions = Vec::new();
         for (requester, lookup, player) in self.lookup_commands.asking.collect(uuid) {
             let profile = needed(read, &player).map(|found| MemberProfile {
@@ -179,8 +183,9 @@ impl Core {
                 bank: found.bank,
                 others: found.others.clone(),
             });
-            let answer = (profile.and_then(|profile| (lookup.answer)(&profile, &self.settings)))
-                .unwrap_or_else(|text| failure(lookup.definition, text));
+            let answer = (profile
+                .and_then(|profile| (lookup.answer)(&profile, &self.settings, wall)))
+            .unwrap_or_else(|text| failure(lookup.definition, text));
             actions.extend(self.answer(requester, answer.read_at(at)));
         }
         actions

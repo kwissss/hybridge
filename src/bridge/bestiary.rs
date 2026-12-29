@@ -99,14 +99,14 @@ impl Bestiary {
                 best(&typed, families, how)
                     .map(|at| {
                         let families = self.families[at].1.clone();
-                        Lookup::new(&BESTIARY, move |profile, _| {
+                        Lookup::new(&BESTIARY, move |profile, _, _| {
                             Ok(family_answer(profile, &families))
                         })
                     })
                     .or_else(|| {
                         best(&typed, areas, how).map(|at| {
                             let area = self.areas[at].1.clone();
-                            Lookup::new(&BESTIARY, move |profile, settings| {
+                            Lookup::new(&BESTIARY, move |profile, settings, _| {
                                 Ok(area_answer(profile, &area, page, settings))
                             })
                         })

@@ -27,6 +27,8 @@ mod events;
 mod fetchur;
 pub(super) mod floor;
 pub(super) mod force_link;
+pub(super) mod forge;
+mod forge_recipes;
 pub(super) mod fun;
 pub(super) mod guild;
 mod guild_info;
@@ -113,6 +115,7 @@ const COMMANDS: &[Definition] = &[
     hotm::HOTM,
     nucleus::NUCLEUS,
     corpses::CORPSES,
+    forge::FORGE,
     fetchur::FETCHUR,
     coleweight::COLEWEIGHT,
     coleweight_top::COLEWEIGHT_TOP,

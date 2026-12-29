@@ -191,12 +191,13 @@ impl Core {
         self.version_read(&json, now)
     }
 
-    // The members who wait for the mayor get an answer after a failed read too.
+    // The members who wait for the mayor or the Forge get an answer after a failed read too.
     pub(super) fn election_fetched(&mut self, body: Option<&str>, now: Instant) -> Vec<Action> {
         let json = body.and_then(|body| serde_json::from_str(body).ok());
         let election = json.as_ref().and_then(Election::read);
         let mut actions = self.election_read(election.as_ref());
         actions.extend(self.mayor_read(election, now));
+        actions.extend(self.forge_election_read(now));
         actions
     }
 

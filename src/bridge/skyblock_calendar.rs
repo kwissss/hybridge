@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 // SkyBlock year 1 started at this Unix time.
@@ -152,6 +153,11 @@ impl MayorVote {
     // When the winner takes office.
     pub(super) fn ends(self) -> SystemTime {
         SkyBlockDay(self.year * DAYS_IN_YEAR + VOTE_ENDS).start()
+    }
+
+    // The time in office of the winner of this year's vote.
+    pub(super) fn term(year: u64) -> Range<SystemTime> {
+        Self { year }.ends()..Self { year: year + 1 }.ends()
     }
 
     // The first vote from this one on with a special candidate, and the name of the candidate.

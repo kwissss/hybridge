@@ -96,6 +96,7 @@ mod feature_permissions;
 mod fetchur;
 mod finding_members;
 mod floors;
+mod forge;
 mod full_syncs;
 mod fun;
 mod fun_text;
