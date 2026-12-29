@@ -318,6 +318,11 @@ impl Core {
             Notification::LeftGuild | Notification::Kicked => {
                 return self.member_left(asked, player, now);
             }
+            // The line does not say which rank the old Guild Master has now.
+            Notification::Transferred => {
+                self.want_member_list(ListWanted::Fresh, now);
+                return vec![];
+            }
             _ => return vec![],
         };
         let key = asked.to_ascii_lowercase();

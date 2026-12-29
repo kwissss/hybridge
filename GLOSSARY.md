@@ -59,7 +59,7 @@ The bridge channel for officer chat.
 _Avoid_: Officer bridge channel, staff channel
 
 **Guild notification**:
-A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in, logs out, or is kicked, promoted, demoted, or muted, or a gift, a guild level-up, or a completed guild quest tier.
+A change in the guild that Hypixel announces in chat, such as a member who joins, leaves, logs in or out, or is kicked, promoted, demoted, or muted, or a Guild Master transfer, a gift, a guild level-up, or a completed quest tier.
 _Avoid_: Guild activity, guild event (events are of SkyBlock), guild log
 
 **Login notice**:
