@@ -343,8 +343,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if !in_guild {
-            self.lookups.guild_key_elsewhere = false;
-            self.join_links.wait_for_list();
+            self.account_outside();
         }
         let guild = self.shown_guild.name();
         let actions = self.bridge_account.listed(in_guild, reply, guild, now);
@@ -370,10 +369,14 @@ impl Core {
     // roles from every member.
     pub(super) fn account_left(&mut self, reply: OutsideText, now: Instant) -> Vec<Action> {
         self.bridge_account.leaves += 1;
-        self.lookups.guild_key_elsewhere = false;
-        self.join_links.wait_for_list();
+        self.account_outside();
         let guild = self.shown_guild.name();
         self.bridge_account.listed(false, &reply, guild, now)
+    }
+
+    fn account_outside(&mut self) {
+        self.lookups.guild_key_elsewhere = false;
+        self.join_links.wait_for_list();
     }
 
     // An invitation of the account, or the invitations that came while it was offline.

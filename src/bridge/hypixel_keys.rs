@@ -81,7 +81,6 @@ impl KeyState {
         }
     }
 
-    // No new fetch goes out with the key.
     pub(super) fn paused(self, now: Instant) -> bool {
         matches!(self, KeyState::Rejected { paused_until } if now < paused_until)
     }
@@ -167,7 +166,7 @@ impl Core {
 
     // Outside a guild, no key reads the guild of the bridge account, so the refusal says nothing
     // about the key.
-    pub(super) fn guild_key_refused_guild(&mut self) -> Option<Action> {
+    pub(super) fn guild_key_is_elsewhere(&mut self) -> Option<Action> {
         if self.bridge_account.outside_guild()
             || std::mem::replace(&mut self.lookups.guild_key_elsewhere, true)
         {
