@@ -9,7 +9,7 @@ use tracing::{Instrument, error, info, warn};
 use crate::api::Api;
 use crate::bridge::{
     Action, AlertKind, AlertLevel, Event, Fetch, Fetched, HeadUpload, HypixelKey, MemberSearch,
-    NetworthFailure, PanelResponse, PostOutcome, Response, ServerMemberRead, Side, StopReason,
+    PanelResponse, PostOutcome, Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
@@ -25,6 +25,7 @@ mod apply;
 mod edits;
 mod game_lines;
 mod key_requests;
+mod networth;
 mod player_log;
 mod posts;
 mod queue;
@@ -202,11 +203,7 @@ impl Effects {
             Action::Fetch(fetch) => self.fetch(fetch, HypixelKey::Application),
             Action::FetchWithGuildKey(fetch) => self.fetch(fetch, HypixelKey::Guild),
             Action::CalculateNetworth { player, question } => {
-                let networth = self.networth.clone();
-                let calculated = move |total| Event::NetworthCalculated { player, total };
-                self.reply(calculated(Err(NetworthFailure::Other)), async move {
-                    calculated(networth.total(*question).await)
-                });
+                self.calculate_networth(player, *question)
             }
             Action::AddReaction {
                 channel,
