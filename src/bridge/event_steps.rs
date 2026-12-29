@@ -40,6 +40,7 @@ impl Core {
         actions.extend(self.place_commands());
         if first {
             actions.extend(self.start_waitlist(now));
+            actions.extend(self.start_link_message());
             actions.extend(self.end_kept_approvals());
         }
         actions.extend(self.connection_tick(now));

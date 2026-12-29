@@ -19,6 +19,7 @@ Where a row lists several values, the first one is the default.
 | `discord.admin_roles`           | `HYBRIDGE__DISCORD__ADMIN_ROLES`           | none                                                                                     |
 | `discord.admin_users`           | `HYBRIDGE__DISCORD__ADMIN_USERS`           | none, as `123,456` with Discord user IDs, only with the variable                         |
 | `discord.verified_role`         | `HYBRIDGE__DISCORD__VERIFIED_ROLE`         | none                                                                                     |
+| `discord.link_channel`          | `HYBRIDGE__DISCORD__LINK_CHANNEL`          | none                                                                                     |
 | `discord.guild_member_roles`    | `HYBRIDGE__DISCORD__GUILD_MEMBER_ROLES`    | none, as `123,456`                                                                       |
 | `discord.join_roles`            | `HYBRIDGE__DISCORD__JOIN_ROLES`            | none, as `123,456`                                                                       |
 | `discord.rank_roles`            | `HYBRIDGE__DISCORD__RANK_ROLES`            | none, as `Officer=123,Member=456`                                                        |

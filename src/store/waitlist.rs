@@ -5,7 +5,7 @@ use rusqlite::params;
 use super::{ReadError, Store, discord_id, player_uuid, sql_id, unix};
 use crate::bridge::{MessageRef, Offer, WaitlistState};
 
-fn message(channel: Option<i64>, message: Option<i64>) -> Option<MessageRef> {
+pub(super) fn message(channel: Option<i64>, message: Option<i64>) -> Option<MessageRef> {
     Some(MessageRef {
         channel: discord_id(channel?)?,
         message: discord_id(message?)?,

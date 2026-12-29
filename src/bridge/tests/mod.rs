@@ -148,6 +148,8 @@ mod limbo;
 mod line_kinds;
 mod link_members;
 mod link_members_without_intent;
+mod link_message;
+mod link_message_form;
 mod link_notice_buttons;
 mod link_notices;
 mod link_profile_reads;

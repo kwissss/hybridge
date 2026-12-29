@@ -23,6 +23,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("discord.officer_roles", "21,22"),
         ("discord.admin_roles", "23"),
         ("discord.verified_role", "31"),
+        ("discord.link_channel", "46"),
         ("discord.guild_member_roles", "32,36"),
         ("discord.join_roles", "35,37"),
         ("discord.rank_roles", "Officer=11,Guild Master=13"),

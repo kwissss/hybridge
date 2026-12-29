@@ -31,6 +31,7 @@ mod join_links;
 mod last_seen;
 mod left_server;
 mod limits;
+mod link_message;
 mod links;
 mod microsoft_token;
 mod migration;
@@ -109,6 +110,7 @@ impl Store {
         Ok(Kept {
             links: self.links()?,
             link_notices: self.link_notices()?,
+            link_message: self.link_message()?,
             mutes: self.mutes(now)?,
             last_seen: self.last_seen()?,
             downtimes: self.downtimes()?,
@@ -155,6 +157,7 @@ impl Store {
         match part {
             Part::Links(links) => self.save_links(links),
             Part::LinkNotices(notices) => self.save_link_notices(notices),
+            Part::LinkMessage(posted) => self.save_link_message(*posted),
             Part::Mutes(mutes) => self.save_mutes(mutes, now),
             Part::LastSeen(changes) => self.save_last_seen(changes),
             Part::Downtimes(downtimes) => self.save_downtimes(downtimes),
@@ -283,6 +286,8 @@ mod dice_stats_tests;
 mod guild_rank_tests;
 #[cfg(test)]
 mod join_link_tests;
+#[cfg(test)]
+mod link_message_tests;
 #[cfg(test)]
 mod link_tests;
 #[cfg(test)]

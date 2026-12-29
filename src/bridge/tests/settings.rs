@@ -111,6 +111,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::BanApproval, "limits"),
         (Key::DemoteApproval, "limits"),
         (Key::VerifiedRole, "roles"),
+        (Key::LinkChannel, "roles"),
         (Key::GuildMemberRoles, "roles"),
         (Key::JoinRoles, "roles"),
         (Key::RankRoles, "rank_roles"),

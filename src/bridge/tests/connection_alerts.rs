@@ -232,6 +232,8 @@ fn each_alert_kind_logs_at_its_level() {
         (AlertKind::GuildChatTurnedOn, AlertLevel::Info),
         (AlertKind::Invitation, AlertLevel::Info),
         (AlertKind::InvitationAccepted, AlertLevel::Info),
+        (AlertKind::LinkMessageNotPosted, AlertLevel::Error),
+        (AlertKind::LinkMessageWithoutId, AlertLevel::Warn),
         (AlertKind::LoggingOut, AlertLevel::Info),
         (AlertKind::LoginExpired, AlertLevel::Info),
         (AlertKind::LoginPrompt, AlertLevel::Warn),
