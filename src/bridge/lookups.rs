@@ -19,7 +19,8 @@ use super::{ByKey, HypixelKey, PlayerUuid, ProfileId};
 pub(super) const PLAYER_TTL: Duration = Duration::from_secs(3 * 3600);
 
 // Of the compressed answers about players. The pod has 128 MiB in all, and one answer has 2 MB on
-// average and up to 5 before the compression.
+// average and up to 5 before the compression. The profiles of one player, measured on 2026-12-29,
+// took 1.06 MB after it, so 15 of that size fit.
 const KEPT_BYTES: usize = 16 << 20;
 
 // Hypixel's API policy asks for one read of the guild for each sync of the roles, and names no time.
