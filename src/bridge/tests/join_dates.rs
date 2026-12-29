@@ -209,3 +209,25 @@ fn a_list_that_no_page_asked_for_reads_no_guild_but_the_next_page_does() {
     let opened = open_page(&mut core, later + Duration::from_secs(60));
     assert!(reads_guild(&opened));
 }
+
+#[test]
+fn the_next_page_reads_the_guild_after_a_promotion_shows_a_member_whose_join_was_missed() {
+    let (mut core, now) = alex_left_after_a_read();
+    let mut promoted = core.handle(line("Alex was promoted from Member to Elite"), now);
+    promoted.extend(core.handle(mojang_finds("Alex", ALEX), now));
+    assert!(!reads_guild(&promoted));
+    assert!(reads_guild(&open_page(&mut core, now)));
+}
+
+#[test]
+fn the_next_page_reads_the_guild_after_mojang_names_a_listed_player_without_a_join_date() {
+    let (mut core, now) = alex_left_after_a_read();
+    let opened = open_page(&mut core, now);
+    assert!(!reads_guild(&opened));
+    let with_dave = list_of_members("[MVP+] Dave ●  Bob ●  ");
+    let (later, listed) = read_list(&mut core, opened, now, with_dave);
+    let dave = PlayerUuid::parse("da7e0000da7e0000da7e0000da7e0000").unwrap();
+    let named = core.handle(mojang_finds("Dave", dave), later);
+    assert!(!reads_guild(&listed) && !reads_guild(&named));
+    assert!(reads_guild(&open_page(&mut core, later)));
+}

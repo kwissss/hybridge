@@ -161,9 +161,9 @@ impl Core {
         self.ask_hypixel_as(Question::Guild(uuid), asked, now)
     }
 
-    // The list shows members whose join the bridge did not see. The kept answer can be from before a
-    // join that gives a date, so the next question reads the guild. A page that asked for this list
-    // got the kept answer already, so it asks again.
+    // The list or a rank change shows members whose join the bridge did not see. The kept answer can
+    // be from before that join, so the next question reads the guild. A page that asked for this
+    // list got the kept answer already, so it asks again.
     pub(super) fn joins_missed(&mut self, unseen: &[PlayerUuid], now: Instant) -> Vec<Action> {
         if unseen
             .iter()
