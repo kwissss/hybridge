@@ -39,7 +39,7 @@ struct Searches {
     current: Option<String>,
     // The answer of the current search counts for nobody.
     ended: bool,
-    // None once the list and the bot's access allow it.
+    // Without a time, the round starts as soon as the member list and the bot's access are known.
     next_round: Option<Instant>,
 }
 
@@ -115,7 +115,7 @@ impl Core {
             && !self.bridge_account.is(uuid)
     }
 
-    // A crash after the save loses no name, because the tick sends the search after it.
+    // The tick of the same event sends the search, so the name is saved before it.
     pub(super) fn joined_profile_read(
         &mut self,
         uuid: PlayerUuid,
