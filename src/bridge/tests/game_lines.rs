@@ -23,6 +23,7 @@ pub(super) fn you_joined() -> Event {
     Event::ChatLine(ChatText {
         text: "You joined MyGuild!".into(),
         colors: vec![(0, MC_GREEN), (11, MC_GOLD), (18, MC_GREEN)],
+        sender: None,
     })
 }
 

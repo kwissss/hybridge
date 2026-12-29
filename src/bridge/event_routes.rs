@@ -18,9 +18,13 @@ impl Core {
             return self.old_server_answered(event);
         }
         match event {
-            Event::ChatLine(ChatText { text, colors }) => {
+            Event::ChatLine(ChatText {
+                text,
+                colors,
+                sender,
+            }) => {
                 self.raw_lines.came(&text);
-                let line = ClassifiedLine::new(&text, &colors);
+                let line = ClassifiedLine::new(&text, &colors, sender);
                 self.trace.received = Some(line_kind(line.as_ref()));
                 let Some(line) = line else {
                     return vec![];

@@ -12,6 +12,7 @@ fn red(text: &str) -> Event {
     Event::ChatLine(ChatText {
         text: text.into(),
         colors: vec![(0, 0xFF5555)],
+        sender: None,
     })
 }
 

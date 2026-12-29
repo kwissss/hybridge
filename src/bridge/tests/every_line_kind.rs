@@ -115,6 +115,7 @@ fn a_line_of_each_kind_does_something_or_has_a_reason_to_be_dropped() {
         let event = Event::ChatLine(ChatText {
             text: text.into(),
             colors: colors.to_vec(),
+            sender: None,
         });
         let actions = untagged(core.handle(event, now));
         match fate {

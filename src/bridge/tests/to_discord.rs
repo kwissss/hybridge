@@ -93,6 +93,7 @@ fn the_side_color_is_the_rank_color() {
         Event::ChatLine(ChatText {
             text: text.into(),
             colors: colors.to_vec(),
+            sender: None,
         })
     };
     let cases = [
