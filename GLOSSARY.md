@@ -463,7 +463,7 @@ A member on the purge list whom the admin leaves out of the kicks of this review
 _Avoid_: Excluded member, protected member
 
 **Automatic ranks**:
-The bridge's own promotions of guild members by the rank rules, once a day and when somebody runs `!nextrank`, and demotions for a lost place. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
+The bridge's own promotions by the rank rules, and demotions for a lost place. The daily run gives ranks without a SkyBlock level or guild experience, and `!nextrank` gives all. The ranks of the rules form a ladder in the guild's order, and the lowest is the starting rank.
 _Avoid_: Auto-promote, rank sync
 
 **Rank rule**:

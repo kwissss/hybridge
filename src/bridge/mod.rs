@@ -7,7 +7,6 @@ mod answer_style;
 mod art;
 mod audit_entries;
 mod auto_rank_checks;
-mod auto_rank_levels;
 mod auto_rank_moves;
 mod auto_rank_places;
 mod auto_rank_preview;
@@ -204,7 +203,6 @@ pub use alert_kinds::{AlertKind, AlertLevel};
 pub use anniversaries::JoinDate;
 use anniversaries::JoinDates;
 pub use art::Art;
-pub use auto_rank_levels::SkyBlockLevel;
 use auto_ranks::AutoRanks;
 use backups::Backups;
 pub use ban_cards::BanCard;
@@ -472,7 +470,6 @@ impl Core {
             waiting_role_removals,
             rank_rules,
             last_rank_run,
-            skyblock_levels,
             rank_holds,
             ranks_adopted,
             given_ranks,
@@ -561,7 +558,7 @@ impl Core {
             coleweight_rounds: ColeweightRounds::new(coleweight.last_round),
             guild_data: GuildData::default(),
             purge: purge::Purge::default(),
-            auto_ranks: AutoRanks::new(rank_rules, last_rank_run, skyblock_levels),
+            auto_ranks: AutoRanks::new(rank_rules, last_rank_run),
             rank_records: RankRecords::new(
                 rank_holds,
                 ranks_adopted,

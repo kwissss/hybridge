@@ -6,7 +6,7 @@ use super::{
     CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
     InactivityGrace, InactivityNotice, Invite, JoinDate, LimitUse, Link, MotdSchedule,
     PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended,
-    RolePermissions, Seen, SkyBlockLevel, WaitingRemovals, WaitlistState,
+    RolePermissions, Seen, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -103,9 +103,6 @@ kept_state! {
     RankRules rank_rules: Vec<RankRule>,
     // The start of the last daily run of automatic ranks.
     LastRankRun last_rank_run: Option<SystemTime>,
-    // A row for each guild member whom a level rule covers, so a save holds only the changed
-    // rows.
-    SkyBlockLevels skyblock_levels: Vec<SkyBlockLevel> => RowChanges<SkyBlockLevel>,
     // The members with a rank hold.
     RankHolds rank_holds: Vec<PlayerUuid> => RowChanges<PlayerUuid>,
     // Whether the ranks of the members were adopted since demotions for a lost place turned on.

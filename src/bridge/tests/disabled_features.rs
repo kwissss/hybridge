@@ -270,7 +270,7 @@ const GATED: [Gated; 11] = [
         withheld: || {
             let rules = vec![
                 rule("Member", None, None, None),
-                rule("Elite", Some(50_000), Some(200), None),
+                rule("Elite", None, Some(200), None),
             ];
             let (mut core, now, started) = logged_in(on(rules));
             let (later, listed) = read(&mut core, started, now);

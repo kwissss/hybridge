@@ -17,7 +17,7 @@ const DAY: u64 = 86_400;
 const HOUR: Duration = Duration::from_secs(3600);
 
 const NOTHING: [&str; 0] = [];
-const EVERYTHING: [&str; 8] = [
+const EVERYTHING: [&str; 7] = [
     "roles",
     "save_coleweight",
     "save_given_ranks",
@@ -25,7 +25,6 @@ const EVERYTHING: [&str; 8] = [
     "save_last_seen",
     "save_pending_demotions",
     "save_rank_holds",
-    "save_skyblock_levels",
 ];
 
 #[test]

@@ -1,7 +1,5 @@
 use super::auto_accept::auto_accept;
 use super::auto_links::MOJANG_POLARBLUNK;
-use super::auto_rank_runs::{logged_in, on, read};
-use super::auto_ranks::{profile, rule};
 use super::join_requests::{NO_STATS, NOT_BANNED, READ, polarblunk_request, request_post};
 use super::lookups::{answers, prefix_from};
 use super::*;
@@ -93,23 +91,5 @@ fn level_still_answers_with_the_selected_profile() {
         [gc(
             "SkyBlock level for PolarBlunk (Lime): 12 | Total XP: 1,250 | XP for level 13: 50"
         )]
-    );
-}
-
-#[test]
-fn an_automatic_rank_rule_promotes_a_member_by_the_level_of_the_best_profile() {
-    let rules = vec![
-        rule("Member", None, None, None),
-        rule("Elite", None, None, Some(539)),
-    ];
-    let (mut core, now, started) = logged_in(on(rules));
-    let (later, _) = read(&mut core, started, now);
-    let alex = fetched(Fetch::Profiles(ALEX), &new_profile_selected(ALEX));
-    let bob = fetched(Fetch::Profiles(BOB), &profile(BOB, 1250));
-    let mut actions = core.handle(alex, later);
-    actions.extend(core.handle(bob, later));
-    assert_eq!(
-        sends_over_time(&mut core, actions, later),
-        [Action::SendInGame("g setrank Alex Elite".into())]
     );
 }

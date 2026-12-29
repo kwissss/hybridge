@@ -37,7 +37,7 @@ fn guild_list(rank_known: bool) -> Vec<Event> {
 fn guild_members() -> Kept {
     members(vec![
         rule("Member", None, None, None),
-        rule("Elite", Some(50_000), None, None),
+        rule("Elite", None, Some(200), None),
     ])
 }
 
@@ -134,13 +134,19 @@ fn every_reader_keeps_to_the_bridge_accounts_reach_and_reaches_nobody_while_its_
             &["g promote Alex"],
             &[UNKNOWN],
         ),
-        ("run", run, &["g setrank Alex Elite"], &[]),
+        (
+            "run",
+            run,
+            &["g setrank Alex Elite", "g setrank Bob Elite"],
+            &[],
+        ),
         (
             "preview",
             preview_rows,
             &[
-                "**1 member would move up now.** Check the list, then confirm.",
+                "**2 members would move up now.** Check the list, then confirm.",
                 "Alex · Member → Elite",
+                "Bob · Member → Elite",
             ],
             &["**Nobody would move up now.**"],
         ),
@@ -159,13 +165,13 @@ fn every_reader_keeps_to_the_bridge_accounts_reach_and_reaches_nobody_while_its_
     }
 }
 
-// The bridge account is Staff, so Carl, who has the guild experience for Staff, stays Elite.
+// The bridge account is Staff, so Carl, who has the days in the guild for Staff, stays Elite.
 #[test]
 fn a_ladder_rank_not_below_the_bridge_account_gets_no_promotion_and_shows_a_problem() {
     let rules = vec![
         rule("Member", None, None, None),
-        rule("Elite", Some(50_000), None, None),
-        rule("Staff", Some(80_000), None, None),
+        rule("Elite", None, Some(200), None),
+        rule("Staff", None, Some(200), None),
     ];
     let problem =
         "⚠️ **Nobody can move up to Staff** because it is not below the bridge account's rank.";
@@ -173,7 +179,7 @@ fn a_ladder_rank_not_below_the_bridge_account_gets_no_promotion_and_shows_a_prob
     let (later, listed) = read_list(&mut core, started, now, guild_list(true));
     assert_eq!(
         in_game(sends_over_time(&mut core, listed, later)),
-        ["g setrank Alex Elite"]
+        ["g setrank Alex Elite", "g setrank Bob Elite"]
     );
     let overview = text(&open(&mut core, later));
     assert!(overview.contains(&format!("↳ {problem}")), "{overview}");
@@ -189,9 +195,9 @@ fn a_ladder_rank_not_below_the_bridge_account_gets_no_promotion_and_shows_a_prob
 fn the_automatic_ranks_page_is_yellow_while_its_ladder_has_a_rank_out_of_reach() {
     let elite = vec![
         rule("Member", None, None, None),
-        rule("Elite", Some(50_000), None, None),
+        rule("Elite", None, Some(200), None),
     ];
-    let staff = [elite.clone(), vec![rule("Staff", Some(80_000), None, None)]].concat();
+    let staff = [elite.clone(), vec![rule("Staff", None, Some(200), None)]].concat();
     let color = |core: &mut Core, control: &str, now| {
         panel_of(&core.handle(panel_press(control, &[], "b1"), now)).color
     };

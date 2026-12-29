@@ -270,7 +270,7 @@ settings! {
         "auto_ranks.enabled", "automatic ranks", AutoRanks, None,
         on_button(
             "Automatic ranks",
-            "Once a day, moves members up to the highest rank whose conditions they meet.",
+            "Once a day, moves members up by their days in the guild and their coleweight place.",
         );
     DemoteLostPlace demote_lost_place with_demote_lost_place: Flag(bool) = false,
         "auto_ranks.demote_lost_place", "demotions for a lost place", AutoRanks, None,

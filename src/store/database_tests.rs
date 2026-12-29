@@ -277,7 +277,6 @@ fn a_failed_read_stops_the_start() {
         "grace_periods",
         "pending_demotions",
         "invites",
-        "skyblock_levels",
         "skyblock_version",
         "announced_version",
         "been_in_guild",

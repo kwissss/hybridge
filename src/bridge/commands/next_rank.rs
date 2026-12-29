@@ -5,7 +5,6 @@ use super::player_commands::PlayerCommand;
 use super::{CORRECTION_COOLDOWN, Category, Definition, Invocation, Level, OPTIONAL_PLAYER, Run};
 use crate::bridge::answer_style::{decimals, duration, thousands};
 use crate::bridge::auto_rank_checks::ReadValues;
-use crate::bridge::auto_rank_levels::level_of;
 use crate::bridge::auto_ranks::{Climb, Prospects};
 use crate::bridge::bold::{bold, without_bold};
 use crate::bridge::cards::{GREEN, hypixel_read, unix};
@@ -42,6 +41,12 @@ pub const NEXT_RANK: Definition = Definition {
 pub(super) const COMMANDS: &[Definition] = &[NEXT_RANK];
 
 const OFF: &str = "Officers give the ranks in this guild.";
+
+// A player without a SkyBlock profile has level 0.
+fn level_of(profile: &Result<Option<Profile>, String>) -> Option<u64> {
+    let profile = profile.as_ref().ok()?;
+    Some(profile.as_ref().map_or(0, |profile| profile.best_level))
+}
 
 #[derive(Default)]
 pub(in crate::bridge) struct NextRanks {
@@ -201,21 +206,13 @@ impl Core {
         read_at: Instant,
         now: Instant,
     ) -> Vec<Action> {
-        let mut waited = false;
         for asked in &mut self.next_ranks.asking {
             if asked.player.uuid == uuid && std::mem::take(&mut asked.level_waits) {
-                waited = true;
                 asked.read.level = level_of(profile);
                 asked.profile_at = profile.is_ok().then_some(read_at);
             }
         }
-        let mut actions = Vec::new();
-        // The player can leave while the lookup runs.
-        if waited && self.membership(uuid) == Membership::In {
-            actions.extend(self.rank_level_changed(uuid, profile, read_at));
-        }
-        actions.extend(self.next_ranks_ready(now));
-        actions
+        self.next_ranks_ready(now)
     }
 
     // The read of the guild data ended.

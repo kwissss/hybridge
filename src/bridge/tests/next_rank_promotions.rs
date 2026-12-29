@@ -4,7 +4,7 @@ use super::coleweight::{at_place, coleweight};
 use super::coleweight_ranks::{placed, promotions, with_coleweight};
 use super::game_lines::GUILD_MASTER;
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
-use super::next_ranks::{asked, member_start, start, with_guild_data};
+use super::next_ranks::{asked, member_start, start, with_guild_data, without_join_dates};
 use super::own_permissions::NO_PERMISSIONS;
 use super::player_directory::guild_with;
 use super::rank_graces::{DAY, carls_grace, demoting, graces, none};
@@ -121,19 +121,6 @@ fn a_check_promotes_at_once_when_the_condition_is_met() {
 // The kept value would give the rank.
 #[test]
 fn a_failed_read_promotes_nobody_from_a_kept_value() {
-    let kept_level = {
-        let (settings, kept) = start(elite(None, None, Some(200)));
-        let row = SkyBlockLevel {
-            uuid: ALEX,
-            level: 200,
-            at: wall(0),
-        };
-        let kept = Kept {
-            skyblock_levels: vec![row],
-            ..kept
-        };
-        ready((settings, kept))
-    };
     let kept_experience = {
         let (core, now) = with_guild_data(start(elite(Some(60_000), None, None)));
         (core, now + HOUR)
@@ -152,11 +139,11 @@ fn a_failed_read_promotes_nobody_from_a_kept_value() {
         };
         ready((settings, Kept { coleweight, ..kept }))
     };
-    let no_join_date = ready(start(elite(None, Some(231), None)));
+    let no_join_date = ready(without_join_dates(start(elite(None, Some(231), None))));
     let cases = [
         (
             "level",
-            kept_level,
+            ready(start(elite(None, None, Some(200)))),
             Fetch::Profiles(ALEX),
             "SkyBlock level unknown of 200",
         ),
@@ -381,7 +368,7 @@ fn run_ends(core: &mut Core, started: Vec<Action>, now: Instant) -> Vec<Action> 
     all
 }
 
-// Carl's experience falls below the rule between the check and the read of the run.
+// The promotion that the check gave is still on its way when the run starts.
 #[test]
 fn a_run_that_starts_while_a_check_promotes_neither_demotes_nor_warns_the_member() {
     for grace in [None, Some(carls_grace(1, None))] {
@@ -411,7 +398,6 @@ fn a_run_that_waits_while_a_check_promotes_sends_no_second_promotion() {
     let (mut core, due) = carl_lost_his_place(90_000, Some(carls_grace(1, None)));
 
     let mut started = core.handle(Event::Tick, due);
-    started.extend(core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), due));
     let checked = check(&mut core, asked("Carl"), &alexs, due);
     assert!(answered(&checked).ends_with("They get Officer now."));
     started.extend(checked);

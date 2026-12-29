@@ -1,10 +1,12 @@
 use super::auto_rank_runs::logged_in;
+use super::joining_page::private_text;
 use super::member_card::{facts, picks};
 use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, edited, feed, fetches, officer_opens, officer_presses,
     opened_with_key, steve_offline,
 };
-use super::panel::{member_press, panel_of, text};
+use super::panel::{panel_of, panel_press, text};
+use super::purge::{admin_opens, stay};
 use super::*;
 
 // Hypixel's answer about Notch, who is in no guild.
@@ -165,64 +167,31 @@ fn a_failed_read_after_a_good_one_keeps_the_good_data() {
     assert!(list.ends_with("· joined <t:1700000000:D>"), "{list}");
 }
 
-// The Automatic ranks page is open, the guild answer is on its way, and the member list came.
-fn ladder_opened() -> (Core, Instant) {
-    let rules = vec![
-        super::auto_ranks::rule("Member", None, None, None),
-        super::auto_ranks::rule("Elite", Some(50_000), None, None),
-    ];
-    let (mut core, now) = ready_core_with((settings(), super::auto_ranks::members(rules)));
-    ladder_opens(&mut core, now);
-    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    (core, now + Duration::from_secs(6))
-}
-
-// The fetches that the opening sends.
-fn ladder_opens(core: &mut Core, now: Instant) -> Vec<Fetch> {
-    let opened = core.handle(
-        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
-        now,
-    );
-    let sent = fetches(&opened).into_iter().cloned().collect();
-    sends_over_time(core, opened, now);
-    let list = super::auto_ranks::ranked_list();
-    feed(core, list, now + Duration::from_secs(6));
-    sent
-}
-
-#[test]
-fn the_automatic_ranks_preview_says_why_the_guild_data_is_missing() {
-    const NO_GUILD: &str =
-        "Hypixel shows the bridge account in no guild, so the guild data is missing.";
-    const FAILED: &str = "The Hypixel API didn't answer, so the guild data is missing.";
-    let (mut core, later) = ladder_opened();
-    let shown = super::auto_ranks::preview(&mut core, later);
-    assert!(
-        shown.contains("-# Still reading the guild data from the Hypixel API."),
-        "{shown}"
-    );
-    for (body, why) in [
-        (HYPIXEL_NO_GUILD, NO_GUILD),
-        ("<html>Bad Gateway</html>", FAILED),
-    ] {
-        let (mut core, later) = ladder_opened();
-        core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), body), later);
-        let shown = super::auto_ranks::preview(&mut core, later);
-        assert!(shown.contains(why), "{body}: {shown}");
-    }
-}
-
 #[test]
 fn an_answer_without_a_guild_counts_for_an_hour_and_after_a_failed_read() {
-    let no_guild = "Hypixel shows the bridge account in no guild, so the guild data is missing.";
-    let (mut core, later) = ladder_opened();
+    let no_guild = "Hypixel shows the bridge account in no guild, so the guild data is missing. \
+                    Open the page again.";
+    let (mut core, now) = ready_core_with(stay(Some(30), Some(10_000)));
+    let opens = |core: &mut Core, now| {
+        let opened = admin_opens(core, now);
+        let guild = Fetch::Guild(BRIDGE_ACCOUNT);
+        let reads = (fetches(&opened).into_iter()).filter(|fetch| **fetch == guild);
+        let reads: Vec<Fetch> = reads.cloned().collect();
+        sends_over_time(core, opened, now);
+        let list = super::auto_ranks::ranked_list();
+        feed(core, list, now + Duration::from_secs(6));
+        reads
+    };
+    assert_eq!(opens(&mut core, now), [Fetch::Guild(BRIDGE_ACCOUNT)]);
+    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
+    let later = now + Duration::from_secs(6);
     core.handle(
         fetched(Fetch::Guild(BRIDGE_ACCOUNT), HYPIXEL_NO_GUILD),
         later,
     );
     for (minutes, reads) in [(59, vec![]), (61, vec![Fetch::Guild(BRIDGE_ACCOUNT)])] {
         let again = later + Duration::from_secs(minutes * 60);
-        let opened = ladder_opens(&mut core, again);
+        let opened = opens(&mut core, again);
         assert_eq!(opened, reads, "{minutes} minutes");
         if !reads.is_empty() {
             core.handle(
@@ -230,47 +199,8 @@ fn an_answer_without_a_guild_counts_for_an_hour_and_after_a_failed_read() {
                 again,
             );
         }
-        let shown = super::auto_ranks::preview(&mut core, again + Duration::from_secs(6));
-        assert!(shown.contains(no_guild), "{minutes} minutes: {shown}");
+        let review = panel_press("purge:review", &[], "b1");
+        let refused = core.handle(review, again + Duration::from_secs(6));
+        assert_eq!(private_text(&refused), no_guild, "{minutes} minutes");
     }
-}
-
-#[test]
-fn the_automatic_ranks_preview_shows_old_guild_data_with_a_note() {
-    let rules = vec![
-        super::auto_ranks::rule("Member", None, None, None),
-        super::auto_ranks::rule("Elite", Some(50_000), None, None),
-    ];
-    let (mut core, now) = ready_core_with((settings(), super::auto_ranks::members(rules)));
-    let open = |core: &mut Core, now| {
-        let opened = core.handle(
-            member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
-            now,
-        );
-        sends_over_time(core, opened, now);
-        feed(
-            core,
-            super::auto_ranks::ranked_list(),
-            now + Duration::from_secs(6),
-        );
-    };
-    open(&mut core, now);
-    core.handle(fetched(Fetch::KeyCheck, r#"{"success":true}"#), now);
-    let guild = super::auto_ranks::guild();
-    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild), now);
-    let again = now + Duration::from_secs(61 * 60);
-    open(&mut core, again);
-    let later = again + Duration::from_secs(6);
-    core.handle(
-        fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 502, "", None),
-        later,
-    );
-    let shown = super::auto_ranks::preview(&mut core, later);
-    assert!(shown.contains("Alex · Member → Elite"), "{shown}");
-    assert!(
-        shown.contains(
-            "-# The Hypixel API didn't answer, so the guild data is from <t:1700000002:R>."
-        ),
-        "{shown}"
-    );
 }

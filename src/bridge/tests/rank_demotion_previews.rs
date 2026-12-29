@@ -69,8 +69,8 @@ fn turning_the_switch_on_shows_the_members_at_risk_and_confirm_gives_them_a_week
         private_text(&early),
         "The preview isn't done yet. Confirm once it shows every member."
     );
-    let (at, read, all) = answer_reads(&mut core, pressed, now, |uuid| answer(uuid, &BOTH));
-    assert_eq!(read.len(), 4);
+    let (at, reads, all) = answer_reads(&mut core, pressed, now, |uuid| answer(uuid, &BOTH));
+    assert_eq!(reads.len(), 4);
     assert_eq!(graces(&all), []);
     let shown = edited(&all);
     assert_eq!(
@@ -93,8 +93,9 @@ fn turning_the_switch_on_shows_the_members_at_risk_and_confirm_gives_them_a_week
         _ => None,
     });
     let started = started.expect("a run");
-    let (_, read, ran) = answer_reads(&mut core, confirmed, at, |uuid| answer(uuid, &BOTH));
-    assert_eq!(read, []);
+    let (later, listed) = read(&mut core, confirmed, at);
+    let (_, reads, ran) = answer_reads(&mut core, listed, later, |uuid| answer(uuid, &BOTH));
+    assert_eq!(reads, []);
     let [(rows, removed)] = &graces(&ran)[..] else {
         panic!("{ran:?}");
     };

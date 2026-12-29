@@ -18,6 +18,11 @@ pub(super) fn start(rules: Vec<RankRule>) -> (Settings, Kept) {
     (settings, kept)
 }
 
+pub(super) fn without_join_dates((settings, kept): (Settings, Kept)) -> (Settings, Kept) {
+    let join_dates = Vec::new();
+    (settings, Kept { join_dates, ..kept })
+}
+
 pub(super) fn with_guild_data(start: (Settings, Kept)) -> (Core, Instant) {
     let (mut core, now, _) = logged_in(start);
     card_reads_guild(
@@ -189,7 +194,7 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
         rule("Elite", Some(50_000), Some(200), Some(200)),
     ];
     // Neither the guild data nor the profile comes, and the join date comes from the guild data.
-    let (mut core, now, _) = logged_in(start(rules.clone()));
+    let (mut core, now, _) = logged_in(without_join_dates(start(rules.clone())));
     let mut actions = core.handle(typed("!nextrank Alex"), now);
     for fetch in [Fetch::Profiles(ALEX), Fetch::Guild(BRIDGE_ACCOUNT)] {
         let failed = fetched_with_limit(fetch, 500, "", None);
@@ -221,20 +226,21 @@ fn a_value_that_is_not_known_says_so_beside_the_others() {
     assert!(card_text(&answer_card(actions)).contains("SkyBlock level unknown of 200"));
 }
 
-// A read in the background failed a moment ago, so the command sends no other one.
+// The read of another member's question failed a moment ago, so this one sends no other.
 #[test]
 fn guild_experience_is_unknown_during_the_pause_after_a_failed_read() {
     let rules = vec![member_start(), rule("Elite", Some(50_000), None, None)];
     let (mut core, now) = with_guild_data(start(rules));
     let later = now + DAY + Duration::from_secs(60);
-    core.handle(Event::Tick, later);
-    for wait in [0, 30, 150, 450] {
-        let at = later + Duration::from_secs(wait);
-        core.handle(Event::Tick, at);
-        let failed = fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 500, "", None);
-        core.handle(failed, at);
+    let mut other = asked("Alex");
+    if let Event::SlashCommand(slash) = &mut other {
+        slash.user = NonZeroU64::new(8).unwrap();
     }
-    let actions = core.handle(asked("Alex"), later + Duration::from_secs(451));
+    let read = core.handle(other, later);
+    assert!(fetches(&read).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
+    let failed = fetched_with_limit(Fetch::Guild(BRIDGE_ACCOUNT), 500, "", None);
+    core.handle(failed, later);
+    let actions = core.handle(asked("Alex"), later + Duration::from_secs(299));
     assert!(!fetches(&actions).contains(&&Fetch::Guild(BRIDGE_ACCOUNT)));
     let card = answer_card(actions);
     assert_eq!(
@@ -347,7 +353,7 @@ fn nextrank_before_the_member_list_or_for_no_player_says_so() {
 }
 
 #[test]
-fn nextrank_reads_at_most_one_profile_and_saves_its_level_once() {
+fn nextrank_reads_at_most_one_profile() {
     let rules = vec![
         member_start(),
         rule("Elite", None, None, Some(200)),
@@ -356,13 +362,8 @@ fn nextrank_reads_at_most_one_profile_and_saves_its_level_once() {
     let (mut core, now) = with_guild_data(start(rules));
     let first = answered(&mut core, asked("Alex"), 18_850, now);
     let again = core.handle(asked("Alex"), now + Duration::from_secs(60));
-    let saves = |actions: &[Action]| {
-        (actions.iter())
-            .filter(|action| matches!(action, Action::Save(Part::SkyBlockLevels(_))))
-            .count()
-    };
-    assert_eq!((profile_reads(&first), saves(&first)), (1, 1));
-    assert_eq!((profile_reads(&again), saves(&again)), (0, 0));
+    assert_eq!(profile_reads(&first), 1);
+    assert_eq!(profile_reads(&again), 0);
     assert_eq!(answer_card(first), answer_card(again));
     let rules = vec![member_start(), rule("Elite", None, Some(300), None)];
     let (mut core, now) = with_guild_data(start(rules));
@@ -370,35 +371,13 @@ fn nextrank_reads_at_most_one_profile_and_saves_its_level_once() {
 }
 
 #[test]
-fn a_level_from_a_kept_answer_is_saved_with_the_time_of_the_read() {
-    let rules = vec![member_start(), rule("Elite", None, None, Some(200))];
-    let (mut core, now) = with_guild_data(start(rules));
-    answered(&mut core, typed("!level Alex"), 18_850, now);
-    let two_hours = Duration::from_secs(7200);
-    let actions = core.handle(asked("Alex"), now + two_hours);
-    let saved = actions.iter().find_map(|action| match action {
-        Action::Save(Part::SkyBlockLevels(changes)) => Some(&changes.written),
-        _ => None,
-    });
-    let level = SkyBlockLevel {
-        uuid: ALEX,
-        level: 188,
-        // The setup of the core takes 4 seconds.
-        at: wall(4),
-    };
-    assert_eq!(saved, Some(&vec![level]));
-}
-
-#[test]
-fn a_member_who_leaves_during_the_lookup_gets_no_next_rank_and_no_kept_level() {
+fn a_member_who_leaves_during_the_lookup_gets_no_next_rank() {
     let rules = vec![member_start(), rule("Elite", None, None, Some(200))];
     let (mut core, now) = with_guild_data(start(rules));
     core.handle(asked("Alex"), now);
     core.handle(line("[MVP+] Alex left the guild!"), now);
     let profile = profile(ALEX, 18_850);
     let actions = core.handle(fetched(Fetch::Profiles(ALEX), &profile), now);
-    let kept = |action: &Action| matches!(action, Action::Save(Part::SkyBlockLevels(_)));
-    assert!(!actions.iter().any(kept), "{actions:?}");
     assert_eq!(card_text(&answer_card(actions)), "Alex isn't in the guild.");
 }
 

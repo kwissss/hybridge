@@ -114,12 +114,12 @@ pub(super) fn purge_list(count: usize) -> (Core, Instant, Panel) {
     (core, later, first)
 }
 
-// Every player has the experience that Elite asks for, so each would move up.
+// Every player has the days in the guild that Elite asks for, so each would move up.
 fn auto_ranks_list(count: usize) -> (Core, Instant, Panel) {
     let kept = Kept {
         rank_rules: vec![
             rule("Member", None, None, None),
-            rule("Elite", Some(5000), None, None),
+            rule("Elite", None, Some(200), None),
         ],
         ..seen(count)
     };

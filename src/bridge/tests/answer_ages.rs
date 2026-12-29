@@ -216,16 +216,16 @@ fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
     }
 }
 
-// Alex has level 188 since the start of the wall clock, and with_guild_data ends 4 seconds after it.
+// with_guild_data ends 4 seconds after the start of the wall clock.
 #[test]
-fn nextrank_shows_the_time_of_its_own_read_when_the_level_did_not_change() {
+fn nextrank_shows_the_time_of_its_own_read_also_from_the_cache() {
     const LEVEL: &str = "Alex's next rank is Elite.\nSkyBlock level 188 of 200";
     const DAYS: &str = "Alex's next rank is Elite.\n231 of 300 days in the guild";
     let of_level = rule("Elite", None, None, Some(200));
     let of_days = rule("Elite", None, Some(300), None);
     let age = "\n-# Read from Hypixel <t:1700000004:R>.";
     for (label, elite, status, expected) in [
-        ("the same level", &of_level, 200, format!("{LEVEL}{age}")),
+        ("a level rule", &of_level, 200, format!("{LEVEL}{age}")),
         (
             "a failed read",
             &of_level,
@@ -234,17 +234,7 @@ fn nextrank_shows_the_time_of_its_own_read_when_the_level_did_not_change() {
         ),
         ("no profile read", &of_days, 200, DAYS.into()),
     ] {
-        let (settings, kept) = start(vec![member_start(), elite.clone()]);
-        let row = SkyBlockLevel {
-            uuid: ALEX,
-            level: 188,
-            at: wall(0),
-        };
-        let kept = Kept {
-            skyblock_levels: vec![row],
-            ..kept
-        };
-        let (mut core, now) = with_guild_data((settings, kept));
+        let (mut core, now) = with_guild_data(start(vec![member_start(), elite.clone()]));
         // The second answer comes from the cache.
         for at in [now, now + HOUR] {
             let mut actions = core.handle(asked("Alex"), at);
@@ -260,9 +250,6 @@ fn nextrank_shows_the_time_of_its_own_read_when_the_level_did_not_change() {
                 actions.extend(answer.into_iter().flat_map(|event| core.handle(event, at)));
                 next += 1;
             }
-            let saves_level =
-                |action: &Action| matches!(action, Action::Save(Part::SkyBlockLevels(_)));
-            assert!(!actions.iter().any(saves_level), "{label}: {actions:?}");
             assert_eq!(card_text(&answer_card(actions)), expected, "{label}");
         }
     }
