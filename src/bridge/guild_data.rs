@@ -144,6 +144,15 @@ impl Core {
         self.ask_guild_data(Asked::BySomebody, cause, now)
     }
 
+    // For the page of a rank menu. The member list names no rank that no member holds, so the page
+    // needs the guild data and no fresh list.
+    pub(super) fn read_guild_ranks(&mut self, cause: Cause, now: Instant) -> Vec<Action> {
+        if !self.may_ask_guild_data(now) {
+            return vec![];
+        }
+        self.ask_guild_data(Asked::BySomebody, cause, now)
+    }
+
     // Hypixel's API policy allows a read of the guild that nobody asked for only to sync the Discord
     // roles, so no timer sends one.
     // A member card and /top week show the member list that the bridge keeps, so they read only
