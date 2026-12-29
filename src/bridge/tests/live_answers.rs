@@ -16,7 +16,7 @@ pub(super) fn told(actions: Vec<Action>) -> (String, String) {
             Action::PostChat(ChatPost {
                 lines: RelayedLines::Card(card),
                 ..
-            }) => post = card.sections[1].clone(),
+            }) => post = card.sections[1..].join("\n"),
             _ => {}
         }
     }

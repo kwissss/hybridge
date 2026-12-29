@@ -109,6 +109,14 @@ fn shown_as_typed(text: &str) -> String {
     lines.collect::<Vec<_>>().join("\n")
 }
 
+// The text of an answer and its last line in small text, which a card shows with a gap between them.
+fn apart(text: String) -> (String, Option<String>) {
+    match text.rsplit_once('\n') {
+        Some((text, last)) if last.starts_with("-# ") => (text.into(), Some(last.into())),
+        _ => (text, None),
+    }
+}
+
 // A relayed line in its look. A post of a player's line and a post as the player keep it until
 // Discord names the message.
 pub struct LinePost {
@@ -187,8 +195,12 @@ impl LinePost {
         let avatar = chat_line_head(&self.author.name);
         match self.look.shape {
             Shape::Card { head, .. } => {
+                let footer = self.footer(&format!("<t:{}:t>", unix(at)));
+                let (text, detail) = apart(text);
+                // One section, because Discord takes only three beside a large head.
+                let small: Vec<String> = detail.into_iter().chain(footer).collect();
                 let mut sections = vec![self.title(), text];
-                sections.extend(self.footer(&format!("<t:{}:t>", unix(at))));
+                sections.extend((!small.is_empty()).then(|| small.join("\n")));
                 let mut card = Card {
                     spaced: true,
                     ..self.card(sections)

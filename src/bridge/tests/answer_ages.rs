@@ -190,6 +190,38 @@ fn a_bridge_channel_shows_the_time_of_the_older_of_the_two_answers() {
     }
 }
 
+// Discord takes three texts beside a large head, so the small line shares one with the time.
+#[test]
+fn the_small_line_of_an_answer_stands_apart_from_its_text() {
+    let answer =
+        "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M";
+    let time = "-# <t:1700000303:t>";
+    for (timed, small) in [
+        (false, "-# Updated <t:1700000003:R>.".to_string()),
+        (true, format!("-# Updated <t:1700000003:R>.\n{time}")),
+    ] {
+        let settings = settings()
+            .with_card_head(HeadSize::Large)
+            .with_chat_time(timed);
+        let mut world = World::with(settings);
+        let start = world.start;
+        world.run(steve_types("!nw PolarBlunk"), start);
+        let now = world.at(300);
+        let (actions, _) = world.run(steve_types("!nw PolarBlunk"), now);
+        let shown = shown_over_time(&mut world.core, actions, now);
+        let sections = (shown.iter().rev())
+            .find_map(|action| match action {
+                Action::PostChat(ChatPost {
+                    lines: RelayedLines::Card(card),
+                    ..
+                }) => Some(&card.sections[1..]),
+                _ => None,
+            })
+            .expect("a card");
+        assert_eq!(sections, [answer.to_string(), small]);
+    }
+}
+
 #[test]
 fn a_networth_counts_the_age_of_its_data_when_the_calculation_ends() {
     for (ends, age) in [(299, None), (300, Some("-# Updated <t:1700000003:R>."))] {

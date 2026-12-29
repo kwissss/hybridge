@@ -16,12 +16,13 @@ use super::profile_lookups::coins;
 use super::skyblock_lookups::{HYPIXEL_EMPTY_PROFILE, HYPIXEL_MEMBER_PROFILES, MOJANG_POLARBLUNK};
 use super::*;
 
-pub(super) fn last_post(actions: &[Action]) -> &str {
+// The text of an answer, with its small line.
+pub(super) fn last_post(actions: &[Action]) -> String {
     let mut posts = actions.iter().filter_map(|action| match action {
         Action::PostChat(ChatPost {
             lines: RelayedLines::Card(card),
             ..
-        }) => card.sections.last(),
+        }) => Some(card.sections[1..].join("\n")),
         _ => None,
     });
     posts.next_back().expect("a post")
@@ -234,7 +235,7 @@ fn competition_texts(world: &mut World) -> (String, String) {
     world.lines.clear();
     world.others = world.handle(line("Guild > [VIP] Bob [Member]: !comp"));
     world.wait(5);
-    let post = last_post(&world.others).to_string();
+    let post = last_post(&world.others);
     assert_eq!(world.lines.len(), 1, "{:?}", world.lines);
     let line = world.lines[0].clone();
     assert!(!line.contains(": "), "{line}");

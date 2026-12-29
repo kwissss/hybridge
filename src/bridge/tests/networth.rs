@@ -59,7 +59,7 @@ impl World {
         Self::with(settings())
     }
 
-    fn with(settings: Settings) -> Self {
+    pub(super) fn with(settings: Settings) -> Self {
         let (core, start) = settled_core_with((settings, knows_steve()));
         Self {
             core,
