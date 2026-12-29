@@ -39,6 +39,7 @@ mod chat_authors;
 mod chat_look_replies;
 mod chat_looks;
 mod chat_only_commands;
+mod chat_uuids;
 mod coleweight;
 mod coleweight_gains;
 mod coleweight_gaps;
@@ -464,6 +465,7 @@ fn line(text: &str) -> Event {
     Event::ChatLine(ChatText {
         text: text.into(),
         colors: Vec::new(),
+        sender: None,
     })
 }
 

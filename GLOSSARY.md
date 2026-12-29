@@ -186,7 +186,7 @@ The one place in the bridge that turns a player's name into a UUID and back. Eve
 _Avoid_: Name cache, UUID cache, resolver
 
 **Shown name**:
-The name that the player directory gives for a player's UUID, or the UUID itself until Mojang names it. It is for display only and never keys or matches a player.
+The name that the player directory gives for a player's UUID, or the UUID itself until it knows one. It is for display only and never keys or matches a player.
 _Avoid_: Player label, name text
 
 **Outside text**:

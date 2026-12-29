@@ -58,7 +58,7 @@ impl Core {
             _ => return None,
         };
         Some(NamedPlayer {
-            uuid: self.uuid_of(name),
+            uuid: line.author.or_else(|| self.uuid_of(name)),
             ..NamedPlayer::unknown(name)?
         })
     }

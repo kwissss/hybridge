@@ -20,6 +20,7 @@ impl Core {
             text: line,
             colors,
             chat,
+            author,
             ..
         } = line;
         match chat {
@@ -28,7 +29,11 @@ impl Core {
                 name,
                 message,
                 ..
-            }) if self.bridge_account_named(&name) => {
+            }) if author.map_or_else(
+                || self.bridge_account_named(&name),
+                |uuid| self.bridge_account.is(uuid),
+            ) =>
+            {
                 let mut actions = self.send_queue.delivered(chat, &message, now);
                 actions.extend(self.after_lines(now));
                 actions.extend(self.account_spoke(now));
@@ -84,14 +89,14 @@ impl Core {
                         tag: tag.map(|(tag, _)| tag),
                         // The post goes out before the lookup, so a known name's head
                         // must not wait for it.
-                        lookup: self
-                            .uuid_of(&name)
+                        lookup: author
+                            .or_else(|| self.uuid_of(&name))
                             .map_or(Author::Finding(number), Author::Found),
                     }),
                     text: message,
                 };
                 let mut actions = self.relay_line(chat, line, now);
-                actions.extend(self.find_author(&name, number, chat, command, now));
+                actions.extend(self.find_author(&name, author, number, chat, command, now));
                 actions
             }
             None => vec![],

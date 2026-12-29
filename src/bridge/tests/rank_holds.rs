@@ -191,6 +191,7 @@ fn a_demotion_is_no_answer_to_a_promotion_that_went_out() {
     let too_fast = Event::ChatLine(ChatText {
         text: TOO_FAST.into(),
         colors: vec![(0, 0xFF5555)],
+        sender: None,
     });
     let refused = core.handle(too_fast, later);
     assert_eq!(sends_over_time(&mut core, refused, later), []);

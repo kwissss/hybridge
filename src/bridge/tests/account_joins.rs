@@ -258,6 +258,7 @@ fn created(colors: &[(usize, u32)]) -> Event {
     Event::ChatLine(ChatText {
         text: CREATED.into(),
         colors: colors.to_vec(),
+        sender: None,
     })
 }
 

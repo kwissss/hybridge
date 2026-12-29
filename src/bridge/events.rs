@@ -255,6 +255,9 @@ pub struct Button {
 pub struct ChatText {
     pub text: String,
     pub colors: Vec<(usize, u32)>,
+    // The player whose profile a click on the start of the line opens. Only a guild or officer
+    // chat line has its author there.
+    pub sender: Option<PlayerUuid>,
 }
 
 #[derive(Debug, PartialEq)]

@@ -252,6 +252,7 @@ fn colored(text: &str, colors: &[(usize, u32)]) -> Event {
     Event::ChatLine(ChatText {
         text: text.into(),
         colors: colors.to_vec(),
+        sender: None,
     })
 }
 
