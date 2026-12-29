@@ -227,7 +227,7 @@ fn a_name_that_is_invalid_or_that_no_player_has_gives_only_the_failure() {
         *answered(&unknown),
         answer("Link", "No player is named Steve.", RED)
     );
-    let invalid = core.handle(form("not a name"), now + Duration::from_secs(10));
+    let invalid = core.handle(form("not a name"), now + Duration::from_secs(3));
     assert_eq!(
         *answered(&invalid),
         answer("Link", "That is not a valid player name.", RED)
@@ -259,10 +259,10 @@ fn the_form_and_link_share_a_wait_that_a_failed_read_does_not_end() {
         let asked = core.handle(first, now);
         assert_eq!(fetches(&asked), [&PLAYER], "{name}");
         core.handle(failed(&PLAYER), now);
-        let early = now + Duration::from_secs(9);
+        let early = now + Duration::from_secs(2);
         assert_eq!(core.handle(by_form(), early), wait_in("f1"), "{name}");
         assert_eq!(core.handle(player(), early), wait_in("t1"), "{name}");
-        let later = now + Duration::from_secs(10);
+        let later = now + Duration::from_secs(3);
         let again = core.handle(by_form(), later);
         assert_eq!(fetches(&again), [&PLAYER], "{name}");
     }

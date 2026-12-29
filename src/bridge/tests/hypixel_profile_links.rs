@@ -13,7 +13,7 @@ fn profile_link(username: &str) -> Event {
     profile_link_of(7, username)
 }
 
-// One member can ask only every 10 seconds, so a closer try comes from another member.
+// One member can ask only every 3 seconds, so a closer try comes from another member.
 fn profile_link_of(member: u64, username: &str) -> Event {
     let mut event = link_slash(member, "t1", &["PolarBlunk"]);
     if let Event::SlashCommand(slash) = &mut event {
