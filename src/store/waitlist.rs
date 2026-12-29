@@ -2,15 +2,8 @@ use std::time::{Duration, SystemTime};
 
 use rusqlite::params;
 
-use super::{ReadError, Store, discord_id, player_uuid, sql_id, unix};
-use crate::bridge::{MessageRef, Offer, WaitlistState};
-
-fn message(channel: Option<i64>, message: Option<i64>) -> Option<MessageRef> {
-    Some(MessageRef {
-        channel: discord_id(channel?)?,
-        message: discord_id(message?)?,
-    })
-}
+use super::{ReadError, Store, discord_id, message, player_uuid, sql_id, unix};
+use crate::bridge::{Offer, WaitlistState};
 
 impl Store {
     // The core has no clock of its own, so the store keeps each offer's end as Unix time and

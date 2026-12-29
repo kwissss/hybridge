@@ -17,6 +17,7 @@ impl Core {
         actions.extend(self.ban_cards_deleted(messages));
         actions.extend(self.offer_dms_deleted(messages, now));
         actions.extend(self.sign_up_deleted(messages, now));
+        actions.extend(self.link_message_deleted(messages));
         actions.extend(self.competition_cards_deleted(messages));
         actions
     }

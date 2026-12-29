@@ -146,6 +146,10 @@ impl<'a> Access<'a> {
         self.postable(self.settings.waitlist_channel())
     }
 
+    pub(super) fn link_channel(&self) -> Option<NonZeroU64> {
+        self.postable(self.settings.link_channel())
+    }
+
     // Where officers see what needs them.
     pub(super) fn officer_or_log_channel(&self) -> Option<NonZeroU64> {
         self.officer_channel().or(self.log_channel())
@@ -307,6 +311,7 @@ impl Core {
         actions.extend(self.sync_roles_below_bot(&above));
         actions.extend(self.send_held_renames());
         actions.extend(self.waitlist_access(sign_up_reached, now));
+        actions.extend(self.link_message_access());
         self.competitions.access_changed();
         actions
     }

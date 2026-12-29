@@ -254,7 +254,7 @@ fn a_link_retry_refused_as_outside_the_guild_takes_the_other_key_or_the_kept_pro
     let text = format!("{ended:?}");
     assert!(text.contains("names another Discord account"), "{text}");
     assert_eq!(sent(&ended), []);
-    let linked = core.handle(link_as("bob"), later);
+    let linked = core.handle(link_as("bob"), later + Duration::from_secs(3));
     assert_eq!(sent(&linked), []);
     assert!(format!("{linked:?}").contains("You are linked to Steve"));
 }

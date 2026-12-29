@@ -57,6 +57,13 @@ settings! {
     VerifiedRole verified_role with_verified_role: Role(Option<NonZeroU64>) = None,
         "discord.verified_role", "verified role", Roles, None,
         field("Verified role", "Every linked member gets it.", "Verified role");
+    LinkChannel link_channel with_link_channel: Channel(Option<NonZeroU64>) = None,
+        "discord.link_channel", "link channel", Roles, None,
+        field(
+            "Link channel",
+            "The message for linking an account goes in this channel.",
+            "Link channel",
+        );
     GuildMemberRoles guild_member_roles with_guild_member_roles: Roles(Vec<NonZeroU64>) -> &[NonZeroU64] = Vec::new(),
         "discord.guild_member_roles", "guild member roles", Roles, None,
         field(
@@ -330,17 +337,8 @@ impl Settings {
         settings
     }
 
-    pub fn lookups(&self) -> bool {
-        self.has_key(HypixelKey::Application) || self.has_key(HypixelKey::Guild)
-    }
-
     pub(super) fn has_key(&self, key: HypixelKey) -> bool {
         *self.hypixel_keys.of(key)
-    }
-
-    // Whether lookups can read a player outside the guild, which the Guild key does not.
-    pub(super) fn reads_outside_guild(&self) -> bool {
-        self.has_key(HypixelKey::Application)
     }
 
     pub fn wall_start(&self) -> SystemTime {

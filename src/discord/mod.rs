@@ -346,6 +346,7 @@ pub(crate) fn press(interaction: &DiscordInteraction) -> Option<Press> {
         _ => return None,
     };
     let member = interaction.member.as_ref();
+    let author = discord_user(user, member, false);
     Some(Press {
         interaction: Interaction {
             id: interaction.id.into_nonzero(),
@@ -360,7 +361,8 @@ pub(crate) fn press(interaction: &DiscordInteraction) -> Option<Press> {
         values,
         bots,
         user: user.id.into_nonzero(),
-        name: discord_user(user, member, false).display_name,
+        username: author.username,
+        name: author.display_name,
         avatar: avatar(user),
         roles: guild_member_roles(member),
         manager: panel::manages_server(member),

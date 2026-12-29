@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use super::fetches::Fetch;
 use super::lookups::Question;
-use super::{Action, Block, Core, Mark};
+use super::{Action, Block, Core, Mark, Settings};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HypixelKey {
@@ -84,6 +84,17 @@ impl<T> ByKey<T> {
             HypixelKey::Application => &mut self.application,
             HypixelKey::Guild => &mut self.guild,
         }
+    }
+}
+
+impl Settings {
+    pub fn lookups(&self) -> bool {
+        self.has_key(HypixelKey::Application) || self.has_key(HypixelKey::Guild)
+    }
+
+    // Whether lookups can read a player outside the guild, which the Guild key does not.
+    pub(super) fn reads_outside_guild(&self) -> bool {
+        self.has_key(HypixelKey::Application)
     }
 }
 

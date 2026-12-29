@@ -25,6 +25,8 @@ pub(super) enum Owner {
     JoinCard,
     // By its channel, with the number of players that its card shows.
     SignUp(NonZeroU64, usize),
+    // By its channel.
+    LinkMessage(NonZeroU64),
     // By the ID of the interaction that asked.
     Approval(NonZeroU64),
     BanCard(PlayerUuid),
@@ -111,6 +113,9 @@ impl Core {
             (Waiting::Owner(Owner::JoinCard), message) => self.join_card_posted(tag, message),
             (Waiting::Owner(Owner::SignUp(channel, shown)), _) => {
                 self.sign_up_posted(channel, shown, outcome, now)
+            }
+            (Waiting::Owner(Owner::LinkMessage(channel)), _) => {
+                self.link_message_posted(channel, outcome)
             }
             (Waiting::Owner(Owner::Approval(request)), message) => {
                 self.approval_posted(request, message)

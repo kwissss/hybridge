@@ -10,7 +10,12 @@ pub(super) const PLAYER: Fetch = Fetch::Player(POLARBLUNK);
 const MOJANG_POLARBLUNK: &str = include_str!("fixtures/mojang_polarblunk.json");
 
 fn profile_link(username: &str) -> Event {
-    let mut event = link_slash(7, "t1", &["PolarBlunk"]);
+    profile_link_of(7, username)
+}
+
+// One member can ask only every 3 seconds, so a closer try comes from another member.
+fn profile_link_of(member: u64, username: &str) -> Event {
+    let mut event = link_slash(member, "t1", &["PolarBlunk"]);
     if let Event::SlashCommand(slash) = &mut event {
         slash.author.username = username.into();
     }
@@ -144,7 +149,7 @@ fn another_or_no_discord_name_counts_for_five_minutes() {
         let again = link_asks(&mut core, at(299));
         assert_eq!(fetches(&again), [] as [&Fetch; 0], "{body}");
         assert_eq!(refused_text(again), first, "{body}");
-        let expired = link_asks(&mut core, at(300));
+        let expired = core.handle(profile_link_of(8, "alice"), at(300));
         assert_eq!(fetches(&expired), [&PLAYER], "{body}");
     }
 }
@@ -225,7 +230,7 @@ fn a_failed_link_reads_the_profile_again_after_five_minutes() {
     core.handle(found(), now);
     core.handle(fetched(Fetch::Player(POLARBLUNK), none), now);
 
-    let early = core.handle(profile_link("kwis."), at(299));
+    let early = core.handle(profile_link_of(8, "kwis."), at(299));
     assert_eq!(reads(&early), 0);
     assert!(
         format!("{early:?}").contains("names no Discord account"),
@@ -239,9 +244,9 @@ fn a_failed_link_reads_the_profile_again_after_five_minutes() {
     assert!(linked.contains(&Action::Save(Part::Links(vec![link(7, "PolarBlunk")]))));
 
     // Another member asks about the same player, and the new answer is kept for 5 minutes too.
-    let other = core.handle(profile_link("alice"), at(600));
+    let other = core.handle(profile_link_of(8, "alice"), at(600));
     assert_eq!(reads(&other), 0);
-    let other = core.handle(profile_link("alice"), at(601));
+    let other = core.handle(profile_link_of(9, "alice"), at(601));
     assert_eq!(reads(&other), 1);
 }
 
@@ -272,7 +277,7 @@ fn a_failed_retry_keeps_the_answer_and_waits_five_minutes_again() {
         assert!(failed.contains("names another Discord account"), "{failed}");
         assert!(failed.contains("<t:1700000602:R>"), "{failed}");
 
-        let early = link_asks(&mut core, at(599));
+        let early = core.handle(profile_link_of(8, "alice"), at(599));
         assert_eq!(fetches(&early), [] as [&Fetch; 0]);
         assert!(
             format!("{early:?}").contains("<t:1700000602:R>"),
@@ -281,7 +286,8 @@ fn a_failed_retry_keeps_the_answer_and_waits_five_minutes_again() {
         let linked = core.handle(profile_link("kwis."), at(599));
         assert_eq!(fetches(&linked), [] as [&Fetch; 0]);
         assert!(linked.contains(&Action::Save(Part::Links(vec![link(7, "PolarBlunk")]))));
-        assert_eq!(fetches(&link_asks(&mut core, at(600))), [&PLAYER]);
+        let expired = core.handle(profile_link_of(9, "alice"), at(600));
+        assert_eq!(fetches(&expired), [&PLAYER]);
     }
 }
 
@@ -296,7 +302,7 @@ fn a_second_try_during_a_retry_waits_for_the_same_read() {
         fetches(&core.handle(profile_link("kwis."), at(300))),
         [&PLAYER]
     );
-    let second = without_saves(link_asks(&mut core, at(301)));
+    let second = without_saves(core.handle(profile_link_of(8, "alice"), at(301)));
     assert_eq!(fetches(&second), [] as [&Fetch; 0]);
     assert!(
         !format!("{second:?}").contains("Hypixel profile names"),

@@ -1,6 +1,9 @@
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use super::{Category, Definition, GameHelp, Invocation, Level, OPTIONAL_PLAYER, Run};
+use super::{
+    CORRECTION_COOLDOWN, Category, Definition, GameHelp, Invocation, Level, OPTIONAL_PLAYER, Run,
+};
+use crate::bridge::profile_links::Fallback;
 use crate::bridge::{Action, Caller, Core};
 
 pub const LINK: Definition = Definition {
@@ -18,7 +21,7 @@ pub const LINK: Definition = Definition {
         "Link",
         "Link your Discord and Minecraft accounts",
         Level::Everyone,
-        Duration::from_secs(10),
+        CORRECTION_COOLDOWN,
         Run::Private(link),
     )
 };
@@ -40,6 +43,7 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
                 &invocation.username,
                 player,
                 invocation.requester,
+                Fallback::Reason,
                 now,
             ),
             None => core.start_link(member, invocation.requester, now),

@@ -425,6 +425,7 @@ pub(super) fn mojang_fails(name: &str) -> Event {
     fetched_with_limit(Fetch::UuidOfName(name.into()), 500, "", None)
 }
 
+#[expect(clippy::large_enum_variant, reason = "a case holds only a few steps")]
 enum Step {
     // The answer to the read of the member list, with these names.
     List(&'static [&'static str]),

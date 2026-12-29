@@ -17,26 +17,11 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let definition = invocation.definition;
-        if self.cooling_down(&invocation.caller, definition.name, now) {
-            // A refused game command gets no reply, so it cannot flood guild chat.
-            let card = commands::failure_card(
-                definition.title,
-                &format!(
-                    "Wait a few seconds before you use /{} again.",
-                    definition.name
-                ),
-            );
-            return self.answer(
-                invocation.requester,
-                CommandAnswer::on_discord(card).private(),
-            );
+        if let Some(refusal) =
+            self.start_use(definition, &invocation.caller, &invocation.requester, now)
+        {
+            return refusal;
         }
-        self.start_cooldown(
-            &invocation.caller,
-            definition.name,
-            definition.cooldown,
-            now,
-        );
         match &definition.run {
             Run::Answer(run) | Run::Chat(run) | Run::Private(run) | Run::Discord(run) => {
                 run(self, invocation, now)
@@ -53,6 +38,30 @@ impl Core {
                 self.answer(invocation.requester, CommandAnswer::in_game(text))
             }
         }
+    }
+
+    // Starts the cooldown of the command, or gives the answer while the last one still runs.
+    pub(in crate::bridge) fn start_use(
+        &mut self,
+        definition: &commands::Definition,
+        caller: &Caller,
+        requester: &Requester,
+        now: Instant,
+    ) -> Option<Vec<Action>> {
+        if self.cooling_down(caller, definition.name, now) {
+            // A refused game command gets no reply, so it cannot flood guild chat.
+            let card = commands::failure_card(
+                definition.title,
+                &format!(
+                    "Wait a few seconds before you use /{} again.",
+                    definition.name
+                ),
+            );
+            let refusal = CommandAnswer::on_discord(card).private();
+            return Some(self.answer(requester.clone(), refusal));
+        }
+        self.start_cooldown(caller, definition.name, definition.cooldown, now);
+        None
     }
 
     pub(in crate::bridge) fn cooling_down(

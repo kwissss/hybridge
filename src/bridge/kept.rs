@@ -4,9 +4,9 @@ use std::time::{Duration, SystemTime};
 use super::{
     Action, Art, Ban, BanCard, Change, ColeweightChange, ColeweightHistory, Competition,
     CompetitionChange, Departure, DiceCount, Downtime, GivenRank, GracePeriod, HeadArt,
-    InactivityGrace, InactivityNotice, Invite, JoinDate, JoinLink, LimitUse, Link, MotdSchedule,
-    NamedRanks, PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule, Recommended,
-    RolePermissions, Seen, WaitingRemovals, WaitlistState,
+    InactivityGrace, InactivityNotice, Invite, JoinDate, JoinLink, LimitUse, Link, MessageRef,
+    MotdSchedule, NamedRanks, PendingApproval, PendingDemotion, PlayerName, PlayerUuid, RankRule,
+    Recommended, RolePermissions, Seen, WaitingRemovals, WaitlistState,
 };
 
 // The rows of a table keyed by player that changed since the last save.
@@ -74,6 +74,8 @@ kept_state! {
     Links links: Vec<Link>,
     // Links of auto-link, and of version 0.1.10 and older, that their members have not heard about.
     LinkNotices link_notices: Vec<Link>,
+    // The link message with its buttons, while it is posted.
+    LinkMessage link_message: Option<MessageRef>,
     // Game mutes of guild members by UUID, with the time left.
     Mutes mutes: Vec<(PlayerUuid, Duration)>,
     // The table has a row for each guild member, so a save holds only the changed rows.
