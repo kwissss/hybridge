@@ -290,8 +290,10 @@ impl Core {
             before_leave,
         };
         actions.extend(self.list_announced(listed, now));
-        // After the list's guild name, which the join alert shows.
-        actions.extend(self.account_listed(true, &OutsideText::default(), now));
+        if !before_leave {
+            // After the list's guild name, which the join alert shows.
+            actions.extend(self.account_listed(true, &OutsideText::default(), now));
+        }
         // After the reads that the account's standing sends, which a kick would delay.
         actions.extend(self.banned_listed(&unseen, now));
         actions
@@ -317,6 +319,11 @@ impl Core {
             )),
             Notification::LeftGuild | Notification::Kicked => {
                 return self.member_left(asked, player, now);
+            }
+            // The line does not say which rank the old Guild Master has now.
+            Notification::Transferred => {
+                self.want_member_list(ListWanted::Fresh, now);
+                return vec![];
             }
             _ => return vec![],
         };

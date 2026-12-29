@@ -170,3 +170,77 @@ fn the_accounts_own_kick_during_a_query_still_puts_it_outside_a_guild() {
             .contains(&Action::SetAccountState(AccountState::OutsideGuild))
     );
 }
+
+// An open Members page asks for the member list, and the kick comes before Hypixel's answer.
+fn kicked_before_the_list() -> (Core, Instant) {
+    let (mut core, settled) = in_guild_core();
+    let now = settled + Duration::from_secs(60);
+    let opened = super::members_page::officer_opens(&mut core, now);
+    assert_eq!(sends(opened), [Action::SendInGame("g members".into())]);
+    assert!(
+        core.handle(line(KICKED), now)
+            .contains(&Action::SetAccountState(AccountState::OutsideGuild))
+    );
+    (core, now)
+}
+
+fn alerts_and_states(actions: &[Action]) -> Vec<&Action> {
+    actions
+        .iter()
+        .filter(|action| matches!(action, Action::Alert { .. } | Action::SetAccountState(_)))
+        .collect()
+}
+
+#[test]
+fn a_list_from_before_the_kick_keeps_the_account_outside_and_the_next_list_goes_out_in_5_minutes() {
+    let (mut core, now) = kicked_before_the_list();
+    let listed = feed_online_list(&mut core, now);
+    assert_eq!(alerts_and_states(&listed), Vec::<&Action>::new());
+    let mut sent = Vec::new();
+    for second in 1..=300 {
+        let at = now + Duration::from_secs(second);
+        let ticked = sends(core.handle(Event::Tick, at));
+        sent.extend(ticked.into_iter().map(|line| (second, line)));
+    }
+    assert_eq!(sent, [(300, Action::SendInGame("g members".into()))]);
+}
+
+#[test]
+fn after_a_list_from_before_the_kick_the_first_list_of_the_new_guild_gives_the_join_alert() {
+    for joins_before_the_old_list in [false, true] {
+        let (mut core, now) = kicked_before_the_list();
+        let mut actions = Vec::new();
+        if joins_before_the_old_list {
+            actions.extend(core.handle(line(ACCOUNT_JOINED), now));
+            actions.extend(feed_online_list(&mut core, now));
+        } else {
+            actions.extend(feed_online_list(&mut core, now));
+            actions.extend(core.handle(line(ACCOUNT_JOINED), now));
+        }
+        assert_eq!(
+            alerts_and_states(&actions),
+            Vec::<&Action>::new(),
+            "joins before the old list: {joins_before_the_old_list}"
+        );
+        let sent = sends_over_time(&mut core, actions, now);
+        assert!(sent.contains(&Action::SendInGame("g members".into())));
+        let later = now + Duration::from_secs(5);
+        let listed: Vec<Action> = ONLINE_LIST
+            .iter()
+            .map(|text| text.replace("Quiet Harbor Lanterns", "MyGuild"))
+            .flat_map(|text| core.handle(line(&text), later))
+            .collect();
+        assert_eq!(
+            alerts_and_states(&listed),
+            [
+                &alert(
+                    AlertKind::AccountJoined,
+                    "The bridge account joined MyGuild. Discord messages reach the game now.",
+                    GREEN,
+                ),
+                &Action::SetAccountState(AccountState::Speaking),
+            ],
+            "joins before the old list: {joins_before_the_old_list}"
+        );
+    }
+}

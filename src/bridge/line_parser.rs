@@ -146,7 +146,7 @@ enum Subject {
 }
 
 // Guild chat mutes come before player mutes, because both contain "has muted".
-const NOTIFICATIONS: [(&str, Notification, Tone, Subject); 9] = [
+const NOTIFICATIONS: [(&str, Notification, Tone, Subject); 10] = [
     (
         " joined the guild!",
         Notification::JoinedGuild,
@@ -176,6 +176,12 @@ const NOTIFICATIONS: [(&str, Notification, Tone, Subject); 9] = [
         Notification::Demoted,
         Tone::Bad,
         Subject::First,
+    ),
+    (
+        " transferred Guild Master rank to ",
+        Notification::Transferred,
+        Tone::Good,
+        Subject::AfterMarker,
     ),
     (
         " has muted the guild chat for ",
