@@ -7,7 +7,8 @@ use super::{Action, Core, HypixelKey, NamedPlayer};
 
 // What asked for a request to the Hypixel API, for the log line about it. Hypixel's API policy
 // allows a read only when a person asks for something that needs it. So each cause holds that
-// person, except the sync of the roles, which the policy allows, and the key check at the start.
+// person, except the sync of the roles, which the policy allows, the key check at the start, and a
+// missing cause.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Cause {
     Command(&'static str, Person),
