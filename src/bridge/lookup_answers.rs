@@ -13,7 +13,7 @@ use super::{Action, Caller, CommandAnswer, Core, PlayerUuid, Requester};
 pub(super) const NO_API_KEY: &str = "Lookups need a Hypixel key. Ask an admin to set one.";
 
 // An answer shows the time of its data from this age on.
-const OLD_READ: Duration = Duration::from_secs(5 * 60);
+pub(super) const OLD_READ: Duration = Duration::from_secs(5 * 60);
 
 // A player's data on their selected profile, for a lookup.
 pub struct MemberProfile {
