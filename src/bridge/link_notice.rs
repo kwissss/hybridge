@@ -240,7 +240,7 @@ impl Core {
             return vec![Action::Respond {
                 interaction: press.interaction,
                 response: Response::PrivateCard(commands::failure_card(
-                    commands::link::UNLINK.title,
+                    commands::unlink::UNLINK.title,
                     &format!(
                         "This button is for <@{member}>. Run /unlink to remove your own link."
                     ),

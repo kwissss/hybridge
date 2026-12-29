@@ -3,9 +3,8 @@ use std::time::{Duration, Instant};
 
 use super::answer_style::{decimals, thousands};
 use super::cards::{GREEN, RED, YELLOW, hypixel_read};
-use super::commands;
 use super::commands::skyblock::levels_line;
-use super::commands::{ModerationCommand, guild};
+use super::commands::{ModerationCommand, invite};
 use super::directory::{Player, Unknown};
 use super::discord_text::OutsideText;
 use super::editable_post::EditablePost;
@@ -18,7 +17,9 @@ use super::officer_replies::Reply;
 use super::posts::Owner;
 use super::runner::Outcome;
 use super::waitlist::waiting;
-use super::{Action, Button, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag, Press};
+use super::{
+    Action, Button, Card, Core, Mark, MessageRef, PlayerUuid, Post, PostTag, Press, commands,
+};
 
 // Hypixel tells the player that the guild has 5 minutes to accept, and tells the guild nothing
 // when the request expires.
@@ -535,7 +536,7 @@ impl Core {
             card.invites.push(press.interaction.id);
         }
         let invite = ModerationCommand {
-            definition: &guild::INVITE,
+            definition: &invite::INVITE,
             arguments: vec![player],
             asker: Asker::command(press.user, press.name, press.roles),
             reply: Reply::New(press.interaction),

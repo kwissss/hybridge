@@ -5,8 +5,9 @@ use std::time::{Instant, SystemTime};
 use super::audit_entries::moderation_entry;
 use super::cards::{GREEN, RED, YELLOW, unix};
 use super::commands::approvals::Approval;
-use super::commands::bans::BAN;
-use super::commands::guild::{self, LineError, RankChange};
+use super::commands::ban::BAN;
+use super::commands::guild::{LineError, RankChange};
+use super::commands::kick::KICK;
 use super::commands::{self, Level, failure_card};
 use super::directory::{Player, Unknown, Waiting};
 use super::discord_text::OutsideText;
@@ -114,7 +115,7 @@ impl Core {
             text => Some(durations::parse(text).ok_or(durations::UNREADABLE)?),
         };
         // A banned member gets kicked with the reason, so it must fit into the kick.
-        if let Err(error) = self.guild_line(&guild::KICK, player, reason) {
+        if let Err(error) = self.guild_line(&KICK, player, reason) {
             return Err(error.text().into());
         }
         let action = OfficerAction {
@@ -222,7 +223,7 @@ impl Core {
             // An approved ban brings its kick along.
             kick.approval = match action.approval {
                 Approval::By(approver) => Approval::By(approver),
-                _ => self.approval(&guild::KICK, level),
+                _ => self.approval(&KICK, level),
             };
             kick.question = Some(format!("{text}\nKick {shown} now?"));
             actions.extend(self.pass_gates(kick, reply, now));
@@ -322,7 +323,7 @@ impl Core {
     // The kick of a player whose ban stands, or of the purge, which must go out. The filtered
     // words and the player's name can change after the reason was checked, so it is cut to fit.
     pub(super) fn cut_kick_line(&self, player: &str, reason: &str) -> Result<GameLine, LineError> {
-        self.guild_line(&guild::KICK, player, reason)
+        self.guild_line(&KICK, player, reason)
             .or_else(LineError::cut)
     }
 }

@@ -6,11 +6,10 @@ use super::chat_posts::WebhookRefusal;
 use super::connection::OFFLINE;
 use super::line_kinds::line_kind;
 use super::panel::CONFIG;
-use super::stops;
 use super::unhandled::watchdog_broadcast;
 use super::{
     Action, AlertKind, Card, ChatText, Core, Event, Mark, MessageRef, PostOutcome, Rejection,
-    Response, commands,
+    Response, commands, stops,
 };
 
 impl Core {
@@ -113,7 +112,7 @@ impl Core {
                 self.bridge_account.prompted(link.clone());
                 if let Some(reply) = self.logout_reply.take() {
                     let text = format!("Open {link} and log in with the bridge account.");
-                    let card = Card::titled(commands::guild::LOGOUT.title, &text, YELLOW);
+                    let card = Card::titled(commands::logout::LOGOUT.title, &text, YELLOW);
                     actions.extend(self.answer_officer(reply, card));
                 }
                 actions

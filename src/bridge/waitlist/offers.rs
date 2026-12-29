@@ -5,7 +5,7 @@ use super::{Change, Eligibility};
 use crate::bridge::cards::{GREEN, RED, YELLOW, alert, unix};
 use crate::bridge::chat_line::{self, Notification};
 use crate::bridge::commands::Definition;
-use crate::bridge::commands::guild::INVITE;
+use crate::bridge::commands::invite::INVITE;
 use crate::bridge::disabled::Feature;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::editable_post::EditablePost;

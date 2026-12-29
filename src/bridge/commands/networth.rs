@@ -1,7 +1,8 @@
 use std::time::Instant;
 
 use super::player_commands::PlayerCommand;
-use super::profile_lookups::{lookup, own_coins};
+use super::profile_lookups::lookup;
+use super::purse::own_coins;
 use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::shortened;
 use crate::bridge::bold::bold;

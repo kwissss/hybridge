@@ -1,11 +1,10 @@
 use std::time::{Duration, Instant};
 
 use super::{
-    Argument, Definition, GUILD_MEMBER, Invocation, Kind, Level, ModerationCommand, PLAYER, Run,
-    failure_card,
+    Argument, Definition, GUILD_MEMBER, Kind, Level, ModerationCommand, Run, failure_card,
 };
 use crate::bridge::limits::DailyLimit;
-use crate::bridge::{Action, Caller, Core, Settings};
+use crate::bridge::{Action, Core, Settings};
 
 pub const BAN: Definition = Definition {
     name: "ban",
@@ -44,27 +43,6 @@ pub const BAN: Definition = Definition {
     switch: None,
 };
 
-pub const UNBAN: Definition = Definition {
-    name: "unban",
-    aliases: &[],
-    title: "Unban",
-    description: "Lift a player's ban",
-    category: None,
-    game_help: None,
-    level: Level::Officer,
-    cooldown: Duration::ZERO,
-    arguments: &[PLAYER],
-    run: Run::Private(unban),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
-};
-
 fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action> {
     let ModerationCommand {
         arguments,
@@ -78,12 +56,4 @@ fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action>
         let answer = core.answer_officer(refused, failure_card(BAN.title, &text));
         answer.into_iter().collect()
     })
-}
-
-fn unban(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let Caller::Discord(officer) = invocation.caller else {
-        return vec![];
-    };
-    let player = invocation.arguments.first().cloned().unwrap_or_default();
-    core.start_unban(&player, officer, invocation.requester, now)
 }

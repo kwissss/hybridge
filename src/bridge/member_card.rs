@@ -1,12 +1,13 @@
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::Press;
 use super::answer_style::and_list;
 use super::bans::Ban;
 use super::cards::{YELLOW, head, unix};
 use super::commands::confirmations::{CANCELLED, EXPIRED, check_modal};
-use super::commands::{Definition, ModerationCommand, Run, bans, guild};
+use super::commands::{
+    Definition, ModerationCommand, Run, ban, demote, kick, mute, promote, set_rank, unmute,
+};
 use super::components::BUTTONS_IN_A_ROW;
 use super::disabled::{WHO_GRANTS_IT, WHO_GRANTS_THEM};
 use super::discord_text::OutsideText;
@@ -20,7 +21,7 @@ use super::officer_replies::Reply;
 use super::panel_pages::{Answer, Area, Control};
 use super::panel_view::{Block, PanelButton, Style, button};
 use super::shown_name::ShownName;
-use super::{Action, Card, Core, FormField, Mark, PanelResponse, PlayerUuid};
+use super::{Action, Card, Core, FormField, Mark, PanelResponse, PlayerUuid, Press};
 
 // A member card that a panel shows in place of the member list.
 pub(super) struct ShownCard {
@@ -66,43 +67,43 @@ impl CardAction {
 
 const ACTIONS: [CardAction; 7] = [
     CardAction {
-        definition: &guild::PROMOTE,
+        definition: &promote::PROMOTE,
         label: "Promote",
         emoji: "⬆️",
         danger: false,
     },
     CardAction {
-        definition: &guild::DEMOTE,
+        definition: &demote::DEMOTE,
         label: "Demote",
         emoji: "⬇️",
         danger: false,
     },
     CardAction {
-        definition: &guild::SETRANK,
+        definition: &set_rank::SETRANK,
         label: "Set rank",
         emoji: "🎖️",
         danger: false,
     },
     CardAction {
-        definition: &guild::MUTE,
+        definition: &mute::MUTE,
         label: "Mute",
         emoji: "🔇",
         danger: false,
     },
     CardAction {
-        definition: &guild::UNMUTE,
+        definition: &unmute::UNMUTE,
         label: "Unmute",
         emoji: "🔊",
         danger: false,
     },
     CardAction {
-        definition: &guild::KICK,
+        definition: &kick::KICK,
         label: "Kick",
         emoji: "👢",
         danger: true,
     },
     CardAction {
-        definition: &bans::BAN,
+        definition: &ban::BAN,
         label: "Ban",
         emoji: "🔨",
         danger: true,

@@ -1,6 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::chat_line::Invitation;
+use super::commands::accept::ACCEPT;
 use super::commands::guild;
 use super::commands::moderation::invitation_alert;
 use super::discord_text::OutsideText;
@@ -366,7 +367,7 @@ impl Core {
         let mut actions = Vec::new();
         for invitation in invitations {
             let Invitation { inviter, guild, .. } = invitation;
-            let line = self.guild_line(&guild::ACCEPT, &invitation.accept_as, "");
+            let line = self.guild_line(&ACCEPT, &invitation.accept_as, "");
             let Ok(line) = line else {
                 continue;
             };
@@ -375,7 +376,7 @@ impl Core {
                 Invited::AskAdmins => actions.push(invitation_alert(invitation)),
                 Invited::Accept => {
                     self.bridge_account.accepting = true;
-                    self.send_queue.push(guild::of(&guild::ACCEPT).kind, line);
+                    self.send_queue.push(guild::of(&ACCEPT).kind, line);
                     let text = format!(
                         "The bridge account accepts {}'s invitation to join {}.",
                         inviter, guild

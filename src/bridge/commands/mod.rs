@@ -1,39 +1,78 @@
+pub(super) mod accept;
 pub(super) mod approvals;
-pub(super) mod bans;
+mod auctions;
+mod back;
+pub(super) mod ban;
+mod bazaar;
+pub(super) mod bestiary;
 pub(super) mod bestiary_kills;
 pub(super) mod boop;
+pub(super) mod catacombs;
+mod coinflip;
 pub(super) mod coleweight;
 mod coleweight_top;
 pub(super) mod collection;
 mod competition;
 pub(super) mod confirmations;
+pub(super) mod demote;
+mod dice;
 mod dice_stats;
+mod dice_text;
+mod dice_top;
+mod eight_ball;
+pub(super) mod essence;
 mod events;
+pub(super) mod floor;
+pub(super) mod force_link;
 pub(super) mod fun;
 pub(super) mod guild;
-mod guild_command;
+mod guild_info;
 mod help;
+mod history;
 pub(super) mod inactivity;
+pub(super) mod invite;
+mod join;
+pub(super) mod kick;
+pub(super) mod kuudra;
+mod leave;
 pub(super) mod level;
 pub(super) mod link;
 pub(super) mod list;
+mod log;
+pub(super) mod logout;
 pub(super) mod mayor;
-pub(super) mod member;
+mod member;
 pub(super) mod moderation;
+pub(super) mod mute;
 pub(super) mod networth;
 mod next_mayor;
 pub(super) mod next_rank;
 pub(super) mod online;
+mod pick;
 pub(super) mod player_commands;
 pub(super) mod prices;
-pub(super) mod profile_lookups;
-pub(super) mod queries;
+mod profile_lookups;
+pub(super) mod promote;
+pub(super) mod purse;
+mod queries;
+mod quest;
 pub(super) mod raw;
+mod reconnect;
 pub(super) mod replies;
 pub(super) mod run;
 pub(super) mod seen;
+pub(super) mod set_rank;
+pub(super) mod skills;
 pub(super) mod skyblock;
+pub(super) mod slayer;
+mod slow;
+mod status;
+mod top;
 mod top_week;
+pub(super) mod trophy_fish;
+pub(super) mod unban;
+pub(super) mod unlink;
+pub(super) mod unmute;
 
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
@@ -358,15 +397,15 @@ pub(super) const CORRECTION_COOLDOWN: Duration = Duration::from_secs(3);
 // Every command but /raw, in the order in which help shows them.
 const COMMANDS: &[Definition] = &[
     level::LEVEL,
-    skyblock::SKILLS,
-    skyblock::CATACOMBS,
-    skyblock::SLAYER,
-    profile_lookups::BESTIARY,
-    profile_lookups::FLOOR,
-    profile_lookups::KUUDRA,
-    profile_lookups::TROPHY_FISH,
-    profile_lookups::ESSENCE,
-    profile_lookups::PURSE,
+    skills::SKILLS,
+    catacombs::CATACOMBS,
+    slayer::SLAYER,
+    bestiary::BESTIARY,
+    floor::FLOOR,
+    kuudra::KUUDRA,
+    trophy_fish::TROPHY_FISH,
+    essence::ESSENCE,
+    purse::PURSE,
     networth::NETWORTH,
     collection::COLLECTION,
     coleweight::COLEWEIGHT,
@@ -380,42 +419,42 @@ const COMMANDS: &[Definition] = &[
     next_mayor::NEXT_MAYOR,
     events::EVENTS,
     boop::BOOP,
-    fun::EIGHT_BALL,
-    fun::COINFLIP,
-    fun::DICE,
-    fun::PICK,
+    eight_ball::EIGHT_BALL,
+    coinflip::COINFLIP,
+    dice::DICE,
+    pick::PICK,
     dice_stats::DICE_STATS,
-    dice_stats::DICE_TOP,
-    member::STATUS,
-    member::HELP,
-    member::RECONNECT,
-    guild::LOGOUT,
-    guild::MUTE,
-    guild::UNMUTE,
-    guild::INVITE,
-    guild::KICK,
-    guild::PROMOTE,
-    guild::DEMOTE,
-    guild::SETRANK,
-    guild::ACCEPT,
-    guild::LEAVE,
-    guild::JOIN,
-    guild::SLOW,
-    queries::GUILD_INFO,
-    queries::QUEST,
-    queries::TOP,
-    queries::MEMBER,
-    queries::HISTORY,
-    queries::LOG,
+    dice_top::DICE_TOP,
+    status::STATUS,
+    help::HELP,
+    reconnect::RECONNECT,
+    logout::LOGOUT,
+    mute::MUTE,
+    unmute::UNMUTE,
+    invite::INVITE,
+    kick::KICK,
+    promote::PROMOTE,
+    demote::DEMOTE,
+    set_rank::SETRANK,
+    accept::ACCEPT,
+    leave::LEAVE,
+    join::JOIN,
+    slow::SLOW,
+    guild_info::GUILD_INFO,
+    quest::QUEST,
+    top::TOP,
+    member::MEMBER,
+    history::HISTORY,
+    log::LOG,
     link::LINK,
-    link::UNLINK,
-    link::FORCELINK,
+    unlink::UNLINK,
+    force_link::FORCELINK,
     inactivity::INACTIVITY,
-    inactivity::BACK,
-    bans::BAN,
-    bans::UNBAN,
-    prices::BAZAAR,
-    prices::AUCTIONS,
+    back::BACK,
+    ban::BAN,
+    unban::UNBAN,
+    bazaar::BAZAAR,
+    auctions::AUCTIONS,
 ];
 
 pub fn all() -> impl Iterator<Item = &'static Definition> {

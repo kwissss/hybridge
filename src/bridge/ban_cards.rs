@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use super::bans::Ban;
 use super::cards::{GREEN, YELLOW};
-use super::commands::{ModerationCommand, failure_card, guild};
+use super::commands::{ModerationCommand, failure_card, kick};
 use super::discord_text::OutsideText;
 use super::editable_post::EditablePost;
 use super::limits::DailyLimit;
@@ -132,7 +132,7 @@ impl Core {
             }];
         };
         let kick = ModerationCommand {
-            definition: &guild::KICK,
+            definition: &kick::KICK,
             arguments: vec![self.shown_name(&uuid).plain().into(), ban.reason.clone()],
             asker: Asker::command(press.user, press.name, press.roles),
             reply: Reply::New(press.interaction),

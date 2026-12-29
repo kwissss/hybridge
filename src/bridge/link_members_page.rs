@@ -24,7 +24,7 @@ pub(super) static PAGE: Page = Page {
         inside.then(|| Control::Page(Area::LinkMembers, "list".into()))
     },
     buttons: |core, panel| core.link_members_buttons(panel),
-    command: Some(&commands::link::FORCELINK),
+    command: Some(&commands::force_link::FORCELINK),
     needs_member_list: true,
     ..Page::new(
         "link_members",

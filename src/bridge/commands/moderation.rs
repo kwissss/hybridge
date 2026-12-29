@@ -2,9 +2,13 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
+use super::accept::{ACCEPT, accept_line};
 use super::approvals::PendingApproval;
-use super::guild::{self, Credited, Guild, GuildInput, LineError, RankChange, Second};
-use super::guild_command::{officer, plain};
+use super::guild::{
+    self, Credited, Guild, GuildInput, LineError, RankChange, Second, officer, plain,
+};
+use super::join::joined;
+use super::leave::leave_question;
 use crate::bridge::bridge_account::Accept;
 use crate::bridge::cards::{RED, YELLOW};
 use crate::bridge::chat_line::Invitation;
@@ -35,7 +39,7 @@ const INVITATION: Definition = Definition {
         Guild {
             credit: Credited::Nobody,
             done: Some("Invitation accepted"),
-            ..plain("g accept", guild::accept_line, guild::joined)
+            ..plain("g accept", accept_line, joined)
         },
     )
 };
@@ -213,7 +217,7 @@ impl Core {
             let text = "Hypixel didn't send the guild's name. Run /leave again.";
             return self.leave_failed(&leave, reply, text);
         };
-        leave.question = Some(guild::leave_question(&guild, ""));
+        leave.question = Some(leave_question(&guild, ""));
         leave.player = guild;
         self.pass_gates(*leave, reply, now)
     }
@@ -248,7 +252,7 @@ impl Core {
         let misplaced = self.bridge_account.may_accept(Accept::JoinRequest).err();
         let refusals = (refusal, misplaced);
         let player = (player, None);
-        self.accept(&guild::ACCEPT, asker, interaction, player, refusals, now)
+        self.accept(&ACCEPT, asker, interaction, player, refusals, now)
     }
 
     // The invitation is in the log channel, which officers may read too.

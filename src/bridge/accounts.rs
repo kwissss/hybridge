@@ -156,7 +156,7 @@ impl Core {
         requester: Requester,
         now: Instant,
     ) -> Vec<Action> {
-        let title = commands::link::FORCELINK.title;
+        let title = commands::force_link::FORCELINK.title;
         if !commands::valid_player_name(&player) {
             let card = commands::failure_card(title, "That is not a valid player name.");
             return self.answer(requester, CommandAnswer::on_discord(card).private());
@@ -181,7 +181,7 @@ impl Core {
         requester: Requester,
         found: Result<Player, Unknown>,
     ) -> Vec<Action> {
-        let title = commands::link::FORCELINK.title;
+        let title = commands::force_link::FORCELINK.title;
         let Player { uuid, name: player } = match found {
             Ok(player) => player,
             Err(unknown) => {
@@ -233,7 +233,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         let answer = |text: &str, color| {
-            let card = Card::titled(commands::link::UNLINK.title, text, color);
+            let card = Card::titled(commands::unlink::UNLINK.title, text, color);
             CommandAnswer::on_discord(card).private()
         };
         let link = match player {
@@ -333,7 +333,7 @@ impl Core {
             Ok(player) => player.name.plain().to_string(),
             Err(unknown) => unknown.name.clone(),
         };
-        let title = commands::link::UNLINK.title;
+        let title = commands::unlink::UNLINK.title;
         let Some(link) = link else {
             let text = found.err().map_or_else(
                 || "There is no such link.".into(),
@@ -352,7 +352,7 @@ impl Core {
 
     pub(super) fn removed_card(&self, link: &Link) -> Card {
         let text = format!("The link to {} is removed.", self.link_name(link));
-        Card::titled(commands::link::UNLINK.title, &text, GREEN)
+        Card::titled(commands::unlink::UNLINK.title, &text, GREEN)
     }
 
     fn save_links(&self) -> Action {

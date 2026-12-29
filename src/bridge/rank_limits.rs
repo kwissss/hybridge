@@ -1,7 +1,8 @@
 use std::time::Instant;
 
 use super::cards::RED;
-use super::commands::guild::{DEMOTE, RankChange};
+use super::commands::demote::DEMOTE;
+use super::commands::guild::RankChange;
 use super::commands::{Level, failure_card};
 use super::discord_text::OutsideText;
 use super::guild_ranks::{Place, Rank};
