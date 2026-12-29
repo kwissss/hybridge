@@ -16,7 +16,7 @@ const PROFILE: &str = "Pomegranate";
 const PROFILE_ID: &str = "22222222-2222-2222-2222-222222222222";
 const EXPERIENCE: u64 = 9_999_999_999;
 
-fn change(member: &mut Value) {
+fn set_longest_values(member: &mut Value) {
     member["leveling"]["experience"] = 99_999.into();
     member["player_data"]["experience"]["SKILL_FARMING"] = EXPERIENCE.into();
     let dungeons = &mut member["dungeons"];
@@ -67,7 +67,7 @@ fn change(member: &mut Value) {
 }
 
 fn profiles() -> Event {
-    let mut body: Value = serde_json::from_str(&apple_with(change)).unwrap();
+    let mut body: Value = serde_json::from_str(&apple_with(set_longest_values)).unwrap();
     let apple = &mut body["profiles"][1];
     apple["cute_name"] = PROFILE.into();
     apple["profile_id"] = PROFILE_ID.into();

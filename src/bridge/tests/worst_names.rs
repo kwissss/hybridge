@@ -3,6 +3,7 @@
 // garble a name of digits. The short names of the other tests hide both.
 use std::collections::BTreeSet;
 
+use super::board_lines::longest_name;
 use super::repeat_endings::tries_of;
 use super::worst_name_profiles::PROFILE_ROWS;
 use super::worst_name_rows::ROWS;
@@ -13,18 +14,18 @@ pub(super) type Asked = (Core, Instant, Vec<Event>);
 
 // A command, the question of the player with this name, and each name and value that the line
 // must show. `{player}` is that player, `{12}` to `{9}` are the members after them on a board, and
-// `{competition}` is the longest name of a competition.
+// `{competition}` is the longest name of a competition. A part that starts with `{short}`
+// counts only for the short names, because a line with long names shows fewer of them.
 pub(super) type Row = (&'static str, fn(&str) -> Asked, &'static [&'static str]);
 
 // The members 1 to 13 of the guild, where the one who asks is member 13.
-const LONGEST: fn(u32) -> String = |index| format!("WWWWWWWWWWWWW_{index:02}");
 const DIGITS: fn(u32) -> String = |index| (12_333 + index).to_string();
 
 pub(super) fn members_of(player: &str) -> fn(u32) -> String {
     if player == DIGITS(13) {
         DIGITS
     } else {
-        LONGEST
+        longest_name
     }
 }
 
@@ -104,7 +105,7 @@ fn each_command_has_a_row_or_a_reason_why_its_answer_needs_none() {
 fn each_answer_is_whole_with_the_worst_names_also_on_the_second_try() {
     let mut wrong = Vec::new();
     for (command, asks, shows) in rows() {
-        for member in [LONGEST, DIGITS] {
+        for member in [longest_name, DIGITS] {
             let player = member(13);
             let (mut core, now, mut events) = asks(&player);
             let last = events.pop().expect("a question");
@@ -124,7 +125,11 @@ fn each_answer_is_whole_with_the_worst_names_also_on_the_second_try() {
                 problems.push(format!("the second try is cut: {second}"));
             }
             for part in *shows {
+                if part.starts_with("{short}") && player != DIGITS(13) {
+                    continue;
+                }
                 let mut part = part
+                    .replace("{short}", "")
                     .replace("{player}", &player)
                     .replace("{competition}", &longest_competition());
                 for index in 9..13 {

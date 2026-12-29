@@ -10,7 +10,7 @@ pub(super) const DAY: Duration = Duration::from_secs(86_400);
 pub(super) const SINCE_MIDNIGHT: Duration = Duration::from_secs(22 * 3_600 + 13 * 60 + 20);
 const NAME: &str = "The Great Winter Coleweight Rush of 2023";
 
-fn longest_name(index: u32) -> String {
+pub(super) fn longest_name(index: u32) -> String {
     format!("WWWWWWWWWWWWW_{index:02}")
 }
 

@@ -1,7 +1,6 @@
 use std::time::Instant;
 
-use super::fun::{AfterName, MAX_TEXT, answer, fun, refused};
-use super::pick::sentence;
+use super::fun::{AfterName, MAX_TEXT, answer, fun, refused, sentence};
 use super::{Argument, Definition, Invocation, Kind};
 use crate::bridge::cards::GREEN;
 use crate::bridge::eight_ball_answers::said;
