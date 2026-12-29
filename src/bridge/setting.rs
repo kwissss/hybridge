@@ -15,11 +15,11 @@ use super::setting_value::SettingKind;
 pub use super::setting_value::SettingValue;
 use super::version_notice::VERSION;
 use super::{
-    ByKey, Chat, ChatColor, ChatLook, HeadSize, HypixelKey, LinkEncoder, LoginNotices, PlayerPost,
-    Rank,
+    ByKey, Chat, ChatColor, ChatLook, HeadSize, LinkEncoder, LoginNotices, PlayerPost, Rank,
 };
 use crate::config::Source;
 
+mod from_host;
 #[cfg(test)]
 mod test_builders;
 
@@ -110,6 +110,15 @@ settings! {
     FunCommands fun_commands with_fun_commands: Flag(bool) = true,
         "commands.fun", "fun commands", Commands, None,
         on_button("Fun commands", "The commands 8ball, coinflip, dice, and pick.");
+    EightBallAnswers eight_ball_answers with_eight_ball_answers: Answers(Vec<String>) -> &[String] = Vec::new(),
+        "commands.8ball_answers", "8ball answers", Commands,
+        Some(Form {
+            title: "8ball answers",
+            label: "One answer per line, such as: not today",
+            long: true,
+            max_length: 4000,
+        }),
+        on_button("8ball answers", "they join the 12 standard ones.");
     AuctionPrices auction_prices with_auction_prices: Flag(bool) = true,
         "commands.auction_prices", "auction prices", Commands, None,
         on_button("Auction prices", "The command ah. Its prices come from lowestbins.");
@@ -309,82 +318,4 @@ settings! {
     SeasonOfJerry season_of_jerry with_season_of_jerry: Flag(bool) = false,
         "hypixel_news.season_of_jerry", "Season of Jerry news", News, None,
         on_button("Season of Jerry", "").in_group(SKYBLOCK_EVENTS);
-}
-
-impl Settings {
-    pub fn new(
-        hypixel_keys: ByKey<bool>,
-        wall_start: SystemTime,
-        server: Option<NonZeroU64>,
-        backups: u32,
-        raw_commands: bool,
-        test_webhook: Option<NonZeroU64>,
-        values: &[(Key, SettingValue, Source)],
-    ) -> Self {
-        let mut settings = Settings {
-            hypixel_keys,
-            wall_start,
-            server,
-            backups,
-            raw_commands,
-            test_webhook,
-            ..Settings::default()
-        };
-        for (key, value, source) in values {
-            settings.set(*key, value.clone());
-            settings.sources.push((*key, source.clone()));
-        }
-        settings
-    }
-
-    pub(super) fn has_key(&self, key: HypixelKey) -> bool {
-        *self.hypixel_keys.of(key)
-    }
-
-    pub fn wall_start(&self) -> SystemTime {
-        self.wall_start
-    }
-
-    pub fn server(&self) -> Option<NonZeroU64> {
-        self.server
-    }
-
-    pub fn with_admin_users(mut self, admin_users: Vec<NonZeroU64>) -> Self {
-        self.admin_users = admin_users;
-        self
-    }
-
-    pub(super) fn admin_users(&self) -> &[NonZeroU64] {
-        &self.admin_users
-    }
-
-    pub(super) fn backups(&self) -> u32 {
-        self.backups
-    }
-
-    pub(super) fn raw_commands(&self) -> bool {
-        self.raw_commands
-    }
-
-    pub(super) fn test_webhook(&self) -> Option<NonZeroU64> {
-        self.test_webhook
-    }
-
-    pub(super) fn version(&self) -> &'static str {
-        self.version
-    }
-
-    pub fn set_source(&mut self, key: Key, source: Source) {
-        self.sources.retain(|(other, _)| *other != key);
-        self.sources.push((key, source));
-    }
-
-    // The variable that sets this setting, which the panel then cannot change.
-    pub fn locked(&self, key: Key) -> Option<&str> {
-        let source = self.sources.iter().find(|(other, _)| *other == key);
-        match source.map(|(_, source)| source) {
-            Some(Source::Env { var } | Source::SecretFile { var, .. }) => Some(var),
-            Some(Source::Default | Source::Discord) | None => None,
-        }
-    }
 }

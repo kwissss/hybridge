@@ -297,6 +297,7 @@ fn the_stored_words_stay_as_released() {
             "commands.prefix",
             "commands.in_game",
             "commands.fun",
+            "commands.8ball_answers",
             "commands.auction_prices",
             "commands.networth",
             "coleweight.enabled",

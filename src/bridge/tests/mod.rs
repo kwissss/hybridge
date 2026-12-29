@@ -81,6 +81,7 @@ mod discord_inputs;
 mod discord_servers;
 mod docs;
 mod durations;
+mod eight_ball_answers;
 mod escaped_link_names;
 mod escaped_names;
 mod escaped_officer_names;

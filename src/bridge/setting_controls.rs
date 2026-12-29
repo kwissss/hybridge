@@ -2,7 +2,7 @@ use std::num::NonZeroU64;
 
 use super::panel_pages::Control;
 use super::setting::{Key, SettingValue};
-use super::{Core, FormField, PanelResponse, joining};
+use super::{Core, FormField, PanelResponse, eight_ball_answers, joining};
 
 // The form that changes a setting of text.
 pub(super) struct Form {
@@ -56,6 +56,9 @@ impl Core {
                     &text,
                     self.settings.filtered_words(),
                 )?),
+                SettingValue::Answers(answers) => SettingValue::Answers(
+                    eight_ball_answers::without_filtered(answers, self.settings.filtered_words())?,
+                ),
                 value => value,
             },
             _ => {
@@ -95,7 +98,7 @@ impl Core {
                 value: value.form_text(),
                 long: form.long,
                 max_length: form.max_length,
-                required: !matches!(value, SettingValue::Words(_)),
+                required: !matches!(value, SettingValue::Words(_) | SettingValue::Answers(_)),
             }],
         })
     }

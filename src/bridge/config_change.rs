@@ -131,9 +131,11 @@ impl Core {
 
 // The closed panel's text of the change, and the facts of the audit entry.
 fn change_texts(old: &SettingValue, new: &SettingValue) -> (String, Vec<(&'static str, String)>) {
-    if let (SettingValue::Words(before), SettingValue::Words(after)) = (old, new) {
-        let added = after.iter().filter(|word| !before.contains(word)).count();
-        let removed = before.iter().filter(|word| !after.contains(word)).count();
+    if let (SettingValue::Words(before), SettingValue::Words(after))
+    | (SettingValue::Answers(before), SettingValue::Answers(after)) = (old, new)
+    {
+        let added = after.iter().filter(|text| !before.contains(text)).count();
+        let removed = before.iter().filter(|text| !after.contains(text)).count();
         let facts = vec![
             ("Added", added.to_string()),
             ("Removed", removed.to_string()),

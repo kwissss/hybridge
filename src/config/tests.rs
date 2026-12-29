@@ -5,6 +5,7 @@ use std::io;
 use std::num::NonZeroU64;
 use std::os::unix::ffi::OsStringExt;
 
+mod eight_ball_answers;
 mod errors;
 mod otel;
 mod settings;
