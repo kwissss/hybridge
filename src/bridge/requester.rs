@@ -50,6 +50,8 @@ enum Origin {
         interaction: Interaction,
         chat: Option<Chat>,
         responded: bool,
+        // Only the member sees each answer, also one that a slash command shows to everybody.
+        private: bool,
     },
 }
 
@@ -162,12 +164,22 @@ impl Requester {
             interaction,
             chat,
             responded: false,
+            private: false,
         })
     }
 
     // A press answers as a slash command from outside the bridge channels does.
     pub(super) fn press(interaction: Interaction) -> Self {
         Self::slash(interaction, None)
+    }
+
+    pub(super) fn private_press(interaction: Interaction) -> Self {
+        Self(Origin::Slash {
+            interaction,
+            chat: None,
+            responded: false,
+            private: true,
+        })
     }
 
     // The answer comes later, so a slash command gets a deferred response now, which the answer
@@ -177,10 +189,13 @@ impl Requester {
             Origin::Slash {
                 interaction,
                 responded: false,
+                private: always,
                 ..
             } => Some(Action::Respond {
                 interaction: interaction.clone(),
-                response: Response::Deferred { ephemeral: private },
+                response: Response::Deferred {
+                    ephemeral: private || *always,
+                },
             }),
             _ => None,
         };
@@ -190,11 +205,15 @@ impl Requester {
     fn responded(self) -> Self {
         match self.0 {
             Origin::Slash {
-                interaction, chat, ..
+                interaction,
+                chat,
+                private,
+                ..
             } => Self(Origin::Slash {
                 interaction,
                 chat,
                 responded: true,
+                private,
             }),
             origin => Self(origin),
         }
@@ -232,6 +251,7 @@ impl Core {
                 interaction,
                 chat,
                 responded,
+                private: always,
             } => {
                 if let Some(chat) = chat.filter(|_| !private)
                     && let Some(line) = line
@@ -242,7 +262,7 @@ impl Core {
                 let Some(card) = card else {
                     return vec![];
                 };
-                vec![match (responded, private) {
+                vec![match (responded, private || always) {
                     (true, _) => Action::EditResponse { interaction, card },
                     (false, true) => Action::Respond {
                         interaction,

@@ -40,6 +40,7 @@ fn link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
                 &invocation.username,
                 player,
                 invocation.requester,
+                false,
                 now,
             ),
             None => core.start_link(member, invocation.requester, now),

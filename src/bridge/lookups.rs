@@ -33,7 +33,7 @@ pub(super) const GUILD_TTL: Duration = Duration::from_secs(3600);
 const INVALID_KEY: &str = "Invalid API key";
 const OUTSIDE_GUILD: &str = "Target is outside this key's guild";
 
-const ONLY_MEMBERS: &str =
+pub(super) const ONLY_MEMBERS: &str =
     "The bridge's Guild key reads only guild members. Ask an admin to set an API key too.";
 
 // What a feature asks the Hypixel API about a player.

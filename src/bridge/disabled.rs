@@ -20,6 +20,7 @@ pub(super) enum Feature {
     OfficerChannel,
     LogChannel,
     Waitlist,
+    LinkMessage,
     RoleSync,
     ChatLook,
     LargeHead,
@@ -40,6 +41,7 @@ impl Feature {
             OfficerChannel => Some(Key::OfficerChannel),
             LogChannel => Some(Key::LogChannel),
             Waitlist | WaitlistOffers => Some(Key::WaitlistChannel),
+            LinkMessage => Some(Key::LinkChannel),
             ChatLook => Some(Key::ChatLook),
             LargeHead => Some(Key::CardHead),
             NicknameSync => Some(Key::SyncNicknames),
@@ -72,6 +74,7 @@ enum Need {
 enum Start {
     StatusCard,
     SignUp,
+    LinkMessage,
     ForgetWebhookRefusals,
     ForgetNicknameRefusals,
     Resync,
@@ -146,6 +149,7 @@ impl Core {
         let guild = settings.guild_channel();
         let officer = settings.officer_channel();
         let waitlist = settings.waitlist_channel();
+        let link = settings.link_channel();
         let roles = Need::Discord("Manage Roles", |access| access.manage_roles());
         let nicknames = Need::Discord("Manage Nicknames", |access| access.manage_nicknames());
         let bridge: Vec<NonZeroU64> = [guild, officer].into_iter().flatten().collect();
@@ -178,6 +182,11 @@ impl Core {
                 keys: |key| key == Key::WaitlistChannel,
                 starts: &[Start::SignUp],
                 ..channel(Waitlist, Area::Joining, waitlist, "Waitlist is")
+            },
+            Row {
+                keys: |key| key == Key::LinkChannel,
+                starts: &[Start::LinkMessage],
+                ..channel(LinkMessage, Area::Roles, link, "The link message is")
             },
             Row {
                 keys: Key::role_sync,
@@ -398,6 +407,7 @@ impl Core {
                 self.read_slots(now);
                 actions
             }
+            Start::LinkMessage => self.start_link_message(),
             Start::ForgetWebhookRefusals => {
                 let bridge = [
                     self.settings.guild_channel(),

@@ -77,3 +77,10 @@ Automatic ranks need one of the two keys, so a Guild key is enough. Without a ke
 With only a Guild key, Hybridge can't check the SkyBlock level of a player who is outside the guild. The waitlist then takes players without that check, and join requests with a minimum level go to the officers.
 
 When a member changes their Minecraft name, Hypixel's member list can show the old name for a while. Without a key, Hybridge can then take the guild member role and the rank roles from that member. They come back once the list has the new name.
+
+## Link message
+
+Members can link their account and check their rank with buttons in a channel:
+
+1. Make a channel that members can read, and let the bot view it and send messages there.
+2. On the Role sync page of `/config`, pick it as the link channel. Hybridge then posts [the link message](configuration.md#settings) there.

@@ -502,6 +502,10 @@ _Avoid_: Invite (the guild invite is only one part of an offer), reservation
 The pairing of one Discord member with one Minecraft account, which the member proves in guild chat or through their Hypixel profile, or which /forcelink or auto-link makes.
 _Avoid_: Connection
 
+**Link message**:
+The post in the link channel with the buttons Link my account and Check my rank.
+_Avoid_: Verification message, link panel
+
 **Auto-link**:
 A link that the bridge makes because a new guild member's Hypixel profile names a server member.
 _Avoid_: Auto-verify
@@ -535,7 +539,7 @@ A Discord role that the bridge gives a linked member once: when the member joins
 _Avoid_: Welcome role, starter role, one-time role
 
 **Boop**:
-Hypixel's `/boop <player>`, which sends the player a private "Boop!". The boop command makes the bridge account send one for a member.
+Hypixel's `/boop <player>`, which sends the player a private "Boop!".
 _Avoid_: Poke, ping
 
 **Lookup**:
@@ -547,11 +551,11 @@ The pretend coins that a player's rolls would win or lose in SkyBlock: the prize
 _Avoid_: Balance, score, winnings
 
 **Dice board**:
-The players with at least 10 dice rolls, also those outside the guild, in the order of their dice profit. Equal profits share a place.
+The players with at least 10 dice rolls, also those outside the guild, in the order of their dice profit.
 _Avoid_: Leaderboard, ranking
 
 **Win streak**:
-The wins in a row of a player on one of the dice, where a win is a 6 or a 7. A roll of 1 to 5 ends it, and a roll on the other dice does not.
+The wins in a row of a player on one of the dice, where a win is a 6 or a 7.
 _Avoid_: Hot streak, combo
 
 **Soopy command**:

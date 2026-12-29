@@ -9,6 +9,7 @@ use super::commands::invitation::invitation_button;
 use super::competitions::cards::competition_button;
 use super::full_standings::standings_button;
 use super::join_cards::{accept_button, invite_button};
+use super::link_message::link_message_button;
 use super::link_notice::{NoticeButton, old_notice_button};
 use super::panel::is_panel_control;
 use super::waitlist::{offer_button, sign_up_button};
@@ -58,6 +59,9 @@ impl Core {
         }
         if let Some(action) = sign_up_button(&id) {
             return self.waitlist_pressed(press, action, now);
+        }
+        if let Some(action) = link_message_button(&id) {
+            return self.link_message_pressed(press, action, now);
         }
         if let Some(action) = offer_button(&id) {
             return self.offer_pressed(press, action, now);

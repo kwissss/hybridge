@@ -94,6 +94,7 @@ mod line_kinds;
 mod line_parser;
 mod link_codes;
 mod link_members_page;
+mod link_message;
 mod link_notice;
 mod link_review;
 mod link_suggestions;
@@ -298,6 +299,7 @@ pub use last_seen::{Downtime, Seen};
 use limbo::Limbo;
 use limits::LimitUses;
 pub use limits::{DailyLimit, LimitUse};
+use link_message::LinkMessage;
 use link_notice::LinkNotices;
 use link_suggestions::ProfileNames;
 pub use link_suggestions::{ServerMember, ServerMemberRead};
@@ -405,6 +407,7 @@ pub struct Core {
     full_standings: FullStandings,
     links: Links,
     link_notices: LinkNotices,
+    link_message: LinkMessage,
     profile_names: ProfileNames,
     member_searches: MemberSearches,
     member_list: MemberList,
@@ -460,6 +463,7 @@ impl Core {
         let Kept {
             links,
             link_notices,
+            link_message,
             mutes,
             last_seen,
             downtimes,
@@ -503,6 +507,7 @@ impl Core {
         Self {
             links: Links::new(links),
             link_notices: LinkNotices::new(link_notices),
+            link_message: LinkMessage::new(link_message),
             profile_names: ProfileNames::default(),
             member_searches: MemberSearches::default(),
             member_list: MemberList::new(guild_ranks),

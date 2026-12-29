@@ -36,6 +36,8 @@ alert_kinds! {
     GuildChatTurnedOn,
     Invitation,
     InvitationAccepted,
+    LinkMessageNotPosted,
+    LinkMessageWithoutId,
     LoggingOut,
     LoginExpired,
     LoginPrompt,
@@ -89,6 +91,7 @@ impl AlertKind {
             | AlertKind::ConnectionClosed
             | AlertKind::DailyLimit
             | AlertKind::Disconnected
+            | AlertKind::LinkMessageWithoutId
             | AlertKind::LoginPrompt
             | AlertKind::MinecraftSilent
             | AlertKind::Muted
@@ -100,6 +103,7 @@ impl AlertKind {
             | AlertKind::BackupFailed
             | AlertKind::BannedJoinNotKicked
             | AlertKind::DatabaseFailing
+            | AlertKind::LinkMessageNotPosted
             | AlertKind::OutsideGuild
             | AlertKind::Problem
             | AlertKind::ReconnectsStopped
@@ -132,6 +136,8 @@ impl AlertKind {
             AlertKind::GuildChatTurnedOn => "guild_chat_turned_on",
             AlertKind::Invitation => "invitation",
             AlertKind::InvitationAccepted => "invitation_accepted",
+            AlertKind::LinkMessageNotPosted => "link_message_not_posted",
+            AlertKind::LinkMessageWithoutId => "link_message_without_id",
             AlertKind::LoggingOut => "logging_out",
             AlertKind::LoginExpired => "login_expired",
             AlertKind::LoginPrompt => "login_prompt",

@@ -241,4 +241,10 @@ pub(super) const MIGRATIONS: &[&str] = &["
     CREATE TABLE file_rewrite_due (id INTEGER) STRICT;
 ", "
     CREATE TABLE join_links (uuid TEXT NOT NULL PRIMARY KEY, username TEXT NOT NULL, until INTEGER NOT NULL) STRICT;
+", "
+    CREATE TABLE link_message (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        channel INTEGER NOT NULL,
+        message INTEGER NOT NULL
+    ) STRICT;
 "];
