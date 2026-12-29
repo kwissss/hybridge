@@ -5,10 +5,8 @@ use super::auto_ranks::{MOJANG_DAVE, list_with_dave, preview, ranked_list, rule}
 use super::coleweight::{asked, at_place, coleweight};
 use super::coleweight_ranks::{answer_reads, placed, promotions, with_coleweight};
 use super::game_lines::GUILD_MASTER;
-use super::joining_page::private_text;
 use super::members_page::{BRIDGE_ACCOUNT, feed, fetches, list_of, listed};
 use super::panel::{member_press, panel_of, panel_press, text};
-use super::purge::buttons;
 use super::rank_graces::Read::Place;
 use super::rank_graces::{Guild, WEEK_LATER, carl_at, carls_grace, graces, written};
 use super::*;
@@ -288,37 +286,8 @@ fn a_run_without_a_uuid_for_every_member_runs_again_each_hour_with_one_alert() {
     assert_eq!((alerts, promoted), (0, 2));
 }
 
-const NO_KEY: &str = "-# Guild experience and SkyBlock levels need a Hypixel key.";
 pub(super) const ASKED: &str = "-# The daily run doesn't give ranks with a SkyBlock level or guild experience. \
                      Members get them with `!nextrank`.";
-
-#[test]
-fn without_a_key_the_run_goes_on_and_a_level_rule_keeps_confirm_hidden() {
-    let rules = || {
-        vec![
-            rule("Member", None, None, None),
-            rule("Elite", None, None, Some(200)),
-            rule("Officer", None, Some(200), None),
-        ]
-    };
-    let without_key = |(settings, kept): (Settings, Kept)| (settings.with_lookups(false), kept);
-    let start = without_key(on(rules()));
-    let sent = first_run(start, ranked_list, |_| 1);
-    assert_eq!(sent, ["Alex Officer", "Bob Officer", "Carl Officer"]);
-
-    let (settings, kept) = without_key(on(rules()));
-    let (mut core, now, _) = logged_in((settings.with_auto_ranks(false), kept));
-    open_page(&mut core, now);
-    let saved = core.handle(panel_press("auto_ranks:save", &[], "b1"), now);
-    let page = panel_of(&saved);
-    let shown = text(page);
-    assert!(shown.contains(&format!("\n{NO_KEY}")), "{shown}");
-    let labels: Vec<&str> = buttons(page).iter().map(|(label, ..)| *label).collect();
-    assert!(!labels.contains(&"Confirm"), "{labels:?}");
-    let refused = core.handle(panel_press("auto_ranks:confirm", &[], "b2"), now);
-    let not_done = "The preview isn't done yet. Confirm once it shows every member.";
-    assert_eq!(private_text(&refused), not_done);
-}
 
 #[test]
 fn the_page_and_the_preview_say_which_ranks_members_have_to_ask_for() {

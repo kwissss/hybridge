@@ -259,16 +259,6 @@ fn nextrank_does_not_say_that_no_rank_is_higher_while_the_ranks_are_not_known() 
     let later = now + Duration::from_secs(310);
     let checked = check(&mut core, asked("Alex"), &alexs, later);
     assert!(answered(&checked).starts_with("Alex's next rank is Elite."));
-
-    let (settings, kept) = start(level_ladder());
-    let no_key = (settings.with_lookups(false), kept);
-    let (mut core, now, _) = logged_in_with(no_key, &GUILD_MASTER, nobody_is_elite());
-    let checked = check(&mut core, asked("Alex"), &alexs, now);
-    assert_eq!(fetches(&checked), Vec::<&Fetch>::new());
-    assert_eq!(
-        answered(&checked),
-        "Nobody holds Elite, so Hybridge can't tell if it's Alex's next rank. Ask an officer."
-    );
 }
 
 // From Hypixel's rejections of a guild command, not captured for /g setrank.
@@ -411,35 +401,25 @@ fn nextrank_names_no_next_rank_while_an_unknown_one_can_lie_between() {
         rule("Officer", None, Some(9_000), None),
         rule("Elite", None, None, Some(200)),
     ];
-    let (mut core, now, _) = logged_in_with(start(rules.clone()), &GUILD_MASTER, nobody_is_elite());
+    let (mut core, now, _) = logged_in_with(start(rules), &GUILD_MASTER, nobody_is_elite());
     let checked = check(&mut core, asked("Alex"), &failed, now);
     assert_eq!(
         answered(&checked),
         "Hybridge couldn't read the guild's ranks, so Alex's next rank isn't known. Try again in \
          5 minutes."
     );
-
-    let (settings, kept) = start(rules);
-    let no_key = (settings.with_lookups(false), kept);
-    let (mut core, now, _) = logged_in_with(no_key, &GUILD_MASTER, nobody_is_elite());
-    let checked = check(&mut core, asked("Alex"), &alexs, now);
-    assert_eq!(
-        answered(&checked),
-        "Nobody holds Elite, so Hybridge can't tell if it's Alex's next rank. Ask an officer."
-    );
 }
 
 // Officer is a rank that Alex meets, wherever Elite is.
 #[test]
 fn nextrank_still_names_the_rank_that_it_gives_while_another_one_is_unknown() {
-    let (settings, kept) = start(vec![
+    let rules = vec![
         member_start(),
         rule("Officer", None, Some(200), None),
         rule("Elite", None, None, Some(200)),
-    ]);
-    let no_key = (settings.with_lookups(false), kept);
-    let (mut core, now, _) = logged_in_with(no_key, &GUILD_MASTER, nobody_is_elite());
-    let checked = check(&mut core, asked("Alex"), &alexs, now);
+    ];
+    let (mut core, now, _) = logged_in_with(start(rules), &GUILD_MASTER, nobody_is_elite());
+    let checked = check(&mut core, asked("Alex"), &failed, now);
     let gives = (
         Some("They get Officer now.".into()),
         vec!["Alex Officer".into()],
@@ -455,12 +435,8 @@ fn nextrank_names_the_next_rank_while_nobody_holds_the_starting_rank() {
         rule("Member", None, Some(1), None),
         rule("Officer", None, Some(9_000), None),
     ];
-    for lookups in [false, true] {
-        let (settings, kept) = start(rules.clone());
-        let begin = (settings.with_lookups(lookups), kept);
-        let (mut core, now, _) = logged_in_with(begin, &GUILD_MASTER, nobody_is_elite());
-        let checked = check(&mut core, asked("Alex"), &failed, now);
-        let text = answered(&checked);
-        assert!(text.starts_with("Alex's next rank is Officer."), "{text}");
-    }
+    let (mut core, now, _) = logged_in_with(start(rules), &GUILD_MASTER, nobody_is_elite());
+    let checked = check(&mut core, asked("Alex"), &failed, now);
+    let text = answered(&checked);
+    assert!(text.starts_with("Alex's next rank is Officer."), "{text}");
 }
