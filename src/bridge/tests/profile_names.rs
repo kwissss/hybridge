@@ -192,6 +192,9 @@ fn each_profile_lookup_takes_a_profile_name() {
         "hotm",
         "nucleus",
         "corpses",
+        "ores",
+        "fossils",
+        "hotf",
         "forge",
     ] {
         for (words, expected) in [("", "Apple"), (" pear", "Pear")] {
@@ -242,6 +245,9 @@ fn help_shows_the_profile_as_the_last_argument() {
         ("hotm", "!hotm [player] [profile]"),
         ("nucleus", "!nucleus [player] [profile]"),
         ("corpses", "!corpses [player] [profile]"),
+        ("ores", "!ores [player] [profile]"),
+        ("fossils", "!fossils [player] [profile]"),
+        ("hotf", "!hotf [player] [profile]"),
         ("forge", "!forge [player] [profile]"),
         ("profiles", "!profiles [player]"),
         ("bestiary", "!bestiary [player] [family]"),
