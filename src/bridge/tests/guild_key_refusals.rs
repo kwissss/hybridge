@@ -4,14 +4,16 @@ use super::guild_keys::{
     APPLICATION, GUILD, ONLY_MEMBERS, keys, sent, steve_in_the_guild, top_week,
 };
 use super::lookups::{answers, prefix_from, profiles};
-use super::members_page::BRIDGE_ACCOUNT;
+use super::members_page::{BRIDGE_ACCOUNT, feed, four_members};
 use super::panel::{open, panel_of, panel_press, text};
+use super::player_directory::guild_with;
+use super::rejected_keys::API_KEY_REFUSED;
 use super::request_causes::logged as logged_request;
 use super::*;
 
 pub(super) const OUTSIDE: &str = "Target is outside this key's guild";
-const CLOSED: &str = "This endpoint is not available to guild keys";
-const INVALID: &str = "Invalid API key";
+pub(super) const CLOSED: &str = "This endpoint is not available to guild keys";
+pub(super) const INVALID: &str = "Invalid API key";
 const NOT_AVAILABLE: &str = "The Hypixel API is not available. Try again later.";
 
 pub(super) fn refused(fetch: Fetch, cause: &str) -> Event {
@@ -19,7 +21,7 @@ pub(super) fn refused(fetch: Fetch, cause: &str) -> Event {
     fetched_with_limit(fetch, 403, &body, None)
 }
 
-fn alerts(actions: &[Action]) -> Vec<&Action> {
+pub(super) fn alerts(actions: &[Action]) -> Vec<&Action> {
     (actions.iter())
         .filter(|action| matches!(action, Action::Alert { .. }))
         .collect()
@@ -62,7 +64,7 @@ fn a_player_refused_as_outside_the_guild_is_asked_once_with_the_application_key(
     let ended = core.handle(refused(profiles(STEVE), OUTSIDE), now);
     assert_eq!(sent(&ended), []);
     asked.extend(ended);
-    assert_eq!(answers(&mut core, asked, now), [gc(NOT_AVAILABLE)]);
+    assert_eq!(answers(&mut core, asked, now), [gc(API_KEY_REFUSED)]);
 }
 
 #[test]
@@ -93,13 +95,14 @@ fn an_endpoint_that_is_closed_to_guild_keys_fails_the_lookup_and_leaves_the_key_
 
 #[test]
 fn a_refused_guild_read_does_not_go_to_the_application_key() {
-    for cause in [OUTSIDE, CLOSED] {
+    for (cause, alerted) in [(OUTSIDE, 1), (CLOSED, 0)] {
         let (mut core, now) = steve_in_the_guild(keys(true, true));
         let guild = Fetch::Guild(BRIDGE_ACCOUNT);
         let asked = core.handle(top_week(), now);
         assert_eq!(sent(&asked), [(guild.clone(), GUILD)]);
         let ended = core.handle(refused(guild.clone(), cause), now);
-        assert_eq!((sent(&ended), alerts(&ended)), (vec![], vec![]), "{cause}");
+        assert_eq!(sent(&ended), [], "{cause}");
+        assert_eq!(alerts(&ended).len(), alerted, "{cause}");
         assert!(ended.contains(&logged(guild, cause)), "{ended:?}");
         assert!(
             ended
@@ -108,6 +111,138 @@ fn a_refused_guild_read_does_not_go_to_the_application_key() {
             "{ended:?}"
         );
     }
+}
+
+const ELSEWHERE: &str = "for another guild than the bridge account's";
+
+fn elsewhere_alert() -> Action {
+    let text = "The Guild key is for another guild than the bridge account's, so the guild data is missing. Ask the guild owner for a Guild key of this guild.";
+    alert(AlertKind::ApiKeyRefused, text, RED)
+}
+
+// A failed read of the guild pauses the next one for 5 minutes.
+fn guild_read_ends(core: &mut Core, answer: Event, now: Instant) -> Vec<Action> {
+    let asked = core.handle(top_week(), now);
+    assert_eq!(sent(&asked), [(Fetch::Guild(BRIDGE_ACCOUNT), GUILD)]);
+    core.handle(answer, now)
+}
+
+fn guild_read_refused(core: &mut Core, cause: &str, now: Instant) -> Vec<Action> {
+    guild_read_ends(core, refused(Fetch::Guild(BRIDGE_ACCOUNT), cause), now)
+}
+
+fn shows_guild_key(core: &mut Core, state: &str, now: Instant) {
+    let overview = text(&open(core, now));
+    assert!(
+        overview.contains(&format!("Guild key: {state}\n")),
+        "{overview}"
+    );
+    let page = bridge_page(core, now);
+    assert!(page.contains(&format!("Guild key: **{state}**")), "{page}");
+}
+
+#[test]
+fn a_guild_key_of_another_guild_alerts_once_and_shows_on_the_panel() {
+    let (mut core, now) = steve_in_the_guild(keys(true, true));
+    let first = guild_read_refused(&mut core, OUTSIDE, now);
+    assert_eq!(alerts(&first), [&elsewhere_alert()]);
+    shows_guild_key(&mut core, ELSEWHERE, now);
+    let later = now + Duration::from_secs(300);
+    let second = guild_read_refused(&mut core, OUTSIDE, later);
+    assert_eq!(alerts(&second), Vec::<&Action>::new());
+    assert!(second.contains(&logged(Fetch::Guild(BRIDGE_ACCOUNT), OUTSIDE)));
+    shows_guild_key(&mut core, ELSEWHERE, later);
+}
+
+#[test]
+fn only_a_read_that_names_a_guild_shows_that_the_guild_key_is_for_this_guild() {
+    let (mut core, now) = steve_in_the_guild(keys(true, true));
+    guild_read_refused(&mut core, OUTSIDE, now);
+    asks_for_steve(&mut core, now);
+    let steve = super::auto_ranks::profile(STEVE, 20_000);
+    core.handle(fetched(profiles(STEVE), &steve), now);
+    shows_guild_key(&mut core, ELSEWHERE, now);
+    core.handle(Event::CheckKey, now);
+    let accepted = r#"{"success":true}"#;
+    core.handle(fetched(Fetch::GuildKeyCheck, accepted), now);
+    shows_guild_key(&mut core, ELSEWHERE, now);
+
+    let guild = Fetch::Guild(BRIDGE_ACCOUNT);
+    let later = now + Duration::from_secs(300);
+    let no_guild = fetched(guild.clone(), r#"{"success":true,"guild":null}"#);
+    guild_read_ends(&mut core, no_guild, later);
+    shows_guild_key(&mut core, ELSEWHERE, later);
+    let expired = later + Duration::from_secs(3600);
+    let named = fetched(guild, &guild_with(&[(STEVE, 0)]));
+    guild_read_ends(&mut core, named, expired);
+    shows_guild_key(&mut core, "working", expired);
+}
+
+#[test]
+fn a_rejected_guild_key_shows_as_rejected_also_after_it_was_for_another_guild() {
+    let (mut core, now) = steve_in_the_guild(keys(true, true));
+    guild_read_refused(&mut core, OUTSIDE, now);
+    asks_for_steve(&mut core, now);
+    core.handle(refused(profiles(STEVE), INVALID), now);
+    shows_guild_key(&mut core, "rejected by Hypixel", now);
+}
+
+fn account_leaves(core: &mut Core, now: Instant) {
+    let left = core.handle(line("You left the guild!"), now);
+    assert!(is_outside_guild(&left), "{left:?}");
+}
+
+// The bridge missed the leave, and Hypixel refuses the next member list.
+fn list_refused(core: &mut Core, now: Instant) {
+    let reply = "You must be in a guild to use this command!";
+    core.handle(line(reply), now);
+    let later = now + Duration::from_secs(1);
+    sends_over_time(core, Vec::new(), later);
+    let listed = core.handle(line(reply), later);
+    assert!(is_outside_guild(&listed), "{listed:?}");
+}
+
+fn is_outside_guild(actions: &[Action]) -> bool {
+    actions.contains(&Action::SetAccountState(AccountState::OutsideGuild))
+}
+
+#[test]
+fn a_guild_read_refused_while_the_account_is_outside_a_guild_says_nothing_about_the_key() {
+    let (mut core, now) = steve_in_the_guild(keys(true, true));
+    core.handle(top_week(), now);
+    account_leaves(&mut core, now);
+    let guild = Fetch::Guild(BRIDGE_ACCOUNT);
+    let ended = core.handle(refused(guild.clone(), OUTSIDE), now);
+    assert_eq!(alerts(&ended), Vec::<&Action>::new());
+    assert!(ended.contains(&logged(guild, OUTSIDE)), "{ended:?}");
+    shows_guild_key(&mut core, "working", now);
+}
+
+#[test]
+fn a_leave_of_the_account_ends_the_state_of_a_guild_key_of_another_guild() {
+    for leaves in [account_leaves, list_refused] {
+        let (mut core, now) = steve_in_the_guild(keys(true, true));
+        guild_read_refused(&mut core, OUTSIDE, now);
+        shows_guild_key(&mut core, ELSEWHERE, now);
+        leaves(&mut core, now);
+        let later = now + Duration::from_secs(300);
+        shows_guild_key(&mut core, "working", later);
+        // In the next guild, the key can be wrong again.
+        sends_over_time(&mut core, Vec::new(), later);
+        feed(&mut core, four_members(), later + Duration::from_secs(6));
+        let back = later + Duration::from_secs(60);
+        shows_guild_key(&mut core, "working", back);
+        let refused = guild_read_refused(&mut core, OUTSIDE, back);
+        assert_eq!(alerts(&refused), [&elsewhere_alert()]);
+    }
+}
+
+#[test]
+fn a_guild_read_refused_for_another_cause_leaves_the_guild_key_working() {
+    let (mut core, now) = steve_in_the_guild(keys(true, true));
+    let ended = guild_read_refused(&mut core, CLOSED, now);
+    assert_eq!(alerts(&ended), Vec::<&Action>::new());
+    shows_guild_key(&mut core, "working", now);
 }
 
 #[test]
@@ -128,7 +263,8 @@ fn a_refused_key_alerts_once_and_the_alert_names_the_key() {
         ("PolarBlunk", POLARBLUNK, APPLICATION, "API key", [3, 4]),
     ] {
         for (user, expected) in users.into_iter().zip([1, 0]) {
-            let at = now + Duration::from_secs(user * 60);
+            // The pause of the key ends between two lookups.
+            let at = now + Duration::from_secs(user * 300);
             let ask = prefix_from(user, &format!("!level {player}"));
             assert_eq!(sent(&core.handle(ask, at)), [(profiles(uuid), key)]);
             let ended = core.handle(refused(profiles(uuid), INVALID), at);
