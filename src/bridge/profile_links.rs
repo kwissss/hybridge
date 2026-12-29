@@ -7,7 +7,7 @@ use super::commands;
 use super::directory::{Missing, Player, Unknown};
 use super::discord_text::OutsideText;
 use super::lookups::{ONLY_MEMBERS, Question, Read};
-use super::{Action, Card, CommandAnswer, Core, PlayerUuid, Requester};
+use super::{Action, Caller, Card, CommandAnswer, Core, PlayerUuid, Requester};
 
 // A player who sets the Discord name on Hypixel after a failed /link can try again this long after
 // the last request.
@@ -37,6 +37,13 @@ impl Core {
         if !self.settings.lookups() {
             let text = "Linking by Hypixel profile needs a Hypixel key. Run /link without a name to get a code instead.";
             return self.profile_link_failed(requester, text);
+        }
+        // A slash command that answers privately runs without its cooldown, and a failed read is
+        // not kept, so without this each try in an outage sends a request. A code needs no read
+        // and starts no cooldown.
+        let caller = Caller::Discord(member);
+        if let Some(refusal) = self.start_use(&commands::link::LINK, &caller, &requester, now) {
+            return refusal;
         }
         let (wait, requester) = requester.waits(true);
         let mut actions: Vec<Action> = wait.into_iter().collect();

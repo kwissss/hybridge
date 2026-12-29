@@ -1,7 +1,8 @@
 // What Link my account on the link message does.
-use super::accounts::code_of;
+use super::accounts::{code_of, link_slash};
 use super::guild_key_refusals::{OUTSIDE, refused};
 use super::guild_keys::{ONLY_MEMBERS, keys, sent, steve_in_the_guild};
+use super::members_page::fetches;
 use super::next_rank_promotions::failed;
 use super::player_links::{directory_knows, link, mojang, named, press};
 use super::*;
@@ -226,9 +227,69 @@ fn a_name_that_is_invalid_or_that_no_player_has_gives_only_the_failure() {
         *answered(&unknown),
         answer("Link", "No player is named Steve.", RED)
     );
-    let invalid = core.handle(form("not a name"), now);
+    let invalid = core.handle(form("not a name"), now + Duration::from_secs(10));
     assert_eq!(
         *answered(&invalid),
         answer("Link", "That is not a valid player name.", RED)
     );
+}
+
+// Member 7 runs /link.
+fn typed(arguments: &[&str]) -> Event {
+    link_slash(7, "t1", arguments)
+}
+
+fn wait_in(token: &str) -> [Action; 1] {
+    [Action::Respond {
+        interaction: interaction(token),
+        response: Response::PrivateCard(answer(
+            "Link",
+            "Wait a few seconds before you use /link again.",
+            RED,
+        )),
+    }]
+}
+
+#[test]
+fn the_form_and_link_share_a_wait_that_a_failed_read_does_not_end() {
+    let player = || typed(&["PolarBlunk"]);
+    let by_form = || form("PolarBlunk");
+    for (first, name) in [(by_form(), "the form"), (player(), "/link")] {
+        let (mut core, now) = ready_core_with(knows_polarblunk());
+        let asked = core.handle(first, now);
+        assert_eq!(fetches(&asked), [&PLAYER], "{name}");
+        core.handle(failed(&PLAYER), now);
+        let early = now + Duration::from_secs(9);
+        assert_eq!(core.handle(by_form(), early), wait_in("f1"), "{name}");
+        assert_eq!(core.handle(player(), early), wait_in("t1"), "{name}");
+        let later = now + Duration::from_secs(10);
+        let again = core.handle(by_form(), later);
+        assert_eq!(fetches(&again), [&PLAYER], "{name}");
+    }
+}
+
+#[test]
+fn the_wait_of_the_form_refuses_no_press_and_no_code() {
+    let (mut core, now) = ready_core_with(knows_polarblunk());
+    let opens = |actions: &[Action]| {
+        matches!(
+            actions,
+            [Action::Respond {
+                response: Response::Modal { .. },
+                ..
+            }]
+        )
+    };
+    assert!(opens(&core.handle(press(LINK, 7), now)));
+    // The press started no wait.
+    let asked = core.handle(form("PolarBlunk"), now);
+    assert_eq!(fetches(&asked), [&PLAYER]);
+    core.handle(failed(&PLAYER), now);
+    assert!(opens(&core.handle(press(LINK, 7), now)));
+    code_of(&core.handle(typed(&[]), now));
+
+    let (mut core, now) = ready_core_with(settings().with_lookups(false));
+    for _ in 0..2 {
+        code_of(&core.handle(press(LINK, 7), now));
+    }
 }
