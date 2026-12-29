@@ -291,15 +291,18 @@ fn a_login_during_the_read_wins_over_the_logout_also_after_a_lost_connection() {
     assert_eq!(told(actions).1, post);
 }
 
-// Hypixel can still name the logout before the one that the bridge saw.
+// Hypixel can still name the logout before the one that the bridge saw, or one that it missed.
 #[test]
-fn a_logout_during_the_read_wins_over_an_older_one() {
-    let (mut core, now) = settled_core_with(directory());
-    let at = |seconds| now + Duration::from_secs(seconds);
-    core.handle(prefix_from(7, "!seen Steve"), now);
-    core.handle(line("Guild > Steve left."), at(1));
-    core.handle(fetched(STATUS, OFFLINE), at(2));
-    let answered = core.handle(fetched(PLAYER, LOGGED_OUT), at(3));
-    let line = "Steve was last logged out 2s ago on 2023-11-14 22:13 UTC";
-    assert_eq!(answers(&mut core, answered, at(3)), [gc(line)]);
+fn the_later_logout_wins_when_both_the_bridge_and_hypixel_name_one() {
+    let newer = r#"{"success":true,"player":{"lastLogout":1700000023000}}"#;
+    for (player, ago) in [(LOGGED_OUT, "28s"), (newer, "9s")] {
+        let (mut core, now) = settled_core_with(directory());
+        let at = |seconds| now + Duration::from_secs(seconds);
+        core.handle(prefix_from(7, "!seen Steve"), now);
+        core.handle(line("Guild > Steve left."), at(1));
+        core.handle(fetched(STATUS, OFFLINE), at(28));
+        let answered = core.handle(fetched(PLAYER, player), at(29));
+        let line = format!("Steve was last logged out {ago} ago on 2023-11-14 22:13 UTC");
+        assert_eq!(answers(&mut core, answered, at(29)), [gc(&line)]);
+    }
 }

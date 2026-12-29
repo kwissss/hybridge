@@ -1,5 +1,5 @@
-// The stored names after a lost Minecraft connection. The member list from before it can still show
-// a player who left the guild while the bridge was away.
+// The stored names after a lost connection. The member list from before a lost Minecraft connection
+// can still show a player who left the guild while the bridge was away.
 use super::join_link_endings::nobody_waits;
 use super::join_links::{joined_server, links_saved, names_saved, searches, steve_waits};
 use super::join_reads::{HOUR, World, auto_link, known};
