@@ -330,17 +330,8 @@ impl Settings {
         settings
     }
 
-    pub fn lookups(&self) -> bool {
-        self.has_key(HypixelKey::Application) || self.has_key(HypixelKey::Guild)
-    }
-
     pub(super) fn has_key(&self, key: HypixelKey) -> bool {
         *self.hypixel_keys.of(key)
-    }
-
-    // Whether lookups can read a player outside the guild, which the Guild key does not.
-    pub(super) fn reads_outside_guild(&self) -> bool {
-        self.has_key(HypixelKey::Application)
     }
 
     pub fn wall_start(&self) -> SystemTime {
