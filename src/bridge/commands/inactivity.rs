@@ -7,14 +7,7 @@ use crate::bridge::inactivity::{LONGEST_REASON, NoticeChange};
 use crate::bridge::{Action, Caller, Card, CommandAnswer, Core, Link, Requester};
 
 pub const INACTIVITY: Definition = Definition {
-    name: "inactivity",
-    aliases: &[],
-    title: "Inactivity notice",
-    description: "Tell the officers you're away",
     category: Some(Category::Guild),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
     arguments: &[
         Argument {
             name: "duration",
@@ -31,15 +24,14 @@ pub const INACTIVITY: Definition = Definition {
             kind: Kind::Text,
         },
     ],
-    run: Run::Private(inactivity),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "inactivity",
+        "Inactivity notice",
+        "Tell the officers you're away",
+        Level::Everyone,
+        Duration::from_secs(10),
+        Run::Private(inactivity),
+    )
 };
 
 fn inactivity(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {

@@ -13,14 +13,7 @@ use crate::bridge::full_standings::{Board, Standings, full_button};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Key, PlayerUuid, Settings};
 
 pub const COLEWEIGHT_TOP: Definition = Definition {
-    name: "coleweighttop",
-    aliases: &[],
-    title: "Coleweight top",
-    description: "Show the guild by coleweight, or by the gain of 7 or 30 days",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[Argument {
         name: "period",
         description: "week for the last 7 days, or month for the last 30. Empty for the weight",
@@ -28,18 +21,18 @@ pub const COLEWEIGHT_TOP: Definition = Definition {
         required: false,
         kind: Kind::Choice(&["week", "month"]),
     }],
-    run: Run::Answer(coleweight_top),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
     switch: Some(Switch {
         key: Key::ColeweightLeaderboards,
         is_on: Settings::leaderboards,
     }),
+    ..Definition::new(
+        "coleweighttop",
+        "Coleweight top",
+        "Show the guild by coleweight, or by the gain of 7 or 30 days",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Answer(coleweight_top),
+    )
 };
 
 const SHOWN: usize = 10;

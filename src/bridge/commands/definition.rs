@@ -210,6 +210,39 @@ pub struct Switch {
 }
 
 impl Definition {
+    // A command with the defaults. It overrides only what is special about it, so a new field needs
+    // no edit in the other commands. The level and the cooldown are parameters because no default
+    // is safe: a forgotten level would open an admin command to everyone.
+    pub(super) const fn new(
+        name: &'static str,
+        title: &'static str,
+        description: &'static str,
+        level: Level,
+        cooldown: Duration,
+        run: Run,
+    ) -> Self {
+        Self {
+            name,
+            aliases: &[],
+            title,
+            description,
+            category: None,
+            game_help: None,
+            level,
+            cooldown,
+            arguments: &[],
+            run,
+            limit: None,
+            approval: None,
+            link_hint: false,
+            always_in_game: false,
+            grantable: false,
+            prefix_names: &[],
+            second_words: &[],
+            switch: None,
+        }
+    }
+
     pub(in crate::bridge) fn is_on(&self, settings: &Settings) -> bool {
         (self.switch.as_ref()).is_none_or(|switch| (switch.is_on)(settings))
     }

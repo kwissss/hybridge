@@ -20,27 +20,18 @@ pub(super) const fn query(
     line: &'static str,
 ) -> Definition {
     Definition {
-        name,
-        aliases: &[],
-        title,
-        description,
         category: match level {
             Level::Everyone => Some(Category::Guild),
             Level::Officer | Level::Admin => None,
         },
-        game_help: None,
-        level,
-        cooldown: Duration::from_secs(10),
-        arguments: &[],
-        run: Run::Query(Query { line, learn: None }),
-        limit: None,
-        approval: None,
-        link_hint: false,
-        always_in_game: false,
-        grantable: false,
-        prefix_names: &[],
-        second_words: &[],
-        switch: None,
+        ..Definition::new(
+            name,
+            title,
+            description,
+            level,
+            Duration::from_secs(10),
+            Run::Query(Query { line, learn: None }),
+        )
     }
 }
 

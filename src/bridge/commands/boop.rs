@@ -8,24 +8,17 @@ use crate::bridge::runner::{GuildCommand, Outcome, ReplyLine};
 use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
 
 pub const BOOP: Definition = Definition {
-    name: "boop",
     aliases: &["bp"],
-    title: "Boop",
-    description: "Make the bridge account boop a player",
     category: Some(Category::Guild),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
     arguments: &[PLAYER],
-    run: Run::Answer(boop),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "boop",
+        "Boop",
+        "Make the bridge account boop a player",
+        Level::Everyone,
+        Duration::from_secs(10),
+        Run::Answer(boop),
+    )
 };
 
 const KIND: &str = "boop";

@@ -7,14 +7,6 @@ use crate::bridge::limits::DailyLimit;
 use crate::bridge::{Action, Core, Settings};
 
 pub const BAN: Definition = Definition {
-    name: "ban",
-    aliases: &[],
-    title: "Ban",
-    description: "Ban a player from the guild",
-    category: None,
-    game_help: None,
-    level: Level::Officer,
-    cooldown: Duration::ZERO,
     arguments: &[
         GUILD_MEMBER,
         Argument {
@@ -32,15 +24,16 @@ pub const BAN: Definition = Definition {
             kind: Kind::Text,
         },
     ],
-    run: Run::Officer(ban),
     limit: Some(DailyLimit::Ban),
     approval: Some(Settings::ban_approval),
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "ban",
+        "Ban",
+        "Ban a player from the guild",
+        Level::Officer,
+        Duration::ZERO,
+        Run::Officer(ban),
+    )
 };
 
 fn ban(core: &mut Core, command: ModerationCommand, now: Instant) -> Vec<Action> {

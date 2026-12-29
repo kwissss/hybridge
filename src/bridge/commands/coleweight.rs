@@ -16,22 +16,9 @@ use crate::bridge::lookups::Asking;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Key, PlayerUuid, Requester, Settings};
 
 pub const COLEWEIGHT: Definition = Definition {
-    name: "coleweight",
     aliases: &["cw"],
-    title: "Coleweight",
-    description: "Show a player's coleweight",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[OPTIONAL_PLAYER],
-    run: Run::Answer(coleweight),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
     second_words: &[
         ("top", &COLEWEIGHT_TOP),
         ("week", &COLEWEIGHT_TOP),
@@ -41,6 +28,14 @@ pub const COLEWEIGHT: Definition = Definition {
         key: Key::Coleweight,
         is_on: Settings::coleweight,
     }),
+    ..Definition::new(
+        "coleweight",
+        "Coleweight",
+        "Show a player's coleweight",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Answer(coleweight),
+    )
 };
 
 #[derive(Default)]

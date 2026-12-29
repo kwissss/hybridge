@@ -10,24 +10,15 @@ use crate::bridge::skyblock_election::{Election, Politician};
 use crate::bridge::{Action, CommandAnswer, Core, Requester};
 
 pub const MAYOR: Definition = Definition {
-    name: "mayor",
-    aliases: &[],
-    title: "Mayor",
-    description: "Show SkyBlock's mayor and minister with their perks",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
-    arguments: &[],
-    run: Run::Chat(mayor),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "mayor",
+        "Mayor",
+        "Show SkyBlock's mayor and minister with their perks",
+        Level::Everyone,
+        Duration::from_secs(10),
+        Run::Chat(mayor),
+    )
 };
 
 // An answer of Hypixel counts for this long.

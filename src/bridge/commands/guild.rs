@@ -204,24 +204,15 @@ pub(super) const fn officer(
     guild: Guild,
 ) -> Definition {
     Definition {
-        name,
-        aliases: &[],
-        title,
-        description,
-        category: None,
-        game_help: None,
-        level: Level::Officer,
-        cooldown: Duration::ZERO,
         arguments,
-        run: Run::Guild(guild),
-        limit: None,
-        approval: None,
-        link_hint: false,
-        always_in_game: false,
-        grantable: false,
-        prefix_names: &[],
-        second_words: &[],
-        switch: None,
+        ..Definition::new(
+            name,
+            title,
+            description,
+            Level::Officer,
+            Duration::ZERO,
+            Run::Guild(guild),
+        )
     }
 }
 

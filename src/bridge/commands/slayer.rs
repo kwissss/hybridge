@@ -8,27 +8,20 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const SLAYER: Definition = Definition {
-    name: "slayer",
     aliases: &["slayers"],
-    title: "Slayers",
-    description: "Show a player's slayer levels, or one slayer",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[
         OPTIONAL_PLAYER,
         choice("slayer", "One slayer, such as zombie", &SLAYER_NAMES),
     ],
-    run: Run::Chat(slayer),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "slayer",
+        "Slayers",
+        "Show a player's slayer levels, or one slayer",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Chat(slayer),
+    )
 };
 
 const SLAYER_NAMES: [&str; SLAYERS.len()] = names!(SLAYERS);
