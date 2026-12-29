@@ -185,6 +185,7 @@ mod setup;
 mod shown_guild;
 mod shown_name;
 mod silence_watch;
+mod skill_tree;
 mod skyblock_calendar;
 mod skyblock_election;
 mod skyblock_events;

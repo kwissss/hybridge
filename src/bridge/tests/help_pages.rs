@@ -20,9 +20,8 @@ fn long_lists() -> Settings {
 
 // The first page and its ending against a repeat fit after "gc ", and another name makes both too long.
 const FIRST: &str = "SkyBlock commands [censored] !level, !profiles, !skills, !catacombs, !slayer, !bestiary, !f1 [censored] !f7, !m1 [censored] !m7, !kuudra, !lastrun, [censored] !trophyfish. For more, use !help skyblock 2.";
-const SECOND: &str = "SkyBlock commands [censored] !essence, !purse, !networth, !collection, !powder, !hotm, !nucleus, !corpses, !forge, !fetchur, !coleweight, !coleweighttop, [censored] !mayor. For more, use !help skyblock 3.";
-const LAST: &str =
-    "SkyBlock commands [censored] !nextmayor, !events, !weather, !bz, [censored] !ah.";
+const SECOND: &str = "SkyBlock commands [censored] !essence, !purse, !networth, !collection, !powder, !hotm, !nucleus, !corpses, !ores, !fossils, !hotf, !forge, !fetchur, [censored] !coleweight. For more, use !help skyblock 3.";
+const LAST: &str = "SkyBlock commands [censored] !coleweighttop, !mayor, !nextmayor, !events, !weather, !bz, [censored] !ah.";
 
 #[test]
 fn a_long_list_of_help_goes_on_at_the_next_page() {
