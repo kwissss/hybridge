@@ -5,7 +5,8 @@ Usage: scripts/networth-library.py [update]
 
 Without an argument it fails when the files are not the unchanged ones of VERSION. It needs no
 network. With `update` it fetches VERSION from npm, writes the files that the calculation of a
-profile needs, and writes the totals that the tests expect with the library on Node.js.
+profile needs, and writes the totals that the tests expect with the library on Node.js. It names
+each file that src/networth/host.js replaces and that has changed in the library.
 """
 
 import hashlib
@@ -72,7 +73,9 @@ def update() -> None:
         modules = pathlib.Path(folder, "node_modules")
         package = modules / "skyhelper-networth"
         lock = json.loads(pathlib.Path(folder, "package-lock.json").read_text())
-        shutil.rmtree(FOLDER, ignore_errors=True)
+        replaced = {file: digest(package / file) for file in sorted(REPLACED)}
+        before = json.loads((FOLDER / MANIFEST).read_text())["replaced"]
+        shutil.rmtree(FOLDER)
         files = ["LICENSE", *needed(package)]
         for file in files:
             (FOLDER / file).parent.mkdir(parents=True, exist_ok=True)
@@ -83,11 +86,17 @@ def update() -> None:
                 "integrity"
             ],
             "sha256": {file: digest(FOLDER / file) for file in files},
+            "replaced": replaced,
         }
         (FOLDER / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n")
         subprocess.run(
             ["node", ROOT / "scripts/networth-totals.cjs", modules], check=True
         )
+    for file, value in replaced.items():
+        if value != before.get(file):
+            print(
+                f"{file} has changed: compare it with its version in src/networth/host.js"
+            )
 
 
 def problems() -> list[str]:
