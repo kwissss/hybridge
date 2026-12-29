@@ -72,7 +72,7 @@ impl Core {
         let list = &self.member_list;
         let newer = (self.guild_data.last())
             .is_some_and(|read| list.read_at.is_none_or(|listed| read.at >= listed));
-        self.sure_membership(uuid) == Membership::Outside
+        !self.may_be_member(uuid)
             && (list.left.contains(&uuid) || !list.has_old_names() || self.settings.lookups())
             && !(newer && self.guild_data.member(uuid).is_some())
     }

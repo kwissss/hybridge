@@ -137,3 +137,26 @@ fn a_join_date_from_guild_data_newer_than_the_list_stays_until_a_list_without_th
     let (_, listed) = read_list(&mut core, opened, later, only_bob());
     assert!(!saved_dates(&listed).unwrap().contains(&ALEX));
 }
+
+// The lookup of the old name failed, and Mojang names the player since the list.
+#[test]
+fn a_renamed_member_keeps_the_join_date_while_the_lookup_of_the_old_name_fails() {
+    for lookups in [true, false] {
+        let (mut core, now) = alex_is_listed(lookups);
+        let refresh = now + Duration::from_secs(15 * 86_400);
+        let asked = core.handle(Event::Tick, refresh);
+        let old_name = list_of_members("[MVP+] OldAlex ●  Bob ●  ");
+        let (later, mut actions) = read_list(&mut core, asked, refresh, old_name);
+        let events = [
+            fetched_with_limit(Fetch::UuidOfName("oldalex".into()), 500, "", None),
+            line("Guild > Alex joined."),
+            mojang_finds("Alex", ALEX),
+            line("Bob was promoted from Member to Elite"),
+            mojang_finds("Bob", BOB),
+        ];
+        for event in events {
+            actions.extend(core.handle(event, later));
+        }
+        assert_eq!(saved_dates(&actions), None, "{lookups}");
+    }
+}
