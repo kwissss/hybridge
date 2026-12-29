@@ -294,3 +294,68 @@ fn confirmed_rules_start_a_run_at_once_while_automatic_ranks_are_on() {
         "{confirmed:?}"
     );
 }
+
+fn list_of_members(names: &str) -> Vec<Event> {
+    let online = vec![false; names.matches('●').count()];
+    members_page::list_of(vec![
+        line("                             -- Guild Master --"),
+        members_page::listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+        line("                             -- Elite --"),
+        members_page::listed("[MVP] Carl ●  ", &[false]),
+        line("                             -- Member --"),
+        members_page::listed(names, &online),
+    ])
+}
+
+// The bridge does not see the member come back, so the stored join date is of the time before.
+#[test]
+fn the_days_before_a_leave_do_not_count_for_a_member_who_came_back_unseen() {
+    let both = || list_of_members("[MVP+] Alex ●  Bob ●  ");
+    let only_bob = || list_of_members("Bob ●  ");
+    let left = vec![
+        line("[MVP+] Alex left the guild!"),
+        fetched(
+            Fetch::UuidOfName("alex".into()),
+            &format!(r#"{{"id":"{ALEX}","name":"Alex"}}"#),
+        ),
+    ];
+    let promoted = Action::SendInGame("g setrank Alex Elite".into());
+    for (name, lines, list, expected) in [
+        ("never left", vec![], both(), vec![promoted]),
+        ("a line showed the leave", left, only_bob(), vec![]),
+        ("a list showed the leave", vec![], only_bob(), vec![]),
+    ] {
+        let (settings, kept) = only_alex_has_the_days(vec![
+            rule("Member", None, None, None),
+            rule("Elite", None, Some(200), None),
+        ]);
+        let last_rank_run = Some(wall(0));
+        let start = (
+            settings,
+            Kept {
+                last_rank_run,
+                ..kept
+            },
+        );
+        let (mut core, now, _) = logged_in_with(start, &GUILD_MASTER, both());
+        let mut saved = feed(&mut core, lines, now);
+        let refresh = now + Duration::from_secs(6 * 3_600);
+        let asked = core.handle(Event::Tick, refresh);
+        let (_, listed) = read_list(&mut core, asked, refresh, list);
+        saved.extend(listed);
+        let dates = saved.iter().find_map(|action| match action {
+            Action::Save(Part::JoinDates(dates)) => Some(dates),
+            _ => None,
+        });
+        assert_eq!(dates.is_some(), expected.is_empty(), "{name}");
+        assert!(
+            dates.is_none_or(|dates| dates.iter().all(|date| date.uuid != ALEX)
+                && dates.iter().any(|date| date.uuid == BOB)),
+            "{name}: {dates:?}"
+        );
+        let due = now + DAY;
+        let started = core.handle(Event::Tick, due);
+        let (later, ran) = read_list(&mut core, started, due, both());
+        assert_eq!(sends_over_time(&mut core, ran, later), expected, "{name}");
+    }
+}

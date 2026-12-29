@@ -97,7 +97,7 @@ With `soopy.enabled`, players can also use the [Soopy commands](commands.md#soop
 
 With `auto_ranks.enabled`, Hybridge promotes the members by the rules on the Automatic ranks page. How a member gets a rank depends on its conditions:
 
-- The daily run gives a rank that asks only for days in the guild, a coleweight place, or both. It reads nothing from the Hypixel API, so the days count from the join dates that Hybridge already has.
+- The daily run gives a rank that asks only for days in the guild, a coleweight place, or both. It reads nothing from the Hypixel API, so the days count from the join dates that Hybridge already has. When a member leaves, Hybridge deletes their join date. If it then misses that they come back, they get no rank by days until it reads the guild again, for example when an admin opens the Automatic ranks page.
 - A rank that asks for a SkyBlock level or guild experience, also next to other conditions, comes only from [`nextrank`](commands.md#commands). The daily run still promotes the members of such a rank to a higher rank that it gives.
 
 With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight), the card of a join request shows the player's coleweight and its place on ninjune.dev, and the settings below work.
