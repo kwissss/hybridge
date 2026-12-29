@@ -10,7 +10,9 @@ pub const KUUDRA: Definition = lookup(
     &[],
     "Kuudra",
     "Show a player's Kuudra runs",
-    |core, invocation, now| core.start_lookup(Lookup::Kuudra, invocation, now),
+    |core, invocation, now| {
+        core.start_lookup(Lookup::line(&KUUDRA, kuudra_answer), invocation, now)
+    },
 );
 
 // Each tier by its name in the profile and in the game.
@@ -22,7 +24,7 @@ const KUUDRA_TIERS: [(&str, &str); 5] = [
     ("infernal", "Infernal"),
 ];
 
-pub fn kuudra_answer(profile: &MemberProfile) -> Answer {
+fn kuudra_answer(profile: &MemberProfile) -> Answer {
     let runs = &profile.member["nether_island_player_data"]["kuudra_completed_tiers"];
     let counts = KUUDRA_TIERS
         .map(|(key, name)| (name.to_string(), thousands(experience(&runs[key]))))

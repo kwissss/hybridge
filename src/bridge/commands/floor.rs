@@ -39,10 +39,11 @@ fn floor(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Actio
     let mut arguments = invocation.arguments.into_iter();
     let floor = arguments.next().unwrap_or_default();
     invocation.arguments = arguments.collect();
-    core.start_lookup(Lookup::Floor(floor), invocation, now)
+    let lookup = Lookup::line(&FLOOR, move |profile| floor_answer(profile, &floor));
+    core.start_lookup(lookup, invocation, now)
 }
 
-pub fn floor_answer(profile: &MemberProfile, floor: &str) -> Answer {
+fn floor_answer(profile: &MemberProfile, floor: &str) -> Answer {
     let (kind, number) = match floor.strip_prefix('M') {
         Some(number) => ("master_catacombs", number),
         None => ("catacombs", floor.trim_start_matches('F')),

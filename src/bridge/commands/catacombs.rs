@@ -48,7 +48,10 @@ const CLASSES: [&str; 5] = ["Healer", "Mage", "Berserk", "Archer", "Tank"];
 
 fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let class = pick(&invocation, &CLASSES, |c| *c);
-    core.start_lookup(Lookup::Catacombs(class.copied()), invocation, now)
+    let lookup = Lookup::line(&CATACOMBS, move |profile| {
+        catacombs_answer(profile, class.copied())
+    });
+    core.start_lookup(lookup, invocation, now)
 }
 
 pub(super) fn catacombs_level(member: &serde_json::Value) -> usize {
@@ -56,7 +59,7 @@ pub(super) fn catacombs_level(member: &serde_json::Value) -> usize {
     level_of(experience(&catacombs["experience"]), &DUNGEON_XP)
 }
 
-pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
+fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
     let dungeons = &profile.member["dungeons"];
     let class_xp =
         |class: &str| experience(&dungeons["player_classes"][class.to_lowercase()]["experience"]);

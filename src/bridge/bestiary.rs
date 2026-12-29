@@ -1,3 +1,5 @@
+use super::commands::bestiary::BESTIARY;
+use super::commands::bestiary_kills::{area_answer, family_answer};
 use super::item_names;
 use super::item_search::{Match, Words, best};
 use super::list_lookups::{List, ListLookups};
@@ -78,10 +80,19 @@ impl List for Bestiary {
                 let families = self.families.iter().map(|(words, _)| words);
                 let areas = self.areas.iter().map(|(words, _)| words);
                 best(typed, families, how)
-                    .map(|at| Lookup::BestiaryFamily(self.families[at].1.clone()))
+                    .map(|at| {
+                        let families = self.families[at].1.clone();
+                        Lookup::new(&BESTIARY, move |profile, _| {
+                            Ok(family_answer(profile, &families))
+                        })
+                    })
                     .or_else(|| {
-                        best(typed, areas, how)
-                            .map(|at| Lookup::BestiaryArea(self.areas[at].1.clone()))
+                        best(typed, areas, how).map(|at| {
+                            let area = self.areas[at].1.clone();
+                            Lookup::new(&BESTIARY, move |profile, filtered_words| {
+                                Ok(area_answer(profile, &area, filtered_words))
+                            })
+                        })
                     })
             })
     }
