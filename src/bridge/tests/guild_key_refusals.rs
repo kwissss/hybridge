@@ -6,6 +6,7 @@ use super::guild_keys::{
 use super::lookups::{answers, prefix_from, profiles};
 use super::members_page::BRIDGE_ACCOUNT;
 use super::panel::{open, panel_of, panel_press, text};
+use super::request_causes::logged as logged_request;
 use super::*;
 
 pub(super) const OUTSIDE: &str = "Target is outside this key's guild";
@@ -49,7 +50,14 @@ fn a_player_refused_as_outside_the_guild_is_asked_once_with_the_application_key(
     let (mut core, now) = steve_in_the_guild(keys(true, true));
     let mut asked = asks_for_steve(&mut core, now);
     let again = core.handle(refused(profiles(STEVE), OUTSIDE), now);
-    assert_eq!(again, [Action::Fetch(profiles(STEVE))]);
+    let cause = Cause::Command("level", Person::Discord(NonZeroU64::new(1).unwrap()));
+    assert_eq!(
+        again,
+        [
+            logged_request("profiles", APPLICATION, cause),
+            Action::Fetch(profiles(STEVE)),
+        ]
+    );
     // The same refusal of the application key ends the lookup.
     let ended = core.handle(refused(profiles(STEVE), OUTSIDE), now);
     assert_eq!(sent(&ended), []);

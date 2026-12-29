@@ -22,8 +22,8 @@ pub(super) static MEMBERS: Page = Page {
         button: OPEN,
     }),
     // The Member list is one press away, so its list is fresh by the time it opens.
-    opened: |core, _, now| {
-        core.want_member_list(ListWanted::Recent, now);
+    opened: |core, opened| {
+        core.want_member_list(ListWanted::Recent, opened.now);
         Vec::new()
     },
     ..Page::new(

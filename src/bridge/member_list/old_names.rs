@@ -8,7 +8,7 @@ use crate::bridge::disabled::Feature;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::lookups::GUILD_TTL;
-use crate::bridge::{Action, Core, PlayerUuid};
+use crate::bridge::{Action, Cause, Core, PlayerUuid};
 
 impl MemberList {
     fn has_old_names(&self) -> bool {
@@ -26,7 +26,7 @@ impl Core {
         if !self.member_list.has_old_names() || self.guild_data.failed_within(GUILD_TTL, now) {
             return vec![];
         }
-        self.ask_guild_data(Asked::InBackground, now)
+        self.ask_guild_data(Asked::InBackground, Cause::RoleSync, now)
     }
 
     pub(in crate::bridge) fn old_names_asked(&self) -> bool {

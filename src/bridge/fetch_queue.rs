@@ -5,6 +5,7 @@ use super::bestiary::Bestiary;
 use super::collections::Collections;
 use super::fetches::{ApiResponse, Fetch, Fetched, Source};
 use super::hypixel_news::Listed;
+use super::lookups::KeyedFetch;
 use super::{Action, ByKey, Core, HypixelKey, NetworthTable};
 
 // Mojang publishes no rate limit, and its responses show none. Community documentation gives
@@ -139,8 +140,8 @@ impl FetchQueue {
     }
 
     // A fetch that already waits or is on its way keeps its key.
-    pub fn ask_hypixel(&mut self, fetch: Fetch, key: HypixelKey, now: Instant) -> Vec<Action> {
-        let mut key = key;
+    pub fn ask_hypixel(&mut self, fetch: KeyedFetch, now: Instant) -> Vec<Action> {
+        let (fetch, mut key) = fetch.into_parts();
         if !self.asked.insert(fetch.clone()) {
             let waits = (HypixelKey::ALL.into_iter())
                 .find(|key| self.hypixel.of_mut(*key).wanted_by_somebody(&fetch));
@@ -161,12 +162,8 @@ impl FetchQueue {
     }
 
     // Only for a Hypixel fetch that nobody waits for. It goes again after a short failure.
-    pub fn ask_hypixel_in_background(
-        &mut self,
-        fetch: Fetch,
-        key: HypixelKey,
-        now: Instant,
-    ) -> Vec<Action> {
+    pub fn ask_hypixel_in_background(&mut self, fetch: KeyedFetch, now: Instant) -> Vec<Action> {
+        let (fetch, key) = fetch.into_parts();
         if !self.asked.insert(fetch.clone()) {
             return vec![];
         }
@@ -317,18 +314,14 @@ impl FetchQueue {
 }
 
 impl Core {
-    // For a fetch that carries no key.
+    // For a fetch that carries no key. The compiler does not refuse one that needs a key here, and
+    // its log line then has the cause "missing".
     pub(super) fn fetch(&mut self, fetch: Fetch, now: Instant) -> Vec<Action> {
         self.fetches.ask(fetch, now)
     }
 
-    pub(super) fn fetch_hypixel(
-        &mut self,
-        fetch: Fetch,
-        key: HypixelKey,
-        now: Instant,
-    ) -> Vec<Action> {
-        self.fetches.ask_hypixel(fetch, key, now)
+    pub(super) fn fetch_hypixel(&mut self, fetch: KeyedFetch, now: Instant) -> Vec<Action> {
+        self.fetches.ask_hypixel(fetch, now)
     }
 
     pub(super) fn fetch_in_background(&mut self, fetch: Fetch) {
@@ -337,11 +330,10 @@ impl Core {
 
     pub(super) fn fetch_hypixel_in_background(
         &mut self,
-        fetch: Fetch,
-        key: HypixelKey,
+        fetch: KeyedFetch,
         now: Instant,
     ) -> Vec<Action> {
-        self.fetches.ask_hypixel_in_background(fetch, key, now)
+        self.fetches.ask_hypixel_in_background(fetch, now)
     }
 
     pub(super) fn fetch_tick(&mut self, now: Instant) -> Vec<Action> {

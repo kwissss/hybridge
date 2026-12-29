@@ -6,7 +6,7 @@ use std::time::Instant;
 use super::link_members_page::{LinkMembersView, Shows};
 use super::lookups::{Asking, PLAYER_TTL, Question, Read};
 use super::member_searches::Searched;
-use super::{Action, Core, PlayerUuid};
+use super::{Action, Cause, Core, PlayerUuid};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ServerMemberRead {
@@ -262,14 +262,19 @@ impl Core {
     }
 
     // Hypixel's API policy forbids reading a list of players, so only a pick of staff comes here.
-    pub(super) fn read_profile_name(&mut self, uuid: PlayerUuid, now: Instant) -> Vec<Action> {
+    pub(super) fn read_profile_name(
+        &mut self,
+        uuid: PlayerUuid,
+        staff: NonZeroU64,
+        now: Instant,
+    ) -> Vec<Action> {
         let names = &mut self.profile_names;
         let fresh = (names.read.get(&uuid)).is_some_and(|(at, _)| now - *at < PLAYER_TTL);
         if !self.settings.lookups() || fresh || names.picked.has(uuid) {
             return vec![];
         }
         names.picked.push(uuid, ());
-        self.ask_hypixel(Question::DiscordName(uuid), now)
+        self.ask_hypixel(Question::DiscordName(uuid), Cause::LinkMembers(staff), now)
     }
 
     // A full list shows every member, so the reads of players who left or got a link go.

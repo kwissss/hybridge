@@ -7,7 +7,7 @@ use crate::bridge::cards::GREEN;
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::guild_data::{GuildDataState, guild_data_note, old_guild_data_note};
 use crate::bridge::hypixel_answers::Asked;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
+use crate::bridge::{Action, Caller, Card, Cause, CommandAnswer, Core, Requester};
 
 const NO_KEY: &str = "Guild experience in 7 days needs a Hypixel key. Ask an admin to set one.";
 const NOT_IN_GUILD: &str = "The bridge account isn't in a guild.";
@@ -16,7 +16,12 @@ const SHOWN: usize = 10;
 impl Core {
     // The members with the most guild experience in the 7 days of the guild data. The cache of
     // the lookups decides if the data is too old, as for a page that shows it.
-    pub(super) fn start_top_week(&mut self, requester: Requester, now: Instant) -> Vec<Action> {
+    pub(super) fn start_top_week(
+        &mut self,
+        requester: Requester,
+        caller: &Caller,
+        now: Instant,
+    ) -> Vec<Action> {
         let missing = if !self.settings.lookups() {
             Some(NO_KEY)
         } else if self.bridge_account.uuid().is_none() {
@@ -38,7 +43,7 @@ impl Core {
         // Before the read, because a cached answer comes at once.
         self.top_week_asked.push(requester);
         let mut actions: Vec<Action> = wait.into_iter().collect();
-        actions.extend(self.ask_guild_data(Asked::BySomebody, now));
+        actions.extend(self.ask_guild_data(Asked::BySomebody, Cause::TopWeek(caller.into()), now));
         actions
     }
 

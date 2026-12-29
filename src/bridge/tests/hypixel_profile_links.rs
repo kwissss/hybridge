@@ -1,7 +1,8 @@
 use super::accounts::link_slash;
 use super::link_members::{Guild, admin_opens, guild_core, press};
 use super::members_page::fetches;
-use super::player_links::{directory_knows, link};
+use super::player_links::{directory_knows, id, link};
+use super::request_causes::logged;
 use super::*;
 
 // Recorded from Hypixel's player endpoint on 2026-11-29, trimmed to the social media links.
@@ -53,7 +54,14 @@ fn the_hypixel_profile_links_when_it_names_the_member() {
             fetched(Fetch::UuidOfName("polarblunk".into()), MOJANG_POLARBLUNK),
             now
         )),
-        [Action::Fetch(Fetch::Player(POLARBLUNK))]
+        [
+            logged(
+                "player",
+                HypixelKey::Application,
+                Cause::Command("link", Person::Discord(id(7)))
+            ),
+            Action::Fetch(Fetch::Player(POLARBLUNK)),
+        ]
     );
     assert_eq!(
         core.handle(fetched(Fetch::Player(POLARBLUNK), HYPIXEL_PLAYER), now),

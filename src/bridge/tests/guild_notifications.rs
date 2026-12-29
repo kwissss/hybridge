@@ -39,6 +39,13 @@ fn guild_notifications_become_compact_cards() {
             notification("[VIP] Steve was demoted from Officer to Member", RED),
         ),
         (
+            "[MVP+] Alex transferred Guild Master rank to [MVP+] Steve",
+            notification(
+                "[MVP+] Alex transferred Guild Master rank to [MVP+] Steve",
+                GREEN,
+            ),
+        ),
+        (
             "[MVP++] Boss has muted [VIP] Steve for 1h",
             notification("[MVP++] Boss has muted [VIP] Steve for 1h", RED),
         ),

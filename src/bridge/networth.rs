@@ -12,7 +12,7 @@ use super::lookup_answers::{failure, needed};
 use super::lookups::{Asking, Question, Read};
 use super::market_prices::NAMES_COUNT;
 use super::player_api::Profile;
-use super::{Action, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
+use super::{Action, Cause, CommandAnswer, Core, Fetch, PlayerUuid, ProfileId, Requester};
 
 const PRICES_COUNT: Duration = Duration::from_secs(300);
 // Any member can cause a read, so a failed one stops the next one for this long.
@@ -51,6 +51,12 @@ pub(super) enum Museum {
 // A member who asks, with the player's name as Mojang writes it.
 type AskedBy = (Requester, String);
 
+// A command that waits for the profile.
+struct ProfileAsk {
+    asked_by: AskedBy,
+    cause: Cause,
+}
+
 // One player, whose total goes to everyone who asks before it is there.
 struct Pending {
     player: PlayerUuid,
@@ -72,8 +78,7 @@ pub(super) struct Networths {
     // The engine holds the tables, and here is only how old they are.
     prices: Cached<()>,
     items: Cached<()>,
-    // The commands that wait for the profile.
-    asking: Asking<AskedBy>,
+    asking: Asking<ProfileAsk>,
     pending: Vec<Pending>,
     failed_museums: HashMap<ProfileId, Instant>,
 }
@@ -83,11 +88,15 @@ impl Core {
         &mut self,
         requester: Requester,
         Player { uuid, name }: Player,
+        cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let entry = (requester, name.plain().to_string());
-        self.networths.asking.push(uuid, entry);
-        self.ask_hypixel(Question::Profile(uuid), now)
+        let ask = ProfileAsk {
+            asked_by: (requester, name.plain().to_string()),
+            cause: cause.clone(),
+        };
+        self.networths.asking.push(uuid, ask);
+        self.ask_hypixel(Question::Profile(uuid), cause, now)
     }
 
     pub(super) fn networth_profile(
@@ -96,10 +105,12 @@ impl Core {
         read: &Result<Read<Option<Profile>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let mut asked_by = self.networths.asking.collect(uuid);
-        let Some((_, player)) = asked_by.first() else {
+        let asks = self.networths.asking.collect(uuid);
+        let Some(cause) = asks.first().map(|ask| ask.cause.clone()) else {
             return vec![];
         };
+        let mut asked_by: Vec<AskedBy> = asks.into_iter().map(|ask| ask.asked_by).collect();
+        let player = &asked_by[0].1;
         let found = needed(read, player).and_then(|found| {
             if found.member["inventory"]["inv_contents"].is_null() {
                 return Err(api_off("Inventory", player, &found.name));
@@ -140,7 +151,7 @@ impl Core {
             failed_at.is_none_or(|at| now.duration_since(*at) >= MUSEUM_PAUSE)
         });
         actions.extend(match readable {
-            Some(id) => self.ask_hypixel(Question::Museum(uuid, id), now),
+            Some(id) => self.ask_hypixel(Question::Museum(uuid, id), cause, now),
             None => {
                 pending.museum = Some(Museum::NotAvailable);
                 self.networth_step(now)

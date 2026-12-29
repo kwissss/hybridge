@@ -6,6 +6,7 @@ use super::lookups::{
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
 use super::player_directory::guild_with;
 use super::player_links::{MOJANG_STEVE, directory_knows};
+use super::request_causes::logged;
 use super::*;
 
 #[test]
@@ -378,7 +379,14 @@ fn a_mojang_throttle_pauses_mojang_fetches_and_the_name_is_answered_after_it() {
     );
     assert_eq!(
         without_saves(core.handle(answered(uuid("polarblunk"), 200, MOJANG_POLARBLUNK), at(60))),
-        [Action::Fetch(profiles(POLARBLUNK))]
+        [
+            logged(
+                "profiles",
+                HypixelKey::Application,
+                Cause::Command("level", Person::Discord(NonZeroU64::new(1).unwrap()))
+            ),
+            Action::Fetch(profiles(POLARBLUNK)),
+        ]
     );
 }
 

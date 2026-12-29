@@ -12,14 +12,14 @@ use super::member_card::ShownCard;
 use super::member_list::{ListWanted, Member};
 use super::panel_pages::{Answer, Area, Blocks, Control, Page, Summary};
 use super::panel_view::{Block, Select, Style, button};
-use super::{Action, Core, FormField, Mark, PanelResponse, PlayerUuid};
+use super::{Action, Cause, Core, FormField, Mark, PanelResponse, PlayerUuid};
 
 pub(super) static PAGE: Page = Page {
     summary: Some(Summary {
         text: |_, _| "Member list\nEach member, when they were last seen, and their link".into(),
         button: "Open",
     }),
-    opened: |core, _, now| core.members_opened(now),
+    opened: |core, opened| core.members_opened(opened.now),
     control: |core, pressed| {
         core.members_control(pressed.panel, pressed.action, pressed.press, pressed.now)
     },
@@ -162,7 +162,7 @@ impl Core {
                 Answer::Redraw(if self.guild_data.failed_lately(now) {
                     vec![]
                 } else {
-                    self.ask_guild_data(Asked::BySomebody, now)
+                    self.ask_guild_data(Asked::BySomebody, Cause::MemberCard(press.user), now)
                 })
             }
             None => Answer::Refusal(format!(

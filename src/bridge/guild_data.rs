@@ -6,7 +6,7 @@ use super::guild_ranks::NamedRanks;
 use super::hypixel_answers::Asked;
 use super::lookups::Question;
 use super::member_list::ListWanted;
-use super::{Action, Core, PlayerUuid};
+use super::{Action, Cause, Core, PlayerUuid};
 
 // The guild as the Hypixel API showed it at a read.
 pub(super) struct GuildRead {
@@ -67,8 +67,9 @@ pub(super) struct GuildData {
     failed_at: Option<Instant>,
     // The Hypixel API's answer to a read is on its way.
     asking: bool,
-    // The member list that a read asked for is on its way.
-    listing: bool,
+    // What asked for the member list that is on its way, the first one when several did. None when
+    // no read asked for a list.
+    listing: Option<Cause>,
 }
 
 impl GuildData {
@@ -108,7 +109,7 @@ impl GuildData {
     }
 
     pub(super) fn listing(&self) -> bool {
-        self.listing
+        self.listing.is_some()
     }
 
     // The guild data stays until the next read, so a leave or kick since then removes the member.
@@ -137,17 +138,22 @@ impl Core {
     }
 
     // A read asks for a fresh member list too.
-    pub(super) fn read_guild_data(&mut self, now: Instant) -> Vec<Action> {
-        self.guild_data.listing = true;
+    pub(super) fn read_guild_data(&mut self, cause: Cause, now: Instant) -> Vec<Action> {
+        self.guild_data.listing.get_or_insert(cause.clone());
         self.want_member_list(ListWanted::Fresh, now);
-        self.ask_guild_data(Asked::BySomebody, now)
+        self.ask_guild_data(Asked::BySomebody, cause, now)
     }
 
     // Hypixel's API policy allows a read of the guild that nobody asked for only to sync the Discord
     // roles, so no timer sends one.
     // A member card and /top week show the member list that the bridge keeps, so they read only
     // the guild data.
-    pub(super) fn ask_guild_data(&mut self, asked: Asked, now: Instant) -> Vec<Action> {
+    pub(super) fn ask_guild_data(
+        &mut self,
+        asked: Asked,
+        cause: Cause,
+        now: Instant,
+    ) -> Vec<Action> {
         let Some(uuid) = self.account_uuid_with_lookups_on() else {
             self.guild_data.last = None;
             self.guild_data.failed_at = None;
@@ -158,7 +164,7 @@ impl Core {
             self.lookups.forget_guild();
         }
         self.guild_data.asking = true;
-        self.ask_hypixel_as(Question::Guild(uuid), asked, now)
+        self.ask_hypixel_as(Question::Guild(uuid), asked, cause, now)
     }
 
     // The list or a rank change shows members whose join the bridge did not see. The kept answer can
@@ -172,10 +178,13 @@ impl Core {
             return vec![];
         }
         self.lookups.forget_guild();
-        if !self.guild_data.listing || !self.may_ask_guild_data(now) {
+        let Some(cause) = self.guild_data.listing.clone() else {
+            return vec![];
+        };
+        if !self.may_ask_guild_data(now) {
             return vec![];
         }
-        self.ask_guild_data(Asked::BySomebody, now)
+        self.ask_guild_data(Asked::BySomebody, cause, now)
     }
 
     // The last answer named ranks that do not count: Hypixel did not find one of them, or they are of
@@ -224,6 +233,6 @@ impl Core {
 
     // The member list came, or Hypixel did not show it.
     pub(super) fn guild_data_listed(&mut self) {
-        self.guild_data.listing = false;
+        self.guild_data.listing = None;
     }
 }

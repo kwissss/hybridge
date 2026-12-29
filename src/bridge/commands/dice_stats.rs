@@ -11,7 +11,7 @@ use crate::bridge::dice::{Dice, DiceCount, ROLLS_FOR_A_PLACE, Totals};
 use crate::bridge::directory::Player;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::lookup_answers::AskedPlayer;
-use crate::bridge::{Action, Card, CommandAnswer, Core, Requester};
+use crate::bridge::{Action, Card, Cause, CommandAnswer, Core, Requester};
 
 pub const DICE_STATS: Definition = fun(
     "dicestats",
@@ -27,12 +27,20 @@ const NO_LINK: &str = "Link your Minecraft account with /link first. Then your r
 fn dice_stats(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let argument = invocation.argument();
     let requester = invocation.requester;
+    let cause = Cause::command(&DICE_STATS, &invocation.caller);
     let asked = match core.asked_player(&DICE_STATS, argument, invocation.caller) {
         Ok(AskedPlayer::Known(player)) => return core.dice_stats_of(requester, &player),
         Ok(asked) => asked,
         Err(_) => return core.lookup_failure(&DICE_STATS, requester, NO_LINK.into()),
     };
-    core.run_player_command(&DICE_STATS, requester, asked, PlayerCommand::DiceStats, now)
+    core.run_player_command(
+        &DICE_STATS,
+        requester,
+        asked,
+        PlayerCommand::DiceStats,
+        cause,
+        now,
+    )
 }
 
 // The rolls, the profit, the luck, and the streaks on one of the dice.

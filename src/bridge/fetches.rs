@@ -78,6 +78,69 @@ pub enum Source {
 }
 
 impl Fetch {
+    // In the traces and the logs.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Fetch::UuidOfName(_) => "uuid_of_name",
+            Fetch::UuidsOfNames(_) => "uuids_of_names",
+            Fetch::NameOfUuid(_) => "name_of_uuid",
+            Fetch::Profiles(_) => "profiles",
+            Fetch::Player(_) => "player",
+            Fetch::OnlineStatus(_) => "online_status",
+            Fetch::KeyCheck => "key_check",
+            Fetch::GuildKeyCheck => "guild_key_check",
+            Fetch::Guild(_) => "guild",
+            Fetch::HypixelStatus => "hypixel_status",
+            Fetch::HypixelMaintenance => "hypixel_maintenance",
+            Fetch::SkyBlockVersion => "skyblock_version",
+            Fetch::Election => "election",
+            Fetch::Soopy { .. } => "soopy",
+            Fetch::ItemNames => "item_names",
+            Fetch::Bazaar => "bazaar",
+            Fetch::LowestBins => "lowest_bins",
+            Fetch::Museum(_) => "museum",
+            Fetch::NetworthPrices => "networth_prices",
+            Fetch::NetworthItems => "networth_items",
+            Fetch::BestiaryFamilies => "bestiary_families",
+            Fetch::Collections => "collections",
+            Fetch::Coleweight(_) => "coleweight",
+            Fetch::ColeweightLeaderboard => "coleweight_leaderboard",
+            Fetch::ColeweightCosts => "coleweight_costs",
+        }
+    }
+
+    // The player whom the fetch asks about by UUID, for the traces. A name can be any word that a
+    // member typed, so a fetch about a name gives none.
+    pub fn player_uuid(&self) -> Option<PlayerUuid> {
+        match self {
+            Fetch::NameOfUuid(uuid)
+            | Fetch::Profiles(uuid)
+            | Fetch::Player(uuid)
+            | Fetch::OnlineStatus(uuid)
+            | Fetch::Guild(uuid)
+            | Fetch::Coleweight(uuid) => Some(*uuid),
+            Fetch::UuidOfName(_)
+            | Fetch::UuidsOfNames(_)
+            | Fetch::Museum(_)
+            | Fetch::KeyCheck
+            | Fetch::GuildKeyCheck
+            | Fetch::HypixelStatus
+            | Fetch::HypixelMaintenance
+            | Fetch::SkyBlockVersion
+            | Fetch::Election
+            | Fetch::Soopy { .. }
+            | Fetch::ItemNames
+            | Fetch::Bazaar
+            | Fetch::LowestBins
+            | Fetch::NetworthPrices
+            | Fetch::NetworthItems
+            | Fetch::BestiaryFamilies
+            | Fetch::Collections
+            | Fetch::ColeweightLeaderboard
+            | Fetch::ColeweightCosts => None,
+        }
+    }
+
     pub fn source(&self) -> Source {
         match self {
             Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => Source::Mojang,

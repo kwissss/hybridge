@@ -410,3 +410,41 @@ fn the_member_list_is_read_every_six_hours_without_any_feature_that_needs_it() {
         [Action::SendInGame("g members".into())]
     );
 }
+
+// The line does not say which rank the old Guild Master has now, so a new list gives both ranks.
+#[test]
+fn a_transfer_of_the_guild_master_rank_reads_the_list_with_the_new_ranks() {
+    let (mut core, now) = ready_core_with((
+        settings().with_lookups(false),
+        Kept {
+            player_names: directory_knows(&["Steve", "Alex"]),
+            ..Kept::default()
+        },
+    ));
+    let list = |master: &str, officer: &str| {
+        list_of(vec![
+            line("                             -- Guild Master --"),
+            listed(&format!("[MVP+] {master} ●  "), &[true]),
+            line("                             -- Officer --"),
+            listed(&format!("[MVP+] {officer} ●  "), &[true]),
+        ])
+    };
+    feed(&mut core, list("Alex", "Steve"), now);
+    all_permissions(&mut core, now);
+    let later = guild_info_answered(&mut core, now);
+    let before = core.handle(slash("list", 9, "t1"), later);
+    assert_eq!(
+        card_of(&before).sections[1],
+        "### Guild Master\n🟢 Alex\n### Officer\n🟢 Steve"
+    );
+    let transfer = line("[MVP+] Alex transferred Guild Master rank to [MVP+] Steve");
+    let transferred = core.handle(transfer, later);
+    assert_eq!(sends(transferred), [Action::SendInGame("g members".into())]);
+    let later = later + Duration::from_secs(1);
+    feed(&mut core, list("Steve", "Alex"), later);
+    let after = core.handle(slash("list", 9, "t2"), later + Duration::from_secs(10));
+    assert_eq!(
+        card_of(&after).sections[1],
+        "### Guild Master\n🟢 Steve\n### Officer\n🟢 Alex"
+    );
+}

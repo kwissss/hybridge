@@ -4,7 +4,7 @@ use super::{Definition, Invocation};
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::lookup_answers::{AskedPlayer, Lookup, NO_API_KEY};
 use crate::bridge::requester::Caller;
-use crate::bridge::{Action, Core, Requester};
+use crate::bridge::{Action, Cause, Core, Requester};
 
 // What a command about a player does once the player is known.
 pub(in crate::bridge) enum PlayerCommand {
@@ -21,6 +21,7 @@ pub(in crate::bridge) struct PendingCommand {
     definition: &'static Definition,
     requester: Requester,
     command: PlayerCommand,
+    cause: Cause,
 }
 
 #[derive(Default)]
@@ -42,6 +43,7 @@ impl Core {
     ) -> Vec<Action> {
         let argument = invocation.argument();
         let requester = invocation.requester;
+        let cause = Cause::command(definition, &invocation.caller);
         let asked = match self.asked_player(definition, argument, invocation.caller) {
             Ok(asked) => asked,
             Err(text) => return self.lookup_failure(definition, requester, text),
@@ -49,7 +51,7 @@ impl Core {
         if needs_key && !self.settings.lookups() {
             return self.lookup_failure(definition, requester, NO_API_KEY.into());
         }
-        self.run_player_command(definition, requester, asked, command, now)
+        self.run_player_command(definition, requester, asked, command, cause, now)
     }
 
     // Only for a command that has made its own checks, because this defers a slash command.
@@ -59,17 +61,19 @@ impl Core {
         requester: Requester,
         asked: AskedPlayer,
         command: PlayerCommand,
+        cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
         let (wait, requester) = requester.waits(false);
         let mut actions: Vec<Action> = wait.into_iter().collect();
         actions.extend(match asked {
-            AskedPlayer::Known(player) => self.player_known(requester, command, player, now),
+            AskedPlayer::Known(player) => self.player_known(requester, command, player, cause, now),
             AskedPlayer::Named(name) => {
                 let pending = PendingCommand {
                     definition,
                     requester,
                     command,
+                    cause,
                 };
                 self.player_commands.finding.push(&name, pending);
                 self.find_uuid(&name, now)
@@ -88,9 +92,10 @@ impl Core {
             definition,
             requester,
             command,
+            cause,
         } = pending;
         match found {
-            Ok(player) => self.player_known(requester, command, player, now),
+            Ok(player) => self.player_known(requester, command, player, cause, now),
             Err(unknown) => {
                 self.lookup_failure(definition, requester, unknown.text().plain().into())
             }
@@ -102,15 +107,16 @@ impl Core {
         requester: Requester,
         command: PlayerCommand,
         player: Player,
+        cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
         match command {
-            PlayerCommand::Lookup(lookup) => self.look_up(requester, lookup, player, now),
+            PlayerCommand::Lookup(lookup) => self.look_up(requester, lookup, player, cause, now),
             PlayerCommand::Coleweight => self.coleweight_of(requester, player, now),
             PlayerCommand::NextRank(by) => self.next_rank_of(requester, player, by, now),
             PlayerCommand::DiceStats => self.dice_stats_of(requester, &player),
-            PlayerCommand::Seen => self.seen_of(requester, player, now),
-            PlayerCommand::Networth => self.networth_of(requester, player, now),
+            PlayerCommand::Seen => self.seen_of(requester, player, cause, now),
+            PlayerCommand::Networth => self.networth_of(requester, player, cause, now),
         }
     }
 }

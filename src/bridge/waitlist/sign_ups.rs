@@ -8,7 +8,7 @@ use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
 use crate::bridge::lookups::{Asking, PLAYER_TTL, Question, Read};
 use crate::bridge::player_api::Profile;
 use crate::bridge::requester::{CommandAnswer, Requester};
-use crate::bridge::{Action, Card, Core, PlayerUuid, Press};
+use crate::bridge::{Action, Card, Cause, Core, PlayerUuid, Press};
 
 // Each press on Join can send a request, so all of them wait this long after a failed one.
 const FAILED_PAUSE: Duration = Duration::from_secs(60);
@@ -35,6 +35,7 @@ pub(in crate::bridge) struct SignUp {
 
 impl Core {
     pub(super) fn join_pressed(&mut self, press: Press, now: Instant) -> Vec<Action> {
+        let cause = Cause::Waitlist(press.user);
         let sign_up = SignUp {
             member: press.user,
             requester: Requester::press(press.interaction),
@@ -59,7 +60,7 @@ impl Core {
             }),
         );
         let mut actions: Vec<Action> = wait.into_iter().collect();
-        actions.extend(self.ask_hypixel(Question::Profile(uuid), now));
+        actions.extend(self.ask_hypixel(Question::Profile(uuid), cause, now));
         actions
     }
 

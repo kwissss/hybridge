@@ -84,7 +84,7 @@ fn game_level_replies_in_one_line_and_on_discord() {
     let actions = shown_back(&mut core, actions, now + Duration::from_secs(1));
     let (sent, posted): (Vec<Action>, Vec<Action>) = without_saves(actions)
         .into_iter()
-        .filter(|action| !matches!(action, Action::Fetch(_)))
+        .filter(|action| !matches!(action, Action::Fetch(_) | Action::LogKeyRequest(_)))
         .partition(|action| matches!(action, Action::SendInGame(_)));
     let reply =
         "SkyBlock level for PolarBlunk (Apple): 539 | Total XP: 53,923 | XP for level 540: 77";

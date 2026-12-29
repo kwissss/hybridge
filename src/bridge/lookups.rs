@@ -13,7 +13,7 @@ use super::guild_data::GuildRead;
 use super::hypixel_keys::KeyState;
 use super::online_status::{LastLogout, Session};
 use super::player_api::{Profile, Profiles, discord_name_of, museums_of, profiles_of};
-use super::{ByKey, HypixelKey, PlayerUuid, ProfileId};
+use super::{ByKey, Cause, HypixelKey, PlayerUuid, ProfileId};
 
 // Hypixel's API policy asks to cache the data about a player for at least a few hours. A new level
 // or another profile shows after this long.
@@ -166,13 +166,26 @@ impl Question {
 
 pub(super) enum Outcome {
     // For the fetch queue, which sends it once Hypixel's rate policy lets it go.
-    Fetch(Fetch, HypixelKey),
+    Fetch(KeyedFetch),
     Answer(Box<Answer>),
     Alert(String),
-    // Hypixel refused the fetch with the Guild key for this cause, but not the key itself.
+    // Hypixel refused the fetch with the Guild key for this reason, but not the key itself.
     Refused(Fetch, String),
     // The Guild key does not read the player of this question.
-    Outside(Question),
+    Outside(Question, Cause),
+}
+
+// A fetch that carries a key. Only this module makes one, after it kept the cause of the fetch, so a
+// feature cannot send such a fetch without a cause.
+pub(super) struct KeyedFetch {
+    fetch: Fetch,
+    key: HypixelKey,
+}
+
+impl KeyedFetch {
+    pub fn into_parts(self) -> (Fetch, HypixelKey) {
+        (self.fetch, self.key)
+    }
 }
 
 // A feature's entries that wait for a Hypixel answer about a UUID.
@@ -216,8 +229,15 @@ impl<T> Asking<T> {
 pub struct Lookups {
     pub keys: ByKey<KeyState>,
     cache: HashMap<Fetch, Cached>,
-    // The fetches on their way, each with the questions that it answers. A key check answers none.
-    waiting: HashMap<Fetch, Vec<Question>>,
+    // The fetches that wait for their answer.
+    waiting: HashMap<Fetch, OpenFetch>,
+}
+
+struct OpenFetch {
+    // The questions that the fetch answers. A key check answers none.
+    questions: Vec<Question>,
+    // It stays through each try of the fetch.
+    cause: Cause,
 }
 
 struct Cached {
@@ -234,12 +254,13 @@ impl Lookups {
         &mut self,
         question: Question,
         key: Option<HypixelKey>,
+        cause: Cause,
         now: Instant,
     ) -> Vec<Outcome> {
         if let Some(kept) = self.kept(question, now) {
             return vec![kept];
         }
-        self.request(question, key)
+        self.request(question, key, cause)
     }
 
     // Sends a request. A kept answer counts until a good read replaces it.
@@ -247,12 +268,13 @@ impl Lookups {
         &mut self,
         question: Question,
         key: Option<HypixelKey>,
+        cause: Cause,
         now: Instant,
     ) -> Vec<Outcome> {
         if key.is_none() {
-            return self.ask(question, key, now);
+            return self.ask(question, key, cause, now);
         }
-        self.request(question, key)
+        self.request(question, key, cause)
     }
 
     fn kept(&self, question: Question, now: Instant) -> Option<Outcome> {
@@ -265,7 +287,12 @@ impl Lookups {
         Some(Outcome::Answer(Box::new(answer)))
     }
 
-    fn request(&mut self, question: Question, key: Option<HypixelKey>) -> Vec<Outcome> {
+    fn request(
+        &mut self,
+        question: Question,
+        key: Option<HypixelKey>,
+        cause: Cause,
+    ) -> Vec<Outcome> {
         let fetch = question.fetch();
         let key = match key {
             Some(key) => key,
@@ -275,25 +302,48 @@ impl Lookups {
                 return vec![Outcome::Answer(Box::new(failed))];
             }
         };
-        let questions = self.waiting.entry(fetch.clone()).or_default();
+        let questions = &mut self.wait_for(fetch.clone(), cause).questions;
         if !questions.contains(&question) {
             questions.push(question);
         }
-        vec![Outcome::Fetch(fetch, key)]
+        vec![Outcome::Fetch(KeyedFetch { fetch, key })]
     }
 
-    // A check while one waits for its answer changes nothing.
-    pub fn check_key(&mut self, key: HypixelKey) -> Vec<Outcome> {
-        if self.waiting.insert(key.check(), vec![]).is_some() {
+    // The first person who asks stays the cause, also of a fetch that began without a person.
+    fn wait_for(&mut self, fetch: Fetch, cause: Cause) -> &mut OpenFetch {
+        let waiting = self.waiting.entry(fetch).or_insert_with(|| OpenFetch {
+            questions: Vec::new(),
+            cause: cause.clone(),
+        });
+        if waiting.cause.asked_by().is_none() {
+            waiting.cause = cause;
+        }
+        waiting
+    }
+
+    // What asked for a fetch that waits for its answer.
+    pub fn cause_of(&self, fetch: &Fetch) -> Option<&Cause> {
+        self.waiting.get(fetch).map(|waiting| &waiting.cause)
+    }
+
+    // A check while one waits for its answer sends no second one.
+    pub fn check_key(&mut self, key: HypixelKey, cause: Cause) -> Vec<Outcome> {
+        let waits = self.waiting.contains_key(&key.check());
+        self.wait_for(key.check(), cause);
+        if waits {
             return vec![];
         }
-        vec![Outcome::Fetch(key.check(), key)]
+        let fetch = key.check();
+        vec![Outcome::Fetch(KeyedFetch { fetch, key })]
     }
 
     // The key is the one that the request carried.
     pub fn fetched(&mut self, fetched: Fetched, key: HypixelKey, now: Instant) -> Vec<Outcome> {
         let Fetched { fetch, result } = fetched;
-        let questions = self.waiting.remove(&fetch).unwrap_or_default();
+        let waiting = self.waiting.remove(&fetch);
+        let questions: Vec<Question> = (waiting.iter())
+            .flat_map(|waiting| waiting.questions.clone())
+            .collect();
         let failed: Vec<Outcome> = (questions.iter())
             .map(|&asked| {
                 let failed = || Outcome::Answer(Box::new(asked.failed(unavailable(&fetch))));
@@ -322,15 +372,19 @@ impl Lookups {
                     .collect()
             }
             403 => {
-                let cause = cause(&response.body);
-                if key == HypixelKey::Guild && cause != INVALID_KEY {
+                let reason = refusal_reason(&response.body);
+                if key == HypixelKey::Guild && reason != INVALID_KEY {
                     self.keys.guild = KeyState::Working;
-                    if cause == OUTSIDE_GUILD
+                    if reason == OUTSIDE_GUILD
                         && !matches!(fetch, Fetch::Guild(_) | Fetch::GuildKeyCheck)
                     {
-                        return questions.into_iter().map(Outcome::Outside).collect();
+                        let outside = |OpenFetch { questions, cause }| {
+                            (questions.into_iter())
+                                .map(move |asked| Outcome::Outside(asked, cause.clone()))
+                        };
+                        return waiting.into_iter().flat_map(outside).collect();
                     }
-                    let mut outcomes = vec![Outcome::Refused(fetch, cause)];
+                    let mut outcomes = vec![Outcome::Refused(fetch, reason)];
                     outcomes.extend(failed);
                     return outcomes;
                 }
@@ -339,7 +393,7 @@ impl Lookups {
                 let mut outcomes = Vec::new();
                 if *state != KeyState::Rejected {
                     outcomes.push(Outcome::Alert(format!(
-                        "The Hypixel API refuses the {}, so lookups fail. Hypixel says: {cause}",
+                        "The Hypixel API refuses the {}, so lookups fail. Hypixel says: {reason}",
                         key.label()
                     )));
                 }
@@ -352,7 +406,8 @@ impl Lookups {
     }
 
     pub fn is_asking(&self, question: Question) -> bool {
-        (self.waiting.get(&question.fetch())).is_some_and(|asked| asked.contains(&question))
+        (self.waiting.get(&question.fetch()))
+            .is_some_and(|waiting| waiting.questions.contains(&question))
     }
 
     // The next question about the guild sends a request.
@@ -404,7 +459,7 @@ fn decompressed(body: &[u8]) -> String {
     text
 }
 
-fn cause(body: &str) -> String {
+fn refusal_reason(body: &str) -> String {
     serde_json::from_str::<Value>(body)
         .ok()
         .and_then(|json| json["cause"].as_str().map(String::from))

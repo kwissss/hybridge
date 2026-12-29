@@ -24,6 +24,7 @@ use crate::telemetry::{self, LOGIN_CODE, Linked, Traced, start_action_span};
 mod apply;
 mod edits;
 mod game_lines;
+mod key_requests;
 mod player_log;
 mod posts;
 mod queue;
@@ -413,6 +414,7 @@ impl Effects {
             Action::LogRefusedFetch { fetch, cause } => {
                 warn!(?fetch, cause, "Hypixel refused a fetch with the Guild key");
             }
+            Action::LogKeyRequest(request) => key_requests::write(request),
             Action::LogPlayer(log) => player_log::write(&log),
             Action::Respond {
                 interaction,

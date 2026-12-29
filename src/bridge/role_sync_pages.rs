@@ -1,9 +1,8 @@
 use std::num::NonZeroU64;
-use std::time::Instant;
 
 use super::commands::Level;
 use super::components::Parts;
-use super::panel_pages::{Area, Blocks, Control, Page, Summary};
+use super::panel_pages::{Area, Blocks, Control, Page, PageOpened, Summary};
 use super::panel_view::{Block, Style, button};
 use super::setting::Key;
 use super::settings_pages::EDIT;
@@ -94,7 +93,7 @@ pub(super) fn sync_page<'a>(
     parts
 }
 
-pub(super) fn sync_page_opened(core: &mut Core, _: NonZeroU64, _: Instant) -> Vec<Action> {
+pub(super) fn sync_page_opened(core: &mut Core, _: &PageOpened) -> Vec<Action> {
     core.forget_ended_sync_run();
     Vec::new()
 }
