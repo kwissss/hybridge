@@ -143,3 +143,35 @@ fn a_change_before_discord_names_the_message_shows_once_the_id_comes() {
     let named = core.handle(posted(&deleted, Some(at(90))), now);
     assert_eq!(named, [saved(Some(at(90))), edit(link_only())]);
 }
+
+// A delete that the bot cannot see brings no event, and only the failed edit shows it.
+fn assert_one_edit_for_each_return(goes: impl Fn() -> Event) {
+    let (settings, kept) = with_ranks();
+    let kept = Kept {
+        bridge_server: Some(SERVER),
+        ..kept
+    };
+    let (mut core, now, _) = logged_in((settings, kept));
+    core.handle(both_channels(), now);
+    for _ in 0..2 {
+        let mut gone = core.handle(goes(), now);
+        gone.extend(core.handle(Event::Tick, now));
+        assert_eq!(edits(&gone), Vec::<&Action>::new());
+        let mut back = core.handle(both_channels(), now);
+        back.extend(core.handle(Event::Tick, now));
+        back.extend(core.handle(both_channels(), now));
+        assert_eq!(edits(&back), [&edit(both())]);
+    }
+    let deleted = untagged(core.handle(Event::MessagesDeleted(vec![id(90)]), now));
+    assert_eq!(deleted, [saved(None), post_in(LINK_CHANNEL, both())]);
+}
+
+#[test]
+fn a_link_message_gets_one_edit_each_time_the_bot_gets_its_channel_back() {
+    assert_one_edit_for_each_return(|| channels(&[(LINK_CHANNEL, false)]));
+}
+
+#[test]
+fn a_link_message_gets_one_edit_each_time_the_bot_comes_back_to_the_server() {
+    assert_one_edit_for_each_return(|| Event::RemovedFromServer(SERVER));
+}

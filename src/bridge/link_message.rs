@@ -30,8 +30,8 @@ pub(super) struct LinkMessage {
 struct LinkPost {
     channel: NonZeroU64,
     post: EditablePost,
-    // Whether the post shows the rank button. None for a post from the store, which holds no
-    // buttons.
+    // Whether the post shows the rank button. None until the next edit for a post from the store,
+    // which holds no buttons, and for one whose channel the bot lost.
     rank_button: Option<bool>,
 }
 
@@ -217,14 +217,17 @@ impl Core {
     }
 
     // The rank button comes and goes with automatic ranks. An edit without access to the channel
-    // would fail, so it waits.
+    // would fail, so it waits. The bot sees no delete then either, so the post always gets an edit
+    // once the access is back, and a failed one brings a new post.
     pub(super) fn link_message_tick(&mut self) -> Option<Action> {
         let channel = self.link_message.channel()?;
-        if !self.access().can_post_known(channel) {
-            return None;
-        }
+        let reached = self.access().can_post_known(channel);
         let shows = self.shows_rank_button();
         let post = self.link_message.post.as_mut()?;
+        if !reached {
+            post.rank_button = None;
+            return None;
+        }
         // A post on its way gets its edit after Discord names it.
         if post.rank_button == Some(shows) || post.post.message().is_none() {
             return None;
