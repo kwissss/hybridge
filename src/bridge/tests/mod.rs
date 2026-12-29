@@ -139,6 +139,7 @@ mod link_members;
 mod link_members_without_intent;
 mod link_notice_buttons;
 mod link_notices;
+mod link_profile_reads;
 mod link_review;
 mod links;
 mod listed_requests;

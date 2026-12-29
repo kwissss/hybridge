@@ -1,7 +1,6 @@
 use super::auto_links::{found, found_on, link, named, uuid_for};
 use super::link_members::{
-    Guild, INTRO, admin_opens, answer_profiles, each_source, guild_core, press, server_member,
-    shown,
+    Guild, INTRO, admin_opens, each_source, guild_core, pick_everyone, press, server_member, shown,
 };
 use super::panel::{PANEL, member_press, rows, text};
 use super::*;
@@ -40,12 +39,12 @@ fn failed(username: &str) -> Event {
     }
 }
 
-// Every profile is read before Discord says that the intent is missing, so the answer starts
+// Staff picked every player before Discord says that the intent is missing, so the answer starts
 // the searches. Returns the first ones.
 fn opened(guild: &Guild) -> (Core, Instant, Vec<String>) {
     let (mut core, now) = guild_core(guild);
-    let opened = admin_opens(&mut core, now);
-    answer_profiles(&mut core, opened, guild, now);
+    admin_opens(&mut core, now);
+    pick_everyone(&mut core, guild, now);
     let first = no_intent(&mut core, now);
     (core, now, first)
 }
@@ -171,6 +170,7 @@ fn a_profile_read_after_the_missing_intent_starts_its_search() {
     let (mut core, now) = guild_core(&guild);
     admin_opens(&mut core, now);
     assert_eq!(no_intent(&mut core, now), [""; 0]);
+    press(&mut core, "pick", &[uuid_for("Lanternmoth").as_str()], now);
     let read = core.handle(
         fetched(
             Fetch::Player(uuid_for("Lanternmoth")),
@@ -207,6 +207,7 @@ fn with_the_intent_no_search_goes_out() {
         },
         now,
     );
+    press(&mut core, "pick", &[uuid_for("Lanternmoth").as_str()], now);
     let profile = named(Some("lantern.moth"));
     let read = core.handle(
         fetched(Fetch::Player(uuid_for("Lanternmoth")), &profile),

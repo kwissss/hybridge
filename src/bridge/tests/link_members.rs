@@ -58,7 +58,7 @@ pub(super) fn guild_core(guild: &Guild) -> (Core, Instant) {
 }
 
 // The core before the member list came, with the names that the player directory knows.
-fn unlisted_core(guild: &Guild, known: &[&str]) -> (Core, Instant) {
+pub(super) fn unlisted_core(guild: &Guild, known: &[&str]) -> (Core, Instant) {
     let (mut core, now) = connected_core_with((
         settings().with_verified_role(Some(id(VERIFIED))),
         Kept {
@@ -73,23 +73,16 @@ fn unlisted_core(guild: &Guild, known: &[&str]) -> (Core, Instant) {
     (core, now)
 }
 
-// Hypixel answers each read of a profile, which starts the next one.
-pub(super) fn answer_profiles(
-    core: &mut Core,
-    mut actions: Vec<Action>,
-    guild: &Guild,
-    now: Instant,
-) {
-    while let Some(uuid) = actions.iter().find_map(|action| match action {
-        Action::Fetch(Fetch::Player(uuid)) => Some(*uuid),
-        _ => None,
-    }) {
-        let profile = guild
-            .profiles
-            .iter()
-            .find(|(player, _)| uuid_for(player) == uuid);
+// Staff pick each player in the menu of the open page and go back to the list, and Hypixel answers
+// each read.
+pub(super) fn pick_everyone(core: &mut Core, guild: &Guild, now: Instant) {
+    for player in guild.players {
+        let uuid = uuid_for(player);
+        press(core, "pick", &[uuid.as_str()], now);
+        let profile = guild.profiles.iter().find(|(name, _)| name == player);
         let body = named(profile.map(|(_, discord)| *discord));
-        actions = core.handle(fetched(Fetch::Player(uuid), &body), now);
+        core.handle(fetched(Fetch::Player(uuid), &body), now);
+        press(core, "list", &[], now);
     }
 }
 
@@ -100,11 +93,11 @@ pub(super) fn admin_opens(core: &mut Core, now: Instant) -> Vec<Action> {
     )
 }
 
-// The page open for an admin, after Discord listed the server members and Hypixel answered
-// each profile.
+// The page open for an admin, after Discord listed the server members and staff picked each player
+// once.
 pub(super) fn page_core(guild: &Guild) -> (Core, Instant) {
     let (mut core, now) = guild_core(guild);
-    let opened = admin_opens(&mut core, now);
+    admin_opens(&mut core, now);
     core.handle(
         Event::ServerMembers {
             server: Some(SERVER),
@@ -112,7 +105,7 @@ pub(super) fn page_core(guild: &Guild) -> (Core, Instant) {
         },
         now,
     );
-    answer_profiles(&mut core, opened, guild, now);
+    pick_everyone(&mut core, guild, now);
     (core, now)
 }
 
@@ -129,7 +122,8 @@ pub(super) fn shown(core: &mut Core, action: &str, values: &[&str], now: Instant
 
 pub(super) const INTRO: &str = "## Link members\n\
     Link guild members to their Discord accounts. A suggestion comes from the Discord name on \
-    the player's Hypixel profile, or from a server member with the same name.";
+    the player's Hypixel profile, or from a server member with the same name. Picking a player \
+    reads their Hypixel profile.";
 
 // One player for each source, a near miss, and a player whose match is linked to OldFern.
 pub(super) fn each_source() -> Guild<'static> {
@@ -261,7 +255,7 @@ fn a_conflict_shows_how_many_candidates_and_link_suggested_leaves_out_a_shared_p
 }
 
 #[test]
-fn the_page_says_how_far_the_profile_reads_got_and_when_the_intent_is_missing() {
+fn the_page_says_that_discord_reads_the_members_and_when_the_intent_is_missing() {
     let (mut core, now) = guild_core(&each_source());
     let opened = admin_opens(&mut core, now);
     assert!(
@@ -275,10 +269,6 @@ fn the_page_says_how_far_the_profile_reads_got_and_when_the_intent_is_missing() 
         shown.contains("-# Reading the server members from Discord…"),
         "{shown}"
     );
-    assert!(
-        shown.contains("-# Reading Hypixel profiles… 0 of 5"),
-        "{shown}"
-    );
     core.handle(
         Event::ServerMembers {
             server: Some(SERVER),
@@ -286,17 +276,11 @@ fn the_page_says_how_far_the_profile_reads_got_and_when_the_intent_is_missing() 
         },
         now,
     );
-    let first = uuid_for("Fern_Glade");
-    core.handle(fetched(Fetch::Player(first), &named(None)), now);
     let shown = text(panel_of(&press(&mut core, "list", &[], now)));
     assert!(
         shown.contains(
             "> ⚠️ **Name matches are off** until the bot has the Server Members intent. Turn it on under Bot in the Discord Developer Portal."
         ),
-        "{shown}"
-    );
-    assert!(
-        shown.contains("-# Reading Hypixel profiles… 1 of 5"),
         "{shown}"
     );
 }
@@ -395,7 +379,7 @@ fn back_on_the_preview_leads_to_the_list() {
 const READING_LIST: &str = "-# Reading the guild member list…";
 
 #[test]
-fn a_page_opened_before_the_member_list_waits_for_it_and_then_reads_the_profiles() {
+fn a_page_opened_before_the_member_list_waits_for_it() {
     let guild = each_source();
     let (mut core, now) = unlisted_core(&guild, &["Lanternmoth", "OldFern"]);
     let opened = text(panel_of(&admin_opens(&mut core, now)));
@@ -408,8 +392,8 @@ fn a_page_opened_before_the_member_list_waits_for_it_and_then_reads_the_profiles
         },
         now,
     );
-    let listed = feed(&mut core, guild_list(guild.players), now);
-    answer_profiles(&mut core, listed, &guild, now);
+    feed(&mut core, guild_list(guild.players), now);
+    pick_everyone(&mut core, &guild, now);
     let list = text(&shown(&mut core, "list", &[], now));
     assert!(
         list.contains("Lanternmoth → <@101> · Hypixel profile"),
@@ -418,7 +402,7 @@ fn a_page_opened_before_the_member_list_waits_for_it_and_then_reads_the_profiles
 }
 
 #[test]
-fn names_that_come_after_the_page_opened_get_their_profiles_read() {
+fn names_that_come_after_the_page_opened_can_be_picked() {
     let guild = Guild {
         players: &["Lanternmoth"],
         ..each_source()
@@ -436,42 +420,12 @@ fn names_that_come_after_the_page_opened_get_their_profiles_read() {
     let waiting = text(&shown(&mut core, "list", &[], now));
     assert!(waiting.contains(READING_LIST), "{waiting}");
     assert!(!waiting.contains("is linked"), "{waiting}");
-    let named = core.handle(super::auto_links::mojang("Lanternmoth"), now);
-    answer_profiles(&mut core, named, &guild, now);
+    core.handle(super::auto_links::mojang("Lanternmoth"), now);
+    pick_everyone(&mut core, &guild, now);
     let list = text(&shown(&mut core, "list", &[], now));
     assert!(
         list.contains("Lanternmoth → <@101> · Hypixel profile"),
         "{list}"
     );
     assert!(!list.contains(READING_LIST), "{list}");
-}
-
-#[test]
-fn a_player_who_joins_while_the_page_is_open_gets_their_profile_read() {
-    let guild = Guild {
-        players: &["Quill"],
-        ..each_source()
-    };
-    let (mut core, now) = unlisted_core(&guild, &["Quill", "Lanternmoth", "OldFern"]);
-    feed(&mut core, guild_list(guild.players), now);
-    let opened = admin_opens(&mut core, now);
-    core.handle(
-        Event::ServerMembers {
-            server: Some(SERVER),
-            read: ServerMemberRead::Members(guild.server.clone()),
-        },
-        now,
-    );
-    answer_profiles(&mut core, opened, &guild, now);
-    let joined = core.handle(line("[VIP] Lanternmoth joined the guild!"), now);
-    assert!(
-        joined.contains(&Action::Fetch(Fetch::Player(uuid_for("Lanternmoth")))),
-        "{joined:?}"
-    );
-    answer_profiles(&mut core, joined, &guild, now);
-    let list = text(&shown(&mut core, "list", &[], now));
-    assert!(
-        list.contains("Lanternmoth → <@101> · Hypixel profile"),
-        "{list}"
-    );
 }
