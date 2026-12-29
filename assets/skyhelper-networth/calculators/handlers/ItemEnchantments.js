@@ -6,6 +6,11 @@ const TURBO_CROP_UPGRADES = [
     { upgradeItem: 'ENCHANTED_TURBO_GOURD', tier: 7, oncePerItem: true },
 ];
 
+const BOOK_ALIASES = {
+    TURBO_COCOA: 'TURBO_COCO',
+    TURBO_CACTI: 'TURBO_CACTUS',
+};
+
 const ENCHANTMENT_UPGRADES = {
     SCAVENGER: [{ upgradeItem: 'GOLDEN_BOUNTY', tier: 6 }],
     PESTERMINATOR: [{ upgradeItem: 'PESTHUNTING_GUIDE', tier: 6 }],
@@ -24,8 +29,8 @@ const ENCHANTMENT_UPGRADES = {
     TURBO_PUMPKIN: TURBO_CROP_UPGRADES,
     TURBO_MELON: TURBO_CROP_UPGRADES,
     TURBO_MUSHROOMS: TURBO_CROP_UPGRADES,
-    TURBO_COCOA: TURBO_CROP_UPGRADES,
-    TURBO_CACTI: TURBO_CROP_UPGRADES,
+    TURBO_COCO: TURBO_CROP_UPGRADES,
+    TURBO_CACTUS: TURBO_CROP_UPGRADES,
     TURBO_CANE: TURBO_CROP_UPGRADES,
     TURBO_WARTS: TURBO_CROP_UPGRADES,
     TURBO_SUNFLOWER: TURBO_CROP_UPGRADES,
@@ -64,7 +69,6 @@ class ItemEnchantmentsHandler {
         for (let [name, value] of Object.entries(item.extraAttributes.enchantments)) {
             name = name.toUpperCase();
             if (BLOCKED_ENCHANTMENTS[item.itemId]?.includes(name)) continue;
-            if (IGNORED_ENCHANTMENTS[name] === value) continue;
 
             // Set stacking enchantments to 1 since that is the only value we track
             if (STACKING_ENCHANTMENTS.includes(name)) value = 1;
@@ -85,27 +89,36 @@ class ItemEnchantmentsHandler {
                 }
             }
 
-            for (const { upgradeItem, tier, oncePerItem = false } of ENCHANTMENT_UPGRADES[name] ?? []) {
-                if (value >= tier && (!oncePerItem || !appliedOncePerItemUpgrades.has(upgradeItem))) {
-                    const calculationData = {
-                        id: upgradeItem,
-                        type: 'ENCHANTMENT_UPGRADE',
-                        price: (prices[upgradeItem] ?? 0) * APPLICATION_WORTH.enchantmentUpgrades,
-                        count: 1,
-                    };
-                    item.price += calculationData.price;
-                    item.calculation.push(calculationData);
+            const bookName = BOOK_ALIASES[name] ?? name;
+            const upgrades = ENCHANTMENT_UPGRADES[bookName] ?? [];
+            let bookLevel = value;
+            for (const { upgradeItem, tier, oncePerItem } of upgrades) {
+                if (value < tier) continue;
 
-                    if (oncePerItem) {
-                        appliedOncePerItemUpgrades.add(upgradeItem);
-                    }
-                }
+                // Older price snapshots may only have a book for the final level.
+                if (!prices[upgradeItem] && prices[`ENCHANTMENT_${bookName}_${value}`]) continue;
+
+                // Each crop needs its own base book, even when the tool shares a Gourd.
+                bookLevel = Math.min(bookLevel, tier - 1);
+                if (oncePerItem && appliedOncePerItemUpgrades.has(upgradeItem)) continue;
+
+                const calculationData = {
+                    id: upgradeItem,
+                    type: 'ENCHANTMENT_UPGRADE',
+                    price: (prices[upgradeItem] ?? 0) * APPLICATION_WORTH.enchantmentUpgrades,
+                    count: 1,
+                };
+                item.price += calculationData.price;
+                item.calculation.push(calculationData);
+                if (oncePerItem) appliedOncePerItemUpgrades.add(upgradeItem);
             }
 
+            if (IGNORED_ENCHANTMENTS[name] === bookLevel) continue;
+            const bookPrice = prices[`ENCHANTMENT_${bookName}_${bookLevel}`] ?? prices[`ENCHANTMENT_${name}_${bookLevel}`];
             const calculationData = {
-                id: `${name}_${value}`,
+                id: `${bookName}_${bookLevel}`,
                 type: 'ENCHANTMENT',
-                price: (prices[`ENCHANTMENT_${name}_${value}`] ?? 0) * (ENCHANTMENTS_WORTH[name] || APPLICATION_WORTH.enchantments),
+                price: (bookPrice ?? 0) * (ENCHANTMENTS_WORTH[name] || APPLICATION_WORTH.enchantments),
                 count: 1,
             };
             if (calculationData.price) {
