@@ -51,6 +51,12 @@ pub(super) enum Museum {
 // A member who asks, with the player's name as Mojang writes it.
 type AskedBy = (Requester, String);
 
+// A command that waits for the profile.
+struct ProfileAsk {
+    asked_by: AskedBy,
+    cause: Cause,
+}
+
 // One player, whose total goes to everyone who asks before it is there.
 struct Pending {
     player: PlayerUuid,
@@ -72,8 +78,7 @@ pub(super) struct Networths {
     // The engine holds the tables, and here is only how old they are.
     prices: Cached<()>,
     items: Cached<()>,
-    // The commands that wait for the profile.
-    asking: Asking<(AskedBy, Cause)>,
+    asking: Asking<ProfileAsk>,
     pending: Vec<Pending>,
     failed_museums: HashMap<ProfileId, Instant>,
 }
@@ -86,8 +91,11 @@ impl Core {
         cause: Cause,
         now: Instant,
     ) -> Vec<Action> {
-        let entry = ((requester, name.plain().to_string()), cause.clone());
-        self.networths.asking.push(uuid, entry);
+        let ask = ProfileAsk {
+            asked_by: (requester, name.plain().to_string()),
+            cause: cause.clone(),
+        };
+        self.networths.asking.push(uuid, ask);
         self.ask_hypixel(Question::Profile(uuid), cause, now)
     }
 
@@ -97,11 +105,12 @@ impl Core {
         read: &Result<Read<Option<Profile>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        let (mut asked_by, causes): (Vec<AskedBy>, Vec<Cause>) =
-            self.networths.asking.collect(uuid).into_iter().unzip();
-        let (Some((_, player)), Some(cause)) = (asked_by.first(), causes.into_iter().next()) else {
+        let asks = self.networths.asking.collect(uuid);
+        let Some(cause) = asks.first().map(|ask| ask.cause.clone()) else {
             return vec![];
         };
+        let mut asked_by: Vec<AskedBy> = asks.into_iter().map(|ask| ask.asked_by).collect();
+        let player = &asked_by[0].1;
         let found = needed(read, player).and_then(|found| {
             if found.member["inventory"]["inv_contents"].is_null() {
                 return Err(api_off("Inventory", player, &found.name));

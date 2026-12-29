@@ -72,7 +72,6 @@ pub(super) struct Summary {
     pub(super) button: &'static str,
 }
 
-// A member opened the page.
 pub(super) struct PageOpened {
     // The panel is open to all staff, so another member can have opened it.
     pub(super) by: NonZeroU64,
