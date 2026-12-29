@@ -33,7 +33,7 @@ pub const SLAYER: Definition = Definition {
 
 const SLAYER_NAMES: [&str; SLAYERS.len()] = names!(SLAYERS);
 
-pub struct Slayer {
+struct Slayer {
     name: &'static str,
     levels: &'static [u64],
 }
@@ -69,7 +69,8 @@ const SLAYERS: [Slayer; 6] = [
 
 fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let slayer = pick(&invocation, &SLAYERS, |s| s.name);
-    core.start_lookup(Lookup::Slayer(slayer), invocation, now)
+    let lookup = Lookup::line(&SLAYER, move |profile| slayer_answer(profile, slayer));
+    core.start_lookup(lookup, invocation, now)
 }
 
 fn slayer_xp(member: &serde_json::Value, slayer: &Slayer) -> u64 {
@@ -86,7 +87,7 @@ pub(super) fn slayer_levels(member: &serde_json::Value) -> Levels {
         .collect()
 }
 
-pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
+fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
     let Some(slayer) = slayer else {
         let listed: Vec<String> = SLAYERS
             .iter()

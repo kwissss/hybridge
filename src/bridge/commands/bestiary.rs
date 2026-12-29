@@ -32,11 +32,11 @@ pub const BESTIARY: Definition = Definition {
 fn bestiary(core: &mut Core, mut invocation: Invocation, now: Instant) -> Vec<Action> {
     match invocation.arguments.get_mut(1).map(std::mem::take) {
         Some(typed) => core.ask_list::<Bestiary>(&typed, invocation, now),
-        None => core.start_lookup(Lookup::Bestiary, invocation, now),
+        None => core.start_lookup(Lookup::line(&BESTIARY, bestiary_answer), invocation, now),
     }
 }
 
-pub fn bestiary_answer(profile: &MemberProfile) -> Answer {
+fn bestiary_answer(profile: &MemberProfile) -> Answer {
     let (player, name) = (&profile.player, &profile.profile);
     let milestone = &profile.member["bestiary"]["milestone"]["last_claimed_milestone"];
     // The profile has no field for the milestone itself, which can be higher until the player

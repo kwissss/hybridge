@@ -30,7 +30,7 @@ pub const LEVEL: Definition = Definition {
 };
 
 fn level(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    core.start_lookup(Lookup::Level, invocation, now)
+    core.start_lookup(Lookup::line(&LEVEL, level_answer), invocation, now)
 }
 
 // SkyBlock levels each need 100 experience.
@@ -45,7 +45,7 @@ pub fn skyblock_level(member: &Value) -> u64 {
     skyblock_experience(member) / XP_PER_LEVEL
 }
 
-pub fn level_answer(profile: &MemberProfile) -> Answer {
+fn level_answer(profile: &MemberProfile) -> Answer {
     let experience = skyblock_experience(&profile.member);
     let level = experience / XP_PER_LEVEL;
     let label = format!("XP for level {}", thousands(level + 1));
