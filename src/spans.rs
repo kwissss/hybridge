@@ -322,17 +322,10 @@ fn action_span(action: &Action) -> Option<ActionSpan> {
     })
 }
 
-// The name of a lookup can be any word that a member typed, so it stays out, and only a fetch about
-// a UUID names the player. The trace note names the player whom the answer to a lookup found.
+// The trace note names the player whom the answer to a lookup of a name found.
 fn fetch_fields(fetch: &Fetch) -> Fields {
     let mut fields = vec![("hybridge.fetch", fetch.name().into())];
-    if let Fetch::NameOfUuid(uuid)
-    | Fetch::Profiles(uuid)
-    | Fetch::Player(uuid)
-    | Fetch::OnlineStatus(uuid)
-    | Fetch::Guild(uuid)
-    | Fetch::Coleweight(uuid) = fetch
-    {
+    if let Some(uuid) = fetch.player_uuid() {
         fields.push(("hybridge.player.uuid", uuid.to_string()));
     }
     fields

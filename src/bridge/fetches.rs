@@ -109,6 +109,38 @@ impl Fetch {
         }
     }
 
+    // The player whom the fetch asks about by UUID, for the traces. A name can be any word that a
+    // member typed, so a fetch about a name gives none.
+    pub fn player_uuid(&self) -> Option<PlayerUuid> {
+        match self {
+            Fetch::NameOfUuid(uuid)
+            | Fetch::Profiles(uuid)
+            | Fetch::Player(uuid)
+            | Fetch::OnlineStatus(uuid)
+            | Fetch::Guild(uuid)
+            | Fetch::Coleweight(uuid) => Some(*uuid),
+            Fetch::UuidOfName(_)
+            | Fetch::UuidsOfNames(_)
+            | Fetch::Museum(_)
+            | Fetch::KeyCheck
+            | Fetch::GuildKeyCheck
+            | Fetch::HypixelStatus
+            | Fetch::HypixelMaintenance
+            | Fetch::SkyBlockVersion
+            | Fetch::Election
+            | Fetch::Soopy { .. }
+            | Fetch::ItemNames
+            | Fetch::Bazaar
+            | Fetch::LowestBins
+            | Fetch::NetworthPrices
+            | Fetch::NetworthItems
+            | Fetch::BestiaryFamilies
+            | Fetch::Collections
+            | Fetch::ColeweightLeaderboard
+            | Fetch::ColeweightCosts => None,
+        }
+    }
+
     pub fn source(&self) -> Source {
         match self {
             Fetch::UuidOfName(_) | Fetch::UuidsOfNames(_) | Fetch::NameOfUuid(_) => Source::Mojang,
