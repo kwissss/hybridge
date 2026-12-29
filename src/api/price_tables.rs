@@ -27,6 +27,7 @@ pub(super) fn rows_of(fetch: &Fetch) -> Option<Rows> {
         | Fetch::Player(_)
         | Fetch::OnlineStatus(_)
         | Fetch::KeyCheck
+        | Fetch::GuildKeyCheck
         | Fetch::Guild(_)
         | Fetch::HypixelStatus
         | Fetch::HypixelMaintenance

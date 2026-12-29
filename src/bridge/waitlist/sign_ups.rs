@@ -42,7 +42,7 @@ impl Core {
             Ok(uuid) => uuid,
             Err((text, color)) => return self.sign_up_answer(sign_up.requester, &text, color),
         };
-        if self.settings.min_level() == 0 || !self.settings.lookups() {
+        if self.settings.min_level() == 0 || !self.settings.reads_outside_guild() {
             return self.check_place(sign_up, uuid, now);
         }
         let checks = &mut self.waitlist.level_checks;

@@ -308,6 +308,8 @@ impl Core {
             "they have no linked Discord account"
         } else if settings.min_level() > 0 && !settings.lookups() {
             "there's no Hypixel API key to check the SkyBlock level"
+        } else if settings.min_level() > 0 && !settings.reads_outside_guild() {
+            "the Guild key reads only guild members and the API key is missing"
         } else if settings.max_coleweight_place().is_some() && !settings.coleweight() {
             "there's a minimum coleweight place, but coleweight is off"
         } else {

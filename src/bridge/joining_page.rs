@@ -54,12 +54,14 @@ impl Core {
         }
         let warning = self.mark(Mark::Warning);
         let mut lines = Vec::new();
-        if self.settings.min_level() > 0 && !self.settings.lookups() {
-            lines.push(notice(
-                &warning,
-                "The waitlist doesn't check SkyBlock levels",
-                "until Hybridge has a Hypixel API key.",
-            ));
+        if self.settings.min_level() > 0 && !self.settings.reads_outside_guild() {
+            let why = if self.settings.lookups() {
+                "because the Guild key reads only guild members and the API key is missing."
+            } else {
+                "until Hybridge has a Hypixel API key."
+            };
+            let what = "The waitlist doesn't check SkyBlock levels";
+            lines.push(notice(&warning, what, why));
         }
         if self.settings.max_coleweight_place().is_some() && !self.settings.coleweight() {
             lines.push(notice(

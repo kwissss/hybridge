@@ -65,6 +65,13 @@ impl Core {
         }
     }
 
+    // For the choice of the Hypixel key. `membership` gives Outside for a player whom the directory
+    // named since the list, also while the list shows a name that can be their old one.
+    pub(in crate::bridge) fn may_be_member(&self, uuid: PlayerUuid) -> bool {
+        self.sure_membership(uuid) != Membership::Outside
+            || self.member_list.membership(uuid) == Membership::Unknown
+    }
+
     // Guild data from long before the list can lack a member who joined since, and the guild data
     // of another guild lacks every member of this one.
     fn guild_data_lacks(&self, uuid: PlayerUuid) -> bool {

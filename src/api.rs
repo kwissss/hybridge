@@ -5,7 +5,7 @@ use reqwest::redirect::Policy;
 use reqwest::{Client, Url};
 use tracing::Instrument;
 
-use crate::bridge::{ApiResponse, Fetch, Fetched, NetworthTable, RateLimit};
+use crate::bridge::{ApiResponse, ByKey, Fetch, Fetched, HypixelKey, NetworthTable, RateLimit};
 use crate::networth::Networth;
 use crate::telemetry::{self, HttpRequest, Outcome};
 
@@ -32,13 +32,13 @@ pub struct Api {
     // reqwest keeps a custom header such as API-Key on a redirect to another host or to
     // plain HTTP, so the client that sends the key follows no redirect.
     hypixel: Client,
-    key: String,
+    keys: ByKey<String>,
     lowest_bins: Url,
     networth: Networth,
 }
 
 impl Api {
-    pub fn new(key: Option<String>, networth: Networth) -> Self {
+    pub fn new(keys: ByKey<String>, networth: Networth) -> Self {
         Self {
             client: Client::builder()
                 .timeout(TIMEOUT)
@@ -49,7 +49,7 @@ impl Api {
                 .redirect(Policy::none())
                 .build()
                 .expect("the HTTP client has a valid configuration"),
-            key: key.unwrap_or_default(),
+            keys,
             lowest_bins: Url::parse(LOWEST_BINS).expect("the default address is a URL"),
             networth,
         }
@@ -63,16 +63,20 @@ impl Api {
         }
     }
 
-    pub async fn fetch(&self, fetch: Fetch) -> Fetched {
+    // The key counts only where Hypixel asks for one.
+    pub async fn fetch(&self, fetch: Fetch, key: HypixelKey) -> Fetched {
         let OutsideRequest {
             method,
             url,
             template,
             carries,
-        } = request(&fetch, &self.lowest_bins);
+        } = request(&fetch, key, &self.lowest_bins);
         let host = url.host_str().unwrap_or_default().to_string();
         let (client, header) = match carries {
-            Carries::ApiKey => (&self.hypixel, Some(("API-Key", self.key.as_str()))),
+            Carries::ApiKey(key) => {
+                let value = self.keys.of(key).as_str();
+                (&self.hypixel, Some(("API-Key", value)))
+            }
             Carries::UserAgent => (&self.client, Some(("User-Agent", USER_AGENT_TEXT))),
             Carries::Neither => (&self.client, None),
         };
@@ -114,7 +118,7 @@ impl Api {
         }) = &result
             && host == HYPIXEL
         {
-            telemetry::hypixel_rate_limit(limit.remaining);
+            telemetry::hypixel_rate_limit(key, limit.remaining);
         }
         // The warning goes on the request's span, and the error status on the fetch's own.
         let result = result.map_err(|err| {

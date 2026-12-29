@@ -164,7 +164,9 @@ fn the_bridge_page_shows_no_guild_once_the_account_is_outside_it() {
             Bridge account **TIDEWATERRRRRRRR**\n\
             Connected to Hypixel\n\
             🔑\u{2002}API key: **set, checking it with Hypixel**\n\
-            -# Set it with `HYBRIDGE__HYPIXEL__API_KEY` on the host, then restart. It never goes through Discord.\n"
+            🔑\u{2002}Guild key: **not set**\n\
+            -# Set them with `HYBRIDGE__HYPIXEL__API_KEY` and `HYBRIDGE__HYPIXEL__GUILD_KEY` on the host, then restart. They never go through Discord.\n\
+            -# Hypixel asks the guild owner to make a Guild key for the guild.\n"
         ),
         "{text}"
     );

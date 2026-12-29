@@ -31,7 +31,7 @@ use tokio::time::MissedTickBehavior;
 use tracing::{Instrument, error, info, info_span, warn};
 
 use crate::api::Api;
-use crate::bridge::{Core, Event, Key, SettingValue, Settings, Side, StopReason};
+use crate::bridge::{ByKey, Core, Event, Key, SettingValue, Settings, Side, StopReason};
 use crate::config::{Config, HEALTH_PORT};
 use crate::discord::application::Application;
 use crate::discord::members::MemberFinder;
@@ -142,15 +142,16 @@ async fn main() -> ExitCode {
     let (start_minecraft, start_minecraft_rx) = mpsc::channel(1);
     let (stop_requests, mut stop_rx) = mpsc::channel(1);
     let token = config.discord.token.value.expose().to_string();
-    let api_key = config
-        .hypixel
-        .api_key
-        .value
-        .as_ref()
-        .map(|key| key.expose().to_string());
+    let keys = ByKey {
+        application: config.hypixel.api_key.value.as_ref(),
+        guild: config.hypixel.guild_key.value.as_ref(),
+    };
     let networth = Networth::start();
-    let api = Api::new(api_key.clone(), networth.clone())
-        .with_lowest_bins(config.lowest_bins.value.clone());
+    let api = Api::new(
+        keys.map(|key| key.map_or(String::new(), |key| key.expose().to_string())),
+        networth.clone(),
+    )
+    .with_lowest_bins(config.lowest_bins.value.clone());
     // One client holds one rate limiter, so calls to the same route wait for each other.
     let discord = Arc::new(twilight_http::Client::new(token.clone()));
     let application = Arc::new(Application::new(discord.clone()));
@@ -168,7 +169,7 @@ async fn main() -> ExitCode {
     let panel_poster = Arc::new(PanelPoster::new(discord.clone(), application.clone()));
     let member_finder = Arc::new(MemberFinder::new(discord.clone()));
     let settings = Settings::new(
-        api_key.is_some(),
+        keys.map(|key| key.is_some()),
         wall_start,
         config.discord.server.value,
         config.backups.value,

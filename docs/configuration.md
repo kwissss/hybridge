@@ -62,6 +62,7 @@ Where a row lists several values, the first one is the default.
 | `hypixel_news.spooky_festival`  | `HYBRIDGE__HYPIXEL_NEWS__SPOOKY_FESTIVAL`  | `false`                                                                                  |
 | `hypixel_news.season_of_jerry`  | `HYBRIDGE__HYPIXEL_NEWS__SEASON_OF_JERRY`  | `false`                                                                                  |
 | `hypixel.api_key`               | `HYBRIDGE__HYPIXEL__API_KEY`               | none, only with the variable                                                             |
+| `hypixel.guild_key`             | `HYBRIDGE__HYPIXEL__GUILD_KEY`             | none, only with the variable                                                             |
 | `commands.prefix`               | `HYBRIDGE__COMMANDS__PREFIX`               | `!`, one of `! ? . - + $ % & = * _ ~ >`                                                  |
 | `commands.in_game`              | `HYBRIDGE__COMMANDS__IN_GAME`              | `true`                                                                                   |
 | `commands.fun`                  | `HYBRIDGE__COMMANDS__FUN`                  | `true`                                                                                   |

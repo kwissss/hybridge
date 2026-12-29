@@ -182,6 +182,30 @@ fn the_minimum_skyblock_level_takes_one_lookup() {
 }
 
 #[test]
+fn with_only_a_guild_key_the_officers_read_why_the_level_is_missing() {
+    let (settings, mut kept) = auto_accept(100);
+    kept.player_names = auto_links::directory_knows(&["Steve"]);
+    let settings = settings.with_lookups(false).with_guild_key(true);
+    let (mut core, now) = settled_core_with((settings, kept));
+    assert_eq!(
+        untagged(without_saves(core.handle(line(REQUEST), now))),
+        [known(
+            request_post(
+                "Steve",
+                &[
+                    "🔗 Linked to <@8>.",
+                    NOT_BANNED,
+                    "📈 Couldn't check the SkyBlock level. The bridge's Guild key reads only guild members. Ask an admin to set an API key too.",
+                ],
+                "Auto-accept didn't take this player, because the Guild key reads only guild members and the API key is missing.",
+                true
+            ),
+            STEVE
+        )]
+    );
+}
+
+#[test]
 fn a_level_that_cannot_be_checked_leaves_the_request_to_the_officers() {
     let (mut core, now) = connected_core_with({
         let (settings, kept) = auto_accept(100);

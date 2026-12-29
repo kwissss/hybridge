@@ -27,6 +27,7 @@ use tracing_subscriber::registry::LookupSpan;
 use tracing_subscriber::util::SubscriberInitExt;
 use tracing_subscriber::{EnvFilter, Layer};
 
+use crate::bridge::HypixelKey;
 use crate::config::Otlp;
 
 mod failure;
@@ -66,7 +67,7 @@ static HTTP_DURATION: LazyLock<Histogram<f64>> = LazyLock::new(|| {
 static HYPIXEL_RATE_LIMIT: LazyLock<Gauge<u64>> = LazyLock::new(|| {
     meter()
         .u64_gauge("hybridge.hypixel.rate_limit.remaining")
-        .with_description("Requests left for the Hypixel API key until the limit resets")
+        .with_description("Requests left for each Hypixel key until the limit resets")
         .build()
 });
 
@@ -388,8 +389,8 @@ pub fn linked<T>() -> (Linked<T>, mpsc::UnboundedReceiver<(T, SpanContext)>) {
     (Linked(sender), receiver)
 }
 
-pub fn hypixel_rate_limit(remaining: u32) {
-    HYPIXEL_RATE_LIMIT.record(u64::from(remaining), &[]);
+pub fn hypixel_rate_limit(key: HypixelKey, remaining: u32) {
+    HYPIXEL_RATE_LIMIT.record(u64::from(remaining), &[KeyValue::new("key", key.name())]);
 }
 
 // The data that each write names is one of a few fixed phrases, so the metric has few series.

@@ -63,6 +63,7 @@ impl Config {
             row("discord.server", &self.discord.server),
             row("discord.admin_users", &self.discord.admin_users),
             row("hypixel.api_key", &self.hypixel.api_key),
+            row("hypixel.guild_key", &self.hypixel.guild_key),
             row("metrics.enabled", &self.metrics.enabled),
             row("metrics.port", &self.metrics.port),
             row("backups.keep", &self.backups),
@@ -80,7 +81,10 @@ impl Config {
 
 #[derive(Debug)]
 pub struct Hypixel {
+    // Of a Personal or Production application.
     pub api_key: Setting<Option<Secret>>,
+    // Of the guild owner's Guild application.
+    pub guild_key: Setting<Option<Secret>>,
 }
 
 #[derive(Debug)]
@@ -388,6 +392,7 @@ pub fn resolve(
     }
     let hypixel = Hypixel {
         api_key: r.optional("hypixel", "api_key", None),
+        guild_key: r.optional("hypixel", "guild_key", None),
     };
     let metrics = Metrics {
         enabled: r.optional("metrics", "enabled", true),

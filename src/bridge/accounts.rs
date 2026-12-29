@@ -134,9 +134,10 @@ impl Core {
         }
     }
 
-    // A player outside the guild cannot use guild chat, but the Hypixel profile needs the key.
+    // A player outside the guild cannot use guild chat, but the Hypixel profile needs the
+    // key that reads them.
     pub(super) fn outside_guild_way(&self) -> &'static str {
-        if self.settings.lookups() {
+        if self.settings.reads_outside_guild() {
             " Not in the guild? Run /link with your Minecraft name. It checks your Hypixel profile for your Discord name."
         } else {
             ""

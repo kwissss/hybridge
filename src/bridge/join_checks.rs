@@ -138,7 +138,7 @@ impl Core {
     // `join_decision` leaves the request to the officers.
     fn mark_new_minimums(&mut self) {
         let settings = &self.settings;
-        let level = settings.min_level() > 0 && settings.lookups();
+        let level = settings.min_level() > 0 && settings.reads_outside_guild();
         let place = settings.max_coleweight_place().is_some() && settings.coleweight();
         for check in &mut self.joining.checks.auto_accepts {
             check.level.need_if(level);

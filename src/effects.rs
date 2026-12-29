@@ -8,8 +8,8 @@ use tracing::{Instrument, error, info, warn};
 
 use crate::api::Api;
 use crate::bridge::{
-    Action, AlertKind, AlertLevel, Event, Fetched, HeadUpload, MemberSearch, NetworthFailure,
-    PanelResponse, PostOutcome, Response, ServerMemberRead, Side, StopReason,
+    Action, AlertKind, AlertLevel, Event, Fetch, Fetched, HeadUpload, HypixelKey, MemberSearch,
+    NetworthFailure, PanelResponse, PostOutcome, Response, ServerMemberRead, Side, StopReason,
 };
 use crate::discord::members::MemberFinder;
 use crate::discord::panel::{Dm, PanelPoster};
@@ -71,6 +71,17 @@ impl Effects {
                 .in_current_span(),
             );
         });
+    }
+
+    fn fetch(&self, fetch: Fetch, key: HypixelKey) {
+        let api = self.api.clone();
+        self.reply(
+            Event::Fetched(Fetched {
+                fetch: fetch.clone(),
+                result: Err("the fetch panicked".into()),
+            }),
+            async move { Event::Fetched(api.fetch(fetch, key).await) },
+        );
     }
 
     async fn run(&self, action: Action) {
@@ -187,16 +198,8 @@ impl Effects {
                 let _ = start_action_span().in_scope(|| self.stop.try_send(reason));
             }
             // A slow API must not hold up the relay, so each fetch runs on its own.
-            Action::Fetch(fetch) => {
-                let api = self.api.clone();
-                self.reply(
-                    Event::Fetched(Fetched {
-                        fetch: fetch.clone(),
-                        result: Err("the fetch panicked".into()),
-                    }),
-                    async move { Event::Fetched(api.fetch(fetch).await) },
-                );
-            }
+            Action::Fetch(fetch) => self.fetch(fetch, HypixelKey::Application),
+            Action::FetchWithGuildKey(fetch) => self.fetch(fetch, HypixelKey::Guild),
             Action::CalculateNetworth { player, question } => {
                 let networth = self.networth.clone();
                 let calculated = move |total| Event::NetworthCalculated { player, total };
@@ -406,6 +409,9 @@ impl Effects {
             }
             Action::LogCutList(lines) => {
                 warn!(lines = lines.join("\n"), "member list cut short");
+            }
+            Action::LogRefusedFetch { fetch, cause } => {
+                warn!(?fetch, cause, "Hypixel refused a fetch with the Guild key");
             }
             Action::LogPlayer(log) => player_log::write(&log),
             Action::Respond {

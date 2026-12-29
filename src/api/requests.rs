@@ -1,6 +1,6 @@
 use reqwest::Url;
 
-use crate::bridge::Fetch;
+use crate::bridge::{Fetch, HypixelKey};
 
 pub(super) const HYPIXEL: &str = "api.hypixel.net";
 const MOJANG: &str = "api.minecraftservices.com";
@@ -26,13 +26,13 @@ pub(super) enum Method {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Carries {
-    ApiKey,
+    ApiKey(HypixelKey),
     UserAgent,
     Neither,
 }
 
 // The core checks the name and the UUID, so both are safe in a URL path.
-pub(super) fn request(fetch: &Fetch, lowest_bins: &Url) -> OutsideRequest {
+pub(super) fn request(fetch: &Fetch, key: HypixelKey, lowest_bins: &Url) -> OutsideRequest {
     match fetch {
         Fetch::UuidOfName(name) => get(
             address(MOJANG, &format!("/minecraft/profile/lookup/name/{name}")),
@@ -55,29 +55,31 @@ pub(super) fn request(fetch: &Fetch, lowest_bins: &Url) -> OutsideRequest {
         Fetch::Profiles(uuid) => get(
             address(HYPIXEL, &format!("/v2/skyblock/profiles?uuid={uuid}")),
             "/v2/skyblock/profiles",
-            Carries::ApiKey,
+            Carries::ApiKey(key),
         ),
         Fetch::Player(uuid) => get(
             address(HYPIXEL, &format!("/v2/player?uuid={uuid}")),
             "/v2/player",
-            Carries::ApiKey,
+            Carries::ApiKey(key),
         ),
         Fetch::OnlineStatus(uuid) => get(
             address(HYPIXEL, &format!("/v2/status?uuid={uuid}")),
             "/v2/status",
-            Carries::ApiKey,
+            Carries::ApiKey(key),
         ),
         Fetch::Museum(profile) => get(
             address(HYPIXEL, &format!("/v2/skyblock/museum?profile={profile}")),
             "/v2/skyblock/museum",
-            Carries::ApiKey,
+            Carries::ApiKey(key),
         ),
         // The smallest Hypixel endpoint that needs a key.
-        Fetch::KeyCheck => fixed(HYPIXEL, "/v2/punishmentstats", Carries::ApiKey),
+        Fetch::KeyCheck | Fetch::GuildKeyCheck => {
+            fixed(HYPIXEL, "/v2/punishmentstats", Carries::ApiKey(key))
+        }
         Fetch::Guild(uuid) => get(
             address(HYPIXEL, &format!("/v2/guild?player={uuid}")),
             "/v2/guild",
-            Carries::ApiKey,
+            Carries::ApiKey(key),
         ),
         Fetch::HypixelStatus => fixed(STATUS, "/api/v2/incidents.json", Carries::Neither),
         Fetch::HypixelMaintenance => fixed(
@@ -153,7 +155,7 @@ mod tests {
     use reqwest::Url;
 
     use super::{Carries, Method, request};
-    use crate::bridge::{Fetch, PlayerUuid, ProfileId};
+    use crate::bridge::{Fetch, HypixelKey, PlayerUuid, ProfileId};
 
     const STEVE: PlayerUuid = PlayerUuid::parse("8667ba71b85a4004af54457a9734eed7").unwrap();
 
@@ -184,6 +186,7 @@ mod tests {
             Fetch::Museum(_) => 21,
             Fetch::NetworthPrices => 22,
             Fetch::NetworthItems => 23,
+            Fetch::GuildKeyCheck => 24,
         }
     }
 
@@ -217,28 +220,28 @@ mod tests {
                 Method::Get,
                 "https://api.hypixel.net/v2/skyblock/profiles?uuid=8667ba71b85a4004af54457a9734eed7",
                 "/v2/skyblock/profiles",
-                Carries::ApiKey,
+                Carries::ApiKey(HypixelKey::Application),
             ),
             (
                 Fetch::Player(STEVE),
                 Method::Get,
                 "https://api.hypixel.net/v2/player?uuid=8667ba71b85a4004af54457a9734eed7",
                 "/v2/player",
-                Carries::ApiKey,
+                Carries::ApiKey(HypixelKey::Application),
             ),
             (
                 Fetch::KeyCheck,
                 Method::Get,
                 "https://api.hypixel.net/v2/punishmentstats",
                 "/v2/punishmentstats",
-                Carries::ApiKey,
+                Carries::ApiKey(HypixelKey::Application),
             ),
             (
                 Fetch::Guild(STEVE),
                 Method::Get,
                 "https://api.hypixel.net/v2/guild?player=8667ba71b85a4004af54457a9734eed7",
                 "/v2/guild",
-                Carries::ApiKey,
+                Carries::ApiKey(HypixelKey::Application),
             ),
             (
                 Fetch::HypixelStatus,
@@ -325,7 +328,7 @@ mod tests {
                 Method::Get,
                 "https://api.hypixel.net/v2/status?uuid=8667ba71b85a4004af54457a9734eed7",
                 "/v2/status",
-                Carries::ApiKey,
+                Carries::ApiKey(HypixelKey::Application),
             ),
             (
                 Fetch::BestiaryFamilies,
@@ -346,7 +349,7 @@ mod tests {
                 Method::Get,
                 "https://api.hypixel.net/v2/skyblock/museum?profile=22222222222222222222222222222222",
                 "/v2/skyblock/museum",
-                Carries::ApiKey,
+                Carries::ApiKey(HypixelKey::Application),
             ),
             (
                 Fetch::NetworthPrices,
@@ -362,15 +365,28 @@ mod tests {
                 "/v2/resources/skyblock/items",
                 Carries::Neither,
             ),
+            (
+                Fetch::GuildKeyCheck,
+                Method::Get,
+                "https://api.hypixel.net/v2/punishmentstats",
+                "/v2/punishmentstats",
+                Carries::ApiKey(HypixelKey::Application),
+            ),
         ];
         let address = Url::parse(lowest_bins).unwrap();
         for (at, (fetch, method, url, template, carries)) in table.into_iter().enumerate() {
             assert_eq!(row(&fetch), at, "{fetch:?}");
-            let request = request(&fetch, &address);
+            let with_guild_key = request(&fetch, HypixelKey::Guild, &address);
+            let request = request(&fetch, HypixelKey::Application, &address);
             assert_eq!(request.method, method, "{fetch:?}");
             assert_eq!(request.url.as_str(), url, "{fetch:?}");
             assert_eq!(request.template, template, "{fetch:?}");
             assert_eq!(request.carries, carries, "{fetch:?}");
+            let carries = match carries {
+                Carries::ApiKey(_) => Carries::ApiKey(HypixelKey::Guild),
+                other => other,
+            };
+            assert_eq!(with_guild_key.carries, carries, "{fetch:?}");
         }
     }
 }

@@ -54,8 +54,7 @@ impl Core {
 
     fn fetch_level(&mut self, uuid: PlayerUuid, asked: Asked, now: Instant) -> Vec<Action> {
         self.auto_ranks.fetching.insert(uuid);
-        let outcomes = self.lookups.ask(Question::Profile(uuid), now);
-        self.asked_outcomes(outcomes, asked, now)
+        self.ask_hypixel_as(Question::Profile(uuid), asked, now)
     }
 
     // The API gave the answer at this time.
