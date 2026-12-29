@@ -1,4 +1,3 @@
-use super::auto_links::{MOJANG_STEVE, directory_knows};
 use super::hypixel_profile_links::{PLAYER, link_asks};
 use super::lookups::{
     HYPIXEL_NO_PROFILES, HYPIXEL_POLARBLUNK, MOJANG_POLARBLUNK, POLARBLUNK_LEVEL, answered,
@@ -6,6 +5,7 @@ use super::lookups::{
 };
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
 use super::player_directory::guild_with;
+use super::player_links::{MOJANG_STEVE, directory_knows};
 use super::*;
 
 #[test]
@@ -113,7 +113,7 @@ fn a_kept_discord_name_counts_for_the_size_of_the_kept_answers() {
     }
 }
 
-// Hypixel's API policy allows about one read of the guild an hour, however much members look up.
+// All questions about the guild share one read for an hour, however much members look up.
 #[test]
 fn large_answers_about_players_do_not_push_out_the_guild_data() {
     let (mut core, now) = settled_core_with(Kept {

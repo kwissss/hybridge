@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use super::accounts::{forcelink, unlink_slash};
-use super::auto_links::mojang;
-use super::auto_links::{directory_knows, link, uuid_for};
 use super::moderation::{deferred_privately, officer_slash, result, slash_interaction};
+use super::player_links::mojang;
+use super::player_links::{directory_knows, link, uuid_for};
 use super::roles::{
     MEMBER, OFFICER, PLAIN, VERIFIED, manage_roles, read_members, role, synced_settings,
 };
@@ -226,7 +226,7 @@ fn a_waiting_role_removal_survives_a_restart_during_its_sync_run() {
 // Discord keeps the buttons of posts from before a restart, so their IDs stay as they were.
 #[test]
 fn a_button_from_before_a_restart_reaches_its_feature() {
-    use super::auto_links::press;
+    use super::player_links::press;
     use super::waitlist::{open_waitlist, state};
     let (mut core, now) = connected_core_with({
         let (settings, kept) = open_waitlist();

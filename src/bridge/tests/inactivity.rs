@@ -1,7 +1,7 @@
-use super::auto_links::link;
 use super::members_page::{edited, feed, four_members, officer_opens};
 use super::moderation::{officer_slash, refused, slash_interaction};
 use super::panel::{panel_of, text};
+use super::player_links::link;
 use super::*;
 
 const TWO_WEEKS: u64 = 14 * 86_400;
@@ -9,7 +9,7 @@ const TWO_WEEKS: u64 = 14 * 86_400;
 fn linked() -> Kept {
     Kept {
         links: vec![link(9, "Steve")],
-        player_names: super::auto_links::directory_knows(&["Steve"]),
+        player_names: super::player_links::directory_knows(&["Steve"]),
         ..Kept::default()
     }
 }
@@ -222,7 +222,7 @@ fn a_member_without_a_link_is_told_to_link_first() {
         [refused("Inactivity notice", text)]
     );
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !inactivity 2w"), now);
-    actions.extend(core.handle(super::auto_links::mojang("Steve"), now));
+    actions.extend(core.handle(super::player_links::mojang("Steve"), now));
     assert_eq!(sends_over_time(&mut core, actions, now), [gc(text)]);
 }
 
@@ -302,7 +302,7 @@ fn only_officers_remove_the_notice_of_another_player() {
     let (mut core, now) = ready_core_with(Kept {
         inactivity_notices: vec![notice("vacation", wall(TWO_WEEKS))],
         links: vec![link(9, "Steve"), link(10, "Alex")],
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
+        player_names: super::player_links::directory_knows(&["Steve", "Alex"]),
         ..Kept::default()
     });
     let text = "Only officers can end another player's notice.";
@@ -460,7 +460,7 @@ fn a_notice_from_a_new_name_waits_for_the_players_uuid() {
         actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{actions:?}"
     );
-    actions.extend(core.handle(super::auto_links::mojang("Steve"), now));
+    actions.extend(core.handle(super::player_links::mojang("Steve"), now));
     assert!(
         actions.contains(&Action::Save(Part::InactivityNotices(vec![notice(
             "",
@@ -481,7 +481,7 @@ fn a_new_name_ends_the_notice_once_the_directory_answers() {
         ..renamed()
     });
     let mut actions = core.handle(line("Guild > [VIP] Steve [Member]: !back"), now);
-    actions.extend(core.handle(super::auto_links::mojang("Steve"), now));
+    actions.extend(core.handle(super::player_links::mojang("Steve"), now));
     assert!(
         actions.contains(&Action::Save(Part::InactivityNotices(vec![]))),
         "{actions:?}"

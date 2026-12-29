@@ -136,7 +136,7 @@ fn without_a_key_only_the_last_seen_condition_is_offered() {
         ]
     );
     assert!(
-        shown.contains("-# The other stay conditions need a Hypixel API key."),
+        shown.contains("-# The other stay conditions need a Hypixel key."),
         "{shown}"
     );
 }

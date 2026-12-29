@@ -1,8 +1,8 @@
-use super::auto_links::{link, mojang};
 use super::dice_rolls::{answers, count, dice_core, dice_kept, side};
 use super::fun::steve_types;
 use super::interaction_answers::slash_with;
 use super::next_ranks::answer_card;
+use super::player_links::{link, mojang};
 use super::*;
 
 const MEMBERS: [&str; 3] = ["Steve", "Alex", "Bob"];

@@ -414,7 +414,7 @@ fn a_new_verified_role_syncs_every_linked_member_and_drops_the_old_role() {
     let (mut core, now) = connected_core_with((
         settings().with_verified_role(Some(old)),
         Kept {
-            links: vec![super::auto_links::link(8, "Steve")],
+            links: vec![super::player_links::link(8, "Steve")],
             ..Kept::default()
         },
     ));

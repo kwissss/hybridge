@@ -1,5 +1,5 @@
-use super::auto_links::mojang;
 use super::head_emojis::{head, listed};
+use super::player_links::mojang;
 use super::*;
 
 const LINK_FIRST: &str = "Link your Minecraft account first, with /link on Discord.";

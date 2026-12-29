@@ -1,6 +1,6 @@
-use super::auto_links::MOJANG_STEVE;
 use super::members_page::{core_with_rows, feed, list_of, listed, steve_offline};
 use super::moderation::KICKED;
+use super::player_links::MOJANG_STEVE;
 use super::*;
 
 fn steve_seen(at: u64) -> Seen {

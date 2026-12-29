@@ -1,6 +1,6 @@
-use super::auto_links::directory_knows;
 use super::dice_rolls::{answers, count, dice_core, dice_kept, side};
 use super::fun::{numbers, steve_types};
+use super::player_links::directory_knows;
 use super::restarts::Folder;
 use super::*;
 use crate::store::Store;

@@ -115,8 +115,7 @@ impl Core {
             .map(|key| format!("{}: {}", key.label(), self.key_status(key)))
             .collect();
         if states.is_empty() {
-            let key = HypixelKey::Application;
-            return format!("{}: {}", key.label(), self.key_status(key));
+            return "Hypixel key: not set".into();
         }
         states.join(" · ")
     }

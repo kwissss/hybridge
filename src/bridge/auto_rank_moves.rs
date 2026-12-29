@@ -6,6 +6,7 @@ use super::cards::GREEN;
 use super::commands::Definition;
 use super::commands::guild::{self, LineError, Reply, SETRANK};
 use super::in_game::GameLine;
+use super::requester::Caller;
 use super::runner::{EntryCommand, Outcome};
 use super::shown_name::ShownName;
 use super::{Action, Core, PendingDemotion, PlayerUuid, Rank};
@@ -50,7 +51,7 @@ fn auto_move(
     uuid: PlayerUuid,
     to: Rank,
     demotion: bool,
-    by: Option<String>,
+    by: Option<Caller>,
     reason: String,
 ) -> AutoMove {
     let done = match demotion {

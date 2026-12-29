@@ -7,7 +7,7 @@ const MINUTE: Duration = Duration::from_secs(60);
 // The player directory knows the members, and the core has no guild data.
 fn week_core() -> (Core, Instant) {
     settled_core_with(Kept {
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex", "Bob"]),
+        player_names: super::player_links::directory_knows(&["Steve", "Alex", "Bob"]),
         ..Kept::default()
     })
 }
@@ -330,7 +330,7 @@ fn the_week_says_what_it_needs_and_asks_no_api() {
     let (mut core, now) = settled_core_with(settings().with_lookups(false));
     assert_eq!(
         top(&mut core, "week", "t1", now),
-        refused("Guild experience in 7 days needs a Hypixel API key. Ask an admin to set one.")
+        refused("Guild experience in 7 days needs a Hypixel key. Ask an admin to set one.")
     );
     let mut core = core_from(settings());
     assert_eq!(

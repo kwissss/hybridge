@@ -65,6 +65,20 @@ impl PartialOrd for Place {
     }
 }
 
+// The ranks that a read of the guild data named, highest first, without the Guild Master. They stay
+// over a restart, because no timer may read them again.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct NamedRanks {
+    pub guild: String,
+    pub ranks: Vec<Rank>,
+}
+
+impl NamedRanks {
+    pub(super) fn of_other_guild(&self, shown: &OutsideText) -> bool {
+        !self.guild.is_empty() && self.guild != shown.plain()
+    }
+}
+
 pub(super) const GUILD_MASTER: &str = "Guild Master";
 
 // The guild's ranks, highest first. The member list names only the ranks that members hold,
@@ -73,17 +87,27 @@ pub(super) const GUILD_MASTER: &str = "Guild Master";
 pub(super) struct GuildRanks {
     all: Vec<Rank>,
     listed: Vec<Rank>,
-    api: Vec<Rank>,
+    api: NamedRanks,
 }
 
 impl GuildRanks {
+    pub(super) fn new(api: NamedRanks) -> Self {
+        let mut ranks = Self::default();
+        ranks.api(api);
+        ranks
+    }
+
+    pub(super) fn named(&self) -> &NamedRanks {
+        &self.api
+    }
+
     pub(super) fn listed(&mut self, ranks: Vec<Rank>) {
         self.listed = ranks;
         self.merge();
     }
 
-    pub(super) fn api(&mut self, ranks: Vec<Rank>) {
-        self.api = ranks;
+    pub(super) fn api(&mut self, named: NamedRanks) {
+        self.api = named;
         self.merge();
     }
 
@@ -92,11 +116,11 @@ impl GuildRanks {
     // guild data, keeps its place.
     fn merge(&mut self) {
         let mut all = self.listed.clone();
-        if all.is_empty() && !self.api.is_empty() {
+        if all.is_empty() && !self.api.ranks.is_empty() {
             all.push(GUILD_MASTER.into());
         }
         let mut at = all.len();
-        for rank in self.api.iter().rev() {
+        for rank in self.api.ranks.iter().rev() {
             match all.iter().position(|known| known == rank) {
                 Some(place) => at = place,
                 None => all.insert(at, rank.clone()),
@@ -137,7 +161,7 @@ impl GuildRanks {
         });
         match known.max_by_key(|rank| rank.len()) {
             Some(rank) => Some(rank.into()),
-            None => self.api.is_empty().then(|| text.into()),
+            None => self.api.ranks.is_empty().then(|| text.into()),
         }
     }
 

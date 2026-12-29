@@ -1,8 +1,8 @@
-use super::auto_links::{found, found_on, link, named, uuid_for};
 use super::link_members::{
     Guild, INTRO, admin_opens, each_source, guild_core, pick_everyone, press, server_member, shown,
 };
 use super::panel::{PANEL, member_press, rows, text};
+use super::player_links::{found, found_on, link, named, uuid_for};
 use super::*;
 
 const NAMES_OFF: &str = "> ⚠️ **Name matches are off** until the bot has the Server Members \

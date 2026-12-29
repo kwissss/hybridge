@@ -1,6 +1,7 @@
 use std::time::Instant;
 
 use super::auto_ranks::{Climb, Promotion};
+use super::requester::Caller;
 use super::{Action, Core, PlayerUuid, Rank};
 
 // What the reads for one !nextrank gave. A value that did not come is None, so that no kept one
@@ -28,13 +29,12 @@ impl Core {
         Some(climb)
     }
 
-    // The rank that the member gets now, if any. The entry about it names `by`, which is Discord
-    // text.
+    // The rank that the member gets now, if any. The entry about it names `by`.
     pub(super) fn promote_checked(
         &mut self,
         uuid: PlayerUuid,
         read: &ReadValues,
-        by: String,
+        by: Caller,
         now: Instant,
     ) -> (Option<Rank>, Vec<Action>) {
         if let Some(rank) = self.promotion_on_its_way(uuid) {
@@ -51,7 +51,7 @@ impl Core {
         &self,
         uuid: PlayerUuid,
         read: &ReadValues,
-        by: String,
+        by: Caller,
         now: Instant,
     ) -> Option<Promotion> {
         if !self.ranks_can_run() || self.needs_condition(&self.auto_ranks.rules).is_some() {

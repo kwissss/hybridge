@@ -1,8 +1,8 @@
-use super::auto_links::{MOJANG_POLARBLUNK, directory_knows, link};
 use super::expired_requests::{offers_invite, without_button};
 use super::moderation::{
     audit, button_interaction, officer_slash, press, result, slash_interaction,
 };
+use super::player_links::{MOJANG_POLARBLUNK, directory_knows, link};
 use super::waitlist::{open_waitlist, state};
 use super::*;
 

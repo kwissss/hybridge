@@ -1,7 +1,7 @@
-use super::auto_links::{directory_knows, link, press, uuid_for};
 use super::coleweight_top::guild_of_13;
 use super::competition_standings::signed_up;
 use super::competition_world::{Shows, november};
+use super::player_links::{directory_knows, link, press, uuid_for};
 use super::*;
 
 const READER: u64 = 7;

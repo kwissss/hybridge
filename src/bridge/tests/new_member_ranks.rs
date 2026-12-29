@@ -246,7 +246,7 @@ fn the_wait_starts_at_the_join_and_not_at_the_answer_of_mojang() {
     let (mut core, now) = listed_core(linked_officer());
     core.handle(line("[VIP] Alexa joined the guild!"), now);
     assert_eq!(reads(&mut core, now, 1..=6), [0; 0]);
-    let named = super::auto_links::mojang("Alexa");
+    let named = super::player_links::mojang("Alexa");
     core.handle(named, now + Duration::from_secs(6));
     assert_eq!(reads(&mut core, now, 7..=20), [10]);
 }

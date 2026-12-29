@@ -1,7 +1,7 @@
 use super::auto_accept::auto_accept;
-use super::auto_links::MOJANG_POLARBLUNK;
 use super::best_levels::polarblunk_asks;
 use super::join_requests::{NOT_BANNED, READ, polarblunk_request, request_post};
+use super::player_links::MOJANG_POLARBLUNK;
 use super::skyblock_lookups::HYPIXEL_MEMBER_PROFILES;
 use super::*;
 

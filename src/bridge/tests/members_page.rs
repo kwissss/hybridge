@@ -1,6 +1,6 @@
-use super::auto_links::{MOJANG_STEVE, link};
 use super::joining_page::private_text;
 use super::panel::{PANEL, labels, member_press, panel_of, panel_press, text, values};
+use super::player_links::{MOJANG_STEVE, link};
 use super::setting_entries::audits;
 use super::*;
 
@@ -144,7 +144,7 @@ fn lists_the_members_by_rank(label: &str, list: Vec<Event>) {
         Kept {
             links: vec![link(7, "Steve")],
             player_names: [
-                super::auto_links::directory_knows(&["Steve"]),
+                super::player_links::directory_knows(&["Steve"]),
                 alex.player_names,
             ]
             .concat(),
@@ -369,7 +369,7 @@ pub(super) fn opened_with_key() -> (Core, Instant) {
 fn a_member_with_an_inactivity_notice_shows_as_away_until_its_end() {
     let (mut core, now) = connected_core_with(Kept {
         links: vec![link(7, "Steve")],
-        player_names: super::auto_links::directory_knows(&["Steve"]),
+        player_names: super::player_links::directory_knows(&["Steve"]),
         inactivity_notices: vec![InactivityNotice {
             member: NonZeroU64::new(7).unwrap(),
             reason: "vacation".into(),

@@ -1,6 +1,6 @@
-use super::auto_links::{id, link, mojang};
 use super::bans::ban;
 use super::blank_marks::blank_core;
+use super::player_links::{id, link, mojang};
 use super::reaction_bridge::{
     Bridge, POST, WAIT, channel_of, chat_text, reaction, results, seen, steve_known,
 };

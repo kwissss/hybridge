@@ -1,12 +1,12 @@
 use super::accounts::unlink_slash;
-use super::auto_links::link;
+use super::player_links::link;
 use super::*;
 
 #[test]
 fn members_unlink_themselves_and_admins_anyone() {
     let settings = || Kept {
         links: vec![link(7, "Steve"), link(8, "Alex")],
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
+        player_names: super::player_links::directory_knows(&["Steve", "Alex"]),
         ..Kept::default()
     };
     let removed = |player: &str| Action::Respond {
@@ -88,7 +88,7 @@ fn the_unlink_button_removes_only_the_pressers_link() {
 fn unlink_in_the_game_removes_the_senders_link() {
     let (mut core, now) = connected_core_with(Kept {
         links: vec![link(7, "Steve"), link(8, "Alex")],
-        player_names: super::auto_links::directory_knows(&["Steve", "Alex"]),
+        player_names: super::player_links::directory_knows(&["Steve", "Alex"]),
         ..Kept::default()
     });
     let actions = core.handle(line("Guild > [VIP] Steve [Member]: !unlink"), now);
@@ -114,7 +114,7 @@ fn unlink_in_the_game_waits_for_the_senders_uuid() {
         actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{actions:?}"
     );
-    let actions = core.handle(super::auto_links::mojang("Steve"), now);
+    let actions = core.handle(super::player_links::mojang("Steve"), now);
     assert!(
         actions.contains(&Action::Save(Part::Links(Vec::new()))),
         "{actions:?}"
@@ -131,7 +131,7 @@ fn unlink_in_the_game_waits_for_the_senders_uuid() {
 fn unlink_with_the_prefix_on_discord_gets_the_link_hint() {
     let (mut core, now) = connected_core_with(Kept {
         links: vec![link(9, "Steve")],
-        player_names: super::auto_links::directory_knows(&["Steve"]),
+        player_names: super::player_links::directory_knows(&["Steve"]),
         ..Kept::default()
     });
     let actions = core.handle(discord("Alice", "!unlink"), now);

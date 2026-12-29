@@ -164,7 +164,7 @@ fn a_banned_player_whom_the_directory_knows_is_kicked_at_the_first_member_list()
         settings().with_lookups(false),
         Kept {
             bans: vec![ban("griefing", None)],
-            player_names: super::auto_links::directory_knows(&["Steve"]),
+            player_names: super::player_links::directory_knows(&["Steve"]),
             ..Kept::default()
         },
     ));

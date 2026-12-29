@@ -49,7 +49,7 @@ A squash merge gives the changelog one line, from the PR title. When a PR holds 
 BEGIN_COMMIT_OVERRIDE
 feat(server): keep the settings when the bot is removed and comes back
 
-fix(auto-link): forget after a day that Discord refused a member's DM
+fix(links): forget after a day that Discord refused a member's DM
 END_COMMIT_OVERRIDE
 ```
 

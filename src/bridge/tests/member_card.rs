@@ -19,7 +19,7 @@ pub(super) fn page_open_with(
         Kept {
             inactivity_notices,
             role_permissions,
-            links: vec![super::auto_links::link(7, "Steve")],
+            links: vec![super::player_links::link(7, "Steve")],
             player_names: vec![
                 PlayerName {
                     uuid: STEVE,

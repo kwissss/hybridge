@@ -1,7 +1,7 @@
-use super::auto_links::link;
 use super::inactivity::member_slash;
 use super::members_page::four_members;
 use super::panel::{panel_of, panel_press, text};
+use super::player_links::link;
 use super::purge::{LONG_AGO, listed_without_key, stay};
 use super::purge_kicks::ALEX_KICKED;
 use super::*;

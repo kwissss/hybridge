@@ -1,12 +1,12 @@
 // The member list was read before a rename, so it still has the old name. The stored name of the
 // renamed player got too old while the bridge runs to tell whose the listed name is. At a start, it
 // would be forgotten.
-use super::auto_links::link;
 use super::members_page::feed;
 use super::name_changes::{
     assert_tells_the_guild, members_with_dots, mojang_fails, mojang_names_steve, new_name_cards,
     new_name_lines, reconnect, role_syncs, synced_roles,
 };
+use super::player_links::link;
 use super::*;
 
 fn linked_steve() -> Link {

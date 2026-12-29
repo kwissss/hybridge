@@ -43,7 +43,7 @@ pub(super) fn core_from(start: impl Start) -> Core {
 pub(super) fn account_login(name: &str) -> Event {
     let uuid = match name {
         "TIDEWATERRRRRRRR" => members_page::BRIDGE_ACCOUNT,
-        _ => auto_links::uuid_for(name),
+        _ => player_links::uuid_for(name),
     };
     Event::BridgeAccount {
         name: name.into(),
@@ -59,7 +59,7 @@ pub(super) fn ready_core() -> (Core, Instant) {
 // The player directory knows Steve, so his commands in the game run at once.
 pub(super) fn knows_steve() -> Kept {
     Kept {
-        player_names: auto_links::directory_knows(&["Steve"]),
+        player_names: player_links::directory_knows(&["Steve"]),
         ..Kept::default()
     }
 }

@@ -185,12 +185,12 @@ fn a_line_of_cw_that_the_game_gets_changed_shows_without_bold() {
 // What the game and the bridge channel get for !cw _Steve_ after this answer of the service.
 fn shown_for_steve(body: &str) -> [Option<Action>; 2] {
     let kept = Kept {
-        player_names: auto_links::directory_knows(&["Alex", "_Steve_"]),
+        player_names: player_links::directory_knows(&["Alex", "_Steve_"]),
         ..Kept::default()
     };
     let (mut core, now) = settled_core_with((leaderboards_on(), kept));
     let mut actions = core.handle(alex_types("!cw _Steve_"), now);
-    let steve = coleweight(auto_links::uuid_for("_Steve_"));
+    let steve = coleweight(player_links::uuid_for("_Steve_"));
     actions.extend(core.handle(fetched(steve, body), now));
     last_shown(&mut core, actions, now)
 }

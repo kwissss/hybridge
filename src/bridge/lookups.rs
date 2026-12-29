@@ -22,8 +22,9 @@ pub(super) const PLAYER_TTL: Duration = Duration::from_secs(3 * 3600);
 // average and up to 5 before the compression.
 const KEPT_BYTES: usize = 16 << 20;
 
-// Hypixel's API policy allows guild activity tracking with no more than one request
-// for the same player an hour.
+// Hypixel's API policy asks for one read of the guild for each sync of the roles, and names no time.
+// Within an hour, all questions about the guild share one read, however often members ask, and a new
+// join date or a new rank still shows on the same day.
 pub(super) const GUILD_TTL: Duration = Duration::from_secs(3600);
 
 // The causes that Hypixel gives with a 403.

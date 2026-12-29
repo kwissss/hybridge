@@ -75,7 +75,7 @@ pub(super) fn turn_coleweight_off(core: &mut Core, now: Instant) {
 
 fn knows_both() -> Kept {
     Kept {
-        player_names: auto_links::directory_knows(&["Steve", "Alex"]),
+        player_names: player_links::directory_knows(&["Steve", "Alex"]),
         ..Kept::default()
     }
 }
@@ -399,7 +399,7 @@ fn a_name_that_arrives_after_coleweight_is_off_never_goes_to_the_service() {
     let off = "Coleweight is off. An admin can turn it on in /config.";
     let polarblunk = || {
         let name = Fetch::UuidOfName("polarblunk".into());
-        fetched(name, auto_links::MOJANG_POLARBLUNK)
+        fetched(name, player_links::MOJANG_POLARBLUNK)
     };
     let (mut core, now) = steve_core();
     let event = slash_with(OTHER_CHANNEL, "coleweight", &["PolarBlunk"]);

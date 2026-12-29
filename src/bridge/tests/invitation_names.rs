@@ -1,6 +1,6 @@
-use super::auto_links::directory_knows;
 use super::invitations::{OUTSIDE_GUILD, admin_press, was_in_a_guild};
 use super::moderation::{button_interaction, result};
+use super::player_links::directory_knows;
 use super::*;
 
 // Shaped like an invitation captured on 2026-12-19, with made-up names. Its "/guild accept"

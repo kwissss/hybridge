@@ -78,7 +78,7 @@ fn without_a_key_the_ladder_does_not_claim_that_the_guild_has_no_ranks() {
     let actions = after_list(&mut core, listed, now);
     assert_closed(
         last_panel(&actions),
-        "No member holds a rank to climb yet. Ranks that nobody holds show here with a Hypixel API key, or once a member holds one.",
+        "No member holds a rank to climb yet. Ranks that nobody holds show here with a Hypixel key, or once a member holds one.",
     );
 }
 

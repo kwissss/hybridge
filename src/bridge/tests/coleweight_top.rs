@@ -57,7 +57,7 @@ fn coleweighttop_on_discord_shows_the_card_with_shared_places() {
 
 fn steve_core(settings: Settings) -> (Core, Instant) {
     let kept = Kept {
-        player_names: super::auto_links::directory_knows(&["Steve"]),
+        player_names: super::player_links::directory_knows(&["Steve"]),
         ..Kept::default()
     };
     settled_core_with((settings, kept))
@@ -190,7 +190,7 @@ fn the_card_of_a_big_guild_shows_the_first_ten() {
 
 // What a press on a button of the card answers with.
 fn pressed(core: &mut Core, button: &str, now: Instant) -> Vec<String> {
-    let mut actions = core.handle(super::auto_links::press(button, 7), now);
+    let mut actions = core.handle(super::player_links::press(button, 7), now);
     match actions.remove(0) {
         Action::Respond {
             response: Response::PrivateCard(card) | Response::UpdateCard(card),

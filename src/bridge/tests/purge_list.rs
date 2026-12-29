@@ -93,7 +93,7 @@ fn protected_ranks_members_who_are_away_and_unseen_members_are_not_on_the_list()
             Kept {
                 links: vec![Link {
                     uuid: ALEX,
-                    ..super::auto_links::link(8, "Alex")
+                    ..super::player_links::link(8, "Alex")
                 }],
                 inactivity_notices: vec![InactivityNotice {
                     member: NonZeroU64::new(8).unwrap(),
@@ -130,7 +130,7 @@ fn alex_is_away() -> (Settings, Kept) {
     (
         settings,
         Kept {
-            links: vec![super::auto_links::link(8, "Alex")],
+            links: vec![super::player_links::link(8, "Alex")],
             inactivity_notices: vec![InactivityNotice {
                 member: NonZeroU64::new(8).unwrap(),
                 reason: "vacation".into(),

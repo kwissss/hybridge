@@ -46,11 +46,11 @@ const RANKS_FAILED: &str = "Hypixel didn't send the guild's ranks. Open the page
 const NO_RANKS: &str =
     "The guild has no ranks to climb yet. Add ranks in the game, then open this page again.";
 // Without a key, only the member list names ranks, and it names only the ranks that members hold.
-const NO_HELD_RANKS: &str = "No member holds a rank to climb yet. Ranks that nobody holds show here with a Hypixel API key, or once a member holds one.";
+const NO_HELD_RANKS: &str = "No member holds a rank to climb yet. Ranks that nobody holds show here with a Hypixel key, or once a member holds one.";
 const NONE_BELOW: &str = "Nobody can move up, because no rank is below the bridge account's rank.";
 
 pub(super) const NOT_DONE: &str = "The preview isn't done yet. Confirm once it shows every member.";
-const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel API key.";
+const NO_KEY: &str = "Guild experience and SkyBlock levels need a Hypixel key.";
 const OFF: &str = "Write a whole number above 0, such as 30, or off.";
 const PLACE_OFF: &str = "Write a coleweight place from 1 to 5,000, such as 1000, or off.";
 
@@ -85,6 +85,11 @@ fn rule_line(rule: &RankRule, start: bool) -> String {
     } else {
         format!("**{rank}** · {}", conditions.join(" · "))
     }
+}
+
+// The daily run gives no rank with a level or guild experience.
+fn some_only_asked(rules: &[RankRule]) -> bool {
+    !rules.iter().all(RankRule::given_daily)
 }
 
 fn rules_text(rules: &[RankRule]) -> String {
@@ -125,7 +130,7 @@ impl Core {
 
     // The ranks that a member gets only with !nextrank. None when the daily run gives them all.
     fn asked_ranks_line(&self, rules: &[RankRule]) -> Option<String> {
-        if rules.iter().all(RankRule::given_daily) {
+        if !some_only_asked(rules) {
             return None;
         }
         let prefix = self.settings.command_prefix();
@@ -137,8 +142,7 @@ impl Core {
 
     // Why nobody can get some ranks of the rules, while no key is set.
     fn missing_key(&self, rules: &[RankRule]) -> Option<&'static str> {
-        let needs_key = !rules.iter().all(RankRule::given_daily);
-        (needs_key && !self.settings.lookups()).then_some(NO_KEY)
+        (some_only_asked(rules) && !self.settings.lookups()).then_some(NO_KEY)
     }
 
     fn draft(&self, panel: NonZeroU64) -> &[RankRule] {

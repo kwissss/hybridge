@@ -67,12 +67,10 @@ impl Core {
                 let mut actions = self.lookup_answered(uuid, &read);
                 actions.extend(self.networth_profile(uuid, &read, now));
                 actions.extend(self.join_level_found(uuid, &read, now));
-                let at = read.as_ref().map_or(now, |read| read.at);
-                let profile = read.map(|read| read.found);
                 for sign_up in self.waitlist.level_checks.asking.collect(uuid) {
-                    actions.extend(self.sign_up_level_found(sign_up, uuid, &profile, at, now));
+                    actions.extend(self.sign_up_level_found(sign_up, uuid, &read, now));
                 }
-                actions.extend(self.next_rank_profile(uuid, &profile, at, now));
+                actions.extend(self.next_rank_profile(uuid, &read, now));
                 actions
             }
             Answer::DiscordName(uuid, read) => {

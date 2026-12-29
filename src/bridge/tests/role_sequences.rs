@@ -6,7 +6,7 @@ use proptest::prelude::*;
 use proptest::strategy::Union;
 use proptest::test_runner::FileFailurePersistence;
 
-use super::auto_links::link;
+use super::player_links::link;
 use super::role_steps::{Change, HIGHEST, MEMBERS, NEW_VERIFIED, Place, Saved, Step, SyncedRoles};
 use super::role_world::World;
 use super::roles::{EVENTS, JOIN, MEMBER, PLAIN, VERIFIED, role};

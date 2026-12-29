@@ -272,7 +272,7 @@ use global_places::GlobalPlaces;
 use grouped_notices::GroupedNotices;
 use guild_data::GuildData;
 use guild_notifications::GuildNotifications;
-pub use guild_ranks::Rank;
+pub use guild_ranks::{NamedRanks, Rank};
 use head_emojis::HeadEmojis;
 pub use head_emojis::{HeadArt, HeadEmoji, HeadUpload};
 use held_posts::HeldPosts;
@@ -469,6 +469,7 @@ impl Core {
             given_join_roles,
             waiting_role_removals,
             rank_rules,
+            guild_ranks,
             last_rank_run,
             rank_holds,
             ranks_adopted,
@@ -494,7 +495,7 @@ impl Core {
             link_notices: LinkNotices::new(link_notices),
             profile_names: ProfileNames::default(),
             member_searches: MemberSearches::default(),
-            member_list: MemberList::default(),
+            member_list: MemberList::new(guild_ranks),
             shown_guild: ShownGuild::default(),
             role_sync: RoleSync::default(),
             role_queue: RoleQueue::default(),

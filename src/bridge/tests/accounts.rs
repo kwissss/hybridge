@@ -1,4 +1,4 @@
-use super::auto_links::{link, mojang};
+use super::player_links::{link, mojang};
 use super::*;
 
 pub(super) fn link_slash(user: u64, token: &str, arguments: &[&str]) -> Event {
@@ -165,7 +165,7 @@ fn a_wrong_old_or_discord_written_code_links_nothing() {
             .iter()
             .any(|action| matches!(action, Action::Save(Part::Links(_))))
     );
-    let found = core.handle(auto_links::mojang("Alex"), later);
+    let found = core.handle(player_links::mojang("Alex"), later);
     assert!(
         sends_over_time(&mut core, found, later)
             .contains(&gc("That link code is wrong or expired.")),
@@ -258,7 +258,7 @@ fn the_button_under_the_link_hint_gives_the_presser_a_code() {
 fn a_linked_member_hears_about_their_link() {
     let settings = Kept {
         links: vec![link(9, "PolarBlunk")],
-        player_names: super::auto_links::directory_knows(&["PolarBlunk"]),
+        player_names: super::player_links::directory_knows(&["PolarBlunk"]),
         ..Kept::default()
     };
     let (mut core, now) = connected_core_with(settings);
@@ -352,7 +352,7 @@ pub(super) fn forcelink(user: u64, roles: &[u64], member: &str, player: &str) ->
 fn an_admin_force_links_and_replaces_both_old_links() {
     let (mut core, now) = connected_core_with(Kept {
         links: vec![link(7, "Alex"), link(8, "Steve")],
-        player_names: super::auto_links::directory_knows(&["Alex"]),
+        player_names: super::player_links::directory_knows(&["Alex"]),
         ..Kept::default()
     });
     let text = "<@7> is linked to Steve. It replaces their link to Alex. It replaces the link of <@8> to Steve.";

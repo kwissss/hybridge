@@ -59,7 +59,7 @@ fn a_throttle_does_not_fail_a_read_that_is_on_its_way() {
 #[test]
 fn a_throttle_does_not_fail_a_soopy_command_that_is_on_its_way() {
     let kept = Kept {
-        player_names: auto_links::directory_knows(&["Refraction"]),
+        player_names: player_links::directory_knows(&["Refraction"]),
         ..Kept::default()
     };
     let (mut core, now) = settled_core_with((soopy::soopy_on(), kept));

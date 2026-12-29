@@ -2,6 +2,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::cards::unix;
 use super::guild_api::{ApiGuild, ApiMember};
+use super::guild_ranks::NamedRanks;
 use super::hypixel_answers::Asked;
 use super::lookups::Question;
 use super::member_list::ListWanted;
@@ -176,7 +177,10 @@ impl Core {
             return actions;
         }
         if let Some(guild) = &read.guild {
-            self.guild_data_ranks(guild.ranks.clone());
+            actions.extend(self.guild_data_ranks(NamedRanks {
+                guild: guild.name.clone(),
+                ranks: guild.ranks.clone(),
+            }));
             for (uuid, member) in &guild.members {
                 actions.extend(self.joined_on(*uuid, member.joined));
                 self.find_name(*uuid);

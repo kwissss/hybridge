@@ -1,6 +1,6 @@
 use super::accounts::{forcelink, unlink_slash};
-use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_press};
+use super::player_links::{directory_knows, link};
 use super::role_answers::{list_without_steve, removed};
 use super::role_queue::role_jobs;
 use super::roles::{

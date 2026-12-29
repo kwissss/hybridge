@@ -101,7 +101,7 @@ An item needs only the starts of the words of its name, in their order: `!bz e d
 
 A pet has its rarity in its name, such as `!ah legendary black cat pet`. When a pet and a skin match equally well, the answer is the pet. An item that Hypixel gives no name, such as a helmet skin, has the words of its ID as its name.
 
-The answer shortens the prices, such as `13.3M`. Prices can be a minute old, and those of the auction house also as old as the service's own table. Neither command needs a Hypixel API key.
+The answer shortens the prices, such as `13.3M`. Prices can be a minute old, and those of the auction house also as old as the service's own table. Neither command needs a Hypixel key.
 
 The lowest BINs come from [lowestbins](https://github.com/Tricked-dev/lowestbins), an open source service of someone else at lb.tricked.dev, and not a part of Hybridge. Hybridge always asks it for the whole table. To run the service yourself, set its address with `HYBRIDGE__LOWEST_BINS__URL`.
 

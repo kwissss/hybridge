@@ -1,9 +1,9 @@
-use super::auto_links::press;
 use super::join_requests::{JOINED, REQUEST};
 use super::offers::{
     DAY, INVITED, audit, core_with_offer, core_with_offer_dm, dm_ref, ended, offer, offer_buttons,
     offer_card, saved_offers,
 };
+use super::player_links::press;
 use super::waitlist::{TWO, edited, open_waitlist, private, refused, sign_up_ref, state};
 use super::*;
 
@@ -320,7 +320,7 @@ fn a_ban_ends_each_offer_of_a_player_whose_link_is_gone() {
         let (settings, mut kept) = open_waitlist();
         kept.links.retain(|link| link.uuid != STEVE);
         let second = Offer {
-            member: super::auto_links::id(9),
+            member: super::player_links::id(9),
             ..offer(DAY, None)
         };
         kept.waitlist = WaitlistState {

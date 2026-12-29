@@ -12,8 +12,9 @@ use crate::bridge::coleweight::{OwnWeight, Reading, meets_place, top};
 use crate::bridge::directory::Player;
 use crate::bridge::hypixel_answers::Asked;
 use crate::bridge::in_game::GameLine;
-use crate::bridge::lookups::{Profile, Question};
+use crate::bridge::lookups::{Profile, Question, Read};
 use crate::bridge::member_list::Membership;
+use crate::bridge::requester::Caller;
 use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, Card, Chat, CommandAnswer, Core, Mark, PlayerUuid, Rank, Requester};
 
@@ -43,13 +44,15 @@ pub(super) const COMMANDS: &[Definition] = &[NEXT_RANK];
 const OFF: &str = "Officers give the ranks in this guild.";
 
 // A player without a SkyBlock profile has level 0.
-fn level_of(profile: &Result<Option<Profile>, String>) -> Option<u64> {
-    let profile = profile.as_ref().ok()?;
-    Some(profile.as_ref().map_or(0, |profile| profile.best_level))
+fn level_of(read: &Result<Read<Option<Profile>>, String>) -> Option<u64> {
+    let read = read.as_ref().ok()?;
+    Some(read.found.as_ref().map_or(0, |profile| profile.best_level))
 }
 
 #[derive(Default)]
 pub(in crate::bridge) struct NextRanks {
+    // The questions that wait for the names of the guild's ranks, which say what else to read.
+    unplaced: Vec<(Requester, Player, Caller)>,
     // The answers that still wait for a read.
     asking: Vec<PendingAnswer>,
 }
@@ -57,7 +60,7 @@ pub(in crate::bridge) struct NextRanks {
 struct PendingAnswer {
     requester: Requester,
     player: Player,
-    by: String,
+    by: Caller,
     level_waits: bool,
     // When Hypixel gave the profile. None without a read, or after a failed one.
     profile_at: Option<Instant>,
@@ -141,7 +144,7 @@ fn next_rank(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Actio
     }
     let argument = invocation.argument();
     let requester = invocation.requester;
-    let by = invocation.caller.audit_name();
+    let by = invocation.caller.clone();
     let asked = match core.asked_player(&NEXT_RANK, argument, invocation.caller) {
         Ok(asked) => asked,
         Err(text) => return core.lookup_failure(&NEXT_RANK, requester, text),
@@ -160,7 +163,27 @@ impl Core {
         &mut self,
         requester: Requester,
         player: Player,
-        by: String,
+        by: Caller,
+        now: Instant,
+    ) -> Vec<Action> {
+        let rules = &self.auto_ranks.rules;
+        let rises = matches!(self.climb(rules, player.uuid, now), Some(Climb::Rises(_)));
+        if rises
+            && self.membership(player.uuid) == Membership::In
+            && self.unplaced(rules).next().is_some()
+            && self.may_ask_guild_data(now)
+        {
+            self.next_ranks.unplaced.push((requester, player, by));
+            return self.ask_guild_data(Asked::BySomebody, now);
+        }
+        self.next_rank_reads(requester, player, by, now)
+    }
+
+    fn next_rank_reads(
+        &mut self,
+        requester: Requester,
+        player: Player,
+        by: Caller,
         now: Instant,
     ) -> Vec<Action> {
         let uuid = player.uuid;
@@ -202,14 +225,13 @@ impl Core {
     pub(in crate::bridge) fn next_rank_profile(
         &mut self,
         uuid: PlayerUuid,
-        profile: &Result<Option<Profile>, String>,
-        read_at: Instant,
+        read: &Result<Read<Option<Profile>>, String>,
         now: Instant,
     ) -> Vec<Action> {
         for asked in &mut self.next_ranks.asking {
             if asked.player.uuid == uuid && std::mem::take(&mut asked.level_waits) {
-                asked.read.level = level_of(profile);
-                asked.profile_at = profile.is_ok().then_some(read_at);
+                asked.read.level = level_of(read);
+                asked.profile_at = read.as_ref().ok().map(|read| read.at);
             }
         }
         self.next_ranks_ready(now)
@@ -223,7 +245,11 @@ impl Core {
                     (self.guild_data.member(asked.player.uuid)).map(|member| member.experience);
             }
         }
-        self.next_ranks_ready(now)
+        let mut actions = self.next_ranks_ready(now);
+        for (requester, player, by) in std::mem::take(&mut self.next_ranks.unplaced) {
+            actions.extend(self.next_rank_reads(requester, player, by, now));
+        }
+        actions
     }
 
     pub(in crate::bridge) fn next_rank_place(
@@ -372,6 +398,9 @@ impl Core {
             Some(Climb::Rises(prospects)) => prospects,
         };
         let Some((next, conditions)) = conditions(&prospects, place_detail) else {
+            if let Some(rule) = self.unplaced(&self.auto_ranks.rules).next() {
+                return with_loss(self.unknown_next_rank(name, &rule.rank));
+            }
             let own = self.listed_rank(uuid).cloned().unwrap_or_default();
             let text = |name: &str, rank: &str| {
                 format!("{name} has the rank {rank}, and automatic ranks give no higher one.")
@@ -415,6 +444,27 @@ impl Core {
             None => loss.map(|(_, loss)| loss),
         });
         (line, lines.join("\n"))
+    }
+
+    // For a member above whom a rank can be that the member list does not name.
+    fn unknown_next_rank(&self, name: &ShownName, unplaced: &Rank) -> (String, String) {
+        let text = |name: &str, rank: &str| {
+            if self.settings.lookups() {
+                format!(
+                    "Hybridge couldn't read the guild's ranks, so {name}'s next rank isn't known. \
+                     Try again in 5 minutes."
+                )
+            } else {
+                format!(
+                    "Nobody holds {rank}, so Hybridge can't tell if it's {name}'s next rank. Ask \
+                     an officer."
+                )
+            }
+        };
+        (
+            text(name.plain(), unplaced.as_str()),
+            text(&name.to_string(), &unplaced.to_string()),
+        )
     }
 
     // What a running grace period takes from the member, for the game and for Discord.

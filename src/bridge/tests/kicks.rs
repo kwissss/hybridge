@@ -1,10 +1,10 @@
-use super::auto_links::steve_stored;
 use super::bans::steve;
 use super::daily_limits::counted;
 use super::moderation::{
     KICKED, modal_interaction, officer_slash, press, result, slash_interaction, submit, updated,
 };
 use super::panel::{member_press, panel_press};
+use super::player_links::steve_stored;
 use super::rank_limits::slash_as;
 use super::*;
 

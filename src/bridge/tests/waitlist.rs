@@ -1,8 +1,8 @@
-use super::auto_links::{id, link, press};
 use super::invite_ranks::ranked_guild;
 use super::join_requests::{NOT_BANNED, NOT_LINKED, REQUEST, request_post};
 use super::member_list::read_list;
 use super::panel::{PANEL, member_press, panel_of, panel_press, text};
+use super::player_links::{id, link, press};
 use super::*;
 
 pub(super) const SIGN_UP_CHANNEL: u64 = 50;
@@ -92,7 +92,7 @@ pub(super) fn saved(queue: &[u64], sign_up: Option<MessageRef>) -> Action {
 // knows the bridge account too, so the member list holds no pending name, which would hold the
 // offers.
 pub(super) fn open_waitlist() -> (Settings, Kept) {
-    let mut player_names = super::auto_links::directory_knows(&["Steve", "Alex"]);
+    let mut player_names = super::player_links::directory_knows(&["Steve", "Alex"]);
     player_names.push(PlayerName {
         uuid: super::members_page::BRIDGE_ACCOUNT,
         name: "TIDEWATERRRRRRRR".into(),
@@ -346,7 +346,7 @@ fn join_requests_show_the_place_on_the_waitlist() {
                     settings,
                     Kept {
                         links: vec![link(9, "Alex")],
-                        player_names: super::auto_links::directory_knows(&["Alex", "Steve"]),
+                        player_names: super::player_links::directory_knows(&["Alex", "Steve"]),
                         ..kept
                     },
                 )

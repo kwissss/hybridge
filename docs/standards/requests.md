@@ -8,7 +8,7 @@ These are the rules for a change. How one feature asks or waits today, with its 
 - A log line that holds the login code, its link, or the login prompt has the `LOGIN_CODE` target, which the trace and log exports drop.
 - The core asks a service other than Discord through the fetch queue in `src/bridge/fetch_queue.rs`, which holds the rate policy of each API. A `Source` without a rate policy needs a limit in the module that asks.
 - In that queue, a slow or throttled service holds up no request to another one.
-- After a 429 of Mojang, Hypixel, Soopy, or ninjune.dev, no request goes there until the wait that it names ends. A source whose module asks at most once a minute needs no such pause.
+- After a 429 of Mojang, Soopy, or ninjune.dev, no request goes there until the wait that it names ends. A 429 of Hypixel pauses only the key that got it, because each key has a limit of its own, so a paused key does not hold up the other. While Hypixel throttles everybody, each key gets one 429 and then waits. A source whose module asks at most once a minute needs no such pause.
 - While a service is off, no new command or read asks it, and an entry that already waits still gets its answer.
 - A request that any member can cause has a limit that also holds after a failure. A failed answer is not in the cache, so without a pause each command during an outage sends another request.
 - A 200 is not a good read by itself, because a service can send its errors with that status too. The module that reads an answer checks what is in it, and an answer without the expected data counts as a failed read.

@@ -1,6 +1,6 @@
-use super::auto_links::{id, uuid_for};
 use super::head_emojis::{head, listed};
 use super::join_requests::{NOT_BANNED, REQUEST, request_post};
+use super::player_links::{id, uuid_for};
 use super::queries::INFO;
 use super::waitlist::{ONE, edited, open_waitlist, sign_up_ref, state};
 use super::*;
@@ -382,7 +382,7 @@ fn a_queued_player_whose_listed_name_waits_for_mojang_gets_no_offer() {
     );
     let mojang = fetched(
         Fetch::UuidOfName("steve".into()),
-        super::auto_links::MOJANG_STEVE,
+        super::player_links::MOJANG_STEVE,
     );
     let mut actions = core.handle(mojang, now);
     actions.extend(sends_over_time(&mut core, Vec::new(), now));
@@ -455,7 +455,7 @@ fn a_failed_lookup_of_a_listed_name_is_asked_again_with_a_new_member_list() {
     );
     let mojang = fetched(
         Fetch::UuidOfName("steve".into()),
-        super::auto_links::MOJANG_STEVE,
+        super::player_links::MOJANG_STEVE,
     );
     let actions = core.handle(mojang, later);
     let actions = sends_over_time(&mut core, actions, later);

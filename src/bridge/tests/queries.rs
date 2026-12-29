@@ -425,7 +425,7 @@ fn a_member_query_shows_the_guild_experience_of_the_last_guild_data_and_reads_no
         actions.pop().expect("the query answers")
     };
     let (mut core, now) = settled_core_with(Kept {
-        player_names: super::auto_links::directory_knows(&["Steve", "Bob"]),
+        player_names: super::player_links::directory_knows(&["Steve", "Bob"]),
         ..Kept::default()
     });
     let without = shown("Guild Member", "```\nSteve\nRank: Member\n```");

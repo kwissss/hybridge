@@ -1,9 +1,9 @@
 use proptest::prelude::*;
 use proptest::test_runner::FileFailurePersistence;
 
-use super::auto_links::{directory_knows, link};
 use super::head_emojis::{head, listed as heads_listed, uploaded};
 use super::members_page::{feed, list_of, listed};
+use super::player_links::{directory_knows, link};
 use super::*;
 
 // Bob is in the guild without a link, and Alex has a link outside the guild. Two members have the

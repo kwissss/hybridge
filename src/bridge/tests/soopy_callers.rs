@@ -3,7 +3,7 @@ use super::*;
 
 fn knows_refraction() -> Kept {
     Kept {
-        player_names: auto_links::directory_knows(&["Refraction"]),
+        player_names: player_links::directory_knows(&["Refraction"]),
         ..Kept::default()
     }
 }
@@ -58,7 +58,7 @@ fn a_name_that_no_player_has_does_not_go_to_soopy() {
 
     let corrected = core.handle(steve_types("-nw PolarBlunk x7f"), at(5));
     assert!(mojang_asked(&corrected, "polarblunk"), "{corrected:?}");
-    let found = core.handle(auto_links::mojang("PolarBlunk"), at(6));
+    let found = core.handle(player_links::mojang("PolarBlunk"), at(6));
     assert_eq!(asked(&found), ["Steve: nw PolarBlunk"]);
     // The directory knows the name now.
     let again = core.handle(steve_types("-sl combat polarblunk"), at(9));

@@ -1,7 +1,7 @@
-use super::auto_links::link;
 use super::bans::ban;
 use super::invites::{in_channel, prefix_invite};
 use super::moderation::{OFFICER, officer_slash};
+use super::player_links::link;
 use super::*;
 
 // Steve is banned and linked to the Discord member.

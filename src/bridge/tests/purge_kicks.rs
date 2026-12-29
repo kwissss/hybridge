@@ -240,7 +240,7 @@ fn the_kicks_stop_when_their_panel_closes() {
 // them when it runs. Alex took the name Alexander after the review.
 #[test]
 fn a_kick_names_a_member_who_renamed_after_the_review_by_the_new_name() {
-    let alex = super::auto_links::uuid_for("Alex");
+    let alex = super::player_links::uuid_for("Alex");
     let (mut core, later) = listed_without_key(
         (
             stay(Some(30), None),

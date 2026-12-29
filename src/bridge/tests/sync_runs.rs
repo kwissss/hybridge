@@ -1,6 +1,6 @@
 use super::accounts::unlink_slash;
-use super::auto_links::{directory_knows, link};
 use super::panel::{open, panel_of, panel_press, rows, text};
+use super::player_links::{directory_knows, link};
 use super::role_queue::waiting_removals;
 use super::roles::manage_roles;
 use super::*;

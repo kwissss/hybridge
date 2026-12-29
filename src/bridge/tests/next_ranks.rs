@@ -165,7 +165,7 @@ fn nextrank_without_a_name_looks_up_the_caller() {
         let (settings, kept) = start(vec![member_start(), rule("Elite", None, Some(300), None)]);
         let links = vec![Link {
             uuid: ALEX,
-            ..auto_links::link(7, "Steve")
+            ..player_links::link(7, "Steve")
         }];
         (settings, Kept { links, ..kept })
     };

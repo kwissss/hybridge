@@ -1,6 +1,6 @@
-use super::auto_links::{directory_knows, id, link, named, uuid_for};
 use super::members_page::{feed, list_of, listed};
 use super::panel::{member_press, panel_of, panel_press, rows, text};
+use super::player_links::{directory_knows, id, link, named, uuid_for};
 use super::*;
 
 const VERIFIED: u64 = 31;
@@ -420,7 +420,7 @@ fn names_that_come_after_the_page_opened_can_be_picked() {
     let waiting = text(&shown(&mut core, "list", &[], now));
     assert!(waiting.contains(READING_LIST), "{waiting}");
     assert!(!waiting.contains("is linked"), "{waiting}");
-    core.handle(super::auto_links::mojang("Lanternmoth"), now);
+    core.handle(super::player_links::mojang("Lanternmoth"), now);
     pick_everyone(&mut core, &guild, now);
     let list = text(&shown(&mut core, "list", &[], now));
     assert!(

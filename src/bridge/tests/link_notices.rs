@@ -1,5 +1,5 @@
-use super::auto_links::{directory_knows, link, press};
 use super::link_notice_buttons::notice_button;
+use super::player_links::{directory_knows, link, press};
 use super::*;
 
 pub(super) const NOTICE: &str = "### Link\nYou're now linked to **PolarBlunk**, because their Hypixel profile names your Discord account. Not you? Press Unlink.";

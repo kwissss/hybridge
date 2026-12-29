@@ -28,7 +28,7 @@ impl Core {
         now: Instant,
     ) -> Vec<Action> {
         if !self.settings.lookups() {
-            let text = "Linking by Hypixel profile needs a Hypixel API key. Run /link without a name to get a code instead.";
+            let text = "Linking by Hypixel profile needs a Hypixel key. Run /link without a name to get a code instead.";
             return self.profile_link_failed(requester, text);
         }
         let (wait, requester) = requester.waits(true);

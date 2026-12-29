@@ -1,4 +1,4 @@
-use super::auto_links::{directory_knows, id};
+use super::player_links::{directory_knows, id};
 use super::*;
 
 // The post of the player's line that the members of the tests react to.

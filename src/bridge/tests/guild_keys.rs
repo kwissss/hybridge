@@ -1,8 +1,8 @@
 // Which of the two Hypixel keys reads what, and how each one waits for its own rate limit.
-use super::auto_links::directory_knows;
 use super::auto_ranks::profile;
 use super::lookups::{prefix_from, profiles, uuid};
 use super::members_page::{BRIDGE_ACCOUNT, feed, list_of, listed};
+use super::player_links::directory_knows;
 use super::*;
 
 pub(super) const APPLICATION: HypixelKey = HypixelKey::Application;
@@ -101,7 +101,7 @@ fn listed_with_old_names() -> (Core, Instant) {
 }
 
 fn mojang_names_steve() -> Event {
-    fetched(uuid("steve"), auto_links::MOJANG_STEVE)
+    fetched(uuid("steve"), player_links::MOJANG_STEVE)
 }
 
 #[test]

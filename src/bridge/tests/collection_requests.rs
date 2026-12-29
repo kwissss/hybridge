@@ -177,7 +177,7 @@ fn without_an_api_key_no_request_goes_out() {
     let command = steve_types("!coll PolarBlunk lotus");
     let (actions, requests) = answered(&mut core, command, now, "", collections);
     assert_eq!(requests, []);
-    let text = "Lookups need a Hypixel API key. Ask an admin to set one.";
+    let text = "Lookups need a Hypixel key. Ask an admin to set one.";
     assert_eq!(answers(&mut core, actions, now), [gc(text)]);
 }
 

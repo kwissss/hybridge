@@ -1,9 +1,9 @@
 // The answers about links name the player in Discord markdown, so the name shows escaped there.
 // The same answer in the game keeps the name as it is.
 use super::accounts::{forcelink, link_slash, unlink_slash};
-use super::auto_links::{HYPIXEL_PLAYER, directory_knows, link, mojang};
 use super::discord_inputs::discord;
 use super::moderation::officer_slash;
+use super::player_links::{HYPIXEL_PLAYER, directory_knows, link, mojang};
 use super::*;
 
 const STEVE_K: &str = "_Steve_K_";

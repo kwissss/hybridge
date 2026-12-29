@@ -1,10 +1,10 @@
-use super::auto_links::MOJANG_STEVE;
 use super::members_page::{
     BRIDGE_ACCOUNT, HYPIXEL_GUILD, card_reads_guild, feed, list_of, listed, officer_opens,
     opened_with_key, steve_offline,
 };
 use super::own_permissions::read_sent;
 use super::player_directory::guild_with;
+use super::player_links::MOJANG_STEVE;
 use super::*;
 
 // 2023-11-14 22:13:20 UTC, as the guild data of the test guild shows for Steve.

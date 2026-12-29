@@ -1,10 +1,10 @@
 use super::approvals::{SECOND_OFFICER, press_by, waits, with_approval};
-use super::auto_links::uuid_for;
 use super::bans::ban;
 use super::daily_limits::counted;
 use super::invite_ranks::{linked_officer, listed_core};
 use super::moderation::{audit, officer_slash, press, refused, result, slash_interaction, submit};
 use super::panel::{PANEL, member_press};
+use super::player_links::uuid_for;
 use super::*;
 
 fn bans_page_form(values: &[&str]) -> Event {

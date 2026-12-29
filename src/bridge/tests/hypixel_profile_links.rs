@@ -1,7 +1,7 @@
 use super::accounts::link_slash;
-use super::auto_links::{directory_knows, link};
 use super::link_members::{Guild, admin_opens, guild_core, press};
 use super::members_page::fetches;
+use super::player_links::{directory_knows, link};
 use super::*;
 
 // Recorded from Hypixel's player endpoint on 2026-11-29, trimmed to the social media links.
@@ -98,7 +98,7 @@ fn the_hypixel_profile_refuses_another_or_no_discord_account() {
     let (mut core, now) = connected_core_with(settings().with_lookups(false));
     let actions = core.handle(profile_link("kwis."), now);
     assert!(
-        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }] if card_text(card).starts_with("Linking by Hypixel profile needs a Hypixel API key.")),
+        matches!(actions.as_slice(), [Action::Respond { response: Response::Card(card) | Response::PrivateCard(card), .. }] if card_text(card).starts_with("Linking by Hypixel profile needs a Hypixel key.")),
         "{actions:?}"
     );
 }

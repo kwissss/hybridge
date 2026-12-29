@@ -29,7 +29,7 @@ fn the_recommended_list_stays_after_the_setup_with_a_button_for_each_open_item()
         ⬜ Officer channel\n\
         ✅ Officer roles\n\
         ✅ Admin roles\n\
-        ✅ Hypixel API key\n\
+        ✅ Hypixel key\n\
         [Log channel][Officer channel]\n\
         ---"
     );
@@ -59,7 +59,7 @@ fn a_recommended_button_opens_the_page_of_its_item_and_is_kept_as_pressed() {
             ⬜ Officer channel\n\
             ✅ Officer roles\n\
             ✅ Admin roles\n\
-            ✅ Hypixel API key\n\
+            ✅ Hypixel key\n\
             [Officer channel]\n"
         ),
         "{shown}"

@@ -63,7 +63,7 @@ expression: components
       },
       {
         "type": 10,
-        "content": "-# Recommended · 4 of 5 done\n<:setup_todo:7000002> Log channel\n<:setup_done:7000001> Officer channel\n<:setup_done:7000001> Officer roles\n<:setup_done:7000001> Admin roles\n<:setup_done:7000001> Hypixel API key"
+        "content": "-# Recommended · 4 of 5 done\n<:setup_todo:7000002> Log channel\n<:setup_done:7000001> Officer channel\n<:setup_done:7000001> Officer roles\n<:setup_done:7000001> Admin roles\n<:setup_done:7000001> Hypixel key"
       },
       {
         "type": 1,

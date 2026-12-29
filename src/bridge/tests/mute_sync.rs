@@ -1,11 +1,11 @@
-use super::auto_links::link;
+use super::player_links::link;
 use super::*;
 
 // The Discord author of `message`, linked to Steve.
 fn linked_settings() -> Kept {
     Kept {
         links: vec![link(9, "Steve")],
-        player_names: super::auto_links::directory_knows(&["Steve"]),
+        player_names: super::player_links::directory_knows(&["Steve"]),
         ..Kept::default()
     }
 }
@@ -70,7 +70,7 @@ fn only_a_linked_player_mute_blocks() {
             "guild chat mute",
             Kept {
                 links: vec![link(9, "Boss")],
-                player_names: super::auto_links::directory_knows(&["Boss"]),
+                player_names: super::player_links::directory_knows(&["Boss"]),
                 ..Kept::default()
             },
             "[MVP++] Boss has muted the guild chat for 1h",
@@ -138,7 +138,7 @@ fn a_mute_of_a_player_whom_the_directory_does_not_know_waits_for_it() {
         actions.contains(&Action::Fetch(Fetch::UuidOfName("steve".into()))),
         "{actions:?}"
     );
-    let actions = core.handle(super::auto_links::mojang("Steve"), now);
+    let actions = core.handle(super::player_links::mojang("Steve"), now);
     assert!(
         actions.contains(&Action::Save(Part::Mutes(vec![(
             STEVE,

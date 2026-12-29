@@ -1,9 +1,9 @@
 // A bridge with role sync, whose member list shows the old name of a member who renamed. It keeps a
 // record of each kind about two members, so a test sees everything that it takes from them.
-use super::auto_links::link;
 use super::coleweight_gains::gained;
 use super::members_page::{BRIDGE_ACCOUNT, fetches};
 use super::name_changes::{members_with_dots, reconnect, role_syncs, synced_roles};
+use super::player_links::link;
 use super::*;
 
 const DAY: u64 = 86_400;
