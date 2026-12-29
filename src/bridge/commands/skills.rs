@@ -35,7 +35,7 @@ pub const SKILLS: Definition = Definition {
 
 const SKILL_NAMES: [&str; SKILL_LIST.len()] = names!(SKILL_LIST);
 
-pub struct Skill {
+struct Skill {
     name: &'static str,
     max_level: usize,
     // The levels above max_level that the member unlocked.
@@ -100,7 +100,8 @@ const SKILL_XP: [u64; 60] = [
 
 fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let skill = pick(&invocation, &SKILL_LIST, |s| s.name);
-    core.start_lookup(Lookup::Skills(skill), invocation, now)
+    let lookup = Lookup::line(&SKILLS, move |profile| skills_answer(profile, skill));
+    core.start_lookup(lookup, invocation, now)
 }
 
 // None while the player turned the Skills API off: the profile then has no skill experience at all.
@@ -127,7 +128,7 @@ pub(super) fn skill_levels(member: &serde_json::Value, all: &serde_json::Value) 
         .collect()
 }
 
-pub fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
+fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
     let member = &profile.member;
     let Some(all) = skill_experience(member) else {
         return Err(api_off("Skills", &profile.player, &profile.profile));

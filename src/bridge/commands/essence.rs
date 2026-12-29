@@ -11,10 +11,12 @@ pub const ESSENCE: Definition = lookup(
     &[],
     "Essence",
     "Show a player's essence",
-    |core, invocation, now| core.start_lookup(Lookup::Essence, invocation, now),
+    |core, invocation, now| {
+        core.start_lookup(Lookup::line(&ESSENCE, essence_answer), invocation, now)
+    },
 );
 
-pub fn essence_answer(profile: &MemberProfile) -> Answer {
+fn essence_answer(profile: &MemberProfile) -> Answer {
     let essence = &profile.member["currencies"]["essence"];
     // The Inventory API covers the essence too, so a profile without both has it turned off.
     if essence.is_null() && profile.member["inventory"]["inv_contents"].is_null() {

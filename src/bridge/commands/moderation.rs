@@ -2,79 +2,22 @@ use std::collections::HashMap;
 use std::num::NonZeroU64;
 use std::time::Instant;
 
-use super::accept::{ACCEPT, accept_line};
+use super::accept::ACCEPT;
 use super::approvals::PendingApproval;
-use super::guild::{
-    self, Credited, Guild, GuildInput, LineError, RankChange, Second, officer, plain,
-};
-use super::join::joined;
+use super::guild::{self, GuildInput, LineError, RankChange, Second};
 use super::leave::leave_question;
 use crate::bridge::bridge_account::Accept;
-use crate::bridge::cards::{RED, YELLOW};
+use crate::bridge::cards::RED;
 use crate::bridge::chat_line::Invitation;
-use crate::bridge::commands::{self, Definition, Level, ModerationCommand, PLAYER, audit_entry};
+use crate::bridge::commands::{self, Definition, Level, ModerationCommand, audit_entry};
 use crate::bridge::connection::NOT_CONNECTED;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_info::GuildInfoRead;
 use crate::bridge::in_game::GameLine;
-use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Via, Work};
+use crate::bridge::officer_actions::{Asker, Lookup, OfficerAction, Work};
 use crate::bridge::officer_replies::Reply;
 use crate::bridge::rank_limits::RankAsked;
-use crate::bridge::{
-    Action, AlertKind, Button, Card, Core, Interaction, Kick, MessageRef, Press, Response,
-    durations,
-};
-
-const INVITATION_ACCEPT: &str = "invitation-accept:";
-
-// What the Accept button of an invitation runs. It is no command, but it runs as an officer
-// action, which takes a definition. Its name is the game line, which the audit entry shows.
-const INVITATION: Definition = Definition {
-    level: Level::Admin,
-    ..officer(
-        "g accept",
-        "Accept invitation",
-        "Make the bridge account join the guild that invited it",
-        &[PLAYER],
-        Guild {
-            credit: Credited::Nobody,
-            done: Some("Invitation accepted"),
-            ..plain("g accept", accept_line, joined)
-        },
-    )
-};
-
-// The invitation that the Accept button accepts, as `invitation_alert` writes it.
-pub(in crate::bridge) fn invitation_button(id: &str) -> Option<&str> {
-    id.strip_prefix(INVITATION_ACCEPT)
-}
-
-// Asks the admins, because only they know whether the guild is theirs.
-pub(in crate::bridge) fn invitation_alert(invitation: &Invitation) -> Action {
-    let text = format!(
-        "**{}** invited the bridge account to join **{}**. Accept only if it's your guild.",
-        invitation.inviter, invitation.guild
-    );
-    let button = Button {
-        // Player names hold no colons, and the guild's name goes last. The button carries the
-        // invitation, so its audit entry names it after a restart too.
-        id: format!(
-            "{INVITATION_ACCEPT}{}:{}:{}",
-            invitation.accept_as,
-            invitation.inviter.plain(),
-            invitation.guild.plain()
-        ),
-        label: "Accept",
-        danger: false,
-        emoji: None,
-        disabled: false,
-    };
-    let card = Card {
-        buttons: vec![button],
-        ..Card::titled("Invitation", &text, YELLOW)
-    };
-    Action::alert(AlertKind::Invitation, card)
-}
+use crate::bridge::{Action, Core, Interaction, Kick, MessageRef, Press, Response, durations};
 
 // The officer that the guild notification of a guild command names instead of the bridge
 // account.
@@ -255,43 +198,7 @@ impl Core {
         self.accept(&ACCEPT, asker, interaction, player, refusals, now)
     }
 
-    // The invitation is in the log channel, which officers may read too.
-    pub(in crate::bridge) fn invitation_pressed(
-        &mut self,
-        press: Press,
-        button: String,
-        now: Instant,
-    ) -> Vec<Action> {
-        let mut parts = button.splitn(3, ':');
-        let invitation = Invitation {
-            accept_as: parts.next().unwrap_or_default().into(),
-            inviter: parts.next().unwrap_or_default().into(),
-            guild: parts.next().unwrap_or_default().into(),
-        };
-        let Press {
-            interaction,
-            user,
-            name,
-            roles,
-            manager,
-            ..
-        } = press;
-        let asker = Asker {
-            id: user,
-            name,
-            roles,
-            via: Via::Panel { manager },
-        };
-        let refusal = "Only admins can accept an invitation.";
-        // An Accept from before a join or a restart must not take a join request instead.
-        let misplaced = self.bridge_account.may_accept(Accept::Invitation).err();
-        let definition = &INVITATION;
-        let refusals = (refusal, misplaced);
-        let player = (invitation.accept_as.clone(), Some(invitation));
-        self.accept(definition, asker, interaction, player, refusals, now)
-    }
-
-    fn accept(
+    pub(super) fn accept(
         &mut self,
         definition: &'static Definition,
         asker: Asker,
