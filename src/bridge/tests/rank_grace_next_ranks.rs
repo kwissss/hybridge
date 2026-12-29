@@ -1,6 +1,13 @@
+use super::auto_rank_runs::logged_in_with;
 use super::auto_ranks::rule;
+use super::coleweight::{at_place, coleweight};
 use super::coleweight_ranks::placed;
+use super::game_lines::GUILD_MASTER;
+use super::lookups::profiles;
+use super::members_page::{BRIDGE_ACCOUNT, card_reads_guild, list_of, listed};
 use super::next_ranks::{answer_card, asked, member_start, with_guild_data};
+use super::player_directory::guild_with;
+use super::purge::LONG_AGO;
 use super::rank_graces::{carls_grace, demoting};
 use super::*;
 
@@ -108,4 +115,185 @@ fn a_member_whose_period_ended_sees_none() {
         line,
         "Carl was demoted, so the officers decide on their next rank."
     );
+}
+
+// A member who lost the place of the rank and misses all four conditions of the next one.
+struct Falling<'a> {
+    name: &'a str,
+    rank: &'a str,
+    next: &'a str,
+    days: u64,
+    experience: u64,
+    // The conditions of the next rank: level, days, guild experience, and place.
+    needs: [u32; 4],
+    // Seconds after the wall clock.
+    until: u64,
+    // Without a holder, the place of the start rank in the guild is not known.
+    start_held: bool,
+}
+
+const CARL_FALLS: Falling = Falling {
+    name: "Carl",
+    rank: "Elite",
+    next: "Officer",
+    days: 231,
+    experience: 90_000,
+    needs: [200, 300, 100_000, 100],
+    until: 536_408,
+    start_held: true,
+};
+
+impl Falling<'_> {
+    // The guild line and the card for !nextrank and /nextrank. The member has level 188 and place
+    // 17,745.
+    fn asks(&self) -> (String, String) {
+        let Self {
+            name, rank, next, ..
+        } = *self;
+        let typed = line(&format!("Guild > [MVP] {name} [{rank}]: !nextrank"));
+        let (mut core, now, typed) = self.answers(typed);
+        let sent = sends_over_time(&mut core, typed, now);
+        let start = format!("gc {name}'s next rank is {next}");
+        let game = sent.iter().find_map(|action| match action {
+            Action::SendInGame(line) if line.starts_with(&start) => line.strip_prefix("gc "),
+            _ => None,
+        });
+        let (_, _, slash) = self.answers(asked(name));
+        let line = game.unwrap_or_else(|| panic!("{sent:?}"));
+        (line.into(), card_text(&answer_card(slash)))
+    }
+
+    fn answers(&self, question: Event) -> (Core, Instant, Vec<Action>) {
+        let [level, days, experience, place] = self.needs;
+        let next = RankRule {
+            global_place: Some(place),
+            ..rule(self.next, Some(experience), Some(days), Some(level))
+        };
+        let (settings, kept) = demoting(vec![member_start(), placed(self.rank, 5_000), next]);
+        let names = [(CARL, self.name, LONG_AGO), (STEVE, "Steve", LONG_AGO)];
+        let kept = Kept {
+            ranks_adopted: true,
+            given_ranks: vec![GivenRank {
+                uuid: CARL,
+                rank: self.rank.into(),
+            }],
+            grace_periods: vec![GracePeriod {
+                rank: self.rank.into(),
+                ..carls_grace(self.until, None)
+            }],
+            last_rank_run: Some(wall(0)),
+            join_dates: auto_ranks::joined_days_ago(&[(CARL, self.days)]),
+            player_names: seen_members(&names).player_names,
+            ..kept
+        };
+        let mut rows = vec![
+            line("                             -- Guild Master --"),
+            listed("[VIP+] TIDEWATERRRRRRRR ●  ", &[true]),
+            line(&format!("                             -- {} --", self.next)),
+            listed("[VIP] Steve ●  ", &[false]),
+            line(&format!("                             -- {} --", self.rank)),
+            listed(&format!("[MVP] {} ●  ", self.name), &[false]),
+        ];
+        if self.start_held {
+            rows.push(line("                             -- Member --"));
+            rows.push(listed("[MVP+] Alex ●  ", &[false]));
+        }
+        let (mut core, now, _) = logged_in_with((settings, kept), &GUILD_MASTER, list_of(rows));
+        let joined = 1_700_000_000_000 - self.days * 86_400_000;
+        let guild = guild_with(&[(BRIDGE_ACCOUNT, 0), (CARL, self.experience)])
+            .replace("1680000000000", &joined.to_string());
+        let read = fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild);
+        card_reads_guild(&mut core, read, now);
+        let mut actions = core.handle(question, now);
+        for answer in [
+            fetched(profiles(CARL), &auto_ranks::profile(CARL, 18_850)),
+            fetched(coleweight(CARL), &at_place(17_745)),
+        ] {
+            actions.extend(core.handle(answer, now));
+        }
+        (core, now, actions)
+    }
+}
+
+#[test]
+fn a_game_line_that_is_too_long_shortens_the_loss_and_the_card_keeps_it_whole() {
+    let (line, card) = CARL_FALLS.asks();
+    assert_eq!(
+        line,
+        "Carl's next rank is Officer, with SkyBlock level 188 of 200, 231 of 300 days in the guild, 90,000 of 100,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 100). They may lose Elite in 6d 5h."
+    );
+    assert_eq!(
+        card,
+        "Carl's next rank is Officer.\n\
+         SkyBlock level 188 of 200\n\
+         231 of 300 days in the guild\n\
+         90,000 of 100,000 guild experience in 7 days\n\
+         coleweight place 17,745 (needs the top 100)\n\
+         Without a coleweight place in the top 5,000, they lose Elite <t:1700536408:R>."
+    );
+}
+
+// The whole line takes 255 bytes with "gc " for a next rank of 5 letters, and 256 for one of 6.
+#[test]
+fn the_longest_game_line_that_fits_keeps_the_whole_loss() {
+    for (next, loss) in [
+        (
+            "Baron",
+            "Without a coleweight place in the top 5,000, they lose Elite in 6d 5h.",
+        ),
+        ("Barons", "They may lose Elite in 6d 5h."),
+    ] {
+        let (line, _) = Falling {
+            next,
+            needs: [200, 300, 100_000, 5],
+            ..CARL_FALLS
+        }
+        .asks();
+        assert_eq!(
+            line,
+            format!(
+                "Carl's next rank is {next}, with SkyBlock level 188 of 200, 231 of 300 days in the guild, 90,000 of 100,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 5). {loss}"
+            )
+        );
+    }
+}
+
+#[test]
+fn the_shortened_loss_fits_with_large_values() {
+    let (line, _) = Falling {
+        name: "Abcdefghijklmnop",
+        rank: "Bcdefghij",
+        next: "Cdefghijklmnopqr",
+        days: 1_234,
+        experience: 1_234_567,
+        needs: [500, 2_000, 2_500_000, 1_000],
+        until: 601_208,
+        ..CARL_FALLS
+    }
+    .asks();
+    let whole = "Abcdefghijklmnop's next rank is Cdefghijklmnopqr, with SkyBlock level 188 of 500, 1,234 of 2,000 days in the guild, 1,234,567 of 2,500,000 guild experience in 7 days, and coleweight place 17,745 (needs the top 1,000). They may lose Bcdefghij in 6d 23h.";
+    assert!(whole.len() <= 252);
+    assert_eq!(line, whole);
+}
+
+#[test]
+fn after_the_period_the_shortened_loss_names_what_it_waits_for() {
+    for (start_held, loss) in [
+        (true, "They may lose Elite with the next daily run."),
+        (
+            false,
+            "They may lose Elite once Hybridge knows the guild's ranks.",
+        ),
+    ] {
+        let (line, _) = Falling {
+            until: 1,
+            start_held,
+            ..CARL_FALLS
+        }
+        .asks();
+        assert!(
+            line.ends_with(&format!("(needs the top 100). {loss}")),
+            "{line}"
+        );
+    }
 }

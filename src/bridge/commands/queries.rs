@@ -4,6 +4,7 @@ use super::{Category, Definition, Level, Query, Run};
 use crate::bridge::cards::{GREEN, YELLOW};
 use crate::bridge::commands::{self};
 use crate::bridge::connection::NOT_CONNECTED;
+use crate::bridge::directory::INVALID_NAME;
 use crate::bridge::discord_text::OutsideText;
 use crate::bridge::guild_data::guild_data_note;
 use crate::bridge::guild_reads::{Answer, GuildRead};
@@ -19,27 +20,18 @@ pub(super) const fn query(
     line: &'static str,
 ) -> Definition {
     Definition {
-        name,
-        aliases: &[],
-        title,
-        description,
         category: match level {
             Level::Everyone => Some(Category::Guild),
             Level::Officer | Level::Admin => None,
         },
-        game_help: None,
-        level,
-        cooldown: Duration::from_secs(10),
-        arguments: &[],
-        run: Run::Query(Query { line, learn: None }),
-        limit: None,
-        approval: None,
-        link_hint: false,
-        always_in_game: false,
-        grantable: false,
-        prefix_names: &[],
-        second_words: &[],
-        switch: None,
+        ..Definition::new(
+            name,
+            title,
+            description,
+            level,
+            Duration::from_secs(10),
+            Run::Query(Query { line, learn: None }),
+        )
     }
 }
 
@@ -164,7 +156,7 @@ impl Core {
             let player = argument.unwrap_or_default();
             // The name goes into a guild command, so a space would add arguments.
             if !commands::valid_player_name(&player) {
-                return self.answer(requester, refused("That is not a valid player name."));
+                return self.answer(requester, refused(INVALID_NAME));
             }
             let line = GameLine::checked(format!("{base} {player}"));
             asked = Some(player);

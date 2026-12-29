@@ -20,14 +20,6 @@ const NO_LINE: &str = "No line came from the game in 2 seconds.";
 const TOO_LONG: &str = "The line is too long for the game. Shorten it.";
 
 pub const RAW: Definition = Definition {
-    name: "raw",
-    aliases: &[],
-    title: "Raw Command",
-    description: "Send any line into the game as the bridge account",
-    category: None,
-    game_help: None,
-    level: Level::Admin,
-    cooldown: Duration::ZERO,
     arguments: &[Argument {
         name: "line",
         description: "The game command without the first /, such as g online",
@@ -35,15 +27,14 @@ pub const RAW: Definition = Definition {
         required: true,
         kind: Kind::Text,
     }],
-    run: Run::Private(raw),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "raw",
+        "Raw Command",
+        "Send any line into the game as the bridge account",
+        Level::Admin,
+        Duration::ZERO,
+        Run::Private(raw),
+    )
 };
 
 // A raw line that waits in the send queue, or that went out and gathers the game's lines.

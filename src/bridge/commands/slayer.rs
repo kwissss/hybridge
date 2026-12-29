@@ -8,32 +8,25 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const SLAYER: Definition = Definition {
-    name: "slayer",
     aliases: &["slayers"],
-    title: "Slayers",
-    description: "Show a player's slayer levels, or one slayer",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[
         OPTIONAL_PLAYER,
         choice("slayer", "One slayer, such as zombie", &SLAYER_NAMES),
     ],
-    run: Run::Chat(slayer),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "slayer",
+        "Slayers",
+        "Show a player's slayer levels, or one slayer",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Chat(slayer),
+    )
 };
 
 const SLAYER_NAMES: [&str; SLAYERS.len()] = names!(SLAYERS);
 
-pub struct Slayer {
+struct Slayer {
     name: &'static str,
     levels: &'static [u64],
 }
@@ -69,7 +62,8 @@ const SLAYERS: [Slayer; 6] = [
 
 fn slayer(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let slayer = pick(&invocation, &SLAYERS, |s| s.name);
-    core.start_lookup(Lookup::Slayer(slayer), invocation, now)
+    let lookup = Lookup::line(&SLAYER, move |profile| slayer_answer(profile, slayer));
+    core.start_lookup(lookup, invocation, now)
 }
 
 fn slayer_xp(member: &serde_json::Value, slayer: &Slayer) -> u64 {
@@ -86,7 +80,7 @@ pub(super) fn slayer_levels(member: &serde_json::Value) -> Levels {
         .collect()
 }
 
-pub fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
+fn slayer_answer(profile: &MemberProfile, slayer: Option<&Slayer>) -> Answer {
     let Some(slayer) = slayer else {
         let listed: Vec<String> = SLAYERS
             .iter()

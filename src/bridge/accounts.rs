@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use super::cards::{GREEN, YELLOW};
 use super::commands::{self, Level};
-use super::directory::{Player, Unknown, Waiting};
+use super::directory::{INVALID_NAME, Player, Unknown, Waiting};
 use super::link_codes::LinkCode;
 use super::lookups::Asking;
 use super::profile_links::ProfileLink;
@@ -158,7 +158,7 @@ impl Core {
     ) -> Vec<Action> {
         let title = commands::force_link::FORCELINK.title;
         if !commands::valid_player_name(&player) {
-            let card = commands::failure_card(title, "That is not a valid player name.");
+            let card = commands::failure_card(title, INVALID_NAME);
             return self.answer(requester, CommandAnswer::on_discord(card).private());
         }
         let (wait, requester) = requester.waits(true);

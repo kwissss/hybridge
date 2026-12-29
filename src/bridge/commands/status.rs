@@ -7,24 +7,15 @@ use crate::bridge::version_notice::VERSION;
 use crate::bridge::{Action, Card, CommandAnswer, Core};
 
 pub const STATUS: Definition = Definition {
-    name: "status",
-    aliases: &[],
-    title: "Status",
-    description: "Show if the bridge is connected to Hypixel and Discord",
     category: Some(Category::Guild),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
-    arguments: &[],
-    run: Run::Answer(status),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "status",
+        "Status",
+        "Show if the bridge is connected to Hypixel and Discord",
+        Level::Everyone,
+        Duration::from_secs(10),
+        Run::Answer(status),
+    )
 };
 
 fn status(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {

@@ -16,22 +16,9 @@ use crate::bridge::lookups::Asking;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Key, PlayerUuid, Requester, Settings};
 
 pub const COLEWEIGHT: Definition = Definition {
-    name: "coleweight",
     aliases: &["cw"],
-    title: "Coleweight",
-    description: "Show a player's coleweight",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[OPTIONAL_PLAYER],
-    run: Run::Answer(coleweight),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
     second_words: &[
         ("top", &COLEWEIGHT_TOP),
         ("week", &COLEWEIGHT_TOP),
@@ -41,6 +28,14 @@ pub const COLEWEIGHT: Definition = Definition {
         key: Key::Coleweight,
         is_on: Settings::coleweight,
     }),
+    ..Definition::new(
+        "coleweight",
+        "Coleweight",
+        "Show a player's coleweight",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Answer(coleweight),
+    )
 };
 
 #[derive(Default)]
@@ -49,17 +44,11 @@ pub(in crate::bridge) struct ColeweightCommands {
 }
 
 fn coleweight(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let argument = invocation.argument();
-    let requester = invocation.requester;
-    let asked = match core.asked_player(&COLEWEIGHT, argument, invocation.caller) {
-        Ok(asked) => asked,
-        Err(text) => return core.lookup_failure(&COLEWEIGHT, requester, text),
-    };
-    core.run_player_command(
+    core.start_player_command(
         &COLEWEIGHT,
-        requester,
-        asked,
+        invocation,
         PlayerCommand::Coleweight,
+        false,
         now,
     )
 }

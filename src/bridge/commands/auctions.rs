@@ -6,27 +6,21 @@ use crate::bridge::market_prices::Market;
 use crate::bridge::{Action, Core, Key, Settings};
 
 pub const AUCTIONS: Definition = Definition {
-    name: "ah",
     aliases: &["lbin"],
-    title: "Lowest BIN",
-    description: "Show the lowest BIN of an item on the auction house",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[ITEM],
-    run: Run::Chat(auctions),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
     switch: Some(Switch {
         key: Key::AuctionPrices,
         is_on: Settings::auction_prices,
     }),
+    ..Definition::new(
+        "ah",
+        "Lowest BIN",
+        "Show the lowest BIN of an item on the auction house",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Chat(auctions),
+    )
 };
 
 fn auctions(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {

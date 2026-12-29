@@ -9,12 +9,18 @@ pub const TROPHY_FISH: Definition = lookup(
     &["tf"],
     "Trophy Fish",
     "Show a player's trophy fish",
-    |core, invocation, now| core.start_lookup(Lookup::TrophyFish, invocation, now),
+    |core, invocation, now| {
+        core.start_lookup(
+            Lookup::line(&TROPHY_FISH, trophy_fish_answer),
+            invocation,
+            now,
+        )
+    },
 );
 
 const TROPHY_FISH_KINDS: usize = 18;
 
-pub fn trophy_fish_answer(profile: &MemberProfile) -> Answer {
+fn trophy_fish_answer(profile: &MemberProfile) -> Answer {
     let fish = profile.member["trophy_fish"].as_object();
     // The fish caught in a tier, one count for each kind.
     let caught = |tier: &str| -> Vec<u64> {

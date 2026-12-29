@@ -8,24 +8,15 @@ use crate::bridge::last_seen::Presence;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Mark};
 
 pub const LIST: Definition = Definition {
-    name: "list",
-    aliases: &[],
-    title: "Guild Members",
-    description: "List every guild member by rank",
     category: Some(Category::Guild),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
-    arguments: &[],
-    run: Run::Discord(list),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "list",
+        "Guild Members",
+        "List every guild member by rank",
+        Level::Everyone,
+        Duration::from_secs(10),
+        Run::Discord(list),
+    )
 };
 
 pub(super) const NOT_READ: &str =

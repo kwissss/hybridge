@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use super::answer_style::and_list;
 use super::audit_entries::{OwnAudited, moderation_entry};
 use super::auto_ranks::Promotion;
 use super::cards::GREEN;
@@ -89,7 +90,7 @@ impl Core {
                 "From {} to {}, whose rule asks for {}.",
                 promotion.from,
                 promotion.to,
-                promotion.rule.conditions().join(" and ")
+                and_list(&promotion.rule.conditions())
             );
             let line = self.rank_line(&promotion.name, &promotion.to);
             let (uuid, to) = (promotion.uuid, promotion.to);

@@ -2,21 +2,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde_json::Value;
 
-use super::bestiary::{Area, Family};
-use super::collections::Collection;
-use super::commands::bestiary::{BESTIARY, bestiary_answer};
-use super::commands::bestiary_kills::{area_answer, family_answer};
-use super::commands::catacombs::{CATACOMBS, catacombs_answer};
-use super::commands::collection::{COLLECTION, collection_answer};
-use super::commands::essence::{ESSENCE, essence_answer};
-use super::commands::floor::{FLOOR, floor_answer};
-use super::commands::kuudra::{KUUDRA, kuudra_answer};
-use super::commands::level::{LEVEL, level_answer};
 use super::commands::player_commands::PlayerCommand;
-use super::commands::purse::{PURSE, purse_answer};
-use super::commands::skills::{SKILLS, Skill, skills_answer};
-use super::commands::slayer::{SLAYER, Slayer, slayer_answer};
-use super::commands::trophy_fish::{TROPHY_FISH, trophy_fish_answer};
 use super::commands::{self, Definition, Invocation};
 use super::directory::Player;
 use super::discord_text::OutsideText;
@@ -65,67 +51,34 @@ pub(super) fn needed<'a, T>(
     }
 }
 
-// What a lookup answers from the selected profile.
-pub enum Lookup {
-    Level,
-    // One skill, or the skill average.
-    Skills(Option<&'static Skill>),
-    // One class, or Catacombs.
-    Catacombs(Option<&'static str>),
-    // One slayer, or the levels of all.
-    Slayer(Option<&'static Slayer>),
-    Bestiary,
-    // The kills and the deaths of one family, or of each family with that name.
-    BestiaryFamily(Vec<Family>),
-    // The kills and the deaths of each family in one area.
-    BestiaryArea(Area),
-    Collection(Collection),
-    // A dungeon floor, such as F7 or M7.
-    Floor(String),
-    Kuudra,
-    TrophyFish,
-    Essence,
-    Purse,
+type AnswerOf = dyn Fn(&MemberProfile, &[String]) -> Result<CommandAnswer, String> + Send;
+
+// A command's question about a player's selected profile. The command's module gives the answer.
+pub struct Lookup {
+    definition: &'static Definition,
+    answer: Box<AnswerOf>,
 }
 
 impl Lookup {
-    fn definition(&self) -> &'static Definition {
-        match self {
-            Lookup::Level => &LEVEL,
-            Lookup::Skills(_) => &SKILLS,
-            Lookup::Catacombs(_) => &CATACOMBS,
-            Lookup::Slayer(_) => &SLAYER,
-            Lookup::Bestiary | Lookup::BestiaryFamily(_) | Lookup::BestiaryArea(_) => &BESTIARY,
-            Lookup::Collection(_) => &COLLECTION,
-            Lookup::Floor(_) => &FLOOR,
-            Lookup::Kuudra => &KUUDRA,
-            Lookup::TrophyFish => &TROPHY_FISH,
-            Lookup::Essence => &ESSENCE,
-            Lookup::Purse => &PURSE,
+    // The answer also gets the filtered words.
+    pub(super) fn new(
+        definition: &'static Definition,
+        answer: impl Fn(&MemberProfile, &[String]) -> Result<CommandAnswer, String> + Send + 'static,
+    ) -> Self {
+        Self {
+            definition,
+            answer: Box::new(answer),
         }
     }
 
-    fn answer(
-        &self,
-        profile: &MemberProfile,
-        filtered_words: &[String],
-    ) -> Result<CommandAnswer, String> {
-        let line = match self {
-            Lookup::Level => level_answer(profile),
-            Lookup::Skills(skill) => skills_answer(profile, *skill),
-            Lookup::Catacombs(class) => catacombs_answer(profile, *class),
-            Lookup::Slayer(slayer) => slayer_answer(profile, *slayer),
-            Lookup::Bestiary => bestiary_answer(profile),
-            Lookup::BestiaryFamily(families) => return Ok(family_answer(profile, families)),
-            Lookup::BestiaryArea(area) => return Ok(area_answer(profile, area, filtered_words)),
-            Lookup::Collection(collection) => return collection_answer(profile, collection),
-            Lookup::Floor(floor) => floor_answer(profile, floor),
-            Lookup::Kuudra => kuudra_answer(profile),
-            Lookup::TrophyFish => trophy_fish_answer(profile),
-            Lookup::Essence => essence_answer(profile),
-            Lookup::Purse => purse_answer(profile),
-        };
-        line.map(CommandAnswer::in_game)
+    // For an answer that is only a line in the game.
+    pub(super) fn line(
+        definition: &'static Definition,
+        line: impl Fn(&MemberProfile) -> Result<String, String> + Send + 'static,
+    ) -> Self {
+        Self::new(definition, move |profile, _| {
+            line(profile).map(CommandAnswer::in_game)
+        })
     }
 }
 
@@ -172,21 +125,12 @@ impl Core {
         invocation: Invocation,
         now: Instant,
     ) -> Vec<Action> {
-        let argument = invocation.argument();
-        let requester = invocation.requester;
-        let player = match self.asked_player(lookup.definition(), argument, invocation.caller) {
-            Ok(player) => player,
-            Err(text) => return self.lookup_failure(lookup.definition(), requester, text),
-        };
-        if !self.settings.lookups() {
-            return self.lookup_failure(lookup.definition(), requester, NO_API_KEY.into());
-        }
-        let definition = lookup.definition();
-        self.run_player_command(
+        let definition = lookup.definition;
+        self.start_player_command(
             definition,
-            requester,
-            player,
+            invocation,
             PlayerCommand::Lookup(lookup),
+            true,
             now,
         )
     }
@@ -235,8 +179,8 @@ impl Core {
                 others: found.others.clone(),
             });
             let words = self.settings.filtered_words();
-            let answer = (profile.and_then(|profile| lookup.answer(&profile, words)))
-                .unwrap_or_else(|text| failure(lookup.definition(), text));
+            let answer = (profile.and_then(|profile| (lookup.answer)(&profile, words)))
+                .unwrap_or_else(|text| failure(lookup.definition, text));
             actions.extend(self.answer(requester, answer.read_at(at)));
         }
         actions

@@ -1,3 +1,4 @@
+use super::commands::collection::{COLLECTION, collection_answer};
 use super::item_names;
 use super::item_search::{Match, Words, best};
 use super::list_lookups::{List, ListLookups};
@@ -36,7 +37,12 @@ impl List for Collections {
         [Match::Exact, Match::Words, Match::Typo]
             .into_iter()
             .find_map(|how| best(typed, self.0.iter().map(|(words, _)| words), how))
-            .map(|at| Lookup::Collection(self.0[at].1.clone()))
+            .map(|at| {
+                let collection = self.0[at].1.clone();
+                Lookup::new(&COLLECTION, move |profile, _| {
+                    collection_answer(profile, &collection)
+                })
+            })
     }
 
     fn lookups(core: &mut Core) -> &mut ListLookups<Self> {

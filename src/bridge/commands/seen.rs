@@ -14,24 +14,16 @@ use crate::bridge::shown_name::ShownName;
 use crate::bridge::{Action, CommandAnswer, Core, PlayerUuid, Requester, unix};
 
 pub const SEEN: Definition = Definition {
-    name: "seen",
-    aliases: &[],
-    title: "Seen",
-    description: "Show if a player is online or when they were",
     category: Some(Category::Guild),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[PLAYER],
-    run: Run::Chat(seen),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "seen",
+        "Seen",
+        "Show if a player is online or when they were",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Chat(seen),
+    )
 };
 
 // Any member can cause a read, so every answer, also a failed one, counts for this long.

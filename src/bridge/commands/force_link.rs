@@ -4,14 +4,6 @@ use super::{Argument, Definition, Invocation, Kind, Level, PLAYER, Run};
 use crate::bridge::{Action, Caller, Core};
 
 pub const FORCELINK: Definition = Definition {
-    name: "forcelink",
-    aliases: &[],
-    title: "Force link",
-    description: "Link a Discord member to a Minecraft account, without proof",
-    category: None,
-    game_help: None,
-    level: Level::Admin,
-    cooldown: Duration::ZERO,
     arguments: &[
         Argument {
             name: "member",
@@ -22,15 +14,15 @@ pub const FORCELINK: Definition = Definition {
         },
         PLAYER,
     ],
-    run: Run::Private(force_link),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
     grantable: true,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "forcelink",
+        "Force link",
+        "Link a Discord member to a Minecraft account, without proof",
+        Level::Admin,
+        Duration::ZERO,
+        Run::Private(force_link),
+    )
 };
 
 fn force_link(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {

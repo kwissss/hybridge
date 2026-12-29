@@ -9,28 +9,21 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const LEVEL: Definition = Definition {
-    name: "level",
     aliases: &["lvl"],
-    title: "SkyBlock Level",
-    description: "Show a player's SkyBlock level",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[OPTIONAL_PLAYER],
-    run: Run::Chat(level),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "level",
+        "SkyBlock Level",
+        "Show a player's SkyBlock level",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Chat(level),
+    )
 };
 
 fn level(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    core.start_lookup(Lookup::Level, invocation, now)
+    core.start_lookup(Lookup::line(&LEVEL, level_answer), invocation, now)
 }
 
 // SkyBlock levels each need 100 experience.
@@ -45,7 +38,7 @@ pub fn skyblock_level(member: &Value) -> u64 {
     skyblock_experience(member) / XP_PER_LEVEL
 }
 
-pub fn level_answer(profile: &MemberProfile) -> Answer {
+fn level_answer(profile: &MemberProfile) -> Answer {
     let experience = skyblock_experience(&profile.member);
     let level = experience / XP_PER_LEVEL;
     let label = format!("XP for level {}", thousands(level + 1));

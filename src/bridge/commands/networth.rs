@@ -6,7 +6,6 @@ use super::purse::own_coins;
 use super::{Definition, Invocation, Switch};
 use crate::bridge::answer_style::shortened;
 use crate::bridge::bold::bold;
-use crate::bridge::lookup_answers::NO_API_KEY;
 use crate::bridge::networth::Museum;
 use crate::bridge::player_api::Profile;
 use crate::bridge::{Action, Core, Key, Settings};
@@ -26,16 +25,7 @@ pub const NETWORTH: Definition = Definition {
 };
 
 fn networth(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
-    let argument = invocation.argument();
-    let requester = invocation.requester;
-    let player = match core.asked_player(&NETWORTH, argument, invocation.caller) {
-        Ok(player) => player,
-        Err(text) => return core.lookup_failure(&NETWORTH, requester, text),
-    };
-    if !core.settings.lookups() {
-        return core.lookup_failure(&NETWORTH, requester, NO_API_KEY.into());
-    }
-    core.run_player_command(&NETWORTH, requester, player, PlayerCommand::Networth, now)
+    core.start_player_command(&NETWORTH, invocation, PlayerCommand::Networth, true, now)
 }
 
 pub(in crate::bridge) struct Coins {

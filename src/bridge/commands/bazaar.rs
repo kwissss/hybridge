@@ -6,24 +6,17 @@ use crate::bridge::market_prices::Market;
 use crate::bridge::{Action, Core};
 
 pub const BAZAAR: Definition = Definition {
-    name: "bz",
     aliases: &["bazaar"],
-    title: "Bazaar",
-    description: "Show what an item costs on the bazaar",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[ITEM],
-    run: Run::Chat(bazaar),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "bz",
+        "Bazaar",
+        "Show what an item costs on the bazaar",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Chat(bazaar),
+    )
 };
 
 fn bazaar(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {

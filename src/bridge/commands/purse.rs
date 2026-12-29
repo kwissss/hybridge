@@ -12,7 +12,7 @@ pub const PURSE: Definition = lookup(
     &["bank"],
     "Purse and Bank",
     "Show the coins in a player's purse and bank",
-    |core, invocation, now| core.start_lookup(Lookup::Purse, invocation, now),
+    |core, invocation, now| core.start_lookup(Lookup::line(&PURSE, purse_answer), invocation, now),
 );
 
 // The purse, and the personal bank unless it is empty.
@@ -23,7 +23,7 @@ pub(super) fn own_coins(member: &Value) -> (Option<u64>, Option<u64>) {
     (purse, personal)
 }
 
-pub fn purse_answer(profile: &MemberProfile) -> Answer {
+fn purse_answer(profile: &MemberProfile) -> Answer {
     let (purse, personal) = own_coins(&profile.member);
     let (player, name) = (&profile.player, &profile.profile);
     let known = [purse, profile.bank, personal];

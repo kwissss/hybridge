@@ -1,13 +1,12 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, SystemTime};
 
-use crate::bridge::answer_style::{decimals, plural};
+use crate::bridge::answer_style::{and_list, decimals, plural};
 use crate::bridge::auto_ranks::DAY;
 use crate::bridge::bold::bold;
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight_gains::Ranked;
 use crate::bridge::coleweight_rounds::TRY_AGAIN;
-use crate::bridge::commands::skyblock::and_list;
 use crate::bridge::full_standings::{Board, full_button};
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Card, Core, PlayerUuid};

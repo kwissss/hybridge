@@ -10,27 +10,20 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const CATACOMBS: Definition = Definition {
-    name: "catacombs",
     aliases: &["cata", "dungeons"],
-    title: "Catacombs",
-    description: "Show a player's Catacombs level, or one class level",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[
         OPTIONAL_PLAYER,
         choice("class", "One class, such as mage", &CLASSES),
     ],
-    run: Run::Chat(catacombs),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "catacombs",
+        "Catacombs",
+        "Show a player's Catacombs level, or one class level",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Chat(catacombs),
+    )
 };
 
 // The total experience for each Catacombs and class level. Hypixel's API has no such
@@ -48,7 +41,10 @@ const CLASSES: [&str; 5] = ["Healer", "Mage", "Berserk", "Archer", "Tank"];
 
 fn catacombs(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let class = pick(&invocation, &CLASSES, |c| *c);
-    core.start_lookup(Lookup::Catacombs(class.copied()), invocation, now)
+    let lookup = Lookup::line(&CATACOMBS, move |profile| {
+        catacombs_answer(profile, class.copied())
+    });
+    core.start_lookup(lookup, invocation, now)
 }
 
 pub(super) fn catacombs_level(member: &serde_json::Value) -> usize {
@@ -56,7 +52,7 @@ pub(super) fn catacombs_level(member: &serde_json::Value) -> usize {
     level_of(experience(&catacombs["experience"]), &DUNGEON_XP)
 }
 
-pub fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
+fn catacombs_answer(profile: &MemberProfile, class: Option<&str>) -> Answer {
     let dungeons = &profile.member["dungeons"];
     let class_xp =
         |class: &str| experience(&dungeons["player_classes"][class.to_lowercase()]["experience"]);

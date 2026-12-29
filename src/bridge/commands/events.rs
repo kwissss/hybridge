@@ -8,24 +8,15 @@ use crate::bridge::skyblock_calendar::{CalendarEvent, calendar_events};
 use crate::bridge::{Action, CommandAnswer, Core};
 
 pub const EVENTS: Definition = Definition {
-    name: "events",
-    aliases: &[],
-    title: "Events",
-    description: "Show the next SkyBlock events",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
-    arguments: &[],
-    run: Run::Chat(events),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "events",
+        "Events",
+        "Show the next SkyBlock events",
+        Level::Everyone,
+        Duration::from_secs(10),
+        Run::Chat(events),
+    )
 };
 
 const AHEAD: Duration = Duration::from_secs(24 * 3600);

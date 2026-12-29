@@ -12,24 +12,17 @@ pub(super) const fn lookup(
     run: fn(&mut Core, Invocation, Instant) -> Vec<Action>,
 ) -> Definition {
     Definition {
-        name,
         aliases,
-        title,
-        description,
         category: Some(Category::SkyBlock),
-        game_help: None,
-        level: Level::Everyone,
-        cooldown: CORRECTION_COOLDOWN,
         arguments: &[OPTIONAL_PLAYER],
-        run: Run::Chat(run),
-        limit: None,
-        approval: None,
-        link_hint: false,
-        always_in_game: false,
-        grantable: false,
-        prefix_names: &[],
-        second_words: &[],
-        switch: None,
+        ..Definition::new(
+            name,
+            title,
+            description,
+            Level::Everyone,
+            CORRECTION_COOLDOWN,
+            Run::Chat(run),
+        )
     }
 }
 
