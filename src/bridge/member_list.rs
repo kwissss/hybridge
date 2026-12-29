@@ -283,6 +283,8 @@ impl Core {
         });
         list.failed.clear();
         let mut actions = Vec::from_iter(self.forget_other_guilds_ranks());
+        // Before the announcement, because its readers can ask for the guild.
+        actions.extend(self.joins_missed(&unseen, now));
         // All names wait before the first lookup, because a name that is not valid has its answer
         // at once, which would end the wait before the other names join it.
         for name in &names {

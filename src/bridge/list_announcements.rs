@@ -49,6 +49,7 @@ impl Core {
             ListAnnouncement::Joined => self.next_member_search(now),
             ListAnnouncement::Named(uuid) => {
                 let mut actions = self.banned_listed(&[uuid], now);
+                actions.extend(self.joins_missed(&[uuid], now));
                 actions.extend(self.joined_in_list(&[uuid], now));
                 actions.extend(self.sync_link_of(uuid));
                 actions.extend(self.next_member_search(now));

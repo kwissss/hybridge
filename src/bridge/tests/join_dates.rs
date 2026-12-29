@@ -2,7 +2,7 @@
 use super::auto_rank_runs::{logged_in_with, only_alex_has_the_days, read_list};
 use super::auto_ranks::{guild, rule};
 use super::game_lines::GUILD_MASTER;
-use super::members_page::{BRIDGE_ACCOUNT, feed};
+use super::members_page::{BRIDGE_ACCOUNT, feed, fetches};
 use super::panel::member_press;
 use super::*;
 
@@ -53,6 +53,15 @@ fn mojang_finds(name: &str, uuid: PlayerUuid) -> Event {
 fn leaves(name: &str, uuid: PlayerUuid) -> Vec<Event> {
     let left = line(&format!("{name} left the guild!"));
     vec![left, mojang_finds(name, uuid)]
+}
+
+fn open_page(core: &mut Core, now: Instant) -> Vec<Action> {
+    let open = member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1");
+    core.handle(open, now)
+}
+
+fn reads_guild(actions: &[Action]) -> bool {
+    fetches(actions).contains(&&Fetch::Guild(BRIDGE_ACCOUNT))
 }
 
 // The members of the last save of the join dates.
@@ -125,10 +134,7 @@ fn a_join_date_from_guild_data_newer_than_the_list_stays_until_a_list_without_th
     assert!(!saved_dates(&left).unwrap().contains(&ALEX));
     // Nobody saw Alex come back, and the page reads the guild.
     let later = now + Duration::from_secs(60);
-    let opened = core.handle(
-        member_press("open:auto_ranks", &[], &[ADMIN_ROLE], false, "t1"),
-        later,
-    );
+    let opened = open_page(&mut core, later);
     let read = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), later);
     assert!(saved_dates(&read).unwrap().contains(&ALEX));
     let left = feed(&mut core, leaves("Bob", BOB), later);
@@ -159,4 +165,47 @@ fn a_renamed_member_keeps_the_join_date_while_the_lookup_of_the_old_name_fails()
         }
         assert_eq!(saved_dates(&actions), None, "{lookups}");
     }
+}
+
+// The page read the guild a minute after the start, and Alex left after it.
+fn alex_left_after_a_read() -> (Core, Instant) {
+    let (mut core, now) = alex_is_listed(true);
+    let later = now + Duration::from_secs(60);
+    let opened = open_page(&mut core, later);
+    assert!(reads_guild(&opened));
+    core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), later);
+    let (_, listed) = read_list(&mut core, opened, later, both());
+    assert!(!reads_guild(&listed), "everybody has a join date");
+    feed(&mut core, leaves("Alex", ALEX), later);
+    (core, later + Duration::from_secs(600))
+}
+
+// The kept answer of the guild is from before the rejoin.
+#[test]
+fn an_open_page_reads_the_guild_again_when_its_list_shows_a_member_whose_join_was_missed() {
+    let (mut core, now) = alex_left_after_a_read();
+    let opened = open_page(&mut core, now);
+    assert!(!reads_guild(&opened));
+    let (later, listed) = read_list(&mut core, opened, now, both());
+    assert!(reads_guild(&listed));
+    let read = core.handle(fetched(Fetch::Guild(BRIDGE_ACCOUNT), &guild()), later);
+    assert!(saved_dates(&read).unwrap().contains(&ALEX));
+    let again = later + Duration::from_secs(60);
+    let opened = open_page(&mut core, again);
+    let (_, listed) = read_list(&mut core, opened, again, both());
+    assert!(!reads_guild(&listed));
+}
+
+#[test]
+fn a_list_that_no_page_asked_for_reads_no_guild_but_the_next_page_does() {
+    let (mut core, now) = alex_left_after_a_read();
+    // Mojang does not know the name, so only a new list shows who left.
+    let mut left = core.handle(line("Steve left the guild!"), now);
+    let steve = Fetch::UuidOfName("steve".into());
+    left.extend(core.handle(fetched_with_limit(steve, 404, "", None), now));
+    let (later, mut after) = read_list(&mut core, left, now, both());
+    after.extend(sends_over_time(&mut core, vec![], later));
+    assert!(!reads_guild(&after));
+    let opened = open_page(&mut core, later + Duration::from_secs(60));
+    assert!(reads_guild(&opened));
 }

@@ -161,6 +161,23 @@ impl Core {
         self.ask_hypixel_as(Question::Guild(uuid), asked, now)
     }
 
+    // The list shows members whose join the bridge did not see. The kept answer can be from before a
+    // join that gives a date, so the next question reads the guild. A page that asked for this list
+    // got the kept answer already, so it asks again.
+    pub(super) fn joins_missed(&mut self, unseen: &[PlayerUuid], now: Instant) -> Vec<Action> {
+        if unseen
+            .iter()
+            .all(|uuid| self.join_dates.of(*uuid).is_some())
+        {
+            return vec![];
+        }
+        self.lookups.forget_guild();
+        if !self.guild_data.listing || !self.may_ask_guild_data(now) {
+            return vec![];
+        }
+        self.ask_guild_data(Asked::BySomebody, now)
+    }
+
     // The last answer named ranks that do not count: Hypixel did not find one of them, or they are of
     // another guild. The API can give such an answer again for a while, so a new read waits as after
     // a failed one.
