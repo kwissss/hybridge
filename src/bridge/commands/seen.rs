@@ -183,7 +183,7 @@ impl Core {
     ) -> Vec<Action> {
         let reading = self.seen_commands.reading.remove(&uuid);
         let status = match (status, reading.and_then(|reading| reading.logout)) {
-            // One that the bridge missed.
+            // A later logout from Hypixel is one that the bridge missed.
             (Ok(OnlineStatus::Offline(LastLogout::At(at))), Some(logout)) if at > logout => {
                 Ok(OnlineStatus::Offline(LastLogout::At(at)))
             }
