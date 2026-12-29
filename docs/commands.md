@@ -20,6 +20,9 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!purse [player]`                                                                      | shows the coins in the purse, the bank, and the personal bank                                                                           |
 | `!networth [player]`                                                                   | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
 | `!collection <player> <item>`                                                          | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
+| `!powder [player]`, `!powder <player> <type>`                                          | shows how much [powder](#mining) a player has in all, or one type                                                                       |
+| `!hotm [player]`                                                                       | shows the Heart of the Mountain level, Core of the Mountain, and the pickaxe ability                                                    |
+| `!nucleus [player]`, `!corpses [player]`                                               | shows Crystal Nucleus runs, or the looted corpses and the entered mineshafts                                                            |
 | `coleweight [player]`                                                                  | shows a player's coleweight, their place on the public leaderboard, and their percentile                                                |
 | `coleweighttop [period]`                                                               | ranks the guild by coleweight, or by the gain of 7 or 30 days, while an admin has the leaderboards on                                   |
 | `competition [action]`                                                                 | shows the standings of the guild competition, while an admin has the leaderboards on. `join` signs you up, and `leave` signs you off    |
@@ -95,6 +98,14 @@ The names come from the list of mobs of [NotEnoughUpdates](https://github.com/No
 A co-op shares its tiers, so what every member collected counts toward the next one. The amount is only the player's own, and a bridge channel also shows the total of the co-op. For some co-op members, such as one who left, Hypixel gives no collections. The total is not known then, so the bridge channel leaves it out.
 
 The names and the tiers come from Hypixel. Hybridge reads them at most once a day, so a new collection can be missing for a day.
+
+## Mining
+
+`!powder` counts the powder that a player holds and the powder that a reset of the Heart of the Mountain gives back. A reset doesn't give back the powder spent on Core of the Mountain, so that isn't counted. The types are `mithril`, `gemstone`, and `glacite`.
+
+`!hotm` shows Core of the Mountain and the pickaxe ability of the skill tree slot that the player uses. For a profile from before the skill tree slots, it leaves out the ability.
+
+`!nucleus` counts a run once all five crystals are placed.
 
 ## Prices
 

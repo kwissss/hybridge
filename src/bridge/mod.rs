@@ -120,6 +120,7 @@ mod member_searches;
 mod member_sync;
 mod members_page;
 mod message_ref;
+mod mining_tree;
 mod motd;
 mod motd_page;
 mod motd_schedule;

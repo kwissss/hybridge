@@ -184,6 +184,7 @@ mod member_list;
 mod member_list_order;
 mod members_page;
 mod membership;
+mod mining;
 mod moderation;
 mod moderation_replies;
 mod motd;

@@ -15,7 +15,7 @@ use super::*;
 
 const HOUR: Duration = Duration::from_secs(3600);
 
-fn polarblunk_profiles(member: Value) -> String {
+pub(super) fn polarblunk_profiles(member: Value) -> String {
     json!({
         "success": true,
         "profiles": [{
