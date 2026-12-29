@@ -99,3 +99,14 @@ fn a_join_between_the_login_and_the_list_waits_for_the_list() {
     let listed = world.lists(&["Quill", "Alex"]);
     assert_eq!(searches(&listed), ["alex"]);
 }
+
+// The member list does not depend on Discord, and the next one can be 6 hours away.
+#[test]
+fn a_lost_discord_connection_does_not_hold_the_searches() {
+    let mut world = steve_waits();
+    world.handle(Event::Disconnected(Side::Discord));
+    world.passes(60);
+    let mut actions = world.handle(Event::Connected(Side::Discord));
+    actions.extend(world.passes(HOUR));
+    assert_eq!(searches(&actions), ["steve"]);
+}
