@@ -137,6 +137,27 @@ fn networth(player: &str) -> Asked {
     asks(player, "!networth", answers)
 }
 
+// The players 9 to 12 were in the last run, which ended 23 hours and 59 minutes ago.
+fn last_run(player: &str, run: Value, role: &str) -> Asked {
+    let name = members_of(player);
+    let team: Vec<Value> = (9..=12)
+        .rev()
+        .map(|index| {
+            let display_name = format!("§6{}§f: {role}", name(index));
+            json!({"player_uuid": format!("{index:032x}"), "display_name": display_name})
+        })
+        .collect();
+    let mut run = run;
+    run["completion_ts"] = (unix(wall(0)) - 86_340).saturating_mul(1000).into();
+    run["participants"] = team.into();
+    let profiles = apple_with(|member| member["dungeons"]["treasures"]["runs"] = json!([run]));
+    asks(
+        player,
+        "!lastrun",
+        vec![fetched(Fetch::Profiles(POLARBLUNK), &profiles)],
+    )
+}
+
 fn own_coleweight(player: &str) -> Asked {
     let mut uuid = None;
     let (core, now) = guild_of_13_named(members_of(player), |members, kept| {
@@ -259,6 +280,28 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         |player| lookup(player, "!kuudra"),
         &[
             "{player} (Pomegranate) Kuudra runs, Basic 1,234,567, Hot 1,234,567, Burning 1,234,567, Fiery 1,234,567, Infernal 1,234,567",
+        ],
+    ),
+    (
+        "lastrun",
+        |player| {
+            let run = json!({
+                "type": "DUNGEON", "dungeon_type": "master_catacombs", "dungeon_tier": 7,
+            });
+            last_run(player, run, "§eBerserk§b (§e50§b)")
+        },
+        &[
+            "{player} ran M7 with {12} (Berserk 50), {11} (Berserk 50), {10} (Berserk 50), {9} (Berserk 50), 23h 59m ago",
+        ],
+    ),
+    (
+        "lastrun",
+        |player| {
+            let run = json!({"type": "KUUDRA", "tier_id": "INFERNAL"});
+            last_run(player, run, "§cCrowd Control")
+        },
+        &[
+            "{player} ran Infernal Kuudra with {12} (Crowd Control), {11} (Crowd Control), {10} (Crowd Control), {9} (Crowd Control), 23h 59m ago",
         ],
     ),
     (

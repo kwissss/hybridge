@@ -234,6 +234,7 @@ fn help_shows_the_profile_as_the_last_argument() {
         ("slayer", "!slayer [player] [slayer] [profile]"),
         ("f7", "!f1 to !f7, !m1 to !m7 [player] [profile]"),
         ("kuudra", "!kuudra [player] [profile]"),
+        ("lastrun", "!lastrun [player] [profile]"),
         ("trophyfish", "!trophyfish [player] [profile]"),
         ("essence", "!essence [player] [profile]"),
         ("purse", "!purse [player] [profile]"),

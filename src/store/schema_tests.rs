@@ -224,6 +224,7 @@ fn the_stored_words_stay_as_released() {
             "bestiary",
             "floor",
             "kuudra",
+            "lastrun",
             "trophyfish",
             "essence",
             "purse",

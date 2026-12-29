@@ -18,6 +18,7 @@ Anything after the arguments of a command, such as `x7f` or dots in `!skills Pol
 | `!bestiary [player]`, `!bestiary <player> <family>`                                                                  | shows the last bestiary milestone whose reward the player claimed, or the kills and deaths of a [family or area](#bestiary)             |
 | `!f1 [player] [profile]` to `!f7 [player] [profile]`, `!m1 [player] [profile]` to `!m7 [player] [profile]`           | shows the completions and the fastest times of a dungeon floor                                                                          |
 | `!kuudra [player] [profile]`, `!trophyfish [player] [profile]`, `!essence [player] [profile]`                        | shows Kuudra runs, trophy fish, or essence                                                                                              |
+| `!lastrun [player] [profile]`                                                                                        | shows a player's [last](#last-run) dungeon or Kuudra run, who was with them, and when it ended                                          |
 | `!purse [player] [profile]`                                                                                          | shows the coins in the purse, the bank, and the personal bank                                                                           |
 | `!networth [player] [profile]`                                                                                       | shows what a player's items, pets, and coins are [worth](#networth)                                                                     |
 | `!collection <player> <item>`                                                                                        | shows the tier of a [collection](#collections) and how much of the item the player collected                                            |
@@ -90,6 +91,16 @@ For an account that was last used in the first years of Hypixel, `!seen` gives t
 `!profiles [player]` lists a player's profiles, such as `Steve has Apple 312 (selected, Ironman), Pear 145, Lime 12 (Stranded)`. The number is the SkyBlock level. The profile that the player last played comes first, and then the one with the highest level. A profile that the player left is not in the list.
 
 A lookup answers about the selected profile. To ask about another one, put its name after the player: `!skills PolarBlunk pear` or `!skills PolarBlunk mining pear`. The first word is always the player, so `!level pear` looks up a player named pear. `!bestiary`, `!collection`, and `coleweight` take no profile.
+
+## Skills
+
+For one skill at its highest level, such as `!skills PolarBlunk mining`, a bridge channel also shows the level with overflow, such as `Level 64.6 with overflow`. It counts on past the cap of the skill, so Fishing can show level 55. The levels past 60 are not Hypixel's. The SkyBlock community agreed on the XP that each of them needs.
+
+## Last run
+
+`!lastrun [player] [profile]` answers with the dungeon or Kuudra run that ended last, such as `Steve ran M7 with Alex (Mage 50), Sam (Tank 48), 12m ago`.
+
+Hypixel removes runs from a profile at some point, so a player who played before can have no recent run.
 
 ## Bestiary
 

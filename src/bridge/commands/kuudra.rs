@@ -16,7 +16,7 @@ pub const KUUDRA: Definition = lookup(
 );
 
 // Each tier by its name in the profile and in the game.
-const KUUDRA_TIERS: [(&str, &str); 5] = [
+pub(super) const KUUDRA_TIERS: [(&str, &str); 5] = [
     ("none", "Basic"),
     ("hot", "Hot"),
     ("burning", "Burning"),
