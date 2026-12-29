@@ -105,7 +105,7 @@ For one skill at its highest level, such as `!skills PolarBlunk mining`, a bridg
 
 `!lastrun [player] [profile]` answers with the dungeon or Kuudra run that ended last, such as `Steve (Apple) ran M7 with Alex (Mage 50), Sam (Tank 48), 12m ago`. When the profile doesn't name each of the other players, the answer counts the rest, such as `with Sam (Tank 48) and 1 more`. When it names none of them, the answer leaves them out.
 
-Hypixel can add a kind of run, a floor, or a tier that Hybridge doesn't know. When the last run is one of these, the answer says so and doesn't show an older run.
+Hypixel can add a kind of run or a Kuudra tier that Hybridge doesn't know. When the last run is one of these, the answer says so and doesn't show an older run.
 
 Hypixel removes runs from a profile at some point, so a player who played before can have no recent run.
 

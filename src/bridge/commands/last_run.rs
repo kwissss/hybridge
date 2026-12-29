@@ -26,7 +26,7 @@ pub const LAST_RUN: Definition = lookup(
     },
 );
 
-// What the player ran, or None for a kind, a floor, or a tier that the bridge does not know.
+// What the player ran, or None for a kind of run or a Kuudra tier that the bridge does not know.
 fn place(run: &Value) -> Option<String> {
     // An older dungeon run has no type.
     match run["type"].as_str().unwrap_or("DUNGEON") {
@@ -102,6 +102,7 @@ fn last_run_answer(profile: &MemberProfile, wall: SystemTime) -> CommandAnswer {
     let runs = profile.member["dungeons"]["treasures"]["runs"].as_array();
     let last = (runs.into_iter().flatten())
         .map(|run| (experience(&run["completion_ts"]), run))
+        .filter(|(ended, _)| *ended > 0)
         .max_by_key(|(ended, _)| *ended);
     let Some((ended, run)) = last else {
         return CommandAnswer::in_game(format!("No recent run found for {player} ({name})."));

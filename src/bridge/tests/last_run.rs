@@ -255,6 +255,27 @@ fn lastrun_says_when_it_does_not_know_what_the_last_run_was() {
 }
 
 #[test]
+fn a_run_without_the_time_of_its_end_is_left_out() {
+    let without_end = |mut run: Value| {
+        run.as_object_mut().unwrap().remove("completion_ts");
+        run
+    };
+    let known = without_end(dungeon("catacombs", 7, NOW, &[]));
+    let unknown = without_end(kuudra("ABYSSAL", NOW, &[]));
+    for run in [known, unknown] {
+        assert_eq!(
+            game_line(std::slice::from_ref(&run)),
+            "No recent run found for PolarBlunk (Apple)."
+        );
+        let older = dungeon("catacombs", 4, NOW - 40 * MINUTE, &[]);
+        assert_eq!(
+            game_line(&[run, older]),
+            "PolarBlunk (Apple) ran F4 alone, 40m ago"
+        );
+    }
+}
+
+#[test]
 fn a_name_without_the_usual_shape_shows_only_the_part_before_the_colon() {
     for (name, expected) in [
         ("§6Alex§f: §eMage§b (§e50§b)", "Alex (Mage 50)"),
