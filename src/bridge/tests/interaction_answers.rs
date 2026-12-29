@@ -35,32 +35,16 @@ fn a_press_or_form_that_nothing_answers_leaves_its_message_as_it_is() {
         token: "b1".into(),
     };
     let press = Event::Press(Press {
-        interaction: interaction.clone(),
-        kind: PressKind::Control,
-        control: "gone:1".into(),
-        message: None,
-        values: Vec::new(),
-        bots: Vec::new(),
         user: NonZeroU64::new(8).unwrap(),
         name: "Bob".into(),
-        avatar: String::new(),
-        roles: Vec::new(),
-        manager: false,
-        server: Some(SERVER),
+        ..control_press(interaction.clone(), "gone:1")
     });
     let form = Event::Press(Press {
-        interaction: interaction.clone(),
         kind: PressKind::Form,
-        control: "gone:1".into(),
-        message: None,
         values: vec!["x".into()],
-        bots: Vec::new(),
         user: NonZeroU64::new(8).unwrap(),
         name: "Bob".into(),
-        avatar: String::new(),
-        roles: Vec::new(),
-        manager: false,
-        server: Some(SERVER),
+        ..control_press(interaction.clone(), "gone:1")
     });
     for event in [press, form] {
         let (mut core, now) = ready_core();

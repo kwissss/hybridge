@@ -64,21 +64,15 @@ fn the_unlink_button_removes_only_the_pressers_link() {
     };
     let (mut core, now) = connected_core_with(settings);
     let press = Event::Press(Press {
-        interaction: Interaction {
-            id: NonZeroU64::new(700).unwrap(),
-            token: "b1".into(),
-        },
-        kind: PressKind::Control,
-        control: "unlink".into(),
-        message: None,
-        values: Vec::new(),
-        bots: Vec::new(),
         user: NonZeroU64::new(8).unwrap(),
         name: "Bob".into(),
-        avatar: String::new(),
-        roles: Vec::new(),
-        manager: false,
-        server: Some(SERVER),
+        ..control_press(
+            Interaction {
+                id: NonZeroU64::new(700).unwrap(),
+                token: "b1".into(),
+            },
+            "unlink",
+        )
     });
     let actions = core.handle(press, now);
     assert!(actions.contains(&Action::Save(Part::Links(vec![link(9, "PolarBlunk")]))));

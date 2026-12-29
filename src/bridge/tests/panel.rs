@@ -33,21 +33,18 @@ pub(super) fn member_press(
         });
     }
     Event::Press(Press {
-        interaction: Interaction {
-            id: NonZeroU64::new(901).unwrap(),
-            token: token.into(),
-        },
-        kind: PressKind::Control,
-        control: control.into(),
-        message: None,
         values: values.iter().map(|&value| value.into()).collect(),
-        bots: Vec::new(),
         user: NonZeroU64::new(MEMBER).unwrap(),
-        name: "Alice".into(),
         avatar: AVATAR.into(),
         roles,
         manager,
-        server: Some(SERVER),
+        ..control_press(
+            Interaction {
+                id: NonZeroU64::new(901).unwrap(),
+                token: token.into(),
+            },
+            control,
+        )
     })
 }
 

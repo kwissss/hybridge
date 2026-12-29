@@ -80,3 +80,21 @@ pub(super) fn slash_in(channel: NonZeroU64, name: &str, argument: Option<&str>) 
         server: Some(SERVER),
     })
 }
+
+// A member without roles presses a control on the bridge's server.
+pub(super) fn control_press(interaction: Interaction, control: impl Into<String>) -> Press {
+    Press {
+        interaction,
+        kind: PressKind::Control,
+        control: control.into(),
+        message: None,
+        values: Vec::new(),
+        bots: Vec::new(),
+        user: NonZeroU64::new(7).unwrap(),
+        name: "Alice".into(),
+        avatar: String::new(),
+        roles: Vec::new(),
+        manager: false,
+        server: Some(SERVER),
+    }
+}

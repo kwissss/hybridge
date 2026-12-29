@@ -151,18 +151,9 @@ fn slash_commands_and_buttons_from_another_server_are_refused() {
         refusal("t1")
     );
     let press = Event::Press(Press {
-        interaction: discord_inputs::interaction("b1"),
-        kind: PressKind::Control,
-        control: "link-code".into(),
-        message: None,
-        values: Vec::new(),
-        bots: Vec::new(),
         user: NonZeroU64::new(9).unwrap(),
-        name: "Alice".into(),
-        avatar: String::new(),
-        roles: Vec::new(),
-        manager: false,
         server: Some(OTHER_SERVER),
+        ..control_press(discord_inputs::interaction("b1"), "link-code")
     });
     assert_eq!(core.handle(press, now), refusal("b1"));
     // A DM has no server.
