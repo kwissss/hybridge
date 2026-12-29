@@ -46,6 +46,7 @@ pub(super) mod invite;
 mod join;
 pub(super) mod kick;
 pub(super) mod kuudra;
+mod last_run;
 mod leave;
 pub(super) mod level;
 pub(super) mod link;
@@ -117,6 +118,7 @@ const COMMANDS: &[Definition] = &[
     bestiary::BESTIARY,
     floor::FLOOR,
     kuudra::KUUDRA,
+    last_run::LAST_RUN,
     trophy_fish::TROPHY_FISH,
     essence::ESSENCE,
     purse::PURSE,

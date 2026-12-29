@@ -2,13 +2,14 @@ use std::time::Instant;
 
 use super::profile_lookups::lookup;
 use super::skyblock::{
-    Answer, Levels, api_off, average_level, choice, experience, level_answer, level_list, level_of,
-    names, pick,
+    Levels, api_off, average_level, choice, experience, level_answer, level_list, level_of, names,
+    pick,
 };
 use super::{Definition, Invocation, OPTIONAL_PLAYER};
-use crate::bridge::bold::bold;
+use crate::bridge::answer_style::decimals;
+use crate::bridge::bold::{bold, on_discord};
 use crate::bridge::lookup_answers::{Lookup, MemberProfile};
-use crate::bridge::{Action, Core};
+use crate::bridge::{Action, CommandAnswer, Core};
 
 pub const SKILLS: Definition = Definition {
     arguments: &[
@@ -91,7 +92,7 @@ const SKILL_XP: [u64; 60] = [
 
 fn skills(core: &mut Core, invocation: Invocation, now: Instant) -> Vec<Action> {
     let skill = pick(&invocation, &SKILL_LIST, |s| s.name);
-    let lookup = Lookup::line(&SKILLS, move |profile| skills_answer(profile, skill));
+    let lookup = Lookup::new(&SKILLS, move |profile, _, _| skills_answer(profile, skill));
     core.start_lookup(lookup, invocation, now)
 }
 
@@ -119,22 +120,53 @@ pub(super) fn skill_levels(member: &serde_json::Value, all: &serde_json::Value) 
         .collect()
 }
 
-fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Answer {
+// The level that this experience gives on a table without a cap. Hypixel's levels end at 60, so the
+// steps past it are a convention of the community. It is cut and not rounded, so that it shows a
+// level only once the player has it. The skill is at its cap, so the level is never 0.
+fn level_with_overflow(experience: u64) -> String {
+    let mut level = level_of(experience, &SKILL_XP);
+    let start = SKILL_XP[level - 1];
+    let mut rest = experience - start;
+    let mut growth = 600_000;
+    let mut step = match SKILL_XP.get(level) {
+        Some(next) => next - start,
+        None => 7_600_000,
+    };
+    while level >= SKILL_XP.len() && rest >= step {
+        rest -= step;
+        level += 1;
+        // Level 72, 82, and so on.
+        if level > 70 && level % 10 == 1 {
+            growth *= 2;
+        }
+        step += growth;
+    }
+    decimals(level as f64 + (rest / (step / 10)) as f64 / 10.0)
+}
+
+fn skills_answer(profile: &MemberProfile, skill: Option<&Skill>) -> Result<CommandAnswer, String> {
     let member = &profile.member;
     let Some(all) = skill_experience(member) else {
         return Err(api_off("Skills", &profile.player, &profile.profile));
     };
     if let Some(skill) = skill {
         let totals = skill_totals(member, skill);
-        return level_answer(skill.name, profile, skill_xp(all, skill), totals);
+        let experience = skill_xp(all, skill);
+        let line = level_answer(skill.name, profile, experience, totals)?;
+        if level_of(experience, totals) < totals.len() {
+            return Ok(CommandAnswer::in_game(line));
+        }
+        let small = format!("-# Level {} with overflow", level_with_overflow(experience));
+        let post = format!("{}\n{small}", on_discord(&line));
+        return Ok(CommandAnswer::in_game(line).posted_as(post));
     }
     let levels = skill_levels(member, all);
     let average = average_level(&levels);
-    Ok(format!(
+    Ok(CommandAnswer::in_game(format!(
         "{} ({}) skill average {}, {}",
         bold(&profile.player),
         profile.profile,
         bold(format!("{average:.1}")),
         level_list(&levels),
-    ))
+    )))
 }

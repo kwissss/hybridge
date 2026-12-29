@@ -18,6 +18,7 @@ pub(super) const OLD_READ: Duration = Duration::from_secs(5 * 60);
 
 // A player's data on one profile, for a lookup.
 pub struct MemberProfile {
+    pub uuid: PlayerUuid,
     // As Mojang writes the name.
     pub player: String,
     pub profile: String,
@@ -206,6 +207,7 @@ impl Core {
             let profile = needed(read, &player).and_then(|active| {
                 let found = asked_profile(active, &player, lookup.profile)?;
                 Ok(MemberProfile {
+                    uuid,
                     player,
                     profile: found.name.clone(),
                     member: found.member.clone(),
