@@ -246,8 +246,7 @@ struct Try<T> {
 }
 
 impl<T> Try<T> {
-    // Each turn that the rate limiter gives the request asks may_go_out, with the time when the
-    // request last went out. twilight ends one that may not go out with RequestCanceled.
+    // twilight ends a request that may not go out with RequestCanceled.
     fn new(
         client: &Client,
         request: &Request,
