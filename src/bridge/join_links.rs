@@ -30,9 +30,9 @@ pub struct JoinLinks {
     // joined before it was turned on.
     first_line: u64,
     searches: Searches,
-    // A full member list came since the start or the last lost Minecraft connection. An older one
-    // can show a player who left while the bridge was away, so until then no search goes out and no
-    // stored name makes a link.
+    // A full member list came since the start, the last lost Minecraft connection, and the last
+    // time that Hypixel showed the bridge account outside a guild. An older one can show a player
+    // who left unseen, so until then no search goes out and no stored name makes a link.
     listed: bool,
 }
 
@@ -71,9 +71,9 @@ impl JoinLinks {
         self.listed = true;
     }
 
-    // The list after the login starts a new round, which also searches again for the name of a
-    // search that runs now.
-    pub(super) fn connection_changed(&mut self) {
+    // The next full list starts a new round, which also searches again for the name of a search that
+    // runs now.
+    pub(super) fn wait_for_list(&mut self) {
         self.listed = false;
         self.end_searches();
     }

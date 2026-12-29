@@ -57,6 +57,9 @@ pub(super) struct BridgeAccount {
     // The bridge accepted an invitation on its own, and Hypixel has not shown since where the
     // account stands.
     accepting: bool,
+    // The leaves and kicks of the account since the start. A list that the bridge asked for before
+    // one can come after it and still show the old guild.
+    leaves: u32,
 }
 
 impl BridgeAccount {
@@ -65,6 +68,10 @@ impl BridgeAccount {
             been_in_guild,
             ..Self::default()
         }
+    }
+
+    pub(super) fn leaves(&self) -> u32 {
+        self.leaves
     }
 
     pub(super) fn been_in_guild(&self) -> bool {
@@ -335,6 +342,9 @@ impl Core {
         reply: &OutsideText,
         now: Instant,
     ) -> Vec<Action> {
+        if !in_guild {
+            self.join_links.wait_for_list();
+        }
         let guild = self.shown_guild.name();
         let actions = self.bridge_account.listed(in_guild, reply, guild, now);
         self.send_reads_due();
@@ -354,10 +364,12 @@ impl Core {
         }
     }
 
-    // Hypixel told the account that it left its guild or was kicked from it. The alert is the
-    // only reaction: the old guild's member list stays until the next join, because without it
-    // role sync would take the guild roles from every member.
+    // Hypixel told the account that it left its guild or was kicked from it. The old guild's
+    // member list stays until the next join, because without it role sync would take the guild
+    // roles from every member.
     pub(super) fn account_left(&mut self, reply: OutsideText, now: Instant) -> Vec<Action> {
+        self.bridge_account.leaves += 1;
+        self.join_links.wait_for_list();
         let guild = self.shown_guild.name();
         self.bridge_account.listed(false, &reply, guild, now)
     }
