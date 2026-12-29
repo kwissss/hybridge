@@ -60,7 +60,7 @@ pub(super) fn request_failure(err: &Error) -> Option<Failure> {
 
 pub(super) fn failure(kind: &ErrorType, source: Option<&(dyn StdError + 'static)>) -> Failure {
     match kind {
-        // The bridge cancels a request only when its error answer never ends.
+        // `limited` gives a canceled request only for an error answer that never ends.
         ErrorType::RequestTimedOut | ErrorType::RequestCanceled => Failure::TimedOut,
         // twilight reads an error answer inside the request, so one that breaks off has the kind of a
         // request without an answer. Only the source tells them apart.
