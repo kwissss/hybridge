@@ -17,24 +17,16 @@ use crate::bridge::requester::Caller;
 use crate::bridge::{Action, Card, CommandAnswer, Core, PlayerUuid, Requester};
 
 pub const NEXT_RANK: Definition = Definition {
-    name: "nextrank",
-    aliases: &[],
-    title: "Next rank",
-    description: "Show what a guild member needs for the next rank, and promote them when they have it",
     category: Some(Category::Guild),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[OPTIONAL_PLAYER],
-    run: Run::Answer(next_rank),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "nextrank",
+        "Next rank",
+        "Show what a guild member needs for the next rank, and promote them when they have it",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Answer(next_rank),
+    )
 };
 
 const OFF: &str = "Officers give the ranks in this guild.";

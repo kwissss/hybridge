@@ -4,28 +4,23 @@ use super::{Category, Definition, GameHelp, Invocation, Level, OPTIONAL_PLAYER, 
 use crate::bridge::{Action, Caller, Core};
 
 pub const LINK: Definition = Definition {
-    name: "link",
-    aliases: &[],
-    title: "Link",
-    description: "Link your Discord and Minecraft accounts",
     category: Some(Category::Guild),
     game_help: Some(GameHelp {
         arguments: " <code>",
         description: "Get the code with /link on Discord",
     }),
-    level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
     arguments: &[OPTIONAL_PLAYER],
-    run: Run::Private(link),
-    limit: None,
-    approval: None,
     link_hint: true,
     // The code in guild chat proves who owns the Minecraft account.
     always_in_game: true,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "link",
+        "Link",
+        "Link your Discord and Minecraft accounts",
+        Level::Everyone,
+        Duration::from_secs(10),
+        Run::Private(link),
+    )
 };
 
 // From the game, !link redeems a code for the account of whoever wrote it. On Discord, a player

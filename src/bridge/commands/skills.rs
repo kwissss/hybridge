@@ -10,27 +10,20 @@ use crate::bridge::lookup_answers::{Lookup, MemberProfile};
 use crate::bridge::{Action, Core};
 
 pub const SKILLS: Definition = Definition {
-    name: "skills",
     aliases: &["skill", "sa"],
-    title: "Skills",
-    description: "Show a player's skill average, or one skill",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[
         OPTIONAL_PLAYER,
         choice("skill", "One skill, such as farming", &SKILL_NAMES),
     ],
-    run: Run::Chat(skills),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "skills",
+        "Skills",
+        "Show a player's skill average, or one skill",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Chat(skills),
+    )
 };
 
 const SKILL_NAMES: [&str; SKILL_LIST.len()] = names!(SKILL_LIST);

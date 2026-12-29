@@ -4,27 +4,21 @@ use super::{Category, Definition, GameHelp, Invocation, Level, OPTIONAL_PLAYER, 
 use crate::bridge::{Action, Caller, Core};
 
 pub const UNLINK: Definition = Definition {
-    name: "unlink",
-    aliases: &[],
-    title: "Unlink",
-    description: "Remove your link, or as an admin a player's link",
     category: Some(Category::Guild),
     game_help: Some(GameHelp {
         arguments: "",
         description: "Remove your link",
     }),
-    level: Level::Everyone,
-    cooldown: Duration::ZERO,
     arguments: &[OPTIONAL_PLAYER],
-    run: Run::Private(unlink),
-    limit: None,
-    approval: None,
     link_hint: true,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "unlink",
+        "Unlink",
+        "Remove your link, or as an admin a player's link",
+        Level::Everyone,
+        Duration::ZERO,
+        Run::Private(unlink),
+    )
 };
 
 // From the game, !unlink removes the link of whoever wrote it, who owns the Minecraft account.

@@ -24,7 +24,6 @@ pub const FLOOR: Definition = Definition {
         OPTIONAL_PLAYER,
     ],
     prefix_names: &[FLOORS.split_at(7).0, FLOORS.split_at(7).1],
-    second_words: &[],
     ..lookup(
         "floor",
         &[],

@@ -13,14 +13,7 @@ use crate::bridge::runner::NO_ANSWER;
 use crate::bridge::{Action, Card, CommandAnswer, Core, Rank, Requester, commands, line_parser};
 
 pub const ONLINE: Definition = Definition {
-    name: "online",
-    aliases: &[],
-    title: "Online Members",
-    description: "List the guild members who are online",
     category: Some(Category::Guild),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
     arguments: &[
         Argument {
             name: "rank",
@@ -37,15 +30,14 @@ pub const ONLINE: Definition = Definition {
             kind: Kind::Flag,
         },
     ],
-    run: Run::Answer(online),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "online",
+        "Online Members",
+        "List the guild members who are online",
+        Level::Everyone,
+        Duration::from_secs(10),
+        Run::Answer(online),
+    )
 };
 
 // Many members can ask at once, and one /g online answers them all.

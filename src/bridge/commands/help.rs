@@ -15,14 +15,6 @@ use crate::bridge::commands::run::without_signs;
 use crate::bridge::{Action, CONFIG, Card, CommandAnswer, Core, Key, Settings, soopy};
 
 pub const HELP: Definition = Definition {
-    name: "help",
-    aliases: &[],
-    title: "Help",
-    description: "List the commands, or explain one",
-    category: None,
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: CORRECTION_COOLDOWN,
     arguments: &[Argument {
         name: "command",
         description: "A command or a category, such as bz or fun",
@@ -30,15 +22,14 @@ pub const HELP: Definition = Definition {
         required: false,
         kind: Kind::Rest,
     }],
-    run: Run::Answer(help),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "help",
+        "Help",
+        "List the commands, or explain one",
+        Level::Everyone,
+        CORRECTION_COOLDOWN,
+        Run::Answer(help),
+    )
 };
 
 // The commands that !help names. None has a switch, so none of them is ever off.

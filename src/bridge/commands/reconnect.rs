@@ -4,26 +4,14 @@ use super::{Definition, Invocation, Level, Run};
 use crate::bridge::cards::GREEN;
 use crate::bridge::{Action, Card, CommandAnswer, Core};
 
-pub const RECONNECT: Definition = Definition {
-    name: "reconnect",
-    aliases: &[],
-    title: "Reconnect",
-    description: "Start a new Minecraft session",
-    category: None,
-    game_help: None,
-    level: Level::Admin,
-    cooldown: Duration::from_secs(10),
-    arguments: &[],
-    run: Run::Answer(reconnect),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
-};
+pub const RECONNECT: Definition = Definition::new(
+    "reconnect",
+    "Reconnect",
+    "Start a new Minecraft session",
+    Level::Admin,
+    Duration::from_secs(10),
+    Run::Answer(reconnect),
+);
 
 // Admin commands exist only on Discord.
 fn reconnect(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {

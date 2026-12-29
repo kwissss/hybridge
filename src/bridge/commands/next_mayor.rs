@@ -13,24 +13,15 @@ use crate::bridge::skyblock_calendar::MayorVote;
 use crate::bridge::skyblock_election::{Election, Politician};
 
 pub const NEXT_MAYOR: Definition = Definition {
-    name: "nextmayor",
-    aliases: &[],
-    title: "Next mayor",
-    description: "Show who may be SkyBlock's next mayor",
     category: Some(Category::SkyBlock),
-    game_help: None,
-    level: Level::Everyone,
-    cooldown: Duration::from_secs(10),
-    arguments: &[],
-    run: Run::Chat(next_mayor),
-    limit: None,
-    approval: None,
-    link_hint: false,
-    always_in_game: false,
-    grantable: false,
-    prefix_names: &[],
-    second_words: &[],
-    switch: None,
+    ..Definition::new(
+        "nextmayor",
+        "Next mayor",
+        "Show who may be SkyBlock's next mayor",
+        Level::Everyone,
+        Duration::from_secs(10),
+        Run::Chat(next_mayor),
+    )
 };
 
 pub(super) fn next_mayor_answer(

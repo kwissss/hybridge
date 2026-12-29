@@ -21,27 +21,21 @@ pub(super) const fn fun(
     run: fn(&mut Core, Invocation, Instant) -> Vec<Action>,
 ) -> Definition {
     Definition {
-        name,
         aliases,
-        title,
-        description,
         category: Some(Category::Fun),
-        game_help: None,
-        level: Level::Everyone,
-        cooldown: Duration::from_secs(10),
         arguments,
-        run: Run::Answer(run),
-        limit: None,
-        approval: None,
-        link_hint: false,
-        always_in_game: false,
-        grantable: false,
-        prefix_names: &[],
-        second_words: &[],
         switch: Some(Switch {
             key: Key::FunCommands,
             is_on: Settings::fun_commands,
         }),
+        ..Definition::new(
+            name,
+            title,
+            description,
+            Level::Everyone,
+            Duration::from_secs(10),
+            Run::Answer(run),
+        )
     }
 }
 
