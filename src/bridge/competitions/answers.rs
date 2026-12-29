@@ -259,7 +259,10 @@ impl Core {
             .filter(|competition| competition.stage == Stage::Ended)
             .max_by_key(|competition| competition.first);
         match last {
-            Some(last) => CommandAnswer::new(self.result_line(last), self.result_card(last)),
+            Some(last) => {
+                let (line, post) = self.result_line(last);
+                CommandAnswer::new(line, self.result_card(last)).posted_as(post)
+            }
             None => told(Ok(
                 "There is no competition yet. An admin can plan one with /config.".into(),
             )),

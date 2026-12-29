@@ -155,8 +155,9 @@ fn after_an_hour_without_a_good_read_the_last_one_counts_and_the_result_says_so(
         world.go_to(november(19, 0, 59));
         assert_eq!(result(&world), None);
         world.go_to(november(19, 1, 0));
-        let line = "Winter Rush is over, #1 Bob +3, #2 Alex +1. ";
-        assert_eq!(result(&world), Some(&*format!("{line}{NOTE}")));
+        let line = "Winter Rush is over, #1 Bob +3, #2 Alex +1. \
+                    Hybridge couldn't read 1 member at the end.";
+        assert_eq!(result(&world), Some(line));
         let card = world.posts.last().unwrap();
         assert_eq!(
             card.sections.last().unwrap(),
@@ -179,10 +180,7 @@ fn a_bridge_that_comes_back_late_uses_the_reads_from_before_the_end() {
     world.go_to(november(19, 2, 0));
     assert_eq!(
         result(&world),
-        Some(
-            "Winter Rush is over, #1 Alex +1. Hybridge couldn't read 2 members at the end, so \
-             their last good reads count."
-        )
+        Some("Winter Rush is over, #1 Alex +1. Hybridge couldn't read 2 members at the end.")
     );
     // The daily read comes after the result.
     assert_eq!(world.read.len(), 4);

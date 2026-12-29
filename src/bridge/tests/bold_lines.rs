@@ -318,9 +318,11 @@ fn the_result_of_a_competition_shows_one_member_and_the_note_about_unread_ones()
     world.down_until(november(19, 1, 1));
     world.go_to(november(19, 2, 0));
     assert_eq!(
-        competition_line(&mut world),
-        "Winter Rush is over, #1 **Alex** +1. Hybridge couldn't read 2 members at the end, so \
-         their last good reads count."
+        competition_texts(&mut world),
+        (
+            "Winter Rush is over, #1 Alex +1. Hybridge couldn't read 2 members at the end.".into(),
+            "Winter Rush is over, #1 **Alex** +1\n-# Hybridge couldn't read 2 members at the end, so their last good reads count.".into()
+        )
     );
 }
 

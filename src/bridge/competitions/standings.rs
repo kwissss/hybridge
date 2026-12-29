@@ -3,11 +3,12 @@ use std::time::{Duration, SystemTime};
 
 use crate::bridge::answer_style::{and_list, decimals, plural};
 use crate::bridge::auto_ranks::DAY;
-use crate::bridge::bold::bold;
+use crate::bridge::bold::{bold, on_discord, without_bold};
 use crate::bridge::cards::GREEN;
 use crate::bridge::coleweight_gains::Ranked;
 use crate::bridge::coleweight_rounds::TRY_AGAIN;
 use crate::bridge::full_standings::{Board, full_button};
+use crate::bridge::in_game::GameLine;
 use crate::bridge::member_list::Membership;
 use crate::bridge::{Action, Card, Core, PlayerUuid};
 
@@ -166,17 +167,30 @@ impl Core {
         first.join(", ")
     }
 
-    pub(super) fn result_line(&self, competition: &Competition) -> String {
+    // The line for the game, and the text for the bridge channel, which has room for the whole note.
+    // A line that does not fit loses its note first, and then its last members, but never the winner.
+    pub(super) fn result_line(&self, competition: &Competition) -> (String, String) {
         let name = competition.name_in_game();
-        let first = self.first_in_game(&self.standings(competition), PODIUM);
-        let (result, stop) = if first.is_empty() {
-            (format!("{name} is over. {}", no_gain(competition)), "")
+        let board = self.standings(competition);
+        let (results, stop) = if with_gain(&board).next().is_none() {
+            let nobody = format!("{name} is over. {}", no_gain(competition));
+            (vec![nobody], "")
         } else {
-            (format!("{name} is over, {first}"), ".")
+            let first = |count| format!("{name} is over, {}", self.first_in_game(&board, count));
+            ((1..=PODIUM).rev().map(first).collect(), ".")
         };
+        let noted = unread_members(competition)
+            .map(|unread| (&results[0], format!("{}{stop} {unread}.", results[0])));
+        let words = self.settings.filtered_words();
+        let shortest = &results[results.len() - 1];
+        let (result, line) = (noted.into_iter())
+            .chain(results.iter().map(|result| (result, result.clone())))
+            .find(|(_, line)| GameLine::fits_twice(&without_bold(line), words))
+            .unwrap_or_else(|| (shortest, shortest.clone()));
+        let post = on_discord(result);
         match unread_note(competition) {
-            Some(note) => format!("{result}{stop} {note}"),
-            None => result,
+            Some(note) => (line, format!("{post}\n-# {note}")),
+            None => (line, post),
         }
     }
 
@@ -238,14 +252,15 @@ fn no_gain(competition: &Competition) -> &'static str {
     }
 }
 
+fn unread_members(competition: &Competition) -> Option<String> {
+    let members = plural(competition.unread.into(), "member");
+    (competition.unread > 0).then(|| format!("Hybridge couldn't read {members} at the end"))
+}
+
 fn unread_note(competition: &Competition) -> Option<String> {
     let reads = match competition.unread {
-        0 => return None,
         1 => "their last good read counts",
         _ => "their last good reads count",
     };
-    let members = plural(competition.unread.into(), "member");
-    Some(format!(
-        "Hybridge couldn't read {members} at the end, so {reads}."
-    ))
+    unread_members(competition).map(|unread| format!("{unread}, so {reads}."))
 }

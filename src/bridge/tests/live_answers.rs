@@ -210,3 +210,47 @@ fn a_filtered_phrase_that_only_the_text_for_discord_holds_does_not_reach_it() {
         }
     }
 }
+
+// The bridge channel has room for the whole note, also when the line in the game has none.
+#[test]
+fn the_result_of_a_competition_ends_with_the_whole_note_in_the_bridge_channel() {
+    let note =
+        "\n-# Hybridge couldn't read 125 members at the end, so their last good reads count.";
+    let longest = "🎄".repeat(40);
+    let (one, no_gain) = (
+        "#1 WWWWWWWWWWWWW_13 +130,003.25",
+        "Nobody who signed up gained coleweight.",
+    );
+    let result = |name: &str, gain: fn(u32) -> f64| {
+        let (mut core, now) = board_lines::ended(name, gain, 125);
+        let actions = core.handle(line("Guild > WWWWWWWWWWWWW_13: !comp"), now);
+        told(shown_over_time(&mut core, actions, now))
+    };
+    assert_eq!(
+        result("Winter Rush", board_lines::high),
+        (
+            format!(
+                "gc Winter Rush is over, {one}, #2 WWWWWWWWWWWWW_12 +120,003, \
+                 #3 WWWWWWWWWWWWW_11 +110,002.75. Hybridge couldn't read 125 members at the end."
+            ),
+            format!(
+                "Winter Rush is over, #1 **WWWWWWWWWWWWW\\_13** +130,003.25, \
+                 #2 **WWWWWWWWWWWWW\\_12** +120,003, #3 **WWWWWWWWWWWWW\\_11** +110,002.75{note}"
+            )
+        )
+    );
+    assert_eq!(
+        result(&longest, board_lines::high),
+        (
+            format!("gc {longest} is over, {one}"),
+            format!("{longest} is over, #1 **WWWWWWWWWWWWW\\_13** +130,003.25{note}")
+        )
+    );
+    assert_eq!(
+        result(&longest, |_| 0.0),
+        (
+            format!("gc {longest} is over. {no_gain}"),
+            format!("{longest} is over. {no_gain}{note}")
+        )
+    );
+}

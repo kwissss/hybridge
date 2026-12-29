@@ -151,7 +151,7 @@ An admin plans a competition on the Competitions page of `/config`, with a name,
 
 The buttons on a card act on the competition of that card. `join` acts on the running competition, or on the next one when the running one takes no more sign-ups. When you signed up for two, `leave` acts on the earlier one, but first on one that you can still join again.
 
-`competition` shows the standings, and between competitions the next one or the last result. The line in the game shows up to 5 players, or the first 3 of a result. The card shows the first 10, and its "Full standings" button opens the whole list for you alone, at your own place.
+`competition` shows the standings, and between competitions the next one or the last result. The line in the game shows up to 5 players, or up to 3 of a result. The card shows the first 10, and its "Full standings" button opens the whole list for you alone, at your own place. The card of a result also says how many members Hybridge couldn't read at the end, because the line in the game can leave that out.
 
 While a competition runs, its card in the guild channel shows the first 3. The standings follow the daily read of the members, so they don't move during the day.
 
