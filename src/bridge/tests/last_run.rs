@@ -2,9 +2,9 @@
 use serde_json::{Value, json};
 
 use super::answer_ages::polarblunk_profiles;
-use super::live_answers::{from_both, told};
+use super::live_answers::from_both;
 use super::profiles::{body, profile, selected};
-use super::skyblock_lookups::{MOJANG_POLARBLUNK, game_answer};
+use super::skyblock_lookups::{game_answer, told_lookup};
 use super::*;
 
 const NOW: u64 = 1_800_000_000;
@@ -48,14 +48,7 @@ fn shown_for(asks: Event, member: Value) -> (String, String) {
     let start = settings().with_wall_start(unix_time(NOW - 3));
     let kept = seen_members(&[(STEVE, "Steve", NOW), (POLARBLUNK, "PolarBlunk", NOW)]);
     let (mut core, now) = settled_core_with((start, kept));
-    let mut actions = core.handle(asks, now);
-    let name = Fetch::UuidOfName("polarblunk".into());
-    if actions.contains(&Action::Fetch(name.clone())) {
-        actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
-    }
-    let profiles = polarblunk_profiles(member);
-    actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), &profiles), now));
-    told(shown_over_time(&mut core, actions, now))
+    told_lookup(&mut core, asks, &polarblunk_profiles(member), now)
 }
 
 fn game_line(runs: &[Value]) -> String {

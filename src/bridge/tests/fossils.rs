@@ -2,8 +2,8 @@
 use serde_json::{Value, json};
 
 use super::answer_ages::polarblunk_profiles;
-use super::live_answers::{from_both, told};
-use super::skyblock_lookups::{MOJANG_POLARBLUNK, game_answer};
+use super::live_answers::from_both;
+use super::skyblock_lookups::{game_answer, told_lookup};
 use super::*;
 
 #[test]
@@ -75,12 +75,7 @@ fn post(donated: Value) -> String {
     let member = json!({"glacite_player_data": {"fossils_donated": donated, "fossil_dust": 409}});
     let [_, asks] = from_both("!fossils PolarBlunk");
     let (mut core, now) = ready_core_with(knows_steve());
-    let mut actions = core.handle(asks, now);
-    let name = Fetch::UuidOfName("polarblunk".into());
-    actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
-    let profiles = polarblunk_profiles(member);
-    actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), &profiles), now));
-    told(shown_over_time(&mut core, actions, now)).1
+    told_lookup(&mut core, asks, &polarblunk_profiles(member), now).1
 }
 
 #[test]

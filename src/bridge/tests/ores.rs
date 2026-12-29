@@ -3,7 +3,7 @@ use serde_json::{Value, json};
 
 use super::answer_ages::polarblunk_profiles;
 use super::live_answers::{from_both, told};
-use super::skyblock_lookups::{MOJANG_POLARBLUNK, game_answer};
+use super::skyblock_lookups::{game_answer, told_lookup};
 use super::*;
 
 // The day of 1700000002, when ready_core_with starts. It ends 6,398 seconds later.
@@ -66,12 +66,8 @@ fn posts(daily: Value, read: u64, asked: &[u64]) -> Vec<String> {
     let (mut core, start) = ready_core_with(knows_steve());
     let mut now = start + Duration::from_secs(read);
     let [_, asks] = from_both("!ores PolarBlunk");
-    let mut actions = core.handle(asks, now);
-    let name = Fetch::UuidOfName("polarblunk".into());
-    actions.extend(core.handle(fetched(name, MOJANG_POLARBLUNK), now));
     let profiles = mined(1_204_300, daily);
-    actions.extend(core.handle(fetched(Fetch::Profiles(POLARBLUNK), &profiles), now));
-    let mut posts = vec![told(shown_over_time(&mut core, actions, now)).1];
+    let mut posts = vec![told_lookup(&mut core, asks, &profiles, now).1];
     for seconds in asked {
         now = start + Duration::from_secs(*seconds);
         let [_, asks] = from_both("!ores PolarBlunk");
