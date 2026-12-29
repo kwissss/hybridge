@@ -29,12 +29,14 @@ pub(super) mod floor;
 pub(super) mod force_link;
 pub(super) mod forge;
 mod forge_recipes;
+mod fossils;
 pub(super) mod fun;
 pub(super) mod guild;
 mod guild_info;
 pub(super) mod guild_of;
 mod help;
 mod history;
+mod hotf;
 mod hotm;
 pub(super) mod inactivity;
 pub(super) mod invitation;
@@ -58,6 +60,7 @@ pub(super) mod next_rank;
 mod next_rank_text;
 mod nucleus;
 pub(super) mod online;
+mod ores;
 mod pick;
 pub(super) mod player_commands;
 mod powder;
@@ -119,6 +122,9 @@ const COMMANDS: &[Definition] = &[
     hotm::HOTM,
     nucleus::NUCLEUS,
     corpses::CORPSES,
+    ores::ORES,
+    fossils::FOSSILS,
+    hotf::HOTF,
     forge::FORGE,
     fetchur::FETCHUR,
     coleweight::COLEWEIGHT,

@@ -73,9 +73,16 @@ fn set_longest_values(member: &mut Value) {
         member["mining_core"]["crystals"][format!("{crystal}_crystal")] =
             json!({"total_placed": 1_234_567});
     }
+    // The day of wall(0).
+    member["mining_core"]["daily_ores_mined_day"] = 19_675.into();
+    member["mining_core"]["daily_ores_mined"] = 123_456_789.into();
+    member["player_stats"]["pets"]["milestone"]["ores_mined"] = 9_999_999_999_u64.into();
     member["skill_tree"] = json!({
-        "experience": {"mining": 847_000},
-        "nodes": {"mining": {"core_of_the_mountain": 10}},
+        "experience": {"mining": 847_000, "foraging": 347_000},
+        "nodes": {
+            "mining": {"core_of_the_mountain": 10},
+            "foraging": {"center_of_the_forest": 10},
+        },
         "selected_ability": {"mining": "mining_speed_boost"},
     });
     member["glacite_player_data"] = json!({
@@ -83,6 +90,8 @@ fn set_longest_values(member: &mut Value) {
             "lapis": 1_234_567, "umber": 1_234_567, "tungsten": 1_234_567, "vanguard": 1_234_567,
         },
         "mineshafts_entered": 1_234_567,
+        "fossils_donated": [],
+        "fossil_dust": 1_234_567_890,
     });
     // The item with the longest name, in each of the 7 slots.
     for slot in ["1", "2", "3", "4", "5", "6", "7"] {
@@ -341,6 +350,23 @@ pub(super) const PROFILE_ROWS: &[Row] = &[
         &[
             "{player} (Pomegranate) 4,938,268 corpses, Lapis 1,234,567, Umber 1,234,567, Tungsten 1,234,567, Vanguard 1,234,567, from 1,234,567 mineshafts",
         ],
+    ),
+    (
+        "ores",
+        |player| lookup(player, "!ores"),
+        &["{player} (Pomegranate) 9,999,999,999 ores mined, 123,456,789 today"],
+    ),
+    (
+        "fossils",
+        |player| lookup(player, "!fossils"),
+        &[
+            "{player} (Pomegranate) 0 of 8 fossils donated, missing Helix, Claw, Clubbed, Footprint, Spine, Tusk, Ugly, and Webbed, 1,234,567,890 dust",
+        ],
+    ),
+    (
+        "hotf",
+        |player| lookup(player, "!hotf"),
+        &["{player} (Pomegranate) HotF 7, 200,000 XP to level 8, Center of the Forest 10"],
     ),
     (
         "forge",
