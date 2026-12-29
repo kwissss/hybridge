@@ -167,6 +167,8 @@ With the "Players" button of a competition on the Competitions page, an admin ca
 
 `8ball`, `coinflip`, `dice`, and `pick` are for fun, and nobody wins or pays real coins. `pick` takes two or more options with commas between them, such as `!pick Dungeons, Slayer`. Without a comma, each word is an option.
 
+A guild can add its own answers to the 12 of `8ball`. An admin writes them on the Commands page of `/config`, one per line.
+
 Hybridge counts the rolls of `dice` for each Minecraft account and works out what they would win or lose in SkyBlock. `!dice stats [player]` or `/dicestats` shows this for one player, and `!dice top` or `/dicetop` shows the best players, also those outside the guild. A player needs 10 rolls for a place there. Rolls on Discord count only for members who linked their Minecraft account.
 
 A 6 or a 7 is a win. When the roll counts, the line of a 6 says how it came: on the player's first roll, right after other wins, or after how many rolls without a win. The line of a 7 says which Archfiend Dye of the player it is and how many rolls on both dice it took, and also when it came right after other wins.

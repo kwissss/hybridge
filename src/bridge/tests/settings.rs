@@ -121,6 +121,7 @@ fn each_page_shows_each_of_its_settings() {
         (Key::Prefix, "commands"),
         (Key::GameCommands, "commands"),
         (Key::FunCommands, "commands"),
+        (Key::EightBallAnswers, "commands"),
         (Key::AuctionPrices, "commands"),
         (Key::Networth, "commands"),
         (Key::Coleweight, "commands"),

@@ -64,7 +64,7 @@ fn pick(core: &mut Core, invocation: Invocation, _: Instant) -> Vec<Action> {
 }
 
 // A period after a link would become a part of it.
-fn sentence(text: &str) -> String {
+pub(super) fn sentence(text: &str) -> String {
     let link = (text.rsplit(' ').next()).is_some_and(|word| word.contains("://"));
     if text.is_empty() || link || text.ends_with(['.', '!', '?']) {
         text.into()

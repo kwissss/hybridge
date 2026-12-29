@@ -33,6 +33,7 @@ fn every_setting_reads_back_its_own_stored_text() {
         ("commands.prefix", "?"),
         ("commands.in_game", "false"),
         ("commands.fun", "false"),
+        ("commands.8ball_answers", "ask Bob, he knows|yes!"),
         ("commands.auction_prices", "false"),
         ("commands.networth", "false"),
         ("coleweight.enabled", "false"),
