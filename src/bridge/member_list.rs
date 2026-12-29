@@ -55,8 +55,8 @@ pub(super) enum ListAnnouncement {
     },
     // Hypixel did not show the list, so the old one stays.
     Failed,
-    // The player with this UUID joined the guild between full lists.
-    Joined(PlayerUuid),
+    // A player joined the guild between full lists. Changed follows with the UUID.
+    Joined,
     // A pending name got this UUID.
     Named(PlayerUuid),
     // The member with this UUID joined, left, or got a rank.
@@ -338,7 +338,7 @@ impl Core {
         // Before the announcement, because its readers look for the player in the list.
         self.member_list.members.insert(uuid, rank);
         if kind == Notification::JoinedGuild {
-            actions.extend(self.list_announced(ListAnnouncement::Joined(uuid), now));
+            actions.extend(self.list_announced(ListAnnouncement::Joined, now));
         }
         actions.extend(self.list_announced(ListAnnouncement::Changed(uuid), now));
         actions

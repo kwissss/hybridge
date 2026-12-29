@@ -45,12 +45,13 @@ impl Core {
                 self.guild_data_listed();
                 self.ranks_not_listed()
             }
-            ListAnnouncement::Joined(uuid) => self.link_members_named(uuid, now),
+            // /link can have read the new member's profile before.
+            ListAnnouncement::Joined => self.next_member_search(now),
             ListAnnouncement::Named(uuid) => {
                 let mut actions = self.banned_listed(&[uuid], now);
                 actions.extend(self.joined_in_list(&[uuid], now));
                 actions.extend(self.sync_link_of(uuid));
-                actions.extend(self.link_members_named(uuid, now));
+                actions.extend(self.next_member_search(now));
                 actions
             }
             ListAnnouncement::Changed(uuid) => {

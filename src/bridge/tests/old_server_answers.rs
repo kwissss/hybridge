@@ -3,7 +3,7 @@
 use super::auto_links::{directory_knows, found_on, link};
 use super::discord_servers::manager_on;
 use super::link_members::{
-    admin_opens, answer_profiles, each_source, guild_core, guild_list, server_member,
+    admin_opens, each_source, guild_core, guild_list, pick_everyone, server_member,
 };
 use super::members_page::feed;
 use super::panel::{PANEL, member_press, panel_press, text};
@@ -257,8 +257,8 @@ fn guild_channel_deleted(core: &mut Core, now: Instant) {
 fn the_searches_of_link_members_go_on_when_the_guild_channel_is_deleted_during_a_search() {
     let guild = each_source();
     let (mut core, now) = guild_core(&guild);
-    let opened = admin_opens(&mut core, now);
-    answer_profiles(&mut core, opened, &guild, now);
+    admin_opens(&mut core, now);
+    pick_everyone(&mut core, &guild, now);
     let search = |username: &str| Action::FindMember {
         server: Some(SERVER),
         username: username.into(),

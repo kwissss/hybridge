@@ -289,6 +289,8 @@ fn no_member_search_leaves_while_the_server_is_left() {
             read: ServerMemberRead::NoIntent,
         };
         core.handle(no_intent, now);
+        let pick = panel_press("link_members:pick", &[STEVE.as_str()], "b2");
+        core.handle(pick, now);
         if removed {
             left(&mut core, now);
         }
