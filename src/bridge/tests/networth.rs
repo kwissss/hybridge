@@ -9,7 +9,7 @@ use super::lookups::{answers, prefix_from, uuid};
 use super::skyblock_lookups::MOJANG_POLARBLUNK;
 use super::*;
 
-const NO_PRICES: &str = "The networth prices are not available. Try again later.";
+pub(super) const NO_PRICES: &str = "The networth prices are not available. Try again later.";
 const HIDDEN: &str = "PolarBlunk turned off the Inventory API on Apple.";
 const LINE: &str = "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M";
 const NO_MUSEUM: &str = "PolarBlunk (Apple) networth 12.4B, purse 3.9B, bank 1B, personal bank 50M, museum not available";
@@ -41,21 +41,21 @@ fn museums(members: Value) -> Value {
     json!({ "success": true, "members": members })
 }
 
-struct World {
-    core: Core,
-    start: Instant,
-    member: Value,
+pub(super) struct World {
+    pub(super) core: Core,
+    pub(super) start: Instant,
+    pub(super) member: Value,
     bank: Option<f64>,
-    museum: (u16, Value),
-    prices: u16,
+    pub(super) museum: (u16, Value),
+    pub(super) prices: u16,
     items: u16,
-    total: Result<f64, NetworthFailure>,
+    pub(super) total: Result<f64, NetworthFailure>,
     // The questions that the engine got.
     calculated: Vec<NetworthQuestion>,
 }
 
 impl World {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         Self::with(settings())
     }
 
@@ -74,7 +74,7 @@ impl World {
         }
     }
 
-    fn at(&self, seconds: u64) -> Instant {
+    pub(super) fn at(&self, seconds: u64) -> Instant {
         self.start + Duration::from_secs(seconds)
     }
 
@@ -108,7 +108,7 @@ impl World {
     }
 
     // Handles the event, and then answers each request and each question to the engine that follows.
-    fn run(&mut self, event: Event, now: Instant) -> (Vec<Action>, Vec<Fetch>) {
+    pub(super) fn run(&mut self, event: Event, now: Instant) -> (Vec<Action>, Vec<Fetch>) {
         let mut actions = self.core.handle(event, now);
         let mut requests = Vec::new();
         let mut at = 0;
@@ -189,60 +189,6 @@ fn a_bridge_channel_shows_the_player_and_the_total_in_bold() {
         "**PolarBlunk** (Apple) networth **12.4B**, purse 3.9B, bank 1B, personal bank 50M\n\
          -# Read from Hypixel <t:1700000003:R>."
     );
-}
-
-// PolarBlunk and Steve share the profile and its museum. The world starts at 1700000003.
-#[test]
-fn a_bridge_channel_shows_the_time_of_the_older_of_the_two_answers() {
-    // The museum status of the first read, who asks when, and the time of the read that shows.
-    for (museum, first, then, seconds, read) in [
-        // The profile is from the first read, and the museum from the second.
-        (500, "PolarBlunk", "PolarBlunk", 60, 1_700_000_003),
-        // The museum is from the first read, and the profile of the other player from the second.
-        (200, "Steve", "PolarBlunk", 60, 1_700_000_003),
-        // The museum does not come, so only the profile counts.
-        (500, "Steve", "PolarBlunk", 30, 1_700_000_033),
-    ] {
-        let mut world = World::new();
-        world.museum.0 = museum;
-        let start = world.start;
-        world.run(prefix_from(7, &format!("!nw {first}")), start);
-        world.museum.0 = 200;
-        let now = world.at(seconds);
-        let (actions, _) = world.run(prefix_from(8, &format!("!nw {then}")), now);
-        let shown = shown_over_time(&mut world.core, actions, now);
-        let age = last_post(&shown).lines().last().unwrap();
-        let expected = format!("-# Read from Hypixel <t:{read}:R>.");
-        assert_eq!(age, expected, "{first} {then} {seconds}");
-    }
-}
-
-#[test]
-fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
-    type Change = fn(&mut World);
-    let cases: [(Change, &str); 4] = [
-        (
-            |world| world.member["inventory"] = json!({}),
-            "PolarBlunk turned off the Inventory API on Apple.\n-# Read from Hypixel <t:1700000003:R>.",
-        ),
-        (
-            |world| world.total = Err(NetworthFailure::Undecodable),
-            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known.\n-# Read from Hypixel <t:1700000003:R>.",
-        ),
-        (
-            |world| world.total = Err(NetworthFailure::Other),
-            "The networth of PolarBlunk could not be calculated. Try again later.",
-        ),
-        (|world| world.prices = 503, NO_PRICES),
-    ];
-    for (change, expected) in cases {
-        let mut world = World::new();
-        change(&mut world);
-        let now = world.start;
-        let (actions, _) = world.run(steve_types("!nw PolarBlunk"), now);
-        let shown = shown_over_time(&mut world.core, actions, now);
-        assert_eq!(last_post(&shown), expected);
-    }
 }
 
 #[test]

@@ -1,9 +1,15 @@
 // How old an answer from Hypixel is. ready_core_with starts at 1700000002.
 use serde_json::{Value, json};
 
+use super::auto_ranks::{profile, rule};
+use super::bold_lines::last_post;
+use super::fun::steve_types;
 use super::help_cards::card_for;
 use super::join_requests::{NOT_BANNED, NOT_LINKED, polarblunk_request, request_card};
 use super::live_answers::{from_both, told};
+use super::lookups::prefix_from;
+use super::networth::{NO_PRICES, World};
+use super::next_ranks::{answer_card, asked, member_start, start, with_guild_data};
 use super::skyblock_lookups::MOJANG_POLARBLUNK;
 use super::*;
 
@@ -153,6 +159,112 @@ fn the_card_of_a_join_request_shows_the_time_of_the_read_under_what_hypixel_gave
             .collect();
         let expected = request_card("PolarBlunk", &facts, "", true);
         assert_eq!(card.expect("a card").sections, expected.sections);
+    }
+}
+
+// PolarBlunk and Steve share the profile and its museum. The world starts at 1700000003.
+#[test]
+fn a_bridge_channel_shows_the_time_of_the_older_of_the_two_answers() {
+    // The museum status of the first read, who asks when, and the time of the read that shows.
+    for (museum, first, then, seconds, read) in [
+        // The profile is from the first read, and the museum from the second.
+        (500, "PolarBlunk", "PolarBlunk", 60, 1_700_000_003),
+        // The museum is from the first read, and the profile of the other player from the second.
+        (200, "Steve", "PolarBlunk", 60, 1_700_000_003),
+        // The museum does not come, so only the profile counts.
+        (500, "Steve", "PolarBlunk", 30, 1_700_000_033),
+    ] {
+        let mut world = World::new();
+        world.museum.0 = museum;
+        let start = world.start;
+        world.run(prefix_from(7, &format!("!nw {first}")), start);
+        world.museum.0 = 200;
+        let now = world.at(seconds);
+        let (actions, _) = world.run(prefix_from(8, &format!("!nw {then}")), now);
+        let shown = shown_over_time(&mut world.core, actions, now);
+        let age = last_post(&shown).lines().last().unwrap();
+        let expected = format!("-# Read from Hypixel <t:{read}:R>.");
+        assert_eq!(age, expected, "{first} {then} {seconds}");
+    }
+}
+
+#[test]
+fn an_answer_without_a_total_shows_its_age_only_for_what_the_profile_holds() {
+    type Change = fn(&mut World);
+    let cases: [(Change, &str); 4] = [
+        (
+            |world| world.member["inventory"] = json!({}),
+            "PolarBlunk turned off the Inventory API on Apple.\n-# Read from Hypixel <t:1700000003:R>.",
+        ),
+        (
+            |world| world.total = Err(NetworthFailure::Undecodable),
+            "PolarBlunk (Apple) has an item that Hybridge can't read, so the networth is not known.\n-# Read from Hypixel <t:1700000003:R>.",
+        ),
+        (
+            |world| world.total = Err(NetworthFailure::Other),
+            "The networth of PolarBlunk could not be calculated. Try again later.",
+        ),
+        (|world| world.prices = 503, NO_PRICES),
+    ];
+    for (change, expected) in cases {
+        let mut world = World::new();
+        change(&mut world);
+        let now = world.start;
+        let (actions, _) = world.run(steve_types("!nw PolarBlunk"), now);
+        let shown = shown_over_time(&mut world.core, actions, now);
+        assert_eq!(last_post(&shown), expected);
+    }
+}
+
+// Alex has level 188 since the start of the wall clock, and with_guild_data ends 4 seconds after it.
+#[test]
+fn nextrank_shows_the_time_of_its_own_read_when_the_level_did_not_change() {
+    const LEVEL: &str = "Alex's next rank is Elite.\nSkyBlock level 188 of 200";
+    const DAYS: &str = "Alex's next rank is Elite.\n231 of 300 days in the guild";
+    let of_level = rule("Elite", None, None, Some(200));
+    let of_days = rule("Elite", None, Some(300), None);
+    let age = "\n-# Read from Hypixel <t:1700000004:R>.";
+    for (label, elite, status, expected) in [
+        ("the same level", &of_level, 200, format!("{LEVEL}{age}")),
+        (
+            "a failed read",
+            &of_level,
+            503,
+            LEVEL.replace("188", "unknown"),
+        ),
+        ("no profile read", &of_days, 200, DAYS.into()),
+    ] {
+        let (settings, kept) = start(vec![member_start(), elite.clone()]);
+        let row = SkyBlockLevel {
+            uuid: ALEX,
+            level: 188,
+            at: wall(0),
+        };
+        let kept = Kept {
+            skyblock_levels: vec![row],
+            ..kept
+        };
+        let (mut core, now) = with_guild_data((settings, kept));
+        // The second answer comes from the cache.
+        for at in [now, now + HOUR] {
+            let mut actions = core.handle(asked("Alex"), at);
+            let mut next = 0;
+            while next < actions.len() {
+                let answer = match &actions[next] {
+                    Action::Fetch(fetch @ Fetch::Profiles(_)) => {
+                        let body = profile(ALEX, 18_850);
+                        Some(fetched_with_limit(fetch.clone(), status, &body, None))
+                    }
+                    _ => None,
+                };
+                actions.extend(answer.into_iter().flat_map(|event| core.handle(event, at)));
+                next += 1;
+            }
+            let saves_level =
+                |action: &Action| matches!(action, Action::Save(Part::SkyBlockLevels(_)));
+            assert!(!actions.iter().any(saves_level), "{label}: {actions:?}");
+            assert_eq!(card_text(&answer_card(actions)), expected, "{label}");
+        }
     }
 }
 
