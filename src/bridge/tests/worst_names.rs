@@ -43,7 +43,7 @@ const FOR_OFFICERS: &str = "Officers and admins run it on Discord, which shows t
 const EXCEPTIONS: &[(&str, &str)] = &[
     (
         "nextrank",
-        "#BUG-1: its line loses its end on the second try. The row comes with the fix.",
+        "#548: its line loses its end on the second try. The row comes with the fix.",
     ),
     ("online", NO_NAME),
     ("mayor", NO_NAME),
