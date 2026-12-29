@@ -3,6 +3,7 @@ use std::time::Instant;
 use super::Definition;
 use crate::bridge::directory::{Player, Unknown, Waiting};
 use crate::bridge::lookup_answers::{AskedPlayer, Lookup};
+use crate::bridge::requester::Caller;
 use crate::bridge::{Action, Core, Requester};
 
 // What a command about a player does once the player is known.
@@ -10,7 +11,7 @@ pub(in crate::bridge) enum PlayerCommand {
     Lookup(Lookup),
     Coleweight,
     // With whoever asked, as the audit entry of a promotion names them.
-    NextRank(String),
+    NextRank(Caller),
     DiceStats,
     Seen,
     Networth,

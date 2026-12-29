@@ -5,7 +5,7 @@ use super::{Change, Eligibility};
 use crate::bridge::answer_style::thousands;
 use crate::bridge::cards::{GREEN, RED, unix};
 use crate::bridge::coleweight::{Coleweight, Reading, meets_place, top};
-use crate::bridge::lookups::{Asking, PLAYER_TTL, Profile, Question};
+use crate::bridge::lookups::{Asking, PLAYER_TTL, Profile, Question, Read};
 use crate::bridge::requester::{CommandAnswer, Requester};
 use crate::bridge::{Action, Card, Core, PlayerUuid, Press};
 
@@ -81,39 +81,48 @@ impl Core {
         &mut self,
         sign_up: Option<SignUp>,
         asked: PlayerUuid,
-        profile: &Result<Option<Profile>, String>,
-        read_at: Instant,
+        read: &Result<Read<Option<Profile>>, String>,
         now: Instant,
     ) -> Vec<Action> {
-        self.waitlist.level_checks.failed_at = profile.is_err().then_some(now);
+        self.waitlist.level_checks.failed_at = read.is_err().then_some(now);
         let Some(sign_up) = sign_up else {
             return vec![];
         };
         let min = self.settings.min_level();
         // Until then, a press on Join gets the kept answer.
-        let next_read = format!(
-            "Hybridge can read your profile again <t:{}:R>.",
-            unix(self.wall_time(read_at + PLAYER_TTL))
-        );
-        let refused = match (self.may_sign_up(sign_up.member), profile) {
+        let next_read = |at: Instant| {
+            format!(
+                "Hybridge can read your profile again <t:{}:R>.",
+                unix(self.wall_time(at + PLAYER_TTL))
+            )
+        };
+        let refused = match (self.may_sign_up(sign_up.member), read) {
             (Err(refused), _) => Some(refused),
             (Ok(_), _) if min == 0 => None,
             (Ok(uuid), _) if uuid != asked => Some((NOT_CHECKED.into(), RED)),
             (Ok(_), Err(_)) => Some((NOT_CHECKED.into(), RED)),
-            (Ok(_), Ok(None)) => Some((
+            (Ok(_), Ok(Read { found: None, at })) => Some((
                 format!(
-                    "You have no SkyBlock profile, and the guild asks for level {min}. {ONCE_REACHED} {next_read}"
+                    "You have no SkyBlock profile, and the guild asks for level {min}. {ONCE_REACHED} {}",
+                    next_read(*at)
                 ),
                 RED,
             )),
-            (Ok(_), Ok(Some(found))) if found.best_level < u64::from(min) => Some((
+            (
+                Ok(_),
+                Ok(Read {
+                    found: Some(found),
+                    at,
+                }),
+            ) if found.best_level < u64::from(min) => Some((
                 format!(
-                    "You're level {}, and the guild asks for {min}. {ONCE_REACHED} {next_read}",
-                    found.best_level
+                    "You're level {}, and the guild asks for {min}. {ONCE_REACHED} {}",
+                    found.best_level,
+                    next_read(*at)
                 ),
                 RED,
             )),
-            (Ok(_), Ok(Some(_))) => None,
+            (Ok(_), Ok(_)) => None,
         };
         match refused {
             Some((text, color)) => self.sign_up_answer(sign_up.requester, &text, color),

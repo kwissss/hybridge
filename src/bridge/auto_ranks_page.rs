@@ -87,6 +87,11 @@ fn rule_line(rule: &RankRule, start: bool) -> String {
     }
 }
 
+// The daily run gives no rank with a level or guild experience.
+fn some_only_asked(rules: &[RankRule]) -> bool {
+    !rules.iter().all(RankRule::given_daily)
+}
+
 fn rules_text(rules: &[RankRule]) -> String {
     if rules.is_empty() {
         return "none".into();
@@ -125,7 +130,7 @@ impl Core {
 
     // The ranks that a member gets only with !nextrank. None when the daily run gives them all.
     fn asked_ranks_line(&self, rules: &[RankRule]) -> Option<String> {
-        if rules.iter().all(RankRule::given_daily) {
+        if !some_only_asked(rules) {
             return None;
         }
         let prefix = self.settings.command_prefix();
@@ -137,8 +142,7 @@ impl Core {
 
     // Why nobody can get some ranks of the rules, while no key is set.
     fn missing_key(&self, rules: &[RankRule]) -> Option<&'static str> {
-        let needs_key = !rules.iter().all(RankRule::given_daily);
-        (needs_key && !self.settings.lookups()).then_some(NO_KEY)
+        (some_only_asked(rules) && !self.settings.lookups()).then_some(NO_KEY)
     }
 
     fn draft(&self, panel: NonZeroU64) -> &[RankRule] {

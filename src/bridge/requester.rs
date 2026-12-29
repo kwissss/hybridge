@@ -1,3 +1,4 @@
+use std::fmt;
 use std::num::NonZeroU64;
 use std::time::SystemTime;
 
@@ -6,18 +7,19 @@ use super::cards::hypixel_read;
 use super::directory::Player;
 use super::{Action, Card, Chat, Core, Interaction, MessageRef, PlayerUuid, Response};
 
+#[derive(Clone)]
 pub(super) enum Caller {
     // After the player directory named the author of the chat line.
     Game(Player),
     Discord(NonZeroU64),
 }
 
-impl Caller {
-    // As Discord text, for an audit entry.
-    pub(super) fn audit_name(&self) -> String {
+// Discord text, for an audit entry.
+impl fmt::Display for Caller {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Caller::Game(player) => player.name.to_string(),
-            Caller::Discord(member) => format!("<@{member}>"),
+            Caller::Game(player) => player.name.fmt(f),
+            Caller::Discord(member) => write!(f, "<@{member}>"),
         }
     }
 }

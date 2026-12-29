@@ -7,6 +7,7 @@ use super::global_places::PlaceRead;
 use super::guild_ranks::{Place, Rank};
 use super::member_list::ListWanted;
 use super::rank_rule::{RankRule, has_conditions};
+use super::requester::Caller;
 use super::shown_name::ShownName;
 use super::{Action, AlertKind, Core, Mark, Part, PlayerUuid};
 
@@ -26,8 +27,8 @@ pub(super) struct Promotion {
     pub(super) from: Rank,
     pub(super) to: Rank,
     pub(super) rule: RankRule,
-    // Whoever asked for the check that gives it, as Discord text. None for the daily run.
-    pub(super) by: Option<String>,
+    // Whoever asked for the check that gives it. None for the daily run.
+    pub(super) by: Option<Caller>,
 }
 
 // What rules can do for a member of the guild.

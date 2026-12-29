@@ -5,6 +5,7 @@ use super::commands::approvals::Approval;
 use super::commands::{Definition, audit_entry, guild};
 use super::discord_text::OutsideText;
 use super::officer_actions::{OfficerAction, Work};
+use super::requester::Caller;
 use super::runner::{EntryCommand, Outcome};
 use super::{Action, Card, CardHead, Core, PlayerUuid};
 
@@ -29,8 +30,8 @@ pub(super) struct OwnAudited {
     pub(super) titles: (&'static str, &'static str),
     pub(super) player: String,
     pub(super) uuid: Option<PlayerUuid>,
-    // Whoever asked for it, as Discord text, if anyone did.
-    pub(super) by: Option<String>,
+    // Whoever asked for it, if anyone did.
+    pub(super) by: Option<Caller>,
     pub(super) reason: String,
 }
 
@@ -51,7 +52,7 @@ impl EntryCommand for OwnAudited {
         };
         let (reply, color) = outcome.reply();
         let mut facts = vec![("Player", OutsideText::from(&self.player).to_string())];
-        facts.extend(self.by.map(|by| ("By", by)));
+        facts.extend(self.by.map(|by| ("By", by.to_string())));
         facts.push(("Reason", self.reason));
         vec![moderation_entry(
             title,
