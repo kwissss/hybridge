@@ -242,6 +242,10 @@ impl Core {
                 .into_iter()
                 .map(|line| parts.mark_problem_and_quote(&line)),
         );
+        lines.extend(
+            self.held_demotion_line()
+                .map(|line| parts.mark_problem_and_quote(&line)),
+        );
         lines.extend(self.asked_ranks_line(draft));
         if closed.is_some() {
             parts.push(Block::Text(lines.join("\n")));

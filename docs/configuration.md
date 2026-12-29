@@ -109,7 +109,9 @@ With `coleweight.enabled`, players can use [`coleweight`](commands.md#coleweight
 
   No other condition demotes. Right before a demotion, Hybridge reads the member's place once more, so a place that came back in time counts. A rank that an officer gave by hand counts only once the member meets its place. The switch on the Automatic ranks page first shows who is below their place, and a variable turns the setting on without that preview.
 
-  A demotion waits while it could skip a rank whose place in the guild Hybridge doesn't know, because nobody holds it. Hybridge learns the order of all ranks from the Hypixel API, for example when an admin opens the Automatic ranks page, and keeps it. Without a Hypixel key, it learns the place of a rank once a member holds it.
+  A demotion waits while it could skip a rank whose place in the guild Hybridge doesn't know, because nobody holds it. Hybridge learns the order of all ranks from the Hypixel API, for example when an admin opens the Automatic ranks page, and keeps it. Without a Hypixel key, it learns the place of a rank once a member holds it. While a demotion waits, the log channel gets one alert, and the Automatic ranks page says so.
+
+  After you move a rank in the game, open the Automatic ranks page an hour later, because Hybridge can't notice the new order by itself and keeps each answer about the guild for an hour.
 
 While `coleweight.enabled` is `false`, auto-accept with a minimum coleweight place leaves every request to the officers, and the waitlist takes sign-ups unchecked. Nobody moves up to a rank that asks for a coleweight place, and nobody loses one. The Joining page and the Automatic ranks page say so.
 

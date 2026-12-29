@@ -41,7 +41,7 @@ fn guild_named(name: &str, ranks: &[&str]) -> Event {
     fetched(GUILD, &guild().replacen(r#""guild":{"#, &named, 1))
 }
 
-fn guild_with_ranks() -> Event {
+pub(super) fn guild_with_ranks() -> Event {
     guild_named("Quiet Harbor Lanterns", &["Officer", "Elite", "Member"])
 }
 
@@ -269,4 +269,180 @@ fn nextrank_does_not_say_that_no_rank_is_higher_while_the_ranks_are_not_known() 
         answered(&checked),
         "Nobody holds Elite, so Hybridge can't tell if it's Alex's next rank. Ask an officer."
     );
+}
+
+// From Hypixel's rejections of a guild command, not captured for /g setrank.
+const NO_SUCH_RANK: &str = "I couldn't find a rank by the name of 'Elite'!";
+
+// Alex and Bob meet the days of Elite.
+fn guild_with_days() -> Guild {
+    let rules = vec![member_start(), rule("Elite", None, Some(200), None)];
+    Guild::with(
+        with_ranks(demoting(rules), all_three()),
+        "Officer",
+        "Officer",
+    )
+}
+
+#[test]
+fn a_rank_that_hypixel_does_not_find_stops_the_same_line_on_each_later_day() {
+    let both = ["Alex Elite", "Bob Elite"];
+    let mut guild = guild_with_days();
+    assert_eq!(promotions(&guild.run(0, &[])), both);
+    // Another refusal says nothing about the ranks.
+    let other = guild.line("You can only promote up to your own rank");
+    assert_eq!(saved(&other), Vec::<&NamedRanks>::new());
+    assert_eq!(promotions(&guild.run(1, &[])), both);
+    let refused = guild.line(NO_SUCH_RANK);
+    assert_eq!(saved(&refused), [&NamedRanks::default()]);
+    assert_eq!(saved(&guild.line(NO_SUCH_RANK)), Vec::<&NamedRanks>::new());
+    let ran = guild.run(2, &[]);
+    assert_eq!(promotions(&ran), NOBODY);
+    assert!(!fetches(&ran).contains(&&GUILD));
+}
+
+#[test]
+fn a_refused_demotion_forgets_the_ranks_too() {
+    let mut guild = Guild::with(
+        with_ranks(demoting(ladder()), all_three()),
+        "Officer",
+        "Member",
+    );
+    let reads = [(STEVE, Place(3_000)), (CARL, Place(17_745))];
+    guild.run(0, &reads);
+    assert_eq!(promotions(&guild.run(7, &reads)), ["Steve Elite"]);
+    assert_eq!(saved(&guild.line(NO_SUCH_RANK)), [&NamedRanks::default()]);
+}
+
+// Hypixel's API can name a removed rank for a while, so the questions of members cannot send one
+// read of the guild after the other.
+#[test]
+fn after_a_refused_rank_nextrank_reads_the_guild_again_but_not_within_5_minutes() {
+    let (mut core, now, _) =
+        logged_in_with(start(level_ladder()), &GUILD_MASTER, nobody_is_elite());
+    let checked = check(&mut core, asked("Alex"), &alexs, now);
+    assert_eq!(fetches(&checked), [&GUILD, &Fetch::Profiles(ALEX)]);
+    let (_, lines) = outcome(&mut core, checked, now);
+    assert_eq!(lines, ["Alex Elite"]);
+    let refused = core.handle(line(NO_SUCH_RANK), now + Duration::from_secs(5));
+    assert_eq!(saved(&refused), [&NamedRanks::default()]);
+    let no_elite = |fetch: &Fetch| match fetch {
+        Fetch::Guild(_) => guild_named("Quiet Harbor Lanterns", &["Officer", "Member"]),
+        _ => alexs(fetch),
+    };
+    let soon = now + Duration::from_secs(290);
+    let checked = check(&mut core, asked("Alex"), &no_elite, soon);
+    assert_eq!(fetches(&checked), Vec::<&Fetch>::new());
+    assert!(answered(&checked).ends_with("Try again in 5 minutes."));
+    let later = now + Duration::from_secs(300);
+    let checked = check(&mut core, asked("Alex"), &no_elite, later);
+    assert_eq!(fetches(&checked), [&GUILD]);
+    assert_eq!(saved(&checked), [&names(&["Officer", "Member"])]);
+}
+
+fn list_of_guild(name: &str) -> Vec<Event> {
+    (nobody_is_elite().into_iter())
+        .map(|event| match event {
+            Event::ChatLine(chat) if chat.text.starts_with("Guild Name:") => {
+                line(&format!("Guild Name: {name}"))
+            }
+            other => other,
+        })
+        .collect()
+}
+
+// The guild data came within the hour before, under the old or already the new name.
+#[test]
+fn after_a_rename_the_next_question_reads_the_guild_and_no_timer_does() {
+    let renamed = "Quiet Harbor Keepers";
+    let ranks = ["Officer", "Elite", "Member"];
+    let new_data = |fetch: &Fetch| match fetch {
+        Fetch::Guild(_) => guild_named(renamed, &ranks),
+        _ => alexs(fetch),
+    };
+    for before in ["Quiet Harbor Lanterns", renamed] {
+        let known = with_ranks(start(level_ladder()), all_three());
+        let (mut core, now, _) = logged_in_with(known, &GUILD_MASTER, nobody_is_elite());
+        let at = now + Duration::from_secs(6 * 3_600);
+        // The page with the card asks for the member list too.
+        card_reads_guild(&mut core, guild_named(before, &ranks), at);
+        let later = at + Duration::from_secs(6);
+        let listed: Vec<Action> = (list_of_guild(renamed).into_iter())
+            .flat_map(|event| core.handle(event, later))
+            .collect();
+        assert_eq!(saved(&listed), [&NamedRanks::default()], "{before}");
+        assert_eq!(fetches(&listed), Vec::<&Fetch>::new());
+        let ticked = core.handle(Event::Tick, later + Duration::from_secs(10));
+        assert_eq!(fetches(&ticked), Vec::<&Fetch>::new());
+        let asked_at = later + Duration::from_secs(20);
+        let checked = check(&mut core, asked("Alex"), &new_data, asked_at);
+        assert!(fetches(&checked).contains(&&GUILD), "{before}");
+        assert!(answered(&checked).starts_with("Alex's next rank is Elite."));
+        let new = NamedRanks {
+            guild: renamed.into(),
+            ..all_three()
+        };
+        assert_eq!(saved(&checked), [&new], "{before}");
+    }
+}
+
+// The API can still give the guild's old name after the member list shows the new one.
+#[test]
+fn an_answer_about_another_guild_does_not_hold_up_the_next_read_for_an_hour() {
+    let (mut core, now, _) =
+        logged_in_with(start(level_ladder()), &GUILD_MASTER, nobody_is_elite());
+    let old_name = |fetch: &Fetch| match fetch {
+        Fetch::Guild(_) => guild_named("Lunar Foxes", &["Officer", "Elite", "Member"]),
+        _ => alexs(fetch),
+    };
+    let checked = check(&mut core, asked("Alex"), &old_name, now);
+    assert_eq!(saved(&checked), Vec::<&NamedRanks>::new());
+    assert!(answered(&checked).ends_with("Try again in 5 minutes."));
+    let later = now + Duration::from_secs(300);
+    let checked = check(&mut core, asked("Alex"), &alexs, later);
+    assert_eq!(saved(&checked), [&all_three()]);
+    assert!(answered(&checked).starts_with("Alex's next rank is Elite."));
+}
+
+#[test]
+fn nextrank_names_no_next_rank_while_an_unknown_one_can_lie_between() {
+    let rules = vec![
+        member_start(),
+        rule("Officer", None, Some(9_000), None),
+        rule("Elite", None, None, Some(200)),
+    ];
+    let (mut core, now, _) = logged_in_with(start(rules.clone()), &GUILD_MASTER, nobody_is_elite());
+    let checked = check(&mut core, asked("Alex"), &failed, now);
+    assert_eq!(
+        answered(&checked),
+        "Hybridge couldn't read the guild's ranks, so Alex's next rank isn't known. Try again in \
+         5 minutes."
+    );
+
+    let (settings, kept) = start(rules);
+    let no_key = (settings.with_lookups(false), kept);
+    let (mut core, now, _) = logged_in_with(no_key, &GUILD_MASTER, nobody_is_elite());
+    let checked = check(&mut core, asked("Alex"), &alexs, now);
+    assert_eq!(
+        answered(&checked),
+        "Nobody holds Elite, so Hybridge can't tell if it's Alex's next rank. Ask an officer."
+    );
+}
+
+// Officer is a rank that Alex meets, wherever Elite is.
+#[test]
+fn nextrank_still_names_the_rank_that_it_gives_while_another_one_is_unknown() {
+    let (settings, kept) = start(vec![
+        member_start(),
+        rule("Officer", None, Some(200), None),
+        rule("Elite", None, None, Some(200)),
+    ]);
+    let no_key = (settings.with_lookups(false), kept);
+    let (mut core, now, _) = logged_in_with(no_key, &GUILD_MASTER, nobody_is_elite());
+    let checked = check(&mut core, asked("Alex"), &alexs, now);
+    let gives = (
+        Some("They get Officer now.".into()),
+        vec!["Alex Officer".into()],
+    );
+    assert_eq!(outcome(&mut core, checked, now), gives);
 }

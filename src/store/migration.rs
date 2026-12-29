@@ -3,7 +3,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 use rusqlite::{Connection, ErrorCode};
-use tracing::warn;
+use tracing::{info, warn};
 
 use super::{DATABASE, MIGRATIONS};
 
@@ -106,13 +106,20 @@ fn rewrite_if_due(connection: &Connection) {
             if !due {
                 return Ok(());
             }
-            // The root filesystem can be read-only, so SQLite's temporary file stays in memory. The
-            // checkpoint empties the WAL file of a database that an operator set to that mode.
+            // SQLite copies the database into a temporary file, because the memory limit can be
+            // smaller than the database. The copy goes into memory only where no folder for that file
+            // is writable or has the room.
+            if let Err(err) = connection.execute_batch("VACUUM") {
+                info!(error = %err, "cannot rewrite the database through a temporary file, so its copy goes into memory");
+                connection.execute_batch(
+                    "PRAGMA temp_store = MEMORY;
+                     VACUUM;
+                     PRAGMA temp_store = DEFAULT;",
+                )?;
+            }
+            // The checkpoint empties the WAL file of a database that an operator set to that mode.
             connection.execute_batch(
-                "PRAGMA temp_store = MEMORY;
-                 VACUUM;
-                 PRAGMA wal_checkpoint(TRUNCATE);
-                 PRAGMA temp_store = DEFAULT;
+                "PRAGMA wal_checkpoint(TRUNCATE);
                  DROP TABLE file_rewrite_due;",
             )
         });

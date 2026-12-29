@@ -397,10 +397,13 @@ impl Core {
             }
             Some(Climb::Rises(prospects)) => prospects,
         };
+        // An unknown rank can lie below the next one that the bridge knows.
+        if (given.is_none() || prospects.next().is_none())
+            && let Some(rule) = self.unplaced(&self.auto_ranks.rules).next()
+        {
+            return with_loss(self.unknown_next_rank(name, &rule.rank));
+        }
         let Some((next, conditions)) = conditions(&prospects, place_detail) else {
-            if let Some(rule) = self.unplaced(&self.auto_ranks.rules).next() {
-                return with_loss(self.unknown_next_rank(name, &rule.rank));
-            }
             let own = self.listed_rank(uuid).cloned().unwrap_or_default();
             let text = |name: &str, rank: &str| {
                 format!("{name} has the rank {rank}, and automatic ranks give no higher one.")
@@ -477,10 +480,13 @@ impl Core {
                 format!("in {}", duration(left)),
                 format!("<t:{}:R>", unix(grace.until)),
             ),
-            None => (
-                "with the next daily run".into(),
-                "with the next daily run".into(),
-            ),
+            None => {
+                let when = match self.demotion_waits(grace) {
+                    true => "once Hybridge knows the guild's ranks",
+                    false => "with the next daily run",
+                };
+                (when.into(), when.into())
+            }
         };
         let text = |rank: &str, when: &str| {
             format!("Without a coleweight place in {place}, they lose {rank} {when}.")

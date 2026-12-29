@@ -17,6 +17,7 @@ macro_rules! alert_kinds {
 alert_kinds! {
     AccountJoined,
     ApiKeyRefused,
+    AutoDemotionHeld,
     AutoRanksSkipped,
     AutoRanksUnchecked,
     BackOnline,
@@ -81,7 +82,8 @@ impl AlertKind {
             | AlertKind::Reconnecting
             | AlertKind::Speaking
             | AlertKind::Stopping => AlertLevel::Info,
-            AlertKind::AutoRanksSkipped
+            AlertKind::AutoDemotionHeld
+            | AlertKind::AutoRanksSkipped
             | AlertKind::AutoRanksUnchecked
             | AlertKind::BanCheckFailed
             | AlertKind::ConnectionClosed
@@ -111,6 +113,7 @@ impl AlertKind {
         match self {
             AlertKind::AccountJoined => "account_joined",
             AlertKind::ApiKeyRefused => "api_key_refused",
+            AlertKind::AutoDemotionHeld => "auto_demotion_held",
             AlertKind::AutoRanksSkipped => "auto_ranks_skipped",
             AlertKind::AutoRanksUnchecked => "auto_ranks_unchecked",
             AlertKind::BackOnline => "back_online",

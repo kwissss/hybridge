@@ -213,6 +213,7 @@ fn each_alert_kind_logs_at_its_level() {
     let levels = [
         (AlertKind::AccountJoined, AlertLevel::Info),
         (AlertKind::ApiKeyRefused, AlertLevel::Error),
+        (AlertKind::AutoDemotionHeld, AlertLevel::Warn),
         (AlertKind::AutoRanksSkipped, AlertLevel::Warn),
         (AlertKind::AutoRanksUnchecked, AlertLevel::Warn),
         (AlertKind::BackOnline, AlertLevel::Info),
